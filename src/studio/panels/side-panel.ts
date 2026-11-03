@@ -59,8 +59,6 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 	);
 
 	const layout = readLayout();
-	/** Folded away for a while (`fold`), whatever the layout says. */
-	const folded = { now: false };
 
 	/** Tabs whose pane is shown elsewhere for now (the AI tab's, whole in the middle: AI 问答): not shown here. */
 	const lent = new Set<string>();
@@ -96,7 +94,7 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 	}
 
 	function applyLayout(): void {
-		const open = layout.open && !folded.now;
+		const open = layout.open;
 		shell.style.setProperty('--panel-width', `${layout.width}px`);
 		shell.classList.toggle('panel-collapsed', !open);
 		panel.inert = !open;
@@ -116,8 +114,6 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 	}
 
 	function update(change: Partial<PanelLayout>, persist = true): void {
-		// Opened (the toggle, a tab shown): no longer folded away.
-		if (change.open) folded.now = false;
 		Object.assign(layout, change);
 		applyLayout();
 		if (persist) writeLayout(layout);
@@ -189,15 +185,7 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 		/** The tab chosen (the shell's tabs). */
 		choose: (tab: string): void => update({ tab }),
 		/** The panel opened, or closed (the toggle in the bar). */
-		toggle: (): void => update({ open: folded.now || !layout.open }),
-		/**
-		 * Folded away for a while (翻译 with its 笔记 open: the note wants the room), or back as it was; not kept as the
-		 * layout, which stays what was chosen. Opened meanwhile (the toggle, a tab), it is open and no longer folded.
-		 */
-		fold(fold: boolean): void {
-			folded.now = fold;
-			applyLayout();
-		},
+		toggle: (): void => update({ open: !layout.open }),
 		close: (): void => update({ open: false }),
 		/**
 		 * The tab's pane shown elsewhere (`lent`: moved out of the panel by the caller), its tab away meanwhile, the

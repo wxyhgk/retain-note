@@ -37,8 +37,8 @@ export type ShellState = {
 	/** Whether there is a page to go back to, or forward to. */
 	nav: { back: boolean; forward: boolean };
 	panelOpen: boolean;
-	/** 翻译 with the book's notes open beside it (wiring/notes-split.ts): the bar says the note's title and saving as for an article. */
-	notesOpen: boolean;
+	/** The book read beside the note (wiring/book-dock.ts): RetainPDF's reader on the right of the page open. */
+	bookOpen: boolean;
 	/** The open page is a book's notes (读书笔记): the book, read beside them from the bar (读原书). */
 	book: { job_id: string; document_id: string | null; title: string } | null;
 	/** The right column's tabs not lent elsewhere, in order, and the one shown. */
@@ -75,7 +75,7 @@ export type ShellActions = {
 	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
-	/** 读原书: the book of the notes open, in 翻译 where it was last read, the notes beside it. */
+	/** 读原书: the book of the notes open, beside them where it was last read; 收起原书 when it is there. */
 	readBook(): void;
 	forward(): void;
 	chooseTab(key: string): void;
@@ -99,7 +99,7 @@ function initialState(): ShellState {
 		count: 0,
 		icon: '',
 		panelOpen: true,
-		notesOpen: false,
+		bookOpen: false,
 		book: null,
 		tabs: [
 			{ key: 'ai', label: 'AI' },

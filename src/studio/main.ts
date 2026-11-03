@@ -96,8 +96,8 @@ import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { Studio } from './wiring/studio';
 import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
-import { createRetainpdfView, type RetainpdfBook, type RetainpdfReading } from './wiring/retainpdf-view';
-import { createNotesSplit } from './wiring/notes-split';
+import { createRetainpdfView, type RetainpdfBook, type RetainpdfQuote, type RetainpdfReading } from './wiring/retainpdf-view';
+import { createBookDock } from './wiring/book-dock';
 import { lastPage, markReadingPage, rememberPage } from './wiring/book-places';
 import { followQuoteOpens, quoteMarkdown, RETAINPDF_NAVIGATE, type RetainpdfTarget } from './editor/retainpdf-quote';
 import { createAiChat } from './wiring/ai-chat';
@@ -801,33 +801,53 @@ const quickFind = createQuickFind({
 const drive = createDrive(studio);
 
 // All the articles, as a table or a board (article-table.ts).
-// 翻译: RetainPDF's own pages in the middle, loaded the first time it is shown.
+// 翻译: RetainPDF's own pages in the middle (its books, translating them), loaded the first time it is shown.
 const translateView = shell.querySelector<HTMLElement>('#translate-view')!;
-// Its 笔记: the book's page of notes beside it (wiring/notes-split.ts), opened and put away from either side. While it is
-// open (and 翻译 shown) the right column is folded away, the note wanting the room, and the bar says the note as for an
-// article (its title, saving).
-const notesSplit = createNotesSplit(shell, translateView, { close: () => closeNotes() });
-/** The book whose page of notes is beside RetainPDF, or was last; `caret`: the author has been writing in it since. */
-let notesBook: (RetainpdfBook & { slug: string; noteTitle: string; caret: boolean }) | null = null;
-function setNotesOpen(open: boolean): void {
-	notesSplit.open = open;
-	sidePanel.fold(open && shellState.get().view === 'translate');
-	shellState.set({ notesOpen: open });
+// A book read beside the notes (wiring/book-dock.ts): the note in the middle as any page (its head, its properties),
+// RetainPDF's reader on its right, the right column (the AI) where it was: reading, writing and asking at once. Opened
+// from either side (RetainPDF's 笔记, 读原书 on a book's notes, a quote's mark), put away from either side.
+const bookDock = createBookDock(shell, translateView, { close: () => closeBook() });
+/** The book whose page of notes was opened beside it last. */
+let notesBook: (RetainpdfBook & { slug: string; noteTitle: string }) | null = null;
+/** The page the author has written in since it was opened beside the book: passages quoted go where its caret is. */
+let wroteIn: string | null = null;
+/** Whether the book is beside the page open now (open, and the editor shown). */
+const bookBeside = (): boolean => bookDock.open && shellState.get().view === 'editor';
+function setBookOpen(open: boolean): void {
+	bookDock.open = open;
+	shellState.set({ bookOpen: open });
+	showFrame();
+	tellNotes();
 	tellReading();
+}
+function closeBook(): void {
+	setBookOpen(false);
+}
+/** 翻译's frame: whole in 翻译, beside the note while the book is open; loaded the first time it is shown. */
+function showFrame(): void {
+	const view = shellState.get().view;
+	translateView.hidden = !(view === 'translate' || (view === 'editor' && bookDock.open));
+	if (!translateView.hidden) void retainpdf.show();
+}
+/** RetainPDF told whether the book's notes are beside it (its 笔记 then puts them away). */
+function tellNotes(): void {
+	retainpdf.notes(bookBeside(), bookBeside() ? (notesBook?.noteTitle ?? openTitle) : null);
 }
 /** What RetainPDF's reader said it shows (`reading`); null: nothing, or a RetainPDF that does not say. */
 let readerShows: RetainpdfReading | null = null;
-/** The last told the server, not told again. */
-let toldReading = 'null';
+/** The last told the server, not told again; none yet: the first is told (nothing, as the Studio starts: what the
+ * server kept of a window before, shut while it read, is not what is read now). */
+let toldReading = '';
 /**
- * What the author reads, told the server for the AIs (server/retainpdf-reading.mjs): while 翻译 is shown, the book its
- * reader shows (else the book whose notes are open), its page, its page of notes; nothing elsewhere.
+ * What the author reads, told the server for the AIs (server/retainpdf-reading.mjs): while 翻译 is shown or the book is
+ * beside the page open, the book its reader shows (else the book whose notes are open), its page, its page of notes;
+ * nothing elsewhere.
  */
 function tellReading(): void {
-	const book: (RetainpdfBook & { page_idx?: number | null; page_count?: number | null }) | null =
-		shellState.get().view !== 'translate' ? null : (readerShows ?? (notesSplit.open ? notesBook : null));
-	const notes = book && notesBook && notesSplit.open && sameBook(notesBook, book) ? { slug: notesBook.slug, title: notesBook.noteTitle } : null;
-	markReadingPage(shellState.get().view === 'translate' ? readerShows : null);
+	const reading = shellState.get().view === 'translate' || bookBeside();
+	const book: (RetainpdfBook & { page_idx?: number | null; page_count?: number | null }) | null = !reading ? null : (readerShows ?? (bookBeside() ? notesBook : null));
+	const notes = book && notesBook && sameBook(notesBook, book) ? { slug: notesBook.slug, title: notesBook.noteTitle } : null;
+	markReadingPage(reading ? readerShows : null);
 	chat.aiPanel.showBook(book ? { title: book.title, page: typeof book.page_idx === 'number' ? book.page_idx + 1 : null } : null);
 	const told = book
 		? { job_id: book.job_id, document_id: book.document_id, title: book.title, page: typeof book.page_idx === 'number' ? book.page_idx + 1 : null, pages: book.page_count ?? null, notes }
@@ -839,44 +859,79 @@ function tellReading(): void {
 		toldReading = '';
 	});
 }
-function closeNotes(): void {
-	setNotesOpen(false);
-	retainpdf.notes(false);
-}
 const sameBook = (one: RetainpdfBook, other: RetainpdfBook): boolean =>
 	one.document_id && other.document_id ? one.document_id === other.document_id : one.job_id === other.job_id;
-/** The book's page of notes (found, or made under 读书笔记) open beside RetainPDF; false when it could not be. */
+/**
+ * The book's page of notes (found, or made under 读书笔记) open in the middle, the book beside it; false when it could not
+ * be (not found, or another page opened meanwhile).
+ */
 async function openNotes(book: RetainpdfBook): Promise<boolean> {
 	try {
 		const note = await retainpdfBookNote(book);
 		if (note.created) await articleList.load();
+		if (shellState.get().view !== 'editor') showView('editor');
 		if (session.slug !== note.slug) await session.open(note.slug);
-		if (notesBook?.slug !== note.slug) notesBook = { ...book, slug: note.slug, noteTitle: note.title, caret: false };
-		setNotesOpen(true);
-		retainpdf.notes(true, note.title);
+		if (session.slug !== note.slug) return false;
+		notesBook = { ...book, slug: note.slug, noteTitle: note.title };
+		setBookOpen(true);
 		return true;
 	} catch (error) {
 		showToast(t('没能打开这本书的笔记：{error}', { error: error instanceof Error ? error.message : String(error) }), true);
-		retainpdf.notes(false);
+		tellNotes();
 		return false;
 	}
 }
-/** 读原书 (the bar, on a book's notes): the book in 翻译, at the page last read, its notes beside it. */
+/** 读原书 (the bar, on a book's notes): the book beside them, at the page last read; 收起原书 when it is there. */
 async function readBook(): Promise<void> {
+	if (bookBeside()) return closeBook();
 	const book = shellState.get().book;
-	if (!book) return;
-	showView('translate');
+	if (!book || !session.slug) return;
+	notesBook = { ...book, slug: session.slug, noteTitle: openTitle };
+	setBookOpen(true);
 	await retainpdf.navigate({ job_id: book.job_id, page_idx: lastPage(book.job_id) ?? 0 });
-	await openNotes(book);
 }
-// Written in (the caret put in the note beside RetainPDF): passages quoted go where the caret is from then on.
+// Written in (the caret put in the page beside the book): passages quoted go where the caret is from then on.
 shell.querySelector<HTMLElement>('#crepe-editor')!.addEventListener('focusin', () => {
-	if (notesBook && notesSplit.open && session.slug === notesBook.slug) notesBook.caret = true;
+	if (bookBeside()) wroteIn = session.slug;
 });
+/**
+ * 摘到笔记: the passage put in the page beside the book (the notes are the author's, whichever page they write in); the
+ * reader shown whole in 翻译, in the book's page of notes, opened beside it. Where the caret is once the author has
+ * written in that page, else after the last block; shown where it went. One at a time: a second quoted while the
+ * first opens the notes goes after it, in the same page.
+ */
+async function placeQuote(quote: RetainpdfQuote): Promise<void> {
+	const book: RetainpdfBook = { job_id: quote.job_id, document_id: quote.document_id, title: quote.title };
+	if (!bookBeside() || !session.slug) {
+		if (!(await openNotes(book))) return;
+	}
+	const placed = editor.insertMarkdown(
+		quoteMarkdown({
+			book: quote.title,
+			document: quote.document_id,
+			job: quote.job_id,
+			block: quote.item_id,
+			page: quote.page_idx + 1,
+			source: quote.source_text,
+			translated: quote.translated_text,
+		}),
+		wroteIn === session.slug ? 'caret' : 'end',
+	);
+	if (placed) {
+		placed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		placed.dataset.justQuoted = '';
+		window.setTimeout(() => delete placed.dataset.justQuoted, 1600);
+	}
+	showToast(t('已摘到「{title}」', { title: openTitle || session.slug }));
+}
+let quoting: Promise<void> = Promise.resolve();
 const retainpdf = createRetainpdfView(translateView, {
 	openSettings: () => openSettings('retainpdf'),
 	openNotes: (book) => void openNotes(book),
-	closeNotes,
+	// Its 笔记 again, the notes beside it: the reader whole (翻译), the notes put away.
+	closeNotes() {
+		if (bookBeside()) showView('translate');
+	},
 	reading(reading) {
 		readerShows = reading;
 		if (reading && reading.page_idx !== null) rememberPage(reading.job_id, reading.page_idx);
@@ -887,36 +942,21 @@ const retainpdf = createRetainpdfView(translateView, {
 		chat.showAi();
 		chat.aiPanel.focus();
 	},
-	// 摘到笔记: the passage put in the book's page of notes, opened beside RetainPDF when it is not; where the caret is
-	// when the author has been writing in it, else after the last block. Shown where it went.
-	async quote(quote) {
-		const book: RetainpdfBook = { job_id: quote.job_id, document_id: quote.document_id, title: quote.title };
-		const writing = notesSplit.open && notesBook !== null && sameBook(notesBook, book) && session.slug === notesBook.slug;
-		if (!writing && !(await openNotes(book))) return;
-		const placed = editor.insertMarkdown(
-			quoteMarkdown({
-				book: quote.title,
-				document: quote.document_id,
-				job: quote.job_id,
-				block: quote.item_id,
-				page: quote.page_idx + 1,
-				source: quote.source_text,
-				translated: quote.translated_text,
-			}),
-			writing && notesBook?.caret ? 'caret' : 'end',
-		);
-		if (placed) {
-			placed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-			placed.dataset.justQuoted = '';
-			window.setTimeout(() => delete placed.dataset.justQuoted, 1600);
-		}
-		showToast(t('已摘到「{title}」', { title: openTitle || session.slug }));
+	quote(quote) {
+		quoting = quoting.then(() => placeQuote(quote));
 	},
 });
-// A quote's RetainPDF mark, or a retainpdf: link (editor/retainpdf-quote.ts): 翻译, at that passage.
+// A quote's RetainPDF mark, or a retainpdf: link (editor/retainpdf-quote.ts): the book at that passage, beside the page
+// it is in; whole in 翻译 from elsewhere (AI 问答).
 followQuoteOpens();
 window.addEventListener(RETAINPDF_NAVIGATE, (event) => {
-	showView('translate');
+	if (shellState.get().view === 'editor') {
+		const book = shellState.get().book;
+		if (book && session.slug) notesBook = { ...book, slug: session.slug, noteTitle: openTitle };
+		setBookOpen(true);
+	} else {
+		showView('translate');
+	}
 	void retainpdf.navigate((event as CustomEvent<RetainpdfTarget>).detail);
 });
 const tableView = shell.querySelector<HTMLElement>('#table-view')!;
@@ -940,7 +980,7 @@ function showView(view: View, folder?: string): void {
 	drive.view.hidden = view !== 'drive';
 	tableView.hidden = view !== 'table';
 	appsView.hidden = view !== 'apps';
-	translateView.hidden = view !== 'translate';
+	showFrame();
 	chat.showChat(view === 'chat');
 	const url = new URL(window.location.href);
 	if (view === 'drive') void drive.page.open(folder);
@@ -951,16 +991,9 @@ function showView(view: View, folder?: string): void {
 	} else {
 		url.searchParams.delete('pages');
 	}
-	// The right column folded away only while 翻译 shows the book's notes beside it.
-	sidePanel.fold(view === 'translate' && notesSplit.open);
-	if (view === 'translate') {
-		url.searchParams.set('translate', '');
-		void retainpdf.show();
-		// Back to 翻译 with the notes open: the book's page beside it again, not the page opened meanwhile.
-		if (notesSplit.open && notesBook && session.slug !== notesBook.slug) void session.open(notesBook.slug);
-	} else {
-		url.searchParams.delete('translate');
-	}
+	if (view === 'translate') url.searchParams.set('translate', '');
+	else url.searchParams.delete('translate');
+	tellNotes();
 	tellReading();
 	if (view === 'apps') url.searchParams.set('apps', '');
 	else {

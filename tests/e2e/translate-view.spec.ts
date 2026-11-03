@@ -163,7 +163,7 @@ test('翻译 shows RetainPDF in the middle, kept as it was while another view is
 	await expect(inFrame(page).locator('#library')).toHaveText('图书馆');
 });
 
-test('摘到笔记 in RetainPDF puts the passage in the book\'s page of notes, opened beside it as its own text; its mark opens RetainPDF there again', async ({ page }) => {
+test('摘到笔记 in RetainPDF read whole puts the passage in the book\'s page of notes, opened in the middle with the book beside it, as its own text; its mark shows the book there again', async ({ page }) => {
 	await openStudio(page);
 	await setAddress(page, retainpdfUrl);
 	// Another note open, the caret in it: not where a passage of the book goes.
@@ -181,9 +181,10 @@ test('摘到笔记 in RetainPDF puts the passage in the book\'s page of notes, o
 
 	await inFrame(page).locator('#quote').click();
 	await expect(page.locator('.studio-toast')).toContainText('已摘到「Quantum Chemistry」');
-	// The book's notes opened beside the pages, RetainPDF told; the passage there, shown.
+	// The book's notes opened in the middle, the book beside them, RetainPDF told; the passage there, shown.
 	const notesPanel = page.locator('.editor-panel');
 	await expect(notesPanel).toBeVisible();
+	await expect(page.locator('#translate-view')).toBeVisible();
 	await expect(inFrame(page).locator('#notes-state')).toHaveText('open:Quantum Chemistry');
 	// The note's own text (the translation, its formula drawn), RetainPDF's mark in the corner of its first paragraph.
 	const mark = notesPanel.locator('.retainpdf-source');
@@ -193,7 +194,7 @@ test('摘到笔记 in RetainPDF puts the passage in the book\'s page of notes, o
 	await expect(quotedText).toHaveText('变分原理：');
 	await expect(mark.locator('svg')).toBeVisible();
 	await expect(mark).toHaveAttribute('title', 'Quantum Chemistry · 第 12 页 · 在 RetainPDF 中打开');
-	// In the top right corner of its paragraph (once the right column has folded away).
+	// In the top right corner of its paragraph.
 	const corner = () =>
 		quotedText.evaluate((element) => {
 			const text = element.getBoundingClientRect();
@@ -230,36 +231,40 @@ test('摘到笔记 in RetainPDF puts the passage in the book\'s page of notes, o
 	expect(saved).not.toContain('从这里开始写作');
 	expect(savedMarkdown()).not.toContain('retainpdf:');
 
-	// Its mark: 翻译 again, at that passage.
+	// Its mark: the book beside the note again (put away first), at that passage.
+	await page.locator('#book-close').click();
+	await expect(page.locator('#translate-view')).toBeHidden();
 	await mark.first().click();
 	await expect(page.locator('#translate-view')).toBeVisible();
+	await expect(notesPanel).toBeVisible();
 	await expect(inFrame(page).locator('#navigated')).toHaveText(JSON.stringify({ job_id: 'job-1', block_id: 'p012-b0003', page_idx: 11 }));
 });
 
-test('笔记 in RetainPDF opens the book\'s page of notes beside it, under 读书笔记, the same one each time', async ({ page }) => {
+test('笔记 in RetainPDF opens the book\'s page of notes in the middle, the book beside it, the AI where it was; under 读书笔记, the same one each time', async ({ page }) => {
 	await openStudio(page);
 	await setAddress(page, retainpdfUrl);
 	await page.locator('#open-translate').click();
 	await expect(inFrame(page).locator('#notes-state')).toHaveText('closed');
 	const notesPanel = page.locator('.editor-panel');
+	const book = page.locator('#translate-view');
 	await expect(notesPanel).toBeHidden();
 
 	const shell = page.locator('.studio-shell');
 	await expect(shell).not.toHaveClass(/panel-collapsed/u);
 	await inFrame(page).locator('#notes').click();
 	await expect(inFrame(page).locator('#notes-state')).toHaveText('open:Quantum Chemistry');
-	await expect(page.locator('#translate-view')).toBeVisible();
+	await expect(book).toBeVisible();
 	await expect(notesPanel).toBeVisible();
 	await expect(page.locator('.document-header')).toContainText('Quantum Chemistry');
-	// The note wants the room: the right column folded away meanwhile; the bar says the note as for an article.
-	await expect(shell).toHaveClass(/panel-collapsed/u);
+	// The note is the page, as any other: the bar, its head whole; the right column (the AI) left where it was.
+	await expect(shell).not.toHaveClass(/panel-collapsed/u);
 	await expect(page.locator('#breadcrumb-title')).toHaveText('Quantum Chemistry');
-	// Narrow, the note's head is: no blog properties beside the pages.
-	await expect(notesPanel.locator('.page-properties')).toBeHidden();
-	// Side by side: the pages left, the note right.
-	const pages = await page.locator('#translate-view').boundingBox();
+	await expect(page.locator('#read-book')).toHaveText('收起原书');
+	await expect(notesPanel.locator('.page-properties')).toBeVisible();
+	// Side by side: the note left, the book right.
 	const note = await notesPanel.boundingBox();
-	expect(pages!.x + pages!.width).toBeLessThanOrEqual(note!.x + 1);
+	const pages = await book.boundingBox();
+	expect(note!.x + note!.width).toBeLessThanOrEqual(pages!.x + 1);
 	// Under 读书笔记 in the tree.
 	await expect(page.locator('#article-list')).toContainText('读书笔记');
 
@@ -267,39 +272,60 @@ test('笔记 in RetainPDF opens the book\'s page of notes beside it, under 读�
 	await inFrame(page).locator('#quote').click();
 	await expect(notesPanel.locator('.retainpdf-source')).toHaveCount(1);
 
-	// The line between them dragged: the note wider.
-	const divider = page.locator('.notes-divider');
-	const line = await divider.boundingBox();
+	// The line between them dragged: the book wider.
+	const line = await page.locator('.book-divider').boundingBox();
 	await page.mouse.move(line!.x + line!.width / 2, line!.y + 200);
 	await page.mouse.down();
 	await page.mouse.move(line!.x - 120, line!.y + 200, { steps: 5 });
 	await page.mouse.up();
-	expect((await notesPanel.boundingBox())!.width).toBeGreaterThan(note!.width + 80);
+	expect((await book.boundingBox())!.width).toBeGreaterThan(pages!.width + 60);
 
-	// Another page opened from the tree meanwhile: back in 翻译, the book's page beside it again; the right column
-	// back while the page was shown on its own.
+	// Another page opened from the tree: the book stays beside it, and what is quoted goes in the page written now.
 	await page.locator('#article-list .page-row', { hasText: 'Studio 测试夹具' }).click();
-	await expect(page.locator('#translate-view')).toBeHidden();
-	await expect(shell).not.toHaveClass(/panel-collapsed/u);
-	await page.locator('#open-translate').click();
-	await expect(notesPanel).toBeVisible();
-	await expect(page.locator('.document-header')).toContainText('Quantum Chemistry');
-	await expect(shell).toHaveClass(/panel-collapsed/u);
+	await expect(page.locator('#breadcrumb-title')).toHaveText('Studio 测试夹具');
+	await expect(book).toBeVisible();
+	await inFrame(page).locator('#quote').click();
+	await expect(page.locator('.studio-toast').last()).toContainText('已摘到「Studio 测试夹具」');
+	await expect(notesPanel.locator('.retainpdf-source')).toHaveCount(1);
 
-	// Put away from the Studio's side: RetainPDF told, the right column back; asked again, the same page (not another one).
-	await page.locator('#notes-close').click();
+	// 翻译: the book whole, the notes put away (RetainPDF told); its 笔记 again, the book's page in the middle again.
+	await page.locator('#open-translate').click();
 	await expect(notesPanel).toBeHidden();
-	await expect(shell).not.toHaveClass(/panel-collapsed/u);
 	await expect(inFrame(page).locator('#notes-state')).toHaveText('closed');
 	await inFrame(page).locator('#notes').click();
-	await expect(notesPanel).toBeVisible();
+	await expect(page.locator('#breadcrumb-title')).toHaveText('Quantum Chemistry');
 	await expect(notesPanel.locator('.retainpdf-source')).toHaveCount(1);
-	// And from RetainPDF's.
+
+	// Put away from the Studio's side: the note stays, RetainPDF told; 读原书 brings the book back.
+	await page.locator('#book-close').click();
+	await expect(book).toBeHidden();
+	await expect(notesPanel).toBeVisible();
+	await expect(inFrame(page).locator('#notes-state')).toHaveText('closed');
+	await page.locator('#read-book').click();
+	await expect(book).toBeVisible();
+	await expect(inFrame(page).locator('#notes-state')).toHaveText('open:Quantum Chemistry');
+	// And from RetainPDF's (its 笔记): the book whole.
 	await inFrame(page).locator('#notes').click();
 	await expect(notesPanel).toBeHidden();
+	await expect(book).toBeVisible();
 	const books = await page.evaluate(async () => ((await (await fetch('/api/studio/articles')).json()) as { articles: Array<{ title: string; retainpdf?: { books?: boolean; document?: string } }> }).articles);
 	expect(books.filter((entry) => entry.retainpdf?.books).length).toBe(1);
 	expect(books.filter((entry) => entry.retainpdf?.document === 'doc-1').length).toBe(1);
+});
+
+test('two passages quoted at once, the notes not yet open: both in the book\'s notes, one after the other', async ({ page }) => {
+	await openStudio(page);
+	await setAddress(page, retainpdfUrl);
+	await page.locator('#open-translate').click();
+	await expect(inFrame(page).locator('#theme')).toHaveText(/^(light|dark)$/u);
+	await inFrame(page).locator('#quote').evaluate((button: HTMLButtonElement) => {
+		button.click();
+		button.click();
+	});
+	await expect(page.locator('#breadcrumb-title')).toHaveText('Quantum Chemistry');
+	await expect(page.locator('.editor-panel .retainpdf-source')).toHaveCount(2);
+	await page.locator('#article-list .page-row', { hasText: 'Studio 测试夹具' }).click();
+	await expect(editor(page).locator('.retainpdf-source')).toHaveCount(0);
 });
 
 test('a quote not from RetainPDF\'s frame is not taken', async ({ page }) => {
@@ -362,7 +388,7 @@ test('设置 › RetainPDF: empty is the default address, and nothing other than
 /** What the Studio's server holds of what is read in 翻译 (told the AIs). */
 const reading = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/studio/retainpdf/reading')).json()) as { reading: Record<string, unknown> | null }).reading);
 
-test('what RetainPDF says is read (the book, the page) is kept for the AIs while 翻译 shows it, with the book\'s notes; nothing elsewhere', async ({ page }) => {
+test('what RetainPDF says is read (the book, the page) is kept for the AIs while it is shown (whole, or beside the notes), with the book\'s notes; nothing elsewhere', async ({ page }) => {
 	await openStudio(page);
 	await setAddress(page, retainpdfUrl);
 	await page.locator('#open-translate').click();
@@ -372,15 +398,20 @@ test('what RetainPDF says is read (the book, the page) is kept for the AIs while
 	await inFrame(page).locator('#read').click();
 	await expect.poll(() => reading(page)).toMatchObject({ job_id: 'job-1', document_id: 'doc-1', title: 'Quantum Chemistry', page: 12, pages: 300, notes: null });
 
-	// Its notes opened beside it: which page they are, too.
+	// Its notes opened, the book beside them: which page they are, too.
 	await inFrame(page).locator('#notes').click();
 	await expect(inFrame(page).locator('#notes-state')).toHaveText('open:Quantum Chemistry');
 	await expect.poll(async () => (await reading(page))?.notes).toMatchObject({ title: 'Quantum Chemistry' });
+	await expect.poll(async () => (await reading(page))?.page).toBe(12);
 
-	// Another view: nothing read; back: the book again.
-	await page.locator('#open-translate').click();
+	// The book put away, or another view: nothing read; back: the book again.
+	await page.locator('#book-close').click();
 	await expect.poll(() => reading(page)).toBeNull();
-	await page.locator('#open-translate').click();
+	await page.locator('#read-book').click();
+	await expect.poll(async () => (await reading(page))?.page).toBe(12);
+	await page.locator('#open-drive').click();
+	await expect.poll(() => reading(page)).toBeNull();
+	await page.locator('#open-drive').click();
 	await expect.poll(async () => (await reading(page))?.page).toBe(12);
 
 	// The reader left (RetainPDF's 主页): nothing, though its notes are open (a book's notes, not a page of it, then).
@@ -420,8 +451,10 @@ test('RetainPDF\'s AI asks the Studio\'s own: the AI opens beside, offering to a
 	await setAddress(page, retainpdfUrl);
 	await page.locator('#open-translate').click();
 	await expect(inFrame(page).locator('#studio')).toHaveText('quote,open-notes,ask-ai');
-	// The notes open, the right column folded away for them: asked, it is there again, on the AI.
+	// The notes open, the book beside them, the right column put away by the author: asked, it is there, on the AI.
 	await inFrame(page).locator('#notes').click();
+	await expect(page.locator('#breadcrumb-title')).toHaveText('Quantum Chemistry');
+	if (!(await page.locator('.studio-shell').getAttribute('class'))?.includes('panel-collapsed')) await page.locator('#toggle-side-panel').click();
 	await expect(page.locator('.studio-shell')).toHaveClass(/panel-collapsed/u);
 	await inFrame(page).locator('#read').click();
 	await inFrame(page).locator('#ask').click();
@@ -430,19 +463,20 @@ test('RetainPDF\'s AI asks the Studio\'s own: the AI opens beside, offering to a
 	const ai = page.locator('#side-ai');
 	await expect(ai.locator('.ai-empty-hint')).toContainText('《Quantum Chemistry》（第 12 页）');
 	await expect(ai.locator('.ai-suggestion').first()).toHaveText('讲讲这一页在说什么');
-	// Its notes still beside the pages.
+	// The notes and the book still there, side by side.
 	await expect(page.locator('.editor-panel')).toBeVisible();
+	await expect(page.locator('#translate-view')).toBeVisible();
 
 	// The reader left: no page to ask about (the book still, its notes open), what it offers is the article's again.
 	await inFrame(page).locator('#leave').click();
 	await expect(ai.locator('.ai-suggestion').first()).toHaveText('总结这篇文章');
 	await expect(ai.locator('.ai-empty-hint')).toContainText('《Quantum Chemistry》，');
-	// Another view: nothing of the book.
-	await page.locator('#article-list .page-row', { hasText: 'Studio 测试夹具' }).click();
+	// The book put away: nothing of it.
+	await page.locator('#book-close').click();
 	await expect(ai.locator('.ai-empty-hint')).not.toContainText('Quantum Chemistry');
 });
 
-test('the passages quoted from the page read are picked out in the notes; 读原书 on the notes opens the book where it was left, the notes beside it', async ({ page }) => {
+test('the passages quoted from the page read are picked out in the notes; 读原书 on the notes opens the book beside them where it was left', async ({ page }) => {
 	await openStudio(page);
 	await setAddress(page, retainpdfUrl);
 	await page.locator('#open-translate').click();
@@ -459,15 +493,18 @@ test('the passages quoted from the page read are picked out in the notes; 读原
 	await inFrame(page).locator('#read').click();
 	await expect.poll(marked).not.toBe('none');
 
-	// The notes opened on their own (from the tree): 读原书 in the bar; none on another page.
+	// The book put away; the notes opened from the tree: 读原书 in the bar; none on another page.
+	await page.locator('#book-close').click();
 	await page.locator('#article-list .page-row', { hasText: 'Studio 测试夹具' }).click();
 	await expect(page.locator('#read-book')).toHaveCount(0);
 	await page.locator('#article-list .page-row', { hasText: 'Quantum Chemistry' }).click();
 	await expect(page.locator('#read-book')).toBeVisible();
 	await expect.poll(marked).toBe('none');
 	await inFrame(page).locator('#navigated').evaluate((element) => (element.textContent = ''));
+	await expect(page.locator('#read-book')).toHaveText('读原书');
 	await page.locator('#read-book').click();
 	await expect(page.locator('#translate-view')).toBeVisible();
+	await expect(page.locator('#read-book')).toHaveText('收起原书');
 	await expect(inFrame(page).locator('#navigated')).toHaveText(JSON.stringify({ job_id: 'job-1', page_idx: 11 }));
 	await expect(page.locator('.editor-panel')).toBeVisible();
 	await expect(page.locator('#breadcrumb-title')).toHaveText('Quantum Chemistry');

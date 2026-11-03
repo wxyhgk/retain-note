@@ -39,22 +39,18 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .translate-unreachable { display: grid; flex: 1; place-content: center; justify-items: center; gap: 12px; padding: 24px; color: rgb(var(--gray)); font-size: 14px; line-height: 1.6; text-align: center; }
 .translate-unreachable[hidden] { display: none; }
 .translate-unreachable code { font-family: var(--font-mono); font-size: 13px; }
-/* 翻译 with its 笔记 (wiring/notes-split.ts): RetainPDF's pages left, the note right, a line between to drag. */
-.studio-shell[data-view='translate'][data-notes='open'] .workspace-main { display: grid; grid-template-columns: minmax(320px, 1fr) min(var(--notes-width, 44%), calc(100% - 320px)); grid-template-rows: auto minmax(0, 1fr); }
-.studio-shell[data-view='translate'][data-notes='open'] .studio-bar { grid-column: 1 / -1; }
-.studio-shell[data-view='translate'][data-notes='open'] .translate-page { position: relative; grid-column: 1; grid-row: 2; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel { display: flex; grid-column: 2; grid-row: 2; border-left: 1px solid rgba(var(--gray), 0.2); }
-.studio-shell[data-resizing-notes] .translate-page iframe { pointer-events: none; }
-.notes-divider { display: none; }
-.studio-shell[data-view='translate'][data-notes='open'] .notes-divider { position: absolute; z-index: 5; top: 0; right: -4px; bottom: 0; display: block; width: 8px; cursor: col-resize; touch-action: none; }
-/* 收起 on the middle of the line, not at its top over RetainPDF's own buttons (关闭 sits there). */
-.notes-close { position: absolute; top: 50%; right: -7px; transform: translateY(-50%); display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 1px solid rgba(var(--gray), 0.3); border-radius: 6px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.notes-close:hover { color: rgb(var(--black)); }
-/* The note beside the pages is narrow: its head smaller and tighter, the blog's properties (date, kind, 草稿/发布), icon
-   and cover put away (they are there when the note is opened on its own). */
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel { --studio-editor-padding: 28px; --studio-title-size: 26px; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel .page-head { padding-top: 22px; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel :is(.page-properties, .page-head-actions, .page-cover) { display: none; }
+/* The book beside the note (wiring/book-dock.ts): the note in the middle, as any page; RetainPDF's reader on its right,
+   a line between to drag; the right column (the AI) where it is. */
+.studio-shell[data-view='editor'][data-book='open'] .workspace-main { display: grid; grid-template-columns: minmax(360px, 1fr) min(var(--book-width, 46%), calc(100% - 360px)); grid-template-rows: auto minmax(0, 1fr); }
+.studio-shell[data-view='editor'][data-book='open'] .studio-bar { grid-column: 1 / -1; }
+.studio-shell[data-view='editor'][data-book='open'] .editor-panel { grid-column: 1; grid-row: 2; min-width: 0; --studio-editor-padding: 36px; --studio-title-size: 32px; }
+.studio-shell[data-view='editor'][data-book='open'] .translate-page { position: relative; grid-column: 2; grid-row: 2; border-left: 1px solid rgba(var(--gray), 0.2); }
+.studio-shell[data-resizing-book] .translate-page iframe { pointer-events: none; }
+.book-divider { display: none; }
+.studio-shell[data-view='editor'][data-book='open'] .book-divider { position: absolute; z-index: 5; top: 0; left: -4px; bottom: 0; display: block; width: 8px; cursor: col-resize; touch-action: none; }
+/* 收起原书 on the middle of the line, not at its top over RetainPDF's own buttons. */
+.book-close { position: absolute; top: 50%; left: -7px; transform: translateY(-50%); display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 1px solid rgba(var(--gray), 0.3); border-radius: 6px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.book-close:hover { color: rgb(var(--black)); }
 /* A passage just quoted (摘到笔记): its paragraph lit, fading, to see where it went. */
 @keyframes retainpdf-quote-arrive { from { background: rgba(var(--black), 0.08); } to { background: rgba(var(--black), 0); } }
 .crepe-host [data-just-quoted] { border-radius: 4px; animation: retainpdf-quote-arrive 1.6s ease-out; }
