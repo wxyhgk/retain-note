@@ -247,9 +247,11 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 		root.classList.toggle('is-dragging-page', Boolean(drag));
 		root.classList.toggle('is-drop-top', dropTop);
 	}, [drag, dropTop]);
-	// The open page in sight in the list: the page opened from elsewhere (a link, ⌘K) is found there.
+	// The open page in sight in the list: the page opened from elsewhere (a link, ⌘K) is found there. Once the page
+	// is drawn: asked while it is being changed, the whole of it was laid out first, once more.
 	useEffect(() => {
-		root.querySelector('.page-item.active')?.scrollIntoView({ block: 'nearest' });
+		const frame = requestAnimationFrame(() => setTimeout(() => root.querySelector('.page-item.active')?.scrollIntoView({ block: 'nearest' })));
+		return () => cancelAnimationFrame(frame);
 	}, [state.selected]);
 	useEffect(() => {
 		if (state.focus) root.querySelector<HTMLElement>(`.page-item[data-slug="${CSS.escape(state.focus.slug)}"] .page-row`)?.focus();

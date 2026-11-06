@@ -3,6 +3,7 @@ import katex from 'katex';
 import 'katex/contrib/mhchem';
 
 import { prepareFormula, type EquationLabel } from './equations.mjs';
+import { flatFormulaHtml } from './flat-formulas.mjs';
 import { katexOptions, lenientOptions } from './katex-options.mjs';
 
 export type MathRenderResult = {
@@ -50,20 +51,21 @@ const markOptions = {
  *
  * Parse failures are represented in the returned HTML and `error`; callers do
  * not need a try/catch. `mhchem` is registered on the same KaTeX instance.
- * `\label`s are dropped and `\eqref`s shown from `labels` (`equations.mjs`).
+ * `\label`s are dropped and `\eqref`s shown from `labels` (`equations.mjs`). Its parts are put in place without
+ * positioning where they can be (`flat-formulas.mjs`): the same look, no layer each in WebKit.
  */
 export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false }: { marks?: boolean } = {}): MathRenderResult {
 	const source = prepareFormula(latex, labels);
 	const options = marks ? { ...katexOptions, ...markOptions } : katexOptions;
 	try {
 		return {
-			html: katex.renderToString(source, { ...options, macros, displayMode }),
+			html: flatFormulaHtml(katex.renderToString(source, { ...options, macros, displayMode })),
 		};
 	} catch (error) {
 		const message = errorMessage(error);
 		try {
 			return {
-				html: katex.renderToString(source, { ...options, ...lenientOptions, macros, displayMode }),
+				html: flatFormulaHtml(katex.renderToString(source, { ...options, ...lenientOptions, macros, displayMode })),
 				error: message,
 			};
 		} catch {

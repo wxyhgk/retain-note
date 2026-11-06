@@ -71,3 +71,6 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-preview-bod
 @keyframes pm-math-caret-blink { 50% { border-left-color: transparent; } }
 .math-editor .pm-math-here { border-radius: 2px; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent); }
 .math-editor .pm-math-slot { display: inline-block; min-width: 0.8em; border-radius: 2px; outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent); outline-offset: -1px; }
+/* A formula's parts put in place by their margins (flat-formulas.mjs): not positioned, so no layer each in WebKit. */
+.katex .vlist.vlist-flat, .katex .vlist.vlist-flat > span, .katex .katex-base.katex-base-flat { position: static; }
+.katex .vlist.vlist-flat > span > .pstrut { overflow: visible; }
