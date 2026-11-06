@@ -641,6 +641,10 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				[CrepeFeature.AI]: false,
 			},
 			featureConfigs: {
+				// The system's caret, not one drawn by script (prosemirror-virtual-cursor): that one read where the caret is and
+				// started its blinking again at each key and each selection change anywhere in the window (the AI panel's
+				// too), laying the whole article out twice each time; in the Mac app, with its formulas, that was the lag.
+				[CrepeFeature.Cursor]: { virtual: false },
 				[CrepeFeature.CodeMirror]: {
 					// The plugins' code blocks first (```widget is HTML), then code files', then CodeMirror's.
 					languages: [...(codeBlocks.flatMap((code) => code.languages ?? []) as typeof codeMirrorLanguages), ...codeFileLanguageDescriptions, ...codeMirrorLanguages],
