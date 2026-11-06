@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseQuote, parseSourceHref, quoteMarkdown, quoteTarget, sourceHref, sourceLabel, type Quote } from '../src/studio/editor/retainpdf-quote.ts';
+import { parseQuote, parseSourceHref, quoteMarkdown, sourceHref, sourceLabel, type Quote } from '../src/studio/editor/retainpdf-quote.ts';
 
 // A passage quoted from RetainPDF: its translation as the note's own text, after a link to where it is
 // (`retainpdf:<job>/<block>?page&document`); a block quoted before (```retainpdf) still read.
@@ -22,7 +22,6 @@ test('a quote is its translation after a link to where it is, the book and page 
 		'[Smart Machine Learning for the Schrödinger \\[Equation\\] · 第 1 页](retainpdf:20261101112937-ad912a/p001-b0000?page=1&document=doc-1) 基于量子化学启发波函数拟设的智能机器学习\n',
 	);
 	assert.deepEqual(parseSourceHref(sourceHref(quote)), { job: quote.job, block: quote.block, page: 1, document: 'doc-1' });
-	assert.deepEqual(quoteTarget(quote), { job_id: quote.job, block_id: quote.block, page_idx: 0 });
 });
 
 test('no translation: the original; text that starts a block of its own: the link on a line before it', () => {

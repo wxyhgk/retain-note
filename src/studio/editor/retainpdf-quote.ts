@@ -1,7 +1,7 @@
 // A passage of a book in RetainPDF, quoted in a note: its translation (the original when it has none) as the note's own
 // paragraphs, written and edited as any others, and before them where it is, as a Markdown link to a `retainpdf:`
-// address. The editor draws that link as RetainPDF's mark in the corner of the paragraph (retainpdf-source.ts), which
-// asks the Studio (`RETAINPDF_NAVIGATE`, followQuoteOpens) to show the passage in 翻译; the blog, as the book and page.
+// address. The editor draws that link as RetainPDF's mark in the corner of the paragraph (retainpdf-source.ts); the
+// blog, as the book and page. (The Studio opens no books since 2026-11-06: the mark only says where the passage is from.)
 //
 //     [Smart Machine Learning · 第 1 页](retainpdf:20261101112937-ad912a/p001-b0000?page=1&document=…) 译文……
 //
@@ -9,14 +9,6 @@
 
 export const QUOTE_LANGUAGE = 'retainpdf';
 export const SOURCE_SCHEME = 'retainpdf:';
-
-/** Asked of the Studio when a quote's passage is to be shown (main.ts): `RetainpdfTarget` its detail. */
-export const RETAINPDF_NAVIGATE = 'retainpdf-navigate';
-
-/** A passage in RetainPDF: the job, the block (p001-b0000) and the page, from 0 (as its reader's address has it). */
-export type RetainpdfTarget = { job_id: string; block_id?: string; page_idx?: number };
-/** A passage asked to be shown (`RETAINPDF_NAVIGATE`), with its book's title and id when the mark or link says them. */
-export type RetainpdfOpen = RetainpdfTarget & { title?: string | null; document_id?: string | null };
 
 export type Quote = {
 	/** The book's title; its id (the same across translations of it). */
@@ -118,40 +110,4 @@ export function parseQuote(content: string): Quote | null {
 		source: text(second < 0 ? rest : rest.slice(0, second)),
 		translated: second < 0 ? null : text(rest.slice(second + 1)),
 	};
-}
-
-/** Where to show a quote's passage. */
-export function quoteTarget(source: Pick<QuoteSource, 'job' | 'block' | 'page'>): RetainpdfTarget {
-	return { job_id: source.job, block_id: source.block, ...(source.page ? { page_idx: source.page - 1 } : {}) };
-}
-
-/**
- * A quote's RetainPDF mark pressed, or a `retainpdf:` link (an AI's answer), anywhere on the page: the Studio asked
- * (`RETAINPDF_NAVIGATE`) to show its passage. Taken before the editor takes the press.
- */
-export function followQuoteOpens(root: Document = document): void {
-	const target = (event: Event): RetainpdfOpen | null => {
-		if (!(event.target instanceof Element)) return null;
-		const mark = event.target.closest<HTMLElement>('.retainpdf-quote-open');
-		if (mark?.dataset.target) {
-			try {
-				return { ...(JSON.parse(mark.dataset.target) as RetainpdfTarget), title: mark.dataset.book || null, document_id: mark.dataset.document || null };
-			} catch {
-				return null;
-			}
-		}
-		const link = event.target.closest<HTMLAnchorElement>(`a[href^="${SOURCE_SCHEME}"]`);
-		const source = link ? parseSourceHref(link.getAttribute('href') ?? '') : null;
-		return source ? { ...quoteTarget(source), title: labelBook(link!.textContent ?? ''), document_id: source.document } : null;
-	};
-	root.addEventListener('mousedown', (event) => {
-		if (target(event)) event.stopPropagation();
-	}, true);
-	root.addEventListener('click', (event) => {
-		const shown = target(event);
-		if (!shown) return;
-		event.preventDefault();
-		event.stopPropagation();
-		window.dispatchEvent(new CustomEvent<RetainpdfOpen>(RETAINPDF_NAVIGATE, { detail: shown }));
-	}, true);
 }
