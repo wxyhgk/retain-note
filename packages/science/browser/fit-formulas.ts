@@ -14,28 +14,47 @@ const fits = (display: HTMLElement) => {
 	return !formula || !display.clientWidth || formula.scrollWidth <= display.clientWidth + 1;
 };
 
-/** Smaller until it fits, no smaller than SMALLEST. */
-function shrink(display: HTMLElement): void {
+/** How much smaller it is to be to fit, no smaller than SMALLEST; null when it cannot be measured. */
+function scaleOf(display: HTMLElement): number | null {
 	const formula = display.querySelector<HTMLElement>(':scope > .katex');
-	if (!formula || !display.clientWidth) return;
-	const scale = Math.max(SMALLEST, Math.floor((display.clientWidth / formula.scrollWidth) * 100) / 100);
-	display.style.fontSize = `${scale}em`;
+	if (!formula || !display.clientWidth) return null;
+	return Math.max(SMALLEST, Math.floor((display.clientWidth / formula.scrollWidth) * 100) / 100);
 }
 
-/** One display formula (`.katex-display`) fitted to the width it has: as written, in lines, or smaller. */
+/**
+ * Display formulas (`.katex-display`) fitted to the widths they have: as written, in lines, or smaller. Together, each
+ * step done to all of them before any is measured: measuring after a change lays the page out, once for all of them so,
+ * not once or twice a formula (in the Mac app, each time the whole page).
+ */
+export function fitFormulas(displays: HTMLElement[]): void {
+	const all = displays.filter((display) => !display.classList.contains('katex-broken')).map((display) => {
+		const next = display.nextElementSibling;
+		return { display, lines: next instanceof HTMLElement && next.classList.contains('katex-broken') ? next : null };
+	});
+	for (const { display, lines } of all) {
+		display.hidden = false;
+		display.style.fontSize = '';
+		if (lines) lines.hidden = true;
+	}
+	const wide = all.filter(({ display }) => !fits(display));
+	const smaller = wide.flatMap(({ display, lines }) => (lines ? [] : [display]));
+	const broken = wide.flatMap(({ display, lines }) => (lines ? [{ display, lines }] : []));
+	for (const { display, lines } of broken) {
+		display.hidden = true;
+		lines.hidden = false;
+		lines.style.fontSize = '';
+	}
+	smaller.push(...broken.flatMap(({ lines }) => (fits(lines) ? [] : [lines])));
+	const scales = smaller.map(scaleOf);
+	smaller.forEach((display, index) => {
+		const scale = scales[index];
+		if (scale !== null && scale !== undefined) display.style.fontSize = `${scale}em`;
+	});
+}
+
+/** One display formula fitted to the width it has. */
 export function fitFormula(display: HTMLElement): void {
-	if (display.classList.contains('katex-broken')) return;
-	const next = display.nextElementSibling;
-	const lines = next instanceof HTMLElement && next.classList.contains('katex-broken') ? next : null;
-	display.hidden = false;
-	display.style.fontSize = '';
-	if (lines) lines.hidden = true;
-	if (fits(display)) return;
-	if (!lines) return shrink(display);
-	display.hidden = true;
-	lines.hidden = false;
-	lines.style.fontSize = '';
-	if (!fits(lines)) shrink(lines);
+	fitFormulas([display]);
 }
 
 /**
@@ -67,6 +86,8 @@ export function keepFormulasFitted(root: HTMLElement): () => void {
 			if (placeOf(all[middle]!).bottom > -margin) high = middle;
 			else low = middle + 1;
 		}
+		// Found first (measured only), then fitted together (changed, then measured once).
+		const near: HTMLElement[] = [];
 		for (let index = low; index < all.length; index += 1) {
 			const display = all[index]!;
 			if (!display.isConnected) {
@@ -76,8 +97,9 @@ export function keepFormulasFitted(root: HTMLElement): () => void {
 			if (placeOf(display).top > window.innerHeight + margin) break;
 			if (fitted.has(display)) continue;
 			fitted.add(display);
-			fitFormula(display);
+			near.push(display);
 		}
+		if (near.length) fitFormulas(near);
 	};
 	const soon = () => {
 		frame ||= requestAnimationFrame(fitNear);

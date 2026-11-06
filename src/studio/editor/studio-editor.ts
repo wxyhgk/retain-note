@@ -769,6 +769,12 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			listener.updated(() => report());
 		});
 		await crepe.create();
+		// ProseMirror keeps the text where it was itself, at a change that does not go to the caret (a click, an article
+		// shown), where it finds no scroll anchoring (it reads `style.overflowAnchor`, which WebKit has not got): it
+		// measures the page before the change and after it, which lays all of it out in the middle; in the Mac app, with
+		// its formulas, that was most of opening another article. The Studio does it there (scroll-anchor.ts), as Chrome
+		// does by itself: told so.
+		crepe.editor.action((ctx) => Object.assign(ctx.get(editorViewCtx).dom.style, { overflowAnchor: 'auto' }));
 		madeWith = { blocks, commands };
 	}
 
