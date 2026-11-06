@@ -29,7 +29,7 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .editor-panel { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
 /* 编辑于…: not written in the bar all the while (the author: fewer words); the title says it on hover (TopBar.tsx). */
 .studio-bar #edited-at { display: none; }
-/* The notes open, a tab each (wiring/note-tabs.ts): the row as tall as the books' beside it, the two lined up. */
+/* The notes open, a tab each (wiring/note-tabs.ts). */
 .note-tabs { display: flex; min-height: 38px; flex: none; align-items: center; gap: 2px; padding: 4px 8px; overflow-x: auto; border-bottom: 1px solid rgba(var(--gray), 0.2); scrollbar-width: none; }
 .note-tabs:empty, .note-tabs.is-alone { display: none; }
 .note-tab { display: flex; min-width: 72px; max-width: 200px; flex: 0 1 auto; align-items: center; border-radius: 6px; }
@@ -42,123 +42,15 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 /* The drive in the middle, the article kept open behind it; the bar keeps only the side panel's button. */
 .drive-page { display: flex; flex: 1; min-height: 0; flex-direction: column; padding: 28px clamp(20px, 5vw, 64px) 12px; }
 .drive-page[hidden] { display: none; }
-.studio-shell:is([data-view='drive'], [data-view='table'], [data-view='chat'], [data-view='apps'], [data-view='translate']) .editor-panel { display: none; }
-/* 翻译: RetainPDF's pages filling the middle, edge to edge; a line saying why when they cannot be reached. */
-.translate-page { display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.translate-page[hidden] { display: none; }
-.translate-page iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); }
-.translate-page iframe[hidden] { display: none; }
-.translate-unreachable { display: grid; flex: 1; place-content: center; justify-items: center; gap: 12px; padding: 24px; color: rgb(var(--gray)); font-size: 14px; line-height: 1.6; text-align: center; }
-.translate-unreachable[hidden] { display: none; }
-.translate-unreachable code { font-family: var(--font-mono); font-size: 13px; }
-/* 翻译 with its 笔记 (wiring/notes-split.ts): RetainPDF's pages left, the note right, a line between to drag. */
-/* The note's width beside a book or 书库, dragged (wiring/notes-split.ts): set on the grid and not inherited, so that a
-   step of the drag works out the grid's style alone, not that of all under it. */
-@property --notes-width { syntax: '<length-percentage>'; inherits: false; initial-value: 44%; }
-.studio-shell[data-view='translate'][data-notes='open'] .workspace-main { display: grid; grid-template-columns: minmax(320px, 1fr) min(var(--notes-width, 44%), calc(100% - 320px)); grid-template-rows: auto minmax(0, 1fr); }
-.studio-shell[data-view='translate'][data-notes='open'] .studio-bar { grid-column: 1 / -1; }
-.studio-shell[data-view='translate'][data-notes='open'] .translate-page { position: relative; grid-column: 1; grid-row: 2; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel { display: flex; grid-column: 2; grid-row: 2; border-left: 1px solid rgba(var(--gray), 0.2); }
-.studio-shell[data-resizing-notes] .translate-page iframe { pointer-events: none; }
-.notes-divider { display: none; }
-.studio-shell[data-view='translate'][data-notes='open'] .notes-divider { position: absolute; z-index: 5; top: 0; right: -4px; bottom: 0; display: block; width: 8px; cursor: col-resize; touch-action: none; }
-/* 收起 on the middle of the line, not at its top over RetainPDF's own buttons (关闭 sits there). */
-.notes-close { position: absolute; top: 50%; right: -7px; transform: translateY(-50%); display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 1px solid rgba(var(--gray), 0.3); border-radius: 6px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.notes-close:hover { color: rgb(var(--black)); }
-/* Only while the line is hovered (or the button has the keys): not a box over the book's page all the while. */
-.notes-divider .notes-close { opacity: 0; transition: opacity 0.12s; }
-.notes-divider:hover .notes-close, .notes-close:focus-visible { opacity: 1; }
-/* The note beside the pages is narrow: its head smaller and tighter, the blog's properties (date, kind, 草稿/发布), icon
-   and cover put away (they are there when the note is opened on its own). */
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel { --studio-editor-padding: 28px; --studio-title-size: 26px; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel .page-head { padding-top: 22px; }
-.studio-shell[data-view='translate'][data-notes='open'] .editor-panel :is(.page-properties, .page-head-actions, .page-cover) { display: none; }
-/* A passage just quoted (摘到笔记): its paragraph lit, fading, to see where it went. */
-@keyframes retainpdf-quote-arrive { from { background: rgba(var(--black), 0.08); } to { background: rgba(var(--black), 0); } }
-.crepe-host [data-just-quoted] { border-radius: 4px; animation: retainpdf-quote-arrive 1.6s ease-out; }
-/* 书 beside a note (wiring/book-tabs.ts): the note on the left, the books on its right, a tab each (as SiYuan opens a PDF
-   beside a document: the author, 2026-11-05); the line between them dragged sets the books' width. */
-.books-page { display: flex; min-height: 0; flex-direction: column; }
-.books-page[hidden] { display: none; }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .workspace-main { display: grid; grid-template-columns: minmax(320px, 1fr) min(var(--notes-width, 50%), calc(100% - 320px)); grid-template-rows: auto minmax(0, 1fr); }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .studio-bar { grid-column: 1 / -1; }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .books-page { position: relative; grid-column: 2; grid-row: 2; border-left: 1px solid rgba(var(--gray), 0.2); }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .editor-panel { grid-column: 1; grid-row: 2; --studio-editor-padding: 28px; --studio-title-size: 26px; }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .editor-panel .page-head { padding-top: 22px; }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'] .notes-divider { position: absolute; z-index: 5; top: 0; left: -4px; bottom: 0; display: block; width: 8px; cursor: col-resize; touch-action: none; }
-/* ⤢ 整页读: the book over the whole middle, the note put away meanwhile (kept as it was, quotes still going into it). */
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'][data-books-wide] .workspace-main { grid-template-columns: 0 minmax(0, 1fr); }
-.studio-shell:is([data-view='editor'], :not([data-view]))[data-books='open'][data-books-wide] :is(.editor-panel, .notes-divider) { display: none; }
-.studio-shell[data-resizing-notes] .books-page iframe { pointer-events: none; }
-/* The note kept at its width while the line is dragged (notes-split.ts): cut off, or with room beside it, meanwhile. */
-.studio-shell[data-resizing-notes] .editor-panel { overflow: hidden; }
-.studio-shell[data-resizing-notes] .editor-panel .editor-scroll { flex: none; }
-/* One row over a note's books: the tabs (and ＋) shrinking first, then the reader's controls (BookControls.tsx), ⤢. */
-.book-tabs { display: flex; min-height: 38px; flex: none; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid rgba(var(--gray), 0.2); container-type: inline-size; }
-.book-tab-list { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 2px; overflow: hidden; }
-.book-tab { display: flex; min-width: 64px; max-width: 220px; flex: 0 1 auto; align-items: center; border-radius: 6px; }
-/* Crowded: the shown tab alone, the others in ▾'s list. */
-.book-tabs.is-crowded .book-tab:not(:has([aria-selected='true'])) { display: none; }
-.book-tabs.is-crowded .book-tab { min-width: 0; }
-.book-tabs-more { display: grid; width: 22px; height: 22px; flex: none; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
-.book-tabs-more[hidden] { display: none; }
-.book-tabs-more:hover { background: rgba(var(--gray), 0.18); color: rgb(var(--black)); }
-.book-controls { display: flex; flex: none; align-items: center; gap: 2px; }
-.book-controls[hidden] { display: none; }
-.book-control, .book-mode, .book-page { display: inline-flex; height: 26px; align-items: center; gap: 4px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
-.book-control svg, .book-mode svg { width: 15px; height: 15px; flex: none; }
-.book-control:hover, .book-mode:hover, .book-page:hover { background: rgba(var(--gray), 0.14); color: rgb(var(--black)); }
-.book-control:disabled, .book-mode:disabled, .book-page:disabled { opacity: 0.45; cursor: default; }
-.book-control[aria-pressed='true'] { background: rgba(var(--gray), 0.14); color: rgb(var(--black)); }
-.book-modes { display: flex; padding: 2px; border-radius: 8px; background: rgba(var(--gray), 0.1); }
-.book-mode { height: 22px; padding: 0 6px; }
-.book-mode[aria-checked='true'] { background: var(--surface); box-shadow: 0 0 0 1px rgba(var(--gray), 0.2); color: rgb(var(--black)); font-weight: 600; }
-.book-page { gap: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
-.book-page-count { color: rgb(var(--gray)); }
-.book-page-input { width: 56px; height: 24px; padding: 0 6px; border: 1px solid rgb(var(--gray)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; text-align: center; outline: none; }
-/* Narrowest: the page alone, not of how many. */
-@container (max-width: 340px) { .book-page-count { display: none; } }
-.book-tab:hover, .book-tab:has([aria-selected='true']) { background: rgba(var(--gray), 0.12); }
-.book-tab-name { min-width: 0; overflow: hidden; padding: 4px 4px 4px 9px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.book-tab-name[aria-selected='true'] { color: rgb(var(--black)); font-weight: 600; }
-.book-tab-close, .book-tabs-add, .book-tabs-wide { display: grid; width: 22px; height: 22px; flex: none; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: rgb(var(--gray)); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
-.book-tab-close { margin-right: 3px; opacity: 0; }
-.book-tab:hover .book-tab-close, .book-tab:has([aria-selected='true']) .book-tab-close, .book-tab-close:focus-visible { opacity: 1; }
-.book-tab-close:hover, .book-tabs-add:hover, .book-tabs-wide:hover { background: rgba(var(--gray), 0.18); color: rgb(var(--black)); }
-.book-frames { position: relative; flex: 1; min-height: 0; }
-.book-frame { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; pointer-events: none; }
-.book-frame[data-shown] { visibility: visible; pointer-events: auto; }
-.book-frame iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); }
-.book-frame iframe[hidden] { display: none; }
-.book-tabs-wide { margin-left: auto; }
-.book-tabs-wide[hidden] { display: none; }
-.book-tabs-wide[aria-pressed='true'] { background: rgba(var(--gray), 0.14); color: rgb(var(--black)); }
-.book-tabs-empty { max-width: 360px; margin: 64px auto 0; padding: 0 24px; color: rgb(var(--gray)); font-size: 14px; line-height: 1.7; text-align: center; }
-.book-tabs-empty[hidden] { display: none; }
-.translate-unreachable-actions { display: flex; gap: 8px; }
-/* 重试 as 小程序's 新建; 改地址 beside it, lighter. */
-.translate-unreachable-actions button { height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: rgb(var(--black)); color: var(--surface); font: inherit; font-size: 13px; cursor: pointer; }
-.translate-unreachable-actions button + button { border: 1px solid rgba(var(--gray), 0.3); background: transparent; color: inherit; }
-/* Where the next passage quoted from a book beside goes (studio-editor.ts showQuoteSpot): faint, while the keys are elsewhere.
-   Taking no room (a line of no width at the caret, one of no height after the last block): shown and hidden, nothing
-   moves (it moved what was clicked as the note took the keys, and the click was lost). */
-.crepe-host .milkdown .ProseMirror .quote-spot { pointer-events: none; user-select: none; }
-.crepe-host .milkdown .ProseMirror .quote-spot-caret { position: relative; display: inline-block; width: 0; height: 1.1em; vertical-align: -0.15em; }
-.crepe-host .milkdown .ProseMirror .quote-spot-caret::after { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; border-radius: 1px; background: rgb(var(--gray)); opacity: 0.55; content: ''; }
-/* After the last block: a faint line alone, no words. */
-.crepe-host .milkdown .ProseMirror .quote-spot-end { position: relative; height: 0; }
+.studio-shell:is([data-view='drive'], [data-view='table'], [data-view='chat'], [data-view='apps']) .editor-panel { display: none; }
 /* 写点什么… only on the line being written (the note has the keys), or on an empty note's one line: not left standing
-   under a note read beside a book. */
+   under a note only read. */
 .crepe-host .milkdown .ProseMirror:not(.ProseMirror-focused) > .crepe-placeholder:not(:only-child)::before { content: none; }
-.crepe-host .milkdown .ProseMirror .quote-spot-end::before { position: absolute; top: 6px; right: 0; left: 0; padding-top: 4px; border-top: 1px dashed rgb(var(--gray-light)); content: ''; }
-.crepe-host .milkdown .ProseMirror.ProseMirror-focused .quote-spot { visibility: hidden; }
 /* A passage quoted from RetainPDF (editor/retainpdf-source.ts): the note's own paragraphs; where it is, RetainPDF's mark
    and the book and page, small, in the top right corner of the first (floated: its first line goes round it). */
-.retainpdf-source { float: right; display: inline-flex; max-width: 45%; height: 22px; align-items: center; gap: 4px; margin: 0.15em 0 0 10px; padding: 0 6px 0 4px; border-radius: 6px; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); line-height: 1; opacity: 0.8; cursor: pointer; transition: opacity 120ms, background 120ms; }
+.retainpdf-source { float: right; display: inline-flex; max-width: 45%; height: 22px; align-items: center; gap: 4px; margin: 0.15em 0 0 10px; padding: 0 6px 0 4px; border-radius: 6px; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); line-height: 1; opacity: 0.8; cursor: default; transition: opacity 120ms, background 120ms; }
 .retainpdf-source svg { flex: none; width: 14px; height: 15px; }
 .retainpdf-source[data-shown]::after { overflow: hidden; content: attr(data-shown); text-overflow: ellipsis; white-space: nowrap; }
-.crepe-host p:has(> .retainpdf-source.is-reading) { border-radius: 4px; background: rgba(var(--black), 0.05); box-shadow: -6px 0 0 rgba(var(--black), 0.05), 6px 0 0 rgba(var(--black), 0.05); }
-.retainpdf-source.is-reading { color: rgb(var(--black)); opacity: 1; }
 .retainpdf-source:hover, .retainpdf-source.is-selected { background: var(--studio-fill-2); color: rgb(var(--black)); opacity: 1; }
 /*
  * Scrollbars: thin, a rounded gray thumb on no track, darker under the pointer. The system's
@@ -639,19 +531,4 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .pm-file-card-more:hover { background: var(--studio-fill-2); color: rgb(var(--black)); }
 .crepe-host .milkdown .ProseMirror a:has(> .pm-file-mention) { color: inherit; text-decoration: none; cursor: pointer; }
 
-/* ＋'s books (shell/dialogs/BookPickDialog.tsx): the library as covers, found by title. Black, white and gray. */
-.book-pick-search { width: 100%; height: 32px; padding: 0 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 14px; outline: none; }
-.book-pick-search:focus { border-color: rgb(var(--gray)); }
-.book-pick-grid { display: grid; max-height: min(60vh, 560px); grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 14px; margin: 0; padding: 2px 2px 4px; overflow-y: auto; list-style: none; }
-.book-pick-book { display: flex; width: 100%; flex-direction: column; gap: 3px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.book-pick-book:disabled { cursor: default; opacity: 0.5; }
-.book-pick-cover { display: grid; overflow: hidden; aspect-ratio: 3 / 4; margin-bottom: 6px; border-radius: 4px; background: rgba(var(--gray), 0.08); box-shadow: 0 0 0 1px rgba(var(--gray), 0.22); place-items: center; }
-.book-pick-cover img { width: 100%; height: 100%; object-fit: cover; }
-.book-pick-cover-title { display: -webkit-box; overflow: hidden; padding: 10px; color: rgb(var(--gray)); font-size: 12px; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-.book-pick-book:not(:disabled):hover .book-pick-cover, .book-pick-book:focus-visible .book-pick-cover { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); }
-.book-pick-book[aria-current='true'] .book-pick-cover { box-shadow: 0 0 0 2px rgb(var(--gray)); }
-.book-pick-book:focus-visible { outline: none; }
-.book-pick-name { display: -webkit-box; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.book-pick-meta { color: rgb(var(--gray)); font-size: 12px; }
-.book-pick-empty { margin: 24px 0; color: rgb(var(--gray)); text-align: center; }
 

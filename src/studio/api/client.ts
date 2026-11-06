@@ -925,13 +925,6 @@ export function putBelowImage(slug: string, image: string, markdown: string): Pr
 /** The language the Studio speaks: chosen (`system`: the browser's), and the languages there are. */
 export type LocalesShown = { chosen: string; locales: Array<{ id: string; name: string }> };
 
-/**
- * 翻译 (server/retainpdf-settings.mjs): where RetainPDF's pages are, and the address used when none is set; where its
- * API is (`apiUrl` set, or empty: `api` is the pages'), and whether its key is set (never the key itself).
- */
-/** 设置 › RetainPDF: the addresses used, whether a key is set; what was found from RetainPDF's pages (its API, whether it has a key). */
-export type RetainpdfShown = { url: string; default: string; isDefault: boolean; apiUrl: string; api: string; keySet: boolean; found: { api: string | null; key: boolean } };
-
 /** 其他设备访问 (server/remote/remote-access.mjs): on or off, where another device may reach this Mac, the devices paired. */
 export type RemoteShown = {
 	enabled: boolean;
@@ -965,49 +958,4 @@ export function localeSettings(): Promise<LocalesShown> {
 
 export function saveLocale(locale: string): Promise<LocalesShown> {
 	return request<LocalesShown>('/api/studio/settings/locale', jsonOptions('PUT', { locale }));
-}
-
-export function retainpdfSettings(): Promise<RetainpdfShown> {
-	return request<RetainpdfShown>('/api/studio/settings/retainpdf');
-}
-
-/** Empty `url`: the default address again; empty `apiUrl`: the pages'; `apiKey` not given: kept, empty: taken away. */
-export function saveRetainpdf(url: string, api: { apiUrl?: string; apiKey?: string } = {}): Promise<RetainpdfShown> {
-	return request<RetainpdfShown>('/api/studio/settings/retainpdf', jsonOptions('PUT', { url, ...api }));
-}
-
-/** Whether RetainPDF's API answers with the key set (the books the AIs read), and how many books it has. */
-export function checkRetainpdf(): Promise<{ ok: true; books: number }> {
-	return request('/api/studio/settings/retainpdf/check');
-}
-
-/** RetainPDF's books, the latest read first (server/retainpdf-library.mjs): `job_id` the translation last read. */
-export function retainpdfBooks(limit?: number): Promise<{ books: Array<{ document_id: string; title: string | null; pages: number | null; job_id: string | null }> }> {
-	return request(`/api/studio/retainpdf/books${limit ? `?limit=${limit}` : ''}`);
-}
-
-/** Where a book's cover is (fetched by the Studio's server, RetainPDF's key kept there). */
-export const retainpdfCover = (documentId: string): string => `/api/studio/retainpdf/books/${encodeURIComponent(documentId)}/cover`;
-
-/** A passage of a book found by its words (⌘K): its book, job, page (from 1) and block, and the words round it. */
-export type BookHit = { document_id: string; title: string | null; job_id: string; page: number; block: string; source: string | null; translated: string | null };
-
-/** The words in RetainPDF's books, source and translation (server/retainpdf-library.mjs): a few passages. */
-export function searchBooks(query: string, signal?: AbortSignal): Promise<{ hits: BookHit[] }> {
-	return request(`/api/studio/retainpdf/search?${new URLSearchParams({ q: query })}`, { signal });
-}
-
-/** A note's passages of a book (the server's reading of the notes): the page, the block, a few words of each. */
-export type NoteQuotes = { slug: string; title: string; icon?: string; quotes: Array<{ job: string; block: string; page: number | null; text: string }> };
-
-/** What the notes quote of a book (its id, or its job), note by note. */
-export function bookQuotes(book: { job_id: string; document_id: string | null }, signal?: AbortSignal): Promise<{ notes: NoteQuotes[] }> {
-	const asked = new URLSearchParams({ job: book.job_id });
-	if (book.document_id) asked.set('document', book.document_id);
-	return request(`/api/studio/retainpdf/quotes?${asked}`, { signal });
-}
-
-/** What is read in 翻译 (server/retainpdf-reading.mjs), told the AIs; null: nothing. */
-export function tellRetainpdfReading(reading: { job_id: string; document_id: string | null; title: string | null; page: number | null; pages: number | null; notes: { slug: string; title: string } | null; others?: Array<{ job_id: string; document_id: string | null; title: string | null }> } | null): Promise<unknown> {
-	return request('/api/studio/retainpdf/reading', jsonOptions('PUT', reading));
 }

@@ -36,8 +36,6 @@ import {
 	tellStarted,
 	openArticleFileInApp,
 	revealArticleFile,
-	retainpdfBooks,
-	tellRetainpdfReading,
 } from './api/client';
 import { bindTitleFocus } from './editor/block-menu';
 import { usePictureSizes } from './editor/figure-block';
@@ -96,14 +94,7 @@ import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { Studio } from './wiring/studio';
 import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
-import { createRetainpdfView, type RetainpdfBook, type RetainpdfQuote, type RetainpdfReading } from './wiring/retainpdf-view';
-import { createBookTabs } from './wiring/book-tabs';
-import { bookPassages, citedBooks } from './editor/retainpdf-source';
 import { createNoteTabs } from './wiring/note-tabs';
-import { createQuotePanel, type QuoteBook } from './quotes/quote-panel';
-import { createNotesSplit } from './wiring/notes-split';
-import { markReadingPage, rememberPage } from './wiring/book-places';
-import { followQuoteOpens, quoteMarkdown, RETAINPDF_NAVIGATE, type RetainpdfOpen, type RetainpdfTarget } from './editor/retainpdf-quote';
 import { createAiChat } from './wiring/ai-chat';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
@@ -144,7 +135,6 @@ mountShell(shell, {
 	},
 	pagesUnder: (slug) => articleList.childrenOf(slug),
 	toggleFavorite: (slug) => pages.starPage(slug ?? session.slug),
-	toggleBooks: () => setBooksOpen(!booksSplit.open),
 	forward: () => pages.visited.step(1),
 	chooseTab: (tab) => sidePanel.choose(tab),
 	togglePanel: () => sidePanel.toggle(),
@@ -186,8 +176,6 @@ watchOverflow(editorScroll);
 
 /** The open article's title as typed (the plugins' `ctx.studio.article()`). */
 let openTitle = '';
-/** 摘录 made (its tab and RetainPDF's frame, further down): a page shown before then has nothing to tell it. */
-let quotesWired = false;
 /** The parts, for the features (wiring/), each read when used: some features are made before the parts they reach. */
 const studio: Studio = {
 	shell,
@@ -600,7 +588,6 @@ const editor = createStudioEditor(shell.querySelector<HTMLElement>('#crepe-edito
 	insertTemplate: (view) => void insertTemplate(view),
 	changed: (markdown) => {
 		session.editBody(markdown);
-		quotesChanged();
 	},
 	async pickArticle() {
 		const picked = await quickFind.pick();
@@ -680,9 +667,6 @@ const session = new ArticleSession(
 			// The files it names, once it is shown (a book's take a while to read).
 			filePanel.sourceChanged();
 			chat.aiPanel.articleShown();
-			// 书 out: this note's books beside it (found once it is shown: the ones it quotes).
-			if (!again && booksSplit.open) showNoteBooks();
-			refreshQuotes();
 			return markdown;
 		},
 		review(article, body, from) {
@@ -712,7 +696,6 @@ const session = new ArticleSession(
 			terminal.showArticle(article.slug);
 			chat.aiPanel.showArticle({ slug: article.slug, title: openTitle });
 			noteTabs.shown(article.slug, openTitle, articleList.articles().find((each) => each.slug === article.slug)?.icon ?? '');
-			refreshQuotes();
 			void library.load(article.slug);
 			const url = new URL(window.location.href);
 			url.searchParams.set('article', article.slug);
@@ -733,7 +716,6 @@ const session = new ArticleSession(
 				// The AI panel's chip of the article open, named anew too (not left as it was till it is taken off and on).
 				chat.aiPanel.showArticle({ slug: session.slug, title: openTitle });
 				noteTabs.retitled(session.slug, openTitle);
-				refreshQuotes();
 			}
 		},
 		saved(slug, saved, problems) {
@@ -831,401 +813,6 @@ const quickFind = createQuickFind({
 const drive = createDrive(studio);
 
 // All the articles, as a table or a board (article-table.ts).
-// 翻译: RetainPDF's own pages in the middle, loaded the first time it is shown.
-const translateView = shell.querySelector<HTMLElement>('#translate-view')!;
-// Its 笔记: the note being written (the page open in the Studio) beside it (wiring/notes-split.ts), opened and put away
-// from either side; what is quoted goes into it, whichever book it is from (以笔记为根: a note quotes several books, and
-// they come out beside it as tabs). Not a page of notes per book any more: the 读书笔记 pages made so are pages as any.
-// While it is open (and 翻译 shown) the right column is folded away, the note wanting the room, and the bar says the note
-// as for an article (its title, saving).
-const notesSplit = createNotesSplit(shell, translateView, { close: () => closeNotes() });
-/** The note the author has put the caret in beside RetainPDF since it came out: passages quoted go there, not at its end. */
-let caretBeside: string | null = null;
-function setNotesOpen(open: boolean): void {
-	notesSplit.open = open;
-	sidePanel.fold(open && shellState.get().view === 'translate');
-	shellState.set({ notesOpen: open });
-	tellReading();
-	markQuoteSpot();
-}
-/** What RetainPDF's reader said it shows (`reading`); null: nothing, or a RetainPDF that does not say. */
-let readerShows: RetainpdfReading | null = null;
-/** The last told the server, not told again. */
-let toldReading = 'null';
-/**
- * What the author reads, told the server for the AIs (server/retainpdf-reading.mjs): while 翻译 is shown, the book its
- * reader shows (else the book whose notes are open), its page, its page of notes; nothing elsewhere.
- */
-function tellReading(): void {
-	const view = shellState.get().view;
-	const beside = view === 'editor' && booksSplit.open ? bookTabs.reading() : null;
-	const book: (RetainpdfBook & { page_idx?: number | null; page_count?: number | null }) | null =
-		view === 'editor' ? beside : view === 'translate' ? readerShows : null;
-	const notes = session.slug && ((beside && view === 'editor') || (book && view === 'translate' && quotesOpen))
-		? { slug: session.slug, title: openTitle }
-		: null;
-	markReadingPage(view === 'translate' ? readerShows : beside);
-	chat.aiPanel.showBook(book ? { title: book.title, page: typeof book.page_idx === 'number' ? book.page_idx + 1 : null } : null);
-	// The other books open beside the note, for the AIs to know of them too (not only the one shown).
-	const others = beside ? bookTabs.books().filter((each) => each.job_id !== beside.job_id).map(({ job_id, document_id, title }) => ({ job_id, document_id, title })) : [];
-	const told = book
-		? { job_id: book.job_id, document_id: book.document_id, title: book.title, page: typeof book.page_idx === 'number' ? book.page_idx + 1 : null, pages: book.page_count ?? null, notes, ...(others.length ? { others } : {}) }
-		: null;
-	const said = JSON.stringify(told);
-	if (said === toldReading) return;
-	toldReading = said;
-	tellRetainpdfReading(told).catch(() => {
-		toldReading = '';
-	});
-}
-// 摘录 (quotes/QuotePanel.tsx): while a book is read in 书库, the right column's tab of what is quoted from it: into which
-// note (the one being written, changed there), the book's passages in it and in other notes, a line written after one.
-// RetainPDF's 笔记 (open-notes, close-notes) puts it out and away; leaving 书库 takes it out. The note is not put beside
-// the book there any more (the author: 书库里的笔记重新设计, 2026-11-05).
-let quotesOpen = false;
-/**
- * The book 摘录 is of: the one the reader says it shows (`reading`), else the one 笔记 or 摘 was pressed in (a RetainPDF
- * before `reading` says no more); the reader left (its 主页), still that book, no page read.
- */
-let quotesBook: QuoteBook | null = null;
-/** A passage quoted with no note being written: kept till one is picked. */
-let pendingQuote: RetainpdfQuote | null = null;
-const quotePanel = createQuotePanel({
-	show(passage) {
-		void retainpdf.navigate({ job_id: passage.job, block_id: passage.block, ...(passage.page ? { page_idx: passage.page - 1 } : {}) });
-	},
-	write(passage, text) {
-		editor.insertMarkdown(`${text.replace(/\n+/gu, ' ')}\n`, { after: passage.to });
-		refreshQuotes();
-	},
-	async pick(slug) {
-		if (slug) await session.open(slug);
-		else await pages.newPageHere();
-		if (pendingQuote && session.slug) {
-			const quote = pendingQuote;
-			pendingQuote = null;
-			placeQuote(quote);
-		}
-		quotePanel.set({ asking: Boolean(pendingQuote) });
-		refreshQuotes();
-	},
-	pages: () => [...articleList.articles()].sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0)),
-	openNote() {
-		const book = quotesBook;
-		hideQuotes();
-		if (book) void openBookBesideNote(book, typeof book.page_idx === 'number' ? { job_id: book.job_id, page_idx: book.page_idx } : undefined);
-		else showView('editor');
-	},
-	openOther(slug, find) {
-		showView('editor');
-		void pages.openAt(slug, find);
-	},
-});
-/** What 摘录 shows, again: the note, the book read, the book's passages in the note; RetainPDF told which are quoted. */
-function refreshQuotes(): void {
-	tellBesideQuoted();
-	if (!quotesWired) return;
-	const book = shellState.get().view === 'translate' ? quotesBook : null;
-	const view = editor.view();
-	const passages = book && view && session.slug ? bookPassages(view.state.doc, book) : [];
-	quotePanel.set({ note: session.slug ? { slug: session.slug, title: openTitle || t('无标题') } : null, book, passages });
-	if (book) retainpdf.quoted(book, passages.map((passage) => passage.block));
-	if (quotesOpen) retainpdf.notes(true, session.slug ? openTitle || t('无标题') : null);
-}
-/** The books beside the note: each told which of its passages the note quotes, which its reader marks (as 书库's 摘录 does). */
-function tellBesideQuoted(): void {
-	const view = editor.view();
-	if (!booksSplit.open || shellState.get().view !== 'editor' || !view || booksOf !== session.slug) return;
-	const doc = view.state.doc;
-	bookTabs.tellQuoted((book) => bookPassages(doc, book).map((passage) => passage.block));
-}
-let quotesTimer = 0;
-/** The note typed in: 摘录 (and the books beside it) again a moment after (not at every key). */
-function quotesChanged(): void {
-	if (!(quotesWired && quotesOpen) && !booksSplit.open) return;
-	window.clearTimeout(quotesTimer);
-	quotesTimer = window.setTimeout(refreshQuotes, 300);
-}
-function showQuotes(): void {
-	if (!quotesOpen) sidePanel.addTab(quotePanel.panel);
-	else sidePanel.show('quotes');
-	quotesOpen = true;
-	refreshQuotes();
-	tellReading();
-}
-function hideQuotes(): void {
-	if (!quotesWired || !quotesOpen) return;
-	quotesOpen = false;
-	pendingQuote = null;
-	quotePanel.set({ asking: false });
-	sidePanel.removeOwnTab('quotes');
-	retainpdf.notes(false);
-	tellReading();
-}
-function closeNotes(): void {
-	hideQuotes();
-}
-/**
- * A passage quoted in 书库 into the note being written: after the last passage of its book there, else at its end; the
- * caret and the keys left where they are (in the book). 摘录 shows it.
- */
-function placeQuote(quote: RetainpdfQuote): void {
-	const view = editor.view();
-	if (!view) return;
-	const passages = bookPassages(view.state.doc, { job_id: quote.job_id, document_id: quote.document_id });
-	const { doc } = view.state;
-	const last = doc.lastChild;
-	// After the last block, or before the empty paragraph left at the end for writing on.
-	const end = last && last.type.name === 'paragraph' && !last.content.size && doc.childCount > 1 ? doc.content.size - last.nodeSize : doc.content.size;
-	const placed = editor.insertMarkdown(
-		quoteMarkdown({ book: quote.title, document: quote.document_id, job: quote.job_id, block: quote.item_id, page: quote.page_idx + 1, source: quote.source_text, translated: quote.translated_text }),
-		{ after: passages.at(-1)?.to ?? end },
-	);
-	if (placed) {
-		placed.dataset.justQuoted = '';
-		window.setTimeout(() => delete placed.dataset.justQuoted, 1600);
-	}
-	showToast(t('已摘到「{title}」', { title: openTitle || t('无标题') }));
-	refreshQuotes();
-}
-// Written in (the caret put in the note beside RetainPDF): passages quoted go where the caret is from then on. Beside its
-// books, once typed in (a quote's mark pressed puts the caret there too, but is not writing).
-const noteEditor = shell.querySelector<HTMLElement>('#crepe-editor')!;
-noteEditor.addEventListener('focusin', () => {
-	if (notesSplit.open && shellState.get().view === 'translate') caretBeside = session.slug;
-	markQuoteSpot();
-});
-noteEditor.addEventListener('beforeinput', () => {
-	if (booksOf === session.slug) caretInNote = true;
-	markQuoteSpot();
-});
-/**
- * Where the next passage quoted goes, marked in the note while a book is beside it (studio-editor.ts showQuoteSpot):
- * at the caret once the author has written there (or quoted: after that passage), else after its last block.
- */
-function markQuoteSpot(): void {
-	const view = shellState.get().view;
-	const besideBooks = view === 'editor' && booksSplit.open && booksOf === session.slug;
-	const besideReader = view === 'translate' && notesSplit.open;
-	editor.showQuoteSpot(besideBooks ? (caretInNote ? 'caret' : 'end') : besideReader ? (caretBeside === session.slug ? 'caret' : 'end') : null);
-}
-const retainpdf = createRetainpdfView(translateView, {
-	openSettings: () => openSettings('retainpdf'),
-	openNotes(book) {
-		if (quotesBook?.job_id !== book.job_id) quotesBook = { ...book, page_idx: readerShows?.job_id === book.job_id ? readerShows.page_idx : null };
-		showQuotes();
-	},
-	closeNotes,
-	reading(reading) {
-		readerShows = reading;
-		quotesBook = reading ? { job_id: reading.job_id, document_id: reading.document_id, title: reading.title, page_idx: reading.page_idx } : quotesBook && { ...quotesBook, page_idx: null };
-		if (reading && reading.page_idx !== null) rememberPage(reading.job_id, reading.page_idx);
-		tellReading();
-		refreshQuotes();
-	},
-	// Its reader's AI: the Studio's own, which reads RetainPDF's books (told the book and page read, tellReading).
-	askAi() {
-		chat.showAi();
-		chat.aiPanel.focus();
-	},
-	// A book clicked to read in 书库 (open-book): beside the note being written, a tab of it (以笔记为根); ⤢ on the tabs reads
-	// it over the whole middle.
-	openBook: (book, page) => void openBookBesideNote(book, page === null ? undefined : { job_id: book.job_id, page_idx: page }),
-	// 摘到笔记: the passage put in the note being written, opened beside RetainPDF when it is not; where the caret is when
-	// the author has been writing in it, else after the last block. Shown where it went. The book comes out beside the note
-	// then (it is quoted there).
-	quote(quote) {
-		if (quotesBook?.job_id !== quote.job_id) quotesBook = { job_id: quote.job_id, document_id: quote.document_id, title: quote.title, page_idx: readerShows ? readerShows.page_idx : null };
-		showQuotes();
-		if (session.slug) return placeQuote(quote);
-		pendingQuote = quote;
-		quotePanel.set({ asking: true });
-	},
-});
-quotesWired = true;
-/** A book of 书库's to read: the note being written shown (a new one when none is open), the book beside it at `page`. */
-/**
- * A book to read, from wherever it is asked (书库, a quote's mark, an AI's source, ⌘K): the note being written shown (a
- * new one when none is open), the book beside it, at `target` when given (else where it was left). Books are read
- * beside a note, never in 书库 (as SiYuan: the note is the page, a book a column beside it; 书库 is for picking them).
- */
-async function openBookBesideNote(book: RetainpdfBook, target?: RetainpdfTarget): Promise<void> {
-	if (shellState.get().view !== 'editor') showView('editor');
-	if (!session.slug) await pages.newPage();
-	if (!session.slug) return;
-	if (booksSplit.open) {
-		bookTabs.open(book, target);
-	} else if (target) {
-		setBooksOpen(true, { book, target });
-	} else {
-		setBooksOpen(true);
-		bookTabs.open(book);
-	}
-}
-/** A passage quoted (摘到笔记) into the note shown: where the caret is, or after the last block; shown where it went. */
-function putQuote(quote: RetainpdfQuote, where: 'caret' | 'end'): void {
-	{
-		const placed = editor.insertMarkdown(
-			quoteMarkdown({
-				book: quote.title,
-				document: quote.document_id,
-				job: quote.job_id,
-				block: quote.item_id,
-				page: quote.page_idx + 1,
-				source: quote.source_text,
-				translated: quote.translated_text,
-			}),
-			where,
-			// The keys to the note: written on at once, after the passage (not first clicked back into).
-			{ focus: true },
-		);
-		// The caret after it now: the next passage goes after this one, not at the note's end.
-		if (placed) {
-			caretInNote = booksOf === session.slug;
-			if (notesSplit.open && shellState.get().view === 'translate') caretBeside = session.slug;
-			markQuoteSpot();
-		}
-		if (placed) {
-			placed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-			placed.dataset.justQuoted = '';
-			window.setTimeout(() => delete placed.dataset.justQuoted, 1600);
-		}
-		showToast(t('已摘到「{title}」', { title: openTitle || session.slug }));
-	}
-}
-
-// 书 beside a note (以笔记为根): the books it quotes, and any opened beside it, a tab each over RetainPDF's reader
-// (wiring/book-tabs.ts); which, the one shown, and the ones closed kept for each note in this browser. The note stays
-// the page: a quote's mark shows its passage beside it, and what is quoted from them goes into it.
-const booksView = shell.querySelector<HTMLElement>('#books-view')!;
-const booksSplit = createNotesSplit(shell, booksView, { close: () => setBooksOpen(false) }, { flag: 'books', closeLabel: t('收起旁边的书') });
-const NOTE_BOOKS_KEY = 'retainpdf-note-books';
-const BOOKS_OPEN_KEY = 'retainpdf-books-open';
-type NoteBooks = { books: RetainpdfBook[]; shown: string | null; closed: string[] };
-function keptNoteBooks(slug: string): NoteBooks | null {
-	try {
-		const all = JSON.parse(localStorage.getItem(NOTE_BOOKS_KEY) || '{}') as Record<string, NoteBooks>;
-		const kept = all[slug];
-		return kept && Array.isArray(kept.books) ? { books: kept.books, shown: kept.shown ?? null, closed: Array.isArray(kept.closed) ? kept.closed : [] } : null;
-	} catch {
-		return null;
-	}
-}
-function keepNoteBooks(slug: string, kept: NoteBooks): void {
-	try {
-		const all = JSON.parse(localStorage.getItem(NOTE_BOOKS_KEY) || '{}') as Record<string, NoteBooks>;
-		all[slug] = kept;
-		localStorage.setItem(NOTE_BOOKS_KEY, JSON.stringify(all));
-	} catch {
-		// Not kept: the note's books are found again from what it quotes.
-	}
-}
-/** The note whose books the tabs are; the books they were (to tell which the author closed); the caret put in it since. */
-let booksOf: string | null = null;
-let tabJobs: string[] = [];
-let caretInNote = false;
-/** The note's books: those kept for it, then (not closed) the ones it quotes. */
-function noteBooks(slug: string): { books: RetainpdfBook[]; shown: string | null } {
-	const kept = keptNoteBooks(slug);
-	const books = [...(kept?.books ?? [])];
-	const view = editor.view();
-	for (const book of view ? citedBooks(view.state.doc) : []) {
-		if (!books.some((each) => each.job_id === book.job_id) && !kept?.closed.includes(book.job_id)) books.push({ ...book });
-	}
-	return { books, shown: kept?.shown ?? null };
-}
-const bookTabs = createBookTabs(booksView, {
-	openSettings: () => openSettings('retainpdf'),
-	wide: (wide) => setBooksWide(wide),
-	quote(quote) {
-		if (!session.slug || booksOf !== session.slug) return;
-		putQuote(quote, caretInNote ? 'caret' : 'end');
-	},
-	askAi() {
-		chat.showAi();
-		chat.aiPanel.focus();
-	},
-	reading(reading) {
-		if (reading && reading.page_idx !== null) rememberPage(reading.job_id, reading.page_idx);
-		tellReading();
-	},
-	changed(books, shown) {
-		if (!booksOf) return;
-		const jobs = books.map((book) => book.job_id);
-		const before = keptNoteBooks(booksOf);
-		const closed = [...new Set([...(before?.closed ?? []), ...tabJobs])].filter((job) => !jobs.includes(job));
-		tabJobs = jobs;
-		keepNoteBooks(booksOf, { books, shown, closed });
-	},
-	pick: () => pickBook(),
-});
-/** The note shown's books as the tabs (once for each time it is shown). */
-function showNoteBooks(): void {
-	if (!session.slug || booksOf === session.slug) return;
-	booksOf = session.slug;
-	caretInNote = false;
-	const { books, shown } = noteBooks(session.slug);
-	tabJobs = books.map((book) => book.job_id);
-	bookTabs.setBooks(books, shown);
-	tellBesideQuoted();
-	markQuoteSpot();
-}
-/**
- * ⤢ 整页读: the book shown over the whole middle, the note put away meanwhile (what is quoted still goes into it); ⤡, or
- * the books put away, back beside the note.
- */
-function setBooksWide(wide: boolean): void {
-	if (wide) shell.dataset.booksWide = '';
-	else delete shell.dataset.booksWide;
-	bookTabs.setWide(wide);
-}
-/** 书 out beside the note, or put away; `first`, a book to show at a passage as it comes out. */
-function setBooksOpen(open: boolean, first?: { book: RetainpdfBook; target: RetainpdfOpen }): void {
-	booksSplit.open = open;
-	if (!open) setBooksWide(false);
-	shellState.set({ booksOpen: open });
-	try {
-		localStorage.setItem(BOOKS_OPEN_KEY, open ? '1' : '');
-	} catch {
-		// This time only.
-	}
-	const beside = open && shellState.get().view === 'editor';
-	booksView.hidden = !beside;
-	// The right column (the AI) stays as it was: the author said 先不收 (2026-11-03).
-	if (open) showNoteBooks();
-	if (first) bookTabs.open(first.book, first.target);
-	bookTabs.setVisible(beside);
-	tellReading();
-	markQuoteSpot();
-}
-/** ＋: a book of RetainPDF's to open beside the note, from a menu of those not open (the latest read first). */
-/** ＋ on the books beside a note: RetainPDF's library as covers (shell/dialogs/BookPickDialog.tsx), one picked. */
-let bookPickRound = 0;
-async function pickBook(): Promise<RetainpdfBook | null> {
-	let listed: Awaited<ReturnType<typeof retainpdfBooks>>['books'];
-	try {
-		listed = (await retainpdfBooks(100)).books;
-	} catch (error) {
-		showToast(t('读不到 RetainPDF 的书：{error}', { error: error instanceof Error ? error.message : String(error) }), true);
-		return null;
-	}
-	return new Promise((resolve) => {
-		openDialog('bookPick', {
-			round: ++bookPickRound,
-			books: listed.map((book) => ({ job_id: book.job_id, document_id: book.document_id, title: book.title, pages: book.pages })),
-			open: bookTabs.books().map((book) => book.job_id),
-			done: (book) => resolve(book?.job_id ? { job_id: book.job_id, document_id: book.document_id || null, title: book.title } : null),
-		});
-	});
-}
-// A quote's RetainPDF mark, or a retainpdf: link (editor/retainpdf-quote.ts): 翻译, at that passage.
-followQuoteOpens();
-window.addEventListener(RETAINPDF_NAVIGATE, (event) => {
-	const { title, document_id: documentId, ...target } = (event as CustomEvent<RetainpdfOpen>).detail;
-	// From anywhere (a note's mark, an AI's source in 对话, ⌘K, 书库): the book beside the note being written, at the
-	// passage, the note staying; never 书库's own reader.
-	void openBookBesideNote({ job_id: target.job_id, document_id: documentId ?? null, title: title ?? null }, target);
-});
 const tableView = shell.querySelector<HTMLElement>('#table-view')!;
 const articleTable = createArticleTable(tableView, {
 	articles: () => articleList.articles(),
@@ -1247,9 +834,6 @@ function showView(view: View, folder?: string): void {
 	drive.view.hidden = view !== 'drive';
 	tableView.hidden = view !== 'table';
 	appsView.hidden = view !== 'apps';
-	translateView.hidden = view !== 'translate';
-	booksView.hidden = !(view === 'editor' && booksSplit.open);
-	bookTabs.setVisible(view === 'editor' && booksSplit.open);
 	chat.showChat(view === 'chat');
 	const url = new URL(window.location.href);
 	if (view === 'drive') void drive.page.open(folder);
@@ -1260,20 +844,6 @@ function showView(view: View, folder?: string): void {
 	} else {
 		url.searchParams.delete('pages');
 	}
-	// The right column folded away while 书库 shows the note beside it, the two wanting the room; not for a note's books
-	// beside it (the author said 先不收, 2026-11-03).
-	sidePanel.fold(view === 'translate' && notesSplit.open);
-	if (view === 'translate') {
-		url.searchParams.set('translate', '');
-		void retainpdf.show();
-		refreshQuotes();
-	} else {
-		url.searchParams.delete('translate');
-		// 摘录 is 书库's: taken out as it is left.
-		hideQuotes();
-	}
-	tellReading();
-	markQuoteSpot();
 	if (view === 'apps') url.searchParams.set('apps', '');
 	else {
 		url.searchParams.delete('apps');
@@ -1291,7 +861,6 @@ function showView(view: View, folder?: string): void {
 	const chatId = address.get('chat');
 	if (folder !== null) showView('drive', folder);
 	else if (address.has('pages')) showView('table');
-	else if (address.has('translate')) showView('translate');
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
 	else if (chatId) chat.openChat(chatId);
@@ -1329,12 +898,6 @@ void opening.finally(() => studioPlugins.emit('studio/ready'));
 // Started: not counted against the next start (safe-mode.ts); Studio.app, waiting for it, told (and the code that
 // started kept as the last good version).
 void opening.then(() => {
-	// 书 was out when the Studio was last left: out again, beside the note opened.
-	try {
-		if (localStorage.getItem(BOOKS_OPEN_KEY) && shellState.get().view === 'editor') setBooksOpen(true);
-	} catch {
-		// Put away.
-	}
 	startFinished();
 	void tellStarted().catch(() => {});
 }, () => {});

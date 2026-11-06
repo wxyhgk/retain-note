@@ -5,15 +5,14 @@ import type { NodeView, NodeViewConstructor } from '@milkdown/prose/view';
 import { $nodeSchema, $remark } from '@milkdown/utils';
 
 import { t } from '@blog/i18n/index.mjs';
-import { isReadingSpot } from '../wiring/book-places';
 import logo from './retainpdf-logo.svg?raw';
-import { labelBook, parseQuote, parseSourceHref, QUOTE_LANGUAGE, quoteMarkdown, quoteTarget, SOURCE_SCHEME, sourceMarkdown } from './retainpdf-quote';
+import { labelBook, parseQuote, parseSourceHref, QUOTE_LANGUAGE, quoteMarkdown, SOURCE_SCHEME, sourceMarkdown } from './retainpdf-quote';
 
 /**
  * Where a passage quoted from RetainPDF is (retainpdf-quote.ts): the `[书 · 第 12 页](retainpdf:…)` link before it is
  * one piece of the text, drawn as RetainPDF's mark in the top right corner of its paragraph (studio-page.css); the
- * passage itself is the note's own paragraphs. The mark shows the passage in 翻译 (followQuoteOpens); written back as
- * the link it was. A block quoted before (```retainpdf) is read as the same: its translation after the link.
+ * passage itself is the note's own paragraphs. The mark says which book and page it is from (the Studio opens no books
+ * since 2026-11-06); written back as the link it was. A block quoted before (```retainpdf) is read as the same: its translation after the link.
  */
 
 export const SOURCE_TYPE = 'retainpdf_source';
@@ -79,14 +78,14 @@ export const sourceSchema = $nodeSchema(SOURCE_TYPE, () => ({
 
 /**
  * The mark: RetainPDF's logo and, small after it, the book and page (a note quotes several books: which passage is of
- * which seen at a glance, not on hover only); which book and page, for the page read to pick it out (wiring/book-places.ts).
+ * which seen at a glance, not on hover only).
  */
 class SourceView implements NodeView {
 	readonly dom: HTMLElement;
 
 	constructor(node: ProseNode) {
 		this.dom = document.createElement('span');
-		this.dom.className = 'retainpdf-source retainpdf-quote-open';
+		this.dom.className = 'retainpdf-source';
 		this.dom.contentEditable = 'false';
 		this.dom.innerHTML = logo;
 		this.draw(node);
@@ -113,9 +112,8 @@ class SourceView implements NodeView {
 	private draw(node: ProseNode): void {
 		const source = parseSourceHref(String(node.attrs.href));
 		const label = String(node.attrs.label);
-		this.dom.title = label ? t('{label} · 在 RetainPDF 中打开', { label }) : t('在 RetainPDF 中打开');
+		this.dom.title = label ? t('摘自 {label}', { label }) : t('摘自 RetainPDF 的书');
 		this.dom.setAttribute('aria-label', this.dom.title);
-		this.dom.dataset.target = source ? JSON.stringify(quoteTarget(source)) : '';
 		this.dom.dataset.job = source?.job ?? '';
 		if (source?.document) this.dom.dataset.document = source.document;
 		else delete this.dom.dataset.document;
@@ -128,7 +126,6 @@ class SourceView implements NodeView {
 		const shown = [book ? (book.length > BOOK_SHOWN ? `${book.slice(0, BOOK_SHOWN)}…` : book) : '', source?.page ? String(source.page) : ''].filter(Boolean).join(' · ');
 		if (shown) this.dom.dataset.shown = shown;
 		else delete this.dom.dataset.shown;
-		this.dom.classList.toggle('is-reading', isReadingSpot(this.dom.dataset.job ?? '', this.dom.dataset.document, this.dom.dataset.page));
 	}
 }
 
@@ -141,58 +138,6 @@ function sourceView(): MilkdownPlugin {
 			ctx.update(nodeViewCtx, (all) => all.filter(([id]) => id !== SOURCE_TYPE));
 		};
 	};
-}
-
-/** The books a note quotes, each once, in the order first quoted: its job, its id and title as the marks say them. */
-export function citedBooks(doc: ProseNode): Array<{ job_id: string; document_id: string | null; title: string | null }> {
-	const books = new Map<string, { job_id: string; document_id: string | null; title: string | null }>();
-	doc.descendants((node) => {
-		if (node.type.name !== SOURCE_TYPE) return true;
-		const source = parseSourceHref(String(node.attrs.href));
-		if (source && !books.has(source.job)) books.set(source.job, { job_id: source.job, document_id: source.document, title: labelBook(String(node.attrs.label)) });
-		return false;
-	});
-	return [...books.values()];
-}
-
-/** A passage of a book quoted in a note: where its blocks are (`from`–`to`), where it is in the book, its first words. */
-export type QuotedPassage = { from: number; to: number; job: string; block: string; page: number | null; text: string };
-
-/**
- * The passages a note quotes of `book` (its job, or its id), in order: each from the block with its mark up to the next
- * passage quoted (of any book) or heading, so that what came with it (a formula, its other paragraphs) and what the
- * author wrote after it are its; its words the first there are (the mark's block is only the mark when a formula is quoted).
- */
-export function bookPassages(doc: ProseNode, book: { job_id: string; document_id: string | null }): QuotedPassage[] {
-	const sourceOf = (node: ProseNode) => {
-		let found: ReturnType<typeof parseSourceHref> = null;
-		node.descendants((inner) => {
-			if (found) return false;
-			if (inner.type.name !== SOURCE_TYPE) return true;
-			found = parseSourceHref(String(inner.attrs.href));
-			return false;
-		});
-		return found as ReturnType<typeof parseSourceHref>;
-	};
-	const passages: QuotedPassage[] = [];
-	let open: QuotedPassage | null = null;
-	let pos = 0;
-	for (let index = 0; index < doc.childCount; index += 1) {
-		const node = doc.child(index);
-		const source = sourceOf(node);
-		if (source || node.type.name === 'heading') open = null;
-		if (source && (source.job === book.job_id || (book.document_id && source.document === book.document_id))) {
-			open = { from: pos, to: pos + node.nodeSize, job: source.job, block: source.block, page: source.page, text: node.textContent.trim() };
-			passages.push(open);
-		} else if (open && !(node.type.name === 'paragraph' && !node.content.size)) {
-			// Its (an empty paragraph, the one left at the end to write on, is not).
-			open.to = pos + node.nodeSize;
-			if (!open.text) open.text = node.textContent.trim();
-		}
-		pos += node.nodeSize;
-	}
-	for (const passage of passages) passage.text = passage.text.replace(/\s+/gu, ' ').slice(0, 160);
-	return passages;
 }
 
 export function sourcePlugins(): MilkdownPlugin[] {

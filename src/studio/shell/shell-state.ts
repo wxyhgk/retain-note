@@ -4,8 +4,8 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '../api/client';
 import { createStore, useStore } from './store.ts';
 
-/** What the middle shows: the article, the drive, the table of all articles, AI 问答, the 小程序, or 翻译 (RetainPDF's pages). */
-export type View = 'editor' | 'drive' | 'table' | 'chat' | 'apps' | 'translate';
+/** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
+export type View = 'editor' | 'drive' | 'table' | 'chat' | 'apps';
 
 /** A tab of the right column: the Studio's (`ai`, `files`…) or a plugin's. */
 /** A tab of the right column; `icon`, a plugin's (an SVG or a character): the Studio's own are drawn by key. */
@@ -37,10 +37,6 @@ export type ShellState = {
 	/** Whether there is a page to go back to, or forward to. */
 	nav: { back: boolean; forward: boolean };
 	panelOpen: boolean;
-	/** 翻译 with the book's notes open beside it (wiring/notes-split.ts): the bar says the note's title and saving as for an article. */
-	notesOpen: boolean;
-	/** 书: the note's books open beside it (wiring/book-tabs.ts). */
-	booksOpen: boolean;
 	/** The right column's tabs not lent elsewhere, in order, and the one shown. */
 	tabs: SideTab[];
 	tab: string;
@@ -73,8 +69,6 @@ export type ShellActions = {
 	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
-	/** 书: the note's books beside it, or put away. */
-	toggleBooks(): void;
 	forward(): void;
 	chooseTab(key: string): void;
 	togglePanel(): void;
@@ -97,8 +91,6 @@ function initialState(): ShellState {
 		count: 0,
 		icon: '',
 		panelOpen: true,
-		notesOpen: false,
-		booksOpen: false,
 		tabs: [
 			{ key: 'ai', label: 'AI' },
 			{ key: 'files', label: t('文件') },
@@ -137,7 +129,6 @@ export const ActionsContext = createContext<ShellActions>({
 	back: nothing,
 	openPage: nothing,
 	toggleFavorite: nothing,
-	toggleBooks: nothing,
 	pagesUnder: () => [],
 	forward: nothing,
 	chooseTab: nothing,

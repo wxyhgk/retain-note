@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, ExternalLink, FileText, PanelLeft, PanelRight, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, ExternalLink, FileText, PanelLeft, PanelRight, Star } from 'lucide-react';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -10,7 +10,7 @@ import { shell, useActions, useShell, type View } from './shell-state';
 
 /** What the bar calls a view other than the article's. */
 function viewName(view: Exclude<View, 'editor'>): string {
-	const names: Record<Exclude<View, 'editor'>, string> = { drive: t('资料库'), table: t('全部页面'), chat: t('AI 问答'), apps: t('小程序'), translate: t('书库') };
+	const names: Record<Exclude<View, 'editor'>, string> = { drive: t('资料库'), table: t('全部页面'), chat: t('AI 问答'), apps: t('小程序') };
 	return names[view];
 }
 
@@ -34,12 +34,10 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar({ siteTitle }: { siteTitle: string }) {
-	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, notesOpen, nav, path, favorite, booksOpen } = useShell();
+	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, nav, path, favorite } = useShell();
 	const act = useActions();
 	useTicking(30_000);
-	// 翻译 with the book's notes open: the note is an article being written, so its title and saving are said too.
-	const notes = view === 'translate' && notesOpen;
-	const article = view === 'editor' || notes;
+	const article = view === 'editor';
 	return (
 		<>
 			<div className="flex min-w-0 items-center gap-[5px] text-[13px]">
@@ -58,10 +56,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 					<ChevronRight aria-hidden />
 				</IconButton>
 				{/* The pages the open one is under, as Notion's path, each with its icon; the › after each, a menu of the pages under it (as SiYuan's). */}
-				{notes && <strong className="shrink-0 font-semibold">{viewName(view)}</strong>}
-				{notes && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />}
 				{article &&
-					!notes &&
 					path.map((page) => [
 						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-[var(--studio-fill)] hover:text-foreground max-[720px]:hidden" onClick={() => act.openPage(page.slug)}>
 							<PageIcon icon={page.icon} />
@@ -89,22 +84,6 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				{!article && <strong className="truncate font-semibold">{viewName(view)}</strong>}
 			</div>
 			<div className="flex min-w-0 items-center gap-[7px]">
-				{/* 书: the note's books beside it (the ones it quotes, and any opened there), or put away. */}
-				{view === 'editor' && article && (
-					<Button
-						id="books-toggle"
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-pressed={booksOpen}
-						className="size-7 text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:size-4"
-						title={booksOpen ? t('收起旁边的书') : t('在旁边打开这篇笔记的书')}
-						aria-label={booksOpen ? t('收起旁边的书') : t('在旁边打开这篇笔记的书')}
-						onClick={act.toggleBooks}
-					>
-						<BookOpen aria-hidden />
-					</Button>
-				)}
 				<span id="edited-at" className="text-xs whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
 					{edited === null ? '' : t('编辑于{time}', { time: timeAgo(edited) })}
 				</span>

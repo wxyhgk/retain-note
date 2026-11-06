@@ -149,11 +149,6 @@ export type StudioEditor = {
 	 */
 	/** `{ after }`: at that place between blocks (a passage's end), the caret left where it is. */
 	insertMarkdown(markdown: string, where?: 'caret' | 'end' | { after: number }, options?: { focus?: boolean }): HTMLElement | null;
-	/**
-	 * Where the next passage quoted goes, marked faintly while the editor has not the keys (a book beside it, read): at the
-	 * caret, after the last block (`end`), or nowhere (null).
-	 */
-	showQuoteSpot(where: 'caret' | 'end' | null): void;
 	/** The ProseMirror view of the article shown; null before one is. */
 	view(): EditorView | null;
 	/** The article's files listed anew (their sizes known): the file cards drawn again. */
@@ -236,38 +231,6 @@ const keptSelection = $prose(
 						if (keptSelectionKey.getState(view.state)) view.dispatch(view.state.tr.setMeta(keptSelectionKey, false).setMeta('addToHistory', false));
 						return false;
 					},
-				},
-			},
-		}),
-);
-
-/**
- * Where the next passage quoted goes (showQuoteSpot): a faint mark at the caret, or a line after the last block; not while
- * the editor has the keys (the caret says it then, studio-page.css).
- */
-const quoteSpotKey = new PluginKey<'caret' | 'end' | null>('studio-quote-spot');
-const quoteSpot = $prose(
-	() =>
-		new Plugin<'caret' | 'end' | null>({
-			key: quoteSpotKey,
-			state: {
-				init: () => null,
-				apply: (tr, where) => (tr.getMeta(quoteSpotKey) as 'caret' | 'end' | null | undefined) ?? where,
-			},
-			props: {
-				decorations(state) {
-					const where = quoteSpotKey.getState(state);
-					if (!where) return null;
-					const at = where === 'end' ? state.doc.content.size : state.selection.head;
-					const mark = () => {
-						const element = document.createElement(where === 'end' ? 'div' : 'span');
-						element.className = `quote-spot quote-spot-${where}`;
-						element.contentEditable = 'false';
-						// Said by the page's CSS (not text of the note).
-						if (where === 'end') element.dataset.said = t('摘录放这里');
-						return element;
-					};
-					return DecorationSet.create(state.doc, [Decoration.widget(at, mark, { side: where === 'end' ? 1 : -1, key: `quote-spot-${where}`, ignoreSelection: true })]);
 				},
 			},
 		}),
@@ -796,8 +759,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			.use(reviewWatch)
 			.use(longArticle)
 			.use(nextPart)
-			.use(keptSelection)
-			.use(quoteSpot);
+			.use(keptSelection);
 		crepe.on((listener) => {
 			// Opening the body is not an edit, nor is deciding a change under review.
 			listener.updated(() => report());
@@ -1108,12 +1070,6 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				const { selection, doc } = ctx.get(editorViewCtx).state;
 				return selection instanceof TextSelection ? doc.textBetween(selection.from, selection.to, '\n', ' ') : '';
 			}) ?? '',
-		showQuoteSpot(where) {
-			crepe?.editor.action((ctx) => {
-				const view = ctx.get(editorViewCtx);
-				if (quoteSpotKey.getState(view.state) !== where) view.dispatch(view.state.tr.setMeta(quoteSpotKey, where).setMeta('addToHistory', false));
-			});
-		},
 		insertMarkdown(markdown, where = 'caret', { focus = false } = {}) {
 			const placed = putMarkdown(markdown, where);
 			if (placed && focus) crepe?.editor.action((ctx) => ctx.get(editorViewCtx).focus());
