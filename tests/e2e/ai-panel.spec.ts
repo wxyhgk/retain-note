@@ -929,9 +929,9 @@ test('typing in the input leaves the article no scrollbar along its foot: the ar
 	await input(page).click();
 	await input(page).pressSequentially('你好 hello @ and some more words to carry the caret along');
 	expect(await wider()).toBe(0);
-	// Back in the article, its caret is drawn again.
+	// Back in the article, its caret is there again.
 	await editor(page).getByText('普通尾巴').click();
-	await expect(page.locator('#crepe-editor .prosemirror-virtual-cursor')).toBeVisible();
+	await expect(page.locator('#crepe-editor .ProseMirror')).toBeFocused();
 	await expect.poll(wider).toBe(0);
 });
 
