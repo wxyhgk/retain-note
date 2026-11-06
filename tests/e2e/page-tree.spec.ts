@@ -48,13 +48,15 @@ test('the pages under a page show under it, folded and unfolded; one an AI write
 	await openStudio(tab);
 	await expect(item(tab, '方法')).toHaveCSS('--depth', '1');
 	await expect(item(tab, '结果')).toHaveCSS('--depth', '2');
-	const toggle = item(tab, TITLE).locator('.page-toggle');
-	await toggle.click();
+	// The chevron is there while the page is pointed at.
+	await item(tab, TITLE).hover();
+	await item(tab, TITLE).locator('.page-toggle').click();
 	await expect(item(tab, '方法')).toHaveCount(0);
 	// Folded still, the next time.
 	await tab.reload();
 	await expect(item(tab, TITLE)).toBeVisible();
 	await expect(item(tab, '方法')).toHaveCount(0);
+	await item(tab, TITLE).hover();
 	await item(tab, TITLE).locator('.page-toggle').click();
 	await expect(item(tab, '结果')).toBeVisible();
 

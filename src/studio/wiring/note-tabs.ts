@@ -73,7 +73,8 @@ export function createNoteTabs(root: HTMLElement, host: NoteTabsHost) {
 		);
 		// One note alone: no row of tabs (its title is in the bar above already).
 		root.classList.toggle('is-alone', tabs.length < 2);
-		root.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		// Once the page is drawn: asked while another note is being shown, the whole page was laid out first.
+		requestAnimationFrame(() => setTimeout(() => root.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })));
 	}
 
 	function close(slug: string): void {

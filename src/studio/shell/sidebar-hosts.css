@@ -15,7 +15,16 @@
 #article-list .page-item.holds-open > .page-row { background: var(--studio-fill); }
 #article-list .page-item.holds-open > .page-row .page-title { color: rgb(var(--black)); font-weight: 500; }
 #article-list .page-item.is-chosen .page-row { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-#article-list .page-item { position: relative; --indent: calc(var(--depth, 0) * 14px); }
+#article-list .page-item { --indent: calc(var(--depth, 0) * 14px); }
+/*
+ * A row's buttons are there while it is pointed at or has the focus (as before, seen only then), and the row is
+ * positioned for them, or for a line dropped above or below it, only then: every positioned box is a layer of its own
+ * in WebKit, which it goes through at each layout, and a few hundred rows made it slower to open another page.
+ */
+#article-list .page-item:is(:hover, :focus-within, .is-drop-before, .is-drop-after) { position: relative; }
+#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more) { display: none; }
+/* Icons drawn inside their box, not clipped to it: a clipped box is a layer too. */
+#article-list svg { overflow: visible; }
 #article-list .page-item .page-row { padding-left: calc(8px + var(--indent)); }
 /* As in Notion: a page with pages under it shows its chevron in place of its icon, on hover. */
 #article-list .page-toggle { position: absolute; top: 50%; left: calc(6px + var(--indent)); z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
