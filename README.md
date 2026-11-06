@@ -1,8 +1,8 @@
 # Studio
 
-RetainPDF 的笔记软件（2026-11-02 从单独的 notes-studio 仓库搬进 `frontend/studio`）。一个在本机写计算化学笔记的工具，像 Notion：文章是普通的 Markdown 文件夹，Studio 用来写、整理、算、让 AI 帮忙。公式、分子结构、计算任务（xtb、CREST）、Gaussian/ORCA 输出、数据库、小程序都能放进笔记里。
+RetainPDF 的笔记软件（2026-11-02 搬进 RetainPDF 仓库的 `frontend/studio`，2026-11-06 拿回这个仓库）。一个在本机写计算化学笔记的工具，像 Notion：文章是普通的 Markdown 文件夹，Studio 用来写、整理、算、让 AI 帮忙。公式、分子结构、计算任务（xtb、CREST）、Gaussian/ORCA 输出、数据库、小程序都能放进笔记里。
 
-代码在这个文件夹（`frontend/studio`），**笔记在另一个文件夹**（你自己的，比如一个 git 仓库）：Studio 打开那个文件夹，读写里面的 `blog/`。
+代码在这个仓库，**笔记在另一个文件夹**（你自己的，比如一个 git 仓库）：Studio 打开那个文件夹，读写里面的 `blog/`。
 
 ## 准备
 
@@ -15,14 +15,14 @@ RetainPDF 的笔记软件（2026-11-02 从单独的 notes-studio 仓库搬进 `f
 ## 第一次
 
 ```sh
-git clone --recurse-submodules https://github.com/wxyhgk/retain-pdf.git
-cd retain-pdf/frontend/studio
-npm ci                        # Studio 自己一套依赖，不在仓库根目录的 npm workspaces 里
+git clone --recurse-submodules <Studio 的仓库> notes-studio
+cd notes-studio
+npm ci
 npm run milkdown:setup        # 编辑器：拉取 submodule、安装、生成它的样式
 npm run terminal:build        # 终端的后台程序（Rust）
 ```
 
-告诉 Studio 笔记在哪里：在这个文件夹（`frontend/studio`）建 `.studio-local.json`（只在本机，不进 git）：
+告诉 Studio 笔记在哪里：在仓库根目录建 `.studio-local.json`（只在本机，不进 git）：
 
 ```json
 { "notes": "../my-notes" }
