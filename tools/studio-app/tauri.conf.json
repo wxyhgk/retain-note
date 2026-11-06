@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RetainPDF",
+  "productName": "Studio",
   "identifier": "blog.studio.app",
   "build": { "frontendDist": "ui" },
   "app": { "windows": [], "security": { "csp": null } },
