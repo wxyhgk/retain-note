@@ -550,8 +550,10 @@ const NARROWEST_PX = 80;
  * Columns in the editor: drawn as a grid of their shares; ＋ at the right
  * adds an empty column; the gap between two is dragged to share their width
  * otherwise (kept when let go). While the pointer is in a gap, block handles
- * are hidden (CSS, `is-over-gap`): the gap is for the width there, as in
- * Notion; a block's handle shows when the pointer is over the block.
+ * are hidden (CSS, `columns-over-gap` on the editor's root, which a gap's
+ * block, `is-over-gap`, puts there: not a `:has()` WebKit checks the whole
+ * editor for at every change): the gap is for the width there, as in Notion;
+ * a block's handle shows when the pointer is over the block.
  */
 class ColumnsView implements NodeView {
 	readonly dom: HTMLElement;
@@ -613,8 +615,17 @@ class ColumnsView implements NodeView {
 
 	destroy(): void {
 		this.endResize();
+		this.overGap(false);
 		this.root.removeEventListener('mousemove', this.onHover);
 		this.root.removeEventListener('mousedown', this.onPress, true);
+	}
+
+	/** The pointer in a gap of this block (or not): said by the block, and by the editor's root while any block is. */
+	private overGap(over: boolean): void {
+		if (this.dom.classList.contains('is-over-gap') === over) return;
+		this.dom.classList.toggle('is-over-gap', over);
+		const root = this.view.dom.closest('.milkdown');
+		root?.classList.toggle('columns-over-gap', over || Boolean(root.querySelector('.columns-block.is-over-gap')));
 	}
 
 	private draw(widths = columnWidths(this.node)): void {
@@ -652,7 +663,7 @@ class ColumnsView implements NodeView {
 		// On a block's handle (shown in the gap for a block on its right): that handle, to drag the block.
 		const onHandle = Boolean((event.target as Element | null)?.closest?.('.milkdown-block-handle'));
 		const gap = onHandle ? null : this.gapAt(event.clientX, event.clientY);
-		this.dom.classList.toggle('is-over-gap', gap !== null);
+		this.overGap(gap !== null);
 		if (gap !== null) this.placeLine(gap);
 	};
 
@@ -671,7 +682,8 @@ class ColumnsView implements NodeView {
 		const start = columnWidths(this.node);
 		const pair = start[index]! + start[index + 1]!;
 		this.resizing = { index, widths: start };
-		this.dom.classList.add('is-resizing', 'is-over-gap');
+		this.dom.classList.add('is-resizing');
+		this.overGap(true);
 		const move = (moving: MouseEvent) => {
 			const least = Math.min(NARROWEST_PX, (a + b) / 3);
 			const left = Math.min(Math.max(a + moving.clientX - startX, least), a + b - least);
@@ -705,7 +717,8 @@ class ColumnsView implements NodeView {
 		this.stopResizing?.();
 		this.stopResizing = null;
 		this.resizing = null;
-		this.dom.classList.remove('is-resizing', 'is-over-gap');
+		this.dom.classList.remove('is-resizing');
+		this.overGap(false);
 		this.draw();
 	}
 
