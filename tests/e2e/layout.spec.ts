@@ -18,8 +18,15 @@ test('the outline lists the headings and takes the editor to one', async ({ page
 	await expect(editor(page).locator('h2', { hasText: '第二节' })).toBeInViewport();
 	await expect(outline.locator('ol a[aria-current]')).toHaveText('第二节');
 
-	// A heading typed in is in the outline a moment later.
+	// Words typed in a paragraph: the outline is as it was, not drawn again (its entries the same elements).
+	await outline.locator('ol li').first().evaluate((item) => ((item as HTMLElement & { kept?: boolean }).kept = true));
 	await editor(page).locator('p', { hasText: /^结尾。$/u }).click();
+	await page.keyboard.type('又');
+	await page.waitForTimeout(600);
+	expect(await outline.locator('ol li').first().evaluate((item) => Boolean((item as HTMLElement & { kept?: boolean }).kept))).toBe(true);
+
+	// A heading typed in is in the outline a moment later.
+	await editor(page).locator('p', { hasText: /^结尾。又$/u }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('## 新的一节');

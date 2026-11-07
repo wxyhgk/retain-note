@@ -20,6 +20,8 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 	const marks = rail.querySelector<HTMLElement>('.outline-marks')!;
 	let headings: HTMLElement[] = [];
 	let timer = 0;
+	/** What the outline lists now (each heading's level and text): drawn again only when that changes. */
+	let drawn = '';
 
 	/** The heading the reader is in: the last one above the top of the view (found by halving: a book has hundreds). */
 	function current(): HTMLElement | undefined {
@@ -78,6 +80,13 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		// The body's highest heading is the outline's first level.
 		const top = Math.min(...listed.map((heading) => heading.level));
 		rail.hidden = listed.length < 2;
+		// The same headings (a word typed in a paragraph, another part of a long article come in): only which is current.
+		const listing = JSON.stringify(listed.map((heading) => [heading.level, heading.text]));
+		if (listing === drawn) {
+			mark();
+			return;
+		}
+		drawn = listing;
 		list.replaceChildren(...listed.map((heading, index) => {
 			const item = document.createElement('li');
 			item.classList.toggle('child', heading.level > top);
@@ -129,7 +138,14 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 			draw();
 		}, Math.min(250, Math.max(0, since + 1000 - performance.now())));
 	}).observe(scroller, { childList: true, subtree: true, characterData: true });
-	scroller.addEventListener('scroll', mark, { passive: true });
+	// Once a frame, however many times it is scrolled in it.
+	let marking = 0;
+	scroller.addEventListener('scroll', () => {
+		marking ||= requestAnimationFrame(() => {
+			marking = 0;
+			mark();
+		});
+	}, { passive: true });
 	draw();
 	return {
 		/** Draws the outline now, not a moment after the article last changed. */
