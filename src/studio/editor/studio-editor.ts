@@ -786,6 +786,11 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		shown.editor.action((ctx) => {
 			const view = ctx.get(editorViewCtx);
 			const state = EditorState.create({ doc: withHeadingIds(ctx, ctx.get(parserCtx)(markdown)), plugins: view.state.plugins });
+			// The same plugins, told so: ProseMirror knows them by their list, a new one with every state made, and at a new
+			// list it made all their views anew (the menus, the toolbar, the block handle) and scrolled its own element (which
+			// does not scroll) to the top, laying the whole page out in the middle of the change; in the Mac app, much of
+			// opening another article.
+			(state as unknown as { config: { plugins: readonly Plugin[] } }).config.plugins = view.state.plugins;
 			view.updateState(state);
 			ctx.set(editorStateCtx, state);
 		});
