@@ -196,7 +196,8 @@ function drawnTree(tree: Tree, picture: (src: string) => string, near: HTMLEleme
 		// As written, for what is quoted of it (markdownOfSelection).
 		holder.dataset.tex = code.textContent ?? '';
 		const draw = () => {
-			const drawn = renderMathHtml(holder.dataset.tex ?? '', display);
+			// With its MathML: copied out of an answer, its TeX goes with it (smart-paste.ts reads it).
+			const drawn = renderMathHtml(holder.dataset.tex ?? '', display, undefined, { mathml: true });
 			if (drawn.error) {
 				holder.textContent = holder.dataset.tex ?? '';
 				holder.title = drawn.error;

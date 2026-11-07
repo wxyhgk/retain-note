@@ -8,14 +8,16 @@ test('renders inline math without a display container', () => {
 	assert.equal(result.error, undefined);
 	assert.match(result.html, /class="katex"/);
 	assert.doesNotMatch(result.html, /class="katex-display"/);
-	assert.match(result.html, /<math[^>]*>/);
+	// Without MathML, unless asked for it (an AI's answer: its TeX goes with what is copied).
+	assert.doesNotMatch(result.html, /<math/);
+	assert.match(renderMathHtml(String.raw`E = mc^2`, false, undefined, { mathml: true }).html, /<annotation encoding="application\/x-tex">E = mc\^2<\/annotation>/);
 });
 
 test('renders display math with the KaTeX display container', () => {
 	const result = renderMathHtml(String.raw`\int_0^1 x^2\,dx`, true);
 	assert.equal(result.error, undefined);
 	assert.match(result.html, /class="katex-display"/);
-	assert.match(result.html, /display="block"/);
+	assert.match(renderMathHtml(String.raw`\int_0^1 x^2\,dx`, true, undefined, { mathml: true }).html, /display="block"/);
 });
 
 test('renders mhchem commands on the shared KaTeX instance', () => {

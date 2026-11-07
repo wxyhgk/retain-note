@@ -40,7 +40,6 @@ function paintFormula(host: HTMLElement, source: string, emptyLabel: string, vie
 			host.append(display);
 		}
 	}
-	host.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
 	host.classList.toggle('is-error', Boolean(result.error));
 }
 
@@ -177,7 +176,6 @@ class DisplayMathView implements NodeView {
 		});
 		this.formula.classList.remove('is-empty', 'is-error');
 		this.formula.innerHTML = drawn.html;
-		this.formula.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
 		this.formula.classList.toggle('is-stale', drawn.state === 'stale');
 		if (drawn.state === 'ok' || drawn.state === 'typing') this.lastGood = this.formula.innerHTML;
 	}

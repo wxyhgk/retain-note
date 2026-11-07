@@ -110,7 +110,6 @@ export class LatexCompletionMenu {
 			if (item.preview) {
 				const { html, error } = renderMathHtml(item.preview, false);
 				if (!error) drawn.innerHTML = html;
-				drawn.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
 			}
 			row.append(name, drawn);
 			return row;

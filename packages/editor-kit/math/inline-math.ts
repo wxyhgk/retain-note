@@ -811,9 +811,8 @@ class InlineMathView implements NodeView {
 			return;
 		}
 		const result = renderMathHtml(value, false, equationLabels(this.view.state));
+		// Without MathML (renderMathHtml): in a contenteditable line the caret went into it and drew through the formula.
 		this.dom.innerHTML = result.html;
-		// MathML sits under the visible glyph. In a contenteditable line the caret enters it and draws through the formula.
-		this.dom.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
 		this.dom.classList.toggle('is-error', Boolean(result.error));
 		if (result.error) this.dom.title = result.error;
 		else this.dom.removeAttribute('title');
@@ -908,7 +907,6 @@ function mathPreviewWidget(from: number, to: number, value: string, caret: numbe
 				marks: true,
 			});
 			body.innerHTML = drawn.html;
-			body.querySelectorAll('.katex-mathml').forEach((node) => node.remove());
 			if (drawn.state === 'ok' || drawn.state === 'typing') lastGoodPreview.set(view, { from, html: body.innerHTML });
 			body.classList.toggle('is-stale', drawn.state === 'stale');
 			body.classList.toggle('is-empty', !drawn.html);
