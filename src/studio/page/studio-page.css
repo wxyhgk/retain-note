@@ -29,16 +29,6 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .editor-panel { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
 /* 编辑于…: not written in the bar all the while (the author: fewer words); the title says it on hover (TopBar.tsx). */
 .studio-bar #edited-at { display: none; }
-/* The notes open, a tab each (wiring/note-tabs.ts). */
-.note-tabs { display: flex; min-height: 38px; flex: none; align-items: center; gap: 2px; padding: 4px 8px; overflow-x: auto; border-bottom: 1px solid rgba(var(--gray), 0.2); scrollbar-width: none; }
-.note-tabs:empty, .note-tabs.is-alone { display: none; }
-.note-tab { display: flex; min-width: 72px; max-width: 200px; flex: 0 1 auto; align-items: center; border-radius: 6px; }
-.note-tab:hover, .note-tab:has([aria-selected='true']) { background: rgba(var(--gray), 0.12); }
-.note-tab-name { min-width: 0; overflow: hidden; padding: 4px 4px 4px 9px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.note-tab-name[aria-selected='true'] { color: rgb(var(--black)); font-weight: 600; }
-.note-tab-close { display: grid; width: 22px; height: 22px; flex: none; place-items: center; margin-right: 3px; padding: 0; border: 0; border-radius: 5px; background: none; color: rgb(var(--gray)); font: inherit; font-size: 15px; line-height: 1; opacity: 0; cursor: pointer; }
-.note-tab:hover .note-tab-close, .note-tab:has([aria-selected='true']) .note-tab-close, .note-tab-close:focus-visible { opacity: 1; }
-.note-tab-close:hover { background: rgba(var(--gray), 0.18); color: rgb(var(--black)); }
 /* The drive in the middle, the article kept open behind it; the bar keeps only the side panel's button. */
 .drive-page { display: flex; flex: 1; min-height: 0; flex-direction: column; padding: 28px clamp(20px, 5vw, 64px) 12px; }
 .drive-page[hidden] { display: none; }

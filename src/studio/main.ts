@@ -94,7 +94,6 @@ import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { Studio } from './wiring/studio';
 import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
-import { createNoteTabs } from './wiring/note-tabs';
 import { createAiChat } from './wiring/ai-chat';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
@@ -233,14 +232,6 @@ const articleActions = createArticleActions({
 	reload: () => articleList.load(),
 	refreshGit: () => refreshGit(),
 });
-// The notes open, a tab each over the note (wiring/note-tabs.ts), as SiYuan's documents.
-const noteTabs = createNoteTabs(shell.querySelector<HTMLElement>('#note-tabs')!, {
-	open(slug) {
-		showView('editor');
-		articleList.select(slug);
-		void session.open(slug);
-	},
-});
 const articleList = createArticleList(shell.querySelector<HTMLElement>('.article-sidebar')!, {
 	open: (slug) => {
 		showView('editor');
@@ -269,7 +260,6 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 	toggleFavorite: (slug) => pages.starPage(slug),
 	listed: (articles) => {
 		pages.showPath();
-		noteTabs.listed(articles.map((article) => article.slug));
 		properties.knowTags(articles.flatMap((article) => article.tags ?? []));
 		if (shell.dataset.view === 'table') articleTable.refresh();
 	},
@@ -695,7 +685,6 @@ const session = new ArticleSession(
 			backlinksShown = backlinks.show(article.slug);
 			terminal.showArticle(article.slug);
 			chat.aiPanel.showArticle({ slug: article.slug, title: openTitle });
-			noteTabs.shown(article.slug, openTitle, articleList.articles().find((each) => each.slug === article.slug)?.icon ?? '');
 			void library.load(article.slug);
 			const url = new URL(window.location.href);
 			url.searchParams.set('article', article.slug);
@@ -715,7 +704,6 @@ const session = new ArticleSession(
 				articleList.retitled(session.slug, title);
 				// The AI panel's chip of the article open, named anew too (not left as it was till it is taken off and on).
 				chat.aiPanel.showArticle({ slug: session.slug, title: openTitle });
-				noteTabs.retitled(session.slug, openTitle);
 			}
 		},
 		saved(slug, saved, problems) {
