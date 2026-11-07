@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { ArrowUpToLine, ChevronRight, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, Plus, Star, Table2, Trash2 } from 'lucide-react';
 
@@ -35,7 +35,21 @@ type RowProps = {
 	overPage(): void;
 };
 
-function Row({ article, depth, state, actions, drag, setDrag, drop, setDrop, overPage }: RowProps) {
+/**
+ * Whether a row (and the rows under it) would be drawn as it is: another page opened changes only the rows of the page
+ * open before and the one open now, and those they are under (marked folded with it in them); a click in the list drew
+ * every row again (SiYuan only moves its mark).
+ */
+function sameRow(before: RowProps, after: RowProps): boolean {
+	if (before.article !== after.article || before.depth !== after.depth || before.actions !== after.actions || before.drag !== after.drag || before.drop !== after.drop || before.overPage !== after.overPage) return false;
+	const [was, is] = [before.state, after.state];
+	if (was === is) return true;
+	if (was.articles !== is.articles || was.tree !== is.tree || was.folded !== is.folded || was.opened !== is.opened || was.chosen !== is.chosen || was.git !== is.git) return false;
+	const slug = after.article.slug;
+	return !(was.selected && within(is.articles, was.selected, slug)) && !(is.selected && within(is.articles, is.selected, slug));
+}
+
+const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, drop, setDrop, overPage }: RowProps) {
 	const { host } = actions;
 	const { tree, folded, opened, chosen, git, articles } = state;
 	const active = article.slug === state.selected;
@@ -226,7 +240,7 @@ function Row({ article, depth, state, actions, drag, setDrag, drop, setDrop, ove
 			{!isFolded && under.map((child) => <Row key={child.slug} article={child} depth={depth + 1} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />)}
 		</div>
 	);
-}
+}, sameRow);
 
 /**
  * The pages in the left column, as a tree: each opened by a click, chosen with ⌘ or ⇧ to move or delete together,
@@ -242,6 +256,8 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 	const kept = useRef(live);
 	if (!drag) kept.current = live;
 	const state = kept.current;
+	// The same each draw: the rows are drawn again only when what they show changes (sameRow).
+	const overPage = useCallback(() => setDropTop(false), []);
 
 	useEffect(() => {
 		root.classList.toggle('is-dragging-page', Boolean(drag));
@@ -294,7 +310,7 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 	return (
 		<div className="page-list">
 			{state.tree.roots.map((article) => (
-				<Row key={article.slug} article={article} depth={0} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={() => setDropTop(false)} />
+				<Row key={article.slug} article={article} depth={0} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />
 			))}
 		</div>
 	);
