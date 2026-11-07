@@ -115,7 +115,7 @@ function blogPreview(root) {
 }
 
 /** The Studio's pages, drawn on the server; `/` is the Studio. */
-function studioPages(root, builds) {
+function studioPages(root, builds, client) {
 	return {
 		name: 'studio-pages',
 		configureServer(server) {
@@ -148,8 +148,12 @@ function studioPages(root, builds) {
 				try {
 					const render = await server.ssrLoadModule('/src/studio/page/render.tsx');
 					const drawn = await render[page]({ root, acceptLanguage: request.headers['accept-language'] ?? null });
-					// Another device (其他设备访问) is given the Studio built (client-build.mjs), once it is of the code as it is.
-					const built = request.headers['x-studio-remote'] || process.env.STUDIO_CLIENT === 'built' ? builds.current() : null;
+					// The Studio built (client-build.mjs), once it is of the code as it is: for another device (其他设备访问), and here
+					// too, unless the server is the one of the sources (`client: 'dev'`, the browser tests') or `?dev` asks for them.
+					// Built, React and Vue are their quick builds, not their checking ones: in the Mac app, opening an article
+					// took half the time. Out of date (the code just changed), it is the sources till it is built again.
+					const wanted = request.headers['x-studio-remote'] || (client === 'built' && !new URL(request.url ?? '/', 'http://studio').searchParams.has('dev'));
+					const built = wanted ? builds.current() : null;
 					const name = page === 'renderStudioPage' ? 'studio' : 'window';
 					const html = built
 						? builtPage(drawn.html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets: builds.assetNames() })
@@ -171,9 +175,11 @@ function studioPages(root, builds) {
  * configuration (the browser tests' own cache, the folders it may serve).
  * @returns {Promise<{ server: import('vite').ViteDevServer, url: string, close(): Promise<void> }>}
  */
-export async function startStudio({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, vite = {} } = {}) {
+export async function startStudio({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {} } = {}) {
 	// The Studio built for other devices; the browser tests' built once before they start (STUDIO_CLIENT_DIR).
 	const builds = new ClientBuilds({ root, ...(process.env.STUDIO_CLIENT_DIR ? { folder: resolve(process.env.STUDIO_CLIENT_DIR), fixed: true } : {}) });
+	// Served built here too: built now, out of the way (a process of its own, behind the author's), for the first page.
+	if (client === 'built') builds.want();
 	const server = await createServer(mergeConfig({
 		root,
 		configFile: false,
@@ -200,7 +206,7 @@ export async function startStudio({ root = process.cwd(), port = 4321, host = 'l
 			// read as one, and the scan given up.
 			rolldownOptions: { plugins: [{ name: 'studio-stylesheets-aside', resolveId: (id) => (/\.css(?:$|\?)/u.test(id) ? { id, external: true } : null) }] },
 		},
-		plugins: [react({ include: /\/src\/studio\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), studioDev({ site, builds }), studioPages(root, builds), blogPreview(notesRoot(root))],
+		plugins: [react({ include: /\/src\/studio\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), studioDev({ site, builds }), studioPages(root, builds, client), blogPreview(notesRoot(root))],
 	}, vite));
 	await server.listen();
 	const url = server.resolvedUrls?.local[0] ?? `http://${host}:${port}/`;
@@ -240,7 +246,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		const at = process.argv.indexOf(`--${name}`);
 		return at > 0 ? process.argv[at + 1] : undefined;
 	};
-	const { url } = await startStudio({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true });
+	// The Studio built, unless asked for its sources (STUDIO_CLIENT=dev): the Mac app's, the one the author works in.
+	const { url } = await startStudio({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true, client: process.env.STUDIO_CLIENT === 'dev' ? 'dev' : 'built' });
 	// Stopped by a signal (Ctrl-C), its file stays: it names a process that is gone, which is how it is read (no signal
 	// is listened for: that would change how the process ends, tasks.mjs's way). Studio.app's lifeline removes it.
 	console.log(`Studio: ${url}studio`);
