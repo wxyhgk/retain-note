@@ -37,6 +37,7 @@ import { blockwiseMarkdown } from './blockwise-markdown';
 import { isLongArticle, LONG, OPENING, setReach } from '@blog/editor-kit/near-screen.ts';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
+import { pasteFilesPlugin, type PasteFilesHost } from './paste-files';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
@@ -69,7 +70,7 @@ import { showToast } from '../common/toast';
 /** What the editor needs from the Studio around it. */
 export type StudioEditorHost = {
 	/** Uploads for files dropped, pasted or picked in the editor. */
-	files: ArticleFileDropHost;
+	files: ArticleFileDropHost & PasteFilesHost;
 	/** Where to load a file the article links to (`./img/a.png`) from. */
 	fileUrl(src: string): string;
 	/** A code block's `@file ./assets/opt.log`, drawn as the blog draws it. */
@@ -728,6 +729,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(databasePlugins);
 		// ⌘F in the article: the places found marked (find-in-article.ts).
 		crepe.editor.use(findPlugins());
+		// Ahead of the other pastes: blocks from another page bring its files first.
+		crepe.editor.use(pasteFilesPlugin(host.files));
 		crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));
 		crepe.editor.use(fileDrop.plugin);
 		// Last, so Esc and the other keys go to what is open first.

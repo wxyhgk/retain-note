@@ -847,7 +847,11 @@ export function revealDriveFile(path: string): Promise<{ path: string }> {
 	return request('/api/studio/drive/reveal', jsonOptions('POST', { path }));
 }
 
-/** A file of the drive copied into the article's `folder` (`img` or `assets`): its path there. */
+/** Files of page `from` copied into page `slug`, for blocks pasted there: where each one is now. */
+export async function copyPageFiles(slug: string, from: string, paths: readonly string[]): Promise<Record<string, string>> {
+	return (await request<{ placed: Record<string, string> }>(articleApi(slug, 'copy-files'), jsonOptions('POST', { from, paths }))).placed;
+}
+
 /** A picture on this machine (by its path, absolute or from blog/) copied into the article's img/; its path there. */
 export function importPicture(slug: string, path: string): Promise<{ path: string; size: number }> {
 	return request(articleApi(slug, 'import-picture'), jsonOptions('POST', { path }));
