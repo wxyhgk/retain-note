@@ -32,6 +32,8 @@ export function createReadingPlace(scroller: HTMLElement, windowStart: () => num
 	let slug: string | null = null;
 	/** Where the article being opened is to be shown, till it is, or the author moves in it first. */
 	let wanted: Place | null = null;
+	/** Whether the article being opened is in the editor yet: till it is, what is there is the one before it. */
+	let drawn = false;
 	let timer = 0;
 	const blocks = () => scroller.querySelector('.ProseMirror')?.children ?? null;
 
@@ -52,7 +54,7 @@ export function createReadingPlace(scroller: HTMLElement, windowStart: () => num
 
 	function keep(): void {
 		window.clearTimeout(timer);
-		if (!slug || wanted) return;
+		if (!slug || wanted || !drawn) return;
 		const place = here();
 		if (!place) return;
 		const places = read();
@@ -66,8 +68,13 @@ export function createReadingPlace(scroller: HTMLElement, windowStart: () => num
 		window.clearTimeout(timer);
 		timer = window.setTimeout(keep, 300);
 	}, { passive: true });
-	// The author moves in it: where it was to be shown is theirs to say now.
-	for (const type of ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const) scroller.addEventListener(type, () => (wanted = null), { passive: true });
+	// The author moves in it: where it was to be shown is theirs to say now. Not a key that only does something (⌘[ ⌘]
+	// going back and forward, ⌘S, a modifier alone): gone through quickly, an article would be kept as read at its top.
+	const moves = (event: KeyboardEvent) =>
+		!['Meta', 'Control', 'Alt', 'Shift'].includes(event.key) && (!(event.metaKey || event.ctrlKey) || /^(Arrow|Page|Home|End)/u.test(event.key));
+	const moved = () => (wanted = null);
+	for (const type of ['wheel', 'pointerdown', 'touchstart'] as const) scroller.addEventListener(type, moved, { passive: true });
+	scroller.addEventListener('keydown', (event) => moves(event) && moved(), { passive: true });
 
 	return {
 		/** Another article is about to be shown: where this one was read kept first. */
@@ -80,6 +87,7 @@ export function createReadingPlace(scroller: HTMLElement, windowStart: () => num
 		enter(next: string): void {
 			slug = next;
 			wanted = read()[next] ?? null;
+			drawn = false;
 		},
 		/** Where the window of the book being opened is to start, where it was read (0: its start, or not a book). */
 		start: (): number => wanted?.start ?? 0,
@@ -88,6 +96,7 @@ export function createReadingPlace(scroller: HTMLElement, windowStart: () => num
 		 * long article is all there; `done` then: what scrolls it from now on is kept.
 		 */
 		show(done = false): void {
+			drawn = true;
 			const place = wanted;
 			const block = place ? (blocks()?.[place.block] as HTMLElement | undefined) : undefined;
 			if (place && block) scroller.scrollTop += block.getBoundingClientRect().top - scroller.getBoundingClientRect().top + place.offset;

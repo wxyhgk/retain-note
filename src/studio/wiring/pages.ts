@@ -60,10 +60,13 @@ export function createPages(studio: Studio) {
 				going = null;
 				tell();
 			},
-			/** One page back (-1) or forward (1), past those deleted since. */
+			/**
+			 * One page back (-1) or forward (1), past those deleted since: from the one being gone to, if it is not
+			 * shown yet (‹ then › at once is back where it was, not left on the page before).
+			 */
 			step(by: number): void {
 				const exists = new Set(slugs());
-				let to = at + by;
+				let to = (going ?? at) + by;
 				while (opened[to] !== undefined && !exists.has(opened[to])) to += by;
 				if (opened[to] === undefined) return;
 				going = to;
