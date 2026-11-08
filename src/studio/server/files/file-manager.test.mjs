@@ -304,3 +304,30 @@ test('two files trashed in the same instant each have their own place there: one
 	await files.restore('note', b.trashed);
 	assert.equal(await readFile(join(bundle.assets, 'b.xyz'), 'utf8'), 'b');
 });
+
+test('files of another page, copied in for blocks pasted from there: beside what is there, never over it', async (t) => {
+	const { project, paths: bundle, files } = await fixture(t);
+	const blogRoot = join(project, 'blog');
+	await new ArticleRepository(blogRoot).create({ slug: 'other', title: 'Other' });
+	const other = articleBundlePaths(blogRoot, 'other');
+	await mkdir(join(other.assets, 'runs'), { recursive: true });
+	await mkdir(other.img, { recursive: true });
+	await writeFile(join(other.assets, 'paper.pdf'), 'theirs');
+	await writeFile(join(other.assets, 'runs', 'opt.log'), 'log');
+	await writeFile(join(other.img, 'plot.png'), 'same');
+	await mkdir(bundle.assets, { recursive: true });
+	await mkdir(bundle.img, { recursive: true });
+	await writeFile(join(bundle.assets, 'paper.pdf'), 'mine');
+	await writeFile(join(bundle.img, 'plot.png'), 'same');
+	await writeFile(join(project, 'secret.txt'), 'no');
+	await symlink(join(project, 'secret.txt'), join(other.assets, 'outside.txt'));
+	const placed = await files.copyFrom('note', 'other', ['assets/paper.pdf', 'assets/runs/opt.log', 'img/plot.png', 'assets/missing.pdf', 'assets/outside.txt', 'index.md', 'assets/../index.md']);
+	assert.deepEqual(placed, { 'assets/paper.pdf': 'assets/paper-1.pdf', 'assets/runs/opt.log': 'assets/runs/opt.log', 'img/plot.png': 'img/plot.png' });
+	assert.equal(await readFile(join(bundle.assets, 'paper.pdf'), 'utf8'), 'mine');
+	assert.equal(await readFile(join(bundle.assets, 'paper-1.pdf'), 'utf8'), 'theirs');
+	assert.equal(await readFile(join(bundle.assets, 'runs', 'opt.log'), 'utf8'), 'log');
+	assert.deepEqual((await readdir(bundle.img)).sort(), ['plot.png']);
+	assert.deepEqual((await readdir(bundle.assets)).sort(), ['paper-1.pdf', 'paper.pdf', 'runs']);
+	assert.equal(await readFile(join(other.assets, 'paper.pdf'), 'utf8'), 'theirs');
+	assert.deepEqual(await files.copyFrom('note', 'note', ['assets/paper.pdf']), {});
+});

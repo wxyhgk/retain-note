@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { articleBundlePaths, resolveInside, StudioPathError } from '../../../articles/bundle-paths.mjs';
-import { ARTICLE_FOLDERS, isLocalOnly } from '@blog/markdown/articles/rules.mjs';
+import { ARTICLE_FOLDERS, isLocalOnly, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { ArticleFileHistory } from './file-history.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from './safe-fs.mjs';
@@ -106,6 +106,50 @@ export class ArticleFileManager {
 		} finally {
 			await rm(temporary, { force: true });
 		}
+	}
+
+	/**
+	 * Files of another page (`from`: `img/a.png`, `assets/paper.pdf`) copied into this one, for blocks
+	 * copied from there and pasted here: where each one is now. One there already with the same bytes is
+	 * the copy's; one with other bytes keeps its name and the copy gets a numbered one. What the other
+	 * page does not have (or has outside its own folder, through a link) is left out; its files stay as they are.
+	 */
+	async copyFrom(slug, from, paths) {
+		const { directory } = await this.#article(slug);
+		const source = (await this.#article(from)).directory;
+		const root = await realpath(source);
+		/** @type {Record<string, string>} */
+		const placed = {};
+		if (from === slug) return placed;
+		for (const path of new Set(paths)) {
+			let segments;
+			try {
+				segments = managedSegments(path);
+			} catch {
+				continue;
+			}
+			if (!PUBLISHED_FOLDERS.includes(segments[0])) continue;
+			let real;
+			try {
+				real = await realpath(resolveInside(source, segments.join('/')));
+				const inside = relative(root, real);
+				if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside) || !(await lstat(real)).isFile()) continue;
+			} catch {
+				continue;
+			}
+			await ensureResourceFolder(directory, segments[0]);
+			// A folder this page cannot make there (a file in its place): that one left where it was, the rest still copied.
+			const folderPath = await makeFolders(directory, segments.slice(0, -1)).catch(() => null);
+			if (!folderPath) continue;
+			const temporary = join(folderPath, `.upload-${randomUUID()}`);
+			try {
+				await copyFile(real, temporary);
+				placed[path] = [...segments.slice(0, -1), await linkUnderFreeName(temporary, folderPath, segments[segments.length - 1])].join('/');
+			} finally {
+				await rm(temporary, { force: true });
+			}
+		}
+		return placed;
 	}
 
 	/** Makes a folder, with any missing parents, inside a managed folder. */

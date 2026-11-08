@@ -40,6 +40,11 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 			source.body.destroy();
 		}
 	});
+	// Blocks copied from another page and pasted here: the files of that page they show, copied in; where each one is now.
+	api.post('/articles/:slug/copy-files', async ({ params, json }) => {
+		const { from, paths } = await json();
+		return { placed: await manager.copyFrom(params.slug, String(from ?? ''), Array.isArray(paths) ? paths.filter((path) => typeof path === 'string') : []) };
+	});
 	// A picture on this machine (one an AI drew, put in an article from its answer), copied into the article's img/.
 	api.post('/articles/:slug/import-picture', async ({ params, json }) => {
 		const written = String((await json()).path ?? '').replace(/^file:\/\//u, '');

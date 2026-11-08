@@ -16,6 +16,7 @@ import {
 	saveMoleculeView,
 	StudioApiError,
 	uploadArticleFile,
+	copyPageFiles,
 	keepVersion,
 	listMiniApps,
 	listTemplates,
@@ -590,6 +591,16 @@ const editor = createStudioEditor(shell.querySelector<HTMLElement>('#crepe-edito
 		fromDrive: (path) => drive.copyFromDrive(path),
 		withPictures: (markdown) => drive.withArticlePictures(markdown),
 		head: async (path) => (session.slug ? articleFileHead(session.slug, path) : null),
+		page: () => session.slug ?? null,
+		async fromPage(from, paths) {
+			const slug = session.slug;
+			if (!slug) throw new Error(t('页面尚未载入'));
+			try {
+				return await copyPageFiles(slug, from, paths);
+			} finally {
+				void filePanel.refresh();
+			}
+		},
 		report: showToast,
 	},
 	fileUrl: (src) => (session.slug ? articleFileUrl(session.slug, src) : src),
