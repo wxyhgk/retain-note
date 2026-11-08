@@ -102,7 +102,7 @@ test('‹ and › in the bar go back to the page open before, and forward again'
 test('an article gone back to is where it was read, not at its top (kept after a reload too); ⌘[ and ⌘] go back and forward', async ({ page }) => {
 	const paragraphs = Array.from({ length: 80 }, (_, index) => `第 ${index + 1} 段。`).join('\n\n');
 	writeArticle('nav-long', `---\ntitle: 长文\npubDate: 2026-10-01\ndraft: true\n---\n\n${paragraphs}\n`);
-	writeArticle('nav-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+	writeArticle('nav-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n\n| 甲 | 乙 |\n| --- | --- |\n| 一 | 二 |\n');
 	try {
 		await openStudio(page);
 		const title = page.locator('#breadcrumb-title');
@@ -120,6 +120,13 @@ test('an article gone back to is where it was read, not at its top (kept after a
 		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
 		await expect(title).toHaveText('另一页');
 		await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeLessThan(8);
+		await page.keyboard.press('ControlOrMeta+[');
+		await expect(title).toHaveText('长文');
+		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
+		await page.keyboard.press('ControlOrMeta+]');
+		await expect(title).toHaveText('另一页');
+		// From inside a table too (the table's keys took them, as other ways to go from cell to cell).
+		await page.locator('.ProseMirror td', { hasText: '二' }).click();
 		await page.keyboard.press('ControlOrMeta+[');
 		await expect(title).toHaveText('长文');
 		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
