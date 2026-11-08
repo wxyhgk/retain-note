@@ -93,11 +93,17 @@ export function createTreeState(host: ArticleListHost) {
 
 	/** Of these pages, those not under another of them (moving or deleting that one takes them along), in the list's order. */
 	function topmost(slugs: Iterable<string>): string[] {
-		const { articles, tree, folded, opened } = get();
+		const { articles } = get();
 		const all = [...new Set(slugs)];
+		return inOrder(all.filter((slug) => !all.some((other) => other !== slug && within(articles, slug, other))));
+	}
+
+	/** The pages in the tree's order (as shown; those not shown last). */
+	function inOrder(slugs: Iterable<string>): string[] {
+		const { tree, folded, opened } = get();
 		const order = visibleOrder(tree, folded, opened);
 		const rank = (slug: string) => (order.includes(slug) ? order.indexOf(slug) : order.length);
-		return all.filter((slug) => !all.some((other) => other !== slug && within(articles, slug, other))).sort((a, b) => rank(a) - rank(b));
+		return [...new Set(slugs)].sort((a, b) => rank(a) - rank(b));
 	}
 
 	/**
@@ -138,6 +144,7 @@ export function createTreeState(host: ArticleListHost) {
 	const actions = {
 		host,
 		topmost,
+		inOrder,
 		/** ⌘-click: chosen or let go of; ⇧-click: the run from the last one clicked. False: a plain click. */
 		choose(slug: string, event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): boolean {
 			const { chosen, chosenFrom, selected, tree, folded, opened } = get();

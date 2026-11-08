@@ -88,6 +88,7 @@ import { openFileHistory } from './files/file-history-view';
 import { openFilePreview } from './files/file-preview';
 import { setDatabaseSpace } from './editor/database/database-block';
 import { setDatabaseDrop } from './editor/database/database-drop';
+import { within } from './pages/tree/page-tree';
 import { trackWrite } from './state/writes';
 import { parseStudioDocument } from '@blog/document/parse.ts';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
@@ -479,16 +480,23 @@ const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files'
 // 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
 // block in its own page is it, a block in another page shows it.
 // Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
+// Not the database itself nor a page it is under (the page open, chosen in the tree with the others by the first
+// ⌘-click, is often the one the database is in); not one under another of them (it goes along with that one).
 setDatabaseDrop(async (database, pages, place) => {
-	try {
-		let at = place;
-		for (const page of pages) {
+	const articles = articleList.articles();
+	const taken = pages.filter((page) => !within(articles, database, page));
+	const moved = taken.filter((page) => !taken.some((other) => other !== page && within(articles, page, other)));
+	const failed: string[] = [];
+	let at = place;
+	for (const page of moved) {
+		try {
 			await trackWrite(() => setArticleParent(page, database, at));
 			at = { after: page };
+		} catch (error) {
+			failed.push(error instanceof Error ? error.message : t('未知错误'));
 		}
-	} catch (error) {
-		showToast(t('没能放进数据库：{error}', { error: error instanceof Error ? error.message : t('未知错误') }), true);
 	}
+	if (failed.length) showToast(t('没能放进数据库：{error}', { error: [...new Set(failed)].join('；') }), true);
 	void articleList.load();
 	window.dispatchEvent(new CustomEvent('studio:database-rows', { detail: database }));
 });

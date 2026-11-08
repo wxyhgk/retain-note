@@ -672,3 +672,59 @@ test('pages dragged into a database, as Notion’s: a page’s line by its handl
 	await expect.poll(order).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
 	expect(page('db-row-c')).toMatch(/^parent: "?db-table"?$/mu);
 });
+
+test('several page lines selected (from the margin), dragged in together by the handle of one', async ({ page: p }) => {
+	row('db-row-a', 'TS1', '', 10);
+	row('db-row-b', '甲页', '', 0, null);
+	row('db-row-c', '乙页', '', 0, null);
+	database({ columns: [], view: 'table' });
+	appendToFixture('\n[甲页](/blog/db-row-b/)\n\n[乙页](/blog/db-row-c/)\n');
+	await openStudio(p);
+	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
+	await expect.poll(order).toEqual(['db-row-a']);
+	const jia = editor(p).locator('.pm-page-link', { hasText: '甲页' });
+	await jia.scrollIntoViewIfNeeded();
+	// Selected as the author would: from the margin, a drag down over both lines.
+	const a = (await jia.boundingBox())!;
+	const b = (await editor(p).locator('.pm-page-link', { hasText: '乙页' }).boundingBox())!;
+	await p.mouse.move(a.x + 20, a.y + a.height / 2);
+	const handle = (await p.locator('.milkdown-block-handle').boundingBox())!;
+	await p.mouse.move(handle.x - 12, a.y + 4);
+	await p.mouse.down();
+	await p.mouse.move(handle.x - 12, b.y + b.height - 4, { steps: 8 });
+	await p.mouse.up();
+	await expect(editor(p).locator('.pm-block-range')).toHaveText(['甲页', '乙页']);
+	await p.mouse.move(b.x + 20, b.y + b.height / 2);
+	const grip = p.locator('.milkdown-block-handle .operation-item').last();
+	await expect.poll(async () => Math.abs(((await grip.boundingBox())?.y ?? -100) - b.y)).toBeLessThan(b.height);
+	const g = (await grip.boundingBox())!;
+	const target = (await block(p).locator('[data-row="db-row-a"]').boundingBox())!;
+	await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+	await p.mouse.down();
+	await p.mouse.move(g.x + 10, g.y - 30, { steps: 5 });
+	await p.mouse.move(target.x + 60, target.y + target.height - 4, { steps: 10 });
+	await p.mouse.up();
+	await expect.poll(order).toEqual(['db-row-a', 'db-row-b', 'db-row-c']);
+	await expect(editor(p).locator('.pm-page-link', { hasText: /甲页|乙页/u })).toHaveCount(0);
+});
+
+test('several pages chosen in the tree (⌘-click), dragged in together: under the page open, chosen with them, which is not', async ({ page: p }) => {
+	row('db-row-a', 'TS1', '', 10);
+	// Under the page open (the fixture, the database's too), as the author's were.
+	row('db-row-b', '甲页', '', 0, null);
+	row('db-row-c', '乙页', '', 0, null);
+	database({ columns: [], view: 'table' });
+	await openStudio(p);
+	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
+	await expect.poll(order).toEqual(['db-row-a']);
+	await p.locator('.page-item[data-slug="db-row-b"]').click({ modifiers: ['ControlOrMeta'] });
+	await p.locator('.page-item[data-slug="db-row-c"]').click({ modifiers: ['ControlOrMeta'] });
+	// The page open too, by the first ⌘-click (as Finder).
+	await expect(p.locator('.page-item.is-chosen')).toHaveCount(3);
+	const target = block(p).locator('[data-row="db-row-a"]');
+	const box = (await target.boundingBox())!;
+	await p.locator('.page-item[data-slug="db-row-c"]').dragTo(target, { targetPosition: { x: 60, y: box.height - 4 } });
+	await expect.poll(order).toEqual(['db-row-a', 'db-row-b', 'db-row-c']);
+	expect(page('db-row-b')).toMatch(/^parent: "?db-table"?$/mu);
+	await expect(p.getByText(/没能放进数据库/u)).toHaveCount(0);
+});
