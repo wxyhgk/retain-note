@@ -13,6 +13,7 @@ import { readConfig, writeConfig, type DatabaseConfig } from './database-config'
 import { LinkedDatabase, type DatabaseSpace } from './DatabaseLinked';
 import { said } from './database-parts';
 import { DatabaseView } from './DatabaseView';
+import { databaseDrop } from './database-drop';
 import './database.css';
 
 /**
@@ -160,4 +161,4 @@ export const databaseView = $view(databaseSchema.schema.node, () => (initial: Pr
 	};
 });
 
-export const databasePlugins: MilkdownPlugin[] = [databaseSchema, databaseView].flat();
+export const databasePlugins: MilkdownPlugin[] = [databaseSchema, databaseView, databaseDrop].flat();

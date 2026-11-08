@@ -629,3 +629,46 @@ test('several views, as Notion’s tabs: a board added beside the table, each it
 	await expect.poll(tabs).toEqual(['表格:false', '按状态:true']);
 	await expect(block(p).locator('[data-board-list="完成"] [data-board-card]')).toHaveCount(1);
 });
+
+test('pages dragged into a database, as Notion’s: a page’s line by its handle, a page from the tree; rows of it where let go, the line gone', async ({ page: p }) => {
+	row('db-row-a', 'TS1', '', 10);
+	row('db-row-b', '外面的页', '', 0, null);
+	writeArticle('db-row-c', '---\ntitle: 树上的页\npubDate: 2026-10-01\ndraft: true\n---\n\n正文。\n');
+	database({ columns: [], view: 'table' });
+	appendToFixture('\n[外面的页](/blog/db-row-b/)\n');
+	await openStudio(p);
+	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
+	await expect.poll(order).toEqual(['db-row-a']);
+
+	// The line, by its handle, let go on the lower half of TS1: after it.
+	const line = editor(p).getByText('外面的页', { exact: true });
+	await line.scrollIntoViewIfNeeded();
+	const box = (await line.boundingBox())!;
+	await p.mouse.move(box.x + 20, box.y + box.height / 2);
+	const grip = p.locator('.milkdown-block-handle .operation-item').last();
+	await expect.poll(async () => Math.abs(((await grip.boundingBox())?.y ?? -100) - box.y)).toBeLessThan(box.height);
+	const at = (await grip.boundingBox())!;
+	await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+	await p.mouse.down();
+	const data = await p.evaluateHandle(() => new DataTransfer());
+	await grip.dispatchEvent('dragstart', { dataTransfer: data });
+	const target = block(p).locator('[data-row="db-row-a"]');
+	const over = (await target.boundingBox())!;
+	const point = { clientX: over.x + 60, clientY: over.y + over.height - 4 };
+	for (let step = 0; step < 3; step += 1) await target.dispatchEvent('dragover', { dataTransfer: data, ...point });
+	await expect(block(p)).toHaveClass(/is-page-drop/u);
+	await target.dispatchEvent('drop', { dataTransfer: data, ...point });
+	await grip.dispatchEvent('dragend', { dataTransfer: data });
+	await p.mouse.up();
+	await expect.poll(order).toEqual(['db-row-a', 'db-row-b']);
+	expect(page('db-row-b')).toMatch(/^parent: "?db-table"?$/mu);
+	await expect(block(p)).not.toHaveClass(/is-page-drop/u);
+	// (Its title is in the table now; the line, a page link, is not in the page.)
+	await expect(editor(p).locator('.pm-page-link', { hasText: '外面的页' })).toHaveCount(0);
+	await expect.poll(() => savedMarkdown()).not.toContain('/blog/db-row-b/');
+
+	// A page from the tree, let go on the upper half of TS1: before it.
+	await p.locator('.page-item[data-slug="db-row-c"]').dragTo(target, { targetPosition: { x: 60, y: 3 } });
+	await expect.poll(order).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
+	expect(page('db-row-c')).toMatch(/^parent: "?db-table"?$/mu);
+});

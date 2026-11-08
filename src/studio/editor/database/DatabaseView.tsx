@@ -114,7 +114,12 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		// Back to the window (a row changed in its page, an AI's): read again.
 		const again = () => document.visibilityState === 'visible' && void load();
 		window.addEventListener('focus', again);
-		return () => window.removeEventListener('focus', again);
+		// Pages put under a database (dragged into it, database-drop.ts): read again.
+		window.addEventListener('studio:database-rows', again);
+		return () => {
+			window.removeEventListener('focus', again);
+			window.removeEventListener('studio:database-rows', again);
+		};
 	}, []);
 
 	const patch = (slug: string, change: (row: Row) => Row) => setRows((before) => before?.map((each) => (each.slug === slug ? change(each) : each)) ?? before);

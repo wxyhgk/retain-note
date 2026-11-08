@@ -12,7 +12,7 @@ import type { TreeActions, TreeState } from './tree-state';
 /** Where on a page what is dragged is let go of: just above it, under it, just below it. */
 type DropZone = 'before' | 'into' | 'after';
 /** What a page dragged in the list carries: its folder name. */
-const DRAGGED_TYPE = 'application/x-studio-page';
+import { PAGE_DRAG_TYPE as DRAGGED_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
 
 /** A page being dragged, and the pages that go with it (the pages chosen, when it is one of them). */
 type Drag = { slug: string; group: string[] };
@@ -143,8 +143,11 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				style={{ '--depth': String(depth) } as CSSProperties}
 				draggable
 				onDragStart={(event) => {
-					setDrag({ slug: article.slug, group: chosen.has(article.slug) && chosen.size > 1 ? actions.topmost(chosen) : [article.slug] });
+					const group = chosen.has(article.slug) && chosen.size > 1 ? actions.topmost(chosen) : [article.slug];
+					setDrag({ slug: article.slug, group });
 					event.dataTransfer.setData(DRAGGED_TYPE, article.slug);
+					// All of them, for a database they are dropped into (database-drop.ts).
+					event.dataTransfer.setData(PAGES_DRAG_TYPE, JSON.stringify(group));
 					event.dataTransfer.effectAllowed = 'move';
 				}}
 				onDragEnd={() => {

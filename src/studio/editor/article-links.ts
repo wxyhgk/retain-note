@@ -56,7 +56,7 @@ export async function insertPage(view: EditorView, host: ArticleLinkHost): Promi
 }
 
 /** The article a paragraph links to when it is that link and nothing else; null for any other block. */
-function pageLinked(node: ProseNode): string | null {
+export function pageLinked(node: ProseNode): string | null {
 	if (node.type.name !== 'paragraph' || !node.childCount) return null;
 	let href: string | null = null;
 	let alone = true;
