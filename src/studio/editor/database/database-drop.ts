@@ -3,8 +3,8 @@ import { Plugin, PluginKey } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
-import { PAGE_DRAG_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
-import { pageLinked } from '../article-links';
+import { PAGE_DRAG_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag.ts';
+import { pageLinked } from '../page-line.ts';
 
 /**
  * Pages dragged into a database, as Notion's: a line that is a page (a link to it alone, pm-page-link) dragged by its
@@ -22,14 +22,17 @@ export function setDatabaseDrop(next: DatabaseDrop | null): void {
 	dropInto = next;
 }
 
-/** The pages a dragged slice is, when it is lines that are each a page and nothing else; null for anything else. */
+/**
+ * The pages a dragged slice is, when it is lines that are each a page and nothing else (empty lines among them let be:
+ * a selection from the margin often takes the empty one at the end); null for anything else.
+ */
 export function slicePages(slice: Slice): string[] | null {
 	const pages: string[] = [];
 	let others = false;
 	slice.content.forEach((node) => {
 		const page = pageLinked(node);
 		if (page) pages.push(page);
-		else others = true;
+		else if (!(node.isTextblock && !node.textContent.trim())) others = true;
 	});
 	return pages.length && !others ? pages : null;
 }
@@ -111,6 +114,8 @@ export const databaseDrop = $prose(
 					if (!(event.relatedTarget instanceof Node) || !marked?.contains(event.relatedTarget)) mark(null);
 				};
 				const end = () => mark(null);
+				// WebKit lets go only where the drag's coming in (dragenter) was taken too, not its moving (dragover) alone.
+				document.addEventListener('dragenter', over, true);
 				document.addEventListener('dragover', over, true);
 				document.addEventListener('drop', drop, true);
 				document.addEventListener('dragleave', leave, true);
@@ -118,6 +123,7 @@ export const databaseDrop = $prose(
 				return {
 					destroy() {
 						mark(null);
+						document.removeEventListener('dragenter', over, true);
 						document.removeEventListener('dragover', over, true);
 						document.removeEventListener('drop', drop, true);
 						document.removeEventListener('dragleave', leave, true);

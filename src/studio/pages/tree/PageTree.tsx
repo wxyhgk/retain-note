@@ -143,11 +143,12 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				style={{ '--depth': String(depth) } as CSSProperties}
 				draggable
 				onDragStart={(event) => {
-					const group = chosen.has(article.slug) && chosen.size > 1 ? actions.topmost(chosen) : [article.slug];
-					setDrag({ slug: article.slug, group });
+					const several = chosen.has(article.slug) && chosen.size > 1;
+					setDrag({ slug: article.slug, group: several ? actions.topmost(chosen) : [article.slug] });
 					event.dataTransfer.setData(DRAGGED_TYPE, article.slug);
-					// All of them, for a database they are dropped into (database-drop.ts).
-					event.dataTransfer.setData(PAGES_DRAG_TYPE, JSON.stringify(group));
+					// All those chosen (not only the topmost: the page open, chosen with them by the first ⌘-click, may be
+					// the one they are under), for a database they are dropped into (database-drop.ts), which picks.
+					event.dataTransfer.setData(PAGES_DRAG_TYPE, JSON.stringify(several ? actions.inOrder(chosen) : [article.slug]));
 					event.dataTransfer.effectAllowed = 'move';
 				}}
 				onDragEnd={() => {

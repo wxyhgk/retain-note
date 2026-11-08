@@ -185,6 +185,8 @@ function holdsText(node: ProseNode | null): boolean {
  * was its own), and ProseMirror would take that as the selection; it is not taken, till the button is let go.
  */
 let holdingBlocks = false;
+/** A press selecting blocks is going on (begun in the margin, or in a block and gone into others). */
+let selecting = false;
 
 class BlockRangeDrag {
 	readonly root: HTMLElement;
@@ -204,6 +206,8 @@ class BlockRangeDrag {
 
 	private onMouseDown = (event: MouseEvent): void => {
 		if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+		// In blocks selected: theirs to be dragged, or a click there (blockRangePlugin), not a selection begun.
+		if (inSelectedBlocks(this.view, event)) return;
 		const end = isBelowLastBlock(this.view, event);
 		if (!end && !isBlockPointer(this.view, event)) {
 			this.watchTextPress(event);
@@ -216,6 +220,7 @@ class BlockRangeDrag {
 		const scroller = this.scroller();
 		const top = scroller ? event.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop : event.clientY;
 		this.press = { x: event.clientX, y: event.clientY, top, anchor, moved: false, end };
+		selecting = true;
 		this.root.classList.add('pm-block-dragging');
 		this.scroller()?.addEventListener('scroll', this.onScroll);
 		document.addEventListener('mousemove', this.onMouseMove, true);
@@ -238,6 +243,7 @@ class BlockRangeDrag {
 		const scroller = this.scroller();
 		const top = scroller ? event.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop : event.clientY;
 		this.press = { x: event.clientX, y: event.clientY, top, anchor, moved: false, end: false, text: true };
+		selecting = true;
 		this.scroller()?.addEventListener('scroll', this.onScroll);
 		document.addEventListener('mousemove', this.onMouseMove, true);
 		document.addEventListener('mouseup', this.onMouseUp, true);
@@ -407,6 +413,11 @@ class BlockRangeDrag {
 
 	private stop(): void {
 		if (!this.press?.fromText) holdingBlocks = false;
+		if (selecting) {
+			selecting = false;
+			// The blocks selected drawn draggable now (their decorations read again).
+			if (this.view.state.selection instanceof BlockRangeSelection) this.view.dispatch(this.view.state.tr.setMeta('addToHistory', false));
+		}
 		this.marquee?.remove();
 		this.marquee = null;
 		this.press = null;
@@ -423,6 +434,41 @@ class BlockRangeDrag {
 
 let anchor: HTMLElement | null = null;
 
+/** Whether a press is on blocks selected (a BlockRangeSelection's), where they are drawn. */
+function inSelectedBlocks(view: EditorView, event: MouseEvent): boolean {
+	const { selection } = view.state;
+	if (!(selection instanceof BlockRangeSelection) || !(event.target instanceof Element)) return false;
+	const block = event.target.closest('.pm-block-range');
+	return Boolean(block && view.dom.contains(block));
+}
+
+/** A press on blocks selected, till it is a drag (they all go) or let go of (a click: the caret there). */
+let pressedIn = false;
+
+/** Safari's WebKit (the Mac app's) drags nothing in what can be typed in: the block pressed is not, till the press ends (as the editor does for a node it drags). */
+const webkit = typeof navigator !== 'undefined' && /AppleWebKit/u.test(navigator.userAgent) && !/Chrome|Chromium/u.test(navigator.userAgent);
+let uneditable: HTMLElement | null = null;
+function editableAgain(): void {
+	uneditable?.removeAttribute('contenteditable');
+	uneditable = null;
+}
+
+/** What is dragged, as it looks: the blocks selected, one under another (at most a few), faint. */
+function dragGhost(view: EditorView): HTMLElement | null {
+	const blocks = [...view.dom.querySelectorAll<HTMLElement>('.pm-block-range')].slice(0, 8);
+	if (!blocks.length) return null;
+	const ghost = document.createElement('div');
+	ghost.className = 'pm-drag-ghost ProseMirror';
+	Object.assign(ghost.style, { position: 'fixed', top: '-10000px', left: '0', width: `${view.dom.clientWidth}px`, opacity: '0.6', pointerEvents: 'none' });
+	for (const block of blocks) {
+		const copy = block.cloneNode(true) as HTMLElement;
+		copy.classList.remove('pm-block-range');
+		ghost.append(copy);
+	}
+	view.dom.parentElement?.append(ghost);
+	return ghost;
+}
+
 /** A point on the page for a menu to open at: where the pointer is. */
 function pointerAnchor(x: number, y: number): HTMLElement {
 	anchor ??= Object.assign(document.createElement('div'), { className: 'pm-pointer-anchor' });
@@ -438,7 +484,9 @@ function blockDecorations(state: EditorView['state']): DecorationSet | null {
 	state.doc.nodesBetween(selection.from, selection.to, (node, pos) => {
 		if (!node.isBlock || pos < selection.from || pos + node.nodeSize > selection.to) return;
 		if (node.type.name === 'bullet_list' || node.type.name === 'ordered_list') return;
-		decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'pm-block-range' }));
+		// Draggable, all together, from any of them (as Notion's: the editor drags what is selected; blockRangePlugin);
+		// not while a press is still selecting them (it would become a drag of them).
+		decorations.push(Decoration.node(pos, pos + node.nodeSize, selecting ? { class: 'pm-block-range' } : { class: 'pm-block-range', draggable: 'true' }));
 		return false;
 	});
 	return DecorationSet.create(state.doc, decorations);
@@ -479,8 +527,23 @@ export const blockRangePlugin = $prose(
 					// or drag.
 					mousedown(view, event) {
 						const { selection } = view.state;
+						pressedIn = false;
+						editableAgain();
 						if (!(selection instanceof BlockRangeSelection)) return false;
-						if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || ignoredTarget(event)) return false;
+						if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey) return false;
+						// On them (a link in them too): kept, to be dragged (as Notion's); a click there puts the caret
+						// once it is let go of (dragend or mouseup below).
+						if (!event.shiftKey && inSelectedBlocks(view, event)) {
+							pressedIn = true;
+							if (webkit) {
+								uneditable = (event.target as Element).closest<HTMLElement>('.pm-block-range');
+								uneditable?.setAttribute('contenteditable', 'false');
+								// Let go of (a click): typed in again at once, before the caret is put there.
+								document.addEventListener('mouseup', editableAgain, { once: true, capture: true });
+							}
+							return false;
+						}
+						if (ignoredTarget(event)) return false;
 						if (event.shiftKey) {
 							const head = blockPosAt(view, event.clientX, event.clientY);
 							const next = head == null ? null : BlockRangeSelection.tryCreate(view.state.doc, selection.anchor, head);
@@ -492,6 +555,28 @@ export const blockRangePlugin = $prose(
 						const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
 						if (!at) return false;
 						view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+						return false;
+					},
+					// Dragged from one of them: all of them go (the editor's drag takes what is selected), seen as they are.
+					dragstart(view, event) {
+						if (!pressedIn || !(view.state.selection instanceof BlockRangeSelection)) return false;
+						pressedIn = false;
+						setTimeout(editableAgain, 20);
+						const ghost = dragGhost(view);
+						if (ghost && event.dataTransfer) {
+							event.dataTransfer.setDragImage(ghost, 12, 12);
+							requestAnimationFrame(() => ghost.remove());
+						}
+						return false;
+					},
+					// Let go of without dragging: a click, the caret where it was.
+					mouseup(view, event) {
+						const press = pressedIn;
+						pressedIn = false;
+						editableAgain();
+						if (!press || !(view.state.selection instanceof BlockRangeSelection)) return false;
+						const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+						if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
 						return false;
 					},
 					// A key right after a click is for where the click put the caret:
