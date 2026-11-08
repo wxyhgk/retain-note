@@ -102,7 +102,7 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror .columns-add:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
 /* The gap between two columns is dragged to share their width otherwise. */
 .crepe-host .milkdown .ProseMirror .columns-block.is-over-gap > .columns { cursor: col-resize; }
-.crepe-host .milkdown:has(.columns-block.is-over-gap) .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
+.crepe-host .milkdown.columns-over-gap .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
 .crepe-host .milkdown .ProseMirror .columns-resize-line { position: absolute; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: rgb(var(--gray-dark)); opacity: 0; pointer-events: none; }
 .crepe-host .milkdown .ProseMirror .columns-block.is-over-gap > .columns-resize-line { opacity: 0.2; }
 .crepe-host .milkdown .ProseMirror .columns-block.is-resizing > .columns-resize-line { opacity: 0.45; }
@@ -251,12 +251,12 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-label { color: rgb(var(--black)); font-size: var(--studio-fs-body); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-description { color: rgb(var(--gray)); font-size: var(--studio-fs-footnote); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-hint { color: rgb(var(--gray)); font-family: var(--font-mono); }
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) { padding: 2px 0 8px; background: transparent; }
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) .tools { position: absolute; z-index: 2; top: 0; right: 0; left: 0; pointer-events: none; }
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) .language-button,
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) .tools button,
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) .language-picker { pointer-events: auto; }
-.crepe-host .milkdown-code-block:has(.codemirror-host.hidden) .language-button { margin-bottom: 0; }
+.crepe-host .milkdown-code-block.preview-only { padding: 2px 0 8px; background: transparent; }
+.crepe-host .milkdown-code-block.preview-only .tools { position: absolute; z-index: 2; top: 0; right: 0; left: 0; pointer-events: none; }
+.crepe-host .milkdown-code-block.preview-only .language-button,
+.crepe-host .milkdown-code-block.preview-only .tools button,
+.crepe-host .milkdown-code-block.preview-only .language-picker { pointer-events: auto; }
+.crepe-host .milkdown-code-block.preview-only .language-button { margin-bottom: 0; }
 .block-menu { position: fixed; z-index: 40; width: 200px; padding: 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
 .block-menu[hidden] { display: none; }
 .block-menu-section { padding: 8px 8px 2px; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); }
