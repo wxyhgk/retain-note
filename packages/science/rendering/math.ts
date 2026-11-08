@@ -52,11 +52,12 @@ const markOptions = {
  * Parse failures are represented in the returned HTML and `error`; callers do
  * not need a try/catch. `mhchem` is registered on the same KaTeX instance.
  * `\label`s are dropped and `\eqref`s shown from `labels` (`equations.mjs`). Its parts are put in place without
- * positioning where they can be (`flat-formulas.mjs`): the same look, no layer each in WebKit.
+ * positioning where they can be (`flat-formulas.mjs`): the same look, no layer each in WebKit. Without its MathML
+ * (`mathml`: with it): the editor took it out of every formula drawn (the caret went into it), after KaTeX made it.
  */
-export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false }: { marks?: boolean } = {}): MathRenderResult {
+export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false, mathml = false }: { marks?: boolean; mathml?: boolean } = {}): MathRenderResult {
 	const source = prepareFormula(latex, labels);
-	const options = marks ? { ...katexOptions, ...markOptions } : katexOptions;
+	const options = { ...katexOptions, ...(marks ? markOptions : {}), output: mathml ? 'htmlAndMathml' : 'html' } as const;
 	try {
 		return {
 			html: flatFormulaHtml(katex.renderToString(source, { ...options, macros, displayMode })),
