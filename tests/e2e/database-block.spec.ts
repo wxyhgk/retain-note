@@ -262,7 +262,11 @@ test('the board: lists by a choice; a card dragged to another list takes its cho
 	row('db-row-b', 'IM1', '{ "状态": "完成" }');
 	database({ columns: [{ name: '状态', type: 'select', options: ['在算', '完成'] }], view: 'table' });
 	await openStudio(p);
-	await block(p).locator('[data-database-view="board"]').click();
+	// The view's layout made a board (its menu, from its tab).
+	await block(p).locator('[data-database-view-tab="表格"]').click();
+	await p.locator('[data-database-view-layout="board"]').click();
+	await p.keyboard.press('Escape');
+	await expect(p.locator('[data-database-view-name]')).toHaveCount(0);
 	await expect(block(p).locator('[data-board-list="在算"] [data-board-card]')).toHaveCount(1);
 	await block(p).locator('[data-board-card="db-row-a"]').dragTo(block(p).locator('[data-board-list="完成"]'));
 	await expect(block(p).locator('[data-board-list="完成"] [data-board-card]')).toHaveCount(2);
@@ -575,3 +579,53 @@ test('a long row beside the table: shown at once, its formulas drawn as they com
 	expect([light(code[0]!), light(code[1]!)]).toEqual([false, true]);
 });
 
+/** The database's settings as its page keeps them. */
+const settings = () => JSON.parse(/```database\n([\s\S]*?)\n```/u.exec(page(DB))![1]!);
+
+test('several views, as Notion’s tabs: a board added beside the table, each its own hidden columns; renamed, copied, deleted; the one chosen shown again', async ({ page: p }) => {
+	row('db-row-a', 'TS1', '{ "状态": "在算", "能量": -1 }');
+	row('db-row-b', 'IM1', '{ "状态": "完成", "能量": -2 }');
+	database({ columns: [{ name: '状态', type: 'select', options: ['在算', '完成'] }, { name: '能量', type: 'number' }], view: 'table' });
+	await openStudio(p);
+	const tabs = () => block(p).locator('[data-database-view-tab]').evaluateAll((each) => each.map((tab) => `${tab.getAttribute('data-database-view-tab')}:${tab.getAttribute('aria-selected')}`));
+	await expect.poll(tabs).toEqual(['表格:true']);
+
+	// + → 看板: shown, by the first choice; the table kept as it was.
+	await block(p).locator('[data-database-add-view]').click();
+	await p.locator('[data-database-new-view="board"]').click();
+	await expect.poll(tabs).toEqual(['表格:false', '看板:true']);
+	await expect(block(p).locator('[data-board-list="在算"] [data-board-card]')).toHaveCount(1);
+	await expect.poll(() => settings().views?.map((view: { type: string; group?: string }) => `${view.type}:${view.group ?? ''}`)).toEqual(['table:', 'board:状态']);
+	expect(settings().columns).toEqual([{ name: '状态', type: 'select', options: ['在算', '完成'] }, { name: '能量', type: 'number' }]);
+
+	// A column hidden in the board: only there.
+	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-shown="能量"]').click();
+	await p.keyboard.press('Escape');
+	await expect.poll(() => settings().views.map((view: { hidden?: string[] }) => view.hidden ?? [])).toEqual([[], ['能量']]);
+	await block(p).locator('[data-database-view-tab="表格"]').click();
+	await expect.poll(tabs).toEqual(['表格:true', '看板:false']);
+	await expect(block(p).locator('[data-column-head="能量"]')).toBeVisible();
+
+	// Renamed in its menu (its name at the top); copied and deleted from it.
+	await block(p).locator('[data-database-view-tab="看板"]').click();
+	await expect.poll(tabs).toEqual(['表格:false', '看板:true']);
+	await block(p).locator('[data-database-view-tab="看板"]').click();
+	await expect(p.locator('[data-database-view-name]')).toBeFocused();
+	await p.keyboard.type('按状态');
+	await p.keyboard.press('Enter');
+	await expect.poll(tabs).toEqual(['表格:false', '按状态:true']);
+	await block(p).locator('[data-database-view-tab="按状态"]').click();
+	await p.locator('[data-database-view-action="duplicate"]').click();
+	await expect.poll(tabs).toEqual(['表格:false', '按状态:false', '按状态 副本:true']);
+	await expect.poll(() => settings().views.map((view: { hidden?: string[] }) => view.hidden ?? [])).toEqual([[], ['能量'], ['能量']]);
+	await block(p).locator('[data-database-view-tab="按状态 副本"]').click();
+	await p.locator('[data-database-view-action="delete"]').click();
+	await expect.poll(tabs).toEqual(['表格:false', '按状态:true']);
+	await expect.poll(() => settings().views.length).toBe(2);
+
+	// Shown again (a reload): the view chosen last.
+	await p.reload();
+	await expect.poll(tabs).toEqual(['表格:false', '按状态:true']);
+	await expect(block(p).locator('[data-board-list="完成"] [data-board-card]')).toHaveCount(1);
+});

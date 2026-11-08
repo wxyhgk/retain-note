@@ -115,7 +115,7 @@ export const databaseView = $view(databaseSchema.schema.node, () => (initial: Pr
 			root.render(createElement(LinkedDatabase, { key: source, slug: source, space }));
 		} else if (page.database) {
 			dom.dataset.database = page.slug;
-			root.render(createElement(DatabaseView, { key: page.slug, config: readConfig(text), change, host: space.host(page.slug) }));
+			root.render(createElement(DatabaseView, { key: page.slug, slug: page.slug, config: readConfig(text), change, host: space.host(page.slug) }));
 		} else if (!view.editable || detachFailed) {
 			delete dom.dataset.database;
 			note(t('这是旧的数据库块，还没改成数据库页面'), detachFailed);

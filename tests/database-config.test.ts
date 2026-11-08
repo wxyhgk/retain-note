@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { boardLists, freeColumnName, readConfig, shownDate, visibleRows, writeConfig, type Row } from '../src/studio/editor/database/database-config.ts';
+import { boardLists, freeColumnName, newView, readConfig, renamedInViews, shownDate, switchView, visibleRows, writeConfig, type Row } from '../src/studio/editor/database/database-config.ts';
 
 const rows: Row[] = [
 	{ slug: 'a', title: 'TS1', icon: '', props: { 方法: 'B3LYP', 能量: -76.4, 标签: ['opt', 'ts'], 完成: true, 日期: '2026-10-20' } },
@@ -15,7 +15,10 @@ test('settings read as far as they are right; written back without what a new on
 	assert.equal(config.view, 'board');
 	assert.deepEqual(config.sorts, []);
 	assert.equal(config.group, null);
-	assert.deepEqual(readConfig('not json'), { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {} });
+	const { views, viewIndex, ...broken } = readConfig('not json');
+	assert.deepEqual(broken, { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {} });
+	assert.equal(views.length, 1);
+	assert.equal(viewIndex, 0);
 	assert.deepEqual(JSON.parse(writeConfig(readConfig(''))), { columns: [], view: 'table' });
 	// The title column's width: kept as dragged, within the least and the most.
 	assert.equal(readConfig('{"titleWidth": 412.6}').titleWidth, 413);
@@ -96,4 +99,37 @@ test('what is worked out of a column under the table, by its kind', async () => 
 	// Kept in the block only as its column offers it.
 	const { readConfig } = await import('../src/studio/editor/database/database-config.ts');
 	assert.deepEqual(readConfig(JSON.stringify({ columns: [{ name: '能量', type: 'number' }, { name: '备注', type: 'text' }], calcs: { 能量: 'sum', 备注: 'sum', 标题: 'none', 没有: 'count' } })).calcs, { 能量: 'sum', 标题: 'none' });
+});
+
+test("several views: each its own filters, order, groups and hidden columns; the columns the database's", () => {
+	const one = readConfig(JSON.stringify({ columns: [{ name: '方法', type: 'select', options: ['B3LYP'] }, { name: '能量', type: 'number', width: 140, hidden: true }], sorts: [{ column: '能量', dir: 'asc' }] }));
+	// One view, never named: written as before.
+	assert.deepEqual(JSON.parse(writeConfig(one)), { columns: [{ name: '方法', type: 'select', options: ['B3LYP'] }, { name: '能量', type: 'number', width: 140, hidden: true }], view: 'table', sorts: [{ column: '能量', dir: 'asc' }] });
+	// A board added and shown: the table's settings kept as they were, the board's its own.
+	const board = newView(one, 'board', '按方法');
+	assert.equal(board.group, '方法');
+	const two = switchView({ ...one, views: [...one.views, board] }, 1);
+	assert.equal(two.view, 'board');
+	assert.deepEqual(two.sorts, []);
+	assert.equal(two.columns[1]!.hidden, undefined);
+	const written = JSON.parse(writeConfig({ ...two, filter: [{ column: '方法', op: 'any', value: ['B3LYP'] }] }));
+	assert.deepEqual(written.columns, [{ name: '方法', type: 'select', options: ['B3LYP'] }, { name: '能量', type: 'number' }]);
+	assert.equal(written.views.length, 2);
+	assert.match(written.views[0].id, /^[a-z0-9]{6}$/u);
+	assert.deepEqual({ ...written.views[0], id: '' }, { id: '', type: 'table', sorts: [{ column: '能量', dir: 'asc' }], hidden: ['能量'], widths: { 能量: 140 } });
+	assert.deepEqual({ ...written.views[1], id: '' }, { id: '', name: '按方法', type: 'board', group: '方法', filter: [{ column: '方法', op: 'any', value: ['B3LYP'] }] });
+	// Read again: the first shown, each as written; the ids kept.
+	const read = readConfig(JSON.stringify(written));
+	assert.equal(read.view, 'table');
+	assert.equal(read.columns[1]!.hidden, true);
+	assert.deepEqual(read.views.map((view) => view.id), written.views.map((view: { id: string }) => view.id));
+	assert.deepEqual(switchView(read, 1).filter, [{ column: '方法', op: 'any', value: ['B3LYP'] }]);
+	// Sent whole (the server's PUT): the shown view's fields at the top are that view's.
+	const sent = readConfig(JSON.stringify({ ...switchView(read, 1), view: 'table' }));
+	assert.deepEqual(sent.views.map((view) => view.type), ['table', 'table']);
+	assert.deepEqual(sent.views[1]!.filter, [{ column: '方法', op: 'any', value: ['B3LYP'] }]);
+	// A column renamed: in every view; one deleted: gone from every view.
+	assert.deepEqual(renamedInViews(read.views, '能量', '总能量')[0]!.hidden, ['总能量']);
+	const fewer = JSON.parse(writeConfig(switchView({ ...read, columns: read.columns.filter((column) => column.name !== '方法') }, 0)));
+	assert.deepEqual(fewer.views.map((view: { group?: string; filter?: unknown }) => [view.group ?? null, view.filter ?? null]), [[null, null], [null, null]]);
 });
