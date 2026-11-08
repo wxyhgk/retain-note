@@ -52,6 +52,8 @@ export type ShellActions = {
 	newPage(): void;
 	/** 导入 Markdown: files (.md, .zip) or a folder, chosen in the system's dialog. */
 	importMarkdown(kind: 'files' | 'folder'): void;
+	/** 从 Notion 导入: a page or database shared with the Studio's Notion integration, chosen. */
+	importNotion(): void;
 	newChat(): void;
 	openChat(id: string): void;
 	chatMenu(chat: Conversation, anchor: HTMLElement): void;
@@ -118,6 +120,7 @@ export const ActionsContext = createContext<ShellActions>({
 	showView: nothing,
 	newPage: nothing,
 	importMarkdown: nothing,
+	importNotion: nothing,
 	newChat: nothing,
 	openChat: nothing,
 	chatMenu: nothing,

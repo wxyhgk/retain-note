@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { FileCode, KeyRound, Languages, Palette, Puzzle, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
+import { FileCode, KeyRound, Languages, Palette, Plug, Puzzle, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -12,9 +12,10 @@ import { FileOpenSettings } from './FileOpenSettings';
 import { RemoteSettings } from './RemoteSettings';
 import { ThemeSettings } from './ThemeSettings';
 import { LocaleSettings } from './LocaleSettings';
+import { NotionSettings } from './NotionSettings';
 import { PluginSettings, type PluginsHost } from './PluginSettings';
 
-export type SettingsSection = 'locale' | 'theme' | 'files' | 'remote' | 'ai-models' | 'ai-vision' | 'ai-advanced' | 'plugins';
+export type SettingsSection = 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'ai-models' | 'ai-vision' | 'ai-advanced' | 'plugins';
 
 /**
  * 设置 opened at `section`. For want of an AI setting (识别图片): `why` said above it, and `done` told what was saved
@@ -45,6 +46,10 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上（.studio-settings.json，不进 git）'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp') },
 			],
+		},
+		{
+			name: t('连接'),
+			entries: [{ id: 'notion', label: 'Notion', icon: Plug, title: 'Notion', description: t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上（.studio-settings.json，不进 git）'), words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') }],
 		},
 		{
 			name: t('扩展'),
@@ -131,6 +136,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							{shown === 'theme' && <ThemeSettings />}
 							{shown === 'files' && <FileOpenSettings />}
 							{shown === 'remote' && <RemoteSettings />}
+							{shown === 'notion' && <NotionSettings />}
 							{shown === 'ai-models' && <ModelsSettings host={models} />}
 							{shown === 'ai-advanced' && <AgentsSettings />}
 							{shown === 'ai-vision' && (

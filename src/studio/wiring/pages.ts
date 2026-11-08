@@ -1,8 +1,8 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, Upload, History, LayoutTemplate, Link, MoveHorizontal, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { createArticle, createDatabase, importMarkdown as importPages, renderTemplate, revealArticleFile, saveAsTemplate, setArticleParent, type PagePlace } from '../api/client';
+import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, renderTemplate, revealArticleFile, saveAsTemplate, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
@@ -155,6 +155,69 @@ export function createPages(studio: Studio) {
 			showToast(done.missing.length ? `${said}；${t('有 {count} 处引用的文件没找到：{first}', { count: done.missing.length, first: done.missing[0] })}` : said, done.missing.length > 0);
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('没能导入'), true);
+		}
+	}
+
+	/** 从 Notion 导入: a page or database shared with the integration chosen, brought in as pages (under `parent` when given), the first opened. */
+	function importNotion(parent = ''): void {
+		openDialog('notion', {
+			mode: 'import',
+			pick: (found) => void bringFromNotion(found, parent),
+		});
+	}
+
+	async function bringFromNotion(found: NotionFound, parent: string): Promise<void> {
+		if (!(await session.saveBeforeLeaving())) return;
+		showToast(t('正在从 Notion 导入「{title}」…', { title: found.title || t('无标题') }));
+		try {
+			const done = await trackWrite(() => importFromNotion(found.id, found.kind, parent));
+			await articleList.load();
+			studio.showView('editor');
+			await session.open(done.slug);
+			const said = t('从 Notion 导入了 {pages} 个页面、{files} 个文件', { pages: done.pages, files: done.files });
+			showToast(done.missing.length ? `${said}；${t('有 {count} 个文件没能下载：{first}', { count: done.missing.length, first: done.missing[0] })}` : said, done.missing.length > 0);
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : t('没能从 Notion 导入'), true);
+		}
+	}
+
+	/**
+	 * 发送到 Notion: the page sent into the Notion page it was sent to (or brought in from) before; the first time, under
+	 * a page chosen there. Changed there since: asked first whether to write over it.
+	 */
+	async function sendNotion(slug: string): Promise<void> {
+		await session.flush();
+		let link: Awaited<ReturnType<typeof notionLink>>;
+		try {
+			link = await notionLink(slug);
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : t('没能发送到 Notion'), true);
+			return;
+		}
+		if (link) void send(slug, {});
+		else openDialog('notion', { mode: 'send', pick: (found) => void send(slug, { parent: found.id }) });
+	}
+
+	async function send(slug: string, options: { parent?: string; force?: boolean }): Promise<void> {
+		showToast(t('正在发送到 Notion…'));
+		try {
+			const sent = await sendToNotion(slug, options);
+			const said = sent.created ? t('已发送到 Notion') : t('已更新 Notion 里的这一页');
+			showToast(sent.skipped.length ? `${said}；${t('{count} 个文件没能发送（太大或读不到）：{first}', { count: sent.skipped.length, first: sent.skipped[0] })}` : said, {
+				error: sent.skipped.length > 0,
+				action: { label: t('在 Notion 中打开'), run: () => window.open(sent.url, '_blank', 'noopener') },
+			});
+		} catch (error) {
+			if (error instanceof StudioApiError && error.code === 'changed' && !options.force) {
+				if (window.confirm(t('{message}。还是要发送吗？', { message: error.message }))) void send(slug, { ...options, force: true });
+				return;
+			}
+			if (error instanceof StudioApiError && error.code === 'parent' && !options.parent) {
+				// The page it was sent to is gone from Notion: another chosen.
+				openDialog('notion', { mode: 'send', pick: (found) => void send(slug, { parent: found.id }) });
+				return;
+			}
+			showToast(error instanceof Error ? error.message : t('没能发送到 Notion'), true);
 		}
 	}
 
@@ -413,6 +476,8 @@ export function createPages(studio: Studio) {
 			{ label: t('历史版本…'), icon: History, action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
 			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
+			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
+			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
 			{ label: t('导出 Markdown'), icon: Download, action: () => void exportPage(article.slug, false) },
 			...(articleList.articles().some((page) => page.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
 			// The plugins' (`ctx.commands`, `places: ['page-menu']`).
@@ -423,5 +488,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, importMarkdown, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
+	return { visited, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
 }

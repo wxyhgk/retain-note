@@ -125,6 +125,10 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 					<FolderUp aria-hidden />
 					{t('导入 Markdown 文件夹…')}
 				</DropdownMenuItem>
+				<DropdownMenuItem id="import-notion" className={item} onSelect={act.importNotion}>
+					<Upload aria-hidden />
+					{t('从 Notion 导入…')}
+				</DropdownMenuItem>
 				<DropdownMenuItem id="open-trash" className={item} onSelect={act.openTrash}>
 					<Trash2 aria-hidden />
 					{t('回收站')}
