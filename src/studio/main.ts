@@ -87,6 +87,7 @@ import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
 import { openFilePreview } from './files/file-preview';
 import { setDatabaseSpace } from './editor/database/database-block';
+import { setDatabaseDrop } from './editor/database/database-drop';
 import { trackWrite } from './state/writes';
 import { parseStudioDocument } from '@blog/document/parse.ts';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
@@ -477,6 +478,20 @@ const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files'
 });
 // 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
 // block in its own page is it, a block in another page shows it.
+// Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
+setDatabaseDrop(async (database, pages, place) => {
+	try {
+		let at = place;
+		for (const page of pages) {
+			await trackWrite(() => setArticleParent(page, database, at));
+			at = { after: page };
+		}
+	} catch (error) {
+		showToast(t('没能放进数据库：{error}', { error: error instanceof Error ? error.message : t('未知错误') }), true);
+	}
+	void articleList.load();
+	window.dispatchEvent(new CustomEvent('studio:database-rows', { detail: database }));
+});
 setDatabaseSpace({
 	page() {
 		const article = session.current.article;
