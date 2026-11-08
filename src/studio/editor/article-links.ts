@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
+import { pageLinked } from './page-line.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { fileKind, fileKindName, fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { linkedArticleFile } from './file-links';
@@ -53,20 +54,6 @@ export async function insertPage(view: EditorView, host: ArticleLinkHost): Promi
 	const pos = Math.min(at, view.state.doc.content.size);
 	view.dispatch(view.state.tr.insert(pos, view.state.schema.text(page.title, [link.create({ href: page.href, title: null })])));
 	host.enterPage(page.slug);
-}
-
-/** The article a paragraph links to when it is that link and nothing else; null for any other block. */
-export function pageLinked(node: ProseNode): string | null {
-	if (node.type.name !== 'paragraph' || !node.childCount) return null;
-	let href: string | null = null;
-	let alone = true;
-	node.forEach((child) => {
-		const link = child.isText ? child.marks.find((mark) => mark.type.name === 'link') : undefined;
-		const address = link ? String(link.attrs.href ?? '') : null;
-		if (!address || (href !== null && address !== href)) alone = false;
-		href ??= address;
-	});
-	return alone && href ? (ARTICLE_ADDRESS.exec(href)?.[2] ?? null) : null;
 }
 
 /** The article a link mark goes to; null for a link elsewhere (or no link). */

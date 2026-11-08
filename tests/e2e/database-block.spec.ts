@@ -728,3 +728,56 @@ test('several pages chosen in the tree (⌘-click), dragged in together: under t
 	expect(page('db-row-b')).toMatch(/^parent: "?db-table"?$/mu);
 	await expect(p.getByText(/没能放进数据库/u)).toHaveCount(0);
 });
+
+test('blocks selected, dragged from one of them (not its handle), as Notion’s: all go', async ({ page: p }) => {
+	row('db-row-a', 'TS1', '', 10);
+	row('db-row-b', '甲页', '', 0, null);
+	row('db-row-c', '乙页', '', 0, null);
+	database({ columns: [], view: 'table' });
+	appendToFixture('\n[甲页](/blog/db-row-b/)\n\n[乙页](/blog/db-row-c/)\n');
+	await openStudio(p);
+	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
+	await expect.poll(order).toEqual(['db-row-a']);
+	const jia = editor(p).locator('.pm-page-link', { hasText: '甲页' });
+	const yi = editor(p).locator('.pm-page-link', { hasText: '乙页' });
+	await jia.scrollIntoViewIfNeeded();
+	const select = async () => {
+		const a = (await jia.boundingBox())!;
+		const b = (await yi.boundingBox())!;
+		await p.mouse.move(a.x + 20, a.y + a.height / 2);
+		const handle = (await p.locator('.milkdown-block-handle').boundingBox())!;
+		await p.mouse.move(handle.x - 12, a.y + 4);
+		await p.mouse.down();
+		await p.mouse.move(handle.x - 12, b.y + b.height - 4, { steps: 8 });
+		await p.mouse.up();
+		await expect(editor(p).locator('.pm-block-range')).toHaveText(['甲页', '乙页']);
+	};
+
+	// Pressed on 乙页's words and dragged onto TS1's lower half: both after it, both lines gone.
+	await select();
+	const b = (await yi.boundingBox())!;
+	const target = (await block(p).locator('[data-row="db-row-a"]').boundingBox())!;
+	await p.mouse.move(b.x + 30, b.y + b.height / 2);
+	await p.mouse.down();
+	await p.mouse.move(b.x + 40, b.y - 20, { steps: 5 });
+	await p.mouse.move(target.x + 60, target.y + target.height - 4, { steps: 10 });
+	await p.mouse.up();
+	await expect.poll(order).toEqual(['db-row-a', 'db-row-b', 'db-row-c']);
+	await expect(editor(p).locator('.pm-page-link', { hasText: /甲页|乙页/u })).toHaveCount(0);
+});
+
+test('blocks selected: a click on one of them puts the caret there (they are let go of)', async ({ page: p }) => {
+	appendToFixture('\n甲段。\n\n乙段。\n');
+	await openStudio(p);
+	const jia = editor(p).getByText('甲段。', { exact: true });
+	await jia.scrollIntoViewIfNeeded();
+	await jia.click();
+	await p.keyboard.press('Escape');
+	await p.keyboard.press('Shift+ArrowDown');
+	await expect(editor(p).locator('.pm-block-range')).toHaveText(['甲段。', '乙段。']);
+	const box = (await editor(p).getByText('乙段。', { exact: true }).boundingBox())!;
+	await p.mouse.click(box.x + 4, box.y + box.height / 2);
+	await expect(editor(p).locator('.pm-block-range')).toHaveCount(0);
+	await p.keyboard.type('X');
+	await expect(editor(p).getByText(/^乙?X?乙?段。$/u)).toHaveCount(1);
+});
