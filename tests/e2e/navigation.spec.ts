@@ -132,6 +132,18 @@ test('an article gone back to is where it was read, not at its top (kept after a
 		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
 		await page.keyboard.press('ControlOrMeta+]');
 		await expect(title).toHaveText('另一页');
+		// Gone through quickly (back and on again before it is shown where it was): still kept where it was read, not
+		// taken as read at its top (the keys that went are not the author moving in it).
+		await page.locator('.ProseMirror p', { hasText: '另一页的正文' }).click();
+		for (let time = 0; time < 3; time += 1) {
+			await page.keyboard.press('ControlOrMeta+[');
+			await page.keyboard.press('ControlOrMeta+]');
+		}
+		await expect(title).toHaveText('另一页');
+		await page.waitForTimeout(600);
+		await page.keyboard.press('ControlOrMeta+[');
+		await expect(title).toHaveText('长文');
+		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
 
 		await page.goto('/studio?article=nav-long');
 		await expect(title).toHaveText('长文');
