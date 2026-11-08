@@ -15,6 +15,13 @@
  *
  * Its name is its page's title. The rows are the pages under its page (server/articles/databases.mjs), each row's
  * values its own.
+ *
+ * Several views (as Notion's: 表格, 看板, each its own filters, order, groups, workings, hidden columns and widths): the
+ * columns (names, kinds, choices) and the template stay the database's, the rest each view's own, in `views`:
+ *
+ *     { "columns": [...], "views": [{ "id": "a1b2c3", "name": "全部", "type": "table" }, { "id": "d4e5f6", "name": "按状态", "type": "board", "group": "状态", "hidden": ["能量"] }] }
+ *
+ * One view only: written as before (its settings at the top, the columns' hidden, width, wrap in them).
  */
 
 import { t } from '@blog/i18n/index.mjs';
@@ -40,6 +47,28 @@ export type Sort = { column: string; dir: 'asc' | 'desc' };
  */
 export type FilterOp = 'contains' | 'not-contains' | 'is' | 'is-not' | 'gt' | 'lt' | 'ge' | 'le' | 'before' | 'after' | 'any' | 'none' | 'checked' | 'empty' | 'not-empty';
 export type Filter = { column: string; op: FilterOp; value: string | string[] };
+export type ViewType = 'table' | 'board';
+/** A view's own settings (the shown one's are also `DatabaseConfig`'s own fields, its columns' hidden, width, wrap). */
+export type ViewSettings = {
+	/** Its own (6 letters and digits); '' for the one view of a database written before there were several. */
+	id: string;
+	/** As its tab says it; '' : by its kind (表格, 看板). */
+	name: string;
+	type: ViewType;
+	sorts: Sort[];
+	filter: Filter[];
+	group: string | null;
+	tableGroup: string | null;
+	calcs: Record<string, CalcKind>;
+	titleWrap: boolean;
+	titleWidth: number | null;
+	openAs: 'peek' | 'page';
+	/** The columns not shown in it, those on as many lines as they take, and the widths dragged, by name. */
+	hidden: string[];
+	wrap: string[];
+	widths: Record<string, number>;
+};
+
 export type DatabaseConfig = {
 	/** The id of a block from before databases were pages (its rows said it): kept, to find the page made of it. */
 	id: string | null;
@@ -64,6 +93,12 @@ export type DatabaseConfig = {
 	tableGroup: string | null;
 	/** What is worked out of each column under the table (by its name; 标题's count unless said otherwise). */
 	calcs: Record<string, CalcKind>;
+	/**
+	 * All its views, the one shown (`viewIndex`; the first, as read and as handed around) among them: the fields above
+	 * are that one's, and are what is kept of it when written.
+	 */
+	views: ViewSettings[];
+	viewIndex: number;
 };
 
 /** What is worked out of a column's values under the table, as Notion's 计算. */
@@ -140,50 +175,236 @@ export function readConfig(text: string): DatabaseConfig {
 				}))
 		: [];
 	const unique = columns.filter((column, index) => columns.findIndex((other) => other.name === column.name) === index);
-	const named = new Set([TITLE, ...unique.map((column) => column.name)]);
+	const shared = unique.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	const several = Array.isArray(raw.views) && raw.views.some((each) => each && typeof each === 'object');
+	/** The settings at the top (as written with one view; a view's, handed around as `DatabaseConfig`) as a view's. */
+	const atTop = (view: Record<string, unknown>) =>
+		readView({ ...raw, name: view.name, id: view.id, type: raw.view, hidden: unique.filter((each) => each.hidden).map((each) => each.name), wrap: unique.filter((each) => each.wrap).map((each) => each.name), widths: Object.fromEntries(unique.filter((each) => each.width).map((each) => [each.name, each.width])) }, shared);
+	const views = several
+		? (raw.views as unknown[]).filter((each): each is Record<string, unknown> => Boolean(each) && typeof each === 'object' && !Array.isArray(each)).map((each) => readView(each, shared))
+		: [atTop({ name: '', id: '' })];
+	// Several, and one's settings at the top too (a `DatabaseConfig` sent whole, `viewIndex` the one shown): those.
+	if (several && 'view' in raw && views.length) {
+		const at = typeof raw.viewIndex === 'number' && Number.isInteger(raw.viewIndex) && raw.viewIndex >= 0 && raw.viewIndex < views.length ? raw.viewIndex : 0;
+		views[at] = atTop(views[at] as unknown as Record<string, unknown>);
+	}
+	const ids = new Set<string>();
+	for (const view of views) {
+		if (view.id && ids.has(view.id)) view.id = '';
+		if (view.id) ids.add(view.id);
+	}
+	return showView(
+		{
+			id: typeof raw.id === 'string' && DATABASE_ID.test(raw.id) ? raw.id : null,
+			title: typeof raw.title === 'string' ? raw.title : '',
+			columns: shared,
+			template: typeof raw.template === 'string' && raw.template ? raw.template : null,
+			views,
+			viewIndex: 0,
+		},
+		0,
+	);
+}
+
+const VIEW_ID = /^[a-z0-9]{6}$/u;
+
+/** A view's settings as written, checked against the database's columns: what is not right, as a new view has it. */
+function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings {
+	const named = new Set([TITLE, ...columns.map((column) => column.name)]);
+	const choice = (name: unknown) => typeof name === 'string' && columns.some((column) => column.name === name && (column.type === 'select' || column.type === 'checkbox'));
+	const names = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((name): name is string => typeof name === 'string' && named.has(name) && name !== TITLE))] : []);
 	// `sort` (one) as it was written before `sorts`.
 	const sorts = (Array.isArray(raw.sorts) ? raw.sorts : raw.sort ? [raw.sort] : []) as Sort[];
 	const filters = (Array.isArray(raw.filter) ? raw.filter : []) as Array<Partial<Filter>>;
+	const widths = raw.widths && typeof raw.widths === 'object' && !Array.isArray(raw.widths) ? (raw.widths as Record<string, unknown>) : {};
 	return {
-		id: typeof raw.id === 'string' && DATABASE_ID.test(raw.id) ? raw.id : null,
-		title: typeof raw.title === 'string' ? raw.title : '',
-		columns: unique,
-		view: raw.view === 'board' ? 'board' : 'table',
+		id: typeof raw.id === 'string' && VIEW_ID.test(raw.id) ? raw.id : '',
+		name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '',
+		type: raw.type === 'board' ? 'board' : 'table',
 		sorts: sorts.filter((sort, index) => sort && named.has(sort.column) && (sort.dir === 'asc' || sort.dir === 'desc') && sorts.findIndex((other) => other?.column === sort.column) === index).map((sort) => ({ column: sort.column, dir: sort.dir })),
 		filter: filters
 			.filter((each) => each && typeof each.column === 'string' && named.has(each.column))
 			.map((each) => ({ column: each.column!, op: OPS.includes(each.op as FilterOp) ? (each.op as FilterOp) : 'contains', value: Array.isArray(each.value) ? each.value.map(String) : typeof each.value === 'string' ? each.value : '' })),
-		group: typeof raw.group === 'string' && unique.some((column) => column.name === raw.group && (column.type === 'select' || column.type === 'checkbox')) ? raw.group : null,
-		template: typeof raw.template === 'string' && raw.template ? raw.template : null,
+		group: choice(raw.group) ? (raw.group as string) : null,
+		tableGroup: choice(raw.tableGroup) ? (raw.tableGroup as string) : null,
+		calcs: Object.fromEntries(
+			Object.entries(raw.calcs && typeof raw.calcs === 'object' && !Array.isArray(raw.calcs) ? (raw.calcs as Record<string, unknown>) : {}).filter(
+				([name, kind]) => named.has(name) && CALC_KINDS.includes(kind as CalcKind) && calcKinds(name === TITLE ? 'title' : columns.find((column) => column.name === name)!.type).includes(kind as CalcKind),
+			),
+		) as Record<string, CalcKind>,
 		titleWrap: raw.titleWrap === true,
 		titleWidth: typeof raw.titleWidth === 'number' && raw.titleWidth >= 80 ? Math.round(Math.min(raw.titleWidth, 1200)) : null,
 		openAs: raw.openAs === 'page' ? 'page' : 'peek',
-		tableGroup: typeof raw.tableGroup === 'string' && unique.some((column) => column.name === raw.tableGroup && (column.type === 'select' || column.type === 'checkbox')) ? raw.tableGroup : null,
-		calcs: Object.fromEntries(
-			Object.entries(raw.calcs && typeof raw.calcs === 'object' && !Array.isArray(raw.calcs) ? (raw.calcs as Record<string, unknown>) : {}).filter(
-				([name, kind]) => named.has(name) && CALC_KINDS.includes(kind as CalcKind) && calcKinds(name === TITLE ? 'title' : unique.find((column) => column.name === name)!.type).includes(kind as CalcKind),
-			),
-		) as Record<string, CalcKind>,
+		hidden: names(raw.hidden),
+		wrap: names(raw.wrap),
+		widths: Object.fromEntries(
+			Object.entries(widths)
+				.filter(([name, width]) => named.has(name) && name !== TITLE && typeof width === 'number' && width >= 60)
+				.map(([name, width]) => [name, Math.round(Math.min(width as number, 1200))]),
+		),
 	};
+}
+
+/** The view `index` shown: its settings the config's own fields (its columns' hidden, width, wrap among them). */
+export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns' | 'template' | 'views'> & Partial<DatabaseConfig>, index: number): DatabaseConfig {
+	const at = Math.max(0, Math.min(index, config.views.length - 1));
+	const view = config.views[at]!;
+	return {
+		id: config.id,
+		title: config.title,
+		template: config.template,
+		columns: config.columns.map(({ name, type, options }) => ({
+			name,
+			type,
+			...(options ? { options } : {}),
+			...(view.widths[name] ? { width: view.widths[name] } : {}),
+			...(view.hidden.includes(name) ? { hidden: true } : {}),
+			...(view.wrap.includes(name) ? { wrap: true } : {}),
+		})),
+		view: view.type,
+		sorts: view.sorts,
+		filter: view.filter,
+		group: view.group,
+		tableGroup: view.tableGroup,
+		calcs: view.calcs,
+		titleWrap: view.titleWrap,
+		titleWidth: view.titleWidth,
+		openAs: view.openAs,
+		views: config.views,
+		viewIndex: at,
+	} as DatabaseConfig;
+}
+
+/** The views, the one shown as its fields now have it (the others checked against the columns as they are now). */
+export function keptViews(config: DatabaseConfig): ViewSettings[] {
+	const columns = config.columns;
+	const shownView: ViewSettings = {
+		id: config.views[config.viewIndex]?.id ?? '',
+		name: config.views[config.viewIndex]?.name ?? '',
+		type: config.view,
+		sorts: config.sorts,
+		filter: config.filter,
+		group: config.group,
+		tableGroup: config.tableGroup,
+		calcs: config.calcs,
+		titleWrap: config.titleWrap,
+		titleWidth: config.titleWidth,
+		openAs: config.openAs,
+		hidden: columns.filter((column) => column.hidden).map((column) => column.name),
+		wrap: columns.filter((column) => column.wrap).map((column) => column.name),
+		widths: Object.fromEntries(columns.filter((column) => column.width).map((column) => [column.name, column.width!])),
+	};
+	const shared = columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	const views = config.views.length ? config.views : [shownView];
+	return views.map((view, index) => (index === config.viewIndex ? shownView : readView(view as unknown as Record<string, unknown>, shared)));
+}
+
+/** The settings with the view shown being another (`index`), what was changed in the one shown before kept. */
+export function switchView(config: DatabaseConfig, index: number): DatabaseConfig {
+	return showView({ ...config, views: keptViews(config) }, index);
+}
+
+/** A column renamed in every view's settings (what they sort, filter, group by, hide…). */
+export function renamedInViews(views: ViewSettings[], from: string, to: string): ViewSettings[] {
+	const named = (name: string) => (name === from ? to : name);
+	return views.map((view) => ({
+		...view,
+		sorts: view.sorts.map((each) => ({ ...each, column: named(each.column) })),
+		filter: view.filter.map((each) => ({ ...each, column: named(each.column) })),
+		group: view.group === null ? null : named(view.group),
+		tableGroup: view.tableGroup === null ? null : named(view.tableGroup),
+		calcs: Object.fromEntries(Object.entries(view.calcs).map(([name, kind]) => [named(name), kind])),
+		hidden: view.hidden.map(named),
+		wrap: view.wrap.map(named),
+		widths: Object.fromEntries(Object.entries(view.widths).map(([name, width]) => [named(name), width])),
+	}));
+}
+
+/** A new view's id: 6 letters and digits, none of `taken`. */
+export function freeViewId(taken: ViewSettings[]): string {
+	for (;;) {
+		const id = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+		if (VIEW_ID.test(id) && !taken.some((view) => view.id === id)) return id;
+	}
+}
+
+/** A new view of `type`: all rows, all columns, the tree's order (a board by the first choice column). */
+export function newView(config: DatabaseConfig, type: ViewType, name: string): ViewSettings {
+	const views = keptViews(config);
+	return {
+		id: freeViewId(views),
+		name,
+		type,
+		sorts: [],
+		filter: [],
+		group: type === 'board' ? (config.columns.find((column) => column.type === 'select' || column.type === 'checkbox')?.name ?? null) : null,
+		tableGroup: null,
+		calcs: {},
+		titleWrap: false,
+		titleWidth: null,
+		openAs: config.openAs,
+		hidden: [],
+		wrap: [],
+		widths: {},
+	};
+}
+
+/** How a view's tab names it: its name, else its kind. */
+export function viewName(view: Pick<ViewSettings, 'name' | 'type'>): string {
+	return view.name || (view.type === 'board' ? t('看板') : t('表格'));
 }
 
 /** The settings as the block keeps them: what is as a new one has it left out. */
 export function writeConfig(config: DatabaseConfig): string {
+	const views = keptViews(config);
 	const kept: Record<string, unknown> = {};
 	if (config.id) kept.id = config.id;
 	if (config.title) kept.title = config.title;
-	kept.columns = config.columns;
-	kept.view = config.view;
-	if (config.sorts.length) kept.sorts = config.sorts;
-	if (config.filter.length) kept.filter = config.filter;
-	if (config.group) kept.group = config.group;
+	// One view, never named: as before there were several (its settings at the top, the columns' own in them).
+	if (views.length === 1 && !views[0]!.id && !views[0]!.name) {
+		const shown = showView({ ...config, views }, 0);
+		kept.columns = shown.columns;
+		kept.view = shown.view;
+		if (shown.sorts.length) kept.sorts = shown.sorts;
+		if (shown.filter.length) kept.filter = shown.filter;
+		if (shown.group) kept.group = shown.group;
+		if (config.template) kept.template = config.template;
+		if (shown.titleWrap) kept.titleWrap = true;
+		if (shown.titleWidth) kept.titleWidth = shown.titleWidth;
+		if (shown.tableGroup) kept.tableGroup = shown.tableGroup;
+		if (shown.openAs === 'page') kept.openAs = 'page';
+		if (Object.keys(shown.calcs).length) kept.calcs = shown.calcs;
+		return JSON.stringify(kept, null, 2);
+	}
+	kept.columns = config.columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
 	if (config.template) kept.template = config.template;
-	if (config.titleWrap) kept.titleWrap = true;
-	if (config.titleWidth) kept.titleWidth = config.titleWidth;
-	if (config.tableGroup) kept.tableGroup = config.tableGroup;
-	if (config.openAs === 'page') kept.openAs = 'page';
-	if (Object.keys(config.calcs).length) kept.calcs = config.calcs;
+	const ids: ViewSettings[] = [];
+	kept.views = views.map((view) => {
+		const id = view.id || freeViewId([...views, ...ids]);
+		ids.push({ ...view, id });
+		return { ...viewText(view), id };
+	});
 	return JSON.stringify(kept, null, 2);
+}
+
+/** A view's settings as written: what is as a new view has it left out. */
+function viewText(view: ViewSettings): Record<string, unknown> {
+	const kept: Record<string, unknown> = {};
+	if (view.id) kept.id = view.id;
+	if (view.name) kept.name = view.name;
+	kept.type = view.type;
+	if (view.sorts.length) kept.sorts = view.sorts;
+	if (view.filter.length) kept.filter = view.filter;
+	if (view.group) kept.group = view.group;
+	if (view.titleWrap) kept.titleWrap = true;
+	if (view.titleWidth) kept.titleWidth = view.titleWidth;
+	if (view.tableGroup) kept.tableGroup = view.tableGroup;
+	if (view.openAs === 'page') kept.openAs = 'page';
+	if (Object.keys(view.calcs).length) kept.calcs = view.calcs;
+	if (view.hidden.length) kept.hidden = view.hidden;
+	if (view.wrap.length) kept.wrap = view.wrap;
+	if (Object.keys(view.widths).length) kept.widths = view.widths;
+	return kept;
 }
 
 /** A row's value in a column: its title for 标题. */

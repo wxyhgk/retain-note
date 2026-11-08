@@ -77,5 +77,5 @@ export function LinkedDatabase({ slug, space }: { slug: string; space: DatabaseS
 		},
 		open: () => space.open(slug),
 	};
-	return <DatabaseView config={info.config} change={change} host={host} heading={heading} />;
+	return <DatabaseView slug={slug} config={info.config} change={change} host={host} heading={heading} />;
 }

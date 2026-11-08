@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Copy, Ellipsis, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Copy, Ellipsis, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { DatabaseColumnsChange } from '@studio/api/client';
@@ -20,8 +20,28 @@ import { DatabaseBoard } from './DatabaseBoard';
 import { DatabasePeek } from './DatabasePeek';
 import { DatabaseTable } from './DatabaseTable';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
-import { calcKinds, freeColumnName, hasOptions, TITLE, visibleRows, type CalcKind, type Column, type ColumnType, type DatabaseConfig, type Row } from './database-config';
-import { keepFocus, said, typeName } from './database-parts';
+import {
+	calcKinds,
+	freeColumnName,
+	freeViewId,
+	hasOptions,
+	keptViews,
+	newView,
+	renamedInViews,
+	showView,
+	switchView,
+	TITLE,
+	viewName,
+	visibleRows,
+	type CalcKind,
+	type Column,
+	type ColumnType,
+	type DatabaseConfig,
+	type Row,
+	type ViewSettings,
+	type ViewType,
+} from './database-config';
+import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
 import { copiedText, tableText } from './table-clipboard';
 
 /** What the database's view needs from the Studio around the editor. */
@@ -280,6 +300,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					group: config.group === column.name ? to : config.group,
 					tableGroup: config.tableGroup === column.name ? to : config.tableGroup,
 					calcs: Object.fromEntries(Object.entries(config.calcs).map(([name, kind]) => [name === column.name ? to : name, kind])),
+					// The other views' settings too (the one shown's are the fields above).
+					views: renamedInViews(config.views, column.name, to),
 				},
 			);
 			setMenuFor((open) => (open === column.name ? to : open));
@@ -451,7 +473,31 @@ export type DatabaseHeading = { title: string; icon: string; rename(title: strin
  * as chips under them; then the rows as the view has them. Its columns and view are its settings (`config`, `change`);
  * the rows' values are the pages' own (`host`).
  */
-export function DatabaseView({ config, change, host, heading = null }: { config: DatabaseConfig; change(next: DatabaseConfig): void; host: DatabaseHost; heading?: DatabaseHeading | null }) {
+export function DatabaseView({
+	slug,
+	config: stored,
+	change: store,
+	host,
+	heading = null,
+}: {
+	/** The database's page (which of its views was shown last is kept by it). */
+	slug: string;
+	/** Its settings as kept (its first view's the fields). */
+	config: DatabaseConfig;
+	change(next: DatabaseConfig): void;
+	host: DatabaseHost;
+	heading?: DatabaseHeading | null;
+}) {
+	// The view shown: the one chosen last here (kept in this browser), else the first.
+	const [chosen, setChosen] = useState(() => rememberedView(slug));
+	const shownAt = Math.max(0, stored.views.findIndex((view) => view.id !== '' && view.id === chosen));
+	const config = useMemo(() => (shownAt === stored.viewIndex ? stored : showView(stored, shownAt)), [stored, shownAt]);
+	/** The view shown changed: kept as its settings, the database's as kept (its first view's the fields). */
+	const change = (next: DatabaseConfig) => store(switchView(next, 0));
+	const choose = (id: string) => {
+		setChosen(id);
+		rememberView(slug, id);
+	};
 	const database = useDatabase(config, change, host);
 	const [search, setSearch] = useState<string | null>(null);
 	const { rows, problem } = database;
@@ -460,10 +506,7 @@ export function DatabaseView({ config, change, host, heading = null }: { config:
 		<div className="db">
 			{heading && <Heading heading={heading} />}
 			<div className="db-bar">
-				<div className="db-tabs" role="tablist">
-					<Tab view="table" config={config} change={change} />
-					<Tab view="board" config={config} change={change} />
-				</div>
+				<ViewTabs config={config} change={change} store={store} choose={choose} />
 				<div className="db-tools">
 					<FilterButton config={config} change={change} opened={database.setOpenFilter} />
 					<SortButton config={config} change={change} />
@@ -531,27 +574,206 @@ function Heading({ heading }: { heading: DatabaseHeading }) {
 	);
 }
 
-function Tab({ view, config, change }: { view: 'table' | 'board'; config: DatabaseConfig; change(next: DatabaseConfig): void }) {
-	const Icon = view === 'table' ? Table2 : SquareKanban;
-	const groups = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
+const VIEWS_KEY = 'studio.databaseView';
+
+/** The view of the database `slug` chosen last in this browser (its id; '' : none). */
+function rememberedView(slug: string): string {
+	try {
+		const kept = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? '{}') as Record<string, unknown>;
+		return typeof kept[slug] === 'string' ? kept[slug] : '';
+	} catch {
+		return '';
+	}
+}
+
+function rememberView(slug: string, id: string): void {
+	try {
+		const kept = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? '{}') as Record<string, string>;
+		if (id) kept[slug] = id;
+		else delete kept[slug];
+		localStorage.setItem(VIEWS_KEY, JSON.stringify(kept));
+	} catch {
+		// Not kept (a private window): the first view next time.
+	}
+}
+
+/** Every view with an id (the one from before there were several has none till it is written). */
+function withIds(views: ViewSettings[]): ViewSettings[] {
+	const done: ViewSettings[] = [];
+	for (const view of views) done.push(view.id ? view : { ...view, id: freeViewId([...views, ...done]) });
+	return done;
+}
+
+/** `base` if no view is called so, else `base 2`, `base 3`… */
+function freeViewName(views: ViewSettings[], base: string): string {
+	const taken = new Set(views.map(viewName));
+	if (!taken.has(base)) return base;
+	for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
+}
+
+const layoutName = (type: ViewType) => (type === 'board' ? t('看板') : t('表格'));
+const LayoutIcon = ({ type }: { type: ViewType }) => (type === 'board' ? <SquareKanban aria-hidden /> : <Table2 aria-hidden />);
+
+/**
+ * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked has its menu (its name typed
+ * at the top, 布局, 复制, 删除); + adds one (a table or a board, all rows, all columns).
+ */
+function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
+	const [menu, setMenu] = useState(false);
+	const views = keptViews(config);
+	/** The views as they now are (the database's settings as kept), `shown` the one to show. */
+	const keep = (next: ViewSettings[], shown: number) => {
+		const named = withIds(next);
+		store(showView({ ...config, views: named }, 0));
+		choose(named[shown]!.id);
+	};
+	const add = (type: ViewType) => keep([...views, newView(config, type, freeViewName(views, layoutName(type)))], views.length);
 	return (
-		<button
-			type="button"
-			role="tab"
-			data-database-view={view}
-			aria-selected={config.view === view}
-			className={cn('db-tab', config.view === view && 'is-active')}
-			onClick={() =>
-				change({
-					...config,
-					view,
-					group: view === 'board' ? (config.group ?? groups[0]?.name ?? null) : config.group,
-				})
-			}
-		>
-			<Icon aria-hidden />
-			{view === 'table' ? t('表格') : t('看板')}
-		</button>
+		<div className="db-tabs" role="tablist">
+			{views.map((view, index) => {
+				const tab = (
+					<button
+						key={view.id || index}
+						type="button"
+						role="tab"
+						aria-selected={index === config.viewIndex}
+						className={cn('db-tab', index === config.viewIndex && 'is-active')}
+						data-database-view-tab={viewName(view)}
+						data-database-view-type={view.type}
+						onClick={index === config.viewIndex ? undefined : () => choose(view.id)}
+					>
+						<LayoutIcon type={view.type} />
+						{viewName(view)}
+					</button>
+				);
+				if (index !== config.viewIndex) return tab;
+				return (
+					<Pop key={view.id || index} open={menu} onOpenChange={setMenu} width={240} trigger={tab}>
+						<ViewMenu config={config} views={views} change={change} keep={keep} close={() => setMenu(false)} />
+					</Pop>
+				);
+			})}
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<button type="button" className="db-icon-button db-add-view" aria-label={t('新建视图')} data-database-add-view>
+						<Plus aria-hidden />
+					</button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="db-dropdown" onCloseAutoFocus={keepFocus}>
+					<DropdownMenuLabel>{t('新建视图')}</DropdownMenuLabel>
+					{(['table', 'board'] as const).map((type) => (
+						<DropdownMenuItem key={type} data-database-new-view={type} onSelect={() => add(type)}>
+							<LayoutIcon type={type} />
+							{layoutName(type)}
+						</DropdownMenuItem>
+					))}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		</div>
+	);
+}
+
+/** The shown view's menu, as Notion's: its name typed at the top (kept as the menu closes); its layout; copied; deleted. */
+function ViewMenu({
+	config,
+	views,
+	change,
+	keep,
+	close,
+}: {
+	config: DatabaseConfig;
+	views: ViewSettings[];
+	change(next: DatabaseConfig): void;
+	keep(next: ViewSettings[], shown: number): void;
+	close(): void;
+}) {
+	const at = config.viewIndex;
+	const view = views[at]!;
+	const [name, setName] = useState(viewName(view));
+	/** What was typed in the name field (null: nothing: its name as it is, by its layout if it has none). */
+	const typed = useRef<string | null>(null);
+	const field = useRef<HTMLInputElement>(null);
+	const renamed = (next: string | null, all = views) => (next?.trim() && next.trim() !== viewName(view) ? all.map((each, index) => (index === at ? { ...each, name: next.trim() } : each)) : null);
+	// Closed with a name typed and not yet kept: kept, with the views as they are then (a layout changed meanwhile);
+	// not when it was copied or deleted (kept with those).
+	const done = useRef(false);
+	const latest = useRef({ renamed, keep });
+	latest.current = { renamed, keep };
+	useEffect(
+		() => () => {
+			if (done.current) return;
+			const next = latest.current.renamed(typed.current);
+			if (next) latest.current.keep(next, at);
+		},
+		[],
+	);
+	useEffect(() => field.current?.select(), []);
+	const finish = (next: ViewSettings[], shown: number) => {
+		done.current = true;
+		keep(renamed(typed.current, next) ?? next, shown);
+		close();
+	};
+	const layout = (type: ViewType) => {
+		if (type === config.view) return;
+		const choices = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
+		change({ ...config, view: type, group: type === 'board' ? (config.group ?? choices[0]?.name ?? null) : config.group });
+	};
+	return (
+		<div className="db-menu">
+			<label className="db-column-name">
+				<LayoutIcon type={config.view} />
+				<input
+					ref={field}
+					autoFocus
+					aria-label={t('视图名称')}
+					data-database-view-name
+					value={name}
+					onChange={(event) => {
+						setName(event.target.value);
+						typed.current = event.target.value;
+					}}
+					onKeyDown={(event) => {
+						if (event.nativeEvent.isComposing || event.key !== 'Enter') return;
+						event.preventDefault();
+						close();
+					}}
+				/>
+			</label>
+			<div className="db-menu-caption">{t('布局')}</div>
+			{(['table', 'board'] as const).map((type) => (
+				<MenuRow key={type} icon={type === 'board' ? SquareKanban : Table2} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => layout(type)} data-database-view-layout={type}>
+					{layoutName(type)}
+				</MenuRow>
+			))}
+			<MenuLine />
+			<MenuRow
+				icon={Copy}
+				onClick={() => {
+					const copy = { ...view, id: '', name: freeViewName(views, t('{name} 副本', { name: typed.current?.trim() || viewName(view) })) };
+					finish([...views.slice(0, at + 1), copy, ...views.slice(at + 1)], at + 1);
+				}}
+				data-database-view-action="duplicate"
+			>
+				{t('复制视图')}
+			</MenuRow>
+			{views.length > 1 && (
+				<MenuRow
+					icon={Trash2}
+					danger
+					onClick={() => {
+						done.current = true;
+						keep(
+							views.filter((_, index) => index !== at),
+							Math.max(0, at - 1),
+						);
+						close();
+					}}
+					data-database-view-action="delete"
+				>
+					{t('删除视图')}
+				</MenuRow>
+			)}
+		</div>
 	);
 }
 
