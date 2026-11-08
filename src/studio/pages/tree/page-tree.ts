@@ -62,9 +62,13 @@ export function visibleOrder(tree: PageTree, folded: ReadonlySet<string>, opened
 	return order;
 }
 
+/** The pages by their folder's name, made once for a list of them (asked of every row of the tree at each draw). */
+const indexed = new WeakMap<ArticleSummary[], Map<string, ArticleSummary>>();
+
 /** Whether `slug` is `ancestor` or under it. */
 export function within(articles: ArticleSummary[], slug: string, ancestor: string): boolean {
-	const bySlug = new Map(articles.map((article) => [article.slug, article]));
+	let bySlug = indexed.get(articles);
+	if (!bySlug) indexed.set(articles, (bySlug = new Map(articles.map((article) => [article.slug, article]))));
 	for (let at: string | undefined = slug, steps = 0; at && steps <= articles.length; at = bySlug.get(at)?.parent, steps += 1) {
 		if (at === ancestor) return true;
 	}
