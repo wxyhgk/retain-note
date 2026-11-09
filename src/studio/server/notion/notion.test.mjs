@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -233,6 +233,73 @@ test('a page sent to Notion: made under the page chosen, its files sent up; sent
 	// Gone from Notion: sent anew, under a page chosen.
 	notion.objects.get(page.id).in_trash = true;
 	await assert.rejects(connector.sendPage('mine'), { code: 'parent' });
+});
+
+test('a page’s pictures and files go to Notion as the Studio writes them: a picture with its size, one among words, files linked in a sentence or a list; a large one in parts; one too large for the workspace said so', async (t) => {
+	const { blogRoot, articles, notion, connector } = await studio(t);
+	const parent = notion.addPage({ title: '收件箱' });
+	const body = [
+		'![势能曲线](./img/plot.png){width=65%}',
+		'前面的话 ![小图](./img/small.png){width=30%} 后面的话',
+		'原文在此：[论文.pdf](./assets/paper.pdf)（可复现）。',
+		'- 全部文章：[文章.7z](./assets/articles.7z)\n- 视频：[视频.7z](./assets/video.7z)',
+	].join('\n\n');
+	await articles.create({ slug: 'files', title: '有文件的页', body: `${body}\n` });
+	await mkdir(join(blogRoot, 'files', 'img'), { recursive: true });
+	await mkdir(join(blogRoot, 'files', 'assets'), { recursive: true });
+	await writeFile(join(blogRoot, 'files', 'img', 'plot.png'), 'PNG');
+	await writeFile(join(blogRoot, 'files', 'img', 'small.png'), 'small');
+	await writeFile(join(blogRoot, 'files', 'assets', 'paper.pdf'), '%PDF');
+	const large = Buffer.alloc(25 * 1024 * 1024 + 3, 7);
+	await writeFile(join(blogRoot, 'files', 'assets', 'articles.7z'), large);
+	// Over the workspace's limit (30 MB here; 5 MB on a free plan): never read, never sent.
+	await writeFile(join(blogRoot, 'files', 'assets', 'video.7z'), '');
+	await truncate(join(blogRoot, 'files', 'assets', 'video.7z'), 40 * 1024 * 1024);
+	notion.largestFile = 30 * 1024 * 1024;
+
+	const sent = await connector.sendPage('files', { parent: parent.id });
+	const page = [...notion.objects.values()].find((thing) => thing.object === 'page' && thing.parent.page_id === parent.id);
+	const tree = notion.tree(page.id);
+	assert.deepEqual(tree.map((each) => each.type), ['image', 'paragraph', 'image', 'paragraph', 'paragraph', 'pdf', 'bulleted_list_item', 'bulleted_list_item']);
+	assert.equal(tree[1].paragraph.rich_text[0].text.content, '前面的话 ');
+	assert.equal(tree[3].paragraph.rich_text[0].text.content, ' 后面的话');
+	assert.equal(tree[0].image.caption[0].text.content, '势能曲线');
+	assert.equal(tree[4].paragraph.rich_text.map((part) => part.text.content).join(''), '原文在此：论文.pdf（可复现）。');
+	assert.deepEqual(tree[6].children.map((each) => [each.type, each.file.caption[0].text.content]), [['file', '文章.7z']]);
+	assert.equal(tree[7].children, undefined);
+	const byName = new Map([...notion.uploads.values()].map((each) => [each.name, each]));
+	assert.equal(byName.get('plot.png').bytes.toString(), 'PNG');
+	assert.equal(byName.get('paper.pdf').type, 'application/pdf');
+	// 25 MB: in three parts of 10, 10 and 5 MB, put together as it was.
+	assert.equal(byName.get('articles.7z').parts, 3);
+	assert.equal(byName.get('articles.7z').type, 'application/x-7z-compressed');
+	assert.ok(byName.get('articles.7z').bytes.equals(large));
+	assert.equal(byName.has('video.7z'), false);
+	assert.equal(sent.skipped.length, 1);
+	assert.match(sent.skipped[0], /^assets\/video\.7z（.*上限）$/u);
+});
+
+test('a page sent in the background: refused at once when it cannot go; else how far it has come, then what came of it', async (t) => {
+	const { blogRoot, articles, notion, connector } = await studio(t);
+	const parent = notion.addPage({ title: '收件箱' });
+	await articles.create({ slug: 'big', title: '大文件', body: '[数据.7z](./assets/data.7z)\n' });
+	await mkdir(join(blogRoot, 'big', 'assets'), { recursive: true });
+	await writeFile(join(blogRoot, 'big', 'assets', 'data.7z'), Buffer.alloc(21 * 1024 * 1024, 1));
+
+	await assert.rejects(connector.startSending('big'), { code: 'parent' });
+	const { id } = await connector.startSending('big', { parent: parent.id });
+	const seen = [];
+	let now = connector.sending(id);
+	while (!now.done) {
+		if (now.file) seen.push(`${now.file} ${now.sent}/${now.size}`);
+		await new Promise((done) => setTimeout(done, 1));
+		now = connector.sending(id);
+	}
+	assert.equal(now.error, null);
+	assert.equal(now.result.created, true);
+	assert.equal(now.files, 1);
+	assert.ok(seen.includes(`data.7z ${10 * 1024 * 1024}/${21 * 1024 * 1024}`), seen.join(', '));
+	assert.throws(() => connector.sending('nope'), { code: 'no-sending' });
 });
 
 test('the key: kept, never shown; one Notion does not take said so', async (t) => {

@@ -2,7 +2,7 @@
 import { Copy, Download, FolderSearch, Globe, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, renderTemplate, revealArticleFile, saveAsTemplate, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
+import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
@@ -199,11 +199,22 @@ export function createPages(studio: Studio) {
 	}
 
 	async function send(slug: string, options: { parent?: string; force?: boolean }): Promise<void> {
-		showToast(t('正在发送到 Notion…'));
+		const ongoing = `notion-${slug}`;
+		showToast(t('正在发送到 Notion…'), { ongoing });
 		try {
-			const sent = await sendToNotion(slug, options);
+			const { id } = await sendToNotion(slug, options);
+			// A large file takes minutes to go up: how far it has come, asked once a second.
+			let now = await notionSending(id);
+			while (!now.done) {
+				const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
+				showToast(now.file ? t('正在发送到 Notion：上传 {file}（{sent} / {size} MB）', { file: now.file, sent: mb(now.sent), size: mb(now.size) }) : now.files ? t('正在发送到 Notion：已上传 {count} 个文件', { count: now.files }) : t('正在发送到 Notion…'), { ongoing });
+				await new Promise((done) => window.setTimeout(done, 1000));
+				now = await notionSending(id);
+			}
+			if (now.error) throw new StudioApiError(now.error.message, 502, now.error.code);
+			const sent = now.result!;
 			const said = sent.created ? t('已发送到 Notion') : t('已更新 Notion 里的这一页');
-			showToast(sent.skipped.length ? `${said}；${t('{count} 个文件没能发送（太大或读不到）：{first}', { count: sent.skipped.length, first: sent.skipped[0] })}` : said, {
+			showToast(sent.skipped.length ? `${said}；${t('{count} 个文件没能发送：{first}', { count: sent.skipped.length, first: sent.skipped[0] })}` : said, {
 				error: sent.skipped.length > 0,
 				action: { label: t('在 Notion 中打开'), run: () => window.open(sent.url, '_blank', 'noopener') },
 			});

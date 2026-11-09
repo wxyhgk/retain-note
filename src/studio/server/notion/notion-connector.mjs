@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -21,11 +22,12 @@ import { notionToMarkdown, plainText } from './notion-markdown.mjs';
  */
 
 /** Notion's largest file sent in one go. */
-const LARGEST_UPLOAD = 20 * 1024 * 1024;
 const TYPES = {
 	png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', heic: 'image/heic',
 	pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav',
-	txt: 'text/plain', csv: 'text/csv', json: 'application/json', zip: 'application/zip',
+	m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+	txt: 'text/plain', csv: 'text/csv', json: 'application/json', md: 'text/markdown', zip: 'application/zip',
+	'7z': 'application/x-7z-compressed', rar: 'application/vnd.rar', tar: 'application/x-tar', gz: 'application/gzip',
 	doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 	xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -121,6 +123,8 @@ function nameFromUrl(url, fallback) {
 }
 
 export class NotionConnector {
+	/** Pages being sent in the background (startSending): id → how far it has come. */
+	#sends = new Map();
 	/**
 	 * @param {{ settingsFile: string, blogRoot: string, articles: any, manager: any, databases: any, slugs: (taken: Set<string>) => string, fetch?: typeof fetch, spacing?: number }} options
 	 */
@@ -306,10 +310,51 @@ export class NotionConnector {
 	}
 
 	/**
+	 * `sendPage` in the background (a large file takes minutes to go up): once what it asks is right (the page, where it
+	 * goes, not changed there since), an id to ask how far it has come (`sending`); refused as `sendPage` refuses before that.
+	 */
+	startSending(slug, options = {}) {
+		return new Promise((ready, refuse) => {
+			const id = randomUUID();
+			const state = { id, slug, done: false, file: '', sent: 0, size: 0, files: 0, result: null, error: null, at: Date.now() };
+			let going = false;
+			this.#sends.set(id, state);
+			for (const [other, each] of this.#sends) if (each.done && Date.now() - each.at > 30 * 60_000) this.#sends.delete(other);
+			this.sendPage(slug, {
+				...options,
+				started: () => {
+					going = true;
+					ready({ id });
+				},
+				progress: ({ files = 0, ...now }) => Object.assign(state, now, { files: state.files + files, at: Date.now() }),
+			}).then(
+				(result) => Object.assign(state, { done: true, result, at: Date.now() }),
+				(error) => {
+					if (!going) {
+						this.#sends.delete(id);
+						refuse(error);
+						return;
+					}
+					Object.assign(state, { done: true, error: { message: error instanceof Error ? error.message : String(error), code: error?.code ?? '' }, at: Date.now() });
+				},
+			);
+		});
+	}
+
+	/** How far a sending (`startSending`) has come: the file going up and how much of it, the files sent; at the end what came of it. */
+	sending(id) {
+		const state = this.#sends.get(id);
+		if (!state) throw new NotionError(t('没有这次发送（Studio 重新打开过？）'), 404, 'no-sending');
+		const { at, ...shown } = state;
+		void at;
+		return shown;
+	}
+
+	/**
 	 * The page `slug` sent to Notion: the page it was sent to before changed (unless it was changed there since, which
 	 * `force` writes over), else a new page under the Notion page `parent`. Its sub-pages there are left as they are.
 	 */
-	async sendPage(slug, { parent = '', force = false } = {}) {
+	async sendPage(slug, { parent = '', force = false, started = () => {}, progress = () => {} } = {}) {
 		const api = await this.#api();
 		const page = await this.articles.read(slug);
 		if (page.properties.type === 'database') throw new NotionError(t('数据库还不能发送到 Notion，先发送一篇页面'), 400, 'database');
@@ -324,24 +369,27 @@ export class NotionConnector {
 			throw new NotionError(t('Notion 里的这一页在上次发送后改过；再发送会盖掉那边的改动'), 409, 'changed');
 		}
 		if (!link && !parent) throw new NotionError(t('第一次发送，要选放到 Notion 的哪一页下面'), 400, 'parent');
+		started();
 
 		const skipped = [];
 		const directory = articleBundlePaths(this.blogRoot, slug).directory;
+		let largest;
 		const writing = {
 			page: (other) => (pages[other] ? { id: pages[other].id, url: pages[other].url } : null),
 			file: async (path) => {
 				try {
 					const file = resolveInside(directory, path);
 					const info = await stat(file);
-					if (!info.isFile()) return null;
-					if (info.size > LARGEST_UPLOAD) {
-						skipped.push(path);
-						return null;
-					}
-					const ext = extname(path).slice(1).toLowerCase();
-					return await api.upload(path.split('/').pop(), TYPES[ext] ?? 'application/octet-stream', await readFile(file));
-				} catch {
-					skipped.push(path);
+					if (!info.isFile()) throw new Error(t('不是文件'));
+					largest ??= await api.largestFile().catch(() => null);
+					if (largest && info.size > largest) throw new Error(t('{size} MB，超过 Notion 这个工作区一个文件 {limit} MB 的上限', { size: Math.ceil(info.size / 1024 / 1024), limit: Math.floor(largest / 1024 / 1024) }));
+					const name = path.split('/').pop();
+					progress({ file: name, sent: 0, size: info.size });
+					const up = await api.upload({ name, type: TYPES[extname(name).slice(1).toLowerCase()] ?? 'application/octet-stream', path: file, size: info.size }, (sent) => progress({ file: name, sent, size: info.size }));
+					progress({ file: '', sent: 0, size: 0, files: 1 });
+					return up;
+				} catch (error) {
+					skipped.push(t('{path}（{why}）', { path, why: error instanceof Error ? error.message : String(error) }));
 					return null;
 				}
 			},

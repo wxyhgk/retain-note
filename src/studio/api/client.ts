@@ -1000,6 +1000,23 @@ export async function notionLink(slug: string): Promise<{ id: string; url: strin
 }
 
 /** The page sent to Notion: into the page it was sent to before, else a new one under `parent`; 409 when changed there since (`force` writes over). */
-export function sendToNotion(slug: string, options: { parent?: string; force?: boolean } = {}): Promise<{ url: string; created: boolean; skipped: string[] }> {
+export function sendToNotion(slug: string, options: { parent?: string; force?: boolean } = {}): Promise<{ id: string }> {
 	return request(articleApi(slug, 'notion'), jsonOptions('POST', options));
+}
+
+/** How far a page being sent to Notion (sendToNotion, in the background) has come; at the end what came of it. */
+export type NotionSending = {
+	done: boolean;
+	/** The file going up now ('' between files), how much of it has gone (bytes). */
+	file: string;
+	sent: number;
+	size: number;
+	/** Files sent so far. */
+	files: number;
+	result: { url: string; created: boolean; skipped: string[] } | null;
+	error: { message: string; code: string } | null;
+};
+
+export function notionSending(id: string): Promise<NotionSending> {
+	return request(`/api/studio/notion/sending/${encodeURIComponent(id)}`);
 }

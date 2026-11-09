@@ -20,7 +20,8 @@ import { notionLanguage } from './notion-languages.mjs';
 
 const MOST = 2000;
 const IMAGE = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|heic)$/iu;
-const VIDEO = /\.(?:mp4|mov|webm|m4v)$/iu;
+const VIDEO = /\.(?:mp4|mov|webm|m4v|mkv|avi)$/iu;
+const AUDIO = /\.(?:mp3|m4a|wav|aac|ogg|oga|flac|opus)$/iu;
 
 /** Rich text's parts, none longer than Notion takes (none for no words). */
 function text(content, marks = {}) {
@@ -100,29 +101,88 @@ function inline(nodes = [], writing, marks = {}) {
 
 const block = (type, value, children) => ({ type, [type]: value, ...(children?.length ? { children } : {}) });
 
-/** A paragraph that is one thing alone: a picture, a file of the page, a link to a page. */
+/** The page's own file a link or picture shows (`img/…`, `assets/…`), or null. */
+function ownFile(url) {
+	if (!url || /^(?:[a-z][a-z0-9+.-]*:|\/|#)/iu.test(url)) return null;
+	const path = articlePath(url);
+	return path && PUBLISHED_FOLDERS.includes(path.split('/')[0]) ? path : null;
+}
+
+/** What Notion shows a file of this name in. */
+const fileKind = (path) => (IMAGE.test(path) ? 'image' : /\.pdf$/iu.test(path) ? 'pdf' : VIDEO.test(path) ? 'video' : AUDIO.test(path) ? 'audio' : 'file');
+
+/** A picture's block: one on the web as it is, one of the page's own sent up; null when it could not be. */
+async function picture(node, writing) {
+	const caption = inline([{ type: 'text', value: node.alt ?? '' }], writing).filter((part) => part.text?.content);
+	if (/^https?:/iu.test(node.url)) return block('image', { type: 'external', external: { url: node.url }, caption });
+	const path = ownFile(node.url);
+	const sent = path ? await writing.file(path) : null;
+	return sent ? block(fileKind(path), { type: 'file_upload', file_upload: { id: sent.id }, caption }) : null;
+}
+
+/** A picture's size and the like the Studio writes right after it (`{width=65%}`): not words of the page. */
+const ATTRIBUTES = /^\{[^{}\n]*\}/u;
+
+/** Its words without what the Studio writes after a picture (`{width=65%}`). */
+const withoutAttributes = (nodes = []) => nodes
+	.map((child, index) => (index > 0 && child.type === 'text' && nodes[index - 1].type === 'image' && ATTRIBUTES.test(child.value) ? { ...child, value: child.value.replace(ATTRIBUTES, '') } : child))
+	.filter((child) => child.type !== 'text' || child.value);
+
+/** A paragraph that is one link alone: a file of the page, a link to a page. */
 async function alone(node, writing) {
 	const only = node.children.length === 1 ? node.children[0] : null;
-	if (!only) return null;
-	if (only.type === 'image') {
-		const caption = inline([{ type: 'text', value: only.alt ?? '' }], writing).filter((part) => part.text?.content);
-		if (/^https?:/iu.test(only.url)) return block('image', { type: 'external', external: { url: only.url }, caption });
-		const path = articlePath(only.url);
-		const sent = path && PUBLISHED_FOLDERS.includes(path.split('/')[0]) ? await writing.file(path) : null;
-		return sent ? block('image', { type: 'file_upload', file_upload: { id: sent.id }, caption }) : null;
-	}
-	if (only.type !== 'link') return null;
-	const path = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/iu.test(only.url) ? null : articlePath(only.url);
-	if (path && PUBLISHED_FOLDERS.includes(path.split('/')[0])) {
+	if (only?.type !== 'link') return null;
+	const path = ownFile(only.url);
+	if (path) {
 		const sent = await writing.file(path);
 		if (!sent) return null;
-		const caption = inline(only.children, writing);
-		const kind = IMAGE.test(path) ? 'image' : /\.pdf$/iu.test(path) ? 'pdf' : VIDEO.test(path) ? 'video' : 'file';
-		return block(kind, { type: 'file_upload', file_upload: { id: sent.id }, caption });
+		return block(fileKind(path), { type: 'file_upload', file_upload: { id: sent.id }, caption: inline(only.children, writing) });
 	}
 	const slug = ARTICLE_ADDRESS.exec(only.url)?.[2];
 	const page = slug ? writing.page(slug) : null;
 	return page ? block('link_to_page', { type: 'page_id', page_id: page.id }) : null;
+}
+
+/** A paragraph with pictures (alone or among its words): the words before each, the picture, the words after (Notion has no picture in a line). */
+async function withPictures(node, writing) {
+	const out = [];
+	let words = [];
+	const flush = () => {
+		const rich = inline(words, writing);
+		if (rich.some((part) => part.type !== 'text' || part.text.content.trim())) out.push(block('paragraph', { rich_text: rich }));
+		words = [];
+	};
+	for (const child of withoutAttributes(node.children)) {
+		if (child.type !== 'image') {
+			words.push(child);
+			continue;
+		}
+		flush();
+		const made = await picture(child, writing);
+		if (made) out.push(made);
+	}
+	flush();
+	return out;
+}
+
+/** The page's own files linked from these words (`[论文.pdf](./assets/论文.pdf)` in a sentence): each a file block, sent up, to go after them. */
+async function linkedFiles(nodes = [], writing) {
+	const out = [];
+	const seen = new Set();
+	const visit = async (each) => {
+		for (const node of each) {
+			if (node.type === 'link') {
+				const path = ownFile(node.url);
+				if (path && !seen.has(path)) {
+					seen.add(path);
+					const sent = await writing.file(path);
+					if (sent) out.push(block(fileKind(path), { type: 'file_upload', file_upload: { id: sent.id }, caption: inline(node.children, writing) }));
+				}
+			} else if (node.children) await visit(node.children);
+		}
+	};
+	await visit(nodes);
+	return out;
 }
 
 const DETAILS = /^<details(?:\s+open)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?\s*$/iu;
@@ -182,18 +242,28 @@ async function blocks(nodes = [], writing) {
 /** A list item's or a quote's words (its first paragraph) and the blocks after them. */
 async function wordsAndRest(children = [], writing) {
 	const [first, ...rest] = children;
-	if (first?.type === 'paragraph') return { words: inline(first.children, writing), rest: await blocks(rest, writing) };
+	if (first?.type === 'paragraph') {
+		const words = withoutAttributes(first.children);
+		const pictures = [];
+		for (const each of words) if (each.type === 'image') pictures.push(await picture(each, writing));
+		return {
+			words: inline(words.filter((each) => each.type !== 'image'), writing),
+			rest: [...pictures.filter(Boolean), ...(await linkedFiles(first.children, writing)), ...(await blocks(rest, writing))],
+		};
+	}
 	return { words: [], rest: await blocks(children, writing) };
 }
 
 async function one(node, writing) {
 	switch (node.type) {
 		case 'paragraph': {
+			if (node.children.some((child) => child.type === 'image')) return [...(await withPictures(node, writing)), ...(await linkedFiles(node.children, writing))];
 			const single = await alone(node, writing);
-			return [single ?? block('paragraph', { rich_text: inline(node.children, writing) })];
+			if (single) return [single];
+			return [block('paragraph', { rich_text: inline(node.children, writing) }), ...(await linkedFiles(node.children, writing))];
 		}
 		case 'heading':
-			return [block(`heading_${Math.min(node.depth, 3)}`, { rich_text: inline(node.children, writing) })];
+			return [block(`heading_${Math.min(node.depth, 3)}`, { rich_text: inline(node.children, writing) }), ...(await linkedFiles(node.children, writing))];
 		case 'thematicBreak':
 			return [block('divider', {})];
 		case 'code': {
@@ -222,7 +292,7 @@ async function one(node, writing) {
 		case 'table': {
 			const width = Math.max(1, ...node.children.map((row) => row.children.length));
 			const rows = node.children.map((row) => block('table_row', { cells: Array.from({ length: width }, (_, index) => inline(row.children[index]?.children ?? [], writing)) }));
-			return [block('table', { table_width: width, has_column_header: true, has_row_header: false }, rows)];
+			return [block('table', { table_width: width, has_column_header: true, has_row_header: false }, rows), ...(await linkedFiles(node.children, writing))];
 		}
 		case 'footnoteDefinition': {
 			const { words, rest } = await wordsAndRest(node.children, writing);

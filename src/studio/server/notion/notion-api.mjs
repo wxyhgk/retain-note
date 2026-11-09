@@ -1,3 +1,4 @@
+import { open } from 'node:fs/promises';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -8,6 +9,9 @@ import { t } from '@blog/i18n/index.mjs';
 
 export const NOTION_VERSION = '2022-06-28';
 const SPACING = 340;
+/** Larger files go up in parts (Notion takes 20 MB at once), of 10 MB each as Notion suggests (5–20 MB, the last smaller). */
+const SINGLE_PART = 20 * 1024 * 1024;
+const PART = 10 * 1024 * 1024;
 
 export class NotionError extends Error {
 	constructor(message, statusCode = 502, code = '') {
@@ -140,12 +144,37 @@ export class NotionApi {
 		return this.request('DELETE', `/blocks/${id}`);
 	}
 
-	/** A file sent up to Notion, to be shown by a block that names it (by its id) within the hour. */
-	async upload(name, type, bytes) {
-		const made = await this.request('POST', '/file_uploads', { filename: name, content_type: type });
-		const form = new FormData();
-		form.append('file', new Blob([bytes], { type }), name);
-		await this.request('POST', `/file_uploads/${made.id}/send`, undefined, { form });
+	/** How large a file Notion takes from this workspace (5 MB on a free plan, 5 GB on a paid one); null when it does not say. */
+	async largestFile() {
+		const me = await this.me();
+		return me?.bot?.workspace_limits?.max_file_upload_size_in_bytes ?? null;
+	}
+
+	/**
+	 * A file of this machine sent up to Notion, to be shown by a block that names it (by its id) within the hour: whole
+	 * when small, else in parts read one at a time (never held whole).
+	 * @param {{ name: string, type: string, path: string, size: number }} file
+	 * @param {(sent: number) => void} [sentSoFar] told after each part how much has gone up
+	 */
+	async upload({ name, type, path, size }, sentSoFar = () => {}) {
+		const parts = size > SINGLE_PART ? Math.ceil(size / PART) : 1;
+		const made = await this.request('POST', '/file_uploads', parts > 1 ? { mode: 'multi_part', number_of_parts: parts, filename: name, content_type: type } : { filename: name, content_type: type });
+		const handle = await open(path, 'r');
+		try {
+			for (let part = 1; part <= parts; part += 1) {
+				const length = parts > 1 ? Math.min(PART, size - (part - 1) * PART) : size;
+				const bytes = Buffer.alloc(length);
+				const { bytesRead } = await handle.read(bytes, 0, length, (part - 1) * PART);
+				const form = new FormData();
+				form.append('file', new Blob([bytes.subarray(0, bytesRead)], { type }), name);
+				if (parts > 1) form.append('part_number', String(part));
+				await this.request('POST', `/file_uploads/${made.id}/send`, undefined, { form });
+				sentSoFar(Math.min(size, part * PART));
+			}
+		} finally {
+			await handle.close();
+		}
+		if (parts > 1) await this.request('POST', `/file_uploads/${made.id}/complete`);
 		return { id: made.id };
 	}
 }

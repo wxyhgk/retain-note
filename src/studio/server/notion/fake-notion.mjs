@@ -24,6 +24,8 @@ export class FakeNotion {
 		this.uploads = new Map();
 		this.requests = [];
 		this.clock = Date.parse('2026-11-01T00:00:00Z');
+		/** How large a file the workspace takes (a paid one's 5 GB). */
+		this.largestFile = 5 * 1024 * 1024 * 1024;
 	}
 
 	#now() {
@@ -136,7 +138,7 @@ export class FakeNotion {
 		const parts = route.split('/').filter(Boolean);
 		const missing = { status: 404, body: { object: 'error', code: 'object_not_found', message: 'Could not find it.' } };
 		const list = (results) => ({ status: 200, body: { object: 'list', results, has_more: false, next_cursor: null } });
-		if (route === '/users/me') return { status: 200, body: { object: 'user', name: 'Studio', bot: { workspace_name: '我的工作区' } } }; // i18n-ignore: the stand-in workspace's name
+		if (route === '/users/me') return { status: 200, body: { object: 'user', name: 'Studio', bot: { workspace_name: '我的工作区', workspace_limits: { max_file_upload_size_in_bytes: this.largestFile } } } }; // i18n-ignore: the stand-in workspace's name
 		if (route === '/search') {
 			const words = String(json?.query ?? '');
 			return list([...this.objects.values()].filter((thing) => !thing.archived && (thing.object === 'database' ? thing.title : Object.values(thing.properties).find((p) => p.type === 'title').title).map((part) => part.plain_text).join('').includes(words)));
@@ -180,13 +182,34 @@ export class FakeNotion {
 		}
 		if (parts[0] === 'file_uploads' && parts.length === 1) {
 			const id = randomUUID();
-			this.uploads.set(id, { name: json.filename, type: json.content_type, bytes: null });
+			const multi = json.mode === 'multi_part';
+			if (multi && !(json.number_of_parts >= 1)) return { status: 400, body: { object: 'error', code: 'validation_error', message: 'number_of_parts is required.' } };
+			this.uploads.set(id, { name: json.filename, type: json.content_type, bytes: null, parts: multi ? json.number_of_parts : 0, sent: new Map(), status: 'pending' });
 			return { status: 200, body: { object: 'file_upload', id, status: 'pending' } };
 		}
 		if (parts[0] === 'file_uploads' && parts[2] === 'send') {
 			const upload = this.uploads.get(parts[1]);
 			if (!upload || !(sent instanceof FormData)) return missing;
-			upload.bytes = Buffer.from(await sent.get('file').arrayBuffer());
+			const bytes = Buffer.from(await sent.get('file').arrayBuffer());
+			const tooBig = { status: 400, body: { object: 'error', code: 'validation_error', message: 'Part is too large.' } };
+			if (bytes.length > 20 * 1024 * 1024) return tooBig;
+			if (!upload.parts) {
+				upload.bytes = bytes;
+				upload.status = 'uploaded';
+			} else {
+				const number = Number(sent.get('part_number'));
+				if (!(number >= 1 && number <= upload.parts)) return { status: 400, body: { object: 'error', code: 'validation_error', message: 'part_number is wrong.' } };
+				if (number < upload.parts && bytes.length < 5 * 1024 * 1024) return { status: 400, body: { object: 'error', code: 'validation_error', message: 'Part is too small.' } };
+				upload.sent.set(number, bytes);
+			}
+			return { status: 200, body: { object: 'file_upload', id: parts[1], status: upload.status } };
+		}
+		if (parts[0] === 'file_uploads' && parts[2] === 'complete') {
+			const upload = this.uploads.get(parts[1]);
+			if (!upload) return missing;
+			if (!upload.parts || upload.sent.size !== upload.parts) return { status: 400, body: { object: 'error', code: 'validation_error', message: 'Not every part was sent.' } };
+			upload.bytes = Buffer.concat([...upload.sent.keys()].sort((a, b) => a - b).map((number) => upload.sent.get(number)));
+			upload.status = 'uploaded';
 			return { status: 200, body: { object: 'file_upload', id: parts[1], status: 'uploaded' } };
 		}
 		return missing;
