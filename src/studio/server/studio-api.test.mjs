@@ -207,11 +207,12 @@ test('file API changes need the types a cross-site form cannot send', async (t) 
 	const foreign = await call(middleware, { url: `${base}/trash`, headers: { origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{"path":"assets/nested/water.xyz"}' });
 	assert.equal(foreign.status, 403);
 	assert.equal(await readFile(join(middleware.paths.assets, 'nested', 'water.xyz'), 'utf8'), '3\nwater\n');
-	const tooLarge = await call(middleware, {
+	// No size limit on a page's files: one said to be large is taken.
+	const large = await call(middleware, {
 		url: `${base}/files?folder=img&name=a.png`,
 		headers: { 'content-type': 'application/octet-stream', 'content-length': String(65 * 1024 * 1024) },
 	});
-	assert.equal(tooLarge.status, 413);
+	assert.equal(large.status, 201);
 });
 
 test('file API moves a referenced file only for the article as saved', async (t) => {

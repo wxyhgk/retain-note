@@ -98,6 +98,12 @@ test('the same file uploaded again is the one already there, under whichever nam
 	assert.equal(await readFile(join(bundle.img, 'plot.png'), 'utf8'), 'first');
 });
 
+test('a file of any size goes into a page unless a limit is set', async (t) => {
+	const { files } = await fixture(t);
+	assert.equal(files.uploadLimitFor('paper.pdf'), Infinity);
+	assert.equal(files.uploadLimitFor('run.mp4'), Infinity);
+});
+
 test('an upload over the limit leaves nothing behind', async (t) => {
 	const { paths: bundle, files } = await fixture(t, { uploadSizeLimit: 4 });
 	await assert.rejects(files.upload('note', 'assets', 'big.cube', bytes('12345')), UploadTooLargeError);
