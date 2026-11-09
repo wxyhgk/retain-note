@@ -3,6 +3,7 @@ import { CiteDialog, type CiteAsk } from './CiteDialog';
 import { DeletePageDialog, PublishCheckDialog, type DeletePageAsk, type PublishCheckAsk } from './AskDialogs';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
+import { NotionDialog, type NotionAsk } from './NotionDialog';
 import { QuickFindDialog, type QuickFindAsk } from './QuickFindDialog';
 import { ReplaceDialog, type ReplaceAsk } from './ReplaceDialog';
 import { SettingsDialog, type SettingsAsk } from './SettingsDialog';
@@ -19,6 +20,7 @@ type Asks = {
 	cite: CiteAsk;
 	newApp: NewAppAsk;
 	replace: ReplaceAsk;
+	notion: NotionAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -47,6 +49,7 @@ export function Dialogs() {
 			{asks.cite && <CiteDialog key={asks.cite.round} ask={asks.cite} onClose={closer('cite')} />}
 			{asks.newApp && <NewAppDialog {...asks.newApp} onClose={closer('newApp')} />}
 			{asks.replace && <ReplaceDialog key={asks.replace.round} ask={asks.replace} onClose={closer('replace')} />}
+			{asks.notion && <NotionDialog {...asks.notion} onClose={closer('notion')} />}
 		</>
 	);
 }

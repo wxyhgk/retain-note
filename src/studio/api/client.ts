@@ -21,17 +21,20 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 	} catch {
 		throw new StudioApiError(response.ok ? t('服务器的回答读不懂') : t('服务器出错了（{status}）', { status: response.status }), response.status);
 	}
-	if (!response.ok) throw new StudioApiError(data.error || t('请求失败'), response.status);
+	if (!response.ok) throw new StudioApiError(data.error || t('请求失败'), response.status, (data as { code?: string }).code ?? '');
 	return data;
 }
 
 export class StudioApiError extends Error {
 	readonly status: number;
+	/** Which refusal it is, when the server says (`changed`, `parent`). */
+	readonly code: string;
 
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, code = '') {
 		super(message);
 		this.name = 'StudioApiError';
 		this.status = status;
+		this.code = code;
 	}
 }
 
@@ -962,4 +965,41 @@ export function localeSettings(): Promise<LocalesShown> {
 
 export function saveLocale(locale: string): Promise<LocalesShown> {
 	return request<LocalesShown>('/api/studio/settings/locale', jsonOptions('PUT', { locale }));
+}
+
+/** 连接 Notion (server/notion/): whether its key is kept, and whom it lets in once asked. */
+export type NotionShown = { tokenSaved: boolean; name?: string; workspace?: string };
+/** A page or database shared with the Studio's Notion integration; `here`: the page made of it here, if one was. */
+export type NotionFound = { id: string; kind: 'page' | 'database'; title: string; icon: string; url: string; row: boolean; here: string | null };
+
+export function notionShown(): Promise<NotionShown> {
+	return request('/api/studio/notion');
+}
+
+/** The integration's key kept (blank: taken away); whom it lets in. */
+export function saveNotionToken(token: string): Promise<NotionShown> {
+	return request('/api/studio/notion', jsonOptions('PUT', { token }));
+}
+
+export function checkNotion(): Promise<NotionShown> {
+	return request('/api/studio/notion/check');
+}
+
+export async function searchNotion(query: string, signal?: AbortSignal): Promise<NotionFound[]> {
+	return (await request<{ results: NotionFound[] }>(`/api/studio/notion/search?q=${encodeURIComponent(query)}`, { signal })).results;
+}
+
+/** A Notion page or database brought in as pages under `parent` ('' for none): the first, how many pages and files. */
+export function importFromNotion(id: string, kind: 'page' | 'database', parent = ''): Promise<{ slug: string; title: string; pages: number; files: number; missing: string[] }> {
+	return request('/api/studio/notion/import', jsonOptions('POST', { id, kind, parent }));
+}
+
+/** The Notion page the page `slug` was sent to or brought in from, if any. */
+export async function notionLink(slug: string): Promise<{ id: string; url: string } | null> {
+	return (await request<{ link: { id: string; url: string } | null }>(articleApi(slug, 'notion'))).link;
+}
+
+/** The page sent to Notion: into the page it was sent to before, else a new one under `parent`; 409 when changed there since (`force` writes over). */
+export function sendToNotion(slug: string, options: { parent?: string; force?: boolean } = {}): Promise<{ url: string; created: boolean; skipped: string[] }> {
+	return request(articleApi(slug, 'notion'), jsonOptions('POST', options));
 }

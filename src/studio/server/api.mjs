@@ -94,7 +94,9 @@ export class StudioApi {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : t('Studio 操作失败');
 			const status = Number.isInteger(error?.statusCode) ? error.statusCode : 500;
-			sendJson(response, status, { error: message });
+			// What it was, for the page to tell one refusal from another (`changed`, `parent`): a word of the Studio's own, not Node's (`ENOENT`).
+			const code = typeof error?.code === 'string' && /^[a-z][a-z-]{0,30}$/u.test(error.code) ? error.code : undefined;
+			sendJson(response, status, code ? { error: message, code } : { error: message });
 		}
 	}
 

@@ -4,6 +4,7 @@ import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { driveRoutes } from './drive.mjs';
+import { notionRoutes } from './notion.mjs';
 import { pluginRoutes } from './plugins.mjs';
 import { repoRoutes } from './repos.mjs';
 import { settingRoutes } from './settings.mjs';
@@ -62,5 +63,6 @@ export function studioApi(studio) {
 	pluginRoutes(api, studio);
 	settingRoutes(api, studio);
 	repoRoutes(api, studio);
+	notionRoutes(api, studio);
 	return api;
 }

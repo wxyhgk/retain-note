@@ -114,6 +114,7 @@ mountShell(shell, {
 	showView: (view) => showView(view),
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
+	importNotion: () => pages.importNotion(),
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	chatMenu: (entry, row) => chat.chatList.menu(entry, row),
@@ -825,6 +826,7 @@ const quickFind = createQuickFind({
 		const imports = [
 			{ key: 'studio:import-files', label: t('导入 Markdown 文件…'), icon: '⇪', hint: '.md .zip', run: () => void pages.importMarkdown('files') },
 			{ key: 'studio:import-folder', label: t('导入 Markdown 文件夹…'), icon: '⇪', run: () => void pages.importMarkdown('folder') },
+			{ key: 'studio:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
 		];
 		const theme = { key: 'studio:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
 		const finding = { key: 'studio:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
