@@ -13,8 +13,9 @@ import { t } from '@blog/i18n/index.mjs';
 
 export { FileConflictError, FileNotFoundError };
 
-export const DEFAULT_UPLOAD_SIZE_LIMIT = 64 * 1024 * 1024;
-/** A video (kept on this machine only, never in git): as long as a recording runs. */
+/** A file put in a page: no limit (it is written to disk as it comes, never held whole); `uploadSizeLimit` can set one. */
+export const DEFAULT_UPLOAD_SIZE_LIMIT = Infinity;
+/** A video (kept on this machine only, never in git), when a limit is set: as long as a recording runs. */
 export const LOCAL_ONLY_UPLOAD_SIZE_LIMIT = 8 * 1024 * 1024 * 1024;
 /** The article's own files: listed so the author sees them, changed only by the editor. */
 const LOCKED_FILES = Object.freeze(['index.md', 'article.views.json']);
