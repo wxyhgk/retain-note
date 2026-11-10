@@ -39,6 +39,8 @@ export function notionRoutes(api, { projectRoot, blogRoot, articles, history, ma
 	api.get('/articles/:slug/notion', async ({ params }) => ({ link: await notion.link(params.slug) }));
 	api.post('/articles/:slug/notion', async ({ params, json }) => {
 		const { parent, force } = (await json()) ?? {};
-		return notion.sendPage(params.slug, { parent: typeof parent === 'string' ? parent : '', force: force === true });
+		// Sent in the background: how far it has come asked at /notion/sending/:id.
+		return reply(202, await notion.startSending(params.slug, { parent: typeof parent === 'string' ? parent : '', force: force === true }));
 	});
+	api.get('/notion/sending/:id', ({ params }) => notion.sending(params.id));
 }

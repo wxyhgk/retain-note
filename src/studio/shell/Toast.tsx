@@ -11,9 +11,10 @@ const gone = (round: number) => () => {
 function Message({ shown }: { shown: ToastShown }) {
 	// Long enough to change one's mind when there is something to undo.
 	useEffect(() => {
+		if (shown.ongoing) return;
 		const timer = window.setTimeout(gone(shown.round), shown.error || shown.action ? 8000 : 3500);
 		return () => window.clearTimeout(timer);
-	}, []);
+	}, [shown.ongoing]);
 	return (
 		<div
 			role={shown.error ? 'alert' : 'status'}
