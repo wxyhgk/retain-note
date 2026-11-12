@@ -4,14 +4,14 @@ import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { shell } from './shell-state.ts';
 
 /** What the status line says, and the colour it says it in. */
-export function saveStateText(state: SaveState): { text: string; tone: 'saved' | 'dirty' | 'saving' | 'error' | '' } {
+export function saveStateText(state: SaveState): { text: string; tone: 'saved' | 'dirty' | 'saving' | 'review' | 'error' | '' } {
 	switch (state.kind) {
 		case 'loading': return { text: t('正在载入…'), tone: '' };
 		case 'loaded': return { text: t('已载入'), tone: 'saved' };
 		case 'dirty': return { text: t('未保存'), tone: 'dirty' };
 		case 'saving': return { text: t('正在保存…'), tone: 'saving' };
 		case 'saved': return { text: t('已保存'), tone: 'saved' };
-		case 'reviewing': return { text: t('改动待审阅'), tone: 'dirty' };
+		case 'reviewing': return { text: t('改动待审阅'), tone: 'review' };
 		case 'conflict': return { text: t('页面在磁盘上被修改，暂停自动保存'), tone: 'error' };
 		case 'failed': return { text: t('{message}，稍后自动重试', { message: state.message }), tone: 'error' };
 		case 'unshown': return { text: state.message, tone: 'error' };

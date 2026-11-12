@@ -464,6 +464,18 @@ export function createPages(studio: Studio) {
 		if (!article) return;
 		const address = articleAddress(article.kind, article.slug);
 		const editorPanel = studio.shell.querySelector<HTMLElement>('.editor-panel')!;
+		// In groups, as Notion's: the page's place and width; copies and earlier versions; in and out of the Studio; the
+		// plugins'; the blog's (no longer the Studio's own concern: last but the trash).
+		const publish = { label: properties.isDraft() ? t('发布到博客…') : t('撤回发布'), icon: Globe, action: () => void properties.togglePublished() };
+		const blogLink = {
+			label: t('复制博客链接'),
+			icon: Link,
+			action: () => {
+				const link = new URL(address, import.meta.env.SITE ?? window.location.origin).href;
+				navigator.clipboard.writeText(link).then(() => showToast(t('已复制 {link}', { link })), () => showToast(t('浏览器不允许写入剪贴板'), true));
+			},
+		};
+		const plugins = (pluginCommands()?.list('page-menu') ?? []).map((command) => ({ label: command.label, icon: command.icon, action: () => runCommand(command, 'page-menu') }));
 		showContextMenu([
 			{ label: favoriteSlugs().includes(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => starPage(article.slug) },
 			{
@@ -473,28 +485,23 @@ export function createPages(studio: Studio) {
 					if (properties.setWide(!properties.isWide())) editorPanel.classList.toggle('is-wide', properties.isWide());
 				},
 			},
-			// The blog's, out of the page's head: published from here (its date, kind and 撤回 then shown in its head).
-			{ label: properties.isDraft() ? t('发布到博客…') : t('撤回发布'), icon: Globe, action: () => void properties.togglePublished() },
-			{
-				label: t('复制博客链接'),
-				icon: Link,
-				action: () => {
-					const link = new URL(address, import.meta.env.SITE ?? window.location.origin).href;
-					navigator.clipboard.writeText(link).then(() => showToast(t('已复制 {link}', { link })), () => showToast(t('浏览器不允许写入剪贴板'), true));
-				},
-			},
-			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
+			'separator',
+			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
 			{ label: t('历史版本…'), icon: History, action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
 			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
+			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
+			'separator',
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
 			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
 			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
 			{ label: t('导出 Markdown'), icon: Download, action: () => void exportPage(article.slug, false) },
 			...(articleList.articles().some((page) => page.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
 			// The plugins' (`ctx.commands`, `places: ['page-menu']`).
-			...(pluginCommands()?.list('page-menu') ?? []).map((command) => ({ label: command.label, icon: command.icon, action: () => runCommand(command, 'page-menu') })),
+			...(plugins.length ? ['separator' as const, ...plugins] : []),
 			'separator',
-			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
+			publish,
+			blogLink,
+			'separator',
 			{ label: t('移到回收站'), danger: true, icon: Trash2, action: () => void articleActions.remove(article) },
 		], pageMenu);
 	}

@@ -51,3 +51,29 @@ test('the page menu makes the page full width, on the blog too, and says when it
 	await expect(saveStatus(page)).toHaveText('已保存');
 	expect(savedMarkdown()).not.toMatch(/^wide:/mu);
 });
+
+test.describe('the right panel, never opened before', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('starts closed, as Notion’s page is the page alone; opened, it stays open', async ({ page }) => {
+		await openStudio(page);
+		await expect(page.locator('.studio-shell')).toHaveClass(/panel-collapsed/);
+		await page.locator('#toggle-side-panel').click();
+		await expect(page.locator('.studio-shell')).not.toHaveClass(/panel-collapsed/);
+		await page.reload();
+		await expect(page.locator('#crepe-editor .milkdown .ProseMirror')).toBeVisible();
+		await expect(page.locator('.studio-shell')).not.toHaveClass(/panel-collapsed/);
+	});
+
+	test('one kept open before (an older layout) starts closed once', async ({ page }) => {
+		await page.addInitScript(() => {
+			if (!sessionStorage.getItem('seeded')) {
+				localStorage.setItem('studio.side-panel', JSON.stringify({ open: true, tab: 'files', width: 400 }));
+				sessionStorage.setItem('seeded', '1');
+			}
+		});
+		await openStudio(page);
+		await expect(page.locator('.studio-shell')).toHaveClass(/panel-collapsed/);
+		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('studio.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
+	});
+});

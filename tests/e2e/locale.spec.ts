@@ -18,7 +18,7 @@ const savedLocale = () => {
 
 test.beforeEach(() => resetFixture());
 
-test('语言 is chosen in the settings, kept there, and the page loads again in it', async ({ page }) => {
+test('语言 is chosen in the settings (no 保存: chosen, it is so), kept there, and the page loads again in it', async ({ page }) => {
 	await openStudio(page);
 	await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 	// Every request says the page's language, for the server to answer in it.
@@ -28,15 +28,13 @@ test('语言 is chosen in the settings, kept there, and the page loads again in 
 	const select = page.locator('#studio-locale');
 	await expect(select).toHaveValue('system');
 	await expect(select.locator('option')).toHaveText(['跟随系统', '中文']);
-	await select.selectOption('zh-CN');
-	await Promise.all([page.waitForEvent('load'), page.locator('#settings-locale').getByRole('button', { name: '保存' }).click()]);
+	await Promise.all([page.waitForEvent('load'), select.selectOption('zh-CN')]);
 	expect(savedLocale()).toBe('zh-CN');
 	await expect(page.locator('html')).toHaveAttribute('data-studio-locale', 'zh-CN');
 
 	await openSettings(page, 'locale');
 	await expect(page.locator('#studio-locale')).toHaveValue('zh-CN');
-	await page.locator('#studio-locale').selectOption('system');
-	await Promise.all([page.waitForEvent('load'), page.locator('#settings-locale').getByRole('button', { name: '保存' }).click()]);
+	await Promise.all([page.waitForEvent('load'), page.locator('#studio-locale').selectOption('system')]);
 	expect(savedLocale()).toBeUndefined();
 });
 

@@ -51,6 +51,16 @@ export function withoutPageBlock(source, slug) {
 	return lines.join('\n');
 }
 
+/** A line's words as the page shows them: no stars round bold, no link's address, no picture's size (`{width=…}`). */
+function asRead(line) {
+	return line
+		.replace(/!\[([^\]]*)\]\([^)]*\)(?:\{[^{}]*\})?/gu, '$1')
+		.replace(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
+		.replace(/(\*\*|__|~~)(?=\S)([\s\S]*?\S)\1/gu, '$2')
+		.replace(/(^|[^*\w])\*(?=\S)([^*]*?\S)\*(?![*\w])/gu, '$1$2')
+		.replace(/`([^`]+)`/gu, '$1');
+}
+
 export class ArticleRepository {
 	/** Per article, the end of its queue of writes. */
 	#writes = new Map();
@@ -192,7 +202,7 @@ export class ArticleRepository {
 				if (!text.toLocaleLowerCase('zh-CN').includes(needle)) return;
 				count += 1;
 				// The line as read: without the marks that make it a heading, quote or list item.
-				const shown = text.trim().replace(/^(?:#{1,6}|>|[-*+]|\d+[.)])\s+/u, '');
+				const shown = asRead(text.trim().replace(/^(?:#{1,6}|>|[-*+]|\d+[.)])\s+/u, '').replace(/^\[[ xX]\]\s+/u, ''));
 				if (matches.length < perArticle) matches.push({ line: index + 1, text: shown.slice(0, 240) });
 			});
 			const inTitle = title.toLocaleLowerCase('zh-CN').includes(needle) || slug.includes(needle);

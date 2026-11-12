@@ -41,7 +41,7 @@ test('the page as it was left shows before the editor loads, and the editor take
 	await expect(picture.locator('#crepe-editor .ProseMirror')).toContainText('结尾段落');
 	await expect(picture.locator('#article-title-input')).toHaveValue(TITLE);
 	await expect(picture.locator('.page-row', { hasText: TITLE })).toBeVisible();
-	await expect(picture.locator('#file-tree')).toContainText('index.md');
+	await expect(picture.locator('#file-tree')).toContainText('img');
 
 	release();
 	await expect(picture).toHaveCount(0);

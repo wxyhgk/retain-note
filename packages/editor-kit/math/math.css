@@ -21,7 +21,9 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-preview-err
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-cmd { color: rgb(var(--gray-dark)); }
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-preview-body { background: #f3f3f3; color: #191919; }
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-preview-body::before { border-color: transparent transparent #f3f3f3; }
-.math-editor .milkdown .ProseMirror .pm-inline-math { display: inline-block; vertical-align: middle; margin: 0 1px; padding-inline: 0.2em; line-height: 1; color: inherit; cursor: text; user-select: none; }
+/* On the line's baseline, little wider and taller than the words round it (KaTeX's own 1.21em stands out in Chinese text, as Notion's does not). */
+.math-editor .milkdown .ProseMirror .pm-inline-math { display: inline-block; vertical-align: baseline; margin: 0; padding-inline: 0.12em; line-height: 1; color: inherit; cursor: text; user-select: none; }
+.math-editor .milkdown .ProseMirror .pm-inline-math .katex { font-size: 1.06em; }
 .math-editor .milkdown .ProseMirror .pm-inline-math .katex-mathml { display: none; }
 .math-editor .milkdown .ProseMirror .pm-inline-math:hover,
 .math-editor .milkdown .ProseMirror .pm-inline-math.is-error { text-decoration: underline wavy var(--danger); }

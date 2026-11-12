@@ -18,6 +18,8 @@ const CSS = {
 	xtermCss: '@xterm/xterm/css/xterm.css',
 	tokensCss: '../tokens.css',
 	interCss: '@fontsource-variable/inter/opsz.css',
+	// Inter's own italic: *斜体* slants the Latin letters with it, and the Chinese ones not at all (studio-page.css).
+	interItalicCss: '@fontsource-variable/inter/opsz-italic.css',
 	designCss: '../design.css',
 	shellCss: '../shell/shell.css',
 	pageHeaderCss: '../pages/page-header.css',
@@ -39,7 +41,7 @@ const CSS = {
 export const PAGES = {
 	studio: {
 		entry: '/src/studio/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.studioPageCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.studioPageCss],
 	},
 	window: {
 		entry: '/src/studio/windows/window-main.ts',

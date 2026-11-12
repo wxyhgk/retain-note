@@ -7,7 +7,7 @@ import { useStore, type Store } from '../../shell/store';
 import type { ArticleFileEntry } from '../../types';
 import { fileBlock, isImage, parentPath, STUDIO_FILE_DRAG_TYPE } from '../article-files';
 import { droppedItems } from '../dropped-files';
-import { buildFileTree, formatSize, isUnused, visibleNodes, type FileNode } from '../file-tree';
+import { buildFileTree, formatSize, isStudioOwn, isUnused, visibleNodes, type FileNode } from '../file-tree';
 import { NameInput } from '../shared/NameInput';
 import { useDropZone } from '../shared/use-drop-zone';
 import type { FilePanelActions, FilePanelState } from './file-panel-state';
@@ -36,7 +36,11 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 	const state = useStore(store);
 	const { slug, entries, referenced, selected, editing, open, status, focus } = state;
 	const tree = useRef<HTMLDivElement>(null);
-	const nodes = useMemo(() => visibleNodes(buildFileTree(entries), open), [entries, open]);
+	// What the author put in; the page's own text and the Studio's files are not listed.
+	const shown = useMemo(() => entries.filter((entry) => !isStudioOwn(entry.path)), [entries]);
+	const nodes = useMemo(() => visibleNodes(buildFileTree(shown), open), [shown, open]);
+	// No file yet: one line saying where they go, not a box in each empty folder.
+	const none = !shown.some((entry) => entry.kind === 'file');
 	const order = nodes.map((node) => node.entry.path);
 	// Whether the tree had the keys before this drawing: a row they were on may be gone after it (moved, renamed).
 	const hadFocus = typeof document !== 'undefined' && Boolean(tree.current?.contains(document.activeElement));
@@ -201,7 +205,7 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 				</li>
 			);
 		}
-		if (entry.kind !== 'directory' || !open.has(entry.path) || node.children.length) return null;
+		if (none || entry.kind !== 'directory' || !open.has(entry.path) || node.children.length) return null;
 		return (
 			<li className="file-row-empty" role="none" data-drop-folder={entry.path} style={depth}>
 				<button
@@ -222,8 +226,8 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 	return (
 		<>
 			<header className="pane-toolbar">
-				<span id="files-root" className="pane-path">
-					{slug ? `blog/${slug}/` : t('未打开页面')}
+				<span id="files-root" className="pane-path" title={slug ? `blog/${slug}/` : ''}>
+					{slug ? t('这一页的图片和文件') : t('未打开页面')}
 				</span>
 				<div className="pane-actions">
 					<button id="upload-files" type="button" title={t('上传文件；文件和整个文件夹也可以直接拖进来')} aria-label={t('上传文件')} disabled={!slug} onClick={() => actions.chooseUpload(actions.entryAt(store.get().selected))}>
@@ -292,6 +296,13 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 								{under(node)}
 							</Fragment>
 						))}
+						{none && (
+							<li className="file-row-empty is-all" role="none" data-drop-folder="">
+								<button className="file-empty-upload" type="button" tabIndex={-1} onClick={() => actions.chooseUpload(null)}>
+									{t('还没有图片和文件：拖进来，或点这里上传')}
+								</button>
+							</li>
+						)}
 					</ul>
 				) : (
 					<p className="file-tree-empty">{t('打开一个页面后，这里显示它的文件夹。')}</p>

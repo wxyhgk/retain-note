@@ -116,7 +116,7 @@
 .db .db-title-cell { display: flex; align-items: center; gap: 6px; min-height: 33px; padding: 0 6px 0 8px; }
 :is(.db, .db-pop) .db-row-icon { display: grid; flex: none; place-items: center; width: 18px; color: rgb(var(--gray)); font-size: 15px; line-height: 1; }
 :is(.db, .db-pop) .db-row-icon svg { width: 16px; height: 16px; }
-.db .db-title-text { flex: 1; min-width: 0; padding: 6px 0; overflow: hidden; font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: rgba(var(--gray), 0.3); text-underline-offset: 3px; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.db .db-title-text { flex: 1; min-width: 0; padding: 6px 0; overflow: hidden; font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: rgba(var(--gray), 0.16); text-decoration-thickness: 1px; text-underline-offset: 4px; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
 .db .db-open { display: none; flex: none; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: 1px solid var(--studio-hairline) !important; border-radius: 5px; background: var(--surface) !important; box-shadow: var(--studio-shadow-sm); color: rgb(var(--gray)); font-size: 12px; font-weight: 500; }
 .db .db-open svg { width: 13px; height: 13px; }
 .db .db-open:hover { color: rgb(var(--black)); }

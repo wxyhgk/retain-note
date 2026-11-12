@@ -32,7 +32,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 		{
 			name: t('偏好'),
 			entries: [
-				{ id: 'locale', label: t('语言'), icon: Languages, title: t('语言'), description: t('Studio 界面和提示用的语言。存在这台电脑上（.studio-settings.json，不进 git）'), words: t('language locale 界面 中文 english') },
+				{ id: 'locale', label: t('语言'), icon: Languages, title: t('语言'), description: t('Studio 界面和提示用的语言。'), words: t('language locale 界面 中文 english') },
 				{ id: 'theme', label: t('外观'), icon: Palette, title: t('外观'), description: t('亮色、暗色，或者跟着系统变。博客的页面也一样。存在这个浏览器里，马上生效'), words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题') },
 				{ id: 'files', label: t('打开文件'), icon: FileCode, title: t('打开文件'), description: t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 Studio 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效'), words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
 				{ id: 'remote', label: t('其他设备访问'), icon: Tablet, title: t('其他设备访问'), description: t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 Studio：页面、AI、终端都在 Mac 上跑。默认关着'), words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
@@ -42,14 +42,14 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			name: 'AI',
 			// The AI's settings, all here: what the panel talks to, what reads pictures, and the AIs other than pi.
 			entries: [
-				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板（pi，和「高级」里打开的 Claude Code、Codex）用哪家的模型、key 和账号。key 只存在这台电脑上（.studio-settings.json，不进 git）'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板') },
-				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上（.studio-settings.json，不进 git）'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
+				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板（pi，和「高级」里打开的 Claude Code、Codex）用哪家的模型、key 和账号。key 只存在这台电脑上。'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板') },
+				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上。'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp') },
 			],
 		},
 		{
 			name: t('连接'),
-			entries: [{ id: 'notion', label: 'Notion', icon: Plug, title: 'Notion', description: t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上（.studio-settings.json，不进 git）'), words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') }],
+			entries: [{ id: 'notion', label: 'Notion', icon: Plug, title: 'Notion', description: t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上。'), words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') }],
 		},
 		{
 			name: t('扩展'),
