@@ -221,10 +221,10 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 					<span className="page-title" title={article.draft !== false ? t('{title}（草稿，尚未发布）', { title: article.title }) : article.title}>
 						{article.title}
 					</span>
-					{/* Folded: how many pages are under it, beside its title. */}
+					{/* Folded: how many pages are under it, beside its title; a database's rows, as its table counts them. */}
 					{under.length > 0 && isFolded && (
 						<span className="page-count" title={isDatabase ? t('{count} 行', { count: under.length }) : t('下面有 {count} 个页面', { count: countUnder(state, article.slug) })}>
-							{countUnder(state, article.slug)}
+							{isDatabase ? under.length : countUnder(state, article.slug)}
 						</span>
 					)}
 					{uncommitted && (

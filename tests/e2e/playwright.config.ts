@@ -91,6 +91,8 @@ export default defineConfig({
 		channel: process.env.E2E_CHROME_CHANNEL || undefined,
 		...(process.env.E2E_CHROME_CHANNEL || process.env.E2E_BROWSER !== 'chromium' ? {} : { launchOptions: { executablePath: headlessShell() } }),
 		viewport: { width: 1400, height: 1000 },
+		// The right panel open, as the tests were written (it starts closed: side-panel.ts; layout.spec.ts sees that).
+		storageState: { cookies: [], origins: [{ origin: `http://localhost:${portOf(slot)}`, localStorage: [{ name: 'studio.side-panel', value: JSON.stringify({ open: true, tab: 'files', width: 340, v: 2 }) }] }] },
 		// A failure's trace holds every module the page loaded and takes a minute to write: kept with E2E_TRACE=1.
 		trace: process.env.E2E_TRACE ? 'retain-on-failure' : 'off',
 		screenshot: 'only-on-failure',

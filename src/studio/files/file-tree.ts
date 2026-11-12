@@ -12,6 +12,15 @@ export type FileNode = {
 	children: FileNode[];
 };
 
+/**
+ * What the Studio keeps for the page itself (its text, its views, the AI's copies and work): not shown in the 文件 tab,
+ * which lists what the author put in (as Notion shows a page's files, not how it keeps the page).
+ */
+const STUDIO_OWN = new Set(['index.md', 'article.views.json', 'ai']);
+export function isStudioOwn(path: string): boolean {
+	return STUDIO_OWN.has(path.split('/', 1)[0]);
+}
+
 /** The article's own text first, then its folders, then the files only the Studio writes. */
 const TOP_LEVEL_ORDER = ['index.md', 'img', 'assets', 'ai', 'article.views.json'];
 /** The listing as a tree: folders before files, names in natural order (`2` before `10`). */

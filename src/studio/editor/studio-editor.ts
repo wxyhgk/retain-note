@@ -18,7 +18,7 @@ import { remarkGFMPlugin, strikethroughKeymap, tableKeymap } from '@milkdown/kit
 import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
-import { $prose, callCommand, insert } from '@milkdown/utils';
+import { $prose, $remark, callCommand, insert } from '@milkdown/utils';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
@@ -51,6 +51,7 @@ import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
 import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
+import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -716,6 +717,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);
 		crepe.editor.use(mathBracketsRemark);
+		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
+		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
 		crepe.editor.use(figurePlugins(host.fileUrl));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));

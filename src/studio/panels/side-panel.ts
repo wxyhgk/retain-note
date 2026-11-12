@@ -7,7 +7,13 @@ type PanelLayout = { open: boolean; tab: string; width: number };
 const STORAGE_KEY = 'studio.side-panel';
 const MIN_WIDTH = 260;
 const MAX_WIDTH = 720;
-const DEFAULT_LAYOUT: PanelLayout = { open: true, tab: 'files', width: 340 };
+/** Closed until opened, as Notion's page is the page alone: what it has (AI, files, a terminal) is a click away (the bar's ◨). */
+const DEFAULT_LAYOUT: PanelLayout = { open: false, tab: 'files', width: 340 };
+/**
+ * The layout's version: whether it was open is kept only from this one on. Before (1), it was open unless closed, and
+ * nearly everyone's was; from 2 it starts closed once, then is as it is left.
+ */
+const LAYOUT_VERSION = 2;
 /** Below this the panel floats over the editor instead of taking a column. */
 const NARROW = window.matchMedia('(max-width: 1100px)');
 /** The Studio's own tabs' names. */
@@ -20,9 +26,9 @@ function clampWidth(width: number): number {
 /** As it was left; the tab may be a plugin's, shown once its plugin has put it in. */
 function readLayout(): PanelLayout {
 	try {
-		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<PanelLayout> | null;
+		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as (Partial<PanelLayout> & { v?: number }) | null;
 		return {
-			open: typeof saved?.open === 'boolean' ? saved.open : DEFAULT_LAYOUT.open,
+			open: saved?.v === LAYOUT_VERSION && typeof saved.open === 'boolean' ? saved.open : DEFAULT_LAYOUT.open,
 			tab: typeof saved?.tab === 'string' && /^[a-z][\w-]*$/u.test(saved.tab) ? saved.tab : DEFAULT_LAYOUT.tab,
 			width: typeof saved?.width === 'number' ? clampWidth(saved.width) : DEFAULT_LAYOUT.width,
 		};
@@ -33,7 +39,7 @@ function readLayout(): PanelLayout {
 
 function writeLayout(layout: PanelLayout): void {
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+		localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...layout, v: LAYOUT_VERSION }));
 	} catch {
 		// Private windows may refuse storage; the layout then lasts for this visit only.
 	}

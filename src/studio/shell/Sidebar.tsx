@@ -111,12 +111,6 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent side="top" align="start" className="w-56">
-				<DropdownMenuItem asChild className={item}>
-					<a href="/blog/">
-						<Globe aria-hidden />
-						{t('博客首页')}
-					</a>
-				</DropdownMenuItem>
 				<DropdownMenuItem id="import-markdown-files" className={item} onSelect={() => act.importMarkdown('files')}>
 					<Upload aria-hidden />
 					{t('导入 Markdown 文件…')}
@@ -134,6 +128,12 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 					{t('回收站')}
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
+				<DropdownMenuItem asChild className={item}>
+					<a href="/blog/">
+						<Globe aria-hidden />
+						{t('博客首页')}
+					</a>
+				</DropdownMenuItem>
 				<DropdownMenuItem id="open-settings" className={item} onSelect={act.openSettings}>
 					<Settings aria-hidden />
 					{t('设置')}

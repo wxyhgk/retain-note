@@ -24,10 +24,11 @@ async function rename(page: Page, path: string, name: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('the panel lists the article, with folders git has not kept', async ({ page }) => {
+test('the panel lists what was put in the page, with folders git has not kept; not the page’s own text and the Studio’s files', async ({ page }) => {
 	await openStudio(page);
-	await expect(page.locator('#files-root')).toHaveText('blog/studio-fixture/');
-	await expect(page.locator('#file-tree .file-row .file-name')).toHaveText(['index.md', 'img', 'assets', 'ai', 'article.views.json']);
+	await expect(page.locator('#files-root')).toHaveText('这一页的图片和文件');
+	await expect(page.locator('#files-root')).toHaveAttribute('title', 'blog/studio-fixture/');
+	await expect(page.locator('#file-tree .file-row .file-name')).toHaveText(['img', 'assets']);
 });
 
 test('an upload lands by kind, and a file the article does not use is dimmed', async ({ page }) => {
@@ -130,11 +131,8 @@ test('removing a file the article uses warns first, the file goes to the trash, 
 	expect(fixtureHas('img/plot.png')).toBe(true);
 });
 
-test('the article’s own files and folders cannot be renamed or removed', async ({ page }) => {
+test('the article’s own folders cannot be renamed or removed', async ({ page }) => {
 	await openStudio(page);
-	await fileRow(page, 'index.md').click({ button: 'right' });
-	await expect(page.getByRole('menuitem')).toHaveText(['用默认程序打开', '复制路径', /^在 ?(Finder|文件管理器) ?中显示$/]);
-	await page.keyboard.press('Escape');
 	await fileRow(page, 'img').click({ button: 'right' });
 	await expect(page.getByRole('menuitem', { name: '重命名' })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: '移到回收站' })).toHaveCount(0);
@@ -158,15 +156,17 @@ test('images open as written, load from the article folder, and are saved unchan
 	expect(savedMarkdown()).toContain('结尾段落。字\n\n![图](./img/plot.png)\n\n段落二 ![行内](./img/plot.png "标题") 结束\n');
 });
 
-test('each folder has its own upload button, and an empty one says where to drop', async ({ page }) => {
+test('with no file yet, one line says where they go; each folder has its own upload button, and an empty one says where to drop', async ({ page }) => {
 	await openStudio(page);
-	const hint = page.locator('#file-tree .file-row-empty[data-drop-folder="img"]');
-	await expect(hint).toHaveText('拖文件到这里，或点击上传');
+	const none = page.locator('#file-tree .file-row-empty.is-all');
+	await expect(none).toHaveText('还没有图片和文件：拖进来，或点这里上传');
+	await expect(page.locator('#file-tree .file-row-empty[data-drop-folder="img"]')).toHaveCount(0);
 	let chooser = page.waitForEvent('filechooser');
-	await hint.getByRole('button').click();
+	await none.getByRole('button').click();
 	await (await chooser).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: PNG });
 	await expect(fileRow(page, 'img/cover.png')).toBeVisible();
-	await expect(hint).toHaveCount(0);
+	await expect(none).toHaveCount(0);
+	await expect(page.locator('#file-tree .file-row-empty[data-drop-folder="assets"]')).toHaveText('拖文件到这里，或点击上传');
 
 	await fileRow(page, 'assets').hover();
 	chooser = page.waitForEvent('filechooser');
