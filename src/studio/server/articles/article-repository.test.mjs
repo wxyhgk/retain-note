@@ -251,6 +251,15 @@ test('search finds titles first, then the text, with the lines it is on', async 
 	assert.deepEqual(await repository.search('  '), []);
 });
 
+test('a line found is shown as the page shows it: no stars, no link addresses, no picture sizes', async (t) => {
+	const root = await temporaryBlog(t);
+	const repository = new ArticleRepository(root);
+	await repository.create({ slug: 'chip', title: '芯片' });
+	await writeFile(articleBundlePaths(root, 'chip').markdown, "---\ntitle: '芯片'\n---\n\n上级页面：[赛题 1 · 光子芯力](/blog/note-1/)\n\n**【指南】** 本文为**光子芯力**，见 `光子.md`\n\n- [ ] ![光子图](./img/a.png){width=50%}\n");
+	const [found] = await repository.search('光子');
+	assert.deepEqual(found.matches.map((match) => match.text), ['上级页面：赛题 1 · 光子芯力', '【指南】 本文为光子芯力，见 光子.md', '光子图']);
+});
+
 test('the articles that link to one, with the words around each link', async (t) => {
 	const root = await temporaryBlog(t);
 	const repository = new ArticleRepository(root);
