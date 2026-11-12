@@ -289,6 +289,8 @@
 .db-peek .db-peek-value { position: relative; min-width: 0; border-radius: 6px; }
 .db-peek .db-peek-value:hover { background: var(--studio-fill); }
 .db-peek .db-peek-value .db-cell { min-height: 34px; }
+/* A value not given: 空, quietly, as Notion says where to press to give one. */
+.db-peek .db-peek-value.is-empty::after { content: var(--word-empty, ''); position: absolute; top: 50%; left: 8px; transform: translateY(-50%); color: rgba(var(--gray), 0.6); pointer-events: none; }
 .db-peek .db-peek-text-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px; color: rgb(var(--gray)); font-size: 13px; }
 .db-peek .db-peek-edit { padding: 2px 8px; border-radius: 6px; color: rgb(var(--gray)); font-size: 13px; }
 .db-peek .db-peek-edit:hover { background: var(--studio-fill-2); color: rgb(var(--black)); }

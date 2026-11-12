@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, FileText, Maximize2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { drawAiMarkdownNear } from '../../ai/ai-markdown';
+import { cn } from '@studio/lib/utils';
 import { TYPE_ICONS } from './database-parts';
 import { Cell } from './DatabaseTable';
 import type { Row } from './database-config';
@@ -113,7 +114,7 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 									<Icon aria-hidden />
 									{column.name}
 								</span>
-								<div className="db-peek-value">
+								<div className={cn('db-peek-value', isEmptyValue(row.props[column.name], column.type) && 'is-empty')}>
 									<Cell row={row} column={column} database={database} />
 								</div>
 							</div>
@@ -169,4 +170,10 @@ function beginning(body: string): { text: string; more: boolean } {
 		end = body.lastIndexOf('\n\n', end - 1);
 	}
 	return { text: end > 0 ? body.slice(0, end) : body.slice(0, PEEK_TEXT), more: true };
+}
+
+/** No value given (a box not ticked is one: 未勾选): 空 shown where to press to give one. */
+function isEmptyValue(value: unknown, type: string): boolean {
+	if (type === 'checkbox') return false;
+	return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 }

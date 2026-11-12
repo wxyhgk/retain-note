@@ -55,6 +55,9 @@ test('/数据库: a database of its own made under this page, shown here; column
 	await openStudio(p);
 	await insertDatabase(p);
 	await expect(block(p)).toHaveAttribute('data-database', /^note-/u);
+	// As Notion's: the keys in its name to be typed, the block not chosen (framed).
+	await expect(block(p).locator('[data-database-title]')).toBeFocused();
+	await expect(block(p)).not.toHaveClass(/is-selected/u);
 	const made = (await block(p).getAttribute('data-database'))!;
 	expect(page(made)).toMatch(/^type: database$/mu);
 	expect(page(made)).toMatch(/^parent: studio-fixture$/mu);
@@ -71,6 +74,8 @@ test('/数据库: a database of its own made under this page, shown here; column
 		await expect(block(p).locator('.database-title', { hasText: title })).toBeVisible();
 	}
 	await expect(block(p).locator('.database-row')).toHaveCount(2);
+	// Made last, as typed: not first, nor by their titles.
+	await expect(block(p).locator('.database-title')).toHaveText(['TS1 优化', 'IM1 优化']);
 	const second = (await block(p).locator('.database-row').nth(1).getAttribute('data-row'))!;
 	expect(page(second)).toMatch(new RegExp(`^parent: "?${made}"?$`, 'mu'));
 

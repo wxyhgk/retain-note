@@ -1,7 +1,7 @@
 import { $fencedBlock } from '@milkdown/kit/preset/commonmark';
 import type { MilkdownPlugin } from '@milkdown/ctx';
 import type { Node as ProseNode } from '@milkdown/prose/model';
-import { NodeSelection } from '@milkdown/prose/state';
+import { TextSelection } from '@milkdown/prose/state';
 import type { EditorView, NodeView } from '@milkdown/prose/view';
 import { $view } from '@milkdown/utils';
 import { createElement } from 'react';
@@ -52,7 +52,17 @@ export function insertDatabase(view: EditorView): void {
 			// Where it was asked, the page as it was then; else (typed on meanwhile) where the caret is now.
 			const [from, to] = state.doc.eq(asked.doc) ? [asked.from, asked.to] : [state.selection.from, state.selection.from];
 			const tr = from === to ? state.tr.insert(from, block) : state.tr.replaceWith(from, to, block);
-			view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, from)).scrollIntoView());
+			// As Notion's: a line to go on writing after it, the caret there, and the keys in its name (无标题) to be typed;
+			// not the block chosen (framed) until the reader chooses it.
+			const after = from + block.nodeSize;
+			if (!tr.doc.resolve(after).nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph.create());
+			view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
+			const named = (tries: number) => {
+				const title = (view.nodeDOM(from) as HTMLElement | null)?.querySelector<HTMLInputElement>('[data-database-title]');
+				if (title) title.focus();
+				else if (tries > 0) requestAnimationFrame(() => named(tries - 1));
+			};
+			named(60);
 		},
 		(error: unknown) => space?.toast(said(error), true),
 	);

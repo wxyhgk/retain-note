@@ -30,6 +30,17 @@ test('values kept as their column’s kind keeps them', () => {
 	assert.equal(coerceValue('text', ''), null);
 });
 
+test('a row made is the last, whatever its title (or none yet); rows from before numbered as they were shown', async (t) => {
+	const { articles, databases } = await fixture(t);
+	// Two rows from before, with no order: shown by their titles.
+	await articles.create({ slug: 'old-b', title: '乙', parent: 'runs' });
+	await articles.create({ slug: 'old-a', title: '甲', parent: 'runs' });
+	await databases.addRow('runs', { slug: 'new-1', title: '' });
+	await databases.setTitle('new-1', '丙');
+	await databases.addRow('runs', { slug: 'new-2', title: '阿' });
+	assert.deepEqual((await databases.rows('runs')).map((row) => row.slug), ['old-a', 'old-b', 'new-1', 'new-2']);
+});
+
 test('a database’s rows are the pages under it, with their values; a row made, a value set, a title set', async (t) => {
 	const { blogRoot, articles, history, databases } = await fixture(t);
 	assert.deepEqual(await databases.rows('runs'), []);
