@@ -81,6 +81,7 @@
 .ai-tool-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-tool-title.is-command { font-family: var(--font-mono); font-size: 12px; }
 .ai-tool-state { flex: none; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); }
+.ai-tool-took { flex: none; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; }
 .ai-tool[data-status='in_progress'] .ai-tool-state::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-tool[data-status='failed'] .ai-tool-state { color: var(--danger); }
 .ai-tool-detail { display: none; margin: 2px 0 4px 31px; }

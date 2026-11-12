@@ -346,11 +346,12 @@ test('the model menu: another service or AI goes on with the same conversation; 
 	await menuItem(page, '高').click();
 	await expect(effort).toHaveAttribute('aria-label', '思考：高');
 
-	// Another AI: the same conversation, told where what was said is.
+	// Another AI: the same conversation, told its gist (what was said, the last turns) and where the whole is.
 	await chooseAtFoot(page, '程序', 'pi');
 	await expect(modelButton(page)).toHaveAttribute('title', /（pi 运行）$/u);
 	await tell(page, '上下文');
-	await expect(pane(page).locator('.ai-message').last()).toContainText('之前说过的话记在');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('另一个 AI');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('用户：环境');
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['环境', '环境', '上下文']);
 });
 

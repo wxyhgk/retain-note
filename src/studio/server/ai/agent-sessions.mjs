@@ -9,6 +9,7 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 import { commandWords, endWithServer, loginShell } from '../tasks/tasks.mjs';
 import { saidWhole } from './chat-store.mjs';
+import { handoffOf } from './handoff.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -20,7 +21,7 @@ import { t } from '@blog/i18n/index.mjs';
  *
  * - `{ kind: 'user', id, text }`: what the author said;
  * - `{ kind: 'message' | 'thought', id, text }`: the agent's words, its thinking (grown by `append` events);
- * - `{ kind: 'tool', id, title, toolKind, status, content, locations, rawInput, output, exitCode }`: a tool call, sent
+ * - `{ kind: 'tool', id, title, toolKind, status, content, locations, rawInput, output, exitCode, startedAt, endedAt }`: a tool call, sent
  *   whole each time it changes (`output`: what a command printed, when the adapter streams it);
  * - `{ kind: 'plan', id, entries }`: its plan, the latest one;
  * - `{ kind: 'permission', id, title, toolCallId, options, chosen }`: leave asked, and what the author chose;
@@ -649,8 +650,11 @@ class AgentSession {
 		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length;
 		// Running before what was said is added: a turn is put on the page once it is over, not as it begins.
 		this.#setState('running');
+		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
+		// from what was said before this (handoff.mjs).
+		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
 		this.#add({ kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) });
-		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}) };
+		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}) };
 		if (!command) this.#forgot = false;
 		const images = shown.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
@@ -994,6 +998,9 @@ class AgentSession {
 		// Subagents it runs (pi-agent.mjs subagentsOf), each as it is now: shown apart, not folded in with the steps.
 		const subagents = update._meta?.studio?.subagents;
 		if (Array.isArray(subagents)) item.subagents = subagents;
+		// When it began and ended: how long a command took, said beside it (as vibex says it, of the long ones only).
+		item.startedAt ??= Date.now();
+		if (['completed', 'failed', 'interrupted'].includes(item.status)) item.endedAt ??= Date.now();
 		this.#put(item, Boolean(known));
 	}
 
@@ -1074,6 +1081,7 @@ function modelChoices(option) {
  * @property {{ start: number, end: number, text: string, words?: string }} [selection] the lines of it selected, and the words selected of them
  * @property {Array<{ slug?: string, title: string, path: string, brief?: string | null }>} [mentions] the articles named with @
  * @property {string} [history] where what was said before is kept (chats/…/index.md), for an agent that cannot remember it
+ * @property {string} [handoff] the gist of what was said before (handoff.mjs), with where the whole is, for such an agent
  * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
  *   (note.tell): each its title, and its value as JSON
  */
@@ -1137,12 +1145,13 @@ export function withContext(text, context = {}, part = 'all') {
  * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, widgets = [] } = {}, part = 'all') {
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [] } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
-	if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
+	if (standing && handoff) lines.push(handoff);
+	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
 	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI
 	// pi has the article in its system prompt too, but told there once: after a long run a model lost it (10-30), so a
 	// line of it goes with each thing said.
