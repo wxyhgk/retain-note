@@ -8,6 +8,9 @@ import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
 import { mentionsIn, type PageInfo, type PanelActions } from './panel-state';
+import { commandOf, tookOf } from './tool-words';
+
+export { commandOf, tookOf };
 
 export type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 
@@ -31,15 +34,6 @@ export function picturesOf(item: ToolItem): string[] {
 	const input = item.rawInput as { path?: unknown; file_path?: unknown } | null;
 	const paths = [...item.locations.map((location) => location.path), input?.path, input?.file_path].filter((path): path is string => typeof path === 'string' && isPicture(path));
 	return [...new Set(paths)];
-}
-
-/** The command a tool call runs, if it runs one. */
-export function commandOf(item: ToolItem): string | null {
-	const input = item.rawInput as { command?: unknown } | null;
-	if (item.toolKind !== 'execute') return null;
-	if (typeof input?.command === 'string') return input.command;
-	if (Array.isArray(input?.command)) return input.command.join(' ');
-	return item.title || null;
 }
 
 /** A path as within the conversation's folder. */
@@ -268,6 +262,7 @@ function Tool({ item }: { item: ToolItem }) {
 				<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
 					{label}
 				</span>
+				{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
 				<span className="ai-tool-state" aria-label={{ pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
 					{item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
 				</span>

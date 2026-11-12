@@ -164,18 +164,19 @@ test('kept in chats/ as a page; read back after the Studio restarts, as it was; 
 	assert.match(await readFile(join(cwd, 'chats', said.id, 'index.md'), 'utf8'), /\n- 我改的要点\n- 要点二\n\n```ask\n接上了吗\n```\n\n接上了 fake-session-\d+\n$/u);
 	second.closeAll();
 
-	// Its session not there any more: a new one, told where what was said is.
+	// Its session not there any more: a new one, told the gist of what was said (handoff.mjs) and where the whole is.
 	const record = JSON.parse(await readFile(join(cwd, 'chats', said.id, 'ai', 'conversation.json'), 'utf8'));
 	await writeFile(join(cwd, 'chats', said.id, 'ai', 'conversation.json'), JSON.stringify({ ...record, acpSessionId: 'gone' }));
 	const third = restarted();
 	const forgot = await third.wake(await third.find(said.id), { agent, env });
 	forgot.prompt('上下文');
 	await until(forgot, (s) => s.state === 'idle');
-	assert.match(forgot.items.at(-1).text, new RegExp(`之前说过的话记在 chats/${said.id}/index\\.md，需要时去读`, 'u'));
+	assert.match(forgot.items.at(-1).text, new RegExp(`完整的记录在 chats/${said.id}/index\\.md`, 'u'));
+	assert.match(forgot.items.at(-1).text, /- 用户：接上了吗\n {2}AI：接上了 fake-session-\d+/u);
 	// Told once: what is said next is as it is.
 	forgot.prompt('上下文 再说');
 	await until(forgot, (s) => s.state === 'idle');
-	assert.doesNotMatch(forgot.items.at(-1).text, /之前说过的话/u);
+	assert.doesNotMatch(forgot.items.at(-1).text, /接着之前的对话/u);
 
 	// Gone: its folder too.
 	await third.remove(said.id);
