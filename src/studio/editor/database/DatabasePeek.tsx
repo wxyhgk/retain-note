@@ -25,7 +25,18 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	const text = useRef<HTMLDivElement>(null);
 
 	useEffect(() => setTitle(row?.title ?? ''), [slug, row?.title]);
+	// Its text written here (an editor of its page, host.writeRow): put in, and saved and taken out as it closes or goes
+	// to another row. Without one, read as the page shows it.
+	const writing = useRef<HTMLDivElement>(null);
+	const writes = Boolean(host.writeRow);
 	useEffect(() => {
+		const into = writing.current;
+		if (!into || !host.writeRow) return;
+		host.writeRow.show(into, slug).catch((error: unknown) => host.toast(error instanceof Error ? error.message : String(error), true));
+		return () => void host.writeRow?.leave();
+	}, [slug, writes]);
+	useEffect(() => {
+		if (writes) return;
 		let current = true;
 		setBody(null);
 		host.rowBody(slug).then(
@@ -72,8 +83,11 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 					type="button"
 					className="db-icon-button is-wide"
 					onClick={() => {
-						database.closePeek();
-						host.open(slug);
+						// What was typed here saved first: the page then read in the middle is as it is now.
+						void (host.writeRow?.leave() ?? Promise.resolve()).then(() => {
+							database.closePeek();
+							host.open(slug);
+						});
 					}}
 					data-database-peek-page
 				>
@@ -121,32 +135,38 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 						);
 					})}
 				</div>
-				<div className="db-peek-text-head">
-					<span>{t('正文')}</span>
-					<button
-						type="button"
-						className="db-peek-edit"
-						onClick={() => {
-							database.closePeek();
-							host.open(slug);
-						}}
-					>
-						{t('在整页里写')}
-					</button>
-				</div>
-				{body === null ? <p className="db-note">{t('正在读…')}</p> : body.trim() ? <div ref={text} className="db-peek-text ai-markdown" data-database-peek-text /> : <p className="db-note">{t('还没有正文')}</p>}
-				{cut?.more && (
-					<button
-						type="button"
-						className="db-peek-edit db-peek-more"
-						data-database-peek-more
-						onClick={() => {
-							database.closePeek();
-							host.open(slug);
-						}}
-					>
-						{t('后面还有，整页打开看全文')}
-					</button>
+				{writes ? (
+					<div ref={writing} className="db-peek-writing" data-database-peek-editor />
+				) : (
+					<>
+						<div className="db-peek-text-head">
+							<span>{t('正文')}</span>
+							<button
+								type="button"
+								className="db-peek-edit"
+								onClick={() => {
+									database.closePeek();
+									host.open(slug);
+								}}
+							>
+								{t('在整页里写')}
+							</button>
+						</div>
+						{body === null ? <p className="db-note">{t('正在读…')}</p> : body.trim() ? <div ref={text} className="db-peek-text ai-markdown" data-database-peek-text /> : <p className="db-note">{t('还没有正文')}</p>}
+						{cut?.more && (
+							<button
+								type="button"
+								className="db-peek-edit db-peek-more"
+								data-database-peek-more
+								onClick={() => {
+									database.closePeek();
+									host.open(slug);
+								}}
+							>
+								{t('后面还有，整页打开看全文')}
+							</button>
+						)}
+					</>
 				)}
 			</div>
 		</div>,

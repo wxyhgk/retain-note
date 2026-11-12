@@ -12,9 +12,10 @@
 .database-block.is-own.is-selected { box-shadow: none; }
 
 .db { color: rgb(var(--black)); font-size: 14px; line-height: 1.5; white-space: normal; }
-:is(.db, .db-pop) :is(button, input, textarea, select) { box-sizing: border-box; margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
-:is(.db, .db-pop) button { border: 0; background: none; padding: 0; cursor: pointer; }
-:is(.db, .db-pop) svg { flex: none; }
+/* (Not in a row's text written in the side peek: the editor's own, as in the middle.) */
+:is(.db, .db-pop) :is(button, input, textarea, select):where(:not(.db-peek-editor *)) { box-sizing: border-box; margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
+:is(.db, .db-pop) button:where(:not(.db-peek-editor *)) { border: 0; background: none; padding: 0; cursor: pointer; }
+:is(.db, .db-pop) svg:where(:not(.db-peek-editor *)) { flex: none; }
 
 /* Its name, then its tabs and tools. */
 .db .db-heading { display: flex; align-items: center; gap: 4px; }
@@ -277,7 +278,7 @@
 .db-peek .db-peek-bar { display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
 .db-peek .db-icon-button.is-wide { display: inline-flex; gap: 4px; width: auto; padding: 0 8px; font-size: 13px; }
 .db-peek .db-icon-button:disabled { opacity: 0.35; cursor: default; }
-.db-peek .db-peek-scroll { flex: 1; min-height: 0; padding: 12px 40px 48px; overflow-y: auto; }
+.db-peek .db-peek-scroll { flex: 1; min-height: 0; padding: 12px 40px 48px 64px; overflow-y: auto; }
 .db-peek .db-peek-icon { display: grid; place-items: start; height: 44px; color: rgb(var(--gray)); font-size: 34px; line-height: 1; }
 .db-peek .db-peek-icon svg { width: 34px; height: 34px; stroke-width: 1.5; }
 .db-peek .db-peek-title { display: block; width: 100%; margin: 6px 0 14px; padding: 0; border: 0; background: transparent; outline: none; font-size: 28px; font-weight: 700; line-height: 1.25; }
@@ -316,3 +317,8 @@
 .db-peek .db-peek-text :is(th, td) { padding: 4px 8px; border: 1px solid var(--studio-hairline); }
 /* A number beside its name, not at the far end. */
 .db-peek .db-cell.is-number { justify-content: flex-start; }
+/* A row's text written in the side peek (wiring/peek-editor.ts): the middle's editor, as wide as the peek, its blocks'
+   handles in the peek's left margin, its own size and lines (not the database's 14px). */
+.db-peek .db-peek-writing { margin-top: 10px; }
+.db-peek .db-peek-editor { font-size: var(--studio-editor-font-size); line-height: var(--studio-editor-line-height); }
+.db-peek .db-peek-editor .milkdown .ProseMirror { width: 100%; min-height: 240px; padding: 4px 0 160px; }

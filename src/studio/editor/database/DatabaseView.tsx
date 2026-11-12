@@ -64,6 +64,11 @@ export type DatabaseHost = {
 	rowBody(slug: string): Promise<string>;
 	/** Where a file a row's text names (`./img/a.png`) is fetched from. */
 	fileUrl(slug: string, src: string): string;
+	/**
+	 * A row's text written beside the table (as in Notion's side peek): an editor of its page put `into` the peek, saved as
+	 * it is typed; `leave` once the peek closes or goes to another row (what is typed saved first). None: read only.
+	 */
+	writeRow?: { show(into: HTMLElement, slug: string): Promise<void>; leave(): Promise<void> };
 	templates(): Promise<Array<{ id: string; name: string }>>;
 	toast(message: string, error?: boolean): void;
 };

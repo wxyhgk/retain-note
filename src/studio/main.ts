@@ -40,7 +40,8 @@ import {
 } from './api/client';
 import { bindTitleFocus } from './editor/block-menu';
 import { usePictureSizes } from './editor/figure-block';
-import { createStudioEditor, type StudioEditor } from './editor/studio-editor';
+import { createStudioEditor, type StudioEditor, type StudioEditorHost } from './editor/studio-editor';
+import { createPeekEditor } from './wiring/peek-editor';
 import type { EditorView } from '@milkdown/prose/view';
 import { AppWindow, Copy, Eye, FolderSearch, History, LayoutTemplate } from 'lucide-react';
 import { showContextMenu } from './common/context-menu';
@@ -502,6 +503,21 @@ setDatabaseDrop(async (database, pages, place) => {
 	void articleList.load();
 	window.dispatchEvent(new CustomEvent('studio:database-rows', { detail: database }));
 });
+// Browser tests wait longer before saving, to have unsaved edits to work with.
+const testDelay = (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY;
+// A database row's text written in its side peek: an editor of its own (wiring/peek-editor.ts).
+const peekEditor = createPeekEditor({
+	api: { getArticle, saveArticle, saveMoleculeView, isConflict: (error) => error instanceof StudioApiError && error.status === 409, keepVersion },
+	hostFor: (slugOf, own) => editorHost(slugOf, own),
+	whole(slug) {
+		showView('editor');
+		void session.open(slug);
+	},
+	toast: (message, error) => showToast(message, error),
+	saved: (slug, saved) => articleList.saved(slug, saved),
+	autosave: testDelay ? { delay: testDelay, maxWait: testDelay } : {},
+});
+
 setDatabaseSpace({
 	page() {
 		const article = session.current.article;
@@ -509,10 +525,11 @@ setDatabaseSpace({
 	},
 	host: (slug) => ({
 		rows: async () => (await databaseRows(slug)).rows,
-		setValue: async (row, column, value) => (await trackWrite(() => setDatabaseValue(row, column.name, column.type, value))).value,
-		setValues: async (row, entries) => (await trackWrite(() => setDatabaseValues(row, entries.map(({ column, value }) => ({ column: column.name, type: column.type, value }))))).values,
+		// A row whose text is being written in the side peek: that saved first, read again after (peek-editor.ts).
+		setValue: async (row, column, value) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValue(row, column.name, column.type, value)))).value,
+		setValues: async (row, entries) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValues(row, entries.map(({ column, value }) => ({ column: column.name, type: column.type, value })))))).values,
 		setTitle: async (row, title) => {
-			await trackWrite(() => setDatabaseTitle(row, title));
+			await peekEditor.around(row, () => trackWrite(() => setDatabaseTitle(row, title)));
 			void articleList.load();
 		},
 		async addRow(row) {
@@ -541,6 +558,7 @@ setDatabaseSpace({
 		toast: (message, error) => showToast(message, error),
 		rowBody: async (row) => parseStudioDocument((await getArticle(row)).source).body.raw,
 		fileUrl: (row, src) => articleFileUrl(row, src),
+		writeRow: peekEditor,
 	}),
 	info: (slug) => databaseInfo(slug),
 	saveConfig: async (slug, config) => void (await trackWrite(() => setDatabaseConfig(slug, config))),
@@ -570,87 +588,112 @@ setDatabaseSpace({
 // The files listed anew: the editor's file cards say their sizes.
 filePanel.listed(() => editor.filesListed());
 
-const editor = createStudioEditor(shell.querySelector<HTMLElement>('#crepe-editor')!, {
-	// 转成子页面: a page under the open article, made with a section of it.
-	subPage: {
-		plan: () => pages.subPage.plan(),
-		make: (slug, title, body, files) => pages.subPage.make(slug, title, body, files),
-	},
-	// Files dropped or pasted into the editor, and its image uploads, go into the open article's folder.
-	files: {
-		async upload(files) {
-			const slug = session.slug;
-			if (!slug) throw new Error(t('页面尚未载入'));
-			const paths: string[] = [];
-			try {
-				for (const file of files) paths.push((await uploadArticleFile(slug, uploadFolderFor(null, file), file)).path);
-			} finally {
-				void filePanel.refresh();
-			}
-			return paths;
+/**
+ * What an editor of a page asks of the Studio, for the page `slugOf()` names: the open article's (the editor in the
+ * middle), or a database row's (the one in its side peek, wiring/peek-editor.ts). `own`: what differs between them.
+ */
+type OwnEditorHost = Pick<StudioEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown'>;
+function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEditorHost {
+	// The 文件 panel lists the open article's files: the peek's row has its own, not listed there.
+	const listed = () => (slugOf() !== null && slugOf() === session.slug ? filePanel.entries() : []);
+	return {
+		// Files dropped or pasted into the editor, and its image uploads, go into its page's folder.
+		files: {
+			async upload(files) {
+				const slug = slugOf();
+				if (!slug) throw new Error(t('页面尚未载入'));
+				const paths: string[] = [];
+				try {
+					for (const file of files) paths.push((await uploadArticleFile(slug, uploadFolderFor(null, file), file)).path);
+				} finally {
+					void filePanel.refresh();
+				}
+				return paths;
+			},
+			fromDrive: (path) => drive.copyFromDrive(path),
+			withPictures: (markdown) => drive.withArticlePictures(markdown),
+			head: async (path) => {
+				const slug = slugOf();
+				return slug ? articleFileHead(slug, path) : null;
+			},
+			page: () => slugOf(),
+			async fromPage(from, paths) {
+				const slug = slugOf();
+				if (!slug) throw new Error(t('页面尚未载入'));
+				try {
+					return await copyPageFiles(slug, from, paths);
+				} finally {
+					void filePanel.refresh();
+				}
+			},
+			report: showToast,
 		},
-		fromDrive: (path) => drive.copyFromDrive(path),
-		withPictures: (markdown) => drive.withArticlePictures(markdown),
-		head: async (path) => (session.slug ? articleFileHead(session.slug, path) : null),
-		page: () => session.slug ?? null,
-		async fromPage(from, paths) {
-			const slug = session.slug;
-			if (!slug) throw new Error(t('页面尚未载入'));
-			try {
-				return await copyPageFiles(slug, from, paths);
-			} finally {
-				void filePanel.refresh();
-			}
+		fileUrl: (src) => {
+			const slug = slugOf();
+			return slug ? articleFileUrl(slug, src) : src;
 		},
-		report: showToast,
-	},
-	fileUrl: (src) => (session.slug ? articleFileUrl(session.slug, src) : src),
-	codeFile: (reference, language, meta) => (session.slug ? codeFileFigure(session.slug, reference, language, meta) : Promise.reject(new Error(t('页面尚未载入')))),
-	editFile: (path) => editArticleFile(path),
-	openFile: (path, click) => openArticleFile(path, click),
-	fileMenu: (path, anchor) => fileMenu(path, anchor),
-	fileSize: (path) => filePanel.entries().find((entry) => entry.path === path)?.size ?? null,
-	insertTemplate: (view) => void insertTemplate(view),
-	changed: (markdown) => {
-		session.editBody(markdown);
-	},
-	async pickArticle() {
-		const picked = await quickFind.pick();
-		if (picked && 'create' in picked) return pages.makeLinkedPage(picked.create);
-		const article = articleList.articles().find((entry) => entry.slug === picked?.slug);
-		return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
-	},
-	async pickMention() {
-		const slug = session.slug;
-		const files = filePanel.entries().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
-		const picked = await quickFind.mention(files);
-		if (!picked) return null;
-		if ('slug' in picked) {
-			const article = articleList.articles().find((entry) => entry.slug === picked.slug);
+		codeFile: (reference, language, meta) => {
+			const slug = slugOf();
+			return slug ? codeFileFigure(slug, reference, language, meta) : Promise.reject(new Error(t('页面尚未载入')));
+		},
+		fileSize: (path) => listed().find((entry) => entry.path === path)?.size ?? null,
+		insertTemplate: (view) => void insertTemplate(view),
+		async pickArticle() {
+			const picked = await quickFind.pick();
+			if (picked && 'create' in picked) return pages.makeLinkedPage(picked.create);
+			const article = articleList.articles().find((entry) => entry.slug === picked?.slug);
 			return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
-		}
-		const path = 'file' in picked ? picked.file : slug ? await drive.copyFromDrive(picked.drive).catch((error: unknown) => (showToast(error instanceof Error ? error.message : String(error), true), null)) : null;
-		if (!path) return null;
-		void filePanel.refresh();
-		return { title: path.split('/').pop() ?? path, href: linkPath(path) };
-	},
-	openArticle: (slug) => void session.open(slug),
-	// 页面 (/page): a page under the open one, linked where the caret is, and gone into.
-	makePage: () => pages.makePage(),
-	enterPage: (slug) => void pages.enterNewPage(slug),
-	askAI: () => void editorAi.askAI(),
-	writeWithAI: () => void editorAi.askAI(),
-	ocrPdf: (view, pos, path) => void editorAi.ocrPdf(path, view, pos),
-	recognize: (view, pos) => editorAi.recognizePicture(view, pos),
-	pickCitation: () => library.pick(),
-	articleTitle: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
-	reviewing: (pending) => reviewBar.show(pending),
-	shown: () => {
-		articleShown();
-		readingPlace.show();
-		findBar.refresh();
-	},
-});
+		},
+		async pickMention() {
+			const slug = slugOf();
+			const files = listed().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
+			const picked = await quickFind.mention(files);
+			if (!picked) return null;
+			if ('slug' in picked) {
+				const article = articleList.articles().find((entry) => entry.slug === picked.slug);
+				return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
+			}
+			const path = 'file' in picked ? picked.file : slug ? await drive.copyFromDrive(picked.drive).catch((error: unknown) => (showToast(error instanceof Error ? error.message : String(error), true), null)) : null;
+			if (!path) return null;
+			void filePanel.refresh();
+			return { title: path.split('/').pop() ?? path, href: linkPath(path) };
+		},
+		pickCitation: () => library.pick(),
+		articleTitle: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
+		...own,
+	};
+}
+
+const editor = createStudioEditor(
+	shell.querySelector<HTMLElement>('#crepe-editor')!,
+	editorHost(() => session.slug ?? null, {
+		// 转成子页面: a page under the open article, made with a section of it.
+		subPage: {
+			plan: () => pages.subPage.plan(),
+			make: (slug, title, body, files) => pages.subPage.make(slug, title, body, files),
+		},
+		editFile: (path) => editArticleFile(path),
+		openFile: (path, click) => openArticleFile(path, click),
+		fileMenu: (path, anchor) => fileMenu(path, anchor),
+		changed: (markdown) => {
+			session.editBody(markdown);
+		},
+		openArticle: (slug) => void session.open(slug),
+		// 页面 (/page): a page under the open one, linked where the caret is, and gone into.
+		makePage: () => pages.makePage(),
+		enterPage: (slug) => void pages.enterNewPage(slug),
+		askAI: () => void editorAi.askAI(),
+		writeWithAI: () => void editorAi.askAI(),
+		ocrPdf: (view, pos, path) => void editorAi.ocrPdf(path, view, pos),
+		recognize: (view, pos) => editorAi.recognizePicture(view, pos),
+		reviewing: (pending) => reviewBar.show(pending),
+		shown: () => {
+			articleShown();
+			readingPlace.show();
+			findBar.refresh();
+		},
+	}),
+);
 madeEditor = editor;
 const reviewBar = createReviewBar(shell, {
 	acceptAll: () => editor.acceptAll(),
@@ -664,8 +707,6 @@ const reviewBar = createReviewBar(shell, {
 });
 bindTitleFocus(() => properties.focusTitle());
 
-// Browser tests wait longer before saving, to have unsaved edits to work with.
-const testDelay = (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY;
 const session = new ArticleSession(
 	{
 		getArticle,
