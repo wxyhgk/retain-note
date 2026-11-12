@@ -527,7 +527,7 @@ test('the table grouped by a choice: each group its rows, folded, its 新建 wit
 	await expect.poll(() => page(DB)).toContain('"tableGroup": "状态"');
 });
 
-test('a row opened beside the table: its title, its values changed as in the table, its text; the next row; closed; its whole page instead, as set', async ({ page: p }) => {
+test('a row opened beside the table: its title, its values changed as in the table, its text written there (saved as it goes to the next row); closed; its whole page instead, as set', async ({ page: p }) => {
 	writeArticle('db-row-a', '---\ntitle: TS1 优化\npubDate: 2026-10-01\ndraft: true\nparent: db-table\norder: 10\nprops: { "能量": -76.4 }\n---\n\n用 **B3LYP** 优化，$E = -76.4$。\n');
 	row('db-row-b', 'IM1 优化', '', 20);
 	database({ columns: [{ name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }], view: 'table' });
@@ -536,8 +536,14 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
 	const peek = p.locator('[data-database-peek="db-row-a"]');
 	await expect(peek.locator('[data-database-peek-title]')).toHaveValue('TS1 优化');
-	await expect(peek.locator('[data-database-peek-text] strong')).toHaveText('B3LYP');
-	await expect(peek.locator('[data-database-peek-text] .katex')).toBeVisible();
+	// Its text in an editor of its own, as the page's.
+	const writing = peek.locator('[data-database-peek-editor] .ProseMirror');
+	await expect(writing.locator('strong')).toHaveText('B3LYP');
+	await expect(writing.locator('.katex')).toBeVisible();
+	await writing.locator('p', { hasText: '优化' }).click();
+	await p.keyboard.press('End');
+	await p.keyboard.press('Enter');
+	await p.keyboard.type('在旁边写的一句。');
 	// A value changed there: in its page, and in the table.
 	await peek.locator('[data-column="收敛"] [data-database-checkbox]').click();
 	await expect.poll(() => page('db-row-a')).toContain('"收敛": true');
@@ -545,9 +551,18 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await peek.locator('[data-database-peek-title]').fill('TS1 再优化');
 	await peek.locator('[data-database-peek-title]').press('Enter');
 	await expect.poll(() => page('db-row-a')).toContain("title: 'TS1 再优化'");
-	// ↓: the next row; Esc: closed, the article still open.
+	// ↓: the next row, what was written saved first (its words, nothing else of the page changed).
 	await peek.locator('[data-database-peek-next]').click();
 	await expect(p.locator('[data-database-peek="db-row-b"] [data-database-peek-title]')).toHaveValue('IM1 优化');
+	await expect.poll(() => page('db-row-a')).toContain('用 **B3LYP** 优化，$E = -76.4$。\n\n在旁边写的一句。\n');
+	await expect(p.locator('[data-database-peek="db-row-b"] [data-database-peek-editor] .ProseMirror')).toContainText('正文。');
+	// Back: what was written there.
+	await p.locator('[data-database-peek-prev]').click();
+	await expect(p.locator('[data-database-peek="db-row-a"] [data-database-peek-editor] .ProseMirror')).toContainText('在旁边写的一句。');
+	await p.locator('[data-database-peek-next]').click();
+	await expect(p.locator('[data-database-peek="db-row-b"] [data-database-peek-title]')).toHaveValue('IM1 优化');
+	// Esc (out of its text, where Esc chooses the block as in the page): closed, the article still open.
+	await p.locator('[data-database-peek="db-row-b"] .db-peek-icon').click();
 	await p.keyboard.press('Escape');
 	await expect(p.locator('[data-database-peek]')).toHaveCount(0);
 	await expect(p.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
@@ -561,27 +576,29 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await expect(p.locator('#article-title-input')).toHaveValue('IM1 优化');
 });
 
-test('a long row beside the table: shown at once, its formulas drawn as they come on the screen; its picture from its own folder, as wide as written', async ({ page: p }) => {
+test('a long row beside the table, in its editor: its formulas drawn, its picture from its own folder, as wide as written; its whole page opened with what was written', async ({ page: p }) => {
 	const formulas = Array.from({ length: 80 }, (_, at) => `第 ${at + 1} 段：\n\n$$\n\\sum_{i=1}^{${at + 2}} \\frac{1}{i^2} = S_{${at}}\n$$`).join('\n\n');
 	writeArticle('db-row-a', `---\ntitle: 长的\npubDate: 2026-10-01\ndraft: true\nparent: db-table\n---\n\n![图](./img/a.png){width=50%}\n\n\`\`\`bash\necho 代码\n\`\`\`\n\n${formulas}\n`);
 	database({ columns: [], view: 'table' });
 	await openStudio(p);
 	await block(p).locator('[data-row="db-row-a"]').hover();
 	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
-	const text = p.locator('[data-database-peek-text]');
-	await expect(text.locator('.ai-math-display')).toHaveCount(80);
-	// Far below: its LaTeX till scrolled to.
-	await expect(text.locator('.ai-math-display').last()).toHaveClass(/is-waiting/u);
-	await p.locator('.db-peek-scroll').evaluate((scroller) => scroller.scrollTo(0, scroller.scrollHeight));
-	await expect(text.locator('.ai-math-display').last().locator('.katex')).toBeVisible();
-	const picture = text.locator('img');
+	const text = p.locator('[data-database-peek-editor] .ProseMirror');
+	await expect(text.locator('.pm-display-math').first().locator('.katex')).toBeVisible();
+	const picture = text.locator('img').first();
 	await expect(picture).toHaveAttribute('src', /\/db-row-a\/files\/img\/a\.png$/u);
-	await expect(picture).toHaveAttribute('style', /width: 50%/u);
 	await expect(text).not.toContainText('{width');
-	// Its code readable: dark on its light ground (the blog's light-on-dark colours not left on it).
-	const code = await text.locator('pre').evaluate((pre) => [getComputedStyle(pre).color, getComputedStyle(pre).backgroundColor]);
-	const light = (color: string) => (color.match(/\d+/gu) ?? []).slice(0, 3).reduce((sum, part) => sum + Number(part), 0) / 3 > 180;
-	expect([light(code[0]!), light(code[1]!)]).toEqual([false, true]);
+	await expect(text).toContainText('echo 代码');
+	// Written at its top, then 整页打开: the page in the middle has it (saved before it was read there).
+	await text.locator('p', { hasText: '第 1 段' }).click();
+	// The line's start (⌘← on a Mac: Home there scrolls).
+	await p.keyboard.press('ControlOrMeta+ArrowLeft');
+	await p.keyboard.type('开头加的，');
+	await p.locator('[data-database-peek-page]').click();
+	await expect(p.locator('#article-title-input')).toHaveValue('长的');
+	await expect(editor(p)).toContainText('开头加的，第 1 段');
+	expect(page('db-row-a')).toContain('开头加的，第 1 段：');
+	expect(page('db-row-a')).toContain('![图](./img/a.png){width=50%}');
 });
 
 /** The database's settings as its page keeps them. */
