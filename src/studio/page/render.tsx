@@ -71,8 +71,8 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 	const files = createFilePanelState({ source: () => '', revision: () => '', settle: async () => {}, moved: async () => {}, insertMarkdown() {}, viewOffice() {}, editFile() {}, openFile() {}, fileHistory() {}, sheetRows: async () => [], ocr() {} });
 	// The mark of what the page shows with each article open (page-snapshot.ts); the address, which picks the article, is the browser's to read.
 	const pages = { first: articles[0]?.slug ?? null, versions: Object.fromEntries(await Promise.all(articles.map(async ({ slug }: { slug: string }) => [slug, await pageVersion(blogRoot, slug)]))) };
-	const [current, dropFiles] = [t('当前'), t('拖入文件即可上传 · 右键查看更多操作')].map((word) => JSON.stringify(word));
-	const words = `--word-current: ${current}; --word-drop-files: ${dropFiles}`;
+	const [current, dropFiles, empty] = [t('当前'), t('拖入文件即可上传 · 右键查看更多操作'), t('空')].map((word) => JSON.stringify(word));
+	const words = `--word-current: ${current}; --word-drop-files: ${dropFiles}; --word-empty: ${empty}`;
 	const { styles } = PAGES.studio;
 	// The page's words, in the language it speaks (escaped for the page).
 	const say = Object.fromEntries(Object.entries({

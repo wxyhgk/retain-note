@@ -158,10 +158,16 @@ export class Databases {
 		return { title: String(title ?? '').trim() };
 	}
 
-	/** A row made: a page under the database, of this title and these values, its text the template's (when given). */
+	/**
+	 * A row made: a page under the database, of this title and these values, its text the template's (when given). Last
+	 * of the rows, as Notion's 新建 puts it (not first, untitled, then wherever its title falls once typed): the rows are
+	 * numbered (`order:`) in the order they have, and it after them.
+	 */
 	async addRow(database, { slug, title = '', props = {}, body = '' }) {
 		if (!(await this.info(database))) throw new DatabaseError(t('这一页不是数据库'), 404);
+		const last = (await this.rows(database)).at(-1)?.slug;
 		await this.articles.create({ slug, title, parent: database, body });
+		if (last) await this.articles.setParent(slug, database, { after: last });
 		const kept = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== null && value !== undefined && value !== ''));
 		if (Object.keys(kept).length) {
 			const { source, revision } = await this.articles.read(slug);
