@@ -5,6 +5,7 @@ import { unified } from 'unified';
 
 import { gfmOptions } from './plugins/markdown-gfm.mjs';
 import remarkCjkEmphasis from './plugins/remark-cjk-emphasis.mjs';
+import remarkTableBreaks from './plugins/remark-table-breaks.mjs';
 import remarkMathBrackets from './plugins/remark-math-brackets.mjs';
 
 /**
@@ -15,10 +16,11 @@ import remarkMathBrackets from './plugins/remark-math-brackets.mjs';
  * with it, and what looks for links, files and sections reads with it, so a
  * bare `https://…/blog/x/` is a link to them all and a `[x](y)` in a formula
  * is none. `**粗体**` next to Chinese punctuation is bold too (`**公制（mm）**微观`), which CommonMark's rule for
- * where emphasis ends leaves as stars (remark-cjk-emphasis.mjs). (The editor is Milkdown's own parser, given the same options:
+ * where emphasis ends leaves as stars (remark-cjk-emphasis.mjs); a line break in a table's cell is `<br>`
+ * (remark-table-breaks.mjs). (The editor is Milkdown's own parser, given the same options:
  * src/studio/editor/studio-editor.ts.)
  */
-export const articleSyntax = [[remarkGfm, gfmOptions], remarkCjkEmphasis, remarkMath, remarkMathBrackets];
+export const articleSyntax = [[remarkGfm, gfmOptions], remarkCjkEmphasis, remarkTableBreaks, remarkMath, remarkMathBrackets];
 
 export const articleParser = unified().use(remarkParse).use(articleSyntax).freeze();
 
