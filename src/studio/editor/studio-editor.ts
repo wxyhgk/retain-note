@@ -13,7 +13,7 @@ import {
 	startDiffReviewCmd,
 } from '@milkdown/kit/plugin/diff';
 import { blockConfig } from '@milkdown/kit/plugin/block';
-import { syncHeadingIds } from '@milkdown/kit/preset/commonmark';
+import { hardbreakFilterNodes, syncHeadingIds } from '@milkdown/kit/preset/commonmark';
 import { remarkGFMPlugin, strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
 import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
@@ -52,6 +52,8 @@ import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
 import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
+import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
+import { tableCellBreaks } from './table-breaks';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -719,6 +721,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(mathBracketsRemark);
 		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
 		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
+		crepe.editor.use(tableCellBreaks);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
@@ -738,6 +741,9 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(fileDrop.plugin);
 		// Last, so Esc and the other keys go to what is open first.
 		crepe.editor.use(blockKeyPlugins(host));
+		// A line in a table's cell (↩ or ⇧↩ there), written `<br>` and read back so (remark-table-breaks.mjs): its reading
+		// last, after the others have read the cells' words.
+		crepe.editor.use($remark('table-breaks', () => remarkTableBreaks as unknown as ReturnType<Parameters<typeof $remark>[1]>));
 		crepe.editor
 			.config((ctx) => {
 				ctx.set(remarkGFMPlugin.options.key, gfmOptions);
@@ -749,7 +755,9 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				ctx.set(strikethroughKeymap.key, { ToggleStrikethrough: { shortcuts: 'Mod-Shift-s' } });
 				// In a table, Tab and ⇧Tab go from cell to cell; ⌘[ ⌘] stay the Studio's back and forward (keys.ts), not taken
 				// as other ways to the next cell, which left the reader in the table with the page never gone back to.
-				ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' } }));
+				ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: 'Mod-Enter' } }));
+				// Line breaks in a table's cell are the author's (written `<br>`): Milkdown leaves none in a table, a cell being one line.
+				ctx.set(hardbreakFilterNodes.key, ['code_block']);
 				ctx.update(diffConfig.key, (prev) => ({ ...prev, ignoreAttrs: { heading: ['id'] } }));
 				// A block's handle selects as Esc and the margin do: one kind of block selection.
 				ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle }));
