@@ -2,6 +2,8 @@ export declare function leadingAttributes(text: string): { attributes: string; l
 export declare function onlyAttributes(text: string): string | null;
 export declare function figureWidth(attributes: string | null | undefined): string | null;
 export declare function withWidth(attributes: string | null | undefined, width: string | null): string;
+export declare function figureAlign(attributes: string | null | undefined): 'left' | 'right' | null;
+export declare function withAlign(attributes: string | null | undefined, align: 'left' | 'right' | null): string;
 export declare function figureCaption(alt: string | null | undefined, src: string | null | undefined): string;
 export declare function figureLabel(number: number): string;
 

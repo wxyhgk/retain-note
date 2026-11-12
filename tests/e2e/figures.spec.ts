@@ -49,10 +49,19 @@ test('typing a caption numbers the figure and writes the alt text', async ({ pag
 	expect(markdown).toContain('![势能面](./img/plot.png){width=50%}\n\n![高斯型曲线](./img/plot.png)\n');
 });
 
-test('dragging the edge sets the width, written after the image', async ({ page }) => {
+test('dragging either edge sets the width, written after the image', async ({ page }) => {
 	const second = figures(page).nth(1);
 	await second.hover();
-	const handle = second.locator('.pm-figure-handle');
+	// From the left edge (centred: as far from the centre either side): 40% of the column.
+	const left = (await second.locator('.pm-figure-handle.is-left').boundingBox())!;
+	const column = (await second.boundingBox())!;
+	await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(column.x + column.width * 0.3, left.y + 10, { steps: 6 });
+	await expect(second.locator('.pm-figure-badge')).toHaveText('40%');
+	await page.mouse.up();
+	await second.hover();
+	const handle = second.locator('.pm-figure-handle.is-right');
 	const box = (await second.boundingBox())!;
 	const grip = (await handle.boundingBox())!;
 	await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);

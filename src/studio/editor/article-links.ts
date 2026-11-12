@@ -138,7 +138,7 @@ function pageLines(doc: ProseNode, from: number, to: number, size: (path: string
 		else if (file) {
 			const bytes = size(file);
 			found.push(
-				Decoration.node(pos, pos + node.nodeSize, { class: 'pm-file-card', 'data-file-kind': fileKind(file) }),
+				Decoration.node(pos, pos + node.nodeSize, { class: 'pm-file-card', 'data-file-kind': fileKind(file), title: file.split('/').pop() ?? file }),
 				Decoration.widget(pos + node.nodeSize - 1, () => fileCardMeta(file, bytes), { side: 1, ignoreSelection: true, key: `file-card:${file}:${bytes ?? ''}` }),
 			);
 		} else if (!node.type.spec.code) found.push(...mentions(node, pos));

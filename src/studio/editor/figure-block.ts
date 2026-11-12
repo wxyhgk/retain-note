@@ -5,7 +5,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/prose
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark } from '@milkdown/utils';
 
-import { figureCaption, figureLabel, figureWidth, standaloneImage, withWidth } from '@blog/markdown/figures/figures.mjs';
+import { figureAlign, figureCaption, figureLabel, figureWidth, standaloneImage, withAlign, withWidth } from '@blog/markdown/figures/figures.mjs';
 import '@blog/markdown/figures/figures.css';
 import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
@@ -150,12 +150,56 @@ export function usePictureSizes(sizes: Record<string, [number, number]> | undefi
 	pictureSizes = sizes ?? {};
 }
 
+/** lucide's (ISC) icons for the picture's tools, drawn in the text's colour. */
+const ICON = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ICONS = {
+	left: ICON('<path d="M21 5H3"/><path d="M15 12H3"/><path d="M17 19H3"/>'),
+	center: ICON('<path d="M21 5H3"/><path d="M17 12H7"/><path d="M19 19H5"/>'),
+	right: ICON('<path d="M21 5H3"/><path d="M21 12H9"/><path d="M21 19H7"/>'),
+	caption: ICON('<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>'),
+	replace: ICON('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
+	large: ICON('<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>'),
+	remove: ICON('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'),
+};
+
+/** The picture as large as the window holds it, over everything (看大图); a click or Esc and it is gone. */
+function showLarge(src: string, alt: string): void {
+	const cover = document.createElement('div');
+	cover.className = 'pm-figure-large';
+	cover.setAttribute('role', 'dialog');
+	cover.setAttribute('aria-label', alt || t('图片'));
+	const image = document.createElement('img');
+	image.src = src;
+	image.alt = alt;
+	cover.append(image);
+	const close = () => {
+		cover.remove();
+		document.removeEventListener('keydown', onKey, true);
+	};
+	const onKey = (event: KeyboardEvent) => {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
+		close();
+	};
+	cover.addEventListener('click', close);
+	document.addEventListener('keydown', onKey, true);
+	document.body.append(cover);
+}
+
+/** What a figure asks of the editor around it: where its picture loads from, and a new one put in its page's folder. */
+export type FigureHost = {
+	fileUrl(src: string): string;
+	/** Pictures put in the page's folder (`img/`): the paths they got there. */
+	upload?(files: readonly File[]): Promise<string[]>;
+};
+
 class FigureView implements NodeView {
 	readonly dom: HTMLElement;
 	private node: ProseNode;
 	private readonly view: EditorView;
 	private readonly getPos: () => number | undefined;
-	private readonly fileUrl: (src: string) => string;
+	private readonly host: FigureHost;
 	private readonly image: HTMLImageElement;
 	private readonly label: HTMLElement;
 	private readonly caption: HTMLInputElement;
@@ -165,11 +209,11 @@ class FigureView implements NodeView {
 	/** Where its number comes from (`figureNumbers`). */
 	private decorations: readonly Decoration[] = [];
 
-	constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], fileUrl: (src: string) => string) {
+	constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], host: FigureHost) {
 		this.node = node;
 		this.view = view;
 		this.getPos = getPos;
-		this.fileUrl = fileUrl;
+		this.host = host;
 		this.dom = document.createElement('figure');
 		this.dom.className = 'article-figure pm-figure';
 		this.dom.contentEditable = 'false';
@@ -179,13 +223,18 @@ class FigureView implements NodeView {
 		this.image = document.createElement('img');
 		this.image.draggable = false;
 		this.image.decoding = 'async';
-		const handle = document.createElement('span');
-		handle.className = 'pm-figure-handle';
-		handle.title = t('拖动调整宽度');
-		handle.addEventListener('pointerdown', this.resize);
+		// Its width dragged at either edge, as Notion's (the edge away from where it sits, when it sits to a side).
+		const handles = (['left', 'right'] as const).map((side) => {
+			const handle = document.createElement('span');
+			handle.className = `pm-figure-handle is-${side}`;
+			handle.dataset.side = side;
+			handle.title = t('拖动调整宽度');
+			handle.addEventListener('pointerdown', this.resize);
+			return handle;
+		});
 		this.badge = document.createElement('span');
 		this.badge.className = 'pm-figure-badge';
-		frame.append(this.image, handle, this.badge);
+		frame.append(this.image, ...handles, this.badge, this.tools());
 
 		const caption = document.createElement('figcaption');
 		this.label = document.createElement('span');
@@ -206,6 +255,72 @@ class FigureView implements NodeView {
 			this.draw();
 		});
 		figureViews.set(this.dom, this);
+	}
+
+	/** Its tools, over its top right when pointed at (as Notion's): where it sits, its caption, another picture, larger, away. */
+	private tools(): HTMLElement {
+		const bar = document.createElement('div');
+		bar.className = 'pm-figure-tools';
+		bar.setAttribute('role', 'toolbar');
+		bar.setAttribute('aria-label', t('图片'));
+		const button = (name: keyof typeof ICONS, label: string, act: () => void) => {
+			const made = document.createElement('button');
+			made.type = 'button';
+			made.className = 'pm-figure-tool';
+			made.dataset.figureTool = name;
+			made.title = label;
+			made.setAttribute('aria-label', label);
+			made.innerHTML = ICONS[name];
+			// Pressed, not taken by the editor (its selection, its focus): the tool's.
+			made.addEventListener('mousedown', (event) => event.preventDefault());
+			made.addEventListener('click', (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				act();
+			});
+			return made;
+		};
+		const line = () => Object.assign(document.createElement('span'), { className: 'pm-figure-tools-line' });
+		bar.append(
+			button('left', t('靠左'), () => this.align('left')),
+			button('center', t('居中'), () => this.align(null)),
+			button('right', t('靠右'), () => this.align('right')),
+			line(),
+			button('caption', t('写图注'), () => this.focusCaption()),
+			...(this.host.upload ? [button('replace', t('换一张图'), () => this.replace())] : []),
+			button('large', t('看大图'), () => showLarge(this.host.fileUrl(this.node.attrs.src as string), this.node.attrs.alt as string)),
+			line(),
+			button('remove', t('删除图片'), () => this.remove()),
+		);
+		return bar;
+	}
+
+	private align(side: 'left' | 'right' | null): void {
+		const attributes = withAlign(this.node.attrs.attributes as string, side);
+		if (attributes !== this.node.attrs.attributes) this.setAttrs({ attributes });
+	}
+
+	/** Another picture chosen: put in the page's folder, shown here instead (its width, place and caption kept). */
+	private replace(): void {
+		const upload = this.host.upload;
+		if (!upload) return;
+		const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+		input.addEventListener('change', () => {
+			const file = input.files?.[0];
+			if (!file) return;
+			upload([file]).then(
+				([path]) => path && this.setAttrs({ src: `./${path}` }),
+				() => {},
+			);
+		});
+		input.click();
+	}
+
+	private remove(): void {
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		this.view.dispatch(this.view.state.tr.delete(pos, pos + this.node.nodeSize).scrollIntoView());
+		this.view.focus();
 	}
 
 	/** Into the caption, from the keyboard: the caret at its end. */
@@ -233,7 +348,7 @@ class FigureView implements NodeView {
 	/** Typing in the caption and dragging the edge are the figure's own. */
 	stopEvent(event: Event): boolean {
 		const target = event.target as Element | null;
-		return Boolean(target?.closest('.pm-figure-caption, .pm-figure-handle'));
+		return Boolean(target?.closest('.pm-figure-caption, .pm-figure-handle, .pm-figure-tools'));
 	}
 
 	ignoreMutation(): boolean {
@@ -258,7 +373,7 @@ class FigureView implements NodeView {
 		if (size) this.dom.style.setProperty('--figure-natural', `${size[0]}px`);
 		else this.dom.style.removeProperty('--figure-natural');
 		if (this.loaded) {
-			const url = this.fileUrl(src);
+			const url = this.host.fileUrl(src);
 			if (this.image.getAttribute('src') !== url) this.image.src = url;
 			// Not before: a picture without one shows its words in its place.
 			this.image.alt = alt;
@@ -266,6 +381,10 @@ class FigureView implements NodeView {
 		const width = figureWidth(attributes);
 		if (width) this.dom.style.setProperty('--figure-width', width);
 		else this.dom.style.removeProperty('--figure-width');
+		const side = figureAlign(attributes);
+		if (side) this.dom.dataset.align = side;
+		else delete this.dom.dataset.align;
+		for (const tool of this.dom.querySelectorAll<HTMLElement>('[data-figure-tool="left"], [data-figure-tool="center"], [data-figure-tool="right"]')) tool.setAttribute('aria-pressed', String((tool.dataset.figureTool === 'center' ? null : tool.dataset.figureTool) === side));
 		const caption = figureCaption(alt, src);
 		// The caption field holds what the blog shows: a file name is not a caption.
 		if (document.activeElement !== this.caption && this.caption.value !== caption) this.caption.value = caption;
@@ -310,23 +429,30 @@ class FigureView implements NodeView {
 	};
 
 	private dragged: number | null = null;
+	/** The edge dragged. */
+	private side: 'left' | 'right' = 'right';
 
 	private resize = (event: PointerEvent): void => {
 		if (event.button !== 0) return;
 		event.preventDefault();
 		event.stopPropagation();
+		this.side = (event.currentTarget as HTMLElement).dataset.side === 'left' ? 'left' : 'right';
 		this.dom.classList.add('is-resizing');
 		window.addEventListener('pointermove', this.onResizeMove);
 		window.addEventListener('pointerup', this.onResizeEnd);
 		this.onResizeMove(event);
 	};
 
-	/** The picture is centred: its width is twice the distance from the centre to the pointer. */
+	/**
+	 * Centred, its width is twice the distance from the centre to the pointer (either edge); to a side, the distance
+	 * from that side.
+	 */
 	private onResizeMove = (event: PointerEvent): void => {
 		const column = this.dom.getBoundingClientRect();
 		if (!column.width) return;
-		const half = event.clientX - (column.left + column.width / 2);
-		const percent = Math.round(((2 * half) / column.width) * 100 / SNAP) * SNAP;
+		const side = figureAlign(this.node.attrs.attributes as string);
+		const across = side === 'left' ? event.clientX - column.left : side === 'right' ? column.right - event.clientX : 2 * Math.abs(event.clientX - (column.left + column.width / 2));
+		const percent = Math.round((across / column.width) * 100 / SNAP) * SNAP;
 		this.dragged = Math.max(NARROWEST, Math.min(100, percent));
 		this.dom.style.setProperty('--figure-width', `${this.dragged}%`);
 		this.badge.textContent = `${this.dragged}%`;
@@ -345,12 +471,12 @@ class FigureView implements NodeView {
 	};
 }
 
-function figureView(fileUrl: (src: string) => string): MilkdownPlugin {
+function figureView(host: FigureHost): MilkdownPlugin {
 	return (ctx: Ctx) => async () => {
 		await ctx.wait(SchemaReady);
 		const entry: [string, NodeViewConstructor] = [
 			FIGURE_TYPE,
-			(node, view, getPos, decorations) => new FigureView(node, view, getPos, decorations, fileUrl),
+			(node, view, getPos, decorations) => new FigureView(node, view, getPos, decorations, host),
 		];
 		ctx.update(nodeViewCtx, (views) => [...views.filter(([id]) => id !== FIGURE_TYPE), entry]);
 		return () => {
@@ -387,7 +513,7 @@ const figureArrows = $prose(
 		}),
 );
 
-/** The figure block, its Markdown, its numbers and its view; `fileUrl` loads the article's pictures. */
-export function figurePlugins(fileUrl: (src: string) => string): MilkdownPlugin[] {
-	return [figureRemark, ...figureSchema, figureNumbers, figureView(fileUrl), figureArrows].flat();
+/** The figure block, its Markdown, its numbers and its view; `host.fileUrl` loads the article's pictures. */
+export function figurePlugins(host: FigureHost): MilkdownPlugin[] {
+	return [figureRemark, ...figureSchema, figureNumbers, figureView(host), figureArrows].flat();
 }

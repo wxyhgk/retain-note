@@ -222,9 +222,31 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .pm-figure .pm-figure-frame { position: relative; width: var(--figure-width, var(--figure-natural, fit-content)); max-width: 100%; margin: 0 auto; }
 .crepe-host .pm-figure .pm-figure-frame img { width: 100%; margin: 0; border-radius: 8px; }
 .crepe-host .pm-figure.is-selected .pm-figure-frame img { outline: 2px solid var(--accent); outline-offset: 2px; }
-.crepe-host .pm-figure-handle { position: absolute; top: 50%; right: -9px; width: 6px; height: 44px; max-height: 60%; border-radius: 3px; background: rgb(var(--gray)); opacity: 0; transform: translateY(-50%); cursor: ew-resize; transition: opacity 120ms; }
-.crepe-host .pm-figure:hover .pm-figure-handle, .crepe-host .pm-figure.is-selected .pm-figure-handle, .crepe-host .pm-figure.is-resizing .pm-figure-handle { opacity: 0.7; }
-.crepe-host .pm-figure-badge { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: 5px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 12px; line-height: 20px; visibility: hidden; }
+/* Its width dragged at either edge (as Notion's): a bar on the picture, light on dark, seen when pointed at. */
+.crepe-host .pm-figure-handle { position: absolute; top: 50%; width: 6px; height: 48px; max-height: 50%; border: 1px solid rgb(255 255 255 / 85%); border-radius: 4px; background: rgb(0 0 0 / 55%); opacity: 0; transform: translateY(-50%); cursor: ew-resize; transition: opacity 120ms; }
+.crepe-host .pm-figure-handle.is-left { left: 8px; }
+.crepe-host .pm-figure-handle.is-right { right: 8px; }
+.crepe-host .pm-figure:hover .pm-figure-handle, .crepe-host .pm-figure.is-selected .pm-figure-handle, .crepe-host .pm-figure.is-resizing .pm-figure-handle { opacity: 1; }
+/* To a side: dragged only at the edge away from it. */
+.crepe-host .pm-figure[data-align='left'] .pm-figure-handle.is-left, .crepe-host .pm-figure[data-align='right'] .pm-figure-handle.is-right { display: none; }
+.crepe-host .pm-figure[data-align='left'] .pm-figure-frame { margin-left: 0; }
+.crepe-host .pm-figure[data-align='right'] .pm-figure-frame { margin-right: 0; }
+.crepe-host .pm-figure[data-align='left'] figcaption { justify-content: flex-start; }
+.crepe-host .pm-figure[data-align='right'] figcaption { justify-content: flex-end; }
+/* Its tools over its top right, when pointed at (as Notion's): a small white bar. */
+.crepe-host .pm-figure-tools { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 1px; padding: 2px; border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: var(--surface); box-shadow: var(--studio-shadow-sm); opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.crepe-host .pm-figure:hover .pm-figure-tools, .crepe-host .pm-figure.is-selected .pm-figure-tools, .crepe-host .pm-figure-tools:focus-within { opacity: 1; pointer-events: auto; }
+.crepe-host .pm-figure.is-resizing .pm-figure-tools { opacity: 0; }
+.crepe-host .pm-figure-tool { display: grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: rgb(var(--gray-dark)); cursor: pointer; }
+.crepe-host .pm-figure-tool:hover { background: var(--studio-fill); color: rgb(var(--black)); }
+.crepe-host .pm-figure-tool[aria-pressed='true'] { background: var(--studio-fill-2); color: rgb(var(--black)); }
+.crepe-host .pm-figure-tool[data-figure-tool='remove']:hover { color: var(--danger); }
+.crepe-host .pm-figure-tools-line { width: 1px; height: 16px; margin: 0 3px; background: rgb(var(--gray-light)); }
+.crepe-host .pm-figure-badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: 5px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 12px; line-height: 20px; visibility: hidden; }
+/* 看大图: the picture as large as the window holds it, on a dark ground; a click anywhere or Esc closes it. */
+.pm-figure-large { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: rgb(0 0 0 / 82%); cursor: zoom-out; animation: pm-figure-large-in 120ms ease-out; }
+.pm-figure-large img { max-width: 100%; max-height: 100%; border-radius: 6px; object-fit: contain; box-shadow: 0 10px 40px rgb(0 0 0 / 40%); }
+@keyframes pm-figure-large-in { from { opacity: 0; } }
 .crepe-host .pm-figure.is-resizing .pm-figure-badge { visibility: visible; }
 .crepe-host .pm-figure.is-resizing { cursor: ew-resize; user-select: none; }
 .crepe-host .pm-figure figcaption { display: flex; justify-content: center; align-items: baseline; }
@@ -512,8 +534,11 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 /* A file of the article linked alone on its line, as a card; in a sentence, marked by its icon (article-links.ts, files/file-cards.css). */
 .crepe-host .milkdown .ProseMirror p.pm-file-card { margin: 8px 0; padding: 12px 14px; cursor: pointer; }
 .crepe-host .milkdown .ProseMirror p.pm-file-card:hover { background: var(--studio-fill); }
-.crepe-host .milkdown .ProseMirror p.pm-file-card a { color: rgb(var(--black)); font-weight: 500; text-decoration: none; }
-.pm-file-card-meta { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; user-select: none; }
+/* Its name on one line, cut short with … when long (as Notion's file block), the whole on hover (file-links.ts title);
+   what it is and how large always at the right, never pushed out. */
+.crepe-host .milkdown .ProseMirror p.pm-file-card a { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.crepe-host .milkdown .ProseMirror p.pm-file-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pm-file-card-meta { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; user-select: none; }
 .pm-file-card-more { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); font: inherit; cursor: pointer; opacity: 0; }
 .pm-file-card:hover .pm-file-card-more, .pm-file-card-more:focus-visible { opacity: 1; }
 .pm-file-card-more:hover { background: var(--studio-fill-2); color: rgb(var(--black)); }

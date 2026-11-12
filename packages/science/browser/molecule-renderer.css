@@ -54,9 +54,9 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 }
 
 .chem-view-controls button.primary {
-	border-color: #0f766e;
-	background: #0f766e;
-	color: #fff;
+	border-color: var(--accent, #191919);
+	background: var(--accent, #191919);
+	color: var(--on-accent, #fff);
 }
 
 .chem-view-controls button:disabled {
