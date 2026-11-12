@@ -1,7 +1,7 @@
 /**
  * Pictures as figures, the same on the blog and in the Studio: an image
  * alone in its paragraph is a figure; its alt text is the caption, numbered
- * 图 1, 图 2…; `{width=60%}` right after it sets its width (Pandoc's way).
+ * 图 1, 图 2…; `{width=60%}` right after it sets its width (Pandoc's way), `{align=left}` where it sits.
  */
 
 /** `{…}` right after an image: its attributes, as written. */
@@ -55,6 +55,20 @@ export function figureWidth(attributes) {
 export function withWidth(attributes, width) {
 	const rest = (attributes ?? '').replace(WIDTH, '$1').replace(/\s+/g, ' ').trim();
 	return width ? [`width=${width}`, rest].filter(Boolean).join(' ') : rest;
+}
+
+const ALIGN = /(^|\s)align\s*=\s*("[^"]*"|'[^']*'|[^\s"']+)/;
+
+/** `align=left` / `align=right`: where it sits in the column (as Notion's 对齐); null for the middle, as it is unless said. */
+export function figureAlign(attributes) {
+	const value = ALIGN.exec(attributes ?? '')?.[2].replace(/^["']|["']$/g, '');
+	return value === 'left' || value === 'right' ? value : null;
+}
+
+/** The attributes with this place (`left`, `right`), or in the middle (null: none written); the rest kept as written. */
+export function withAlign(attributes, align) {
+	const rest = (attributes ?? '').replace(ALIGN, '$1').replace(/\s+/g, ' ').trim();
+	return align === 'left' || align === 'right' ? [rest, `align=${align}`].filter(Boolean).join(' ') : rest;
 }
 
 function fileName(src) {

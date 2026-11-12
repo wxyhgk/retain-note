@@ -6,7 +6,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
-import { figureCaption, figureWidth, onlyAttributes, withWidth } from '../figures/figures.mjs';
+import { figureAlign, figureCaption, figureWidth, onlyAttributes, withAlign, withWidth } from '../figures/figures.mjs';
 import remarkFigures from '../plugins/remark-figures.mjs';
 
 const render = async (markdown: string) =>
@@ -47,4 +47,16 @@ test('an image alone in its paragraph is a figure, numbered when it has a captio
 	assert.match(html, /<p>文字里 <img src="\.\/img\/x\.png" alt="小图" style="width: 20px"> 接着写。<\/p>/u);
 	assert.match(html, /<blockquote>\n<figure class="article-figure"><img src="\.\/img\/b\.png" alt="引用里的图" title="标题"><figcaption><span class="figure-label">图 2<\/span>引用里的图<\/figcaption><\/figure>/u);
 	assert.doesNotMatch(html, /\{width/u);
+});
+
+test('where a figure sits: left or right when written, the middle otherwise; set and unset with the rest kept', () => {
+	assert.equal(figureAlign('width=60% align=left'), 'left');
+	assert.equal(figureAlign('align="right"'), 'right');
+	assert.equal(figureAlign('align=centre'), null);
+	assert.equal(figureAlign(''), null);
+	assert.equal(withAlign('width=60%', 'left'), 'width=60% align=left');
+	assert.equal(withAlign('width=60% align=left', 'right'), 'width=60% align=right');
+	assert.equal(withAlign('width=60% align=left', null), 'width=60%');
+	assert.equal(withAlign('', null), '');
+	assert.equal(withWidth('width=60% align=left', '80%'), 'width=80% align=left');
 });

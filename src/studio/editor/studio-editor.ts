@@ -719,7 +719,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(mathBracketsRemark);
 		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
 		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
-		crepe.editor.use(figurePlugins(host.fileUrl));
+		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
 		// Where a passage quoted from RetainPDF is: its mark (retainpdf-source.ts).
