@@ -606,7 +606,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		const blockEdit: ForkBlockEditFeatureConfig = {
 			// A block in a column has its handle close by, in the gap between the columns; others, in the margin; a heading
 			// that folds, past its arrow (heading-fold.ts).
-			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : active.el.classList.contains('fold-heading') ? 28 : 16) },
+			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
 			buildBlockMenu: (builder, target) =>
 				buildBlockMenu(builder, target, {
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
@@ -864,6 +864,9 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		shown.editor.action((ctx) => {
 			const view = ctx.get(editorViewCtx);
 			(state as unknown as { config: { plugins: readonly Plugin[] } }).config.plugins = view.state.plugins;
+			// Not scrolled to its caret, as the steps typed before asked it to be (ProseMirror counts them): shown from its
+			// top, then where it was read (reading-place.ts), as an article opened anew.
+			(state as unknown as { scrollToSelection: number }).scrollToSelection = (view.state as unknown as { scrollToSelection: number }).scrollToSelection;
 			view.updateState(state);
 			ctx.set(editorStateCtx, state);
 		});
