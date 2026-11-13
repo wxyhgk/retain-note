@@ -734,7 +734,8 @@ const session = new ArticleSession(
 			headingFolds.leave();
 			headingFolds.enter(article.slug);
 			// Shown again (changed on disk): all at once, to be where it was.
-			const markdown = await editor.mount(body, again, { from: readingPlace.start() });
+			// By its slug: an article shown before, unchanged since, comes back with its ⌘Z (keptStates).
+			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug });
 			headingFolds.show();
 			// Its headings numbered as the page says (its properties may be shown before or after it: both see to it).
 			showHeadingNumbers(editor.view(), properties.isNumbered());
