@@ -63,6 +63,31 @@ function keepInSight(state: EditorState, fold: Fold): Fold {
 	return folded.length === fold.folded.length && focus === fold.focus ? fold : { folded, focus };
 }
 
+/** The marks of what is folded (a folded heading's arrow turned, what is under it hidden), drawn once for each fold and article as it is. */
+const drawn = new WeakMap<Fold, { doc: ProseNode; set: DecorationSet }>();
+
+function decorationsOf(doc: ProseNode, fold: Fold): DecorationSet {
+	const known = drawn.get(fold);
+	if (known?.doc === doc) return known.set;
+	const decorations: Decoration[] = [];
+	const all = sections(doc);
+	const hidden: Array<[number, number]> = [];
+	const focused = fold.focus === null ? null : all.find((section) => section.pos === fold.focus);
+	if (focused) hidden.push([0, focused.pos], [focused.end, doc.content.size]);
+	for (const pos of fold.folded) {
+		const section = all.find((each) => each.pos === pos);
+		if (!section) continue;
+		decorations.push(Decoration.node(section.pos, section.pos + section.node.nodeSize, { class: 'is-folded' }));
+		hidden.push([section.pos + section.node.nodeSize, section.end]);
+	}
+	doc.forEach((node, pos) => {
+		if (hidden.some(([from, to]) => pos >= from && pos < to)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'fold-hidden' }));
+	});
+	const set = DecorationSet.create(doc, decorations);
+	drawn.set(fold, { doc, set });
+	return set;
+}
+
 const foldPlugin = new Plugin<Fold>({
 	key: foldKey,
 	state: {
@@ -90,31 +115,12 @@ const foldPlugin = new Plugin<Fold>({
 		},
 	},
 	props: {
+		// Only while something is folded or shown alone: otherwise none at all, the arrows being the headings' own
+		// (CSS), so a long article coming in a part at a time is not gone over at every part.
 		decorations(state) {
 			const fold = foldKey.getState(state);
-			if (!fold) return null;
-			const decorations: Decoration[] = [];
-			const all = sections(state.doc);
-			const focused = fold.focus === null ? null : all.find((section) => section.pos === fold.focus);
-			for (const section of all) {
-				if (section.empty) continue;
-				const folded = fold.folded.includes(section.pos);
-				decorations.push(Decoration.node(section.pos, section.pos + section.node.nodeSize, { class: folded ? 'fold-heading is-folded' : 'fold-heading' }));
-			}
-			const hidden: Array<[number, number]> = [];
-			if (focused) {
-				hidden.push([0, focused.pos], [focused.end, state.doc.content.size]);
-			}
-			for (const pos of fold.folded) {
-				const section = all.find((each) => each.pos === pos);
-				if (section) hidden.push([section.pos + section.node.nodeSize, section.end]);
-			}
-			if (hidden.length) {
-				state.doc.forEach((node, pos) => {
-					if (hidden.some(([from, to]) => pos >= from && pos < to)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'fold-hidden' }));
-				});
-			}
-			return DecorationSet.create(state.doc, decorations);
+			if (!fold || (!fold.folded.length && fold.focus === null)) return null;
+			return decorationsOf(state.doc, fold);
 		},
 	},
 	view(view) {
@@ -183,7 +189,7 @@ export function revealPos(view: EditorView, pos: number): void {
 /** The heading whose fold arrow (out in the margin, left of it) `event` presses with the main button; null for none. */
 export function foldArrowAt(view: EditorView, event: MouseEvent): HTMLElement | null {
 	if (event.button !== 0) return null;
-	const heading = (event.target as HTMLElement | null)?.closest?.('.fold-heading');
+	const heading = (event.target as HTMLElement | null)?.closest?.('h1, h2, h3, h4, h5, h6');
 	if (!(heading instanceof HTMLElement) || heading.parentElement !== view.dom) return null;
 	const left = heading.getBoundingClientRect().left;
 	return event.clientX < left && event.clientX >= left - 28 ? heading : null;
