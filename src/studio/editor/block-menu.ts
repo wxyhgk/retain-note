@@ -18,6 +18,7 @@ import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embe
 import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
 import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
+import { INLINE_MARK_NAMES } from './inline-marks.ts';
 
 let focusTitle: (() => void) | null = null;
 
@@ -247,9 +248,9 @@ const ASK_ICON =
 const CLEAR_ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/></svg>';
 /** The marks 清除格式 takes off: how the words are set, not where they link to. */
-const FORMATTING = ['strong', 'emphasis', 'strike_through', 'inlineCode'];
+const FORMATTING = ['strong', 'emphasis', 'strike_through', 'inlineCode', ...INLINE_MARK_NAMES];
 
-/** 清除格式 after the toolbar's others (Notion's Tx): bold, italic, strikethrough and code taken off what is selected. */
+/** 清除格式 after the toolbar's others (Notion's Tx): bold, italic, strikethrough, code, highlight and the rest taken off what is selected. */
 export function buildToolbarClear(builder: ToolbarBuilder): void {
 	builder.getGroup('function').addItem('clear-format', {
 		icon: CLEAR_ICON,

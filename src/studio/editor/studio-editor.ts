@@ -54,6 +54,7 @@ import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
 import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { tableCellBreaks } from './table-breaks';
+import { buildToolbarMarks, inlineMarkPlugins } from './inline-marks';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -688,6 +689,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					latexLabel: t('公式'),
 					buildToolbar: (builder) => {
 						buildToolbarTurn(builder);
+						buildToolbarMarks(builder);
 						buildToolbarClear(builder);
 						buildToolbarAsk(builder, () => host.askAI());
 					},
@@ -722,6 +724,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
 		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
 		crepe.editor.use(tableCellBreaks);
+		// Highlight, underline, superscript, subscript and keys, written as their HTML tags (inline-marks.ts).
+		crepe.editor.use(inlineMarkPlugins);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
