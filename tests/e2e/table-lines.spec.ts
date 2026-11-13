@@ -60,3 +60,44 @@ test('↩ and ⇧↩ in a cell: another line in it, written <br>; one written so
 	await page.keyboard.type('表格之后');
 	expect(await save(page)).toMatch(/三行 \|\n\n表格之后\n$/u);
 });
+
+test('a row’s handle inserts a row above or below it, a column’s left or right of it; its buttons say so', async ({ page }) => {
+	appendToFixture('\n| 方法 | 说明 |\n| --- | --- |\n| B3LYP | 杂化泛函 |\n| PBE0 | 一句话 |\n');
+	await openStudio(page);
+	const table = editor(page).locator('table').last();
+	const cell = table.locator('td', { hasText: 'B3LYP' });
+	await cell.scrollIntoViewIfNeeded();
+	await cell.hover();
+	const rowHandle = page.locator('[data-role="row-drag-handle"]').last();
+	await expect(rowHandle).toHaveAttribute('data-show', 'true');
+	await rowHandle.click();
+	const below = rowHandle.locator('[data-action="insert-row-below"]');
+	await expect(below).toBeVisible();
+	await expect(below).toHaveAttribute('title', '下方插入行');
+	await below.click();
+	await expect(table.locator('tr')).toHaveCount(4);
+	await expect(table.locator('tr').nth(2).locator('td').first()).toHaveText('');
+	await expect(table.locator('tr').nth(3)).toContainText('PBE0');
+
+	await table.locator('th', { hasText: '说明' }).hover();
+	const colHandle = page.locator('[data-role="col-drag-handle"]').last();
+	await expect(colHandle).toHaveAttribute('data-show', 'true');
+	await colHandle.click();
+	await colHandle.locator('[data-action="insert-col-left"]').click();
+	await expect(table.locator('tr').first().locator('th')).toHaveCount(3);
+	await expect(table.locator('tr').first().locator('th').nth(2)).toHaveText('说明');
+});
+
+test('the table’s block menu turns it over its diagonal (行列互换)', async ({ page }) => {
+	appendToFixture('\n| 方法 | 能量 |\n| --- | --- |\n| B3LYP | -76.4 |\n| PBE0 | -76.3 |\n');
+	await openStudio(page);
+	const table = editor(page).locator('table').last();
+	await table.scrollIntoViewIfNeeded();
+	await table.locator('td', { hasText: 'B3LYP' }).hover();
+	const handle = page.locator('.milkdown-block-handle .operation-item').last();
+	await expect(handle).toBeVisible();
+	await handle.click();
+	await page.locator('.milkdown-block-menu [data-key="transpose"]').click();
+	await expect(table.locator('tr').first().locator('th')).toHaveText(['方法', 'B3LYP', 'PBE0']);
+	expect(await save(page)).toMatch(/\| 方法 +\| B3LYP +\| PBE0 +\|\n\| -+ \| -+ \| -+ \|\n\| 能量 +\| -76\.4 +\| -76\.3 +\|\n$/u);
+});

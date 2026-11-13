@@ -20,6 +20,7 @@ import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { INLINE_MARK_NAMES } from './inline-marks.ts';
 import { focusSection, toggleFold } from './heading-fold.ts';
+import { evenWidths, hasWidths, transposeTable } from './table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
 
@@ -141,6 +142,10 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	if (fold) {
 		entries.push({ key: 'fold', label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
 		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
+	}
+	if (node.type.name === 'table') {
+		entries.push({ key: 'transpose', label: t('行列互换'), current: false, danger: false, turn: false, run: (view) => transposeTable(view, pos) });
+		if (hasWidths(node)) entries.push({ key: 'even-widths', label: t('列宽平均分'), current: false, danger: false, turn: false, run: (view) => evenWidths(view, pos) });
 	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {

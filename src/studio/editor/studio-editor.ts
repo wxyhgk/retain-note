@@ -718,6 +718,22 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					blockConfirmButton: t('确定'),
 				},
 				[CrepeFeature.BlockEdit]: blockEdit,
+				// The words of a table's buttons (its row's and column's: 上方插入行…). `labels` is the fork's, not the npm release's.
+				[CrepeFeature.Table]: {
+					labels: {
+						add_row: t('添加行'),
+						add_col: t('添加列'),
+						delete_row: t('删除行'),
+						delete_col: t('删除列'),
+						align_col_left: t('左对齐'),
+						align_col_center: t('居中'),
+						align_col_right: t('右对齐'),
+						insert_row_above: t('上方插入行'),
+						insert_row_below: t('下方插入行'),
+						insert_col_left: t('左侧插入列'),
+						insert_col_right: t('右侧插入列'),
+					},
+				} as never,
 			},
 		});
 		for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
