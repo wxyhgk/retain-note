@@ -55,6 +55,7 @@ import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { tableCellBreaks } from './table-breaks';
 import { buildToolbarMarks, inlineMarkPlugins } from './inline-marks';
+import { foldAt, headingFoldPlugins } from './heading-fold';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -588,13 +589,15 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		const saveAsFile = saveCodeBlockAsFile(host.files);
 		const filePreview = codeFilePreview(host.codeFile);
 		const blockEdit: ForkBlockEditFeatureConfig = {
-			// A block in a column has its handle close by, in the gap between the columns; others, in the margin.
-			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : 16) },
+			// A block in a column has its handle close by, in the gap between the columns; others, in the margin; a heading
+			// that folds, past its arrow (heading-fold.ts).
+			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : active.el.classList.contains('fold-heading') ? 28 : 16) },
 			buildBlockMenu: (builder, target) =>
 				buildBlockMenu(builder, target, {
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
 					ask: () => host.askAI(),
 					split: (view, pos) => void splitToPage(view, pos),
+					foldAt: (pos) => crepe!.editor.action((ctx) => foldAt(ctx.get(editorViewCtx).state, pos)),
 					recognize: (view, pos) => host.recognize(view, pos),
 					ocr: (view, pos, path) => host.ocrPdf(view, pos, path),
 					blocks,
@@ -717,6 +720,9 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			},
 		});
 		for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
+		// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
+		// being in the margin; and of the keys, for Esc.
+		crepe.editor.use(headingFoldPlugins);
 		crepe.editor.use(blockFeelPlugins);
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);

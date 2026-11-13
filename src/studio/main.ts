@@ -5,6 +5,7 @@
 import './locale';
 import { followTheme, toggleTheme } from './common/theme';
 import { followTextSize } from './common/text-size';
+import { createHeadingFolds } from './pages/heading-folds';
 import {
 	articleFileHead,
 	articleFileUrl,
@@ -150,6 +151,8 @@ const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 followTheme();
 followTextSize();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
+// The headings folded in each article, folded again when it is opened (heading-folds.ts).
+const headingFolds = createHeadingFolds(() => madeEditor?.view() ?? null);
 /** 查找替换 in all the articles (ReplaceDialog), with these words to look for. */
 let replaceRound = 0;
 function findEverywhere(words = ''): void {
@@ -727,8 +730,11 @@ const session = new ArticleSession(
 				readingPlace.enter(article.slug);
 				editorScroll.scrollTop = 0;
 			}
+			headingFolds.leave();
+			headingFolds.enter(article.slug);
 			// Shown again (changed on disk): all at once, to be where it was.
 			const markdown = await editor.mount(body, again, { from: readingPlace.start() });
+			headingFolds.show();
 			if (again) editorScroll.scrollTop = scrollTop;
 			// All of it there (a long one is shown a part at a time): where it was read, if the author has not moved since.
 			else readingPlace.show(true);

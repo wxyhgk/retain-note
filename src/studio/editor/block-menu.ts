@@ -19,6 +19,7 @@ import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
 import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { INLINE_MARK_NAMES } from './inline-marks.ts';
+import { focusSection, toggleFold } from './heading-fold.ts';
 
 let focusTitle: (() => void) | null = null;
 
@@ -89,6 +90,8 @@ export type BlockMenuHost = {
 	ask?: () => void;
 	/** 转成子页面: the heading at `pos` and its section made a page under the article. */
 	split?: (view: EditorView, pos: number) => void;
+	/** Whether the heading at `pos` can be folded (heading-fold.ts), and is; null: it cannot. */
+	foldAt?: (pos: number) => 'folded' | 'open' | null;
 	/** 识别…: the picture at `pos` read by a large model (a formula, text, a table…), what is read put under it. */
 	recognize?: (view: EditorView, pos: number) => void;
 	/** OCR 成子页面: the PDF the line at `pos` links to (`path` in the article) read into a page under the article. */
@@ -134,6 +137,11 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 		hint: item.shortcut ? keyHint(item.shortcut) : undefined,
 		run: (view: EditorView) => dispatchBlockAction(view, item.action),
 	}));
+	const fold = node.type.name === 'heading' ? host.foldAt?.(pos) : null;
+	if (fold) {
+		entries.push({ key: 'fold', label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
+		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
+	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {
 		entries.push({ key: 'split', label: t('转成子页面'), current: false, danger: false, turn: false, run: (view) => split(view, pos) });

@@ -139,6 +139,18 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror h1 { font-size: 1.7em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.35em; }
 .crepe-host .milkdown .ProseMirror h2 { font-size: 1.35em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.3em; }
 .crepe-host .milkdown .ProseMirror h3 { font-size: 1.12em; font-weight: 600; line-height: 1.35; margin: 1.2em 0 0.25em; }
+/* A heading's section folded (heading-fold.ts): the arrow left of the heading, pointed at (always, folded); what is
+   under it hidden. 只看这一节: the bar over it, back to all of the article. */
+.crepe-host .milkdown .ProseMirror > .fold-hidden { display: none; }
+.crepe-host .milkdown .ProseMirror > .fold-heading { position: relative; }
+.crepe-host .milkdown .ProseMirror > .fold-heading::after { content: ''; position: absolute; top: calc(0.65lh - 9px); left: -22px; width: 18px; height: 18px; border-radius: 4px; background-color: rgb(var(--gray)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; opacity: 0; cursor: pointer; transition: opacity 0.12s, transform 0.12s; }
+.crepe-host .milkdown .ProseMirror > .fold-heading:hover::after { opacity: 0.75; }
+.crepe-host .milkdown .ProseMirror > .fold-heading.is-folded::after { opacity: 0.75; transform: rotate(-90deg); }
+.crepe-host .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--studio-editor-width)); margin: 0 auto; padding: 6px var(--studio-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--studio-fs-caption, 12px); }
+.crepe-host .milkdown .fold-focus-bar[hidden] { display: none; }
+.crepe-host .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--studio-radius-xs, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.crepe-host .milkdown .fold-focus-back:hover { background: var(--surface-soft); }
+.crepe-host .milkdown .fold-focus-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Highlight, underline, superscript, subscript, keys (inline-marks.ts): grey, as the rest of the page. */
 .crepe-host .milkdown .ProseMirror mark { padding: 0 2px; border-radius: 3px; background: rgba(var(--gray), 0.22); color: inherit; }
 .crepe-host .milkdown .ProseMirror u { text-decoration: underline; text-underline-offset: 3px; }
