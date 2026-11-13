@@ -3,6 +3,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { basename, isAbsolute, resolve } from 'node:path';
 import { openWithDefaultApp, revealInFileManager } from '../system/reveal.mjs';
 import { refuse, reply, sendFile } from '../api.mjs';
+import { fetchWebPicture } from '../files/web-picture.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -54,6 +55,15 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 			return reply(201, await manager.upload(params.slug, 'img', basename(path), body));
 		} finally {
 			body.destroy();
+		}
+	});
+	// A picture the article links to on the web (「把网络图片存到本页」), downloaded into its img/: where it is now.
+	api.post('/articles/:slug/web-picture', async ({ params, json }) => {
+		const picture = await fetchWebPicture((await json()).url);
+		try {
+			return reply(201, await manager.upload(params.slug, 'img', picture.name, picture.body));
+		} finally {
+			picture.body.destroy();
 		}
 	});
 	api.post('/articles/:slug/folders', async ({ params, json }) => reply(201, await manager.createFolder(params.slug, (await json()).path)));
