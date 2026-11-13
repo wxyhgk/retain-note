@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
 
 // A heading's section folded away (its arrow, or the block menu), kept folded when the article is opened again, never
 // written in it; 只看这一节 shows one section alone, a bar (or Esc) back to all of it. As SiYuan's 折叠 and 聚焦.
@@ -85,4 +85,35 @@ test('只看这一节: that heading and its section alone, the bar or Esc back t
 	await expect(editor(page).getByText('第一节的正文。')).toBeHidden();
 	await bar.locator('.fold-focus-back').click();
 	await expect(editor(page).getByText('第一节的正文。')).toBeVisible();
+});
+
+test('标题编号 in the page menu numbers the headings as shown, from the highest used, written only as numbered: true', async ({ page }) => {
+	await openStudio(page);
+	await page.locator('#page-menu').click();
+	await page.getByRole('menuitem', { name: '标题编号' }).click();
+	await expect(heading(page, '第一节')).toHaveAttribute('data-number', '1');
+	await expect(editor(page).locator('h3', { hasText: '小节' })).toHaveAttribute('data-number', '1.1');
+	await expect(heading(page, '第二节')).toHaveAttribute('data-number', '2');
+	// A heading put in renumbers those after it.
+	await editor(page).getByText('第一节的正文。').click();
+	await page.keyboard.press('ControlOrMeta+ArrowRight');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('## 插进来的一节');
+	await expect(heading(page, '插进来的一节')).toHaveAttribute('data-number', '2');
+	await expect(heading(page, '第二节')).toHaveAttribute('data-number', '3');
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(saveStatus(page)).toHaveText('已保存');
+	const markdown = savedMarkdown();
+	expect(markdown).toMatch(/^numbered: true$/mu);
+	expect(markdown).toContain('\n## 第一节\n');
+	expect(markdown).toContain('\n## 插进来的一节\n');
+
+	await page.reload();
+	await expect(heading(page, '第二节')).toHaveAttribute('data-number', '3');
+	await page.locator('#page-menu').click();
+	await page.getByRole('menuitem', { name: '标题编号 ✓' }).click();
+	await expect(heading(page, '第二节')).not.toHaveAttribute('data-number');
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(saveStatus(page)).toHaveText('已保存');
+	expect(savedMarkdown()).not.toMatch(/^numbered:/mu);
 });

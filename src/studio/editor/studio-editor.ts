@@ -56,6 +56,7 @@ import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { tableCellBreaks } from './table-breaks';
 import { buildToolbarMarks, inlineMarkPlugins } from './inline-marks';
 import { foldAt, headingFoldPlugins } from './heading-fold';
+import { headingNumberPlugins } from './heading-numbers';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -723,6 +724,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
 		// being in the margin; and of the keys, for Esc.
 		crepe.editor.use(headingFoldPlugins);
+		// 标题编号: shown, not written (heading-numbers.ts).
+		crepe.editor.use(headingNumberPlugins);
 		crepe.editor.use(blockFeelPlugins);
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);

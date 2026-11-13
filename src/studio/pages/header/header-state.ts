@@ -89,7 +89,7 @@ export function createHeaderState(host: PageHeaderHost) {
 		/** An article's properties, ready to edit, and what is wrong with them as saved. */
 		show(properties: ArticleProperties, saved: string[] = []): void {
 			store.set({
-				properties: { title: properties.title, description: properties.description, pubDate: properties.pubDate, tags: [...properties.tags], draft: properties.draft, icon: properties.icon ?? '', cover: properties.cover ?? '', kind: properties.kind ?? 'post', wide: properties.wide ?? false, props: { ...(properties.props ?? {}) }, ...(properties.type ? { type: properties.type } : {}) },
+				properties: { title: properties.title, description: properties.description, pubDate: properties.pubDate, tags: [...properties.tags], draft: properties.draft, icon: properties.icon ?? '', cover: properties.cover ?? '', kind: properties.kind ?? 'post', wide: properties.wide ?? false, numbered: properties.numbered ?? false, props: { ...(properties.props ?? {}) }, ...(properties.type ? { type: properties.type } : {}) },
 				problems: saved,
 				// Which database it is a row of: told next (showDatabase), once read.
 				database: null,
@@ -111,12 +111,16 @@ export function createHeaderState(host: PageHeaderHost) {
 		},
 		/** Whether the page uses the full width. */
 		isWide: (): boolean => get().properties?.wide ?? false,
+		/** Whether the page's headings are numbered (标题编号). */
+		isNumbered: (): boolean => get().properties?.numbered ?? false,
 		/** Whether the page is a draft (not on the blog): 发布到博客 in its ⋯ menu, else 撤回发布. */
 		isDraft: (): boolean => get().properties?.draft ?? true,
 		/** 发布到博客 (the check before it first) or 撤回发布, from the page's ⋯ menu. */
 		togglePublished: (): Promise<void> => actions.togglePublished(),
 		/** The page to use the full width, or not; false when the properties cannot be saved now. */
 		setWide: (value: boolean): boolean => edit({ wide: value }, false),
+		/** The page's headings numbered, or not; false when the properties cannot be saved now. */
+		setNumbered: (value: boolean): boolean => edit({ numbered: value }, false),
 		/** The caret at the end of the title, from the start of the body. */
 		focusTitle(): void {
 			const title = document.querySelector<HTMLTextAreaElement>('#article-title-input');

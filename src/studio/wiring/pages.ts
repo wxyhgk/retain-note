@@ -1,5 +1,5 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, ImageDown, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
@@ -17,6 +17,7 @@ import type { ArticleSummary } from '../types';
 import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
 import { saveWebPictures, webPictures } from '../editor/web-pictures';
+import { showHeadingNumbers } from '../editor/heading-numbers';
 
 
 /** The page open last, kept on this machine: what the Studio opens again when it is started, not the first page. */
@@ -505,6 +506,13 @@ export function createPages(studio: Studio) {
 				icon: MoveHorizontal,
 				action: () => {
 					if (properties.setWide(!properties.isWide())) editorPanel.classList.toggle('is-wide', properties.isWide());
+				},
+			},
+			{
+				label: properties.isNumbered() ? t('标题编号 ✓') : t('标题编号'),
+				icon: ListOrdered,
+				action: () => {
+					if (properties.setNumbered(!properties.isNumbered())) showHeadingNumbers(view, properties.isNumbered());
 				},
 			},
 			'separator',

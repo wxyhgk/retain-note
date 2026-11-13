@@ -6,6 +6,7 @@ import './locale';
 import { followTheme, toggleTheme } from './common/theme';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
+import { showHeadingNumbers } from './editor/heading-numbers';
 import {
 	articleFileHead,
 	articleFileUrl,
@@ -735,6 +736,8 @@ const session = new ArticleSession(
 			// Shown again (changed on disk): all at once, to be where it was.
 			const markdown = await editor.mount(body, again, { from: readingPlace.start() });
 			headingFolds.show();
+			// Its headings numbered as the page says (its properties may be shown before or after it: both see to it).
+			showHeadingNumbers(editor.view(), properties.isNumbered());
 			if (again) editorScroll.scrollTop = scrollTop;
 			// All of it there (a long one is shown a part at a time): where it was read, if the author has not moved since.
 			else readingPlace.show(true);
@@ -763,6 +766,7 @@ const session = new ArticleSession(
 			topBar.showArticle(article.slug, shown.title || t('无标题'), shown.kind);
 			topBar.edited(article.modified ?? null);
 			editorPanel.classList.toggle('is-wide', Boolean(shown.wide));
+			showHeadingNumbers(madeEditor?.view() ?? null, Boolean(shown.numbered));
 			articleList.select(article.slug);
 			pages.showPath();
 			filesListed = filePanel.show(article.slug);

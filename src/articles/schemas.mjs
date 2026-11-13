@@ -15,6 +15,8 @@ export function createArticleFrontmatterSchema(image = null) {
 		icon: z.string().trim().min(1).max(16).optional(),
 		// The page uses the full width (tables, long formulas), on the blog and in the Studio.
 		wide: z.boolean().optional(),
+		// Its headings numbered as the Studio shows them (1, 1.1…), never written in them.
+		numbered: z.boolean().optional(),
 		tags: z.array(z.string()).default([]),
 		draft: z.boolean().default(false),
 		kind: z.enum(['wiki', 'post']).default('post'),
@@ -98,6 +100,7 @@ export function articleProperties(source, fallbackSlug = '') {
 		cover: typeof frontmatter.heroImage === 'string' ? frontmatter.heroImage.trim() : '',
 		kind: frontmatter.kind === 'wiki' ? 'wiki' : 'post',
 		wide: frontmatter.wide === true,
+		...(frontmatter.numbered === true ? { numbered: true } : {}),
 		parent: articleParent(frontmatter),
 		// A database (its rows the pages under it); its values as a row of the database it is under.
 		...(frontmatter.type === 'database' ? { type: 'database' } : {}),
@@ -131,6 +134,7 @@ const PROPERTY_PROBLEMS = Object.freeze({
 	kind: 'kind 只能是 post 或 wiki',
 	macros: '公式宏（macros）应是「名字: 展开」，如 Ha: \\hat{H}',
 	wide: 'wide 只能是 true 或 false',
+	numbered: 'numbered 只能是 true 或 false',
 	parent: '上级页面（parent）应是一篇文章的文件夹名',
 	order: '顺序（order）应是一个数',
 	props: '属性（props）应是「列名: 值」，如 { "方法": "B3LYP" }',
