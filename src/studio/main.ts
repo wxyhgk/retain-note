@@ -883,9 +883,10 @@ const quickFind = createQuickFind({
 			{ key: 'studio:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
 		];
 		const theme = { key: 'studio:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
+		const spacing = { key: 'studio:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
 		const pictures = { key: 'studio:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'studio:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
-		return [...fromTemplates, finding, ...(session.slug ? [pictures] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
+		return [...fromTemplates, finding, ...(session.slug ? [pictures, spacing] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
 	},
 });
 

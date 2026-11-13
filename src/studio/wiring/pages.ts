@@ -1,5 +1,5 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
@@ -18,6 +18,7 @@ import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
 import { saveWebPictures, webPictures } from '../editor/web-pictures';
 import { showHeadingNumbers } from '../editor/heading-numbers';
+import { spaceOutCjk } from '../editor/cjk-spacing';
 
 
 /** The page open last, kept on this machine: what the Studio opens again when it is started, not the first page. */
@@ -480,6 +481,14 @@ export function createPages(studio: Studio) {
 		else showToast(t('已存到本页 {saved} 张，{failed} 张没下载到，还用网上的地址', { saved, failed: failed.length }), !saved);
 	}
 
+	/** 中英文之间加空格 (SiYuan's 优化排版): in what is selected, else all of the open page; saved as any edit is. */
+	function spaceOut(): void {
+		const view = studio.editor.view();
+		if (!view) return;
+		const count = spaceOutCjk(view);
+		showToast(count ? t('加了 {count} 处空格（⌘Z 撤回）', { count }) : t('中英文之间都已经有空格了'));
+	}
+
 	/** ⋯: what can be done to the page, as in Notion's page menu. */
 	function showPageMenu(pageMenu: HTMLElement): void {
 		const article = openSummary();
@@ -521,6 +530,7 @@ export function createPages(studio: Studio) {
 			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
 			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
 			...(view && webPictures(view).length ? [{ label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() }] : []),
+			{ label: t('中英文之间加空格'), icon: Space, action: spaceOut },
 			'separator',
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
 			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
@@ -537,5 +547,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
 }
