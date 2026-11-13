@@ -38,3 +38,22 @@ test('设置 › 外观: dark at once and after a reload; the system’s followe
 		await page.screenshot({ path: process.env.THEME_SHOT });
 	}
 });
+
+test('设置 › 外观 › 正文字号: the article’s words larger at once and after a reload, the rest of the window as it was', async ({ page }) => {
+	await openStudio(page);
+	const words = page.locator('#crepe-editor .milkdown .ProseMirror');
+	const size = (locator: import('@playwright/test').Locator) => locator.evaluate((element) => getComputedStyle(element).fontSize);
+	expect(await size(words)).toBe('16px');
+	const sidebar = await size(page.locator('body'));
+	const settings = await openSettings(page, 'theme');
+	await expect(settings.locator('[data-text-size="16"]')).toHaveAttribute('aria-checked', 'true');
+	await settings.locator('[data-text-size="18"]').click();
+	expect(await size(words)).toBe('18px');
+	expect(await size(page.locator('body'))).toBe(sidebar);
+	await page.keyboard.press('Escape');
+	await page.reload();
+	await expect(words).toBeVisible();
+	expect(await size(words)).toBe('18px');
+	await (await openSettings(page, 'theme')).locator('[data-text-size="16"]').click();
+	expect(await size(words)).toBe('16px');
+});

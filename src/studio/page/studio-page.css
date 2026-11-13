@@ -139,6 +139,25 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror h1 { font-size: 1.7em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.35em; }
 .crepe-host .milkdown .ProseMirror h2 { font-size: 1.35em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.3em; }
 .crepe-host .milkdown .ProseMirror h3 { font-size: 1.12em; font-weight: 600; line-height: 1.35; margin: 1.2em 0 0.25em; }
+/* 标题编号 (heading-numbers.ts): the number before the heading's words, grey, not part of them (not selected, not copied). */
+.crepe-host .milkdown .ProseMirror > [data-number]::before { content: attr(data-number); margin-right: 0.5em; color: rgb(var(--gray)); font-weight: 600; font-variant-numeric: tabular-nums; user-select: none; }
+/* A heading's section folded (heading-fold.ts): the arrow left of each of the article's own headings, pointed at
+   (always, folded); what is under it hidden. 只看这一节: the bar over it, back to all of the article. */
+.crepe-host .milkdown .ProseMirror > .fold-hidden { display: none; }
+.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6) { position: relative; }
+.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6)::after { content: ''; position: absolute; top: calc(0.65lh - 9px); left: -22px; width: 18px; height: 18px; border-radius: 4px; background-color: rgb(var(--gray)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; opacity: 0; cursor: pointer; transition: opacity 0.12s, transform 0.12s; }
+.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):hover::after { opacity: 0.75; }
+.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6).is-folded::after { opacity: 0.75; transform: rotate(-90deg); }
+.crepe-host .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--studio-editor-width)); margin: 0 auto; padding: 6px var(--studio-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--studio-fs-caption, 12px); }
+.crepe-host .milkdown .fold-focus-bar[hidden] { display: none; }
+.crepe-host .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--studio-radius-xs, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.crepe-host .milkdown .fold-focus-back:hover { background: var(--surface-soft); }
+.crepe-host .milkdown .fold-focus-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Highlight, underline, superscript, subscript, keys (inline-marks.ts): grey, as the rest of the page. */
+.crepe-host .milkdown .ProseMirror mark { padding: 0 2px; border-radius: 3px; background: rgba(var(--gray), 0.22); color: inherit; }
+.crepe-host .milkdown .ProseMirror u { text-decoration: underline; text-underline-offset: 3px; }
+.crepe-host .milkdown .ProseMirror sup, .crepe-host .milkdown .ProseMirror sub { font-size: 0.75em; line-height: 0; }
+.crepe-host .milkdown .ProseMirror kbd { padding: 1px 5px; border: 1px solid rgba(var(--gray), 0.45); border-bottom-width: 2px; border-radius: 4px; background: var(--surface-soft); font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; }
 /* A widget put first in the article (a drop cursor, a gap cursor): the heading after it is still the first, or the
    article jumps. */
 .crepe-host .milkdown .ProseMirror h1:first-child,
@@ -295,6 +314,8 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-toolbar { flex-wrap: nowrap; align-items: center; width: auto; height: 38px; padding: 0 4px; gap: 1px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--studio-radius-md); background: var(--surface); box-shadow: var(--studio-shadow-pop); white-space: nowrap; }
 .crepe-host .milkdown .milkdown-toolbar .toolbar-item { display: flex; flex: none; width: 28px; height: 28px; margin: 0; padding: 4px; align-items: center; justify-content: center; border-radius: var(--studio-radius-xs); color: rgb(var(--gray-dark)); }
 .crepe-host .milkdown .milkdown-toolbar .toolbar-item svg { width: 17px; height: 17px; }
+/* Icons drawn in lines (underline, highlight, superscript…: inline-marks.ts): no fill, the line in the icon's colour. */
+.crepe-host .milkdown .milkdown-toolbar .toolbar-item svg[data-stroke] { fill: none; stroke: currentColor; }
 .crepe-host .milkdown .milkdown-toolbar .divider { flex: none; width: 1px; height: 20px; margin: 0 4px; }
 .crepe-host .milkdown .milkdown-toolbar .divider:has(+ [data-toolbar-item='code']) { display: none; }
 .crepe-host .milkdown .milkdown-toolbar :is([data-toolbar-item='turn-into'], [data-toolbar-item='ask-ai']) { width: auto; gap: 5px; padding: 4px 7px; justify-content: flex-start; }

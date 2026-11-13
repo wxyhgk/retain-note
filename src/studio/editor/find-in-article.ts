@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { t } from '@blog/i18n/index.mjs';
+import { revealPos } from './heading-fold.ts';
 
 /**
  * ⌘F in the article (as SiYuan's and a browser's): the words found marked, one of them the current one, gone to with
@@ -142,6 +143,8 @@ export function createFindBar(host: { panel: HTMLElement; scroller: HTMLElement;
 		const match = find?.matches[find.current];
 		const view = host.view();
 		if (!match || !view) return;
+		// Under a folded heading, or out of the section shown alone: shown (heading-fold.ts).
+		revealPos(view, match.from);
 		// The current one in sight, in the middle of the editor.
 		const top = view.coordsAtPos(match.from).top;
 		const box = host.scroller.getBoundingClientRect();

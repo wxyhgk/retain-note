@@ -43,6 +43,8 @@ export type ArticleProperties = {
 	kind?: 'post' | 'wiki';
 	/** The page uses the full width. Left out: not changed. */
 	wide?: boolean;
+	/** Its headings numbered as shown (1, 1.1…; 标题编号). Left out: not changed. */
+	numbered?: boolean;
 	/** The folder name of the page it is under; empty for none. Left out: not changed. */
 	parent?: string;
 	/** Its values as a row of the database it is under (`props:`); none: {}. Left out: not changed. */

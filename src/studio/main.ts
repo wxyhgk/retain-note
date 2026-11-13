@@ -4,6 +4,9 @@
 // editor, AI 问答, the drive, the library, the plugins, the page's keys.
 import './locale';
 import { followTheme, toggleTheme } from './common/theme';
+import { followTextSize } from './common/text-size';
+import { createHeadingFolds } from './pages/heading-folds';
+import { showHeadingNumbers } from './editor/heading-numbers';
 import {
 	articleFileHead,
 	articleFileUrl,
@@ -147,7 +150,10 @@ mountShell(shell, {
 const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 // Light or dark: as chosen (设置 › 外观), or as the system is, followed as it changes.
 followTheme();
+followTextSize();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
+// The headings folded in each article, folded again when it is opened (heading-folds.ts).
+const headingFolds = createHeadingFolds(() => madeEditor?.view() ?? null);
 /** 查找替换 in all the articles (ReplaceDialog), with these words to look for. */
 let replaceRound = 0;
 function findEverywhere(words = ''): void {
@@ -725,8 +731,14 @@ const session = new ArticleSession(
 				readingPlace.enter(article.slug);
 				editorScroll.scrollTop = 0;
 			}
+			headingFolds.leave();
+			headingFolds.enter(article.slug);
 			// Shown again (changed on disk): all at once, to be where it was.
-			const markdown = await editor.mount(body, again, { from: readingPlace.start() });
+			// By its slug: an article shown before, unchanged since, comes back with its ⌘Z (keptStates).
+			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug });
+			headingFolds.show();
+			// Its headings numbered as the page says (its properties may be shown before or after it: both see to it).
+			showHeadingNumbers(editor.view(), properties.isNumbered());
 			if (again) editorScroll.scrollTop = scrollTop;
 			// All of it there (a long one is shown a part at a time): where it was read, if the author has not moved since.
 			else readingPlace.show(true);
@@ -755,6 +767,7 @@ const session = new ArticleSession(
 			topBar.showArticle(article.slug, shown.title || t('无标题'), shown.kind);
 			topBar.edited(article.modified ?? null);
 			editorPanel.classList.toggle('is-wide', Boolean(shown.wide));
+			showHeadingNumbers(madeEditor?.view() ?? null, Boolean(shown.numbered));
 			articleList.select(article.slug);
 			pages.showPath();
 			filesListed = filePanel.show(article.slug);
@@ -870,8 +883,10 @@ const quickFind = createQuickFind({
 			{ key: 'studio:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
 		];
 		const theme = { key: 'studio:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
+		const spacing = { key: 'studio:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
+		const pictures = { key: 'studio:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'studio:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
-		return [...fromTemplates, finding, theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
+		return [...fromTemplates, finding, ...(session.slug ? [pictures, spacing] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
 	},
 });
 

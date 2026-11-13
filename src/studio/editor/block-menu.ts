@@ -18,6 +18,9 @@ import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embe
 import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
 import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
+import { INLINE_MARK_NAMES } from './inline-marks.ts';
+import { focusSection, toggleFold } from './heading-fold.ts';
+import { evenWidths, hasWidths, transposeTable } from './table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
 
@@ -88,6 +91,8 @@ export type BlockMenuHost = {
 	ask?: () => void;
 	/** 转成子页面: the heading at `pos` and its section made a page under the article. */
 	split?: (view: EditorView, pos: number) => void;
+	/** Whether the heading at `pos` can be folded (heading-fold.ts), and is; null: it cannot. */
+	foldAt?: (pos: number) => 'folded' | 'open' | null;
 	/** 识别…: the picture at `pos` read by a large model (a formula, text, a table…), what is read put under it. */
 	recognize?: (view: EditorView, pos: number) => void;
 	/** OCR 成子页面: the PDF the line at `pos` links to (`path` in the article) read into a page under the article. */
@@ -133,6 +138,15 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 		hint: item.shortcut ? keyHint(item.shortcut) : undefined,
 		run: (view: EditorView) => dispatchBlockAction(view, item.action),
 	}));
+	const fold = node.type.name === 'heading' ? host.foldAt?.(pos) : null;
+	if (fold) {
+		entries.push({ key: 'fold', label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
+		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
+	}
+	if (node.type.name === 'table') {
+		entries.push({ key: 'transpose', label: t('行列互换'), current: false, danger: false, turn: false, run: (view) => transposeTable(view, pos) });
+		if (hasWidths(node)) entries.push({ key: 'even-widths', label: t('列宽平均分'), current: false, danger: false, turn: false, run: (view) => evenWidths(view, pos) });
+	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {
 		entries.push({ key: 'split', label: t('转成子页面'), current: false, danger: false, turn: false, run: (view) => split(view, pos) });
@@ -247,9 +261,9 @@ const ASK_ICON =
 const CLEAR_ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/></svg>';
 /** The marks 清除格式 takes off: how the words are set, not where they link to. */
-const FORMATTING = ['strong', 'emphasis', 'strike_through', 'inlineCode'];
+const FORMATTING = ['strong', 'emphasis', 'strike_through', 'inlineCode', ...INLINE_MARK_NAMES];
 
-/** 清除格式 after the toolbar's others (Notion's Tx): bold, italic, strikethrough and code taken off what is selected. */
+/** 清除格式 after the toolbar's others (Notion's Tx): bold, italic, strikethrough, code, highlight and the rest taken off what is selected. */
 export function buildToolbarClear(builder: ToolbarBuilder): void {
 	builder.getGroup('function').addItem('clear-format', {
 		icon: CLEAR_ICON,

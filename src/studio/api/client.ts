@@ -860,6 +860,11 @@ export function importPicture(slug: string, path: string): Promise<{ path: strin
 	return request(articleApi(slug, 'import-picture'), jsonOptions('POST', { path }));
 }
 
+/** A picture the article links to on the web, downloaded into its img/; its path there. */
+export function saveWebPicture(slug: string, url: string): Promise<{ path: string; size: number }> {
+	return request(articleApi(slug, 'web-picture'), jsonOptions('POST', { url }));
+}
+
 export function importDriveFile(slug: string, from: string, folder: string): Promise<{ path: string; size: number }> {
 	return request(articleApi(slug, 'import'), jsonOptions('POST', { from, folder }));
 }

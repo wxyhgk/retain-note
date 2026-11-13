@@ -54,6 +54,9 @@ import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
 import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { tableCellBreaks } from './table-breaks';
+import { buildToolbarMarks, inlineMarkPlugins } from './inline-marks';
+import { foldAt, headingFoldPlugins } from './heading-fold';
+import { headingNumberPlugins } from './heading-numbers';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -115,7 +118,8 @@ export type StudioEditor = {
 	 * part at a time (the first at once), unless `whole`; it resolves once all of it is.
 	 */
 	/** Shows a body (book-window.ts for a book's); `again`: the article open, shown anew where it was. Resolves with its Markdown. */
-	mount(body: string, again?: boolean, options?: { windowed?: boolean; from?: number }): Promise<string>;
+	/** `key`: which article it is (its slug): one shown before, unchanged since, comes back with its undo history (⌘Z). */
+	mount(body: string, again?: boolean, options?: { windowed?: boolean; from?: number; key?: string }): Promise<string>;
 	/** A book's: where its window starts in it (characters before it); null for an article held whole. */
 	bookStart(): number | null;
 	/** A book's headings, all of them (the outline's); null for an article held whole. */
@@ -189,6 +193,8 @@ function markdownOf(editor: Crepe): string {
  * time, as SiYuan shows a long document: a book's blocks take seconds to make and lay out, a few screens' a moment.
  */
 const IN_PARTS = 50_000;
+/** How many articles left are kept with their undo (the editor's keptStates). */
+const KEPT_STATES = 12;
 /** About how long the first part is (a few screens), and each after it (a frame's work). */
 const FIRST_PART = 12_000;
 const PART = 12_000;
@@ -299,6 +305,15 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 	let reported: ProseNode | null = null;
 	/** A book's text round the window the editor holds (book-window.ts); null for an article held whole. */
 	let book: BookText | null = null;
+	/**
+	 * The articles shown before, as they were left (SiYuan keeps each document's undo): one shown again unchanged (its
+	 * Markdown as on disk) is given back as it was, its ⌘Z going back over what was done before it was left. By the key
+	 * `mount` is given; the last `KEPT_STATES`; not a long one (a part at a time) or a book's window.
+	 */
+	const keptStates = new Map<string, EditorState>();
+	/** Which article is shown, and whether it is one to keep so. */
+	let shownKey: string | null = null;
+	let shownKeepable = false;
 	/** The whole body, from what the editor holds as Markdown: a book's window put back between what is round it. */
 	const whole = (markdown: string): string => (book ? book.full(markdown) : markdown);
 
@@ -576,6 +591,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 	 */
 	async function make(blocks: Awaited<ReturnType<typeof pluginBlocks>>, commands: Awaited<ReturnType<typeof pluginSlashCommands>>, opening: string): Promise<void> {
 		if (crepe) await crepe.destroy();
+		// States of another editor: not to be given to this one.
+		keptStates.clear();
 		madeWith = null;
 		root.replaceChildren();
 		for (const stop of unobserve) stop();
@@ -587,13 +604,15 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		const saveAsFile = saveCodeBlockAsFile(host.files);
 		const filePreview = codeFilePreview(host.codeFile);
 		const blockEdit: ForkBlockEditFeatureConfig = {
-			// A block in a column has its handle close by, in the gap between the columns; others, in the margin.
-			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : 16) },
+			// A block in a column has its handle close by, in the gap between the columns; others, in the margin; a heading
+			// that folds, past its arrow (heading-fold.ts).
+			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
 			buildBlockMenu: (builder, target) =>
 				buildBlockMenu(builder, target, {
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
 					ask: () => host.askAI(),
 					split: (view, pos) => void splitToPage(view, pos),
+					foldAt: (pos) => crepe!.editor.action((ctx) => foldAt(ctx.get(editorViewCtx).state, pos)),
 					recognize: (view, pos) => host.recognize(view, pos),
 					ocr: (view, pos, path) => host.ocrPdf(view, pos, path),
 					blocks,
@@ -688,6 +707,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					latexLabel: t('公式'),
 					buildToolbar: (builder) => {
 						buildToolbarTurn(builder);
+						buildToolbarMarks(builder);
 						buildToolbarClear(builder);
 						buildToolbarAsk(builder, () => host.askAI());
 					},
@@ -712,9 +732,30 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					blockConfirmButton: t('确定'),
 				},
 				[CrepeFeature.BlockEdit]: blockEdit,
+				// The words of a table's buttons (its row's and column's: 上方插入行…). `labels` is the fork's, not the npm release's.
+				[CrepeFeature.Table]: {
+					labels: {
+						add_row: t('添加行'),
+						add_col: t('添加列'),
+						delete_row: t('删除行'),
+						delete_col: t('删除列'),
+						align_col_left: t('左对齐'),
+						align_col_center: t('居中'),
+						align_col_right: t('右对齐'),
+						insert_row_above: t('上方插入行'),
+						insert_row_below: t('下方插入行'),
+						insert_col_left: t('左侧插入列'),
+						insert_col_right: t('右侧插入列'),
+					},
+				} as never,
 			},
 		});
 		for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
+		// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
+		// being in the margin; and of the keys, for Esc.
+		crepe.editor.use(headingFoldPlugins);
+		// 标题编号: shown, not written (heading-numbers.ts).
+		crepe.editor.use(headingNumberPlugins);
 		crepe.editor.use(blockFeelPlugins);
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);
@@ -722,6 +763,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
 		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
 		crepe.editor.use(tableCellBreaks);
+		// Highlight, underline, superscript, subscript and keys, written as their HTML tags (inline-marks.ts).
+		crepe.editor.use(inlineMarkPlugins);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
@@ -799,10 +842,45 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 	 * Shows `markdown` in the editor there is, in place of what it shows: a new state (no undo of the article before),
 	 * the editor, its menus and toolbar kept. Made anew, they took a while at every article opened.
 	 */
-	function showDocument(shown: Crepe, markdown: string): void {
+	/** The article shown kept as it is now, to be given back (keptStates). */
+	function keepShown(shown: Crepe): void {
+		if (!shownKey || !shownKeepable) return;
+		const state = shown.editor.action((ctx) => ctx.get(editorViewCtx).state);
+		keptStates.delete(shownKey);
+		keptStates.set(shownKey, state);
+		while (keptStates.size > KEPT_STATES) keptStates.delete(keptStates.keys().next().value!);
+	}
+
+	/** The state kept for `key`, if the article is as it was left (read now, `doc`, the same as it was then). */
+	function keptFor(key: string | undefined, doc: ProseNode): EditorState | null {
+		const kept = key ? keptStates.get(key) : undefined;
+		if (!kept || !key) return null;
+		keptStates.delete(key);
+		return kept.doc.eq(doc) ? kept : null;
+	}
+
+	/** A state kept (keptFor) shown again, as showDocument shows a new one. */
+	function showKept(shown: Crepe, state: EditorState): void {
 		shown.editor.action((ctx) => {
 			const view = ctx.get(editorViewCtx);
-			const state = EditorState.create({ doc: withHeadingIds(ctx, ctx.get(parserCtx)(markdown)), plugins: view.state.plugins });
+			(state as unknown as { config: { plugins: readonly Plugin[] } }).config.plugins = view.state.plugins;
+			// Not scrolled to its caret, as the steps typed before asked it to be (ProseMirror counts them): shown from its
+			// top, then where it was read (reading-place.ts), as an article opened anew.
+			(state as unknown as { scrollToSelection: number }).scrollToSelection = (view.state as unknown as { scrollToSelection: number }).scrollToSelection;
+			view.updateState(state);
+			ctx.set(editorStateCtx, state);
+		});
+	}
+
+	/** The article's Markdown read, as the editor shows it (its headings' ids given). */
+	function readDocument(shown: Crepe, markdown: string): ProseNode {
+		return shown.editor.action((ctx) => withHeadingIds(ctx, ctx.get(parserCtx)(markdown)));
+	}
+
+	function showDocument(shown: Crepe, doc: ProseNode): void {
+		shown.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			const state = EditorState.create({ doc, plugins: view.state.plugins });
 			// The same plugins, told so: ProseMirror knows them by their list, a new one with every state made, and at a new
 			// list it made all their views anew (the menus, the toolbar, the block handle) and scrolled its own element (which
 			// does not scroll) to the top, laying the whole page out in the middle of the change; in the Mac app, much of
@@ -819,11 +897,11 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 	 * `from` (an offset in it), unless `windowed` is false (to be reviewed, all of it). Resolves with the Markdown the
 	 * editor writes for all of the body.
 	 */
-	async function mount(fullBody: string, again = false, { windowed = true, from = 0 }: { windowed?: boolean; from?: number } = {}): Promise<string> {
+	async function mount(fullBody: string, again = false, { windowed = true, from = 0, key }: { windowed?: boolean; from?: number; key?: string } = {}): Promise<string> {
 		const opened = windowed && isBook(fullBody) ? BookText.open(fullBody, again && book ? book.start : from) : null;
 		const shownBook = (book = opened?.book ?? null);
 		const body = opened?.window ?? fullBody;
-		const markdown = await mountShown(body, again);
+		const markdown = await mountShown(body, again, opened ? undefined : key);
 		// A book's window: its formulas drawn near the screen only at once (near-screen.ts), the rest a few at a frame.
 		const element = root.querySelector<HTMLElement>('.ProseMirror');
 		if (element && book === shownBook) setReach(element, book ? BOOK_REACH : null);
@@ -832,7 +910,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		return shownBook ? shownBook.full(markdown) : markdown;
 	}
 
-	async function mountShown(body: string, whole: boolean): Promise<string> {
+	async function mountShown(body: string, whole: boolean, key?: string): Promise<string> {
 		mounting = true;
 		const showing = ++shownCount;
 		// What was being done for the article before (left while it was put in) is over.
@@ -856,8 +934,15 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			// The blocks of the project's plugins (plugins/*/studio.ts): their nodes, their slash-menu entries.
 			const blocks = await pluginBlocks();
 			const commands = await pluginSlashCommands();
-			if (crepe && madeWith && sameItems(madeWith.blocks, blocks) && sameItems(madeWith.commands, commands)) showDocument(crepe, opening);
-			else await make(blocks, commands, opening);
+			if (crepe && madeWith && sameItems(madeWith.blocks, blocks) && sameItems(madeWith.commands, commands)) {
+				keepShown(crepe);
+				const doc = readDocument(crepe, opening);
+				const kept = inParts ? null : keptFor(key, doc);
+				if (kept) showKept(crepe, kept);
+				else showDocument(crepe, doc);
+			} else await make(blocks, commands, opening);
+			shownKey = key ?? null;
+			shownKeepable = !inParts && !book;
 			mounted = crepe!;
 			applyLibrary();
 			mounted.editor.action((ctx) => {

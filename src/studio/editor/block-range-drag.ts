@@ -8,6 +8,7 @@ import { $prose } from '@milkdown/utils';
 
 import { writeAtEnd } from './block-keys.ts';
 import { BlockRangeSelection, blockRangeKey, selectableBlock } from './block-range.ts';
+import { foldArrowAt } from './heading-fold.ts';
 
 const IGNORED_TARGET = [
 	'.document-header',
@@ -99,11 +100,20 @@ export function isBelowLastBlock(view: EditorView, event: MouseEvent): boolean {
 	if (event.button !== 0 || ignoredTarget(event)) return false;
 	const scroll = view.dom.closest('.editor-scroll');
 	if (!(scroll ? event.composedPath().includes(scroll) : event.composedPath().includes(view.dom))) return false;
+	const last = lastShownBlock(view);
+	return last !== null && event.clientY > last.getBoundingClientRect().bottom + 2;
+}
+
+/** The last of the article's blocks that is on the page (those after a section shown alone are hidden: heading-fold.ts). */
+function lastShownBlock(view: EditorView): HTMLElement | null {
 	const { doc } = view.state;
-	if (!doc.lastChild) return false;
-	const last = view.nodeDOM(doc.content.size - doc.lastChild.nodeSize);
-	if (!(last instanceof HTMLElement)) return false;
-	return event.clientY > last.getBoundingClientRect().bottom + 2;
+	let end = doc.content.size;
+	for (let index = doc.childCount - 1; index >= 0; index--) {
+		end -= doc.child(index).nodeSize;
+		const dom = view.nodeDOM(end);
+		if (dom instanceof HTMLElement && dom.getClientRects().length) return dom;
+	}
+	return null;
 }
 
 function pointerCoords(view: EditorView, clientX: number, clientY: number) {
@@ -206,6 +216,8 @@ class BlockRangeDrag {
 
 	private onMouseDown = (event: MouseEvent): void => {
 		if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+		// A heading's fold arrow, out in the margin: the heading's (heading-fold.ts), not a box begun.
+		if (foldArrowAt(this.view, event)) return;
 		// In blocks selected: theirs to be dragged, or a click there (blockRangePlugin), not a selection begun.
 		if (inSelectedBlocks(this.view, event)) return;
 		const end = isBelowLastBlock(this.view, event);

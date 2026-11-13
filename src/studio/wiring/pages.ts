@@ -1,8 +1,8 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
+import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
@@ -16,6 +16,9 @@ import { trackWrite } from '../state/writes';
 import type { ArticleSummary } from '../types';
 import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
+import { saveWebPictures, webPictures } from '../editor/web-pictures';
+import { showHeadingNumbers } from '../editor/heading-numbers';
+import { spaceOutCjk } from '../editor/cjk-spacing';
 
 
 /** The page open last, kept on this machine: what the Studio opens again when it is started, not the first page. */
@@ -458,12 +461,41 @@ export function createPages(studio: Studio) {
 		return articleList.articles().find((article) => article.slug === session.slug) ?? null;
 	}
 
+	/**
+	 * 把网络图片存到本页 (SiYuan's): the pictures the open page links to on the web downloaded into its img/ and linked
+	 * there, so the page keeps them when the site drops them; saved as any edit is.
+	 */
+	async function keepWebPictures(): Promise<void> {
+		const slug = session.slug;
+		const view = studio.editor.view();
+		if (!slug || !view) return;
+		const all = webPictures(view).length;
+		if (!all) {
+			showToast(t('这页没有网络图片'));
+			return;
+		}
+		const ongoing = `web-pictures-${slug}`;
+		showToast(t('正在下载网络图片（0 / {all}）…', { all }), { ongoing });
+		const { saved, failed } = await saveWebPictures(view, async (url) => (await saveWebPicture(slug, url)).path, (done) => showToast(t('正在下载网络图片（{done} / {all}）…', { done, all }), { ongoing }));
+		if (!failed.length) showToast(t('已把 {count} 张网络图片存到本页', { count: saved }));
+		else showToast(t('已存到本页 {saved} 张，{failed} 张没下载到，还用网上的地址', { saved, failed: failed.length }), !saved);
+	}
+
+	/** 中英文之间加空格 (SiYuan's 优化排版): in what is selected, else all of the open page; saved as any edit is. */
+	function spaceOut(): void {
+		const view = studio.editor.view();
+		if (!view) return;
+		const count = spaceOutCjk(view);
+		showToast(count ? t('加了 {count} 处空格（⌘Z 撤回）', { count }) : t('中英文之间都已经有空格了'));
+	}
+
 	/** ⋯: what can be done to the page, as in Notion's page menu. */
 	function showPageMenu(pageMenu: HTMLElement): void {
 		const article = openSummary();
 		if (!article) return;
 		const address = articleAddress(article.kind, article.slug);
 		const editorPanel = studio.shell.querySelector<HTMLElement>('.editor-panel')!;
+		const view = studio.editor.view();
 		// In groups, as Notion's: the page's place and width; copies and earlier versions; in and out of the Studio; the
 		// plugins'; the blog's (no longer the Studio's own concern: last but the trash).
 		const publish = { label: properties.isDraft() ? t('发布到博客…') : t('撤回发布'), icon: Globe, action: () => void properties.togglePublished() };
@@ -485,11 +517,20 @@ export function createPages(studio: Studio) {
 					if (properties.setWide(!properties.isWide())) editorPanel.classList.toggle('is-wide', properties.isWide());
 				},
 			},
+			{
+				label: properties.isNumbered() ? t('标题编号 ✓') : t('标题编号'),
+				icon: ListOrdered,
+				action: () => {
+					if (properties.setNumbered(!properties.isNumbered())) showHeadingNumbers(view, properties.isNumbered());
+				},
+			},
 			'separator',
 			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
 			{ label: t('历史版本…'), icon: History, action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
 			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
 			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
+			...(view && webPictures(view).length ? [{ label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() }] : []),
+			{ label: t('中英文之间加空格'), icon: Space, action: spaceOut },
 			'separator',
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
 			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
@@ -506,5 +547,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
 }

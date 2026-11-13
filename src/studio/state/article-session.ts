@@ -89,15 +89,16 @@ const PROPERTY_NAMES: Record<keyof ArticleProperties, string> = {
 	cover: t('封面'),
 	kind: t('类型'),
 	wide: t('全宽'),
+	numbered: t('标题编号'),
 	parent: t('上级页面'),
 	props: t('数据库里的值'),
 	type: t('数据库'),
 };
 
-/** A property as it counts: left out, empty and (for `wide`) off are all none. */
+/** A property as it counts: left out, empty and (for `wide`, `numbered`) off are all none. */
 function propertyValue(properties: ArticleProperties, key: keyof ArticleProperties): string {
 	const value = properties[key];
-	const none = value === undefined || value === '' || (key === 'wide' && value === false) || (key === 'props' && Object.keys(value as object).length === 0);
+	const none = value === undefined || value === '' || ((key === 'wide' || key === 'numbered') && value === false) || (key === 'props' && Object.keys(value as object).length === 0);
 	return JSON.stringify(none ? null : value);
 }
 

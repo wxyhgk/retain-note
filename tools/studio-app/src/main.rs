@@ -24,6 +24,9 @@
 //! Its windows open where they were left, as large as they were (`windows.json` in the app's own folder, Application
 //! Support/blog.studio.app), on a screen still there. Shutting the Studio's window hides it, as a Mac app's: the server
 //! stays, and the app's icon in the Dock shows it again at once; ⌘Q quits.
+//!
+//! ⌘= ⌘- ⌘0 (View › 放大 / 缩小 / 实际大小) make all of the Studio's window larger or smaller, as a browser's zoom
+//! (WKWebView's own: the page laid out again, not scaled); how far is kept with the places (`zoom.txt`).
 
 mod dialogs;
 
@@ -40,6 +43,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 use serde::{Deserialize, Serialize};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 
@@ -70,7 +74,12 @@ struct State {
     studio_url: Mutex<Option<Url>>,
     /// Where each window is (by its label), as it moves; written to `windows.json` as it is shut or the app quits.
     places: Mutex<HashMap<String, Place>>,
+    /// How large the Studio's page is shown (1 = as it is), ⌘= ⌘- ⌘0.
+    zoom: Mutex<Option<f64>>,
 }
+
+/// The sizes ⌘= and ⌘- go through, as a browser's.
+const ZOOMS: [f64; 11] = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
 /// Where a window is and how large, in points (as the screen's settings show them); and whether it fills the screen.
 #[derive(Serialize, Deserialize, Clone, Copy)]
@@ -87,7 +96,9 @@ fn main() {
     let app = tauri::Builder::default()
         .manage(State::default())
         .setup(|app| {
+            app.set_menu(menu(app.handle())?)?;
             let window = open_window(app.handle())?;
+            let _ = window.set_zoom(zoom_of(app.handle()));
             window.with_webview(|webview| unsafe { dialogs::install(webview.inner()) })?;
             let handle = app.handle().clone();
             thread::spawn(move || match find_or_start(&handle) {
@@ -95,6 +106,16 @@ fn main() {
                 Err(message) => offer_rescue(&handle, &message),
             });
             Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let now = zoom_of(app);
+            let next = match event.id().as_ref() {
+                "zoom-in" => ZOOMS.iter().copied().find(|size| *size > now + 0.001).unwrap_or(now),
+                "zoom-out" => ZOOMS.iter().rev().copied().find(|size| *size < now - 0.001).unwrap_or(now),
+                "zoom-reset" => 1.0,
+                _ => return,
+            };
+            set_zoom(app, next);
         })
         .on_window_event(|window, event| match event {
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => note_place(window),
@@ -124,6 +145,50 @@ fn main() {
         }
         _ => {}
     });
+}
+
+/// The Mac's usual menus, with 放大, 缩小, 实际大小 in View (⌘= ⌘- ⌘0).
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::default(app)?;
+    let view = menu.items()?.into_iter().filter_map(|item| item.as_submenu().cloned()).find(|submenu| submenu.text().is_ok_and(|text| text == "View"));
+    if let Some(view) = view {
+        view.append(&PredefinedMenuItem::separator(app)?)?;
+        view.append(&MenuItem::with_id(app, "zoom-in", "放大", true, Some("CmdOrCtrl+="))?)?;
+        view.append(&MenuItem::with_id(app, "zoom-out", "缩小", true, Some("CmdOrCtrl+-"))?)?;
+        view.append(&MenuItem::with_id(app, "zoom-reset", "实际大小", true, Some("CmdOrCtrl+0"))?)?;
+    }
+    Ok(menu)
+}
+
+fn zoom_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|folder| folder.join("zoom.txt"))
+}
+
+/// How large the Studio's page is shown: as set this time, else as left last time, else as it is.
+fn zoom_of(app: &AppHandle) -> f64 {
+    let state = app.state::<State>();
+    let mut zoom = state.zoom.lock().unwrap();
+    *zoom.get_or_insert_with(|| {
+        zoom_file(app)
+            .and_then(|file| fs::read_to_string(file).ok())
+            .and_then(|text| text.trim().parse::<f64>().ok())
+            .filter(|size| (ZOOMS[0]..=ZOOMS[ZOOMS.len() - 1]).contains(size))
+            .unwrap_or(1.0)
+    })
+}
+
+/// The Studio's page shown `size` times as large, and kept so for next time.
+fn set_zoom(app: &AppHandle, size: f64) {
+    *app.state::<State>().zoom.lock().unwrap() = Some(size);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_zoom(size);
+    }
+    if let Some(file) = zoom_file(app) {
+        if let Some(folder) = file.parent() {
+            let _ = fs::create_dir_all(folder);
+        }
+        let _ = fs::write(file, size.to_string());
+    }
 }
 
 /// Where the windows' places are kept: in the app's own folder (Application Support/blog.studio.app).
