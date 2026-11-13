@@ -4,6 +4,7 @@
 // editor, AI 问答, the drive, the library, the plugins, the page's keys.
 import './locale';
 import { followTheme, toggleTheme } from './common/theme';
+import { followTextSize } from './common/text-size';
 import {
 	articleFileHead,
 	articleFileUrl,
@@ -147,6 +148,7 @@ mountShell(shell, {
 const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 // Light or dark: as chosen (设置 › 外观), or as the system is, followed as it changes.
 followTheme();
+followTextSize();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
 /** 查找替换 in all the articles (ReplaceDialog), with these words to look for. */
 let replaceRound = 0;

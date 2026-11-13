@@ -13,6 +13,7 @@ import { Dialogs } from '../shell/dialogs/Dialogs';
 import { Toast } from '../shell/Toast';
 import { studioLine } from './studio-line';
 import { followTheme } from '../common/theme';
+import { followTextSize } from '../common/text-size';
 
 /**
  * A window of its own (page/render.tsx renderStudioWindow, 显示方式 › 新窗口): a 小程序 (`?app=<id>&at=<its page>`) or the AI (`?ai`),
@@ -28,6 +29,7 @@ flushSync(() =>
 
 /** The light or dark the Studio was put in (kept by it in localStorage), or the system's, followed here. */
 followTheme();
+followTextSize();
 
 const asked = new URLSearchParams(location.search);
 const appId = asked.get('app');
