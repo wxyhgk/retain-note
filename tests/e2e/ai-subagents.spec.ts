@@ -58,7 +58,7 @@ test('a step still going when its turn is over (its end never told) says it was 
 	await input(page).press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('做完了。');
 	await pane(page).locator('.ai-work').last().click();
-	const step = page.locator('.ai-work-dialog .ai-tool');
+	const step = pane(page).locator('.ai-work-body .ai-tool');
 	await expect(step).toHaveAttribute('data-status', 'interrupted');
 	await expect(step.locator('.ai-tool-state')).toHaveText('已中断');
 	// Gray, not the red of a failure, and not turning.

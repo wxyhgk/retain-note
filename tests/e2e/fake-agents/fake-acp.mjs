@@ -81,6 +81,19 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `看到 ${pictures.length} 张图（${pictures.map((block) => block.mimeType).join('、')}）`);
 			return { stopReason: 'end_turn' };
 		}
+		// The model not answering at first: tried again (passing notices, as pi-agent.mjs says them), then it answers.
+		if (said.includes('没回应')) {
+			for (const attempt of [1, 2]) {
+				await update({ sessionUpdate: 'notice', severity: 'info', title: `模型没回应，${attempt} 秒后再试（第 ${attempt}/3 次）`, description: 'server_error: The model failed to generate a response.', _meta: { studio: { passing: true } } });
+				await pause(said.includes('一直') ? 400 : 20);
+			}
+			if (said.includes('一直')) {
+				await update({ sessionUpdate: 'notice', severity: 'warning', title: '试了 3 次，模型还是没回应', description: '' });
+				throw new Error('server_error: The model failed to generate a response.');
+			}
+			await words('agent_message_chunk', '这次回应了。');
+			return { stopReason: 'end_turn' };
+		}
 		// Its context compacted: in progress, its summary, done.
 		if (said.startsWith('/compact')) {
 			await update({ sessionUpdate: 'compaction_update', compactionId: 'c1', status: 'in_progress' });

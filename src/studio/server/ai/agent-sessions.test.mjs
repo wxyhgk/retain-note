@@ -75,6 +75,15 @@ test('a conversation: thinking, words, a tool call asking leave, run once allowe
 	assert.throws(() => session.answer(asked.id, 'yes'), /回答过了/u);
 });
 
+test('the model tried again: those notices passing (said in _meta, the protocol keeps nothing else of its own)', async (t) => {
+	const { session, until } = await conversation(t);
+	session.prompt('模型没回应');
+	await until((s) => s.state === 'idle');
+	const notices = session.items.filter((item) => item.kind === 'notice');
+	assert.deepEqual(notices.map((item) => [item.title, item.passing]), [['模型没回应，1 秒后再试（第 1/3 次）', true], ['模型没回应，2 秒后再试（第 2/3 次）', true]]);
+	assert.equal(session.items.at(-1).text, '这次回应了。');
+});
+
 test('leave refused, a turn stopped, an agent that exits: each said', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('跑一下');

@@ -117,30 +117,32 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	const work = pane(page).locator('.ai-work');
 	await expect(work).toHaveText(['⚙思考›', '⚙运行了 1 个命令 · 计划 2/2›', '⚙改了 index.md›']);
 	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan')).toHaveCount(0);
-	// Opened: its detail in a dialog, the thinking open, closed with Esc.
-	const dialog = page.locator('.ai-work-dialog');
+	// Opened: its steps under its row (not a dialog over the page), the thinking open; clicked again, closed.
+	const steps = pane(page).locator('.ai-work-body');
 	await work.first().click();
-	await expect(dialog).toBeVisible();
-	await expect(dialog.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
-	await page.keyboard.press('Escape');
-	await expect(dialog).toBeHidden();
+	await expect(work.first()).toHaveAttribute('aria-expanded', 'true');
+	await expect(steps).toHaveCount(1);
+	await expect(steps.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
+	await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
+	await work.first().click();
+	await expect(steps).toHaveCount(0);
 	// The command: done, its output when opened; the plan, the latest of it.
 	await work.nth(1).click();
-	const run = dialog.locator('.ai-tool[data-kind="execute"]');
+	const run = steps.locator('.ai-tool[data-kind="execute"]');
 	await expect(run).toHaveAttribute('data-status', 'completed');
 	await expect(run.locator('.ai-tool-title')).toHaveText('echo hi');
 	await expect(run.locator('.ai-tool-detail')).toBeHidden();
 	await run.locator('.ai-tool-row').click();
 	await expect(run.locator('.ai-tool-detail pre')).toHaveText('hi');
-	await expect(dialog.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
-	await dialog.getByRole('button', { name: '关闭' }).click();
+	await expect(steps.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
+	await work.nth(1).click();
 	// The change to a file, as lines taken away and put in.
 	await work.nth(2).click();
-	const edit = dialog.locator('.ai-tool[data-kind="edit"]');
+	const edit = steps.locator('.ai-tool[data-kind="edit"]');
 	await edit.locator('.ai-tool-row').click();
 	await expect(edit.locator('.ai-diff-path')).toHaveText('index.md');
 	await expect(edit.locator('.ai-diff-lines span')).toHaveText(['- 旧的一行\n', '+ 新的一行\n']);
-	await page.keyboard.press('Escape');
+	await work.nth(2).click();
 
 	await expect(pane(page).locator('.ai-title')).toHaveText('问：跑一下');
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
@@ -599,7 +601,7 @@ test('what the AI changes in the article open while it works is looked over once
 	await expect(editor(page)).toContainText('AI 又改了');
 });
 
-test('a picture the AI looked at is on its row, small, and whole in the dialog; one it sends as an attachment is in its words', async ({ page }) => {
+test('a picture the AI looked at is on its row, small, and whole in its steps; one it sends as an attachment is in its words', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '看图');
 	const loaded = (picture: import('@playwright/test').Locator) => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth);
@@ -610,8 +612,8 @@ test('a picture the AI looked at is on its row, small, and whole in the dialog; 
 	await expect(sent).toHaveCount(1);
 	await expect.poll(() => loaded(sent)).toBeGreaterThan(0);
 	await pane(page).locator('.ai-work').click();
-	await page.locator('.ai-work-dialog .ai-tool-row').click();
-	await expect.poll(() => loaded(page.locator('.ai-work-dialog .ai-tool-picture'))).toBeGreaterThan(0);
+	await pane(page).locator('.ai-work-body .ai-tool-row').click();
+	await expect.poll(() => loaded(pane(page).locator('.ai-work-body .ai-tool-picture'))).toBeGreaterThan(0);
 });
 
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {
@@ -810,6 +812,23 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await expect(pane(page).locator('.ai-error').last()).toBeVisible();
 	await pane(page).locator('.ai-error').last().getByRole('button', { name: '重试' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('第 2 次好了');
+});
+
+test('the model tried again: one line while it is tried, its reason on hover; gone once it answers', async ({ page }) => {
+	await openAi(page);
+	const notices = pane(page).locator('.ai-notice');
+	await tell(page, '模型一直没回应');
+	await expect(notices).toHaveCount(1);
+	await expect(notices).toHaveText('模型没回应，1 秒后再试（第 1/3 次）');
+	await expect(notices).toHaveAttribute('title', /server_error/u);
+	// Given up: that said once, no tries left in the conversation; why in the turn's error (red) under it.
+	await expect(notices).toHaveText('试了 3 次，模型还是没回应');
+	await expect(pane(page).locator('.ai-error')).toBeVisible();
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+
+	await tell(page, '模型没回应');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('这次回应了。');
+	await expect(notices).toHaveText(['试了 3 次，模型还是没回应']);
 });
 
 test('scrolled up, away from the end: ↓ back to it, with a dot when something came meanwhile', async ({ page }) => {

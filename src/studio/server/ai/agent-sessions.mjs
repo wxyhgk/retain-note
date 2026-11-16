@@ -436,6 +436,8 @@ class AgentSession {
 		// What was going when it was left (the Studio closed or gone mid-turn) is not going now.
 		session.items = (record.items ?? []).map((item) => {
 			const kept = cutOff(item) ?? item;
+			// pi's tries again, kept before they came as passing (the flag lost on the way): passing now.
+			if (kept.kind === 'notice' && !kept.passing && TRIED_AGAIN.test(kept.title)) return { ...kept, passing: true };
 			// Kept before diffs were cut to the change: cut now (written so when it is saved next).
 			return kept.kind === 'tool' && Array.isArray(kept.content) ? { ...kept, content: kept.content.map(trimmedDiff) } : kept;
 		});
@@ -915,7 +917,7 @@ class AgentSession {
 			case 'plan':
 				return this.#put({ kind: 'plan', id: 'plan', entries: update.entries ?? [] }, true);
 			case 'notice':
-				return this.#add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update.passing ? { passing: true } : {}) });
+				return this.#add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update._meta?.studio?.passing ? { passing: true } : {}) });
 			// Its context compacted (what was said before made a summary): a line, the summary under it.
 			case 'compaction_update': {
 				const id = `compaction-${update.compactionId}`;
@@ -1121,6 +1123,9 @@ export function trimmedDiff(content) {
 	if (from === 0 && cutNew.length === next.length && (!old || part(old).length === old.length)) return content;
 	return { ...content, oldText: old ? part(old).join('\n') : content.oldText, newText: cutNew.join('\n'), ...(from ? { line: from + 1 } : {}) };
 }
+
+/** pi's notice that the model is tried again (pi-agent.mjs auto_retry_start), as it was worded. */
+const TRIED_AGAIN = /^模型没回应，\d+ 秒后再试/u; // i18n-ignore: matches words kept in conversations
 
 /**
  * An item still going when its turn is over (stopped, failed, the Studio gone): cut off (`interrupted`; a subagent
