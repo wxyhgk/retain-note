@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useStickToBottom } from 'use-stick-to-bottom';
 
 import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Paperclip, History, Maximize2, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
 
@@ -38,7 +39,7 @@ const TOOL_DOING: Record<string, (what: string) => string> = {
 	delete: (what) => t('正在删除 {what}', { what }),
 	move: (what) => t('正在移动 {what}', { what }),
 };
-/** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened in a dialog. */
+/** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
 const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
 	{ icon: TextQuote, text: t('总结这一页') },
@@ -175,52 +176,34 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 	);
 }
 
-/** A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its detail. */
-function WorkRow({ run, onOpen }: { run: ConversationItem[]; onOpen(): void }) {
+/**
+ * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
+ * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page.
+ */
+function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boolean; onToggle(): void }) {
 	const { conversation, items } = useContext(ItemsContext)!;
 	const { text, going, failed } = workSummary(run, conversation, items);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
 	return (
-		<button type="button" className={cn('ai-work', going && 'is-going')} title={t('点开看过程')} onClick={onOpen}>
-			<span className="ai-work-icon">{going ? '' : '⚙'}</span>
-			<span className="ai-work-text">{text}</span>
-			{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
-			{pictures.map((path) => (
-				<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
-			))}
-			<span className="ai-work-more">›</span>
-		</button>
-	);
-}
-
-/** A stretch's detail: each step as the panel draws it (thinking, a command and its output, a change). */
-function WorkDialog({ run, title, onClose, onPicture, copy }: { run: ConversationItem[]; title: string; onClose(): void; onPicture(picture: { src: string; alt: string }): void; copy: PanelActions['copy'] }) {
-	const { items } = useContext(ItemsContext)!;
-	const [body, setBody] = useState<HTMLDivElement | null>(null);
-	useEffect(() => {
-		if (body) void observePluginBlocks(body);
-	}, [body]);
-	return (
-		<Dialog open onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="ai-pane ai-work-dialog flex max-h-[80vh] w-[min(720px,92vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]" aria-label={t('过程')}>
-				<header className="ai-work-head">
-					<DialogTitle className="ai-work-title text-[13px] font-semibold">{title}</DialogTitle>
-					<DialogDescription className="sr-only">{t('这一段过程的每一步')}</DialogDescription>
-				</header>
-				<div
-					ref={setBody}
-					className="ai-work-body"
-					onClick={(event) => {
-						pictureClicked(event, onPicture);
-						copyClicked(event, copy);
-					}}
-				>
+		<div className={cn('ai-work-row', open && 'is-open')}>
+			<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={onToggle}>
+				<span className="ai-work-icon">{going ? '' : '⚙'}</span>
+				<span className="ai-work-text">{text}</span>
+				{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
+				{!open &&
+					pictures.map((path) => (
+						<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
+					))}
+				<span className="ai-work-more">›</span>
+			</button>
+			{open && (
+				<div className="ai-work-body" role="group" aria-label={t('过程')}>
 					{run.map((item) => (
 						<Item key={item.id} {...itemProps(item, items)} />
 					))}
 				</div>
-			</DialogContent>
-		</Dialog>
+			)}
+		</div>
 	);
 }
 
@@ -238,29 +221,16 @@ function PictureDialog({ picture, onClose }: { picture: { src: string; alt: stri
 
 function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, items } = state;
-	const scroller = useRef<HTMLDivElement>(null);
-	const list = useRef<HTMLDivElement>(null);
-	/** Scrolled up, away from the end: not taken back down as words come. */
-	const away = useRef(false);
 	/**
-	 * When the author last scrolled it (wheel, touch, keys, its scroll bar): only then is it away. Its own scrolls to
-	 * the end are not, though what is drawn meanwhile may have made it longer by the time it is told of them (WebKit).
+	 * Kept at the end as words come and what is drawn after them grows (pictures, formulas, molecules), unless the author
+	 * scrolled up (use-stick-to-bottom: the wheel, keys, a selection made; not its own scrolls).
 	 */
-	const touched = useRef(0);
-	const byAuthor = () => performance.now() - touched.current < 1000;
-	const touch = () => {
-		touched.current = performance.now();
-	};
-	/** Where it last took itself, to the end: a scroll told at that place is that one (others, a focus's, are as they are). */
-	const ownTop = useRef(-1);
-	const toEnd = (node: HTMLElement) => {
-		node.scrollTop = node.scrollHeight;
-		ownTop.current = node.scrollTop;
-	};
+	const { scrollRef: scroller, contentRef: list, scrollToBottom, stopScroll } = useStickToBottom({ initial: 'instant', resize: 'instant' });
 	/** Away from the end by more than a screen: ↓ to it; `fresh`, something came meanwhile. */
 	const [far, setFar] = useState<{ at: number } | null>(null);
 	const fresh = far !== null && items.length > far.at;
-	const [workShown, setWorkShown] = useState<string | null>(null);
+	/** The stretches of work opened (by their first step). */
+	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
 	const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null);
 	/** Something of what the AI said selected: a button over it, to quote it in what is said next. */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; markdown: string } | null>(null);
@@ -291,47 +261,34 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 		setQuoting(markdown ? { top: rect.top, left: rect.left + rect.width / 2, markdown } : null);
 	}
 
+	// Another conversation shown (one of before, opened): at its end, wherever the one before was scrolled to; none open.
 	useLayoutEffect(() => {
-		if (!away.current && scroller.current) toEnd(scroller.current);
-	});
-	// Another conversation shown (one of before, opened): at its end, wherever the one before was scrolled to.
-	useLayoutEffect(() => {
-		away.current = false;
 		setFar(null);
-		if (scroller.current) toEnd(scroller.current);
+		setOpened(new Set());
+		void scrollToBottom('instant');
 	}, [conversation?.id]);
-	// What is drawn after (pictures loaded, formulas, molecules, widgets) or the panel shown again: kept at the end.
-	useEffect(() => {
-		const node = scroller.current;
-		if (!node || !list.current) return;
-		const stay = new ResizeObserver(() => {
-			if (!away.current) toEnd(node);
-		});
-		stay.observe(node);
-		stay.observe(list.current);
-		return () => stay.disconnect();
-	}, []);
 
-	const shownRun = workShown ? rows.find((row): row is { work: ConversationItem[] } => 'work' in row && row.work[0]!.id === workShown)?.work : undefined;
+	/** A stretch opened or closed; one above the last, opened, read where it is (not scrolled away to the end). */
+	function toggle(id: string, last: boolean): void {
+		const opening = !opened.has(id);
+		if (opening && !last) stopScroll();
+		setOpened((now) => {
+			const next = new Set(now);
+			if (opening) next.add(id);
+			else next.delete(id);
+			return next;
+		});
+	}
+
 	return (
 		<div
 			ref={scroller}
 			className="ai-transcript"
 			role="log"
 			aria-live="polite"
-			onWheel={touch}
-			onTouchMove={touch}
-			onPointerDown={touch}
-			onKeyDown={touch}
 			onScroll={(event) => {
 				const node = event.currentTarget;
 				const left = node.scrollHeight - node.scrollTop - node.clientHeight;
-				// Its own scroll to the end, told late (longer by then): kept at the end.
-				if (!byAuthor() && !away.current && Math.abs(node.scrollTop - ownTop.current) < 2) {
-					toEnd(node);
-					return;
-				}
-				away.current = left > 40;
 				if (left > node.clientHeight) setFar((now) => now ?? { at: items.length });
 				else setFar(null);
 				setQuoting(null);
@@ -358,8 +315,12 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 					pictureClicked(event, setPicture);
 					copyClicked(event, actions.copy);
 				}} onMouseUp={() => requestAnimationFrame(offerQuote)} onKeyUp={(event) => event.shiftKey && offerQuote()}>
-				{rows.map((row) =>
-					'work' in row ? <WorkRow key={row.work[0]!.id} run={row.work} onOpen={() => setWorkShown(row.work[0]!.id)} /> : <Item key={row.item.id} {...itemProps(row.item, state.items)} />,
+				{rows.map((row, at) =>
+					'work' in row ? (
+						<WorkRow key={row.work[0]!.id} run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id, at === rows.length - 1)} />
+					) : (
+						<Item key={row.item.id} {...itemProps(row.item, state.items)} />
+					),
 				)}
 			</div>
 			{far && (
@@ -368,12 +329,11 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 					className={cn('ai-latest', fresh && 'is-fresh')}
 					aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
 					title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-					onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}
+					onClick={() => void scrollToBottom('smooth')}
 				>
 					<ArrowDown aria-hidden />
 				</button>
 			)}
-			{shownRun && <WorkDialog run={shownRun} title={workSummary(shownRun, conversation, items).text} onClose={() => setWorkShown(null)} onPicture={setPicture} copy={actions.copy} />}
 			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
 			{quoting &&
 				createPortal(

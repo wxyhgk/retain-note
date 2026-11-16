@@ -423,11 +423,13 @@ function translator(cwd, send, session) {
 				return;
 			}
 			case 'auto_retry_start':
-				// Passing: gone once the conversation goes on (the panel shows it only while it is the last thing said).
-				send({ sessionUpdate: 'notice', severity: 'info', title: t('模型没回应，{seconds} 秒后再试（第 {attempt}/{max} 次）', { seconds: Math.round((event.delayMs ?? 0) / 1000), attempt: event.attempt, max: event.maxAttempts }), description: event.errorMessage ?? '', passing: true });
+				// Passing: gone once the conversation goes on (the panel shows it only while it is the last thing said). Said in
+				// _meta: the protocol's notice has no field for it, and what it does not know is dropped on the way.
+				send({ sessionUpdate: 'notice', severity: 'info', title: t('模型没回应，{seconds} 秒后再试（第 {attempt}/{max} 次）', { seconds: Math.round((event.delayMs ?? 0) / 1000), attempt: event.attempt, max: event.maxAttempts }), description: event.errorMessage ?? '', _meta: { studio: { passing: true } } });
 				return;
 			case 'auto_retry_end':
-				if (!event.success) send({ sessionUpdate: 'notice', severity: 'warning', title: t('试了 {attempt} 次，模型还是没回应', { attempt: event.attempt }), description: event.finalError ?? '' });
+				// Why, not said again: the turn's error after it says it.
+				if (!event.success) send({ sessionUpdate: 'notice', severity: 'warning', title: t('试了 {attempt} 次，模型还是没回应', { attempt: event.attempt }), description: '' });
 				return;
 			case 'auto_compaction_start':
 				send({ sessionUpdate: 'notice', severity: 'info', title: t('上下文快满了，pi 在压缩之前的内容'), description: '' });
