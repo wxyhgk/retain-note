@@ -25,16 +25,29 @@ async function fakeService(t, picturePath = '') {
 			response.end(JSON.stringify({ error: { message: 'invalid api key' } }));
 			return;
 		}
+		const last = messages.at(-1);
+		const said = typeof last.content === 'string' ? last.content : last.content?.map?.((part) => part.text ?? '').join('') ?? '';
+		const text = (message) => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content ?? ''));
+		// Too long for it, past what it was said to hold: refused as opencode-go refuses, in no words of overflow.
+		// pi's summaries asked for (what is compacted; the start of a turn cut through), as pi words them.
+		const summarizing = /<conversation>|^# Conversation/mu.test(said);
+		if (!summarizing && said.includes('再来') && messages.some((message) => message.role === 'user' && text(message).includes('很长'))) {
+			response.writeHead(400, { 'content-type': 'application/json' });
+			response.end(JSON.stringify({ error: { message: 'The request contains invalid parameters.', type: 'invalid_request_error' } }));
+			return;
+		}
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
-		// Each answer says what it used (the context counted from it).
-		const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 0, model: 'm1', choices: [{ index: 0, delta, finish_reason: finish }], ...(finish ? { usage: { prompt_tokens: 1200, completion_tokens: 30, total_tokens: 1230 } } : {}) })}\n\n`);
+		// Each answer says what it used (the context counted from it): much, after 很长.
+		const used = said.includes('很长') && !summarizing ? 230_000 : 1200;
+		const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 0, model: 'm1', choices: [{ index: 0, delta, finish_reason: finish }], ...(finish ? { usage: { prompt_tokens: used, completion_tokens: 30, total_tokens: used + 30 } } : {}) })}\n\n`);
 		const call = (name, args) => {
 			chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${asked.length}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
 			chunk({}, 'tool_calls');
 		};
-		const last = messages.at(-1);
-		const said = typeof last.content === 'string' ? last.content : last.content?.map?.((part) => part.text ?? '').join('') ?? '';
-		if (last.role === 'user' && said.includes('运行')) call('bash', { command: 'echo "mark=$STUDIO_MARK"' });
+		if (summarizing) {
+			chunk({ role: 'assistant', content: '## 目标\n之前聊过的要点。' });
+			chunk({}, 'stop');
+		} else if (last.role === 'user' && said.includes('运行')) call('bash', { command: 'echo "mark=$STUDIO_MARK"' });
 		else if (last.role === 'user' && said.includes('读页面')) call('read_page', { slug: 'note-a' });
 		else if (last.role === 'user' && said.includes('看图')) call('show_picture', { path: picturePath, caption: '一张图' });
 		else if (last.role === 'user' && said.includes('推上去')) call('bash', { command: 'git -C . push origin main' });
@@ -53,12 +66,13 @@ async function fakeService(t, picturePath = '') {
 	return { url: `http://127.0.0.1:${server.address().port}/v1`, asked };
 }
 
-/** pi's own folder for the test: the service above its only model, chosen. */
-async function piFolder(cwd, url, key) {
+/** pi's own folder for the test: the service above its only model (with `model`'s fields), chosen. */
+async function piFolder(cwd, url, key, model = {}) {
 	const folder = join(cwd, 'pi');
 	await mkdir(folder, { recursive: true });
-	await writeFile(join(folder, 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: url, api: 'openai-completions', apiKey: key, authHeader: true, models: [{ id: 'm1', name: 'm1', reasoning: false }] } } }));
-	await writeFile(join(folder, 'settings.json'), JSON.stringify({ defaultProvider: 'fake', defaultModel: 'm1' }));
+	await writeFile(join(folder, 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: url, api: 'openai-completions', apiKey: key, authHeader: true, models: [{ id: 'm1', name: 'm1', reasoning: false, ...model }] } } }));
+	// What it keeps of the latest when it compacts: little (the test's words are few, its context said to be large).
+	await writeFile(join(folder, 'settings.json'), JSON.stringify({ defaultProvider: 'fake', defaultModel: 'm1', compaction: { keepRecentTokens: 1 } }));
 	return folder;
 }
 
@@ -152,6 +166,40 @@ test('pi in this process: no process started; words and a command (in the Studio
 	wrong.prompt('你好');
 	await until(wrong, (s) => s.state === 'idle');
 	assert.match(wrong.items.at(-1).message ?? '', /401|invalid api key/u);
+});
+
+test('pi with a model said to hold a million: used by 272k at most; past 200k, a 400 is taken for too long — compacted, tried again once', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-budget-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
+	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good', { contextWindow: 1_048_576 }) };
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env });
+
+	session.prompt('说得很长');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(session.usage?.size, 272_000);
+	assert.ok(session.usage.used >= 230_000, JSON.stringify(session.usage));
+	// Not compacted yet (below 256k).
+	assert.equal(session.items.filter((item) => item.kind === 'compaction').length, 0);
+
+	// Refused (400, no words of overflow): compacted, the same asked again, answered; not tried three times as it was.
+	const before = service.asked.length;
+	session.prompt('再来');
+	await until(session, (s) => s.state === 'idle');
+	const compacted = session.items.filter((item) => item.kind === 'compaction');
+	assert.deepEqual(compacted.map((item) => item.status), ['completed']);
+	assert.match(compacted[0].summary, /之前聊过的要点/u);
+	// Answered after it (the service's words are what it was told last: the summary pi puts first).
+	assert.equal(session.items.at(-1).kind, 'message');
+	assert.match(session.items.at(-1).text, /^收到：/u);
+	assert.equal(session.items.filter((item) => item.kind === 'error' || (item.kind === 'notice' && /再试/u.test(item.title))).length, 0, JSON.stringify(session.items.slice(-6)));
+	// Refused once, summaries asked for, asked again: no request tried three times.
+	const refused = service.asked.slice(before).filter((messages) => !/<conversation>|# Conversation/u.test(JSON.stringify(messages)));
+	assert.equal(refused.length, 2, '被拒一次、压缩后再问一次');
 });
 
 /**
