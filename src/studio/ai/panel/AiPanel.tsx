@@ -1,6 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useStickToBottom } from 'use-stick-to-bottom';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
 import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Paperclip, History, Maximize2, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
 
@@ -219,13 +219,27 @@ function PictureDialog({ picture, onClose }: { picture: { src: string; alt: stri
 	);
 }
 
+/** Within this of its end, the conversation is at its end (kept there as it grows). */
+const NEAR_END = 40;
+/** A row of the conversation as it is laid out: a stretch of work, or an item. */
+type Row = ReturnType<typeof laidOut>[number];
+const rowKey = (row: Row) => ('work' in row ? row.work[0]!.id : row.item.id);
+
+/** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
+const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
+	return <div {...props} ref={ref} className="ai-items" />;
+});
+const ROW_PARTS = {
+	List: RowList,
+	Item: (props: HTMLAttributes<HTMLDivElement>) => <div {...props} className="ai-row" />,
+	Header: () => <div className="ai-items-start" />,
+};
+
 function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, items } = state;
-	/**
-	 * Kept at the end as words come and what is drawn after them grows (pictures, formulas, molecules), unless the author
-	 * scrolled up (use-stick-to-bottom: the wheel, keys, a selection made; not its own scrolls).
-	 */
-	const { scrollRef: scroller, contentRef: list, scrollToBottom, stopScroll } = useStickToBottom({ initial: 'instant', resize: 'instant' });
+	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
+	const root = useRef<HTMLDivElement>(null);
+	const virtuoso = useRef<VirtuosoHandle>(null);
 	/** Away from the end by more than a screen: ↓ to it; `fresh`, something came meanwhile. */
 	const [far, setFar] = useState<{ at: number } | null>(null);
 	const fresh = far !== null && items.length > far.at;
@@ -235,8 +249,9 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	/** Something of what the AI said selected: a button over it, to quote it in what is said next. */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; markdown: string } | null>(null);
 	const rows = useMemo(() => laidOut(items), [items]);
-	usePluginBlocks(list);
-	useWidgets(list, actions, conversation?.id ?? '');
+	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
+	usePluginBlocks(root);
+	useWidgets(root, actions, conversation?.id ?? '');
 	useEffect(() => {
 		const changed = () => {
 			const selection = document.getSelection();
@@ -249,87 +264,109 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	/** What is selected, if it is of what the AI said: offered to be quoted. */
 	function offerQuote(): void {
 		const selection = document.getSelection();
-		const root = list.current;
-		if (!selection || selection.isCollapsed || !selection.rangeCount || !root) return setQuoting(null);
+		const node = root.current;
+		if (!selection || selection.isCollapsed || !selection.rangeCount || !node) return setQuoting(null);
 		const range = selection.getRangeAt(0);
-		const answer = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.ai-message');
+		const answer = (part: Node) => (part instanceof Element ? part : part.parentElement)?.closest('.ai-message');
 		const from = answer(range.startContainer);
 		const to = answer(range.endContainer);
-		if (!from || !to || !root.contains(from) || !root.contains(to)) return setQuoting(null);
-		const markdown = markdownOfSelection(range, root);
+		if (!from || !to || !node.contains(from) || !node.contains(to)) return setQuoting(null);
+		const markdown = markdownOfSelection(range, node);
 		const rect = range.getBoundingClientRect();
 		setQuoting(markdown ? { top: rect.top, left: rect.left + rect.width / 2, markdown } : null);
 	}
 
-	// Another conversation shown (one of before, opened): at its end, wherever the one before was scrolled to; none open.
+	// Another conversation shown (one of before, opened): none open, at its end (the list made anew for it, below).
 	useLayoutEffect(() => {
 		setFar(null);
 		setOpened(new Set());
-		void scrollToBottom('instant');
 	}, [conversation?.id]);
 
-	/** A stretch opened or closed; one above the last, opened, read where it is (not scrolled away to the end). */
-	function toggle(id: string, last: boolean): void {
-		const opening = !opened.has(id);
-		if (opening && !last) stopScroll();
+	/** A stretch opened or closed. */
+	function toggle(id: string): void {
 		setOpened((now) => {
 			const next = new Set(now);
-			if (opening) next.add(id);
-			else next.delete(id);
+			if (now.has(id)) next.delete(id);
+			else next.add(id);
 			return next;
 		});
 	}
 
 	return (
 		<div
-			ref={scroller}
-			className="ai-transcript"
-			role="log"
-			aria-live="polite"
-			onScroll={(event) => {
-				const node = event.currentTarget;
-				const left = node.scrollHeight - node.scrollTop - node.clientHeight;
-				if (left > node.clientHeight) setFar((now) => now ?? { at: items.length });
-				else setFar(null);
-				setQuoting(null);
+			ref={root}
+			className="ai-log"
+			// How many times the author has spoken: their rows are not all on the page (only those near the screen).
+			data-said={said}
+			onClick={(event) => {
+				pictureClicked(event, setPicture);
+				copyClicked(event, actions.copy);
 			}}
+			onMouseUp={() => requestAnimationFrame(offerQuote)}
+			onKeyUp={(event) => event.shiftKey && offerQuote()}
 		>
-			<div className="ai-empty" hidden={items.length > 0}>
-				<p className="ai-empty-title">{t('要做点什么？')}</p>
-				<p className="ai-empty-hint">
-					{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
-				</p>
-				<div className="ai-suggestions">
-					{SUGGESTIONS.map(({ icon: Icon, text }) => (
-						<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
-							<Icon aria-hidden />
-							{text}
-						</button>
-					))}
+			{items.length === 0 ? (
+				<div className="ai-transcript" role="log" aria-live="polite">
+					<div className="ai-empty">
+						<p className="ai-empty-title">{t('要做点什么？')}</p>
+						<p className="ai-empty-hint">
+							{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
+						</p>
+						<div className="ai-suggestions">
+							{SUGGESTIONS.map(({ icon: Icon, text }) => (
+								<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
+									<Icon aria-hidden />
+									{text}
+								</button>
+							))}
+						</div>
+					</div>
 				</div>
-			</div>
-			<div
-				ref={list}
-				className="ai-items"
-				onClick={(event) => {
-					pictureClicked(event, setPicture);
-					copyClicked(event, actions.copy);
-				}} onMouseUp={() => requestAnimationFrame(offerQuote)} onKeyUp={(event) => event.shiftKey && offerQuote()}>
-				{rows.map((row, at) =>
-					'work' in row ? (
-						<WorkRow key={row.work[0]!.id} run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id, at === rows.length - 1)} />
-					) : (
-						<Item key={row.item.id} {...itemProps(row.item, state.items)} />
-					),
-				)}
-			</div>
+			) : (
+				/*
+				 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
+				 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the
+				 * right panel's edge dragged (0.1–0.5 s a step), and as each word came. At the end as words come (and as what
+				 * is drawn after them grows), unless scrolled up; another conversation, a list of its own, at its end.
+				 */
+				<Virtuoso
+					key={conversation?.id ?? ''}
+					ref={virtuoso}
+					className="ai-transcript"
+					role="log"
+					aria-live="polite"
+					data={rows}
+					computeItemKey={(_, row) => rowKey(row)}
+					initialTopMostItemIndex={{ index: 'LAST', align: 'end' }}
+					followOutput={(atBottom) => (atBottom ? 'auto' : false)}
+					atBottomThreshold={NEAR_END}
+					// Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above
+					// the screen, stood for by their rounded heights, put its end a few pixels short).
+					itemSize={(element) => element.getBoundingClientRect().height}
+					increaseViewportBy={{ top: 800, bottom: 800 }}
+					components={ROW_PARTS}
+					itemContent={(_, row) =>
+						'work' in row ? (
+							<WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} />
+						) : (
+							<Item {...itemProps(row.item, state.items)} />
+						)
+					}
+					onScroll={(event) => {
+						const node = event.currentTarget as HTMLElement;
+						if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
+						else setFar(null);
+						setQuoting(null);
+					}}
+				/>
+			)}
 			{far && (
 				<button
 					type="button"
 					className={cn('ai-latest', fresh && 'is-fresh')}
 					aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
 					title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-					onClick={() => void scrollToBottom('smooth')}
+					onClick={() => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' })}
 				>
 					<ArrowDown aria-hidden />
 				</button>

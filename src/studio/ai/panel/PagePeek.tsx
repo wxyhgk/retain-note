@@ -42,6 +42,8 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 	const [shown, setShown] = useState<{ page: PageInfo; anchor: DOMRect } | null>(null);
 	const timer = useRef(0);
 	const card = useRef<HTMLDivElement>(null);
+	/** The link the pointer is on (its card shown, or about to be). */
+	const pointed = useRef<HTMLElement | null>(null);
 	const later = (then: () => void, wait: number) => {
 		window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(then, wait);
@@ -67,14 +69,27 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 			const link = linkOf(event.target);
 			if (!link) return;
 			const page = pages().find((entry) => entry.slug === link.dataset.page);
-			if (page) later(() => setShown({ page, anchor: link.getBoundingClientRect() }), SHOW_AFTER);
+			if (!page) return;
+			pointed.current = link;
+			later(() => setShown({ page, anchor: link.getBoundingClientRect() }), SHOW_AFTER);
 		};
 		const out = (event: PointerEvent) => {
 			if (linkOf(event.target) && linkOf(event.target) !== linkOf(event.relatedTarget)) later(() => setShown(null), HIDE_AFTER);
 		};
-		const away = () => {
+		const gone = () => {
 			window.clearTimeout(timer.current);
+			pointed.current = null;
 			setShown(null);
+		};
+		// Scrolled: the card where its link is now; gone with it once it is out of sight. (Not gone at any scroll: the
+		// conversation scrolls itself as what is drawn in it settles, often just as the pointer comes to rest on a link.)
+		const away = () => {
+			const link = pointed.current;
+			if (!link?.isConnected) return gone();
+			const anchor = link.getBoundingClientRect();
+			const view = root.getBoundingClientRect();
+			if (anchor.bottom < view.top || anchor.top > view.bottom) return gone();
+			setShown((now) => (now ? { ...now, anchor } : now));
 		};
 		root.addEventListener('click', click);
 		root.addEventListener('keydown', key);
