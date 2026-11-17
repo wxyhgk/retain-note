@@ -9,7 +9,7 @@ import { OPERATIONS } from '../../ops/operations.mjs';
 import { createStudioOps } from '../../ops/studio-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
-import { tooLong, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
+import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
 import { riskOf } from './risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -148,6 +148,20 @@ export function childPi(env) {
 	process.env.STUDIO_PI_CHILD_ENV = JSON.stringify(Object.fromEntries(Object.entries(env).filter(([name, value]) => !keys.has(name) && typeof value === 'string' && process.env[name] !== value)));
 }
 
+/**
+ * `session` compacted before it is spoken to, if what its service last said it used is past where pi compacts and pi's
+ * own count (by characters, after a failure left out) is not: pi would not, and send it all again (context-budget.mjs).
+ * Failing, said in the conversation (compaction_end) and gone on with.
+ */
+async function compactedIfOver(session) {
+	const estimate = session.getContextUsage()?.tokens;
+	const model = session.model;
+	if (estimate == null || !model) return;
+	const { enabled, reserveTokens } = session.settingsManager.getCompactionSettings(model);
+	const over = (tokens) => tokens > model.contextWindow - reserveTokens;
+	if (enabled && !over(estimate) && over(contextTokens(estimate, session.sessionManager.getBranch()))) await session.compact().catch(() => {});
+}
+
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
 function servePi(stream, env) {
 	childPi(env);
@@ -195,7 +209,7 @@ function servePi(stream, env) {
 					// A failure with the context large, not known to pi for an overflow (a 400, a timeout): told it as one, so pi
 					// compacts and tries again once, not the same request three times (context-budget.mjs).
 					pi.on('message_end', (event, context) => {
-						const message = tooLong(event.message, context.getContextUsage()?.tokens);
+						const message = tooLong(event.message, contextTokens(context.getContextUsage()?.tokens, context.sessionManager.getBranch()));
 						return message ? { message } : undefined;
 					});
 					// An article's text edited as any file, but not its properties, not written over (article-guard.mjs).
@@ -303,6 +317,7 @@ function servePi(stream, env) {
 			const asked = params.prompt.map((block) => (block.type === 'text' ? block.text : '')).join('');
 			const text = interrupted ? `${INTERRUPTED}\n\n${asked}` : asked;
 			const images = params.prompt.filter((block) => block.type === 'image').map((block) => ({ type: 'image', data: block.data, mimeType: block.mimeType }));
+			await compactedIfOver(entry.session);
 			try {
 				await entry.session.prompt(text, images.length ? { images } : undefined);
 			} catch (error) {
@@ -430,7 +445,8 @@ function translator(cwd, send, session) {
 			case 'turn_end': {
 				const usage = session?.getContextUsage?.();
 				// Of the window pi compacts by (context-budget.mjs), not the model's own: nearly full is said before it compacts.
-				if (usage?.tokens) send({ sessionUpdate: 'usage_update', used: usage.tokens, size: Math.min(usage.contextWindow, USABLE_CONTEXT) });
+				const used = contextTokens(usage?.tokens, session?.sessionManager?.getBranch());
+				if (used) send({ sessionUpdate: 'usage_update', used, size: Math.min(usage.contextWindow, USABLE_CONTEXT) });
 				return;
 			}
 			case 'auto_retry_start':
