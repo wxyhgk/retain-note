@@ -3,12 +3,13 @@ import { stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agent as acpAgent, ndJsonStream, PROTOCOL_VERSION, RequestError } from '@agentclientprotocol/sdk';
-import { createAgentSession, createBashToolDefinition, DefaultResourceLoader, getAgentDir, ModelRuntime, SessionManager } from '@earendil-works/pi-coding-agent';
+import { createAgentSession, createBashToolDefinition, DefaultResourceLoader, getAgentDir, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 
 import { OPERATIONS } from '../../ops/operations.mjs';
 import { createStudioOps } from '../../ops/studio-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
+import { tooLong, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
 import { riskOf } from './risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -191,6 +192,12 @@ function servePi(stream, env) {
 					});
 					// pi asks no one before it runs a command: what may not be done refused, what loses work or stops the
 					// Studio asked of the author first, as an adapter asks (the panel's 允许/拒绝).
+					// A failure with the context large, not known to pi for an overflow (a 400, a timeout): told it as one, so pi
+					// compacts and tries again once, not the same request three times (context-budget.mjs).
+					pi.on('message_end', (event, context) => {
+						const message = tooLong(event.message, context.getContextUsage()?.tokens);
+						return message ? { message } : undefined;
+					});
 					// An article's text edited as any file, but not its properties, not written over (article-guard.mjs).
 					const articles = articleGuard();
 					pi.on('tool_result', (event) => articles.after(event));
@@ -223,7 +230,8 @@ function servePi(stream, env) {
 		});
 		const made = await resourceLoader
 			.reload()
-			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, sessionManager: manager, customTools: [bash, ...studioTools(cwd)] }))
+			// Compacting by a window no larger than its service is likely to take (context-budget.mjs).
+			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...studioTools(cwd)] }))
 			.catch((error) => {
 				throw said(error instanceof Error ? error.message : String(error));
 			});
@@ -349,6 +357,8 @@ function servePi(stream, env) {
  * runs and ends (a command's output, a file's change as a diff), retries and compaction said.
  */
 function translator(cwd, send, session) {
+	/** The compaction going on, by its id (unique past this translator: the conversation keeps each). */
+	let compactionId = '';
 	/** Files as they were before a tool changed them, by the tool call. */
 	const before = new Map();
 	/** When each subagent of a tool call was first seen, and seen done (`<call>/<n>`). */
@@ -419,7 +429,8 @@ function translator(cwd, send, session) {
 			// How much of its context is used, after each turn.
 			case 'turn_end': {
 				const usage = session?.getContextUsage?.();
-				if (usage?.tokens) send({ sessionUpdate: 'usage_update', used: usage.tokens, size: usage.contextWindow });
+				// Of the window pi compacts by (context-budget.mjs), not the model's own: nearly full is said before it compacts.
+				if (usage?.tokens) send({ sessionUpdate: 'usage_update', used: usage.tokens, size: Math.min(usage.contextWindow, USABLE_CONTEXT) });
 				return;
 			}
 			case 'auto_retry_start':
@@ -431,9 +442,24 @@ function translator(cwd, send, session) {
 				// Why, not said again: the turn's error after it says it.
 				if (!event.success) send({ sessionUpdate: 'notice', severity: 'warning', title: t('试了 {attempt} 次，模型还是没回应', { attempt: event.attempt }), description: '' });
 				return;
-			case 'auto_compaction_start':
-				send({ sessionUpdate: 'notice', severity: 'info', title: t('上下文快满了，pi 在压缩之前的内容'), description: '' });
+			// Its context compacted (by /compact, nearly full, or too long for its service): a line in the conversation,
+			// its summary under it, as the protocol has it.
+			case 'compaction_start':
+				compactionId = `pi-${Date.now().toString(36)}`;
+				send({ sessionUpdate: 'compaction_update', compactionId, status: 'in_progress' });
 				return;
+			case 'compaction_end': {
+				// One that never started: pi giving up on an overflow it compacted for once already (its words English), a line
+				// of its own.
+				const gaveUp = !compactionId;
+				compactionId ||= `pi-${Date.now().toString(36)}`;
+				if (event.result?.summary) send({ sessionUpdate: 'compaction_summary_chunk', compactionId, content: { type: 'text', text: event.result.summary } });
+				const status = event.aborted ? 'cancelled' : event.result ? 'completed' : 'failed';
+				const error = gaveUp && event.reason === 'overflow' ? t('压缩以后还是太长，可以新开一个对话接着做') : (event.errorMessage ?? '');
+				send({ sessionUpdate: 'compaction_update', compactionId, status, ...(status === 'failed' ? { error } : {}) });
+				compactionId = '';
+				return;
+			}
 			default:
 		}
 	};
