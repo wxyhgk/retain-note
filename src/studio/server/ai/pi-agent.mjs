@@ -10,6 +10,7 @@ import { createStudioOps } from '../../ops/studio-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
 import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
+import { plainTextAfterCalls } from './pi-messages.mjs';
 import { riskOf } from './risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -206,6 +207,11 @@ function servePi(stream, env) {
 					});
 					// pi asks no one before it runs a command: what may not be done refused, what loses work or stops the
 					// Studio asked of the author first, as an adapter asks (the panel's 允许/拒绝).
+					// What a service refuses in what pi sends, mended each time (pi-messages.mjs): text after a tool call, plain.
+					pi.on('context', (event) => {
+						const messages = plainTextAfterCalls(event.messages);
+						return messages === event.messages ? undefined : { messages };
+					});
 					// A failure with the context large, not known to pi for an overflow (a 400, a timeout): told it as one, so pi
 					// compacts and tries again once, not the same request three times (context-budget.mjs).
 					pi.on('message_end', (event, context) => {
