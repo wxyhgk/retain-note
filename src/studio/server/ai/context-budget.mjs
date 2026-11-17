@@ -9,6 +9,7 @@
  * again (its own recovery) instead of trying the same request three times.
  */
 import { isContextOverflow } from '@earendil-works/pi-ai/compat';
+import { calculateContextTokens, getLastAssistantUsage } from '@earendil-works/pi-coding-agent';
 
 import { t } from '@blog/i18n/index.mjs';
 
@@ -18,6 +19,19 @@ export const USABLE_CONTEXT = 272_000;
 export const LARGE_CONTEXT = 200_000;
 /** Failures a service gives for a request too large, in no words of overflow: a 400 or 413, a timeout, no answer made. */
 const MAYBE_TOO_LONG = /(?:^|[\s(])(?:400|413)\b|timed? ?out|timeout|failed to generate a response/iu;
+
+/**
+ * How much of its context a session uses: pi's count (`estimate`, getContextUsage's tokens), or what its service last
+ * said it used since it was last compacted (`branch`, its session's entries), the more. pi counts by characters once
+ * an answer it failed with is left out (each retry given up leaves a context_edit), and characters count Chinese short:
+ * a conversation the service had said was 415k, pi counted 159k. Unknown (just compacted, nothing said since) as pi has
+ * it: null.
+ */
+export function contextTokens(estimate, branch = []) {
+	if (estimate == null) return estimate;
+	const usage = getLastAssistantUsage(branch.slice(branch.findLastIndex((entry) => entry.type === 'compaction') + 1));
+	return Math.max(estimate, usage ? calculateContextTokens(usage) : 0);
+}
 
 /** What pi takes for `model`'s window: its own, no larger than USABLE_CONTEXT. */
 export function usableWindow(model) {

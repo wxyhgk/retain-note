@@ -4,7 +4,7 @@ import test from 'node:test';
 import { isContextOverflow } from '@earendil-works/pi-ai/compat';
 import { SettingsManager } from '@earendil-works/pi-coding-agent';
 
-import { tooLong, usableWindow, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
+import { contextTokens, tooLong, usableWindow, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
 
 const million = { provider: 'opencode-go', id: 'muse-spark-1.3-contributor', contextWindow: 1_048_576 };
 const small = { provider: 'deepseek', id: 'deepseek-chat', contextWindow: 128_000 };
@@ -38,4 +38,18 @@ test('a 400, a timeout, no answer made, with the context past 200k: said as an o
 	assert.equal(tooLong({ role: 'assistant', content: [], stopReason: 'stop' }, 415_000), undefined);
 	// The context not known (just compacted): left as it is.
 	assert.equal(tooLong(failed('Request timed out.'), null), undefined);
+});
+
+test('what is used counted as its service last said, when pi counts less (by characters, after a failure left out); unknown after compacting', () => {
+	const answered = (input) => ({ type: 'message', message: { role: 'assistant', stopReason: 'toolUse', usage: { input, output: 100, cacheRead: 0, cacheWrite: 0, totalTokens: input + 100 } } });
+	const failure = { type: 'message', message: { role: 'assistant', stopReason: 'error', errorMessage: 'Request timed out.', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 } } };
+	const leftOut = { type: 'context_edit', targetId: 'x', replacement: null };
+	const branch = [answered(415_437), failure, leftOut, failure];
+	assert.equal(contextTokens(159_302, branch), 415_537);
+	// pi's own count when it is the more.
+	assert.equal(contextTokens(500_000, branch), 500_000);
+	// What was said before a compaction is not what is used now.
+	assert.equal(contextTokens(30_000, [...branch, { type: 'compaction', summary: '…' }, failure]), 30_000);
+	assert.equal(contextTokens(null, branch), null);
+	assert.equal(contextTokens(undefined, branch), undefined);
 });
