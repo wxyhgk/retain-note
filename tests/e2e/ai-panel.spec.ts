@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 
@@ -831,12 +831,68 @@ test('the model tried again: one line while it is tried, its reason on hover; go
 	await expect(notices).toHaveText(['试了 3 次，模型还是没回应']);
 });
 
+/** A long conversation of before, kept in the tests' chats/ (words, formulas, code, thinking, commands); its id. */
+function keptConversation(turns: number): string {
+	const items: object[] = [];
+	for (let turn = 0; turn < turns; turn += 1) {
+		items.push({ kind: 'user', id: `u${turn}`, text: `第 ${turn} 个问题`, context: { article: null, selection: null, mentions: [] } });
+		items.push({ kind: 'thought', id: `t${turn}`, text: '先看看要做什么。' });
+		items.push({ kind: 'tool', id: `c${turn}`, toolKind: 'execute', title: `cat run-${turn}.out`, status: 'completed', locations: [], content: [{ type: 'content', content: { type: 'text', text: 'line\n'.repeat(20) } }], rawInput: { command: 'cat out' } });
+		items.push({ kind: 'message', id: `m${turn}`, text: `第 ${turn} 个回答：$E = mc^2$。\n\n\`\`\`python\nprint(${turn})\n\`\`\`\n\n${'说明这一步做了什么。'.repeat(8)}` });
+	}
+	const id = 'chat-20261117-120000';
+	const folder = join(`${process.env.STUDIO_BLOG_DIR}-chats`, id);
+	mkdirSync(join(folder, 'ai'), { recursive: true });
+	writeFileSync(join(folder, 'index.md'), "---\ntitle: '长对话'\npubDate: '2026-11-17'\ndraft: true\n---\n");
+	writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify({ id, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null, cwd: '/tmp', slug: null, title: '长对话', named: true, created: '2026-11-17T04:00:00.000Z', updated: '2026-11-17T04:00:00.000Z', service: null, configOptions: [], items }));
+	return id;
+}
+
+test('a long conversation: only the rows near the screen on the page, opened at its end, its start there when scrolled to; the right panel’s edge dragged without it all laid out again', async ({ page }) => {
+	keptConversation(150);
+	await openAi(page);
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: /长对话/u }).first().click();
+	await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', '150');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('第 149 个回答');
+	await expect(pane(page).locator('.ai-message').last()).toBeInViewport();
+	// 450 rows (said, worked, answered), a few dozen of them on the page.
+	expect(await pane(page).locator('.ai-row').count()).toBeLessThan(60);
+	// Its start, scrolled to (the wheel, as the author would), and its end again by ↓: once it has settled at its end (the
+	// rows near it measured as they are drawn, it goes on putting itself there a moment).
+	const transcript = pane(page).locator('.ai-transcript');
+	const top = () => transcript.evaluate((node) => node.scrollTop);
+	await expect.poll(async () => {
+		const before = await top();
+		await page.waitForTimeout(300);
+		return (await top()) === before;
+	}).toBe(true);
+	await transcript.hover();
+	await expect(async () => {
+		await page.mouse.wheel(0, -100_000);
+		await expect(pane(page).locator('.ai-user .ai-bubble').first()).toHaveText('第 0 个问题', { timeout: 500 });
+	}).toPass();
+	await pane(page).locator('.ai-latest').click();
+	await expect(pane(page).locator('.ai-message').last()).toContainText('第 149 个回答');
+	await expect.poll(() => transcript.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeLessThan(5);
+
+	// Dragged wider: what is in it laid out to the new width.
+	const before = (await pane(page).locator('.ai-message').last().boundingBox())!.width;
+	const edge = (await page.locator('.side-panel-resizer').boundingBox())!;
+	await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+	await page.mouse.down();
+	await page.mouse.move(edge.x - 120, edge.y + 200, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(async () => (await pane(page).locator('.ai-message').last().boundingBox())!.width).toBeGreaterThan(before + 100);
+});
+
 test('scrolled up, away from the end: ↓ back to it, with a dot when something came meanwhile', async ({ page }) => {
 	await openAi(page);
 	await page.setViewportSize({ width: 1400, height: 600 });
 	for (let count = 1; count <= 8; count += 1) {
 		await tell(page, '几块');
-		await expect(pane(page).locator('.ai-answer')).toHaveCount(count);
+		// Said and answered (only the rows near the screen are on the page: counted by what was said).
+		await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', String(count));
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	}
 	const transcript = pane(page).locator('.ai-transcript');
@@ -897,14 +953,17 @@ test('a conversation of before, opened, is shown at its end', async ({ page }) =
 	await page.setViewportSize({ width: 1400, height: 600 });
 	for (let count = 1; count <= 8; count += 1) {
 		await tell(page, '代码');
-		await expect(pane(page).locator('.ai-message')).toHaveCount(count);
+		await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', String(count));
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	}
 	await pane(page).getByRole('button', { name: '新对话' }).click();
 	await expect(pane(page).locator('.ai-empty')).toBeVisible();
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await page.getByRole('menuitem', { name: /代码/u }).first().click();
-	await expect(pane(page).locator('.ai-message')).toHaveCount(8);
+	await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', '8');
+	// Its end on the page, not its start (only the rows near the screen are).
+	await expect(pane(page).locator('.ai-message').last()).toBeInViewport();
+	await expect(pane(page).locator('.ai-row[data-index="0"]')).toHaveCount(0);
 	const transcript = pane(page).locator('.ai-transcript');
 	await expect.poll(() => transcript.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeLessThan(5);
 	await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);

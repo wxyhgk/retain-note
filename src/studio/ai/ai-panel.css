@@ -8,8 +8,14 @@
 .ai-pane .pane-actions button svg { width: 15px; height: 15px; }
 .ai-pane .pane-actions button:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
 
-.ai-transcript { flex: 1; min-height: 0; overflow: auto; padding: 14px 14px 8px; overscroll-behavior: contain; }
-.ai-empty { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; padding-bottom: 8px; }
+.ai-log { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+/*
+ * The conversation's scroller (react-virtuoso's when it has rows). No padding of its own: its rows' layer is as wide as
+ * it, and padding beside it made it wider than its box (WebKit then drew a bar under it, and its end fell 10px short);
+ * the space beside the rows is the list's, above them theirs (.ai-items-start).
+ */
+.ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; }
+.ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; padding: 14px 14px 8px; }
 .ai-empty[hidden] { display: none; }
 .ai-empty-title { margin: 0 0 4px; color: rgb(var(--black)); font-size: 17px; font-weight: 600; }
 .ai-empty-hint { margin: 0 0 12px; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
@@ -18,7 +24,10 @@
 .ai-suggestion { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
 .ai-suggestion svg { flex: none; width: 16px; height: 16px; color: rgb(var(--gray)); }
 .ai-suggestion:hover { background: rgba(var(--black), 0.05); }
-.ai-items { display: flex; flex-direction: column; gap: 10px; }
+.ai-items { padding-right: 14px; padding-left: 14px; }
+/* Each row lays out its own (an author's words to the right); the space between rows theirs, measured with them. */
+.ai-row { display: flex; flex-direction: column; padding-bottom: 10px; }
+.ai-items-start { height: 14px; }
 
 .ai-user { display: flex; justify-content: flex-end; }
 .ai-bubble { max-width: 88%; padding: 7px 12px; border-radius: var(--studio-radius-lg); background: var(--studio-fill-2); font-size: var(--studio-fs-body); line-height: var(--studio-lh-text); overflow-wrap: anywhere; }
@@ -336,7 +345,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 /* Away from the end: ↓ back to it, a dot when something came meanwhile. */
 /* Back to the latest: at the log's right corner, not over the middle of what is being read. */
-.ai-latest { position: sticky; bottom: 10px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 4px 0 auto; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-latest { position: absolute; right: 18px; bottom: 10px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
 .ai-latest svg { width: 15px; height: 15px; }
 .ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
 
