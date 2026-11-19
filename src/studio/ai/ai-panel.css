@@ -159,7 +159,16 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 .ai-notice { color: rgb(var(--gray)); font-size: 12px; }
 .ai-stop { color: rgb(var(--gray)); font-size: 12px; text-align: center; }
-.ai-error { color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+.ai-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+/* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 模型和账号). */
+.ai-failed { padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }
+.ai-failed-title { margin: 0 0 2px; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; }
+.ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ai-failed-actions > button:not(.ai-status-fix) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-failed-actions > button.ai-failed-again { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-failed-actions > button:hover:not(.ai-failed-again):not(.ai-status-fix) { border-color: rgb(var(--gray)); }
+.ai-failed-actions svg { width: 12px; height: 12px; }
+.ai-picker-purpose { margin: 0; padding: 8px 10px 0; color: rgb(var(--gray-dark)); font-size: 12px; }
 
 .ai-composer { flex: none; padding: 6px 10px 10px; }
 .ai-status { min-height: 0; margin: 0 2px 4px; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); }

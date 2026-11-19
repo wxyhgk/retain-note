@@ -84,6 +84,34 @@ test('the model tried again: those notices passing (said in _meta, the protocol 
 	assert.equal(session.items.at(-1).text, '这次回应了。');
 });
 
+test('a turn gone wrong, gone on with where it broke (重试): what said so taken away, nothing said again', async (t) => {
+	const { session, events, until } = await conversation(t);
+	assert.throws(() => session.again(), /还没有说过什么/u);
+	session.prompt('模型一直没回应');
+	await until((s) => s.state === 'idle');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'notice', 'notice', 'notice', 'error']);
+	const wrong = session.items.slice(1).map((item) => item.id);
+	session.again();
+	assert.equal(session.state, 'running');
+	assert.throws(() => session.again(), /还在做/u);
+	await until((s) => s.state === 'idle');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message']);
+	assert.equal(session.items[1].text, '接着做完了');
+	// Followers told what was taken away.
+	assert.deepEqual(events.find((event) => event.type === 'gone')?.ids, wrong);
+
+	// Stopped: gone on with too (继续).
+	session.prompt('慢慢来');
+	await until((s) => s.items.some((item) => item.id === 'slow'));
+	session.cancel();
+	await until((s) => s.state === 'idle');
+	assert.equal(session.items.at(-1).kind, 'stop');
+	session.again();
+	await until((s) => s.state === 'idle');
+	assert.deepEqual(session.items.slice(-3).map((item) => item.kind), ['user', 'tool', 'message']);
+	assert.equal(session.items.filter((item) => item.kind === 'user').length, 2);
+});
+
 test('leave refused, a turn stopped, an agent that exits: each said', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('跑一下');

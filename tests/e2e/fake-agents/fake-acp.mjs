@@ -114,6 +114,11 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '用了不少。');
 			return { stopReason: 'end_turn' };
 		}
+		// A turn gone wrong or stopped, gone on with (重试, 继续: agent-sessions.mjs again): nothing said again.
+		if (said.includes('上一次回答中途出错或被停下了')) {
+			await words('agent_message_chunk', '接着做完了');
+			return { stopReason: 'end_turn' };
+		}
 		// Fails the first time it is asked, answers the next.
 		if (said.startsWith('出错')) {
 			state.failures = (state.failures ?? 0) + 1;

@@ -596,7 +596,7 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 				setMentionAt((current + (event.key === 'ArrowDown' ? 1 : count - 1)) % count);
 				return true;
 			}
-			if (event.key === 'Enter' || event.key === 'Tab') {
+			if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
 				if (choices.length) mention(choices[current]!);
 				else command(commands[current]!.name);
 				return true;
@@ -606,9 +606,20 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 				return true;
 			}
 		}
-		// Enter sends (⌘Enter too, from wherever it is); Shift+Enter is a new line.
+		// How hard it thinks, the next level (as Claude Code's Shift+Tab goes through its modes).
+		if (event.key === 'Tab' && event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+			actions.cycleEffort();
+			return true;
+		}
+		// Esc stops it while it works (as Claude Code's and Codex's).
+		if (event.key === 'Escape' && running) {
+			actions.sendOrStop();
+			return true;
+		}
+		// Enter sends (⌘Enter too, from wherever it is); Shift+Enter is a new line. While it works, Enter is a word in
+		// between (to one that takes it), ⌘Enter said once it is done.
 		if (event.key !== 'Enter' || event.shiftKey || event.altKey || !(sends || event.metaKey || event.ctrlKey)) return false;
-		actions.submit();
+		actions.submit(running && (event.metaKey || event.ctrlKey));
 		return true;
 	}
 
@@ -793,6 +804,21 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	const state = useStore(store);
 	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
 	const panel = useMemo(() => ({ conversation: state.conversation, actions }), [state.conversation]);
+	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in
+	// turn, Esc stops it while it works. Menus and dialogs are put outside it (portals): their keys are theirs.
+	useEffect(() => {
+		const keyDown = (event: KeyboardEvent) => {
+			if (event.defaultPrevented || event.isComposing) return;
+			const command = event.metaKey || event.ctrlKey;
+			if (command && !event.altKey && !event.shiftKey && event.key === '/') actions.pick();
+			else if (command && event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) actions.cycleFavorite(event.key === 'ArrowDown' ? 1 : -1);
+			else if (event.key === 'Escape' && !command && store.get().conversation?.state === 'running') actions.sendOrStop();
+			else return;
+			event.preventDefault();
+		};
+		pane.addEventListener('keydown', keyDown);
+		return () => pane.removeEventListener('keydown', keyDown);
+	}, [pane]);
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>

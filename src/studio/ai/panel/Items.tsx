@@ -569,14 +569,49 @@ export function SettingsFix() {
 	);
 }
 
-/** What an item needs of the others: whether it is the last; a leave asked, the tool call it is for. */
-export function itemProps(item: ConversationItem, items: ConversationItem[]): { item: ConversationItem; last: boolean; tool?: ToolItem } {
+/** A notice of the turn's going wrong (試了 N 次…), said in the card of the error after it, not apart. */
+const toldWith = (notice: ConversationItem | undefined): notice is Extract<ConversationItem, { kind: 'notice' }> => notice?.kind === 'notice' && !notice.passing && notice.severity === 'warning';
+
+/**
+ * What an item needs of the others: whether it is the last; a leave asked, the tool call it is for; an error, the
+ * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`).
+ */
+export function itemProps(item: ConversationItem, items: ConversationItem[]): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean } {
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
-	return { item, last: items.at(-1) === item, ...(tool ? { tool } : {}) };
+	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
+	const before = item.kind === 'error' ? items[at - 1] : undefined;
+	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
+	return { item, last: items.at(-1) === item, ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
+}
+
+/**
+ * A turn gone wrong: what went wrong (the service's words), and, while it is the last thing in the conversation, the
+ * ways on: tried again where it broke (nothing said again), by another model, or the key and login looked at.
+ */
+function Failed({ item, tried, last }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean }) {
+	const { actions } = useItems();
+	return (
+		<div className="ai-failed">
+			<p className="ai-failed-title">{tried ?? t('这一轮没做完')}</p>
+			<p className="ai-error">{item.message}</p>
+			{last && (
+				<div className="ai-failed-actions">
+					<button type="button" className="ai-failed-again" onClick={actions.retry}>
+						<RotateCcw aria-hidden />
+						{t('重试')}
+					</button>
+					<button type="button" onClick={() => actions.pick('retry')}>
+						{t('换个模型重试')}
+					</button>
+					<SettingsFix />
+				</div>
+			)}
+		</div>
+	);
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, tool }: { item: ConversationItem; last: boolean; tool?: ToolItem }) {
+export const Item = memo(function Item({ item, last, tool, tried, inCard }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
@@ -595,7 +630,7 @@ export const Item = memo(function Item({ item, last, tool }: { item: Conversatio
 			return <Question item={item} />;
 		case 'notice':
 			// A passing one (a retry): only while nothing has been said since; what went wrong (the service's words) on hover.
-			if (item.passing && !last) return null;
+			if ((item.passing && !last) || inCard) return null;
 			return (
 				<div className={`ai-notice is-${item.severity}`} title={item.passing ? item.description : undefined}>
 					<strong>{item.title}</strong>
@@ -612,19 +647,22 @@ export const Item = memo(function Item({ item, last, tool }: { item: Conversatio
 				</div>
 			);
 		case 'stop':
-			return <div className="ai-stop">{STOP_NAMES[item.reason] ?? t('停了（{reason}）', { reason: item.reason })}</div>;
-		case 'error':
 			return (
-				<div className="ai-error">
-					{item.message} <SettingsFix />
-					{/* The last thing in the conversation: what was said, said again. */}
-					{last && (
-						<button type="button" className="ai-status-fix" onClick={actions.retry}>
-							{t('重试')}
-						</button>
+				<div className="ai-stop">
+					{STOP_NAMES[item.reason] ?? t('停了（{reason}）', { reason: item.reason })}
+					{/* Stopped by the author, the last thing in the conversation: gone on with where it was. */}
+					{last && item.reason === 'cancelled' && (
+						<>
+							{' · '}
+							<button type="button" className="ai-status-fix" onClick={actions.retry}>
+								{t('继续')}
+							</button>
+						</>
 					)}
 				</div>
 			);
+		case 'error':
+			return <Failed item={item} last={last} {...(tried ? { tried } : {})} />;
 		case 'compaction':
 			return <Compaction item={item} />;
 	}

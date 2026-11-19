@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Box, Check, ChevronDown, KeyRound, Search, Star } from 'lucide-react';
 
@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
 import { LOGOS, type Vendor } from '../logos/logos';
 import type { ConversationOption } from '../../api/client';
-import { sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
+import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
 
 /**
  * Names the adapters give in English, said in Chinese as what they let it do without asking (the rest as they come).
@@ -25,7 +25,6 @@ const OPTION_NAMES: Record<string, string> = {
 	agent: t('自动（只问不安全的）'),
 	'agent-full-access': t('完全访问（不再问）'),
 };
-const LEVEL_NAMES: Record<string, string> = { default: t('默认'), low: t('低'), medium: t('中'), high: t('高'), xhigh: t('很高'), max: t('最高'), ultra: t('极限') };
 /** Names written as their makers write them, in a model's id made readable. */
 const SPELLED: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', kimi: 'Kimi', qwen: 'Qwen', minimax: 'MiniMax', grok: 'Grok', gemini: 'Gemini', mimo: 'MiMo', o3: 'o3', o4: 'o4' };
 
@@ -68,12 +67,12 @@ function Bars({ level, of }: { level: number; of: number }) {
 export function EffortMenu({ option, onChange }: { option: ConversationOption; onChange(value: string): void }) {
 	const choices = choicesOf(option);
 	const at = Math.max(0, choices.findIndex((choice) => choice.value === String(option.currentValue)));
-	const named = (choice: Choice) => LEVEL_NAMES[choice.value] ?? choice.name;
+	const named = levelName;
 	const label = choices[at] ? t('思考：{level}', { level: named(choices[at]) }) : option.name;
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<button type="button" className="ai-effort" title={label} aria-label={label}>
+				<button type="button" className="ai-effort" title={t('{label}（Shift+Tab 换）', { label })} aria-label={label}>
 					<Bars level={at} of={choices.length} />
 				</button>
 			</DropdownMenuTrigger>
@@ -138,8 +137,10 @@ type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: st
  * which AI runs it and what it may do without asking. Another service's or AI's: the conversation gone on with by it.
  */
 export function ModelMenu({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { conversation, agents, favorites, switching } = state;
+	const { conversation, agents, favorites, switching, picking } = state;
 	const [open, setOpen] = useState(false);
+	/** What the model chosen is for: switched to, or the last turn tried again by it (换个模型重试). */
+	const [purpose, setPurpose] = useState<'switch' | 'retry'>('switch');
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(0);
 	const [services, setServices] = useState<MenuService[]>([]);
@@ -195,8 +196,23 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	function choose(entry: Entry): void {
 		if (busy) return;
 		setOpen(false);
-		actions.switchTo(entry.choice);
+		if (purpose === 'retry') actions.retryWith(entry.choice);
+		else actions.switchTo(entry.choice);
 	}
+
+	function opened(next: boolean, why: 'switch' | 'retry' = 'switch'): void {
+		setOpen(next);
+		if (!next) return;
+		setPurpose(why);
+		setQuery('');
+		setActive(0);
+		actions.services(agentId).then(setServices, () => setServices([]));
+	}
+
+	// Asked open (⌘/, 换个模型重试).
+	useEffect(() => {
+		if (picking.at) opened(true, picking.purpose);
+	}, [picking.at]);
 
 	function keyDown(event: React.KeyboardEvent): void {
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -250,16 +266,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	};
 
 	return (
-		<Popover
-			open={open}
-			onOpenChange={(next) => {
-				setOpen(next);
-				if (!next) return;
-				setQuery('');
-				setActive(0);
-				actions.services(agentId).then(setServices, () => setServices([]));
-			}}
-		>
+		<Popover open={open} onOpenChange={(next) => opened(next)}>
 			<PopoverTrigger asChild>
 				<button type="button" className="ai-model" aria-label={t('模型：{name}', { name: label })} title={agent ? t('{model}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name }) : label}>
 					<Logo vendor={shownVendor} />
@@ -268,12 +275,13 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 				</button>
 			</PopoverTrigger>
 			<PopoverContent side="top" align="end" className="ai-picker" onOpenAutoFocus={(event) => event.preventDefault()}>
+				{purpose === 'retry' && <p className="ai-picker-purpose">{t('换个模型重试：选一个模型，从断的地方接着做')}</p>}
 				<div className="ai-picker-search">
 					<Search aria-hidden />
 					<input
 						autoFocus
 						value={query}
-						placeholder={t('搜索模型')}
+						placeholder={t('搜索模型（⌘/ 打开，⌥⌘↑↓ 换常用的）')}
 						aria-label={t('搜索模型')}
 						onChange={(event) => {
 							setQuery(event.target.value);

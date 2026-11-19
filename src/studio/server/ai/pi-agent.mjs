@@ -31,6 +31,7 @@ import { t } from '@blog/i18n/index.mjs';
  * - where the author is (the article open, the lines selected: `_meta.studioContext` of a prompt) in its system
  *   prompt for that run, not in what the author said (so it is not carried on, turn after turn);
  * - words of the author's while it works (`_studio/steer`), taken once its step is done;
+ * - a turn gone wrong or stopped, gone on with where it was (`_studio/again`), nothing said again;
  * - how much of its context is used, after each turn.
  * - its thinking, shown in the panel, asked for in Chinese as its words are (THINK_IN_CHINESE, in every run).
  */
@@ -114,6 +115,9 @@ const NO_PICTURES = '你现在用的模型看不了图片：用 read 读图片�
 /** Before what is said after a turn the author stopped (as Claude Code marks one). */
 const INTERRUPTED = '[用户中断了上一个请求，不要再继续它；只回答下面这句]'; // i18n-ignore: for the AI
 
+/** Told the model when a turn that failed or was stopped is gone on with (重试, 继续): its broken answer is left out. */
+const AGAIN = '[上一次回答中途出错或被停下了，没有完成。请从中断的地方接着完成用户上面的请求；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
+
 /**
  * A run of pi's stopped, and kept stopped until pi is idle: one asked to stop before its first request may begin all
  * the same, and go on (seen with a long answer stopped in its first seconds).
@@ -123,6 +127,23 @@ async function stopped(session) {
 		await session.abort().catch(() => {});
 		if (!session.isIdle) await new Promise((resolve) => setTimeout(resolve, 100));
 	}
+}
+
+/**
+ * A turn of pi's, `run`, followed to its end: stopped by the author, cancelled; its service refusing it (a key not
+ * right, a model not to be had), said, as an adapter's error is.
+ */
+async function turn(entry, run) {
+	await compactedIfOver(entry.session);
+	try {
+		await run();
+	} catch (error) {
+		if (!entry.cancelled) throw said(error instanceof Error ? error.message : String(error));
+	}
+	if (entry.cancelled) return { stopReason: 'cancelled' };
+	const last = entry.session.messages.at(-1);
+	if (last?.role === 'assistant' && last.stopReason === 'error') throw said(last.errorMessage || t('pi 的模型没能回答'));
+	return { stopReason: 'end_turn' };
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
@@ -323,17 +344,17 @@ function servePi(stream, env) {
 			const asked = params.prompt.map((block) => (block.type === 'text' ? block.text : '')).join('');
 			const text = interrupted ? `${INTERRUPTED}\n\n${asked}` : asked;
 			const images = params.prompt.filter((block) => block.type === 'image').map((block) => ({ type: 'image', data: block.data, mimeType: block.mimeType }));
-			await compactedIfOver(entry.session);
-			try {
-				await entry.session.prompt(text, images.length ? { images } : undefined);
-			} catch (error) {
-				if (!entry.cancelled) throw said(error instanceof Error ? error.message : String(error));
-			}
-			if (entry.cancelled) return { stopReason: 'cancelled' };
-			// Its service refused it (a key not right, a model not to be had): said, as an adapter's error is.
-			const last = entry.session.messages.at(-1);
-			if (last?.role === 'assistant' && last.stopReason === 'error') throw said(last.errorMessage || t('pi 的模型没能回答'));
-			return { stopReason: 'end_turn' };
+			return turn(entry, () => entry.session.prompt(text, images.length ? { images } : undefined));
+		}))
+		// The turn before gone wrong or stopped (重试, 继续): gone on with where it was, nothing said again. Its broken answer
+		// is left out of what the model reads (pi-ai drops errored and aborted answers), told so by a message of pi's own
+		// kind (not shown as the author's), run as pi runs a turn (its own retries, its compaction).
+		.onRequest('_studio/again', { parse: (params) => params }, told(async ({ params }) => {
+			const entry = known(params.sessionId);
+			await entry.stopping;
+			if (!entry.session.isIdle) await stopped(entry.session);
+			entry.cancelled = false;
+			return turn(entry, () => entry.session.sendCustomMessage({ customType: 'studio-again', content: AGAIN, display: false }, { triggerTurn: true }));
 		}))
 		// The author's words while it works: taken once its step is done.
 		.onRequest('_studio/steer', { parse: (params) => params }, told(async ({ params }) => {

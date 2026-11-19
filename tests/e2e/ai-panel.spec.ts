@@ -170,7 +170,7 @@ test('a turn is stopped from the send button; ＋ begins another conversation, t
 	// What it is doing now, on its row.
 	await expect(pane(page).locator('.ai-work.is-going')).toContainText('正在运行 sleep 100');
 	await send.click();
-	await expect(pane(page).locator('.ai-stop')).toHaveText('已停止');
+	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 	await expect(send).toHaveAttribute('aria-label', '发送');
 
 	// What is chosen for an AI is given to its next conversation too.
@@ -221,7 +221,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(page.locator('.studio-toast')).toContainText('连不上 Studio 的服务器');
 	await page.unroute('**/api/studio/conversations/*/cancel');
 	await pane(page).locator('.ai-send').click();
-	await expect(pane(page).locator('.ai-stop').last()).toHaveText('已停止');
+	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 });
 
 test('⚙ 模型和账号: another service, tried with a word and saved, is the one the next conversation is started for; its key never comes back', async ({ page }) => {
@@ -671,7 +671,7 @@ test('said while it works: Claude Code takes it in between; pi, once its turn is
 	await expect(input(page)).toHaveText('');
 	// Said now: what it does stopped, then said.
 	await queued.getByRole('button', { name: '立刻发' }).click();
-	await expect(pane(page).locator('.ai-stop').last()).toHaveText('已停止');
+	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('pi 模型');
 	await expect(queued).toHaveCount(0);
 });
@@ -807,11 +807,15 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await expect(compacted.locator('.ai-compaction-summary')).toHaveText('之前聊了基组的选择。');
 	await expect(ring).toHaveText('10%');
 
-	// Failed: said again with 重试.
+	// Failed: one card, what went wrong and the ways on; 重试 goes on where it broke, nothing said again, the card gone.
 	await tell(page, '出错');
-	await expect(pane(page).locator('.ai-error').last()).toBeVisible();
-	await pane(page).locator('.ai-error').last().getByRole('button', { name: '重试' }).click();
-	await expect(pane(page).locator('.ai-message').last()).toHaveText('第 2 次好了');
+	const failed = pane(page).locator('.ai-failed');
+	await expect(failed.locator('.ai-error')).toHaveText(/\S/u);
+	await expect(failed.getByRole('button')).toHaveText(['重试', '换个模型重试', '模型和账号']);
+	await failed.getByRole('button', { name: '重试', exact: true }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('接着做完了');
+	await expect(failed).toHaveCount(0);
+	await expect(pane(page).locator('.ai-user .ai-bubble', { hasText: '出错' })).toHaveCount(1);
 });
 
 test('the model tried again: one line while it is tried, its reason on hover; gone once it answers', async ({ page }) => {
@@ -819,16 +823,60 @@ test('the model tried again: one line while it is tried, its reason on hover; go
 	const notices = pane(page).locator('.ai-notice');
 	await tell(page, '模型一直没回应');
 	await expect(notices).toHaveCount(1);
-	await expect(notices).toHaveText('模型没回应，1 秒后再试（第 1/3 次）');
+	await expect(notices).toHaveText(/^模型没回应，\d 秒后再试（第 \d\/3 次）$/u);
 	await expect(notices).toHaveAttribute('title', /server_error/u);
-	// Given up: that said once, no tries left in the conversation; why in the turn's error (red) under it.
-	await expect(notices).toHaveText('试了 3 次，模型还是没回应');
-	await expect(pane(page).locator('.ai-error')).toBeVisible();
+	// Given up: one card, that said at its head, why (red) under it; no tries left in the conversation.
+	const failed = pane(page).locator('.ai-failed');
+	await expect(failed.locator('.ai-failed-title')).toHaveText('试了 3 次，模型还是没回应');
+	await expect(failed.locator('.ai-error')).toHaveText(/\S/u);
+	await expect(notices).toHaveCount(0);
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 
 	await tell(page, '模型没回应');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('这次回应了。');
-	await expect(notices).toHaveText(['试了 3 次，模型还是没回应']);
+	await expect(notices).toHaveCount(0);
+	// Not the last thing any more: what went wrong kept, the ways on gone.
+	await expect(failed.locator('.ai-failed-title')).toHaveText('试了 3 次，模型还是没回应');
+	await expect(failed.getByRole('button')).toHaveCount(0);
+});
+
+test('keys: Shift+Tab how hard it thinks, ⌘/ the model picker, Esc stops it; 继续 goes on where it was stopped, 换个模型重试 by the model chosen', async ({ page }) => {
+	await openAi(page);
+	const effort = pane(page).locator('.ai-effort');
+	await expect(effort).toHaveAttribute('aria-label', '思考：中');
+	await input(page).press('Shift+Tab');
+	await expect(effort).toHaveAttribute('aria-label', '思考：高');
+	await expect(page.locator('.studio-toast')).toContainText('思考强度：高');
+	await input(page).press('Shift+Tab');
+	await expect(effort).toHaveAttribute('aria-label', '思考：低');
+	await expect(input(page)).toBeFocused();
+
+	// ⌘/: the picker, its search taking what is typed.
+	await input(page).press('ControlOrMeta+/');
+	await expect(picker(page)).toBeVisible();
+	await page.keyboard.type('Large');
+	await page.keyboard.press('Enter');
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Large');
+
+	// Esc while it works: stopped; 继续 goes on, nothing said again.
+	await tell(page, '慢慢来');
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
+	await input(page).press('Escape');
+	const stop = pane(page).locator('.ai-stop');
+	await expect(stop).toContainText('已停止');
+	await stop.getByRole('button', { name: '继续' }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('接着做完了');
+	await expect(stop).toHaveCount(0);
+	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['慢慢来']);
+
+	// 换个模型重试: the picker says what for; the model chosen, then gone on with by it.
+	await tell(page, '出错');
+	await pane(page).locator('.ai-failed').getByRole('button', { name: '换个模型重试' }).click();
+	await expect(picker(page).locator('.ai-picker-purpose')).toContainText('换个模型重试');
+	await pick(page, 'Small').click();
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Small');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('接着做完了');
+	await expect(pane(page).locator('.ai-failed')).toHaveCount(0);
 });
 
 /** A long conversation of before, kept in the tests' chats/ (words, formulas, code, thinking, commands); its id. */

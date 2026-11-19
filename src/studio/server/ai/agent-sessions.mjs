@@ -44,6 +44,12 @@ const SAVE_AFTER = 400;
 /** States a conversation is gone on with from: its agent's session loaded again, in a new adapter. */
 const ASLEEP = new Set(['saved', 'closed', 'failed']);
 /** The pictures the author may give with what they say, by extension. */
+/** What says a turn went wrong or was stopped: taken away when it is gone on with (again). */
+const GONE_WRONG = new Set(['error', 'notice', 'stop']);
+
+/** Told an agent other than pi in this process when a turn that failed or was stopped is gone on with (重试, 继续). */
+const AGAIN = '[上一次回答中途出错或被停下了，没有完成。请从中断的地方接着完成我上面的请求；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
+
 const PICTURE_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 /**
  * An adapter left running takes 100–300 MB (Codex's two processes): those of conversations not spoken in for this
@@ -665,6 +671,54 @@ class AgentSession {
 		const turn = this.#here
 			? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message') }, ...images], _meta: { studioContext: contextBlock(where, 'standing') } })
 			: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where) }, ...images] });
+		this.#follow(turn);
+	}
+
+	/**
+	 * The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): what said so taken away (the error, the
+	 * notices of tries, the stop), the agent asked to finish it, nothing said again. pi in this process leaves its broken
+	 * answer out and is told so in a message of its own (`_studio/again`); another agent is told so in words.
+	 */
+	again() {
+		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
+		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
+		let end = this.items.length;
+		while (end > asked + 1 && GONE_WRONG.has(this.items[end - 1].kind)) end -= 1;
+		this.#drop(this.items.slice(end));
+		this.#setState('running');
+		// Gone on with by an agent that does not remember it (another AI chosen to try it again): what was asked told it
+		// again, with the gist of what came before (handoff.mjs), as a first thing said to it is.
+		if (this.#forgot) {
+			const last = this.items[asked];
+			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
+			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {});
+			this.#forgot = false;
+			return this.#follow(this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] }));
+		}
+		this.#follow(
+			this.#here
+				? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId })
+				: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: AGAIN }] }),
+		);
+	}
+
+	/** Items taken out of the conversation (what said a turn went wrong, gone on with now); its page still had them up to before. */
+	#drop(gone) {
+		if (!gone.length) return;
+		const ids = new Set(gone.map((item) => item.id));
+		if (this.pageThrough && ids.has(this.pageThrough)) {
+			const at = this.items.findIndex((item) => item.id === this.pageThrough);
+			const kept = this.items.slice(0, at).findLast((item) => !ids.has(item.id));
+			this.pageThrough = kept?.id ?? null;
+		}
+		this.items = this.items.filter((item) => !ids.has(item.id));
+		for (const id of ids) this.#byId.delete(id);
+		this.#tell({ type: 'gone', ids: [...ids] });
+	}
+
+	/** A turn begun (`turn`, the agent's answer to it): over, said as it ended. */
+	#follow(turn) {
 		const turnNumber = ++this.#turns;
 		void turn.then(
 			(done) => {
