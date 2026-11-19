@@ -480,6 +480,8 @@ export type ConversationEvent =
 	| { type: 'all'; session: Conversation; items: ConversationItem[] }
 	| { type: 'item'; item: ConversationItem }
 	| { type: 'append'; id: string; text: string }
+	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
+	| { type: 'gone'; ids: string[] }
 	| { type: 'session'; session: Conversation }
 	/** Its connection to the server gone; followed again (it comes back as `all`). */
 	| { type: 'lost' };
@@ -558,6 +560,11 @@ export async function keepConversationFile(id: string, file: File): Promise<stri
 /** A question it asked, answered: what was chosen (`accept`), skipped (`decline`). */
 export async function answerQuestion(id: string, question: string, answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<void> {
 	await request(`${conversationApi(id, 'questions')}/${encodeURIComponent(question)}`, jsonOptions('POST', answer));
+}
+
+/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
+export async function againConversation(id: string): Promise<void> {
+	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
 }
 
 export async function stopConversation(id: string): Promise<void> {

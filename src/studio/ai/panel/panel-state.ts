@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import {
+	againConversation,
 	answerConversation,
 	closeConversation,
 	deleteConversation,
@@ -104,6 +105,11 @@ export type PanelState = {
 	pastes: string[];
 	/** Said while it worked, to one that cannot take words then: each said in turn once it is done. */
 	queued: Said[];
+	/**
+	 * The model picker asked open (⌘/, 换个模型重试): what the model chosen is for, counted so each ask is one (0: not
+	 * asked yet).
+	 */
+	picking: { purpose: 'switch' | 'retry'; at: number };
 };
 
 export type Picture = { id: string; blob: Blob; url: string };
@@ -190,6 +196,10 @@ export function mentionsIn(markdown: string, pages: ArticleRef[]): ArticleRef[] 
 	return pages.filter((page) => slugs.has(page.slug)).map(({ slug, title }) => ({ slug, title }));
 }
 
+const LEVEL_NAMES: Record<string, string> = { default: t('默认'), off: t('关'), minimal: t('最低'), low: t('低'), medium: t('中'), high: t('高'), xhigh: t('很高'), max: t('最高'), ultra: t('极限') };
+/** How hard it thinks, as the Studio says it. */
+export const levelName = (choice: { value: string; name: string }): string => LEVEL_NAMES[choice.value] ?? choice.name;
+
 export const sameChoice = (one: ModelChoice, other: ModelChoice): boolean => one.agent === other.agent && (one.provider ?? '') === (other.provider ?? '') && one.value === other.value;
 
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
@@ -232,6 +242,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		quotes: [],
 		pastes: [],
 		queued: [],
+		picking: { purpose: 'switch', at: 0 },
 	});
 	const get = store.get;
 	const set = store.set;
@@ -386,6 +397,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 				set({ items: at >= 0 ? items.map((entry, index) => (index === at ? event.item : entry)) : [...items, event.item] });
 				break;
 			}
+			case 'gone': {
+				const gone = new Set(event.ids);
+				set({ items: get().items.filter((item) => !gone.has(item.id)) });
+				break;
+			}
 			case 'append':
 				pieces.set(event.id, (pieces.get(event.id) ?? '') + event.text);
 				frame ||= requestAnimationFrame(flushPieces);
@@ -451,7 +467,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		else say('');
 	}
 
-	async function submit(): Promise<void> {
+	/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
+	async function submit(queue = false): Promise<void> {
 		const { draft, pictures, files, quotes, pastes } = get();
 		const text = draft.trim();
 		if (!text && !pastes.length) return;
@@ -463,7 +480,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			// Words in between go alone: with something selected in the article (its chip shown), said once it is done, with it.
 			const { article, leftOut, selectionLeftOut } = get();
 			const selecting = Boolean(article && leftOut !== article.slug && !selectionLeftOut && host.hasSelection());
-			if (shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !selecting) await steer(shown.id, text);
+			if (!queue && shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !selecting) await steer(shown.id, text);
 			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [] });
 			return;
 		}
@@ -520,14 +537,26 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		return shown.serviceId ?? (kind === 'claude' ? 'claude-account' : kind === 'pi' ? 'pi-own' : null);
 	}
 
+	/** The model it speaks with now, as the model menu has it (a starred one is the same). */
+	function currentChoice(shown: Conversation): ModelChoice | null {
+		const model = shown.configOptions.find((option) => option.category === 'model' && option.type === 'select');
+		if (!model) return null;
+		const kind = get().agents.find((entry) => entry.id === shown.agent.id)?.kind;
+		return { agent: shown.agent.id, provider: kind === 'claude' ? currentService(shown) : null, value: String(model.currentValue), name: '' };
+	}
+
 	/**
 	 * A model chosen in the menu: one of the conversation's, set; one of another service (Claude Code's) or another
 	 * AI's, the conversation gone on with by it first.
 	 */
-	async function switchTo(choice: ModelChoice): Promise<void> {
+	/** Whether it was switched. */
+	async function switchTo(choice: ModelChoice): Promise<boolean> {
 		const shown = get().conversation;
-		if (!shown) return;
-		if (shown.state === 'running') return host.toast(t('它还在做事：等它做完再换'));
+		if (!shown) return false;
+		if (shown.state === 'running') {
+			host.toast(t('它还在做事：等它做完再换'));
+			return false;
+		}
 		const otherAgent = choice.agent !== shown.agent.id;
 		const otherService = choice.provider !== null && choice.provider !== currentService(shown);
 		let now = shown;
@@ -538,7 +567,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 				now = await switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
 			} catch (error) {
 				say(error instanceof Error ? error.message : t('没能换'), true);
-				return;
+				return false;
 			} finally {
 				set({ switching: false });
 			}
@@ -548,7 +577,41 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			sessionSaid();
 		}
 		const model = now.configOptions.find((option) => option.category === 'model');
-		if (choice.value && model && model.currentValue !== choice.value) actions.setOption(model.id, choice.value);
+		if (choice.value && model && model.currentValue !== choice.value) return setOption(model.id, choice.value);
+		return true;
+	}
+
+	/** An option of the conversation (mode, model, effort) changed; given again to the next conversation with this AI. */
+	async function setOption(id: string, value: string): Promise<boolean> {
+		const shown = get().conversation;
+		if (!shown) return false;
+		const agent = shown.agent.id;
+		try {
+			const changed = await setConversationOption(shown.id, id, value);
+			if (get().conversation?.id === changed.id) set({ conversation: changed });
+			let chosen: Record<string, string> = {};
+			try {
+				chosen = JSON.parse(remembered(OPTIONS_KEY(agent)) ?? '{}') as Record<string, string>;
+			} catch {
+				// Kept wrong: started afresh.
+			}
+			remember(OPTIONS_KEY(agent), JSON.stringify({ ...chosen, [id]: value }));
+			return true;
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能改'));
+			return false;
+		}
+	}
+
+	/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
+	async function again(): Promise<void> {
+		const shown = get().conversation;
+		if (!shown || shown.state === 'running') return;
+		try {
+			await againConversation(shown.id);
+		} catch (error) {
+			say(error instanceof Error ? error.message : t('没能重试'), true);
+		}
 	}
 
 	async function steer(id: string, text: string): Promise<void> {
@@ -586,7 +649,30 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		say,
 		/** ⚙: 设置 › AI › 模型和账号. */
 		openModels: () => openSettings('ai-models'),
-		submit: () => void submit(),
+		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
+		submit: (queue = false) => void submit(queue),
+		/** The model picker opened (⌘/), or opened to try the last turn again by the model chosen (换个模型重试). */
+		pick: (purpose: 'switch' | 'retry' = 'switch') => set({ picking: { purpose, at: get().picking.at + 1 } }),
+		/** How hard it thinks, the next level of those it has (Shift+Tab): said, as it is not seen while typing. */
+		cycleEffort(): void {
+			const option = get().conversation?.configOptions.find((entry) => entry.type === 'select' && entry.category === 'thought_level');
+			if (!option) return host.toast(t('这个模型不能调思考强度'));
+			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
+			if (choices.length < 2) return;
+			const at = choices.findIndex((choice) => choice.value === String(option.currentValue));
+			const next = choices[(at + 1) % choices.length]!;
+			void setOption(option.id, next.value).then((changed) => changed && host.toast(t('思考强度：{level}', { level: levelName(next) })));
+		},
+		/** The next (or the one before) of the models starred (⌥⌘↓, ⌥⌘↑): the conversation gone on with by it. */
+		cycleFavorite(step: 1 | -1): void {
+			const { favorites, conversation } = get();
+			if (!favorites.length) return host.toast(t('先在模型菜单里给几个模型点 ☆，设为常用'));
+			const current = conversation ? currentChoice(conversation) : null;
+			const at = current ? favorites.findIndex((choice) => sameChoice(choice, current)) : -1;
+			const next = favorites[(at + step + favorites.length) % favorites.length]!;
+			if (current && sameChoice(next, current)) return;
+			void switchTo(next).then((switched) => switched && host.toast(t('换到 {name}', { name: next.name })));
+		},
 		/** Stopped while it works, else what is typed said. */
 		sendOrStop(): void {
 			const shown = get().conversation;
@@ -635,24 +721,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			void beginAfresh().then(() => set({ focusAsked: get().focusAsked + 1 }));
 		},
 		/** An option of the conversation (mode, model, effort) changed; given again to the next conversation with this AI. */
-		setOption(id: string, value: string): void {
-			const shown = get().conversation;
-			if (!shown) return;
-			const agent = shown.agent.id;
-			setConversationOption(shown.id, id, value).then(
-				(changed) => {
-					if (get().conversation?.id === changed.id) set({ conversation: changed });
-					let chosen: Record<string, string> = {};
-					try {
-						chosen = JSON.parse(remembered(OPTIONS_KEY(agent)) ?? '{}') as Record<string, string>;
-					} catch {
-						// Kept wrong: started afresh.
-					}
-					remember(OPTIONS_KEY(agent), JSON.stringify({ ...chosen, [id]: value }));
-				},
-				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能改')),
-			);
-		},
+		setOption: (id: string, value: string) => void setOption(id, value),
 		/** 重试 after what the status says went wrong. */
 		retryStatus(): void {
 			const { retry } = get().status;
@@ -660,13 +729,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			else if (retry === 'last') actions.retry();
 			else if (retry === 'start') void beginAfresh();
 		},
-		/** What was said last, said again (it failed): with what was told and given with it. */
-		retry(): void {
-			const last = get().items.findLast((item): item is Extract<ConversationItem, { kind: 'user' }> => item.kind === 'user' && !item.steer);
-			if (!last || get().conversation?.state === 'running') return;
-			const pages = host.articles();
-			const mentions = (last.context?.mentionSlugs ?? []).flatMap((slug) => pages.filter((page) => page.slug === slug).map(({ slug: named, title }) => ({ slug: named, title })));
-			void send({ id: crypto.randomUUID(), text: last.text, mentions, pictures: [], files: [], quotes: last.quotes ?? [], pastes: last.pastes ?? [], kept: last.pictures ?? [], keptFiles: last.files ?? [] });
+		/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): what was said not said again. */
+		retry: () => void again(),
+		/** The last turn tried again by another model (it failed with this one): switched to it, then gone on with. */
+		retryWith(choice: ModelChoice): void {
+			void switchTo(choice).then((switched) => (switched ? again() : undefined));
 		},
 		/**
 		 * Files given with what is said next (pasted, dropped): pictures shown to it, when it takes pictures (or has not

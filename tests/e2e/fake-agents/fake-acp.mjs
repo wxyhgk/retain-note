@@ -85,7 +85,7 @@ const app = agent({ name: 'fake' })
 		if (said.includes('没回应')) {
 			for (const attempt of [1, 2]) {
 				await update({ sessionUpdate: 'notice', severity: 'info', title: `模型没回应，${attempt} 秒后再试（第 ${attempt}/3 次）`, description: 'server_error: The model failed to generate a response.', _meta: { studio: { passing: true } } });
-				await pause(said.includes('一直') ? 400 : 20);
+				await pause(said.includes('一直') ? 1500 : 20);
 			}
 			if (said.includes('一直')) {
 				await update({ sessionUpdate: 'notice', severity: 'warning', title: '试了 3 次，模型还是没回应', description: '' });
@@ -112,6 +112,11 @@ const app = agent({ name: 'fake' })
 		if (said.startsWith('用量')) {
 			await update({ sessionUpdate: 'usage_update', used: 170000, size: 200000, cost: { amount: 0.42, currency: 'USD' } });
 			await words('agent_message_chunk', '用了不少。');
+			return { stopReason: 'end_turn' };
+		}
+		// A turn gone wrong or stopped, gone on with (重试, 继续: agent-sessions.mjs again): nothing said again.
+		if (said.includes('上一次回答中途出错或被停下了')) {
+			await words('agent_message_chunk', '接着做完了');
 			return { stopReason: 'end_turn' };
 		}
 		// Fails the first time it is asked, answers the next.

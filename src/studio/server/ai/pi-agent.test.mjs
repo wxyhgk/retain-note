@@ -36,6 +36,12 @@ async function fakeService(t, picturePath = '') {
 			response.end(JSON.stringify({ error: { message: 'The request contains invalid parameters.', type: 'invalid_request_error' } }));
 			return;
 		}
+		// Refused for what is said (not for its size, not to be tried again by pi itself).
+		if (said.includes('服务坏了')) {
+			response.writeHead(400, { 'content-type': 'application/json' });
+			response.end(JSON.stringify({ error: { message: 'bad request', type: 'invalid_request_error' } }));
+			return;
+		}
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		// Each answer says what it used (the context counted from it): much, after 很长.
 		const used = said.includes('很长') && !summarizing ? 230_000 : 1200;
@@ -312,4 +318,28 @@ test('pi asks no one before a command, so the Studio does: a push refused, delet
 	session.answer(session.items.findLast((item) => item.kind === 'permission').id, 'allow');
 	await until(session, (s) => s.state === 'idle');
 	assert.equal(existsSync(join(cwd, 'old-notes')), false);
+});
+
+test('pi: a turn gone wrong, gone on with where it broke (重试): its broken answer not sent again, what was asked not said again', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
+
+	session.prompt('服务坏了吗');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(session.items.at(-1).kind, 'error');
+	session.again();
+	await until(session, (s) => s.state === 'idle');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message']);
+	assert.match(session.items[1].text, /^收到：\[上一次回答中途出错或被停下了/u);
+	// What the model was sent: what was asked once, then pi's word to go on; no answer between them (the broken one left out).
+	const sent = service.asked.at(-1).filter((message) => message.role !== 'system' && message.role !== 'developer');
+	const words = (message) => (typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join(''));
+	assert.deepEqual(sent.map((message) => message.role), ['user', 'user']);
+	assert.match(words(sent[0]), /^服务坏了吗/u);
+	assert.match(words(sent[1]), /上一次回答中途出错或被停下了/u);
 });

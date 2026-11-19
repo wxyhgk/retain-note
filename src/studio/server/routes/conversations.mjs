@@ -141,6 +141,11 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		else session.prompt(text, await contextOf(context), { pictures: Array.isArray(pictures) ? pictures : [], files: Array.isArray(files) ? files : [], quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] });
 		return reply(202, { id: params.id });
 	});
+	// The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again.
+	api.post('/conversations/:id/again', async ({ params }) => {
+		(await awake(params.id)).again();
+		return reply(202, { id: params.id });
+	});
 	api.post('/conversations/:id/cancel', ({ params }) => {
 		conversations.get(params.id).cancel();
 		return { id: params.id };
