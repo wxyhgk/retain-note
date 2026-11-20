@@ -6,7 +6,7 @@ import type { MarkType } from '@milkdown/prose/model';
 import { $markSchema, $prose, $remark } from '@milkdown/utils';
 import remarkInlineMarks from '@blog/markdown/plugins/remark-inline-marks.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { keyHint } from './block-actions.ts';
+import { keyHint } from './key-hint.ts';
 
 /**
  * Highlight, underline, superscript, subscript and keys (SiYuan's and Notion's), each a mark

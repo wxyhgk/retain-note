@@ -14,7 +14,7 @@ import { buildBlocks } from '@blog/kernel/testing.mjs';
 import { markdownPlugins } from '@blog/markdown/pipeline.mjs';
 
 import * as widget from '../build.mjs';
-import { publicArticlePath, unpinnedScripts, widgetDocument, widgetFile, widgetOptions, widgetReads } from '../widgets.mjs';
+import { publicArticlePath, unpinnedScripts, widgetDocument, widgetFile, widgetOptions, widgetReads } from '@blog/markdown/widgets/widgets.mjs';
 
 const { remarkPlugins, rehypePlugins } = markdownPlugins({ blocks: await buildBlocks(widget) });
 const render = async (markdown: string, path?: string) => {

@@ -3,7 +3,7 @@ import { Check, FileText, Plus } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
-import { boardLists, freeColumnName, shown, shownDate, type Column, type Row } from './database-config';
+import { boardLists, freeColumnName, shown, shownDate, type Column, type Row } from '@blog/database/config.ts';
 import { Pill } from './database-parts';
 import { ROW_DRAG } from './DatabaseTable';
 import type { Database } from './DatabaseView';

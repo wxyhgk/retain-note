@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { StudioBlock } from '@blog/kernel/studio.ts';
 
-import { WIDGET_LANGUAGE } from './widgets.mjs';
+import { WIDGET_LANGUAGE } from '@blog/markdown/widgets/widgets.mjs';
 import { setWidgetFiles, showWidgetErrors, widgetFilesChanged } from './widget-host.ts';
 import { insertWidget, observeWidgets, widgetLanguageDescription, widgetPreview } from './widget-block.ts';
 import widgetCss from './widgets.css?raw';

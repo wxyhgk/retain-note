@@ -1,7 +1,8 @@
 import { AppWindow, Copy, ExternalLink, Eye, History, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, Table, Trash2, Upload } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { movedPath, studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
+import { movedPath } from '@blog/markdown/articles/article-references.mjs';
+import { studioFileUrl } from '../../api/file-url.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { officeKind, tableSource } from '@blog/office/kinds.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';

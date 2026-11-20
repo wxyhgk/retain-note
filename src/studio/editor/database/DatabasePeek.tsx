@@ -7,7 +7,7 @@ import { drawAiMarkdownNear } from '../../ai/ai-markdown';
 import { cn } from '@studio/lib/utils';
 import { TYPE_ICONS } from './database-parts';
 import { Cell } from './DatabaseTable';
-import type { Row } from './database-config';
+import type { Row } from '@blog/database/config.ts';
 import type { Database } from './DatabaseView';
 
 /**

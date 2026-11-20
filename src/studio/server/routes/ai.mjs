@@ -1,7 +1,7 @@
 import { askAboutImage } from '../ai/ai-vision.mjs';
 import { insertBelowImage } from '../articles/image-insert.mjs';
 import { OCR_COMMAND, startPdfOcr } from '../tasks/pdf-ocr.mjs';
-import { commandWords } from '../tasks/tasks.mjs';
+import { commandWords } from '@blog/process/tasks.mjs';
 import { refuse, reply } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@blog/compute": "*",
+    "@blog/i18n": "*",
     "@blog/office": "*",
     "@blog/science": "*",
     "@codemirror/language": "^6.12.4",

@@ -3,10 +3,10 @@ import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Ch
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
-import { boardLists, calcKinds, calcName, calculate, DEFAULT_WIDTH, filterOps, shown, TITLE, TITLE_WIDTH, type Column, type Row } from './database-config';
+import { boardLists, calcKinds, calcName, calculate, DEFAULT_WIDTH, filterOps, shown, TITLE, TITLE_WIDTH, type Column, type Row } from '@blog/database/config.ts';
 import { CellField, DatePicker, DateText, MenuLine, MenuRow, OptionPicker, Pill, Pop, TYPE_ICONS, TypeList, typeName } from './database-parts';
 import type { Database, Spot } from './DatabaseView';
-import { cellsOf, copiedText, pastedValue, tableText } from './table-clipboard';
+import { cellsOf, copiedText, pastedValue, tableText } from '@blog/database/clipboard.ts';
 
 /** What a row or a column being dragged carries (its folder name, its name). */
 export const ROW_DRAG = 'text/x-studio-row';

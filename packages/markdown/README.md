@@ -8,6 +8,7 @@
 | `plugins/` | remark/rehype 插件：GFM 选项、`\(` `\[` 公式、插件认领的块（`remark-blocks`、`rehype-blocks`）、提示框、图注、文献引用、代码文件、Office 卡片、HTML 安全、KaTeX + mhchem |
 | `syntax.mjs` | 文章的 Markdown 语法：GFM（按我们的选项）加公式。构建、Studio 切块比较、找链接、找文件引用、找小节都用它读，所以结果一致（编辑器是 Milkdown 自己的解析器，用同样的选项） |
 | `pipeline.mjs` | `markdownPlugins({ macrosFor, blocks })`：按顺序排好的全部插件，给 unified 或 Astro 用；`blocks` 是插件认领的块（`@blog/kernel`，化学块、交互模块、计算块都在 `plugins/` 里） |
+| `widgets/` | 交互模块（```widget）的页面和桥：模块的选项、给框用的 HTML、它读的文件在哪。编辑器、博客、AI 验模块（`check_widgets`）都用这一份 |
 | `callouts/`、`figures/`、`references/`、`code-files/` | 每种写法自己的规则、样式和浏览器里的代码 |
 
 网站要提供的东西：

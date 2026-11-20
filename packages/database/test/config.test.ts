@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { boardLists, freeColumnName, newView, readConfig, renamedInViews, shownDate, switchView, visibleRows, writeConfig, type Row } from '../src/studio/editor/database/database-config.ts';
+import { boardLists, freeColumnName, newView, readConfig, renamedInViews, shownDate, switchView, visibleRows, writeConfig, type Row } from '../config.ts';
 
 const rows: Row[] = [
 	{ slug: 'a', title: 'TS1', icon: '', props: { 方法: 'B3LYP', 能量: -76.4, 标签: ['opt', 'ts'], 完成: true, 日期: '2026-10-20' } },
@@ -75,7 +75,7 @@ test('dates as they are shown; a column name not taken', () => {
 });
 
 test('what is worked out of a column under the table, by its kind', async () => {
-	const { calculate, calcKinds } = await import('../src/studio/editor/database/database-config.ts');
+	const { calculate, calcKinds } = await import('../config.ts');
 	const rows = [
 		{ slug: 'a', title: 'A', icon: '', props: { 能量: -76.4, 日期: '2026-10-01', 收敛: true, 标签: ['opt', 'ts'] } },
 		{ slug: 'b', title: 'B', icon: '', props: { 能量: -76.6, 日期: '2026-10-11', 标签: ['ts'] } },
@@ -97,7 +97,7 @@ test('what is worked out of a column under the table, by its kind', async () => 
 	assert.equal(calculate('sum', [], number), '');
 	assert.ok(!calcKinds('text').includes('sum'));
 	// Kept in the block only as its column offers it.
-	const { readConfig } = await import('../src/studio/editor/database/database-config.ts');
+	const { readConfig } = await import('../config.ts');
 	assert.deepEqual(readConfig(JSON.stringify({ columns: [{ name: '能量', type: 'number' }, { name: '备注', type: 'text' }], calcs: { 能量: 'sum', 备注: 'sum', 标题: 'none', 没有: 'count' } })).calcs, { 能量: 'sum', 标题: 'none' });
 });
 

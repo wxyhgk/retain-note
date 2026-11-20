@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { commandWords } from '../tasks/tasks.mjs';
+import { commandWords } from '@blog/process/tasks.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 

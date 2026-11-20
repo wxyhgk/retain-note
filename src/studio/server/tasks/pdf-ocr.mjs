@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { autoSlug, freeSlug } from '../../pages/page-names.ts';
 import { fromPaddleMarkdown } from './ocr-markdown.mjs';
-import { runProgram } from './tasks.mjs';
+import { runProgram } from '@blog/process/tasks.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -31,7 +31,7 @@ function withBody(source, placeholder, body) {
 }
 
 /**
- * @param {{ tasks: import('./tasks.mjs').Tasks, articles: import('../articles/article-repository.mjs').ArticleRepository, blogRoot: string, slug: string, path: string, env: Record<string, string>, command?: string[] }} options
+ * @param {{ tasks: import('@blog/process/tasks.mjs').Tasks, articles: import('../articles/article-repository.mjs').ArticleRepository, blogRoot: string, slug: string, path: string, env: Record<string, string>, command?: string[] }} options
  * @returns {Promise<{ task: string, page: { slug: string, title: string, href: string } }>}
  */
 export async function startPdfOcr({ tasks, articles, blogRoot, slug, path, env, command = OCR_COMMAND }) {

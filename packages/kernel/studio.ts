@@ -81,6 +81,8 @@ export type StudioHost = {
 		 * block (`link`: its state and options, changed by the page, its picture kept for the blog).
 		 */
 		frame(id: string, entry: string, height: number, link: AppBlockLink): HTMLElement;
+		/** The apps there are, each with the blocks it gives the articles (its app.json's `blocks`), or what is wrong with it. */
+		list(): Promise<Array<{ id: string; name: string; icon: string; problem?: string; blocks: Array<{ fence: string; entry: string; height: number; title: string }> }>>;
 	};
 	/** The plugins' API on the dev server (plugins/*\/server.mjs), as JSON; a failed request throws its error. */
 	api: {

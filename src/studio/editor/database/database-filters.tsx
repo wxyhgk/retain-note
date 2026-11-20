@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ListFilter, Plus, Trash2,
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
-import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from './database-config';
+import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
 import { DatePicker, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 
 /** Filters and order, as Notion's: the toolbar's buttons, the chips of those in force under it, and what each chip opens. */

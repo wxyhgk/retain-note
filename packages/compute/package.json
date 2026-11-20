@@ -7,8 +7,9 @@
     "./*": "./*"
   },
   "dependencies": {
+    "@blog/i18n": "*",
+    "@blog/kernel": "*",
     "@blog/science": "*",
-    "@blog/ui": "*",
-    "@blog/kernel": "*"
+    "@blog/ui": "*"
   }
 }

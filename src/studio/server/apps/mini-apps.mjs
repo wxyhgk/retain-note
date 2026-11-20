@@ -3,7 +3,7 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
-import { colorDeclarations, siteColors } from '../../../styles/palette.mjs';
+import { colorDeclarations, siteColors } from '@blog/ui/palette.mjs';
 import { publicFetch } from './public-fetch.mjs';
 import { t } from '@blog/i18n/index.mjs';
 

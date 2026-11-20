@@ -16,11 +16,6 @@ import { blockHeight, picturePath, picturePaths, stateHash } from './app-blocks.
  * The apps are asked for as the Studio starts (one request on this machine): the editor knows its blocks before it
  * draws an article. An app given a block later is taken in when the Studio is opened again.
  */
-type Listed = { id: string; name: string; icon: string; problem?: string; blocks: Array<{ fence: string; entry: string; height: number; title: string }> };
-
-const listed: Listed[] = await fetch('/api/studio/apps')
-	.then((response) => (response.ok ? (response.json() as Promise<{ apps: Listed[] }>) : { apps: [] }))
-	.then((answer) => answer.apps ?? [], () => []);
 
 export const name = 'app-blocks';
 export const description = t('小程序的块：apps/ 里的小程序在 app.json 里写了 blocks，页面里就能用它的块（比如 ```structura），由小程序的页面画、改；博客上显示它存下的图。');
@@ -64,7 +59,8 @@ function pictureFile(data: string, type: string, name: string): File {
 	return new File([data], name, { type: 'image/svg+xml' });
 }
 
-export function apply(ctx: Context): void {
+export async function apply(ctx: Context): Promise<void> {
+	const listed = await ctx.studio.apps.list().catch(() => []);
 	// Blocks changed by their own page (fence, options, state): their preview kept as it is, the frame not loaded again.
 	const changedByPage = new Set<string>();
 	const keyOf = (fence: string, meta: string, state: string) => `${fence}\n${meta}\n${state}`;

@@ -8,7 +8,7 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, StudioPathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
-import { relinkDatabases } from '../../../articles/database-blocks.mjs';
+import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
 import { ArticleValidationError, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';

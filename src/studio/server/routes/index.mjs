@@ -35,7 +35,7 @@ import { taskRoutes } from './tasks.mjs';
  * @property {import('../drive/drive.mjs').Drive} drive
  * @property {import('../drive/drive-text.mjs').DriveText} driveText
  * @property {import('../system/terminal-host.mjs').TerminalHost} terminals
- * @property {import('../tasks/tasks.mjs').Tasks} tasks
+ * @property {import('@blog/process/tasks.mjs').Tasks} tasks
  * @property {import('../apps/mini-apps.mjs').MiniApps} miniApps
  * @property {import('../apps/project-apps.mjs').ProjectApps} projectApps the project apps' development servers
  * @property {import('../apps/app-checkpoints.mjs').AppCheckpoints} appCheckpoints the apps' code as it was before an AI changed it

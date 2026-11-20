@@ -8,8 +8,8 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { t } from '@blog/i18n/index.mjs';
-import { referenceText, sourceOf } from '../../../articles/database-blocks.mjs';
-import { readConfig, writeConfig, type DatabaseConfig } from './database-config';
+import { referenceText, sourceOf } from '@blog/database/blocks.mjs';
+import { readConfig, writeConfig, type DatabaseConfig } from '@blog/database/config.ts';
 import { LinkedDatabase, type DatabaseSpace } from './DatabaseLinked';
 import { said } from './database-parts';
 import { DatabaseView } from './DatabaseView';
@@ -18,7 +18,7 @@ import './database.css';
 
 /**
  * A ```database block (数据库, as Notion's). A database is a page of its own (`type: database`), its rows the pages under
- * it (server/articles/databases.mjs); in that page its block is its settings (database-config.ts: its columns, view,
+ * it (server/articles/databases.mjs); in that page its block is its settings (@blog/database/config.ts: its columns, view,
  * filters, order, the template a new row is made from), changed in the view as an edit of the page (undone as one), the
  * database the whole page. In any other page a block names it (`{"source": "<its folder>"}`) and shows it there, its
  * settings read from its page and written back there (DatabaseLinked.tsx). A block from before databases were pages

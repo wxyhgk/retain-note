@@ -1,0 +1,12 @@
+{
+  "name": "@blog/process",
+  "private": true,
+  "description": "Programs the Studio runs for the author: background tasks with their logs (Tasks), a program run in the author's login shell and stopped as a whole process group (runProgram), process groups ended with the server however it ends (endWithServer), and a command line split into its words.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@blog/i18n": "*"
+  }
+}

@@ -1,9 +1,10 @@
 import type { HastElement } from '@blog/markdown/code-files/render.mjs';
-import { articlePath, studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
+import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { studioFileUrl } from './file-url.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import type { ArticleFileEntry, ArticleIssue, ArticlePayload, ArticleSummary, Backlink, GitStatus, HistoryEntry, HistoryReason, SearchResult, TrashEntry } from '../types.ts';
-import type { DatabaseConfig } from '../editor/database/database-config.ts';
+import type { DatabaseConfig } from '@blog/database/config.ts';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
 	let response: Response;
@@ -733,7 +734,7 @@ export async function orderConversations(ids: string[]): Promise<void> {
 	await request('/api/studio/conversations/order', jsonOptions('PUT', { ids }));
 }
 
-/** A background task (server/tasks/tasks.mjs), without its log. */
+/** A background task (@blog/process/tasks.mjs), without its log. */
 export type TaskSummary = { id: string; kind: string; title: string; slug: string | null; state: 'running' | 'done' | 'failed' | 'cancelled'; started: number; ended: number | null; error: string | null; result: unknown; logSize: number };
 export type TaskEvent = { type: 'all'; tasks: TaskSummary[] } | { type: 'task'; task: TaskSummary } | { type: 'log'; id: string; text: string };
 

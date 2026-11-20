@@ -7,7 +7,7 @@ import test from 'node:test';
 import { ArticleRepository } from '../articles/article-repository.mjs';
 import { fromPaddleMarkdown } from './ocr-markdown.mjs';
 import { startPdfOcr } from './pdf-ocr.mjs';
-import { Tasks } from './tasks.mjs';
+import { Tasks } from '@blog/process/tasks.mjs';
 
 // What PaddleOCR's document parsing gave for a page with a heading, a formula, a picture with its caption and a
 // table (paddleocr api --model_type doc_parsing --output_md, 2026-10).

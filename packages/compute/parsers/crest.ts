@@ -1,3 +1,4 @@
+import { HARTREE_IN_KCAL } from '@blog/science/chem/chem.mjs';
 import type { XyzFrame } from './xyz-frames.ts';
 
 /**
@@ -45,7 +46,7 @@ export function parseCrestOutput(text: string): CrestOutput {
 	};
 }
 
-export const HARTREE_IN_KCAL = 627.509474;
+export { HARTREE_IN_KCAL };
 const BOLTZMANN_KCAL = 0.0019872043;
 
 export type Conformer = { index: number; energy: number; relative: number; population: number };

@@ -44,7 +44,7 @@ test('settings become one rule per mode, the later over the earlier', () => {
 });
 
 test('the defaults listed are the ones the stylesheets have', () => {
-	const sheets = ['../../../src/styles/global.css', '../../../src/studio/tokens.css'].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
+	const sheets = ['../../ui/global.css', '../../../src/studio/tokens.css'].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
 	// The first (light, :root) value of each property.
 	const declared = new Map<string, string>();
 	for (const sheet of sheets) {

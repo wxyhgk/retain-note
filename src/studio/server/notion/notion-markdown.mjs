@@ -2,7 +2,7 @@ import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 
 import { articleSyntax } from '@blog/markdown/syntax.mjs';
-import { referenceText } from '../../../articles/database-blocks.mjs';
+import { referenceText } from '@blog/database/blocks.mjs';
 import { fenceOfNotion } from './notion-languages.mjs';
 
 /**

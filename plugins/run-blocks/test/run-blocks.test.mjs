@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { isResult, runnerOf } from '../run-blocks.mjs';
 import { runBlock } from '../server.mjs';
+import { stopAllPrograms } from '@blog/process/tasks.mjs';
 
 test('a block runs in its article’s folder: what it wrote, how it ended; one that runs too long is stopped', async (t) => {
 	const article = await mkdtemp(join(tmpdir(), 'run-block-'));
@@ -25,4 +26,14 @@ test('a block runs in its article’s folder: what it wrote, how it ended; one t
 	assert.equal(runnerOf('Python')?.program, 'python3');
 	assert.ok(isResult('output', 'title="运行结果"'));
 	assert.ok(!isResult('output', 'title="opt.log"'));
+});
+
+test('a block still running when the Studio stops is stopped with it (its process group, what it started too)', async (t) => {
+	const article = await mkdtemp(join(tmpdir(), 'run-block-'));
+	t.after(() => rm(article, { recursive: true, force: true }));
+	const running = runBlock({ language: 'sh', code: 'sleep 30', cwd: article, shell: '/bin/sh', limit: 60_000 });
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	stopAllPrograms();
+	const done = await running;
+	assert.equal(done.signal, 'SIGTERM');
 });
