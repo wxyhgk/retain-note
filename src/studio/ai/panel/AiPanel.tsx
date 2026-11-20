@@ -9,8 +9,8 @@ import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStar
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { cn, uiLayer } from '@studio/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
-import { warmInline, type Conversation, type ConversationItem } from '../../api/client';
-import { Aside, type AsideAsk } from './Aside';
+import { warmInline, type AsideRecord, type Conversation, type ConversationItem } from '../../api/client';
+import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { useStore, type Store } from '../../shell/store';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
@@ -252,9 +252,13 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
-	/** Asked aside: its card, open over the conversation (Aside.tsx). */
-	const [aside, setAside] = useState<AsideAsk | null>(null);
 	const rows = useMemo(() => laidOut(items), [items]);
+	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
+	const asidesBy = useMemo(() => {
+		const by = new Map<string, AsideRecord[]>();
+		for (const aside of state.asides) by.set(aside.item, [...(by.get(aside.item) ?? []), aside]);
+		return by;
+	}, [state.asides]);
 	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
@@ -290,7 +294,6 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	useLayoutEffect(() => {
 		setFar(null);
 		setOpened(new Set());
-		setAside(null);
 	}, [conversation?.id]);
 
 	/** A stretch opened or closed. */
@@ -360,7 +363,7 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 						'work' in row ? (
 							<WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} />
 						) : (
-							<Item {...itemProps(row.item, state.items)} />
+							<Item {...itemProps(row.item, state.items, asidesBy)} />
 						)
 					}
 					onScroll={(event) => {
@@ -409,7 +412,7 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 								className="ai-ask-button"
 								title={t('在小窗里问它，不进这段对话（AI 知道整段对话）')}
 								onClick={() => {
-									setAside({ item: quoting.item!, selected: quoting.markdown, rect: { top: quoting.top, bottom: quoting.bottom, left: quoting.start } });
+									actions.openAside({ item: quoting.item!, selected: quoting.markdown, rect: { top: quoting.top, bottom: quoting.bottom, left: quoting.start } });
 									document.getSelection()?.removeAllRanges();
 									setQuoting(null);
 								}}
@@ -421,7 +424,9 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 					</div>,
 					uiLayer() ?? document.body,
 				)}
-			{aside && conversation && createPortal(<Aside key={`${aside.item}-${aside.selected}`} conversation={conversation} ask={aside} onClose={() => setAside(null)} />, uiLayer() ?? document.body)}
+			{state.aside &&
+				conversation &&
+				createPortal(<Aside key={state.aside.kept?.id ?? `${state.aside.item}-${state.aside.selected}`} conversation={conversation} ask={state.aside} onClose={actions.closeAside} />, uiLayer() ?? document.body)}
 		</div>
 	);
 }

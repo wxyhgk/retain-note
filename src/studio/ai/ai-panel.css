@@ -483,3 +483,30 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-change-undo:disabled, .ai-changes-undo-all:disabled { opacity: 0.45; cursor: default; }
 .ai-changes-undo-all { margin-top: 6px; }
 .ai-change .ai-diff { margin-left: 24px; }
+/* The card moved by its bar, sized from its edges and corners, folded to its bar. */
+.ai-aside-head { cursor: grab; user-select: none; touch-action: none; }
+.ai-aside.is-moving, .ai-aside.is-moving * { user-select: none; }
+.ai-aside.is-moving .ai-aside-head { cursor: grabbing; }
+.ai-aside.is-folded { height: auto !important; }
+.ai-aside.is-folded .ai-aside-head { border-bottom: 0; }
+.ai-aside-going { color: rgb(var(--gray)); }
+.ai-aside-input[hidden] { display: none; }
+.ai-aside-grip { position: absolute; z-index: 2; touch-action: none; }
+.ai-aside-grip[data-edge='n'], .ai-aside-grip[data-edge='s'] { right: 12px; left: 12px; height: 6px; cursor: ns-resize; }
+.ai-aside-grip[data-edge='e'], .ai-aside-grip[data-edge='w'] { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.ai-aside-grip[data-edge='n'] { top: -3px; }
+.ai-aside-grip[data-edge='s'] { bottom: -3px; }
+.ai-aside-grip[data-edge='e'] { right: -3px; }
+.ai-aside-grip[data-edge='w'] { left: -3px; }
+.ai-aside-grip[data-edge='ne'], .ai-aside-grip[data-edge='se'], .ai-aside-grip[data-edge='sw'], .ai-aside-grip[data-edge='nw'] { width: 12px; height: 12px; }
+.ai-aside-grip[data-edge='ne'] { top: -3px; right: -3px; cursor: nesw-resize; }
+.ai-aside-grip[data-edge='sw'] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.ai-aside-grip[data-edge='se'] { right: -3px; bottom: -3px; cursor: nwse-resize; }
+.ai-aside-grip[data-edge='nw'] { top: -3px; left: -3px; cursor: nwse-resize; }
+/* 问问 kept under the answer it was asked of: opened again with a click. */
+.ai-asides { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ai-aside-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 22px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-aside-chip:hover { border-color: rgb(var(--gray)); color: rgb(var(--gray-dark)); }
+.ai-aside-chip svg { flex: none; width: 13px; height: 13px; }
+.ai-aside-chip-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-aside-chip-count { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }

@@ -24,7 +24,9 @@ import {
 	type Conversation,
 	type ConversationEvent,
 	type ConversationItem,
+	type AsideRecord,
 } from '../../api/client';
+import type { AsideAsk } from './Aside';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
 import type { ArticleSummary } from '../../types';
@@ -114,6 +116,10 @@ export type PanelState = {
 	 * asked yet).
 	 */
 	picking: { purpose: 'switch' | 'retry'; at: number };
+	/** 问问 asked beside the conversation shown, kept with it (each under the answer it was asked of). */
+	asides: AsideRecord[];
+	/** The 问问 card open (Aside.tsx): a new one, or one kept, opened again. */
+	aside: AsideAsk | null;
 };
 
 export type Picture = { id: string; blob: Blob; url: string };
@@ -247,6 +253,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		pastes: [],
 		queued: [],
 		picking: { purpose: 'switch', at: 0 },
+		asides: [],
+		aside: null,
 	});
 	const get = store.get;
 	const set = store.set;
@@ -366,7 +374,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 	function follow(next: Conversation | null): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [] });
+		set({ conversation: next, items: [], asides: [], aside: null });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -388,8 +396,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		switch (event.type) {
 			case 'all':
 				lost = false;
-				set({ conversation: event.session, items: [...event.items] });
+				set({ conversation: event.session, items: [...event.items], asides: event.asides ?? [] });
 				break;
+			case 'aside': {
+				const { asides } = get();
+				const at = asides.findIndex((entry) => entry.id === event.aside.id);
+				set({ asides: at >= 0 ? asides.map((entry, index) => (index === at ? event.aside : entry)) : [...asides, event.aside] });
+				break;
+			}
 			case 'lost':
 				lost = true;
 				break;
@@ -406,7 +420,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			}
 			case 'gone': {
 				const gone = new Set(event.ids);
-				set({ items: get().items.filter((item) => !gone.has(item.id)) });
+				set({ items: get().items.filter((item) => !gone.has(item.id)), asides: get().asides.filter((aside) => !gone.has(aside.item)) });
 				break;
 			}
 			case 'append':
@@ -818,6 +832,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		},
 		/** 搜索对话. */
 		search,
+		/** 问问: its card opened (a new one, or one kept, again); closed. */
+		openAside: (ask: AsideAsk) => set({ aside: ask }),
+		closeAside: () => set({ aside: null }),
 		/** The last turn tried again by another model (it failed with this one): switched to it, then gone on with. */
 		retryWith(choice: ModelChoice): void {
 			void switchTo(choice).then((switched) => (switched ? again() : undefined));

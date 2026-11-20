@@ -1192,7 +1192,42 @@ test('问问: words selected in an answer asked of beside the conversation, in a
 	await card.getByRole('button', { name: '放进对话' }).click();
 	await expect(pane(page).locator('.ai-quote-row .ai-quote')).toContainText('再简单点');
 	await expect(pane(page).locator('.ai-quote-row .ai-quote')).toContainText('旁支回答：再简单点');
-	// Esc: closed.
+
+	// Moved by its bar, sized from its corner, folded to its bar and opened again.
+	const head = card.locator('.ai-aside-head');
+	const at = (await card.boundingBox())!;
+	const bar = (await head.boundingBox())!;
+	await page.mouse.move(bar.x + 60, bar.y + bar.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(bar.x + 60 - 120, bar.y + bar.height / 2 + 40, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(Math.round(at.x - 120));
+	const moved = (await card.boundingBox())!;
+	await page.mouse.move(moved.x + moved.width - 2, moved.y + moved.height - 2);
+	await page.mouse.down();
+	await page.mouse.move(moved.x + moved.width + 60, moved.y + moved.height + 30, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => Math.round((await card.boundingBox())!.width)).toBe(Math.round(moved.width + 62));
+	await card.getByRole('button', { name: '收起' }).click();
+	await expect(field).toBeHidden();
+	await expect(card.locator('.ai-aside-body')).toHaveCount(0);
+	await head.dblclick();
+	await expect(field).toBeVisible();
+
+	// Esc: closed; what was asked kept under the answer, not in the conversation.
 	await field.press('Escape');
 	await expect(card).toHaveCount(0);
+	const chip = answer.locator('xpath=ancestor::div[contains(@class,"ai-answer")]').locator('.ai-aside-chip');
+	await expect(chip).toHaveText('问问「质量」2');
+	// Kept after a reload too; opened again, what was asked there, and asked again it knows it.
+	await page.reload();
+	await expect(pane(page).locator('.ai-aside-chip')).toHaveText('问问「质量」2');
+	await pane(page).locator('.ai-aside-chip').click();
+	await expect(card.locator('.ai-aside-question')).toHaveText(['解释一下这个', '再简单点']);
+	await expect(card.locator('textarea')).toHaveValue('');
+	await card.locator('textarea').fill('还有呢');
+	await card.locator('textarea').press('Enter');
+	await expect(card.locator('.ai-aside-answer').last()).toHaveText('旁支回答：还有呢（看到了 1 句作者的话，选中「质量」，之前问过 2 次）');
+	await expect(pane(page).locator('.ai-aside-chip')).toHaveText('问问「质量」3');
+	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
 });

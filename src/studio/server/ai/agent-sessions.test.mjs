@@ -287,6 +287,8 @@ test('gone back to before something said (回退): it and what came after taken 
 
 	// Another from the second turn: through its end (what it changed too), this one left as it is.
 	const answer = session.items.find((item) => item.kind === 'message' && item.text.includes('b.md'));
+	// Asked beside that answer (问问): kept with it, in its record, not said in it.
+	session.keepAside({ id: 'aside-1', item: answer.id, selected: 'b.md', created: '2026-11-20T00:00:00.000Z', turns: [{ question: '这是什么', answer: '一个文件' }] });
 	const fork = await sessions.fork(session.id, answer.id);
 	assert.notEqual(fork.id, session.id);
 	assert.match(fork.title, /（分支）$/u);
@@ -294,6 +296,9 @@ test('gone back to before something said (回退): it and what came after taken 
 	assert.deepEqual(forked.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'changes']);
 	assert.equal(forked.state, 'saved');
 	assert.equal((await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8')).match(/```ask/gu).length, 2);
+	assert.deepEqual(forked.asides.map((aside) => aside.id), ['aside-1']);
+	assert.equal(JSON.parse(await readFile(join(root, 'chats', fork.id, 'ai', 'conversation.json'), 'utf8')).asides[0].turns[0].answer, '一个文件');
+	assert.doesNotMatch(await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8'), /一个文件/u);
 	assert.equal(session.items.length, 8);
 
 	// Back to before the second thing said, its file put back (b.md, made then, taken away; a.md left).
@@ -302,6 +307,8 @@ test('gone back to before something said (回退): it and what came after taken 
 	await assert.rejects(stat(join(cwd, 'b.md')), /ENOENT/u);
 	assert.equal(await readFile(join(cwd, 'a.md'), 'utf8'), '一\n');
 	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message', 'changes']);
+	// What was asked beside the answer taken out goes with it.
+	assert.deepEqual(session.asides, []);
 	const page = await readFile(join(root, 'chats', session.id, 'index.md'), 'utf8');
 	assert.equal(page.match(/```ask/gu).length, 1);
 	assert.doesNotMatch(page, /几块/u);
