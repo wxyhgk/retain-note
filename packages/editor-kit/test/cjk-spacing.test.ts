@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { spacesIn, wantsSpace } from '../src/studio/editor/cjk-spacing.ts';
+import { spacesIn, wantsSpace } from '../blocks/cjk-spacing.ts';
 
 const spaced = (text: string) => {
 	let out = text;

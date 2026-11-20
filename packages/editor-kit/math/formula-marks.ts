@@ -1,3 +1,5 @@
+import { backslashesBefore } from './backslashes.ts';
+
 /**
  * A formula being typed, drawn as MathLive shows one (cortexjs.io): where the caret is in the drawing, the part it is
  * in (the numerator, the exponent, what is under the root) shaded, and its empty places (`\frac{}{}`) as boxes. The
@@ -26,13 +28,6 @@ const TAKES_WHAT_FOLLOWS = new Set([
 ]);
 
 const isLetter = (char: string | undefined) => char !== undefined && /[A-Za-z]/u.test(char);
-
-/** How many backslashes are just before `index`. */
-function backslashesBefore(text: string, index: number): number {
-	let count = 0;
-	for (let at = index - 1; at >= 0 && text[at] === '\\'; at -= 1) count += 1;
-	return count;
-}
 
 /** The command (its name) whose letters end at `end`, if one does: `\frac|` → `frac`. */
 function commandEndingAt(text: string, end: number): { name: string; start: number } | null {

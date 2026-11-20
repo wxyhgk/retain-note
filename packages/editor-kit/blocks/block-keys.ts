@@ -1,6 +1,6 @@
 import { liftListItem } from '@milkdown/prose/schema-list';
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
-import type { Node as ProseNode } from 'prosemirror-model';
+import type { Node as ProseNode } from '@milkdown/prose/model';
 
 import { BlockRangeSelection, coveredRange, selectableBlock } from './block-range.ts';
 
@@ -14,7 +14,7 @@ import { BlockRangeSelection, coveredRange, selectableBlock } from './block-rang
  * - ⌫ at the start of a list item makes it a line again;
  * - ⌘A selects the text of the block being written in, and pressed again everything;
  * - `[text](url)` typed makes a link.
- * The keys are bound in block-key-plugins.ts. A block is what the margin and the block menu take as one: a list item,
+ * The keys are bound in the Studio (src/studio/editor/block-key-plugins.ts). A block is what the margin and the block menu take as one: a list item,
  * a quote or a table whole, otherwise the block at the top of the page.
  */
 

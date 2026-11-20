@@ -9,10 +9,10 @@ import type { Node as ProseNode } from 'prosemirror-model';
 
 import { blockActionItems, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit } from './block-actions.ts';
 import { blockEdgePlugin } from './block-edges.ts';
-import { duplicateBlocks, moveBlocks } from './block-keys.ts';
-import { BlockRangeSelection, blockRangeKey, coveredRange } from './block-range.ts';
+import { duplicateBlocks, moveBlocks } from '@blog/editor-kit/blocks/block-keys.ts';
+import { BlockRangeSelection, blockRangeKey, coveredRange } from '@blog/editor-kit/blocks/block-range.ts';
 import { blockRangePlugin } from './block-range-drag.ts';
-import { paragraphBreakPlugin } from './paragraph-breaks.ts';
+import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE } from './figure-block.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
@@ -20,7 +20,7 @@ import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from './heading-fold.ts';
-import { evenWidths, hasWidths, transposeTable } from './table-actions.ts';
+import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
 
