@@ -129,6 +129,14 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `第 ${state.failures} 次好了`);
 			return { stopReason: 'end_turn' };
 		}
+		// 问问 (a question beside a conversation): its question answered, and how much of the conversation it was told.
+		if (said.startsWith('作者在读一段对话') || said.includes('接着上面的旁支问答')) {
+			const question = /^作者的问题：(.*)$/mu.exec(said)?.[1] ?? said.split('\n')[0];
+			const told = (said.match(/【作者】/gu) ?? []).length;
+			const selected = /^选中的是：「(.*)」$/mu.exec(said)?.[1];
+			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」）` : ''}`);
+			return { stopReason: 'end_turn' };
+		}
 		// A file written where it works (「写文件 a.md：words」), as its tools would: what the turn changed.
 		if (said.startsWith('写文件')) {
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];

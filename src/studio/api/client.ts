@@ -665,6 +665,34 @@ export async function warmInline(agent: string): Promise<void> {
 	await request('/api/studio/inline/warm', jsonOptions('POST', { agent }));
 }
 
+/**
+ * 问问 (server/ai/ai-aside.mjs): `question` asked beside the conversation `id`, of the words `selected` in its answer
+ * `item`, in the card `aside` (asked there before) or a new one: its id, to follow what it answers.
+ */
+export function askAside(id: string, asked: { aside?: string | null; agent: string; options: Record<string, string>; item: string; selected: string; question: string }): Promise<{ aside: string }> {
+	return request(conversationApi(id, 'aside'), jsonOptions('POST', asked));
+}
+
+/** What a 问问 card is answered, as a conversation's events; lost, not followed again (its card says so). */
+export function followAside(aside: string, listener: (event: ConversationEvent) => void): () => void {
+	const source = new EventSource(`/api/studio/asides/${encodeURIComponent(aside)}/events`);
+	source.addEventListener('message', (event) => listener(JSON.parse(event.data) as ConversationEvent));
+	source.addEventListener('error', () => {
+		listener({ type: 'lost' });
+		source.close();
+	});
+	return () => source.close();
+}
+
+export async function stopAside(aside: string): Promise<void> {
+	await request(`/api/studio/asides/${encodeURIComponent(aside)}/cancel`, jsonOptions('POST', {}));
+}
+
+/** Its card closed: its session let go. */
+export async function closeAside(aside: string): Promise<void> {
+	await request(`/api/studio/asides/${encodeURIComponent(aside)}/close`, jsonOptions('POST', {}));
+}
+
 /** What the AI in the editor is asked: the blocks selected rewritten, or something written where the caret is. */
 export type InlineAsk = { id: string; agent: string; options: Record<string, string>; mode: 'rewrite' | 'write'; instruction: string; slug: string; selected: string; before: string; after: string };
 
