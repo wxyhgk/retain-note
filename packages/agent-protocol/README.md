@@ -1,0 +1,12 @@
+# @blog/agent-protocol
+
+AI 面板里一段对话的数据长什么样：**只有类型**，服务器（记下对话、发给页面）和页面（显示对话）共用这一份。
+
+| 文件 | 内容 |
+|---|---|
+| `conversation.ts` | `Conversation`（一段对话：哪个 AI、状态、选项、用量……）、`ConversationOption`、`ConversationItem`（对话里的一条：作者的话 `user`、AI 的话 `message`、思考 `thought`、工具调用 `tool`、计划 `plan`、压缩 `compaction`、提问 `question`、请求许可 `permission`、提示 `notice`、停下 `stop`、出错 `error`、一轮改了哪些文件 `changes`）、`ToolContent`、`Subagent`、`ChangedFile`、`ConversationEvent`（跟随一段对话收到的事件：`all`、`item`、`append`、`gone`、`session`、`aside`、`lost`）、`AsideRecord`（问问的记录）、`FoundConversation`、`FormField` / `FormSchema` |
+
+规矩：
+- 只放类型（`export type`），不放代码，不引用任何别的包。
+- 前台（`src/studio/`）从这里 `import type`；`src/studio/api/conversations.ts` 也把它们转出，老代码照旧能从那里拿。
+- 服务器（`@blog/agents` 的 `agent-sessions.mjs`、`ai-aside.mjs`）是 `.mjs`，**不做类型检查**（没开 `checkJs`）：这里的类型对服务器只是说明，它的注释指到这里。改了服务器发出去的东西，要自己记得改这里，反过来也一样；类型检查（`npx tsc --noEmit -p .`）只能查出页面这边对不上。

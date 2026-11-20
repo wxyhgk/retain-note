@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { Conversation } from '../api/client';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@studio/lib/utils';
 import { useActions } from './shell-state';
 

@@ -21,11 +21,8 @@ import {
 	stopConversation,
 	switchConversation,
 	tellConversation,
-	type Conversation,
-	type ConversationEvent,
-	type ConversationItem,
-	type AsideRecord,
 } from '../../api/conversations';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';

@@ -1,0 +1,101 @@
+/**
+ * What a conversation of the AI panel is made of, as the server keeps it and sends it (@blog/agents/agent-sessions.mjs)
+ * and the page shows it (src/studio/ai/panel/): the conversation, its items, the events it is followed by, the 问问
+ * kept beside it. Types only: the server does not check them (its .mjs are not type-checked), they say what it sends.
+ */
+/** One of a conversation's options (model, mode, effort…), as its agent offers them (ACP's session config options). */
+export type ConversationOption = {
+	id: string;
+	name: string;
+	description?: string | null;
+	category?: string | null;
+	type: 'select' | 'boolean';
+	currentValue: string | boolean;
+	options?: Array<{ value: string; name: string; description?: string | null } | { group: string; name: string; options: Array<{ value: string; name: string; description?: string | null }> }>;
+};
+
+/** A conversation of the AI panel (server/ai/agent-sessions.mjs). */
+export type Conversation = {
+	id: string;
+	agent: { id: string; name: string };
+	slug: string | null;
+	cwd: string;
+	title: string;
+	/** `saved`: kept in chats/, its agent not running; spoken to, it goes on (its agent's session loaded again). */
+	state: 'starting' | 'idle' | 'running' | 'closed' | 'failed' | 'saved';
+	error: string;
+	created: string;
+	updated: string;
+	configOptions: ConversationOption[];
+	/** Its slash commands (/compact…), as its agent offers them; `hint`: what to write after one. */
+	commands: Array<{ name: string; description: string; hint?: string }>;
+	usage: { used: number; size: number; cost: { amount: number; currency: string } | null } | null;
+	/** The service Claude Code or pi talks to (its name, its id), when not the Claude account or pi's own setting. */
+	service: string | null;
+	serviceId?: string | null;
+	/** The last item written on its page (chats/<id>/index.md); what comes after is the turn going on. */
+	pageThrough: string | null;
+	/** Whether it has a page (opened in the editor as one): spoken to, or begun as one. */
+	onPage: boolean;
+	/** Whether it can be spoken to while it works (pi in the Studio's process, Claude Code, Codex). */
+	canSteer?: boolean;
+	/** Whether its agent takes pictures with what it is told. */
+	/** Whether its agent takes pictures; null till it has said (as it starts). */
+	seesPictures?: boolean | null;
+};
+
+/** A tool call's content: words, a change to a file, or a terminal. */
+export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string } | { type: 'terminal'; terminalId: string };
+
+/**
+ * A subagent a tool call runs (pi's subagent extension), as it is now: what it was given, what it is doing, its steps
+ * so far (the last few), how long (`startedAt`, `endedAt`: ms), how much (tokens, cost), what it said in the end.
+ */
+export type Subagent = { id: string; name: string; task: string; status: 'waiting' | 'running' | 'completed' | 'failed' | 'interrupted'; model: string; step: number | null; steps: Array<{ title: string; kind: string; failed: boolean }>; toolUses: number; turns: number; tokens: number; cost: number; doing: string; output: string; error: string; startedAt: number; endedAt: number | null };
+
+/** What a conversation is made of, in order. */
+export type ConversationItem =
+	/** `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). */
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
+	| { kind: 'message'; id: string; text: string }
+	| { kind: 'thought'; id: string; text: string }
+	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
+	| { kind: 'plan'; id: string; entries: Array<{ content: string; priority: string; status: 'pending' | 'in_progress' | 'completed' }> }
+	/** Its context compacted (what was said before made a summary). */
+	| { kind: 'compaction'; id: string; status: 'in_progress' | 'completed' | 'failed' | 'cancelled'; error: string; summary: string }
+	/** A question it asks (a form: its fields a JSON Schema's properties); `answer` once answered. */
+	| { kind: 'question'; id: string; toolCallId: string | null; message: string; schema: FormSchema; answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' } | null }
+	| { kind: 'permission'; id: string; title: string; toolCallId: string | null; options: Array<{ optionId: string; name: string; kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' }>; chosen: string | null }
+	/** `resume`: a turn over with nothing said; it can be asked to go on (接着说). */
+	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean }
+	| { kind: 'stop'; id: string; reason: string }
+	| { kind: 'error'; id: string; message: string }
+	/** The files a turn changed, at its end (`undone`: those put back since). */
+	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] };
+
+/** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
+export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };
+
+/** A conversation found by its words: where they are (the author's, or the AI's). */
+export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };
+
+/** 问问 asked beside a conversation (server/ai/ai-aside.mjs), kept with it: of which answer, the words, what was asked and answered. */
+export type AsideRecord = { id: string; item: string; selected: string; created: string; turns: Array<{ question: string; answer: string; failed?: string }> };
+
+export type ConversationEvent =
+	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[] }
+	/** A 问问 asked beside it, kept (asked again: in its place). */
+	| { type: 'aside'; aside: AsideRecord }
+	/** `after`: a new one put after that one, not at the end (what a turn changed, listed once something was said after it). */
+	| { type: 'item'; item: ConversationItem; after?: string }
+	| { type: 'append'; id: string; text: string }
+	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
+	| { type: 'gone'; ids: string[] }
+	| { type: 'session'; session: Conversation }
+	/** Its connection to the server gone; followed again (it comes back as `all`). */
+	| { type: 'lost' };
+
+/** The fields of a question an AI asks: a JSON Schema's, each a choice of one (`oneOf`), of several (`items.anyOf`) or words. */
+export type FormField = { type: string; title?: string; description?: string; oneOf?: Array<{ const: string; title?: string; description?: string }>; items?: { anyOf?: Array<{ const: string; title?: string; description?: string }> } };
+
+export type FormSchema = { type: 'object'; properties: Record<string, FormField>; required?: string[] };

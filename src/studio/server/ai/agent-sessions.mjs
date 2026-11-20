@@ -17,24 +17,17 @@ import { t } from '@blog/i18n/index.mjs';
  * through the Agent Client Protocol (ACP) by its adapter (`claude-agent-acp`, `codex-acp`), one adapter process per
  * conversation, in the article's folder. What the agent does comes as typed updates (its words, its thinking, each
  * tool it calls and how that went, its plan, what it asks leave for); they are kept here as a transcript of items,
- * which a page following the conversation is sent whole and then item by item:
+ * which a page following the conversation is sent whole and then item by item.
  *
- * - `{ kind: 'user', id, text }`: what the author said;
- * - `{ kind: 'message' | 'thought', id, text }`: the agent's words, its thinking (grown by `append` events);
- * - `{ kind: 'tool', id, title, toolKind, status, content, locations, rawInput, output, exitCode, startedAt, endedAt }`: a tool call, sent
- *   whole each time it changes (`output`: what a command printed, when the adapter streams it);
- * - `{ kind: 'plan', id, entries }`: its plan, the latest one;
- * - `{ kind: 'permission', id, title, toolCallId, options, chosen }`: leave asked, and what the author chose;
- * - `{ kind: 'notice', id, severity, title, description }`, `{ kind: 'stop', id, reason }`, `{ kind: 'error', id, message }`;
- * - `{ kind: 'changes', id, from, to, files, undone }`: the files a turn changed (turn-checkpoints.mjs: the notes before
- *   and after it, `files` how each changed), at its end; `undone`, those put back since.
+ * What the items are (`user`, `message`, `thought`, `tool`, `plan`, `compaction`, `question`, `permission`, `notice`,
+ * `stop`, `error`, `changes`), what a conversation's summary is, and the events a follower is sent (`all`, `item`,
+ * `append`, `gone`, `session`, `aside`): the types of @blog/agent-protocol/conversation.ts (`ConversationItem`,
+ * `Conversation`, `ConversationEvent`), which the page is checked against. This file is not type-checked: what it
+ * sends is kept to them by hand.
  *
  * What the author said is kept with the notes as they were just before (`checkpoint` of a user item), so that the
- * conversation can go back to before it (回退), its files too.
- *
- * Events to a follower: `all` (the session and its items), `item` (one new or changed; `after`, the one it goes
- * after when it is not the last), `append` (text added to a
- * message or thought) and `session` (its state, title, options, modes, usage changed).
+ * conversation can go back to before it (回退), its files too; what a turn changed (turn-checkpoints.mjs) is its
+ * `changes` item, at its end.
  *
  * Given a store (chat-store.mjs), each conversation is kept in `chats/` as it goes, and is there after the Studio
  * restarts: shown as it was (state `saved`, no adapter running), and gone on with when it is next spoken to, the

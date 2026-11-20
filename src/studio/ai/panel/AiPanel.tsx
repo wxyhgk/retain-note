@@ -9,7 +9,8 @@ import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStar
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { cn, uiLayer } from '@studio/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
-import { warmInline, type AsideRecord, type Conversation, type ConversationItem } from '../../api/conversations';
+import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { useStore, type Store } from '../../shell/store';

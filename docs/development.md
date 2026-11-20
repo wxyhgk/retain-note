@@ -40,6 +40,7 @@ packages/             博客和 Studio 共用的包（各有 README）
   kernel/             插件内核
   i18n/               Studio 的多语言：t('中文原文')，各语言的翻译表在 locales/
   ui/                 共用的页面部件
+  agent-protocol/     AI 面板里一段对话的数据类型（服务器和页面共用，只有类型）
 plugins/              插件：计算任务、分子、书签……（见 plugins/README.md）
 bin/                  studio 命令和 MCP 服务
 tools/studio-terminal/    Studio 终端的后台程序（Rust）

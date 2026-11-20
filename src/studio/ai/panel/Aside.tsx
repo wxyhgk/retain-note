@@ -3,7 +3,8 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { ArrowUp, ChevronDown, ChevronUp, Copy, FilePlus2, Square, TextQuote, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { askAside, closeAside, followAside, stopAside, type AsideRecord, type Conversation, type ConversationEvent, type ConversationItem } from '../../api/conversations';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { askAside, closeAside, followAside, stopAside } from '../../api/conversations';
 import { Markdown, PanelContext } from './Items';
 
 /**

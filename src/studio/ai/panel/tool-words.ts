@@ -1,4 +1,4 @@
-import type { ConversationItem } from '../../api/conversations';
+import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 
