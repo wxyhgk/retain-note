@@ -18,7 +18,7 @@ import type { ArticleSummary } from '../types';
 import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
 import { saveWebPictures, webPictures } from '../editor/web-pictures';
-import { showHeadingNumbers } from '../editor/heading-numbers';
+import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import { spaceOutCjk } from '@blog/editor-kit/blocks/cjk-spacing.ts';
 
 

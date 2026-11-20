@@ -1,7 +1,7 @@
 /**
  * Callouts, as GitHub writes them (its "alerts"), shown as Notion shows a
  * callout: a tinted box with an icon. The blog (`remark-callouts.mjs`) and
- * the Studio (`callout-block.ts`) read and draw them by these rules.
+ * the Studio's editor (`@blog/editor-kit/blocks/callout-block.ts`) read and draw them by these rules.
  *
  *     > [!TIP]
  *     > 先用小基组跑通，再换大基组。

@@ -6,12 +6,25 @@ import type { EditorView } from '@milkdown/prose/view';
 import { Plugin } from '@milkdown/prose/state';
 import { $prose } from '@milkdown/utils';
 
-import { writeAtEnd } from '@blog/editor-kit/blocks/block-keys.ts';
-import { BlockRangeSelection, blockRangeKey, selectableBlock } from '@blog/editor-kit/blocks/block-range.ts';
+import { writeAtEnd } from './block-keys.ts';
+import { BlockRangeSelection, blockRangeKey, selectableBlock } from './block-range.ts';
+import { containerBlock } from './containers.ts';
 import { foldArrowAt } from './heading-fold.ts';
 
+/** What the selecting by dragging needs from the page round the editor. */
+export type BlockRangeOptions = {
+	/**
+	 * The box that scrolls the editor (the page's, round the editor and what is over it): a press anywhere in it, out
+	 * in the margin too, may begin a selection; it scrolls near its edges as blocks are selected, holds the box drawn,
+	 * and has `pm-block-dragging` while a selection is being dragged out (blocks.css). Null: the editor's own parent
+	 * takes the presses, nothing scrolls.
+	 */
+	scroller?: () => HTMLElement | null;
+	/** Where a press is never the margin's nor a selection's (selectors): what the page puts in the scroller over the editor. */
+	ignore?: readonly string[];
+};
+
 const IGNORED_TARGET = [
-	'.document-header',
 	'.milkdown-block-handle',
 	'.milkdown-block-menu',
 	'.milkdown-slash-menu',
@@ -30,7 +43,7 @@ const IGNORED_TARGET = [
 	'input',
 	'textarea',
 	'select',
-].join(', ');
+];
 
 /** How near the top or bottom of the editor a selecting drag scrolls it, and how fast at the edge (px a second). */
 const EDGE_PX = 32;
@@ -44,7 +57,6 @@ type Press = { x: number; y: number; top: number; anchor: number; moved: boolean
 
 /** Where a press among the blocks is not one that selects (a button, a field, a link, a menu). */
 const NOT_SELECTING = [
-	'.document-header',
 	'.milkdown-block-handle',
 	'.milkdown-block-menu',
 	'.milkdown-slash-menu',
@@ -58,7 +70,7 @@ const NOT_SELECTING = [
 	'input',
 	'textarea',
 	'select',
-].join(', ');
+];
 
 function contentBox(view: EditorView) {
 	const rect = view.dom.getBoundingClientRect();
@@ -73,8 +85,20 @@ function contentBox(view: EditorView) {
 	};
 }
 
-function ignoredTarget(event: MouseEvent): boolean {
-	return event.composedPath().some((node) => node instanceof Element && node.matches(IGNORED_TARGET));
+/** An editor's options as the drag uses them: IGNORED_TARGET and NOT_SELECTING with the page's own (`ignore`) as selectors. */
+type Setup = { ignored: string; notSelecting: string; scroller: () => HTMLElement | null };
+
+function setupOf(options: BlockRangeOptions): Setup {
+	const ignore = options.ignore ?? [];
+	return {
+		ignored: [...ignore, ...IGNORED_TARGET].join(', '),
+		notSelecting: [...ignore, ...NOT_SELECTING].join(', '),
+		scroller: options.scroller ?? (() => null),
+	};
+}
+
+function ignoredTarget(setup: Setup, event: MouseEvent): boolean {
+	return event.composedPath().some((node) => node instanceof Element && node.matches(setup.ignored));
 }
 
 /**
@@ -83,9 +107,9 @@ function ignoredTarget(event: MouseEvent): boolean {
  * browser's: the caret goes there at once, a drag selects text (as SiYuan has
  * it; Esc then makes blocks of what is selected).
  */
-export function isBlockPointer(view: EditorView, event: MouseEvent): boolean {
-	if (event.button !== 0 || ignoredTarget(event)) return false;
-	const scroll = view.dom.closest('.editor-scroll');
+function isBlockPointer(view: EditorView, event: MouseEvent, setup: Setup): boolean {
+	if (event.button !== 0 || ignoredTarget(setup, event)) return false;
+	const scroll = setup.scroller();
 	const onEditor = event.composedPath().includes(view.dom);
 	const onScroll = scroll ? event.composedPath().includes(scroll) : onEditor;
 	if (!onScroll) return false;
@@ -96,9 +120,9 @@ export function isBlockPointer(view: EditorView, event: MouseEvent): boolean {
 }
 
 /** Whether the pointer is in the blank space below the last block (in the editor's scrolling area). */
-export function isBelowLastBlock(view: EditorView, event: MouseEvent): boolean {
-	if (event.button !== 0 || ignoredTarget(event)) return false;
-	const scroll = view.dom.closest('.editor-scroll');
+function isBelowLastBlock(view: EditorView, event: MouseEvent, setup: Setup): boolean {
+	if (event.button !== 0 || ignoredTarget(setup, event)) return false;
+	const scroll = setup.scroller();
 	if (!(scroll ? event.composedPath().includes(scroll) : event.composedPath().includes(view.dom))) return false;
 	const last = lastShownBlock(view);
 	return last !== null && event.clientY > last.getBoundingClientRect().bottom + 2;
@@ -134,23 +158,30 @@ function blockPosAt(view: EditorView, clientX: number, clientY: number): number 
 	return selectableBlock(doc, coords.pos)?.pos ?? null;
 }
 
-/** What holds blocks one after another, whose blocks a drag can select on their own. */
-const HOLDS_BLOCKS = new Set(['doc', 'column', 'callout', 'toggle', 'blockquote', 'bullet_list', 'ordered_list']);
+/** Markdown's blocks that hold blocks one after another; and the article. */
+const STACKS = new Set(['doc', 'blockquote', 'bullet_list', 'ordered_list']);
 
-/** What holds blocks side by side: the block under the pointer in it is the one across from it. */
-const SIDE_BY_SIDE = new Set(['columns']);
+/** What holds blocks one after another, whose blocks a drag can select on their own (a column, a callout, a toggle: containers.ts). */
+function holdsBlocks(node: ProseNode): boolean {
+	return STACKS.has(node.type.name) || containerBlock(node.type.name)?.holds === 'stack';
+}
+
+/** What holds blocks side by side (columns: containers.ts): the block under the pointer in it is the one across from it. */
+function sideBySide(node: ProseNode): boolean {
+	return containerBlock(node.type.name)?.holds === 'side-by-side';
+}
 
 /**
  * The block on screen at (x, y), as deep in the blocks as it goes (into a callout, a toggle, a list, a column), as
  * Notion finds it: by where each block is drawn, not by the text there. So a picture, code, a formula, a widget is
  * found as any line is. Between two blocks, the nearer; above the first or below the last, that one.
  */
-export function blockAt(view: EditorView, x: number, y: number): number | null {
+export function blockAtPoint(view: EditorView, x: number, y: number): number | null {
 	let container: ProseNode = view.state.doc;
 	let base = 0;
 	let found: number | null = null;
 	for (;;) {
-		const across = SIDE_BY_SIDE.has(container.type.name);
+		const across = sideBySide(container);
 		let best: { pos: number; node: ProseNode; distance: number } | null = null;
 		container.forEach((node, offset) => {
 			const pos = base + offset;
@@ -166,18 +197,18 @@ export function blockAt(view: EditorView, x: number, y: number): number | null {
 		if (!best) return found;
 		const chosen: { pos: number; node: ProseNode } = best;
 		found = chosen.pos;
-		if (!chosen.node.childCount || !(HOLDS_BLOCKS.has(chosen.node.type.name) || SIDE_BY_SIDE.has(chosen.node.type.name))) return found;
+		if (!chosen.node.childCount || !(holdsBlocks(chosen.node) || sideBySide(chosen.node))) return found;
 		container = chosen.node;
 		base = chosen.pos + 1;
 	}
 }
 
-/** The blocks from the one at `a` to the one at `b`, at the deepest level that holds both (HOLDS_BLOCKS). */
+/** The blocks from the one at `a` to the one at `b`, at the deepest level that holds both (holdsBlocks). */
 export function blocksBetween(doc: ProseNode, a: number, b: number): BlockRangeSelection | null {
 	const $a = doc.resolve(a);
 	const $b = doc.resolve(b);
 	let depth = $a.sharedDepth(b);
-	while (depth > 0 && !HOLDS_BLOCKS.has($a.node(depth).type.name)) depth -= 1;
+	while (depth > 0 && !holdsBlocks($a.node(depth))) depth -= 1;
 	const anchor = depth < $a.depth ? $a.before(depth + 1) : a;
 	const head = depth < $b.depth ? $b.before(depth + 1) : b;
 	return BlockRangeSelection.tryCreate(doc, anchor, head);
@@ -201,11 +232,13 @@ let selecting = false;
 class BlockRangeDrag {
 	readonly root: HTMLElement;
 	readonly view: EditorView;
+	private readonly setup: Setup;
 	private press: Press | null = null;
 
-	constructor(view: EditorView) {
+	constructor(view: EditorView, setup: Setup) {
 		this.view = view;
-		this.root = view.dom.closest('.editor-scroll') ?? view.dom.parentElement ?? view.dom;
+		this.setup = setup;
+		this.root = setup.scroller() ?? view.dom.parentElement ?? view.dom;
 		this.root.addEventListener('mousedown', this.onMouseDown, true);
 	}
 
@@ -220,8 +253,8 @@ class BlockRangeDrag {
 		if (foldArrowAt(this.view, event)) return;
 		// In blocks selected: theirs to be dragged, or a click there (blockRangePlugin), not a selection begun.
 		if (inSelectedBlocks(this.view, event)) return;
-		const end = isBelowLastBlock(this.view, event);
-		if (!end && !isBlockPointer(this.view, event)) {
+		const end = isBelowLastBlock(this.view, event, this.setup);
+		if (!end && !isBlockPointer(this.view, event, this.setup)) {
 			this.watchTextPress(event);
 			return;
 		}
@@ -233,7 +266,7 @@ class BlockRangeDrag {
 		const top = scroller ? event.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop : event.clientY;
 		this.press = { x: event.clientX, y: event.clientY, top, anchor, moved: false, end };
 		selecting = true;
-		this.root.classList.add('pm-block-dragging');
+		this.scroller()?.classList.add('pm-block-dragging');
 		this.scroller()?.addEventListener('scroll', this.onScroll);
 		document.addEventListener('mousemove', this.onMouseMove, true);
 		document.addEventListener('mouseup', this.onMouseUp, true);
@@ -248,9 +281,9 @@ class BlockRangeDrag {
 	 * select further.
 	 */
 	private watchTextPress(event: MouseEvent): void {
-		if (event.button !== 0 || event.composedPath().some((node) => node instanceof Element && node.matches(NOT_SELECTING))) return;
+		if (event.button !== 0 || event.composedPath().some((node) => node instanceof Element && node.matches(this.setup.notSelecting))) return;
 		if (!event.composedPath().includes(this.view.dom)) return;
-		const anchor = blockAt(this.view, event.clientX, event.clientY);
+		const anchor = blockAtPoint(this.view, event.clientX, event.clientY);
 		if (anchor == null) return;
 		const scroller = this.scroller();
 		const top = scroller ? event.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop : event.clientY;
@@ -269,7 +302,7 @@ class BlockRangeDrag {
 				this.stop();
 				return;
 			}
-			const at = blockAt(this.view, event.clientX, event.clientY);
+			const at = blockAtPoint(this.view, event.clientX, event.clientY);
 			if (at === null || at === press.anchor) return;
 			// From a line to another, text still (the end of one paragraph and the start of the next, as SiYuan has it).
 			if (holdsText(this.view.state.doc.nodeAt(at)) && holdsText(this.view.state.doc.nodeAt(press.anchor))) return;
@@ -278,7 +311,7 @@ class BlockRangeDrag {
 			press.fromText = true;
 			press.moved = true;
 			holdingBlocks = true;
-			this.root.classList.add('pm-block-dragging');
+			this.scroller()?.classList.add('pm-block-dragging');
 			document.addEventListener('selectstart', this.onSelectStart, true);
 			getSelection()?.removeAllRanges();
 			this.view.focus();
@@ -339,17 +372,16 @@ class BlockRangeDrag {
 		const pressY = scroller ? press.top - scroller.scrollTop + scroller.getBoundingClientRect().top : press.y;
 		const box = contentBox(this.view);
 		const inside = (at: number) => Math.min(Math.max(at, box.contentLeft + 1), box.contentRight - 1);
-		const anchor = blockAt(this.view, inside(press.x), pressY);
-		const head = blockAt(this.view, inside(x), y);
+		const anchor = blockAtPoint(this.view, inside(press.x), pressY);
+		const head = blockAtPoint(this.view, inside(x), y);
 		const next = anchor == null || head == null ? null : blocksBetween(this.view.state.doc, anchor, head);
 		if (!next || this.view.state.selection.eq(next)) return;
 		this.view.dispatch(this.view.state.tr.setSelection(next));
 	}
 
-	/** The box that scrolls the editor. */
+	/** The box that scrolls the editor (BlockRangeOptions.scroller). */
 	private scroller(): HTMLElement | null {
-		const scroller = this.root.classList.contains('editor-scroll') ? this.root : this.view.dom.closest('.editor-scroll');
-		return scroller instanceof HTMLElement ? scroller : null;
+		return this.setup.scroller();
 	}
 
 	/**
@@ -437,7 +469,7 @@ class BlockRangeDrag {
 		cancelAnimationFrame(this.frame);
 		this.frame = 0;
 		this.scroller()?.removeEventListener('scroll', this.onScroll);
-		this.root.classList.remove('pm-block-dragging');
+		this.scroller()?.classList.remove('pm-block-dragging');
 		document.removeEventListener('mousemove', this.onMouseMove, true);
 		document.removeEventListener('mouseup', this.onMouseUp, true);
 		document.removeEventListener('selectstart', this.onSelectStart, true);
@@ -504,8 +536,13 @@ function blockDecorations(state: EditorView['state']): DecorationSet | null {
 	return DecorationSet.create(state.doc, decorations);
 }
 
-/** Dragging from the margin selects blocks instead of glyphs. */
-export const blockRangePlugin = $prose(
+/**
+ * Dragging from the margin selects blocks instead of glyphs; so does a drag among them that goes from one block into
+ * another (as Notion has it); blocks selected are dragged together, and their menu opens on a right click.
+ */
+export const blockRangePlugin = (options: BlockRangeOptions = {}) => blockRangeProse(setupOf(options));
+
+const blockRangeProse = (setup: Setup) => $prose(
 	(ctx) =>
 		new Plugin({
 			filterTransaction: (tr) => !(holdingBlocks && tr.selectionSet && !tr.docChanged && !(tr.selection instanceof BlockRangeSelection)),
@@ -524,7 +561,7 @@ export const blockRangePlugin = $prose(
 					// (as SiYuan has it), not the browser's.
 					contextmenu(view, event) {
 						const { selection } = view.state;
-						if (!(selection instanceof BlockRangeSelection) || ignoredTarget(event)) return false;
+						if (!(selection instanceof BlockRangeSelection) || ignoredTarget(setup, event)) return false;
 						const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
 						if (!at || at.pos < selection.from || at.pos > selection.to) return false;
 						event.preventDefault();
@@ -555,7 +592,7 @@ export const blockRangePlugin = $prose(
 							}
 							return false;
 						}
-						if (ignoredTarget(event)) return false;
+						if (ignoredTarget(setup, event)) return false;
 						if (event.shiftKey) {
 							const head = blockPosAt(view, event.clientX, event.clientY);
 							const next = head == null ? null : BlockRangeSelection.tryCreate(view.state.doc, selection.anchor, head);
@@ -606,7 +643,7 @@ export const blockRangePlugin = $prose(
 				},
 			},
 			view(editorView) {
-				const drag = new BlockRangeDrag(editorView);
+				const drag = new BlockRangeDrag(editorView, setup);
 				return { destroy: () => drag.destroy() };
 			},
 		}),

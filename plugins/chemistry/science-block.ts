@@ -2,7 +2,7 @@ import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model
 
 import { t } from '@blog/i18n/index.mjs';
 import type { MoleculeBlock } from '@blog/science/model.ts';
-import { blockAt } from '@blog/ui/block-at.ts';
+import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
 import { isMoleculeLanguage, parseMoleculeBlock } from '@blog/science/parsers/molecule-block.ts';
 
 /**

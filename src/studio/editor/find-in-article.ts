@@ -5,7 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { t } from '@blog/i18n/index.mjs';
-import { revealPos } from './heading-fold.ts';
+import { revealPos } from '@blog/editor-kit/blocks/heading-fold.ts';
 
 /**
  * ⌘F in the article (as SiYuan's and a browser's): the words found marked, one of them the current one, gone to with

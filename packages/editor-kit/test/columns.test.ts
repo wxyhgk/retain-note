@@ -8,7 +8,7 @@ import { unified } from 'unified';
 import { Schema, type Node as ProseNode } from 'prosemirror-model';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 
-import { addColumn, blockBeside, columnWidths, dropBeside, emptiedColumn, groupColumns, keptWidths, removeColumn, writeColumns } from '../src/studio/editor/columns-block.ts';
+import { addColumn, blockBeside, columnWidths, dropBeside, emptiedColumn, groupColumns, keptWidths, removeColumn, writeColumns } from '../blocks/columns-block.ts';
 
 type Node = { type: string; value?: string; children?: Node[] };
 

@@ -6,6 +6,8 @@ import type { EditorView, NodeView, NodeViewConstructor, ViewMutationRecord } fr
 import { $nodeSchema, $prose, $remark } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 
+import { registerContainer } from './containers.ts';
+
 /**
  * Toggles, as Notion has them and GitHub writes them:
  *
@@ -25,6 +27,9 @@ import { t } from '@blog/i18n/index.mjs';
  */
 
 export const TOGGLE_TYPE = 'toggle';
+
+// Holds blocks one after another; 转换成 wraps blocks in one, untitled and shut (containers.ts).
+registerContainer({ name: TOGGLE_TYPE, holds: 'stack', keepsEmptyLines: true, wraps: { label: t('折叠块'), attrs: { summary: '', open: false } } });
 
 type MdastNode = { type: string; value?: string; summary?: string; open?: boolean; titled?: boolean; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;
