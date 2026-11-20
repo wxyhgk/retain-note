@@ -1,4 +1,4 @@
-import type { ConversationItem } from '../../api/client';
+import type { ConversationItem } from '../../api/conversations';
 
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 

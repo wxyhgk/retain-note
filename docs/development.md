@@ -22,7 +22,7 @@ src/
     panels/           右栏、终端、后台任务、小程序
     common/           提示条、右键菜单、时间、磁盘上的改动
     state/            打开的文章：保存、自动保存、审阅
-    api/              和后端说话
+    api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
     server/           Studio 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
       articles/       文章：读写、文件、发布前检查、git、历史版本、文献库、磁盘监视
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
@@ -161,7 +161,7 @@ Studio 的前端通过 `/api/studio/*` 和后端说话，这些接口只接受�
 **先查记录，不要猜。** 真机上的窗口看不到，猜了改、改了再猜，往返好几轮也找不到原因；有记录就一次找到：
 
 - 服务器为什么停：Studio.app 把每次退出写进 `.studio-cache/server-exits.log`（时间、退出码或信号、服务器最后几行输出、当时在跑的程序），上一次的完整输出在 `.studio-cache/server.previous.log`。（旧版本用 `astro dev` 时记在 `.astro/dev-exits.log`、`.astro/dev.previous.log`。）
-- 页面里发生了什么：页面可以把要查的每一步用 `keepNote`（`src/studio/api/client.ts`）记进 `.studio-cache/studio-notes.log`。文章区被撑宽（底部出横向滚动条）时，`src/studio/pages/overflow-watch.ts` 会自己记下是谁伸出去了。
+- 页面里发生了什么：页面可以把要查的每一步用 `keepNote`（`src/studio/api/settings.ts`）记进 `.studio-cache/studio-notes.log`。文章区被撑宽（底部出横向滚动条）时，`src/studio/pages/overflow-watch.ts` 会自己记下是谁伸出去了。
 - 再拿时间去对 AI 的会话记录（`~/.pi/agent/sessions/`、`~/.claude/projects/`），常常能精确到秒。
 
 **1. 服务器隔一会儿就断（2026-10-28，`467ed4a`）**

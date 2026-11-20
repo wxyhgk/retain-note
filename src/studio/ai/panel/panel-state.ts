@@ -25,7 +25,7 @@ import {
 	type ConversationEvent,
 	type ConversationItem,
 	type AsideRecord,
-} from '../../api/client';
+} from '../../api/conversations';
 import type { AsideAsk } from './Aside';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';

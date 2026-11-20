@@ -1,0 +1,78 @@
+import { t } from '@blog/i18n/index.mjs';
+
+/**
+ * How the Studio's page speaks to its server (`/api/studio/*`, src/studio/server/routes/): a request, its JSON answer,
+ * the error it is refused with, a file sent. The other files of api/ are the requests, one per domain.
+ */
+/** A request to the Studio's server, its JSON answer; refused (or not reached): a StudioApiError saying why. */
+export async function request<T>(url: string, options?: RequestInit): Promise<T> {
+	let response: Response;
+	try {
+		response = await fetch(url, options);
+	} catch (error) {
+		// Given up by the page itself (a search typed on): as it is.
+		if (error instanceof DOMException && error.name === 'AbortError') throw error;
+		// The connection itself gone ("Load failed", "Failed to fetch"): the server, not what was asked.
+		throw new StudioApiError(t('连不上 Studio 的服务器：它可能正在重启，过一会儿再试'), 0);
+	}
+	let data: T & { error?: string };
+	try {
+		data = await response.json();
+	} catch {
+		throw new StudioApiError(response.ok ? t('服务器的回答读不懂') : t('服务器出错了（{status}）', { status: response.status }), response.status);
+	}
+	if (!response.ok) throw new StudioApiError(data.error || t('请求失败'), response.status, (data as { code?: string }).code ?? '');
+	return data;
+}
+
+export class StudioApiError extends Error {
+	readonly status: number;
+	/** Which refusal it is, when the server says (`changed`, `parent`). */
+	readonly code: string;
+
+	constructor(message: string, status: number, code = '') {
+		super(message);
+		this.name = 'StudioApiError';
+		this.status = status;
+		this.code = code;
+	}
+}
+
+/** A request sending `body` as JSON. */
+export function jsonOptions(method: string, body: unknown): RequestInit {
+	return {
+		method,
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body),
+	};
+}
+
+/** An action on an article: `/api/studio/articles/<slug>/<action>`. */
+export const articleApi = (slug: string, action: string): string => `/api/studio/articles/${encodeURIComponent(slug)}/${action}`;
+
+export type UploadOptions = {
+	/** Folders a dropped folder brought along, made inside `folder` (`My Data/run 1`). */
+	subfolder?: string;
+	/** Overwrite a file of the same name instead of numbering the new one. */
+	replace?: boolean;
+	/** Bytes sent so far, for a progress display. */
+	onProgress?: (loaded: number, total: number) => void;
+};
+
+/** A file sent to `url` (XMLHttpRequest: fetch cannot tell how much of an upload has gone). */
+export function sendFile(url: string, file: File, options: UploadOptions): Promise<{ path: string; size: number }> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', url);
+		xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+		xhr.responseType = 'json';
+		if (options.onProgress) xhr.upload.addEventListener('progress', (event) => options.onProgress!(event.loaded, event.total || file.size));
+		xhr.addEventListener('load', () => {
+			const data = (xhr.response ?? {}) as { path?: string; size?: number; error?: string };
+			if (xhr.status >= 200 && xhr.status < 300) resolve(data as { path: string; size: number });
+			else reject(new StudioApiError(data.error || t('上传 {name} 失败', { name: file.name }), xhr.status));
+		});
+		xhr.addEventListener('error', () => reject(new StudioApiError(t('上传 {name} 失败：连不上本地 Studio', { name: file.name }), 0)));
+		xhr.send(file);
+	});
+}

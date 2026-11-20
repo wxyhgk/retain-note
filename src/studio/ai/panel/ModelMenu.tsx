@@ -7,7 +7,7 @@ import { cn } from '@studio/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@studio/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
 import { LOGOS, type Vendor } from '../logos/logos';
-import type { ConversationOption } from '../../api/client';
+import type { ConversationOption } from '../../api/conversations';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
 
 /**
