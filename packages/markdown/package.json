@@ -11,6 +11,7 @@
     "@blog/i18n": "*",
     "@blog/office": "*",
     "@blog/science": "*",
+    "@blog/ui": "*",
     "@codemirror/language": "^6.12.4",
     "hast-util-from-html-isomorphic": "^2.0.0",
     "hast-util-raw": "^9.1.0",

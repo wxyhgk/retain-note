@@ -2,6 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { createSciencePreview, hydrateSciencePreviews } from '@blog/science/browser/science-renderer.ts';
 import type { MoleculeEditor } from '@blog/kernel/studio.ts';
 import { openBlockSheet, type OpenSheet, type SheetAction } from '@blog/ui/block-sheet.ts';
+import { element } from '@blog/ui/dom.ts';
 
 import { parseScienceFence, scienceBlockKindLabel, scienceSourceEditor, structureDrawing } from './science-block.ts';
 import { mountStructureEditor, smilesToMolfile } from './structure-editor.ts';
@@ -50,13 +51,6 @@ function readOnlyReason(info: string, source: string): string {
 	if (descriptor?.block?.resource.kind === 'file') return t('结构来自页面里的文件：这里只显示；改文件，或在「源码」里换成直接写的结构。');
 	if (!source.trim()) return t('还没有结构：在「源码」里写上。');
 	return t('{kind} 只能在「源码」里改；这里显示它画出来的样子。', { kind: scienceBlockKindLabel(info) });
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const made = document.createElement(tag);
-	if (className) made.className = className;
-	if (text !== undefined) made.textContent = text;
-	return made;
 }
 
 /** What the block draws, as the page draws it. */

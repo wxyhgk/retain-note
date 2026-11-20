@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { element } from '@blog/ui/dom.ts';
 import { createMoleculeViewer, type FastMolViewer } from '@blog/science/browser/fast-mol.ts';
 import { RUN_STATE_NAMES } from '../job-fence.mjs';
 import { HARTREE_IN_KCAL, type ensembleTable } from '../parsers/crest.ts';
@@ -60,13 +61,6 @@ export function runDuration(record: RunRecord, now = Date.now()): number | null 
 	if (!record.started) return null;
 	const end = record.finished ? Date.parse(record.finished) : now;
 	return Math.max(0, (end - Date.parse(record.started)) / 1000);
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -361,7 +355,8 @@ export type RunSummary = {
 	input: string | null;
 };
 
-export const signed = (value: number, digits: number) => value.toFixed(digits).replace(/^-/u, '−');
+/** A number with a minus sign (numbers.mjs), given here with the other parts the programs' views draw with. */
+export { signed } from '../numbers.mjs';
 
 /** Reads what a card needs of a run, as its program's `view` reads it (without one: how it ended, the structure it started from). */
 export async function summarizeRun(record: RunRecord, read: ReadRunFile, view: ProgramView | null = null): Promise<RunSummary> {

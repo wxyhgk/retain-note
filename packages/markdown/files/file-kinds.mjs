@@ -39,16 +39,5 @@ export function fileKindName(kind) {
 	}[kind] ?? t('文件');
 }
 
-/** A size as people read it: `812 B`, `14.2 KB`, `3.1 MB`, `1.2 GB`. */
-export function fileSize(bytes) {
-	if (!Number.isFinite(bytes) || bytes < 0) return '';
-	if (bytes < 1024) return `${bytes} B`;
-	const units = ['KB', 'MB', 'GB', 'TB'];
-	let value = bytes / 1024;
-	let unit = 0;
-	while (value >= 1024 && unit < units.length - 1) {
-		value /= 1024;
-		unit += 1;
-	}
-	return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
-}
+/** A size as people read it (`812 B`, `14.2 KB`): @blog/ui's, given with the kinds that show it beside them. */
+export { fileSize } from '@blog/ui/file-size.mjs';

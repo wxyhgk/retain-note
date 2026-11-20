@@ -7,7 +7,6 @@ import { subfolderOf } from '../src/studio/files/dropped-files.ts';
 import type { ArticleFileEntry } from '../src/studio/types.ts';
 import {
 	buildFileTree,
-	formatSize,
 	isUnused,
 	referenceCount,
 	uploadFolderFor,
@@ -110,13 +109,6 @@ test('a block that tells its files by what they say gets them only when their st
 	// Not read (it could not be): as without the plugin.
 	assert.equal(await readMarkdownReference('assets/co2.log', async () => { throw new Error('offline'); }), '```output\n@file ./assets/co2.log\n```');
 	setFileBlocks(() => null);
-});
-
-test('sizes read like a file manager’s', () => {
-	assert.equal(formatSize(512), '512 B');
-	assert.equal(formatSize(1536), '1.5 KB');
-	assert.equal(formatSize(200 * 1024), '200 KB');
-	assert.equal(formatSize(3.25 * 1024 * 1024), '3.3 MB');
 });
 
 test('a dropped folder’s files keep the folders they were in', () => {

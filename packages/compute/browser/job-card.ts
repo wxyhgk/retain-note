@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { element } from '@blog/ui/dom.ts';
 import { RUN_STATE_NAMES } from '../job-fence.mjs';
 import { formatDuration, isFinished, runDuration, structureThumbnail, type RunRecord, type RunSummary } from './job-view.ts';
 
@@ -17,13 +18,6 @@ export type JobCard = {
 	/** Only the time, every second while a run goes. */
 	tick(): void;
 };
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const made = document.createElement(tag);
-	if (className) made.className = className;
-	if (text !== undefined) made.textContent = text;
-	return made;
-}
 
 export function createJobCard(root: HTMLElement = element('div')): JobCard {
 	root.classList.add('job-card');

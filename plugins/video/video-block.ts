@@ -7,6 +7,7 @@ import { $view } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 import { LOCAL_ONLY_EXTENSIONS } from '@blog/markdown/articles/rules.mjs';
 import { articleFile, coverFor, localVideo, onlineVideo, parseVideo, VIDEO_LANGUAGE, videoFigure, writeVideo, type Video } from './video.mjs';
+import { blockButton } from '@blog/ui/dom.ts';
 
 /**
  * A ```video fence in the editor (video.mjs). Empty, it asks for a link to a
@@ -72,19 +73,6 @@ function toDom(node: Hast): HTMLElement {
 		else element.setAttribute(ATTRIBUTE_NAMES[key] ?? key, String(value));
 	}
 	for (const child of node.children) element.append(child.type === 'text' ? document.createTextNode(child.value) : toDom(child));
-	return element;
-}
-
-function button(label: string, action: () => void, title = ''): HTMLButtonElement {
-	const element = document.createElement('button');
-	element.type = 'button';
-	element.textContent = label;
-	if (title) element.title = title;
-	element.addEventListener('mousedown', (event) => event.preventDefault());
-	element.addEventListener('click', (event) => {
-		event.preventDefault();
-		action();
-	});
 	return element;
 }
 
@@ -251,13 +239,13 @@ export const videoView = $view(videoSchema.schema.node, () => (initial: ProseNod
 			const file = picker.files?.[0];
 			if (file) void useFile(file);
 		});
-		element.append(input, button(t('选本地视频…'), () => picker.click(), t('只放在这台电脑上（不进 git）；博客上显示它的封面')), picker);
+		element.append(input, blockButton(t('选本地视频…'), () => picker.click(), t('只放在这台电脑上（不进 git）；博客上显示它的封面')), picker);
 		const cancel = () => {
 			editing = false;
 			paint();
 			view.focus();
 		};
-		if (video.src) element.append(button(t('取消'), cancel));
+		if (video.src) element.append(blockButton(t('取消'), cancel));
 		element.addEventListener('submit', (event) => {
 			event.preventDefault();
 			void useLink(input.value);
@@ -349,12 +337,12 @@ export const videoView = $view(videoSchema.schema.node, () => (initial: ProseNod
 			const note = document.createElement('span');
 			note.className = 'video-block-note';
 			note.textContent = t('只在本机 · 博客上显示封面');
-			actions.append(note, button(t('做封面'), () => void makeCover(true), t('把现在这一帧做成封面（博客上显示的图）')));
+			actions.append(note, blockButton(t('做封面'), () => void makeCover(true), t('把现在这一帧做成封面（博客上显示的图）')));
 		} else if (onlineVideo(video.src)) {
-			actions.append(button(t('打开'), () => window.open(video.src, '_blank', 'noopener,noreferrer')));
+			actions.append(blockButton(t('打开'), () => window.open(video.src, '_blank', 'noopener,noreferrer')));
 		}
 		actions.append(
-			button(local ? t('换视频') : t('改链接'), () => {
+			blockButton(local ? t('换视频') : t('改链接'), () => {
 				editing = true;
 				opening.add(node);
 				paint();

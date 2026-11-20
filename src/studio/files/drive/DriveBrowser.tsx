@@ -3,10 +3,10 @@ import { FolderPlus, FolderSearch, RefreshCw, Upload, type LucideIcon } from 'lu
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
+import { fileSize } from '@blog/ui/file-size.mjs';
 import { useStore, type Store } from '../../shell/store';
 import type { DriveEntry } from '../../api/client';
 import { DRIVE_DRAG_TYPE, extension, fileName, parentPath } from '../article-files';
-import { formatSize } from '../file-tree';
 import { NameInput } from '../shared/NameInput';
 import { useDropZone } from '../shared/use-drop-zone';
 import type { DriveActions, DriveState } from './drive-state';
@@ -192,7 +192,7 @@ export function DriveBrowser({ store, actions, mode }: { store: Store<DriveState
 								{page && (
 									<>
 										<span className="drive-date">{when(entry.modified)}</span>
-										<span className="drive-size">{entry.kind === 'file' ? formatSize(entry.size ?? 0) : ''}</span>
+										<span className="drive-size">{entry.kind === 'file' ? fileSize(entry.size ?? 0) : ''}</span>
 									</>
 								)}
 							</div>

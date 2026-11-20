@@ -1,3 +1,4 @@
+import { minus, signed } from '@blog/compute/numbers.mjs';
 import { HARTREE_IN_EV, formulaOf } from '@blog/compute/parsers/qc/qc.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
@@ -53,10 +54,8 @@ export function qcFilePath(/** @type {string} */ file) {
 	return PUBLISHED_FOLDERS.includes(root) && rest.length && !rest.includes('..') ? path : null;
 }
 
-const minus = (/** @type {string} */ text) => text.replace(/^-/u, '−');
 /** CO2 → CO₂. */
 const subscripts = (/** @type {string} */ formula) => formula.replace(/\d/gu, (digit) => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]);
-const signed = (/** @type {number} */ value, /** @type {number} */ digits) => minus(value.toFixed(digits));
 
 const jobNames = () => /** @type {Record<string, string>} */ ({ sp: t('单点'), opt: t('优化'), freq: t('频率'), td: t('激发态'), irc: 'IRC', scan: t('扫描') });
 const spins = () => ['', t('单重态'), t('双重态'), t('三重态'), t('四重态'), t('五重态'), t('六重态')];
