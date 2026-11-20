@@ -2,12 +2,13 @@ import { Fragment, useLayoutEffect, useMemo, useRef, type CSSProperties, type Ke
 import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Upload, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { fileSize } from '@blog/ui/file-size.mjs';
 import { showContextMenu } from '../../common/context-menu';
 import { useStore, type Store } from '../../shell/store';
 import type { ArticleFileEntry } from '../../types';
 import { fileBlock, isImage, parentPath, STUDIO_FILE_DRAG_TYPE } from '../article-files';
 import { droppedItems } from '../dropped-files';
-import { buildFileTree, formatSize, isStudioOwn, isUnused, visibleNodes, type FileNode } from '../file-tree';
+import { buildFileTree, isStudioOwn, isUnused, visibleNodes, type FileNode } from '../file-tree';
 import { NameInput } from '../shared/NameInput';
 import { useDropZone } from '../shared/use-drop-zone';
 import type { FilePanelActions, FilePanelState } from './file-panel-state';
@@ -180,7 +181,7 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 				) : (
 					<>
 						<span className="file-name">{node.name}</span>
-						<span className="file-meta">{entry.kind === 'directory' ? (node.children.length ? String(node.children.length) : t('空')) : entry.size !== undefined ? formatSize(entry.size) : ''}</span>
+						<span className="file-meta">{entry.kind === 'directory' ? (node.children.length ? String(node.children.length) : t('空')) : entry.size !== undefined ? fileSize(entry.size) : ''}</span>
 						<span className="file-row-actions">
 							{entry.kind === 'directory' && button('file-row-upload', Upload, t('上传文件到 {name}/', { name: node.name }))}
 							{button('file-row-menu', Ellipsis, t('{name} 的操作', { name: node.name }))}

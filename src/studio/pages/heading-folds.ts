@@ -1,5 +1,6 @@
 import type { EditorView } from '@milkdown/prose/view';
 import { foldedHeadings, foldHeadings } from '../editor/heading-fold';
+import { keep, kept } from '../common/kept';
 
 /**
  * Which headings of each article are folded (heading-fold.ts), as SiYuan keeps them: the article opened again shows
@@ -11,12 +12,7 @@ const KEPT = 200;
 type Kept = Record<string, { headings: string[]; at: number }>;
 
 function read(): Kept {
-	try {
-		const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-		return kept && typeof kept === 'object' ? kept : {};
-	} catch {
-		return {};
-	}
+	return kept<Kept>(KEY, {}, (value) => typeof value === 'object');
 }
 
 function write(kept: Kept): void {
@@ -24,11 +20,8 @@ function write(kept: Kept): void {
 		.filter(([, entry]) => entry.headings.length)
 		.sort(([, left], [, right]) => right.at - left.at)
 		.slice(0, KEPT);
-	try {
-		localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(newest)));
-	} catch {
-		// Not kept (a private window): unfolded next time.
-	}
+	// Not kept (a private window): unfolded next time.
+	keep(KEY, Object.fromEntries(newest));
 }
 
 /** `view`: the article's editor (null before one is shown). */

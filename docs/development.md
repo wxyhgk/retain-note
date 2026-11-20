@@ -20,7 +20,7 @@ src/
     ai/               AI 面板、AI 回答的显示、模型选择、编辑器里的 AI
     files/            文章的文件、资料库、文件面板（panel/、drive/，两者共用的改名框、拖放、状态行在 shared/）
     panels/           右栏、终端、后台任务、小程序
-    common/           提示条、右键菜单、时间、磁盘上的改动
+    common/           提示条、右键菜单、时间、磁盘上的改动；存在浏览器里的设置（kept.ts）、悬浮框的拖动和缩放（floating-box.ts）、「显示方式」菜单（layout-menu.ts）
     state/            打开的文章：保存、自动保存、审阅
     api/              和后端说话
     server/           Studio 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：

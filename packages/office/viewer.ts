@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { element } from '@blog/ui/dom.ts';
 import { officeKind } from './kinds.mjs';
 import { drawOffice, officeBytes } from './render.ts';
 import './office.css';
@@ -10,13 +11,6 @@ import './office.css';
  */
 
 let viewer: { open(url: string, name: string): Promise<void> } | null = null;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
-	const made = document.createElement(tag);
-	made.className = className;
-	if (text) made.textContent = text;
-	return made;
-}
 
 function createViewer() {
 	const dialog = element('dialog', 'office-viewer');

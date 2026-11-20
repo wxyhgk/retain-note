@@ -16,6 +16,7 @@ import { createHeaderState } from '../pages/header/header-state';
 import { PageHeader } from '../pages/header/PageHeader';
 import { createFilePanelState } from '../files/panel/file-panel-state';
 import { FilePanel } from '../files/panel/FilePanel';
+import { STORED } from '../common/kept';
 // KaTeX draws nothing until its fonts are in: the ones most formulas use, asked for with the page.
 import katexMain from 'katex/dist/fonts/KaTeX_Main-Regular.woff2?url';
 import katexMath from 'katex/dist/fonts/KaTeX_Math-Italic.woff2?url';
@@ -31,6 +32,8 @@ import katexAms from 'katex/dist/fonts/KaTeX_AMS-Regular.woff2?url';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]!);
 const html = (element: ReactElement) => renderToString(element);
+/** A key of what the Studio keeps in the browser (common/kept.ts), as the page's scripts write it. */
+const stored = (key: keyof typeof STORED) => JSON.stringify(STORED[key]);
 /** Where the server puts the page's stylesheets (serve.mjs: each in the page, as Vite keeps it, its order kept). */
 export const STYLES = '<!--studio:styles-->';
 /** A page drawn: its HTML, and the stylesheets that go where it says STYLES, in order. */
@@ -54,7 +57,7 @@ function head(title: string, description: string): string {
 		<meta name="description" content="${escape(description)}" />
 		<script>
 			(() => {
-				const saved = localStorage.getItem('theme');
+				const saved = localStorage.getItem(${stored('theme')});
 				const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 				document.documentElement.dataset.theme = theme;
 			})();
@@ -182,14 +185,14 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 				const pages = ${JSON.stringify(pages).replace(/</gu, '\\u003c')};
 				try {
 					const shell = document.querySelector('.studio-shell');
-					const layout = JSON.parse(localStorage.getItem('studio.side-panel') ?? 'null');
+					const layout = JSON.parse(localStorage.getItem(${stored('sidePanel')}) ?? 'null');
 					if (layout?.open === false) shell.classList.add('panel-collapsed');
 					if (typeof layout?.width === 'number') shell.style.setProperty('--panel-width', \`\${Math.min(720, Math.max(260, Math.round(layout.width)))}px\`);
 					// The article main.ts opens (wiring/pages.ts): the address's, the one open last, or the first.
 					const address = new URLSearchParams(window.location.search);
-					const last = localStorage.getItem('studio.lastArticle');
+					const last = localStorage.getItem(${stored('lastArticle')});
 					const slug = Object.hasOwn(pages.versions, address.get('article')) ? address.get('article') : Object.hasOwn(pages.versions, last) ? last : pages.first;
-					const kept = JSON.parse(localStorage.getItem('studio.snapshot') ?? 'null');
+					const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
 					if (slug && !address.has('drive') && !address.has('pages') && kept?.slug === slug && kept.version === pages.versions[slug] && kept.locale === document.documentElement.lang && !navigator.webdriver) {
 						const template = document.createElement('template');
 						template.innerHTML = kept.html;

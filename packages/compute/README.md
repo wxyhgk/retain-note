@@ -31,6 +31,7 @@ H   0.000000  -0.757200  -0.469200
 | `browser/job-card.ts` | 页面上的卡片：名字、状态，加上一行关键数字（或运行进度、出错原因），旁边一张不用 WebGL 的小结构图 |
 | `browser/job-view.ts` | 详情窗口（`@blog/ui` 的 `openBlockSheet`）里的内容：`drawRun` / `summarizeRun` 交给程序的 `ProgramView`；给程序用的零件：数值、优化曲线、红外光谱（点一下看振动）、构象表、结构；输出；小结构图 `structureThumbnail` |
 | `programs.mjs` | 计算程序接缝 `ctx.jobs`（`JobPrograms`）和程序的类型（`programs.d.mts`）。程序本身是插件：`plugins/xtb`、`plugins/crest` |
+| `numbers.mjs` | 数值的写法：`signed(value, digits)` 定小数位、负号用 `−` 不用连字符；`minus(text)`。卡片和详情窗口（含博客构建时画的 qc 卡片）都用它 |
 
 这里只是库。把它接进博客和 Studio 的是插件 `plugins/job/`（见 `plugins/README.md`），程序是 `plugins/xtb/`、`plugins/crest/`：
 

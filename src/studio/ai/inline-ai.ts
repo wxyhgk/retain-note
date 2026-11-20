@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { element } from '@blog/ui/dom.ts';
 
 /** What the AI in the editor box needs of the Studio: to ask (resolving once what the AI wrote is shown), to stop, the old way. */
 export type InlineAiHost = {
@@ -12,13 +13,6 @@ export type InlineAiHost = {
 /** What the AI is most often asked, with the selection and on an empty line. */
 const REWRITES = [t('改得更通顺'), t('改得更简洁'), t('扩写，讲得更清楚'), t('修正错别字和语法'), t('翻译成英文'), t('翻译成中文'), t('改成要点列表')];
 const WRITES = [t('接着写下一段'), t('写一个小结'), t('列出要点'), t('举一个计算化学里的例子')];
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text) node.textContent = text;
-	return node;
-}
 
 /**
  * The AI in the editor, as Notion's: a box under the blocks selected (⌘J, the toolbar's 「AI」, a block's menu) or

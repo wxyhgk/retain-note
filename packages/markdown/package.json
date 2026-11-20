@@ -12,6 +12,7 @@
     "@blog/math": "*",
     "@blog/office": "*",
     "@blog/science": "*",
+    "@blog/ui": "*",
     "@codemirror/language": "^6.12.4",
     "hast-util-raw": "^9.1.0",
     "mdast-util-to-markdown": "^2.2.3",

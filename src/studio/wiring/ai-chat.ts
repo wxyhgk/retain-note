@@ -1,12 +1,11 @@
 // The AI tab (a coding agent doing what it is asked, by itself, shown as it goes) and AI 问答, as Notion's: the AI tab's
 // panel itself, moved whole into the middle, the conversations listed in the left column in place of the pages; back
 // in the side when an article is shown again. What the AI changes in the article open is held while it works.
-import { AppWindow, Maximize2, PanelRight, PictureInPicture2 } from 'lucide-react';
-
 import { t } from '@blog/i18n/index.mjs';
-import { floatingBox } from '../ai/ai-float';
+import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel } from '../ai/ai-panel';
-import { showContextMenu } from '../common/context-menu';
+import { keepText, keptText } from '../common/kept';
+import { layoutMenu } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { createChatList } from '../shell/chat-list';
@@ -71,18 +70,12 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		closeWhole: () => studio.showView('editor'),
 		// 显示方式, as Notion's: in the side, floating over the Studio, or whole (全屏, AI 问答).
 		layout(anchor, { full, whole }) {
-			const mark = (on: boolean) => (on ? '✓' : undefined);
-			showContextMenu(
-				[
-					{ label: t('侧栏'), icon: PanelRight, hint: mark(!full && mode === 'side'), action: () => setMode('side') },
-					{ label: t('悬浮'), icon: PictureInPicture2, hint: mark(!full && mode === 'float'), action: () => setMode('float') },
-					'separator',
-					{ label: t('全屏'), icon: Maximize2, hint: mark(full), action: () => !full && whole() },
-					'separator',
-					{ label: t('新窗口'), icon: AppWindow, action: () => void popOut() },
-				],
-				anchor,
-			);
+			layoutMenu(anchor, full ? 'full' : mode, (layout) => {
+				if (layout === 'full') {
+					if (!full) whole();
+				} else if (layout === 'window') void popOut();
+				else setMode(layout);
+			});
 		},
 		followed(id) {
 			chatList.select(id);
@@ -137,14 +130,9 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 	/** Where the panel is when not whole in the middle: in the right column, or floating over the Studio. Kept. */
 	type Mode = 'side' | 'float';
 	const MODE = 'studio.ai.mode';
-	let mode: Mode = 'side';
-	try {
-		if (localStorage.getItem(MODE) === 'float') mode = 'float';
-	} catch {
-		// Not kept: in the side.
-	}
+	let mode: Mode = keptText(MODE) === 'float' ? 'float' : 'side';
 	const floatBox = shell.querySelector<HTMLElement>('#ai-float')!;
-	const floating = floatingBox(floatBox, () => aiPane.querySelector<HTMLElement>('.ai-toolbar'));
+	const floating = aiFloatingBox(floatBox, () => aiPane.querySelector<HTMLElement>('.ai-toolbar'));
 
 	/** The AI is in a window of its own (新窗口): not shown here meanwhile; back where it was once that window shuts. */
 	let inWindow = false;
@@ -193,11 +181,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 
 	function setMode(next: Mode): void {
 		mode = next;
-		try {
-			localStorage.setItem(MODE, next);
-		} catch {
-			// Not kept: this time only.
-		}
+		keepText(MODE, next);
 		// Whole in the middle: back to the article, where it goes as asked.
 		if (shell.dataset.view === 'chat') studio.showView('editor');
 		else home();

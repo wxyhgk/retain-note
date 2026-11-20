@@ -12,6 +12,7 @@ import type { JobProgram, ProgramField } from '@blog/compute/programs.mjs';
 import { formulaOf, parseXyzFrames } from '@blog/compute/parsers/xyz-frames.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet, type OpenSheet, type SheetAction, type SheetTab } from '@blog/ui/block-sheet.ts';
+import { element } from '@blog/ui/dom.ts';
 import type { MoleculeEditor, OpenMoleculeEditor } from '@blog/kernel/studio.ts';
 import './job-block.css';
 
@@ -148,13 +149,6 @@ export function insertJob(view: EditorView): void {
 	const tr = state.tr.replaceWith($from.before(), $from.after(), block);
 	view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, $from.before())).scrollIntoView());
 	view.focus();
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
 }
 
 function field(label: string, control: HTMLElement, className = ''): HTMLLabelElement {

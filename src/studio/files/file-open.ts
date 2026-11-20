@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { keep, kept } from '../common/kept';
 import { previewKind } from './file-preview';
 
 /**
@@ -14,22 +15,14 @@ const DEFAULTS: Record<FileClick, FileOpenWay> = { click: 'studio', mod: 'app', 
 const WAYS: FileOpenWay[] = ['studio', 'app', 'folder'];
 
 export function fileOpenWays(): Record<FileClick, FileOpenWay> {
-	let kept: Partial<Record<FileClick, unknown>> = {};
-	try {
-		kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
-	} catch {
-		// Not kept, or not readable: as it comes.
-	}
-	const way = (click: FileClick) => (WAYS.includes(kept[click] as FileOpenWay) ? (kept[click] as FileOpenWay) : DEFAULTS[click]);
+	// Not kept, or not readable: as it comes.
+	const chosen = kept<Partial<Record<FileClick, unknown>>>(KEY, {}, (value) => typeof value === 'object');
+	const way = (click: FileClick) => (WAYS.includes(chosen[click] as FileOpenWay) ? (chosen[click] as FileOpenWay) : DEFAULTS[click]);
 	return { click: way('click'), mod: way('mod'), alt: way('alt') };
 }
 
 export function setFileOpenWay(click: FileClick, way: FileOpenWay): void {
-	try {
-		localStorage.setItem(KEY, JSON.stringify({ ...fileOpenWays(), [click]: way }));
-	} catch {
-		// Not kept: this time only.
-	}
+	keep(KEY, { ...fileOpenWays(), [click]: way });
 }
 
 export function fileOpenWayLabel(way: FileOpenWay): string {
