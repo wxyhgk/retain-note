@@ -80,15 +80,19 @@ export class AgentSessions {
 	 */
 	#spare = null;
 	#tidying = null;
+	/** How an agent is served in this process instead of started (pi, by the Studio's pi-agent.mjs); none: always started. */
+	#inProcess = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
-	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to)
+	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
+	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null }) {
 		this.binFolder = binFolder;
+		this.#inProcess = inProcess;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -198,7 +202,7 @@ export class AgentSessions {
 
 	async #open(session, agent, env, again) {
 		const path = `${this.binFolder}${delimiter}${env.PATH ?? (await this.#loginPath())}`;
-		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again });
+		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
 			session.close();
 			throw Object.assign(new Error(t('Studio 正在停下')), { statusCode: 503 });
@@ -476,7 +480,7 @@ class AgentSession {
 	commands = [];
 	usage = null;
 	#child = null;
-	/** pi served in this process instead of a child (pi-agent.mjs): how to stop it. */
+	/** pi served in this process instead of a child (AgentSessions' `inProcess`): how to stop it. */
 	#here = null;
 	#connection = null;
 	#acpId = null;
@@ -613,9 +617,12 @@ class AgentSession {
 
 	/**
 	 * Starts its adapter and a session of the agent's; `again`: the session it had loaded instead (a new one if that
-	 * cannot be, the agent then told where what was said is).
+	 * cannot be, the agent then told where what was said is); `inProcess`: how pi is served in this process, if it is.
+	 * @param {string[]} argv
+	 * @param {Record<string, string>} env
+	 * @param {{ again?: boolean, inProcess?: InProcess | null }} [options]
 	 */
-	async open(argv, env, { again = false } = {}) {
+	async open(argv, env, { again = false, inProcess = null } = {}) {
 		if (!argv.length) throw Object.assign(new Error(t('{name} 没有 ACP 命令', { name: this.agent.name })), { statusCode: 400 });
 		if (again) {
 			this.error = '';
@@ -628,10 +635,9 @@ class AgentSession {
 			.onRequest('elicitation/create', ({ params, signal }) => this.#askForm(params, signal));
 		/** Resolves when its adapter ends (with why, if it failed); pi in this process never does. */
 		let exited;
-		if (servedHere(argv)) {
-			// The project's pi-acp: pi in this process instead (pi-agent.mjs), no process started; its SDK loaded when first asked for.
-			const { piInProcess } = await import('./pi-agent.mjs');
-			const pi = piInProcess(env);
+		if (inProcess && servedHere(argv)) {
+			// The project's pi-acp: pi in this process instead, no process started.
+			const pi = await inProcess(env);
 			this.#child = null;
 			this.#here = pi.stop;
 			exited = new Promise(() => {});
@@ -1131,7 +1137,7 @@ class AgentSession {
 		this.#setState('saved');
 	}
 
-	/** pi in this process (servedHere), its sessions let go. */
+	/** pi in this process (servedHere, by `inProcess`), its sessions let go. */
 	#letHereGo() {
 		const stop = this.#here;
 		this.#here = null;
@@ -1342,10 +1348,17 @@ class AgentSession {
 }
 
 /**
- * Whether an adapter is served in this process rather than started: the project's pi-acp, named as the presets name it
- * (pi-agent.mjs). One named by its path (another's, a test's stand-in) is started as it is.
+ * Whether an adapter is served in this process rather than started, when AgentSessions is given how (`inProcess`): the
+ * project's pi-acp, named as the presets name it. One named by its path (another's, a test's stand-in) is started as it is.
  */
 const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
+
+/**
+ * pi served in this process (the Studio's pi-agent.mjs `piInProcess`): given the environment it would have had as a
+ * process, the ACP stream to speak to it over, and how to stop it.
+ * @typedef {{ stream: ReturnType<typeof ndJsonStream>, stop: () => void }} PiServed
+ * @typedef {(env: Record<string, string>) => PiServed | Promise<PiServed>} InProcess
+ */
 
 /** What a conversation made ready is for: the same agent, place, and service. */
 const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.acp, cwd, env, models]);

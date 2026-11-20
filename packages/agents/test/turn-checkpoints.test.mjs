@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { TurnCheckpoints } from './turn-checkpoints.mjs';
+import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
 test('a turn’s changes: listed with their lines, looked at, put back; a picture changed said so, one made taken away; the Studio’s own copies left out', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'turn-checkpoint-'));

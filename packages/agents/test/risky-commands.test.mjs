@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { noPushEnv, riskOf } from './risky-commands.mjs';
+import { noPushEnv, riskOf } from '../risky-commands.mjs';
 
 const cwd = '/notes/blog';
 

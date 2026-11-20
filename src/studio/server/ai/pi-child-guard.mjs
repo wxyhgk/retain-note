@@ -1,9 +1,9 @@
 import { articleGuard } from './article-guard.mjs';
-import { riskOf } from './risky-commands.mjs';
+import { riskOf } from '@blog/agents/risky-commands.mjs';
 
 /**
  * A pi extension for the pi a subagent is (pi-child.mjs): its shell commands held to what the Studio's AIs may do
- * (risky-commands.mjs), an article's properties and the whole of it kept from its file tools (article-guard.mjs).
+ * (@blog/agents/risky-commands.mjs), an article's properties and the whole of it kept from its file tools (article-guard.mjs).
  * The Studio's own pi asks the author before what loses work or stops the Studio; a subagent runs with no one to ask,
  * so that is refused too, its reason said, for the conversation that started it to ask.
  */

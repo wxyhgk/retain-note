@@ -163,13 +163,13 @@ export function panelAccounts(): Promise<PanelAccounts> {
 	return request('/api/studio/panel-models/accounts');
 }
 
-/** The AI in the editor (server/ai/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
+/** The AI in the editor (@blog/agents/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
 export async function warmInline(agent: string): Promise<void> {
 	await request('/api/studio/inline/warm', jsonOptions('POST', { agent }));
 }
 
 /**
- * 问问 (server/ai/ai-aside.mjs): `question` asked beside the conversation `id`, of the words `selected` in its answer
+ * 问问 (@blog/agents/ai-aside.mjs): `question` asked beside the conversation `id`, of the words `selected` in its answer
  * `item`, in the card `aside` (asked there before) or a new one: its id, to follow what it answers.
  */
 export function askAside(id: string, asked: { aside?: string | null; agent: string; options: Record<string, string>; item: string; selected: string; question: string }): Promise<{ aside: string }> {

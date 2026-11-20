@@ -222,7 +222,7 @@ function when(iso: string | undefined): string {
 export type PanelActions = ReturnType<typeof createPanelState>['actions'];
 
 /**
- * The AI panel's conversation and what goes with it: which AI, the conversation followed (server/ai/agent-sessions.mjs,
+ * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
  * over the Agent Client Protocol), what is typed and told with it. The panel (AiPanel.tsx) draws `store`; its buttons
  * call `actions`.
  */

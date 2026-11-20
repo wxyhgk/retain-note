@@ -14,7 +14,7 @@ export type ConversationOption = {
 	options?: Array<{ value: string; name: string; description?: string | null } | { group: string; name: string; options: Array<{ value: string; name: string; description?: string | null }> }>;
 };
 
-/** A conversation of the AI panel (server/ai/agent-sessions.mjs). */
+/** A conversation of the AI panel (@blog/agents/agent-sessions.mjs). */
 export type Conversation = {
 	id: string;
 	agent: { id: string; name: string };
@@ -79,7 +79,7 @@ export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted
 /** A conversation found by its words: where they are (the author's, or the AI's). */
 export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };
 
-/** 问问 asked beside a conversation (server/ai/ai-aside.mjs), kept with it: of which answer, the words, what was asked and answered. */
+/** 问问 asked beside a conversation (@blog/agents/ai-aside.mjs), kept with it: of which answer, the words, what was asked and answered. */
 export type AsideRecord = { id: string; item: string; selected: string; created: string; turns: Array<{ question: string; answer: string; failed?: string }> };
 
 export type ConversationEvent =

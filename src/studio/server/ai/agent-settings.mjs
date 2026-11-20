@@ -5,7 +5,7 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * The AIs the AI panel talks to, over the Agent Client Protocol (agent-sessions.mjs), each by its adapter (`acp`, in
+ * The AIs the AI panel talks to, over the Agent Client Protocol (@blog/agents/agent-sessions.mjs), each by its adapter (`acp`, in
  * the project's dependencies for these three): pi first, the one the Studio is made around (its subagents, words said
  * in between, its tools); Claude Code and Codex under 设置 › AI › 高级, in the panel only once turned on there.
  *

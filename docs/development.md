@@ -26,7 +26,7 @@ src/
     server/           Studio 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
       articles/       文章：读写、文件、发布前检查、git、历史版本、文献库、磁盘监视
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
-      ai/             AI 对话（ACP、Studio 里的 pi）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、编辑器里的 AI、识图
+      ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图；对话本身在 packages/agents
       tasks/ apps/    后台任务和 PDF 识别；小程序
       system/         终端、在 Finder 中显示、选文件夹
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
@@ -41,6 +41,7 @@ packages/             博客和 Studio 共用的包（各有 README）
   i18n/               Studio 的多语言：t('中文原文')，各语言的翻译表在 locales/
   ui/                 共用的页面部件
   agent-protocol/     AI 面板里一段对话的数据类型（服务器和页面共用，只有类型）
+  agents/             服务器上的 AI 对话：AI 面板的会话（ACP）、对话存进 chats/、每一轮的快照、交接、编辑器里的 AI、问问
 plugins/              插件：计算任务、分子、书签……（见 plugins/README.md）
 bin/                  studio 命令和 MCP 服务
 tools/studio-terminal/    Studio 终端的后台程序（Rust）

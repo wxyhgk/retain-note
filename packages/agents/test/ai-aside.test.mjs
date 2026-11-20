@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { Asides, asidePrompt } from './ai-aside.mjs';
-import { AgentSessions } from './agent-sessions.mjs';
-import { InlineAi } from './inline-ai.mjs';
+import { Asides, asidePrompt } from '../ai-aside.mjs';
+import { AgentSessions } from '../agent-sessions.mjs';
+import { InlineAi } from '../inline-ai.mjs';
 
-const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
 
 /** The answer in a card once it is over (its session idle after it ran). */
