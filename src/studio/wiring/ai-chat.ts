@@ -9,6 +9,7 @@ import { layoutMenu } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { createChatList } from '../shell/chat-list';
+import { provideModels } from '../shell/dialogs/ask';
 import { wroteJustNow } from '../state/writes';
 import type { ArticleSummary } from '../types';
 import type { Studio } from './studio';
@@ -87,6 +88,8 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		turnOver: () => lookOverHeld(),
 		attention: (what) => wanted(what),
 	});
+	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
+	provideModels(aiPanel.models);
 
 	/**
 	 * The AI wants the author (it waits for leave, or is done) while its panel is out of sight (another tab, the panel

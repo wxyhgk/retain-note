@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { checkPanelModels, checkPiModels, listAgents, panelAccounts, panelModels, piModels, savePanelModels, savePiModels, type PanelModelsShown, type PiProvider } from '../../api/client';
 
-/** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts gives it, ask.ts keeps it). */
+/** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
 	/** Runs a command in the 终端 tab (an account's login, which asks in the browser and the terminal). */
 	runInTerminal(command: string): void;

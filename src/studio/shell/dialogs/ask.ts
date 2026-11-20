@@ -21,7 +21,7 @@ export function providePlugins(host: PluginsHost): void {
 	plugins = host;
 }
 
-/** What 设置 › AI › 模型和账号 asks of the AI panel (ai/panel/panel-state.ts gives it once it is made). */
+/** What 设置 › AI › 模型和账号 asks of the AI panel (given where the panel is made: wiring/ai-chat.ts, windows/window-main.ts). */
 let models: ModelsHost | null = null;
 export function provideModels(host: ModelsHost): void {
 	models = host;
