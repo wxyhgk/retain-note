@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
+import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
@@ -18,27 +19,20 @@ import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
 import { saveWebPictures, webPictures } from '../editor/web-pictures';
 import { showHeadingNumbers } from '../editor/heading-numbers';
-import { spaceOutCjk } from '../editor/cjk-spacing';
+import { spaceOutCjk } from '@blog/editor-kit/blocks/cjk-spacing.ts';
 
 
 /** The page open last, kept on this machine: what the Studio opens again when it is started, not the first page. */
-const LAST_OPENED = 'studio.lastArticle';
+const LAST_OPENED = STORED.lastArticle;
 
 function lastOpened(): string | null {
-	try {
-		return localStorage.getItem(LAST_OPENED);
-	} catch {
-		return null;
-	}
+	return keptText(LAST_OPENED);
 }
 
 function rememberOpened(slug: string): void {
 	rememberRecent(slug);
-	try {
-		localStorage.setItem(LAST_OPENED, slug);
-	} catch {
-		// Storage refused (a private window): the first page next time.
-	}
+	// Storage refused (a private window): the first page next time.
+	keepText(LAST_OPENED, slug);
 }
 
 export function createPages(studio: Studio) {

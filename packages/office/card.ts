@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
-import { OFFICE_KIND_NAMES, fileSize, type OfficeKind } from './kinds.mjs';
+import { fileSize } from '@blog/ui/file-size.mjs';
+import { OFFICE_KIND_NAMES, type OfficeKind } from './kinds.mjs';
 import { drawOffice, officeBytes } from './render.ts';
 import { openOfficeFile } from './viewer.ts';
 import './office.css';

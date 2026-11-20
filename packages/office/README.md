@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `kinds.mjs` | 按扩展名认文件（`officeKind`）；哪些能当表格读（`tableSource`）；`fileSize` |
+| `kinds.mjs` | 按扩展名认文件（`officeKind`）；哪些能当表格读（`tableSource`）。文件大小的写法用 `@blog/ui/file-size.mjs` |
 | `render.ts` | 画文件：docx-preview 画 Word，pptx-preview 画幻灯片，SheetJS 画表格；`firstSheetRows` 取第一张表 |
 | `viewer.ts` | `openOfficeFile(url, name)`：在页面上的大窗口里看整个文件 |
 | `card.ts` | 卡片：首页缩略图、名称、页数、大小，「预览」「下载」；`connectOfficeCards()` |

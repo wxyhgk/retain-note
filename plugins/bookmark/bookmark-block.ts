@@ -6,6 +6,7 @@ import { $view } from '@milkdown/utils';
 
 import { t } from '@blog/i18n/index.mjs';
 import { BOOKMARK_LANGUAGE, bookmarkCard, parseBookmark, webAddress, writeBookmark, type Bookmark } from './bookmark.mjs';
+import { blockButton } from '@blog/ui/dom.ts';
 
 /**
  * A ```bookmark fence in the editor: its card, as on the blog. Empty, it
@@ -77,18 +78,6 @@ export function bookmarkPreview(language: string, content: string): HTMLElement 
 	return toDom(bookmarkCard(parseBookmark(content)) as Hast);
 }
 
-function button(label: string, action: () => void): HTMLButtonElement {
-	const element = document.createElement('button');
-	element.type = 'button';
-	element.textContent = label;
-	element.addEventListener('mousedown', (event) => event.preventDefault());
-	element.addEventListener('click', (event) => {
-		event.preventDefault();
-		action();
-	});
-	return element;
-}
-
 export const bookmarkView = $view(bookmarkSchema.schema.node, () => (initial: ProseNode, view: EditorView, getPos: () => number | undefined): NodeView => {
 	let node = initial;
 	let bookmark = parseBookmark(node.textContent);
@@ -149,7 +138,7 @@ export const bookmarkView = $view(bookmarkSchema.schema.node, () => (initial: Pr
 			input.value = bookmark.url;
 			input.setAttribute('aria-label', t('书签的网址'));
 			form.append(input);
-			if (bookmark.url) form.append(button(t('取消'), () => {
+			if (bookmark.url) form.append(blockButton(t('取消'), () => {
 				editing = false;
 				paint();
 				view.focus();
@@ -183,9 +172,9 @@ export const bookmarkView = $view(bookmarkSchema.schema.node, () => (initial: Pr
 		const actions = document.createElement('div');
 		actions.className = 'bookmark-block-actions';
 		actions.append(
-			button(t('打开'), () => window.open(webAddress(bookmark.url), '_blank', 'noopener,noreferrer')),
-			button(t('重新获取'), () => void read(bookmark.url)),
-			button(t('改网址'), () => {
+			blockButton(t('打开'), () => window.open(webAddress(bookmark.url), '_blank', 'noopener,noreferrer')),
+			blockButton(t('重新获取'), () => void read(bookmark.url)),
+			blockButton(t('改网址'), () => {
 				editing = true;
 				opening.add(node);
 				paint();

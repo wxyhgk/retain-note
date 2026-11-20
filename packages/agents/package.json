@@ -1,0 +1,16 @@
+{
+  "name": "@blog/agents",
+  "private": true,
+  "description": "The AI panel's conversations on the server: coding agents (Claude Code, Codex, pi) spoken to over the Agent Client Protocol, one adapter per conversation; kept in chats/ and gone on with after a restart; the notes before and after each turn (what a turn changed, put back); handing a conversation to another agent; the AI in the editor; 问问 beside a conversation; what an AI may not run on its own.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.0.2",
+    "@blog/i18n": "*",
+    "@blog/process": "*",
+    "@earendil-works/pi-ai": "1.4.0",
+    "@earendil-works/pi-coding-agent": "1.4.0"
+  }
+}

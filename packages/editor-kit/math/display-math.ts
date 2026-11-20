@@ -4,8 +4,8 @@ import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
 import { NodeSelection, Plugin, Selection, TextSelection } from '@milkdown/prose/state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from '@milkdown/prose/view';
 
-import { breakIntoLines } from '@blog/science/rendering/line-breaks.mjs';
-import { renderMathHtml } from '@blog/science/rendering/math.ts';
+import { breakIntoLines } from '@blog/math/line-breaks.mjs';
+import { renderMathHtml } from '@blog/math/render.ts';
 import { equationLabels, equationNumbers, numberedSource, referencesKey } from './equation-numbers.ts';
 import { isFormulaBlock } from './formula-block.ts';
 import { renderWhileTyping } from './formula-typing.ts';

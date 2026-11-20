@@ -13,4 +13,4 @@
 | `empty-lines.ts` | 文末空行的处理 |
 | `types.ts` | 类型；`ArticleProperties` 是页头的属性 |
 
-测试在仓库根目录的 `tests/`（`studio-document*.test.ts`、`incremental-sync.test.ts`、`source-lines.test.ts`），`npm test` 会一起跑。
+测试在 `test/`：`node --experimental-strip-types --test packages/document/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。仓库根目录的 `tests/incremental-sync.test.ts` 也测它（用 `tests/fixtures/articles` 的示例文章，还对照 Studio 的 `referenced-files.ts`），`tests/article-store.test.ts` 测 Studio 怎么拿着打开的文章。

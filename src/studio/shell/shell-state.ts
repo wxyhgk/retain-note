@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { Conversation } from '../api/client';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { createStore, useStore } from './store.ts';
 
 /** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */

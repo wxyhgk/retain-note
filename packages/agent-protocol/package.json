@@ -1,0 +1,9 @@
+{
+  "name": "@blog/agent-protocol",
+  "private": true,
+  "description": "What a conversation of the AI panel is made of, as types shared by the server that keeps it and the page that shows it: the conversation, its items (what was said, the AI's words and thinking, tool calls, plans, questions, leave asked, the files a turn changed), the events it is followed by, the 问问 kept beside it. Types only.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  }
+}

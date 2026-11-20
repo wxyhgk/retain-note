@@ -41,7 +41,7 @@ import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './ar
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
 import { blockKeyPlugins } from './block-key-plugins';
-import { selectBlockForHandle } from './block-range';
+import { selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
 import { calloutPlugins } from './callout-block';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';

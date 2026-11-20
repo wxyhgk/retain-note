@@ -1,9 +1,13 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { ArrowUp, ChevronDown, ChevronUp, Copy, FilePlus2, Square, TextQuote, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { askAside, closeAside, followAside, stopAside, type AsideRecord, type Conversation, type ConversationEvent, type ConversationItem } from '../../api/client';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { askAside, closeAside, followAside, stopAside } from '../../api/conversations';
+import { EDGES, type Size } from '../../common/floating-box';
+import { keep, kept } from '../../common/kept';
+import { useFloatingBox } from '../../common/use-floating-box';
 import { Markdown, PanelContext } from './Items';
 
 /**
@@ -19,34 +23,10 @@ const FIRST_QUESTION = t('解释一下这个');
 const SIZE_KEPT = 'studio.ai.aside.size';
 const SMALLEST = { width: 280, height: 160 };
 const MARGIN = 8;
-const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
 
-/** Where the card is once it is out (`height` null: as tall as what is in it, up to the window's foot). */
-type Box = { left: number; top: number; width: number; height: number | null };
-
-function keptSize(): { width: number; height: number } | null {
-	try {
-		const size = JSON.parse(localStorage.getItem(SIZE_KEPT) ?? 'null') as { width: number; height: number } | null;
-		return size && Number.isFinite(size.width) && Number.isFinite(size.height) ? size : null;
-	} catch {
-		return null;
-	}
-}
-
-function keepSize(width: number, height: number): void {
-	try {
-		localStorage.setItem(SIZE_KEPT, JSON.stringify({ width: Math.round(width), height: Math.round(height) }));
-	} catch {
-		// Not kept (a private window): the next one opens at its own size.
-	}
-}
-
-/** A box inside the window, no smaller than SMALLEST. */
-function fitted(box: Box): Box {
-	const width = Math.min(Math.max(box.width, SMALLEST.width), innerWidth - 2 * MARGIN);
-	const height = box.height === null ? null : Math.min(Math.max(box.height, SMALLEST.height), innerHeight - 2 * MARGIN);
-	return { width, height, left: Math.min(Math.max(box.left, MARGIN), innerWidth - MARGIN - width), top: Math.min(Math.max(box.top, MARGIN), innerHeight - MARGIN - (height ?? 40)) };
-}
+/** The size kept, if it is one (two finite numbers). */
+const isSize = (value: unknown) => [(value as Partial<Size>).width, (value as Partial<Size>).height].every((number) => typeof number === 'number' && Number.isFinite(number));
+const keptSize = (): Size | null => kept<Size | null>(SIZE_KEPT, null, isSize);
 
 /** Where the card first goes: under the words, or over them when there is no room below; inside the window. */
 function placed(rect: AsideAsk['rect'], size: { width: number; height: number } | null): CSSProperties {
@@ -61,7 +41,7 @@ function placed(rect: AsideAsk['rect'], size: { width: number; height: number } 
 
 /**
  * 问问: a card over the conversation, for questions of the words selected in an answer (a concept explained), asked of
- * the conversation's AI in a session of its own (server/ai/ai-aside.mjs) that is told the whole conversation; asked
+ * the conversation's AI in a session of its own (@blog/agents/ai-aside.mjs) that is told the whole conversation; asked
  * again there, it goes on. Nothing of it is said in the conversation, unless put there (放进对话) or in the page.
  */
 export function Aside({ conversation, ask, onClose }: { conversation: Conversation; ask: AsideAsk; onClose(): void }) {
@@ -84,34 +64,15 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 		return { size, style: placed(ask.rect, size) };
 	});
 	/** Where it is once it is out: moved by its bar, sized from its edges and corners (null: where it first went). */
-	const [box, setBox] = useState<Box | null>(null);
+	const { box, move, size } = useFloatingBox(card, {
+		smallest: SMALLEST,
+		margin: MARGIN,
+		tall: first.size !== null,
+		moving: 'is-moving',
+		sized: (place) => keep(SIZE_KEPT, { width: Math.round(place.width), height: Math.round(place.height) }),
+	});
 	/** Folded to its bar (收起): out of the way, its question and answers kept. */
 	const [folded, setFolded] = useState(false);
-
-	/** Followed from where the pointer went down until it is let go: `change` given how far it went. */
-	function drag(from: ReactPointerEvent<HTMLElement>, change: (start: Box, dx: number, dy: number) => Box, sized = false): void {
-		const node = card.current;
-		if (from.button !== 0 || !node) return;
-		from.preventDefault();
-		const rect = node.getBoundingClientRect();
-		const start: Box = { left: rect.left, top: rect.top, width: rect.width, height: sized ? rect.height : (box?.height ?? (first.size ? rect.height : null)) };
-		const target = from.currentTarget;
-		target.setPointerCapture(from.pointerId);
-		node.classList.add('is-moving');
-		let last = start;
-		const move = (event: PointerEvent) => {
-			last = fitted(change(start, event.clientX - from.clientX, event.clientY - from.clientY));
-			setBox(last);
-		};
-		const up = () => {
-			target.removeEventListener('pointermove', move);
-			node.classList.remove('is-moving');
-			if (sized && last.height !== null) keepSize(last.width, last.height);
-		};
-		target.addEventListener('pointermove', move);
-		target.addEventListener('pointerup', up, { once: true });
-		target.addEventListener('pointercancel', up, { once: true });
-	}
 
 	const style: CSSProperties = box
 		? { left: box.left, top: box.top, width: box.width, ...(folded ? {} : box.height !== null ? { height: box.height } : { maxHeight: innerHeight - box.top - MARGIN }) }
@@ -223,7 +184,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 				title={t('拖动移动，双击收起或展开')}
 				onPointerDown={(event) => {
 					if ((event.target as HTMLElement).closest('button')) return;
-					drag(event, (start, dx, dy) => ({ ...start, left: start.left + dx, top: start.top + dy }));
+					move(event);
 				}}
 				onDoubleClick={(event) => !(event.target as HTMLElement).closest('button') && setFolded(!folded)}
 			>
@@ -309,28 +270,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 						key={edge}
 						className="ai-aside-grip"
 						data-edge={edge}
-						onPointerDown={(event) =>
-							drag(
-								event,
-								(start, dx, dy) => {
-									const height = start.height ?? SMALLEST.height;
-									let { left, top, width } = start;
-									let tall = height;
-									if (edge.includes('e')) width = start.width + dx;
-									if (edge.includes('s')) tall = height + dy;
-									if (edge.includes('w')) {
-										width = Math.max(SMALLEST.width, start.width - dx);
-										left = start.left + start.width - width;
-									}
-									if (edge.includes('n')) {
-										tall = Math.max(SMALLEST.height, height - dy);
-										top = start.top + height - tall;
-									}
-									return { left, top, width, height: tall };
-								},
-								true,
-							)
-						}
+						onPointerDown={(event) => size(event, edge)}
 					/>
 				))}
 		</div>

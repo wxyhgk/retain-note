@@ -51,11 +51,3 @@ export function tableSource(path) {
 	if (extension === 'tsv') return { sheet: false, delimiter: '\t' };
 	return null;
 }
-
-/** `1.3 MB` for a size in bytes. */
-export function fileSize(bytes) {
-	if (!Number.isFinite(bytes) || bytes < 0) return '';
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
-	return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}

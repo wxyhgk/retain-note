@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { forget, keep, kept } from './common/kept';
 
 /**
  * 安全模式: the Studio opened without its plugins, so that whatever they have become (an edit by hand or by an AI that
@@ -20,24 +21,16 @@ export function safeModeNow(): SafeMode {
 	// Opened by Studio.app from the last good version, its own code broken (?safe=rescue).
 	if (asked === 'rescue') return { safe: true, why: 'rescue' };
 	if (asked !== null) return { safe: true, why: 'asked' };
-	let unfinished = 0;
-	try {
-		const kept = JSON.parse(localStorage.getItem(STARTS) ?? 'null') as { count: number; at: number } | null;
-		if (kept && Date.now() - kept.at < RECENT) unfinished = kept.count;
-		localStorage.setItem(STARTS, JSON.stringify({ count: unfinished + 1, at: Date.now() }));
-	} catch {
-		// No storage (a private window): not counted, the start is as usual.
-	}
+	// No storage (a private window): not counted, the start is as usual.
+	const starts = kept<{ count: number; at: number } | null>(STARTS, null);
+	const unfinished = starts && Date.now() - starts.at < RECENT ? starts.count : 0;
+	keep(STARTS, { count: unfinished + 1, at: Date.now() });
 	return unfinished >= TRIES ? { safe: true, why: 'unfinished' } : { safe: false, why: null };
 }
 
 /** The start finished (the article shown): not counted against the next. */
 export function startFinished(): void {
-	try {
-		localStorage.removeItem(STARTS);
-	} catch {
-		// Not counted.
-	}
+	forget(STARTS);
 }
 
 /** The bar saying the Studio is in 安全模式, and its button to start as usual. */

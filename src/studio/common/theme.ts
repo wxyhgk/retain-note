@@ -1,3 +1,5 @@
+import { forget, keepText, keptText, STORED } from './kept';
+
 /**
  * Light or dark (外观): chosen, or the system's, followed as it changes (as SiYuan's and the Mac's). Kept as the blog
  * keeps it (localStorage `theme`: `light`, `dark`, none for the system's), so the blog's pages and the Studio's windows
@@ -6,16 +8,12 @@
  */
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
-const KEY = 'theme';
+const KEY = STORED.theme;
 const system = matchMedia('(prefers-color-scheme: dark)');
 
 export function themeChoice(): ThemeChoice {
-	try {
-		const kept = localStorage.getItem(KEY);
-		return kept === 'light' || kept === 'dark' ? kept : 'system';
-	} catch {
-		return 'system';
-	}
+	const kept = keptText(KEY);
+	return kept === 'light' || kept === 'dark' ? kept : 'system';
 }
 
 function show(): void {
@@ -27,12 +25,8 @@ function show(): void {
 }
 
 export function setTheme(choice: ThemeChoice): void {
-	try {
-		if (choice === 'system') localStorage.removeItem(KEY);
-		else localStorage.setItem(KEY, choice);
-	} catch {
-		// Not kept: this time only.
-	}
+	if (choice === 'system') forget(KEY);
+	else keepText(KEY, choice);
 	show();
 }
 

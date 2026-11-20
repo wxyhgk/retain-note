@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { searchConversations, type FoundConversation } from '../../api/client';
+import type { FoundConversation } from '@blog/agent-protocol/conversation.ts';
+import { searchConversations } from '../../api/conversations';
 import { when } from '../ChatList';
 import { emptyLook, listLook } from './TrashDialog';
 import { errorText, Frame, Status } from './Frame';

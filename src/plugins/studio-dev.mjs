@@ -19,9 +19,9 @@ import { ArticleFileManager, TRASH_FOLDER } from '../studio/server/files/file-ma
 import { FileRepository } from '../studio/server/files/file-repository.mjs';
 import { TerminalHost } from '../studio/server/system/terminal-host.mjs';
 import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
-import { AgentSessions } from '../studio/server/ai/agent-sessions.mjs';
-import { TurnCheckpoints } from '../studio/server/ai/turn-checkpoints.mjs';
-import { ChatStore } from '../studio/server/ai/chat-store.mjs';
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
@@ -160,7 +160,9 @@ export default function studioDev({ site, builds } = {}) {
 			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
 			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 			setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints });
+			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
+			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text

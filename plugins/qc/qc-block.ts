@@ -10,6 +10,7 @@ import type { OpenSheet } from '@blog/ui/block-sheet.ts';
 
 import { QC_EXTENSIONS, QC_LANGUAGE, parseQcFence, qcCard, qcFilePath, writeQcFence, type QcFence } from './qc-card.mjs';
 import { openQcSheet, paintPicture } from './qc-sheet.ts';
+import { blockButton } from '@blog/ui/dom.ts';
 
 /**
  * A ```qc fence in the editor (qc-card.mjs): the card the blog shows, read
@@ -65,19 +66,6 @@ function toDom(node: Hast): HTMLElement {
 		else element.setAttribute(key, String(value));
 	}
 	for (const child of node.children) element.append(child.type === 'text' ? document.createTextNode(child.value) : toDom(child));
-	return element;
-}
-
-function button(label: string, action: () => void, title = ''): HTMLButtonElement {
-	const element = document.createElement('button');
-	element.type = 'button';
-	element.textContent = label;
-	if (title) element.title = title;
-	element.addEventListener('mousedown', (event) => event.preventDefault());
-	element.addEventListener('click', (event) => {
-		event.preventDefault();
-		action();
-	});
 	return element;
 }
 
@@ -185,7 +173,7 @@ export const qcView = $view(qcSchema.schema.node, () => (initial: ProseNode, vie
 			else {
 				empty.append(
 					Object.assign(document.createElement('span'), { textContent: t('Gaussian 的 .log 或 ORCA 的 .out，也可以直接拖进正文') }),
-					button(t('选择输出文件…'), chooseFile, t('放进页面的 assets/')),
+					blockButton(t('选择输出文件…'), chooseFile, t('放进页面的 assets/')),
 				);
 			}
 			dom.replaceChildren(empty);
@@ -218,7 +206,7 @@ export const qcView = $view(qcSchema.schema.node, () => (initial: ProseNode, vie
 		file.textContent = fence.file ? t('输出文件：{file}', { file: fence.file }) : t('输出文件：还没有');
 		const label = document.createElement('label');
 		label.append(`${t('标题')} `, title);
-		form.append(label, file, button(t('换文件…'), chooseFile, t('另一个 Gaussian 或 ORCA 的输出，放进页面的 assets/')));
+		form.append(label, file, blockButton(t('换文件…'), chooseFile, t('另一个 Gaussian 或 ORCA 的输出，放进页面的 assets/')));
 		panel.append(form);
 	};
 

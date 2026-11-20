@@ -5,7 +5,7 @@ import { unified } from 'unified';
 import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
-import { renderMathHtml } from '@blog/science/rendering/math.ts';
+import { renderMathHtml } from '@blog/math/render.ts';
 import { drawWhenNear, LONG, type Reach } from '@blog/editor-kit/near-screen.ts';
 
 /** A text's formulas drawn as they come on the screen, and half a screen around it (each 6 ms of WebKit's laying out). */

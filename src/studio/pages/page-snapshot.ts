@@ -1,8 +1,9 @@
 import { locale } from '@blog/i18n/index.mjs';
 import { pageVersion } from '../api/client';
+import { forget, keep, STORED } from '../common/kept';
 
 /** Where the picture is kept; the page (page/render.tsx) reads it before anything else loads. */
-const STORAGE_KEY = 'studio.snapshot';
+const STORAGE_KEY = STORED.snapshot;
 /** A picture longer than this is not kept: the browser's storage is a few megabytes in all. */
 const MAX_LENGTH = 3_000_000;
 
@@ -42,22 +43,19 @@ export function createPageSnapshot(shell: HTMLElement, host: PageSnapshotHost) {
 		}, 400);
 	}
 
-	function keep(): void {
-		try {
-			const slug = host.slug();
-			const html = known && known.slug === slug && host.settled() ? picture(shell) : '';
-			if (!html || html.length > MAX_LENGTH) localStorage.removeItem(STORAGE_KEY);
-			else localStorage.setItem(STORAGE_KEY, JSON.stringify({ slug, version: known!.version, locale: locale(), html }));
-		} catch {
-			// Storage refused or full: the next visit loads as it did before.
-		}
+	/** The page as it is, kept for the next visit (storage refused or full: that visit loads as it did before). */
+	function keepPicture(): void {
+		const slug = host.slug();
+		const html = known && known.slug === slug && host.settled() ? picture(shell) : '';
+		if (!html || html.length > MAX_LENGTH) forget(STORAGE_KEY);
+		else keep(STORAGE_KEY, { slug, version: known!.version, locale: locale(), html });
 	}
 
 	// A browser driven by tests sees the page as it loads (page-snapshot.spec.ts turns this back on).
 	if (!navigator.webdriver) {
-		window.addEventListener('pagehide', keep);
+		window.addEventListener('pagehide', keepPicture);
 		document.addEventListener('visibilitychange', () => {
-			if (document.visibilityState === 'hidden') keep();
+			if (document.visibilityState === 'hidden') keepPicture();
 		});
 	}
 

@@ -20,7 +20,7 @@ export function resolveInside(root, ...segments) {
 }
 
 /**
- * Where the AI panel's conversations are kept (chat-store.mjs): `chats/` beside `blog/` (or, for another folder of articles, as the browser
+ * Where the AI panel's conversations are kept (@blog/agents/chat-store.mjs): `chats/` beside `blog/` (or, for another folder of articles, as the browser
  * tests' copy, the folder of that name with `-chats`).
  */
 export function chatsRootOf(blogRoot) {

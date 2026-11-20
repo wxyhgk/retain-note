@@ -1,7 +1,8 @@
 import { PencilLine, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { deleteConversation, listConversations, orderConversations, renameConversation, type Conversation } from '../api/client';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
+import { deleteConversation, listConversations, orderConversations, renameConversation } from '../api/conversations';
 import { shell } from './shell-state';
 import { showContextMenu } from '../common/context-menu';
 

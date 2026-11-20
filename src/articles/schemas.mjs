@@ -26,7 +26,7 @@ export function createArticleFrontmatterSchema(image = null) {
 		// Where it goes among the pages under the same page (smaller first), as it was dragged in the Studio's tree;
 		// pages without one come after, by title.
 		order: z.number().optional(),
-		// Formula macros of this article, over the site's (src/katex-macros.json): `\\Ha: \\hat{H}`.
+		// Formula macros of this article, over the site's (@blog/math/macros.json): `\\Ha: \\hat{H}`.
 		macros: z.record(z.string(), z.string()).optional(),
 		// A database (the Studio's 数据库, as Notion's): the pages under it its rows, its columns a ```database block in
 		// it (@blog/database/blocks.mjs).

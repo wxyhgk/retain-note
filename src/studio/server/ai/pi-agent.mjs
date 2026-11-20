@@ -9,15 +9,15 @@ import { OPERATIONS } from '../../ops/operations.mjs';
 import { createStudioOps } from '../../ops/studio-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
-import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
-import { plainTextAfterCalls } from './pi-messages.mjs';
-import { riskOf } from './risky-commands.mjs';
+import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from '@blog/agents/context-budget.mjs';
+import { plainTextAfterCalls } from '@blog/agents/pi-messages.mjs';
+import { riskOf } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
  * pi run in the Studio's own process, as an ACP agent: what pi-acp does with a pi of its own for each conversation
  * (two processes, about 100 MB each), done here with pi's SDK, so a conversation with pi starts no process at all
- * (its shell commands still do, as they run). The Studio speaks to it as to any adapter (agent-sessions.mjs), over a
+ * (its shell commands still do, as they run). The Studio speaks to it as to any adapter (@blog/agents/agent-sessions.mjs), over a
  * pair of streams in memory.
  *
  * pi's sessions are kept where pi keeps them (~/.pi/agent/sessions, or PI_CODING_AGENT_DIR's), so a conversation
@@ -176,7 +176,7 @@ export function childPi(env) {
 
 /**
  * `session` compacted before it is spoken to, if what its service last said it used is past where pi compacts and pi's
- * own count (by characters, after a failure left out) is not: pi would not, and send it all again (context-budget.mjs).
+ * own count (by characters, after a failure left out) is not: pi would not, and send it all again (@blog/agents/context-budget.mjs).
  * Failing, said in the conversation (compaction_end) and gone on with.
  */
 async function compactedIfOver(session) {
@@ -232,7 +232,7 @@ function servePi(stream, env) {
 					});
 					// pi asks no one before it runs a command: what may not be done refused, what loses work or stops the
 					// Studio asked of the author first, as an adapter asks (the panel's 允许/拒绝).
-					// What a service refuses in what pi sends, mended each time (pi-messages.mjs): text after a tool call, plain.
+					// What a service refuses in what pi sends, mended each time (@blog/agents/pi-messages.mjs): text after a tool call, plain.
 					pi.on('context', (event) => {
 						const messages = plainTextAfterCalls(event.messages);
 						return messages === event.messages ? undefined : { messages };

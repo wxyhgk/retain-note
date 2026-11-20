@@ -83,9 +83,3 @@ export function isUnused(entry: ArticleFileEntry, referenced: ReadonlySet<string
 export function referenceCount(source: string, path: string): number {
 	return findArticleReferences(source).filter((reference) => movedPath(reference.path, path, path) !== null).length;
 }
-
-export function formatSize(size: number): string {
-	if (size < 1024) return `${size} B`;
-	if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)} KB`;
-	return `${(size / 1024 / 1024).toFixed(size < 10 * 1024 * 1024 ? 1 : 0)} MB`;
-}

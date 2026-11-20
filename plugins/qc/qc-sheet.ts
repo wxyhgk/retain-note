@@ -2,6 +2,7 @@ import { energyChart, fixed, formatDuration, notes, numbers, section, signed, st
 import { HARTREE_IN_EV, type QcOutput } from '@blog/compute/parsers/qc/qc.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet, type OpenSheet, type SheetTab } from '@blog/ui/block-sheet.ts';
+import { element } from '@blog/ui/dom.ts';
 
 import { qcDescribe, qcProblem, qcProgramLabel, qcStructure } from './qc-card.mjs';
 
@@ -11,13 +12,6 @@ import { qcDescribe, qcProblem, qcProgramLabel, qcStructure } from './qc-card.mj
  * the vibrations to watch and the IR spectrum, the structure, the excited
  * states), and the output itself.
  */
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const made = document.createElement(tag);
-	if (className) made.className = className;
-	if (text !== undefined) made.textContent = text;
-	return made;
-}
 
 /** The card's small picture of its structure (`data-structure`, drawn into `.job-card-picture`). */
 export function paintPicture(card: HTMLElement): void {

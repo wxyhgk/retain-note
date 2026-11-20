@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { articleBacklinks } from '../api/client';
+import { keepText, keptText } from '../common/kept';
 import type { Backlink } from '../types';
 
 const OPEN_KEY = 'studio.backlinks-open';
@@ -102,17 +103,9 @@ export function createBacklinks(root: HTMLElement, host: BacklinksHost) {
 }
 
 function readOpen(): boolean {
-	try {
-		return localStorage.getItem(OPEN_KEY) === '1';
-	} catch {
-		return false;
-	}
+	return keptText(OPEN_KEY) === '1';
 }
 
 function writeOpen(open: boolean): void {
-	try {
-		localStorage.setItem(OPEN_KEY, open ? '1' : '0');
-	} catch {
-		// Private windows may refuse storage; it stays this way for this visit.
-	}
+	keepText(OPEN_KEY, open ? '1' : '0');
 }

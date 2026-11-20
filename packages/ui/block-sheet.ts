@@ -1,5 +1,6 @@
 import './block-sheet.css';
 import { t } from '@blog/i18n/index.mjs';
+import { element } from './dom.ts';
 
 /**
  * Where a block's details open: a large window over the page, the block's
@@ -52,13 +53,6 @@ export type OpenSheet = {
 	isOpen(): boolean;
 	close(): void;
 };
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const made = document.createElement(tag);
-	if (className) made.className = className;
-	if (text !== undefined) made.textContent = text;
-	return made;
-}
 
 let dialog: HTMLDialogElement | null = null;
 /** Ends what the sheet shows now: its tabs' clean-ups and its owner's onClose. */

@@ -1,0 +1,227 @@
+import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation } from '@blog/agent-protocol/conversation.ts';
+import { follow } from './events.ts';
+import { jsonOptions, request } from './http.ts';
+
+/**
+ * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
+ * models, the AI in the editor, 问问. What a conversation is made of is @blog/agent-protocol's, shared with the server.
+ */
+export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
+
+/** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
+export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
+
+export function listAgents(): Promise<AgentsShown> {
+	return request<AgentsShown>('/api/studio/agents');
+}
+
+/** Those of 高级 turned on (`on`, their ids), the others off. */
+export function saveAgents(on: string[]): Promise<AgentsShown> {
+	return request<AgentsShown>('/api/studio/agents', jsonOptions('PUT', { on }));
+}
+
+
+const conversationApi = (id: string, action = '') => `/api/studio/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
+
+/** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
+export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>; default: string; conversations: Conversation[] }> {
+	return request('/api/studio/conversations');
+}
+
+/** Begins a conversation with `agent`, in blog/ (each thing said is told where the author is); resolves once it is ready. */
+/** A conversation begun with `agent`; `page`: to be opened in the editor, its page in chats/ made at once. */
+export function startConversation(agent: string, { page = false }: { page?: boolean } = {}): Promise<Conversation> {
+	return request('/api/studio/conversations', jsonOptions('POST', { agent, page }));
+}
+
+/** Follows a conversation: all of it first, then each change. Returns the function that stops. */
+export function followConversation(id: string, listener: (event: ConversationEvent) => void): () => void {
+	// Lost: said (until it comes back, as `all`), and followed again.
+	return follow(conversationApi(id, 'events'), listener, { reconnect: true, onLost: () => listener({ type: 'lost' }) });
+}
+
+/** Where the author is, told with what they say: the article open, the lines selected in it, the articles named with @. */
+/** `widgets`: what the widgets in the conversation told of themselves since it was last spoken to (note.tell). */
+export type ConversationContext = { article?: string; selection?: { start: number; end: number; text: string; words?: string }; mentions?: string[]; widgets?: Array<{ title: string; state: unknown }> };
+
+
+/**
+ * Says `text` in a conversation; `steer`: while it works (`canSteer`), taken as soon as it can be. `pictures`: paths
+ * of pictures kept for it (keepConversationPicture); `quotes`: what was quoted of it (Markdown), put before;
+ * `pastes`: what was pasted at length, after.
+ */
+export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { steer = false, pictures = [], files = [], quotes = [], pastes = [] }: { steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[] } = {}): Promise<void> {
+	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}) }));
+}
+
+/** A picture given with what is said, kept in the conversation's folder: its path, to send it by. */
+export async function keepConversationPicture(id: string, picture: Blob): Promise<string> {
+	const { path } = await request<{ path: string }>(`${conversationApi(id, 'pictures')}?type=${encodeURIComponent(picture.type)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: picture });
+	return path;
+}
+
+/** A file given with what is said (a PDF, a table, an output), kept in the conversation's folder: its path, told the AI. */
+export async function keepConversationFile(id: string, file: File): Promise<string> {
+	const { path } = await request<{ path: string }>(`${conversationApi(id, 'files')}?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+	return path;
+}
+
+/** A question it asked, answered: what was chosen (`accept`), skipped (`decline`). */
+export async function answerQuestion(id: string, question: string, answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<void> {
+	await request(`${conversationApi(id, 'questions')}/${encodeURIComponent(question)}`, jsonOptions('POST', answer));
+}
+
+/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
+export async function againConversation(id: string): Promise<void> {
+	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
+}
+
+/**
+ * Gone back to before what was said in `item` (回退): it and all after it taken out (the AI forgets them too);
+ * `files`, what the turns since changed put back. What was said there, given back to be changed and said again.
+ */
+export function rewindConversation(id: string, item: string, files: boolean): Promise<{ text: string; quotes: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
+	return request(conversationApi(id, 'rewind'), jsonOptions('POST', { item, files }));
+}
+
+/** A conversation of its own from this one, through the turn of `item` (另开对话). */
+export function forkConversation(id: string, item: string): Promise<Conversation> {
+	return request(conversationApi(id, 'fork'), jsonOptions('POST', { item }));
+}
+
+/** A file a turn changed (its `changes` item), before and after (null: not there then, or not text). */
+export function conversationChange(id: string, item: string, path: string): Promise<{ path: string; before: string | null; after: string | null }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}?path=${encodeURIComponent(path)}`);
+}
+
+/** What a turn changed put back (`paths`, or all): those changed again since named, not put back, unless `force`. */
+export function undoConversationChanges(id: string, item: string, paths: string[] | null, force = false): Promise<{ changedSince: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}/undo`, jsonOptions('POST', { paths, force }));
+}
+
+/** The conversations with all these words in them (搜索对话), the latest first. */
+export async function searchConversations(query: string): Promise<FoundConversation[]> {
+	return (await request<{ results: FoundConversation[] }>(`/api/studio/conversations/search?q=${encodeURIComponent(query)}`)).results;
+}
+
+export async function stopConversation(id: string): Promise<void> {
+	await request(conversationApi(id, 'cancel'), jsonOptions('POST', {}));
+}
+
+/** The author's answer to leave the agent asked: one of its options, or `null` for no. */
+export async function answerConversation(id: string, permission: string, option: string | null): Promise<void> {
+	await request(conversationApi(id, `permissions/${encodeURIComponent(permission)}`), jsonOptions('POST', { option }));
+}
+
+/** Gone on with by another service (`provider`: Claude Code's or pi's) or another AI (`agent`), what was said kept. */
+export function switchConversation(id: string, to: { agent?: string; provider?: string }): Promise<Conversation> {
+	return request(conversationApi(id, 'switch'), jsonOptions('POST', to));
+}
+
+export function setConversationOption(id: string, configId: string, value: string | boolean): Promise<Conversation> {
+	return request(conversationApi(id, 'options'), jsonOptions('POST', { configId, value }));
+}
+
+/** A service the panel's Claude Code can talk to (server/ai/panel-models.mjs): its address and models; whether a key is saved. */
+export type PanelProvider = { id: string; name: string; baseUrl: string; keyStyle: string; main: string; fast: string; keyUrl: string; hasKey: boolean; suggested: { baseUrl: string; main: string; fast: string } };
+
+export type PanelModelsShown = { chosen: string; providers: PanelProvider[] };
+
+export type PanelAccounts = { claude: { loggedIn: boolean; plan: string; missing: boolean }; codex: { loggedIn: boolean; how: string; missing: boolean } };
+
+export function panelModels(): Promise<PanelModelsShown> {
+	return request('/api/studio/panel-models');
+}
+
+/** Chooses a service, with what is given of it (`apiKey: ''` forgets its key; left out, kept). */
+export function savePanelModels(change: { provider: string; baseUrl?: string; apiKey?: string; main?: string; fast?: string }): Promise<PanelModelsShown> {
+	return request('/api/studio/panel-models', jsonOptions('PUT', change));
+}
+
+/** Tries the service chosen with a word: what it answered, or why it did not. */
+export function checkPanelModels(): Promise<{ ok: true; model: string; answered: string }> {
+	return request('/api/studio/panel-models/check', jsonOptions('POST', {}));
+}
+
+/** A service pi can use (its own catalog of them), by the environment variable it reads the key from. */
+export type PiProvider = { id: string; name: string; env: string; keyUrl: string; hasKey: boolean };
+
+export function piModels(): Promise<{ chosen: string; providers: PiProvider[] }> {
+	return request('/api/studio/panel-models/pi');
+}
+
+export function savePiModels(change: { provider: string; apiKey?: string }): Promise<{ chosen: string; providers: PiProvider[] }> {
+	return request('/api/studio/panel-models/pi', jsonOptions('PUT', change));
+}
+
+/** pi asks the service a word with its first model: what it answered, and the service's models in pi's catalog. */
+export function checkPiModels(): Promise<{ ok: true; model: string; answered: string; models: string[] }> {
+	return request('/api/studio/panel-models/pi/check', jsonOptions('POST', {}));
+}
+
+export function panelAccounts(): Promise<PanelAccounts> {
+	return request('/api/studio/panel-models/accounts');
+}
+
+/** The AI in the editor (@blog/agents/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
+export async function warmInline(agent: string): Promise<void> {
+	await request('/api/studio/inline/warm', jsonOptions('POST', { agent }));
+}
+
+/**
+ * 问问 (@blog/agents/ai-aside.mjs): `question` asked beside the conversation `id`, of the words `selected` in its answer
+ * `item`, in the card `aside` (asked there before) or a new one: its id, to follow what it answers.
+ */
+export function askAside(id: string, asked: { aside?: string | null; agent: string; options: Record<string, string>; item: string; selected: string; question: string }): Promise<{ aside: string }> {
+	return request(conversationApi(id, 'aside'), jsonOptions('POST', asked));
+}
+
+/** What a 问问 card is answered, as a conversation's events; lost, not followed again (its card says so). */
+export function followAside(aside: string, listener: (event: ConversationEvent) => void): () => void {
+	return follow(`/api/studio/asides/${encodeURIComponent(aside)}/events`, listener, { onLost: () => listener({ type: 'lost' }) });
+}
+
+export async function stopAside(aside: string): Promise<void> {
+	await request(`/api/studio/asides/${encodeURIComponent(aside)}/cancel`, jsonOptions('POST', {}));
+}
+
+/** Its card closed: its session let go. */
+export async function closeAside(aside: string): Promise<void> {
+	await request(`/api/studio/asides/${encodeURIComponent(aside)}/close`, jsonOptions('POST', {}));
+}
+
+/** What the AI in the editor is asked: the blocks selected rewritten, or something written where the caret is. */
+export type InlineAsk = { id: string; agent: string; options: Record<string, string>; mode: 'rewrite' | 'write'; instruction: string; slug: string; selected: string; before: string; after: string };
+
+/** The Markdown that goes in place of the blocks selected (rewrite), or where the caret is (write). */
+export function askInline(asked: InlineAsk): Promise<{ markdown: string }> {
+	return request('/api/studio/inline', jsonOptions('POST', asked));
+}
+
+export async function cancelInline(id: string): Promise<void> {
+	await request(`/api/studio/inline/${encodeURIComponent(id)}/cancel`, jsonOptions('POST', {}));
+}
+
+export async function closeConversation(id: string): Promise<void> {
+	await request(conversationApi(id, 'close'), jsonOptions('POST', {}));
+}
+
+/** A conversation of the AI tab given its page (chats/<id>/index.md), to be opened in the editor. */
+export function pageConversation(id: string): Promise<Conversation> {
+	return request(conversationApi(id, 'page'), jsonOptions('POST', {}));
+}
+
+/** A conversation gone, its folder of chats/ too. */
+export async function deleteConversation(id: string): Promise<void> {
+	await request(conversationApi(id, 'delete'), jsonOptions('POST', {}));
+}
+
+/** A conversation named by the author (the AI's own title no longer put over it). */
+export async function renameConversation(id: string, title: string): Promise<void> {
+	await request(conversationApi(id, 'title'), jsonOptions('POST', { title }));
+}
+
+/** The conversations in the order dragged into (the left column's 对话). */
+export async function orderConversations(ids: string[]): Promise<void> {
+	await request('/api/studio/conversations/order', jsonOptions('PUT', { ids }));
+}

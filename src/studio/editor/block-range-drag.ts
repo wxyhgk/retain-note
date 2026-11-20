@@ -6,8 +6,8 @@ import type { EditorView } from '@milkdown/prose/view';
 import { Plugin } from '@milkdown/prose/state';
 import { $prose } from '@milkdown/utils';
 
-import { writeAtEnd } from './block-keys.ts';
-import { BlockRangeSelection, blockRangeKey, selectableBlock } from './block-range.ts';
+import { writeAtEnd } from '@blog/editor-kit/blocks/block-keys.ts';
+import { BlockRangeSelection, blockRangeKey, selectableBlock } from '@blog/editor-kit/blocks/block-range.ts';
 import { foldArrowAt } from './heading-fold.ts';
 
 const IGNORED_TARGET = [

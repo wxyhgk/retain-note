@@ -1,10 +1,11 @@
 import { STUDIO_PANELS, type StudioPanel } from '@blog/kernel/ui.ts';
 import { shell as shellState, type SideTab } from '../shell/shell-state.ts';
+import { keep, kept, STORED } from '../common/kept.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 type PanelLayout = { open: boolean; tab: string; width: number };
 
-const STORAGE_KEY = 'studio.side-panel';
+const STORAGE_KEY = STORED.sidePanel;
 const MIN_WIDTH = 260;
 const MAX_WIDTH = 720;
 /** Closed until opened, as Notion's page is the page alone: what it has (AI, files, a terminal) is a click away (the bar's ◨). */
@@ -25,24 +26,16 @@ function clampWidth(width: number): number {
 
 /** As it was left; the tab may be a plugin's, shown once its plugin has put it in. */
 function readLayout(): PanelLayout {
-	try {
-		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as (Partial<PanelLayout> & { v?: number }) | null;
-		return {
-			open: saved?.v === LAYOUT_VERSION && typeof saved.open === 'boolean' ? saved.open : DEFAULT_LAYOUT.open,
-			tab: typeof saved?.tab === 'string' && /^[a-z][\w-]*$/u.test(saved.tab) ? saved.tab : DEFAULT_LAYOUT.tab,
-			width: typeof saved?.width === 'number' ? clampWidth(saved.width) : DEFAULT_LAYOUT.width,
-		};
-	} catch {
-		return { ...DEFAULT_LAYOUT };
-	}
+	const saved = kept<(Partial<PanelLayout> & { v?: number }) | null>(STORAGE_KEY, null);
+	return {
+		open: saved?.v === LAYOUT_VERSION && typeof saved.open === 'boolean' ? saved.open : DEFAULT_LAYOUT.open,
+		tab: typeof saved?.tab === 'string' && /^[a-z][\w-]*$/u.test(saved.tab) ? saved.tab : DEFAULT_LAYOUT.tab,
+		width: typeof saved?.width === 'number' ? clampWidth(saved.width) : DEFAULT_LAYOUT.width,
+	};
 }
 
 function writeLayout(layout: PanelLayout): void {
-	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...layout, v: LAYOUT_VERSION }));
-	} catch {
-		// Private windows may refuse storage; the layout then lasts for this visit only.
-	}
+	keep(STORAGE_KEY, { ...layout, v: LAYOUT_VERSION });
 }
 
 /** A tab (the shell draws it: shell/SideTabs.tsx) and its pane; a plugin's is drawn the first time it is shown. */

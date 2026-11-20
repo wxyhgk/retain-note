@@ -1,0 +1,17 @@
+{
+  "name": "@blog/math",
+  "private": true,
+  "description": "Formulas in notes: KaTeX with mhchem and the options both the blog and the Studio draw with, the author's \\tag numbers and \\eqref links, long display formulas broken into lines or made smaller, \\(…\\) brackets, and the site's macros.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@blog/i18n": "*",
+    "hast-util-from-html-isomorphic": "^2.0.0",
+    "hast-util-to-text": "^4.0.2",
+    "katex": "^0.18.2",
+    "micromark-util-character": "^2.1.1",
+    "unist-util-visit-parents": "^6.0.2"
+  }
+}
