@@ -24,7 +24,7 @@ import {
 
 /**
  * What the AI panel asks of the server (api/conversations.ts): its conversations, what is said in them, the services
- * and models it offers. createPanelState takes it, the server's by default, so that a test can give a stand-in.
+ * and models it offers. createPanelState takes it (ai-panel.ts gives the server's), so that a test can give a stand-in.
  */
 export type ConversationApi = {
 	againConversation: typeof againConversation;

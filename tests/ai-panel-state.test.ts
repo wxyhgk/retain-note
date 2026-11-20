@@ -1,0 +1,353 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { ConversationApi } from '../src/studio/ai/panel/conversation-api.ts';
+import { createPanelState, type AiPanelHost, type ModelChoice, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
+
+// The AI panel's state (ai/panel/panel-state.ts) in node: the server, the Studio around it, its dialogs and the browser
+// all stand-ins, so that what each action asks of them, and what the panel then shows, can be looked at.
+
+const conversation = (state: Conversation['state'] = 'idle', more: Partial<Conversation> = {}): Conversation => ({
+	id: 'c1',
+	agent: { id: 'pi', name: 'pi' },
+	slug: null,
+	cwd: '/notes',
+	title: '',
+	state,
+	error: '',
+	created: '2026-11-20T00:00:00Z',
+	updated: '2026-11-20T00:00:00Z',
+	configOptions: [],
+	commands: [],
+	usage: null,
+	service: null,
+	pageThrough: null,
+	onPage: false,
+	...more,
+});
+const said = (id: string, text: string): ConversationItem => ({ kind: 'user', id, text });
+const answered = (id: string, text: string): ConversationItem => ({ kind: 'message', id, text });
+const aside = (id: string, item: string): AsideRecord => ({ id, item, selected: '质量', created: '2026-11-20T00:00:00Z', turns: [{ question: '解释一下', answer: '……' }] });
+
+/** Each call made of a stand-in: its name and what it was given. */
+type Call = [string, ...unknown[]];
+
+/** The panel made with stand-ins, the conversation `c1` (kept from before) followed once it is on screen. */
+async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null } = {}) {
+	const calls: Call[] = [];
+	const toasts: string[] = [];
+	const kept = new Map<string, string>([['studio.ai.conversation', 'c1']]);
+	let listener: ((event: ConversationEvent) => void) | null = null;
+	const frames: Array<() => void> = [];
+	const timers = new Set<() => void>();
+	const pages: PageInfo[] = [
+		{ slug: 'a', title: '甲' },
+		{ slug: 'b', title: '乙' },
+	];
+	const record = <T>(name: string, answer: (...args: never[]) => T) => (...args: unknown[]): T => {
+		calls.push([name, ...args]);
+		return (answer as (...given: unknown[]) => T)(...args);
+	};
+	const api = {
+		listConversations: record('listConversations', async () => ({
+			agents: [
+				{ id: 'pi', name: 'pi', kind: 'pi' as const },
+				{ id: 'claude', name: 'Claude Code', kind: 'claude' as const },
+			],
+			default: 'pi',
+			conversations: [conversation()],
+		})),
+		followConversation: record('followConversation', (_id: string, heard: (event: ConversationEvent) => void) => {
+			listener = heard;
+			return () => {
+				listener = null;
+			};
+		}),
+		tellConversation: record('tellConversation', async () => {}),
+		againConversation: record('againConversation', async () => {}),
+		rewindConversation: record('rewindConversation', async () => ({ text: '原来那句', quotes: ['引的'], restored: ['blog/a/index.md'], failed: [] })),
+		switchConversation: record('switchConversation', async (id: string, to: { agent?: string }) => conversation('idle', { id, agent: { id: to.agent ?? 'pi', name: to.agent ?? 'pi' } })),
+		stopConversation: record('stopConversation', async () => {}),
+		startConversation: record('startConversation', async () => conversation('idle', { id: 'new' })),
+		closeConversation: record('closeConversation', async () => {}),
+		...answers,
+	} as unknown as ConversationApi;
+	const host: AiPanelHost = {
+		article: () => ({ slug: 'a', title: '甲' }),
+		articles: () => pages,
+		openArticle: () => {},
+		hasSelection: () => false,
+		selection: async () => null,
+		toast: (message) => void toasts.push(message),
+		runInTerminal: () => {},
+		insert: () => false,
+	};
+	const services: PanelServices = {
+		askRewind: record('askRewind', async () => rewind),
+		searchChats: record('searchChats', () => {}),
+		openModels: record('openModels', () => {}),
+		showMenu: record('showMenu', () => {}),
+		confirm: () => true,
+		storage: { get: (key) => kept.get(key) ?? null, set: (key, value) => void (value === null ? kept.delete(key) : kept.set(key, value)) },
+		onSelectionChange: record('onSelectionChange', () => {}),
+		nextFrame: (run) => void frames.push(run),
+		every(run) {
+			timers.add(run);
+			return () => timers.delete(run);
+		},
+	};
+	const pane = { classList: { toggle() {} } } as unknown as HTMLElement;
+	const made = createPanelState(pane, host, api, services);
+	made.panel.shown();
+	await settled();
+	const tell = (event: ConversationEvent) => {
+		assert.ok(listener, 'the conversation is followed');
+		listener(event);
+	};
+	tell({ type: 'all', session: conversation(), items });
+	return { ...made, calls, toasts, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
+}
+
+/** What was begun (promises, their thens) gone through. */
+async function settled(): Promise<void> {
+	for (let round = 0; round < 5; round++) await new Promise((done) => setImmediate(done));
+}
+
+const claude: ModelChoice = { agent: 'claude', provider: null, value: '', name: 'Claude Code' };
+
+test('the conversation kept from before is followed once the panel is on screen; the selection followed', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1']);
+	assert.equal(panel.named('startConversation').length, 0);
+	assert.equal(panel.named('onSelectionChange').length, 1);
+	assert.equal(panel.state().conversation?.id, 'c1');
+	assert.deepEqual(panel.state().items, [said('u1', '你好')]);
+});
+
+test('what is said goes to the conversation with the article open and the pages named with @', async () => {
+	const panel = await shownPanel();
+	panel.panel.showArticle({ slug: 'a', title: '甲' });
+	panel.actions.type('比较一下 [乙](/blog/b/) ');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { pictures: [], files: [], quotes: [], pastes: [] }]]);
+	assert.equal(panel.state().draft, '');
+});
+
+test('the article left out is not told', async () => {
+	const panel = await shownPanel();
+	panel.panel.showArticle({ slug: 'a', title: '甲' });
+	panel.actions.leaveOutArticle();
+	panel.actions.type('你好');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.[3], {});
+});
+
+test('while it works: Enter is words in between (steer), ⌘Enter is queued and said once its turn is over', async () => {
+	const panel = await shownPanel({ items: [said('u1', '开始')] });
+	panel.panel.showArticle({ slug: 'a', title: '甲' });
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	assert.equal(panel.timers.size, 1, 'how long it has worked, ticked');
+
+	panel.actions.type('先改第二节');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '先改第二节', {}, { steer: true }]]);
+	assert.equal(panel.state().draft, '');
+
+	panel.actions.type('然后加个图');
+	panel.actions.submit(true);
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 1, 'queued, not said yet');
+	assert.deepEqual(panel.state().queued.map((entry) => entry.text), ['然后加个图']);
+	assert.equal(panel.state().draft, '');
+
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.equal(panel.timers.size, 0, 'the ticking stopped');
+	assert.deepEqual(panel.state().queued, []);
+	const [, id, text, context] = panel.named('tellConversation')[1]!;
+	assert.deepEqual([id, text, context], ['c1', '然后加个图', { article: 'a' }]);
+});
+
+test('while it works, one that cannot take words in between has them queued', async () => {
+	const panel = await shownPanel({ items: [said('u1', '开始')] });
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: false }) });
+	panel.actions.type('再想想');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.deepEqual(panel.state().queued.map((entry) => entry.text), ['再想想']);
+});
+
+const turnWithChanges: ConversationItem[] = [
+	said('u1', '改一下'),
+	answered('m1', '改好了'),
+	{ kind: 'changes', id: 'ch1', from: 'x', to: 'y', files: [{ path: 'blog/a/index.md', status: 'changed', copied: true }] },
+	said('u2', '再改'),
+];
+
+test('回到这里: asked with the files changed since; conversation and files gone back, what was said back in the input', async () => {
+	const panel = await shownPanel({ items: turnWithChanges });
+	panel.actions.rewind('u1');
+	await settled();
+	assert.deepEqual(panel.named('askRewind'), [['askRewind', 2, ['blog/a/index.md']]]);
+	assert.deepEqual(panel.named('rewindConversation'), [['rewindConversation', 'c1', 'u1', true]]);
+	assert.equal(panel.state().draft, '原来那句');
+	assert.deepEqual(panel.state().quotes, ['引的']);
+	assert.equal(panel.state().focusAsked, 1);
+	assert.deepEqual(panel.toasts, ['已退回 1 个文件']);
+});
+
+test('回到这里, only what was said: the files stay', async () => {
+	const panel = await shownPanel({ items: turnWithChanges, rewind: 'talk' });
+	panel.actions.rewind('u2');
+	await settled();
+	assert.deepEqual(panel.named('rewindConversation'), [['rewindConversation', 'c1', 'u2', false]]);
+});
+
+test('回到这里, cancelled: nothing gone back', async () => {
+	const panel = await shownPanel({ items: turnWithChanges, rewind: null });
+	panel.actions.type('正在写的');
+	panel.actions.rewind('u1');
+	await settled();
+	assert.equal(panel.named('askRewind').length, 1);
+	assert.equal(panel.named('rewindConversation').length, 0);
+	assert.equal(panel.state().draft, '正在写的');
+});
+
+test('回到这里 while it works: not asked, said to wait', async () => {
+	const panel = await shownPanel({ items: turnWithChanges });
+	panel.tell({ type: 'session', session: conversation('running') });
+	panel.actions.rewind('u1');
+	await settled();
+	assert.equal(panel.named('askRewind').length, 0);
+	assert.deepEqual(panel.toasts, ['它还在做事：等它做完，或者先停下']);
+});
+
+test('another AI: the conversation gone on with by it, the choice kept', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.actions.retryWith(claude);
+	await settled();
+	assert.deepEqual(panel.named('switchConversation'), [['switchConversation', 'c1', { agent: 'claude' }]]);
+	assert.equal(panel.state().agent, 'claude');
+	assert.equal(panel.state().conversation?.agent.id, 'claude');
+	assert.equal(panel.state().switching, false);
+	assert.equal(panel.kept.get('studio.ai.agent'), 'claude');
+	// Switched: the last turn tried again by it.
+	assert.deepEqual(panel.named('againConversation'), [['againConversation', 'c1']]);
+});
+
+test('another AI that cannot be switched to: said in the status line, not switched (nothing tried again)', async () => {
+	const panel = await shownPanel({
+		items: [said('u1', '你好')],
+		answers: {
+			switchConversation: async () => {
+				throw new Error('没有这个 AI');
+			},
+		},
+	});
+	panel.actions.retryWith(claude);
+	await settled();
+	assert.deepEqual(panel.state().status, { text: '没有这个 AI', error: true });
+	assert.equal(panel.state().switching, false);
+	assert.equal(panel.state().agent, 'pi');
+	assert.equal(panel.kept.get('studio.ai.agent'), undefined);
+	assert.equal(panel.named('againConversation').length, 0);
+});
+
+test('another AI while it works: not switched', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.tell({ type: 'session', session: conversation('running') });
+	panel.actions.switchTo(claude);
+	await settled();
+	assert.deepEqual(panel.toasts, ['它还在做事：等它做完再换']);
+	assert.equal(panel.named('switchConversation').length, 0);
+});
+
+test('重试 goes on with the last turn; not while it works', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好'), { kind: 'error', id: 'e1', message: '断了' }] });
+	panel.actions.retry();
+	await settled();
+	assert.deepEqual(panel.named('againConversation'), [['againConversation', 'c1']]);
+	panel.tell({ type: 'session', session: conversation('running') });
+	panel.actions.retry();
+	await settled();
+	assert.equal(panel.named('againConversation').length, 1);
+});
+
+test('items taken out (gone) go from what is shown, with the 问问 asked of them', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好'), answered('m1', '你好！'), { kind: 'error', id: 'e1', message: '断了' }] });
+	panel.tell({ type: 'aside', aside: aside('a1', 'm1') });
+	panel.tell({ type: 'gone', ids: ['m1', 'e1'] });
+	assert.deepEqual(panel.state().items.map((item) => item.id), ['u1']);
+	assert.deepEqual(panel.state().asides, []);
+});
+
+test('问问: its card opened and closed; those kept follow the conversation', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好'), answered('m1', '你好！'), answered('m2', '还有')] });
+	const ask = { item: 'm1', selected: '你好', rect: { top: 10, bottom: 20, left: 30 } };
+	panel.actions.openAside(ask);
+	assert.deepEqual(panel.state().aside, ask);
+	panel.actions.closeAside();
+	assert.equal(panel.state().aside, null);
+
+	panel.tell({ type: 'aside', aside: aside('a1', 'm1') });
+	panel.tell({ type: 'aside', aside: aside('a2', 'm2') });
+	const again = { ...aside('a1', 'm1'), turns: [] };
+	panel.tell({ type: 'aside', aside: again });
+	assert.deepEqual(panel.state().asides, [again, aside('a2', 'm2')]);
+	panel.tell({ type: 'gone', ids: ['m2'] });
+	assert.deepEqual(panel.state().asides, [again]);
+
+	// One kept, opened again; the conversation shown anew (all of it): the card closed, the 问问 its own.
+	panel.actions.openAside({ ...ask, kept: again });
+	panel.tell({ type: 'all', session: conversation(), items: [said('u1', '你好')], asides: [aside('a9', 'u1')] });
+	assert.deepEqual(panel.state().asides, [aside('a9', 'u1')]);
+});
+
+test('words streaming in are drawn once a frame', async () => {
+	const panel = await shownPanel({ items: [answered('m1', '你')] });
+	panel.tell({ type: 'append', id: 'm1', text: '好' });
+	panel.tell({ type: 'append', id: 'm1', text: '！' });
+	assert.equal(panel.frames.length, 1);
+	assert.equal((panel.state().items[0] as { text: string }).text, '你');
+	panel.frames.shift()!();
+	assert.equal((panel.state().items[0] as { text: string }).text, '你好！');
+	// Any other event draws them at once.
+	panel.tell({ type: 'append', id: 'm1', text: '？' });
+	panel.tell({ type: 'session', session: conversation() });
+	assert.equal((panel.state().items[0] as { text: string }).text, '你好！？');
+});
+
+test('the connection lost is said until it is back', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.tell({ type: 'lost' });
+	assert.deepEqual(panel.state().status, { text: '和 Studio 服务器断开了，正在重新连上…', error: true });
+	panel.tell({ type: 'all', session: conversation(), items: [said('u1', '你好')] });
+	assert.deepEqual(panel.state().status, { text: '', error: false });
+});
+
+test('⚙, 搜索对话 and 对话记录 open through the shell given', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.actions.openModels();
+	panel.actions.search();
+	panel.actions.history({} as HTMLElement);
+	await settled();
+	assert.equal(panel.named('openModels').length, 1);
+	assert.equal(panel.named('searchChats').length, 1);
+	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string } | 'separator'>]>;
+	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', 'separator', '还没有别的对话', '删除这个对话']);
+});
+
+test('a service saved in 设置 for the AI chosen: a conversation begun afresh with it', async () => {
+	const panel = await shownPanel();
+	panel.models.saved('pi', 'DeepSeek');
+	await settled();
+	assert.equal(panel.named('startConversation').length, 1);
+	assert.deepEqual(panel.named('closeConversation'), [['closeConversation', 'c1']]);
+	assert.deepEqual(panel.toasts, ['AI 面板的 pi 改用「DeepSeek」']);
+	assert.equal(panel.state().conversation?.id, 'new');
+});

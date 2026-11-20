@@ -2,19 +2,39 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
+import { showContextMenu } from '../common/context-menu';
+import { askRewind, openSettings, searchChats } from '../shell/dialogs/ask';
 import { AiPanel } from './panel/AiPanel';
-import { createPanelState, type AiPanelHost } from './panel/panel-state';
+import { serverConversations } from './panel/conversation-api';
+import { createPanelState, keptChoices, type AiPanelHost, type PanelServices } from './panel/panel-state';
 
 export { chosenAI } from './panel/panel-state';
 export type { AiPanelHost };
 
+/** What the panel uses of the Studio's shell and of the browser, as the Studio has them (in its window, and in one of its own). */
+const studioServices: PanelServices = {
+	askRewind,
+	searchChats,
+	openModels: () => openSettings('ai-models'),
+	showMenu: (items, anchor) => showContextMenu(items, anchor),
+	confirm: (message) => window.confirm(message),
+	storage: keptChoices,
+	onSelectionChange: (listener) => document.addEventListener('selectionchange', listener),
+	nextFrame: (run) => void requestAnimationFrame(run),
+	every(run, ms) {
+		const timer = window.setInterval(run, ms);
+		return () => clearInterval(timer);
+	},
+};
+
 /**
  * The AI panel (the right column's AI tab), drawn by React in `pane` (panel/AiPanel.tsx); its conversation and what goes
- * with it in panel/panel-state.ts. What the Studio around it asks of it: what is returned.
+ * with it in panel/panel-state.ts. What the Studio around it asks of it: what is returned; `models`, what 设置 › AI ›
+ * 模型和账号 asks of it, for whoever makes it to give the dialogs (shell/dialogs/ask.ts provideModels).
  */
 export function createAiPanel(pane: HTMLElement, host: AiPanelHost) {
-	const { store, actions, panel } = createPanelState(pane, host);
+	const { store, actions, panel, models } = createPanelState(pane, host, serverConversations, studioServices);
 	// Drawn at once: what is asked of it next finds it there.
 	flushSync(() => createRoot(pane).render(createElement(AiPanel, { store, actions, pane })));
-	return panel;
+	return { ...panel, models };
 }
