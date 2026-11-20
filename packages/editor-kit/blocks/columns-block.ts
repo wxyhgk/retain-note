@@ -5,6 +5,8 @@ import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/prose/v
 import { $nodeSchema, $prose, $remark, $view } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 
+import { registerContainer } from './containers.ts';
+
 /**
  * Columns, as Notion has them, written as HTML around Markdown (as toggles
  * are), which the blog draws side by side and other places one after another:
@@ -37,6 +39,10 @@ import { t } from '@blog/i18n/index.mjs';
 
 export const COLUMNS_TYPE = 'columns';
 export const COLUMN_TYPE = 'column';
+
+// Columns side by side, each holding blocks one after another (containers.ts).
+registerContainer({ name: COLUMNS_TYPE, holds: 'side-by-side' });
+registerContainer({ name: COLUMN_TYPE, holds: 'stack' });
 
 type MdastNode = { type: string; value?: string; width?: number | null; widths?: number[] | null; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;

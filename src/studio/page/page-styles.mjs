@@ -29,6 +29,9 @@ const CSS = {
 	articleTableCss: '../pages/article-table.css',
 	aiPanelCss: '../ai/ai-panel.css',
 	blockSheetCss: '@blog/ui/block-sheet.css',
+	// The editor's blocks (toggles, columns, headings folded, blocks selected): where their rules were in the page's own,
+	// just before the rest of it.
+	blocksCss: '@blog/editor-kit/blocks/blocks.css',
 	studioPageCss: './studio-page.css',
 	windowPageCss: './window-page.css',
 };
@@ -41,7 +44,7 @@ const CSS = {
 export const PAGES = {
 	studio: {
 		entry: '/src/studio/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.studioPageCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.blocksCss, CSS.studioPageCss],
 	},
 	window: {
 		entry: '/src/studio/windows/window-main.ts',

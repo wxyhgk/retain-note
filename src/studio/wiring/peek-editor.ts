@@ -27,7 +27,7 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 }) {
 	const root = document.createElement('div');
 	// The editor's look (the middle's), not the shell's reset (data-host) nor the database's buttons (.db-peek-editor).
-	root.className = 'crepe-host math-editor db-peek-editor';
+	root.className = 'crepe-host math-editor block-editor db-peek-editor';
 	root.dataset.host = '';
 	root.setAttribute('aria-label', t('这一行的正文'));
 	let editor: StudioEditor | null = null;

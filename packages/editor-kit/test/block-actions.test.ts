@@ -11,7 +11,10 @@ import {
 	headingEnter,
 	keyHint,
 	planBlockEdit,
-} from '../src/studio/editor/block-actions.ts';
+} from '../blocks/block-actions.ts';
+// The containers 转换成 wraps blocks in, registered as the editor loads them (containers.ts).
+import '../blocks/callout-block.ts';
+import '../blocks/toggle-block.ts';
 
 function editorSchema() {
 	return new Schema({
@@ -224,7 +227,7 @@ test('a block turns into a callout or a toggle as it is, and back', () => {
 });
 
 test('several blocks turn together: headings each, one list for them all, formulas left as they are', async () => {
-	const { planTurn } = await import('../src/studio/editor/block-actions.ts');
+	const { planTurn } = await import('../blocks/block-actions.ts');
 	const type = editorSchema();
 	const n = type.nodes;
 	const p = (text: string) => n.paragraph.create(null, type.text(text));
@@ -254,7 +257,7 @@ test('several blocks turn together: headings each, one list for them all, formul
 });
 
 test('in a list, only the items selected turn, the list split around them', async () => {
-	const { planTurn } = await import('../src/studio/editor/block-actions.ts');
+	const { planTurn } = await import('../blocks/block-actions.ts');
 	const type = editorSchema();
 	const n = type.nodes;
 	const item = (text: string) => n.list_item.create(null, n.paragraph.create(null, type.text(text)));

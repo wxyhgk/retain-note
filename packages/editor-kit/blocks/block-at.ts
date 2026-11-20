@@ -2,7 +2,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 
 /**
  * The top-level block that owns `pos`: a position directly before a block
- * is that block; one inside text walks out to depth 1.
+ * is that block; one inside text walks out to depth 1. (The block on screen at a point, as deep as it goes, is
+ * `blockAtPoint` in block-range-drag.ts.)
  */
 export function blockAt(doc: ProseMirrorNode, pos: number): { pos: number; node: ProseMirrorNode } | null {
 	const clamped = Math.max(0, Math.min(pos, doc.content.size));

@@ -4,8 +4,9 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark } from '@milkdown/utils';
 
 import { CALLOUT_KINDS, CALLOUT_ORDER, takeCalloutMarker, type CalloutKind } from '@blog/markdown/callouts/callouts.mjs';
-import '@blog/markdown/callouts/callouts.css';
 import { t } from '@blog/i18n/index.mjs';
+
+import { registerContainer } from './containers.ts';
 
 /** A callout's kind as the Studio names it (CALLOUT_KINDS' labels are the blog's, written into its pages). */
 function calloutName(kind: CalloutKind): string {
@@ -13,12 +14,16 @@ function calloutName(kind: CalloutKind): string {
 }
 
 /**
- * Callouts as the blog shows them (`src/callouts/`): `> [!TIP]` opens as a
+ * Callouts as the blog shows them (`@blog/markdown/callouts/`): `> [!TIP]` opens as a
  * tinted box with its icon, which a click turns to the next kind, and is
- * written back the same way.
+ * written back the same way. Their look is `@blog/markdown/callouts/callouts.css`,
+ * which the page loads.
  */
 
 export const CALLOUT_TYPE = 'callout';
+
+// Holds blocks as a quote does; 转换成 wraps blocks in a 提示 (containers.ts).
+registerContainer({ name: CALLOUT_TYPE, holds: 'stack', liftsAtStart: true, keepsEmptyLines: true, wraps: { label: t('提示块'), attrs: { kind: 'tip' } } });
 
 type MdastNode = { type: string; kind?: CalloutKind; value?: string; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;

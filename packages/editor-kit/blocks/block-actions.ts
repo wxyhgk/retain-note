@@ -2,6 +2,12 @@ import { Fragment, Slice, type Node as ProseNode } from 'prosemirror-model';
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import { t } from '@blog/i18n/index.mjs';
 
+import { containerBlock, containerBlocks } from './containers.ts';
+
+/**
+ * What a block turns into from its menu (转换成): Markdown's own kinds, or the name of a container registered to wrap
+ * blocks (containers.ts: a callout, a toggle).
+ */
 export type BlockTurn =
 	| 'paragraph'
 	| 'h1'
@@ -12,8 +18,7 @@ export type BlockTurn =
 	| 'task'
 	| 'quote'
 	| 'code'
-	| 'callout'
-	| 'toggle';
+	| (string & {});
 
 export type BlockAction =
 	| { type: 'duplicate' }
@@ -49,18 +54,23 @@ const TURNS: { kind: BlockTurn; label: string }[] = [
 	{ kind: 'task', label: t('待办') },
 	{ kind: 'quote', label: t('引用') },
 	{ kind: 'code', label: t('代码') },
-	{ kind: 'callout', label: t('提示块') },
-	{ kind: 'toggle', label: t('折叠块') },
 ];
 
-/** What a block becomes wrapped in, for the kinds that hold blocks as they are. */
-const WRAPPERS: Partial<Record<BlockTurn, Record<string, unknown>>> = {
-	callout: { kind: 'tip' },
-	toggle: { summary: '', open: false },
-};
+/** The kinds 转换成 offers: Markdown's, then the containers that wrap blocks (containers.ts), as they were registered. */
+function turns(): { kind: BlockTurn; label: string }[] {
+	return [...TURNS, ...containerBlocks().flatMap((block) => (block.wraps ? [{ kind: block.name, label: block.wraps.label }] : []))];
+}
 
-/** A keymap's name for keys as a menu shows it (@blog/editor-kit/key-hint.ts). */
-export { keyHint } from '@blog/editor-kit/key-hint.ts';
+/** What a block becomes wrapped in, for the kinds that hold blocks as they are (a callout, a toggle: containers.ts). */
+function wrapper(kind: string): Record<string, unknown> | undefined {
+	return containerBlock(kind)?.wraps?.attrs;
+}
+
+/** Markdown's blocks that hold blocks, whose writing is what they hold. */
+const HOLDERS = new Set(['blockquote', 'bullet_list', 'ordered_list']);
+
+/** A keymap's name for keys as a menu shows it (../key-hint.ts). */
+export { keyHint } from '../key-hint.ts';
 
 type KindSource = {
 	type: { name: string };
@@ -95,7 +105,7 @@ export function blockActionItems(node: KindSource): BlockMenuItem[] {
 		{ section: '操作', id: 'move-up', label: t('上移'), current: false, danger: false, action: { type: 'move', direction: -1 }, shortcut: 'Mod-Shift-ArrowUp' }, // i18n-ignore: group key
 		{ section: '操作', id: 'move-down', label: t('下移'), current: false, danger: false, action: { type: 'move', direction: 1 }, shortcut: 'Mod-Shift-ArrowDown' }, // i18n-ignore: group key
 	];
-	for (const turn of TURNS) {
+	for (const turn of turns()) {
 		items.push({
 			section: '转换成', // i18n-ignore: group key
 			id: `turn-${turn.kind}`,
@@ -128,10 +138,10 @@ function asParagraphs(node: ProseNode): ProseNode[] {
 		const text = node.textContent;
 		return [paragraph(text ? Fragment.from(schema.text(text)) : Fragment.empty)];
 	}
-	if (name === 'blockquote' || name === 'bullet_list' || name === 'ordered_list' || name === 'callout' || name === 'toggle') {
+	if (HOLDERS.has(name) || wrapper(name)) {
 		const blocks: ProseNode[] = [];
 		const visit = (child: ProseNode) => {
-			if (['list_item', 'blockquote', 'bullet_list', 'ordered_list', 'callout', 'toggle'].includes(child.type.name)) {
+			if (child.type.name === 'list_item' || HOLDERS.has(child.type.name) || wrapper(child.type.name)) {
 				child.forEach(visit);
 				return;
 			}
@@ -193,13 +203,13 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 		return { from, to, nodes: [], cursor: from };
 	}
 	if (action.type !== 'turn' || blockKind(node) === action.kind) return null;
-	const wrapper = WRAPPERS[action.kind];
-	if (wrapper) {
+	const attrs = wrapper(action.kind);
+	if (attrs) {
 		// A callout or a toggle holds the block as it is; from the other one, what that held.
 		const type = node.type.schema.nodes[action.kind];
 		if (!type) return null;
-		const content = WRAPPERS[blockKind(node) as BlockTurn] ? node.content : Fragment.from(node);
-		return { from, to, nodes: [type.create(wrapper, content)], cursor: from + 2 };
+		const content = wrapper(blockKind(node)) ? node.content : Fragment.from(node);
+		return { from, to, nodes: [type.create(attrs, content)], cursor: from + 2 };
 	}
 	const paragraphs = asParagraphs(node);
 	if (!paragraphs.length) return null;
@@ -208,21 +218,25 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 	return { from, to, nodes, cursor: from + 1 };
 }
 
-/** Blocks whose writing turns into another kind; formulas, figures, chemistry, tables and the like stay as they are. */
-const TURNABLE = new Set(['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'code_block', 'callout', 'toggle']);
+/**
+ * Blocks whose writing turns into another kind (and the containers that wrap blocks); formulas, figures, chemistry,
+ * tables and the like stay as they are.
+ */
+const TURNABLE = new Set(['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'code_block']);
+const turnable = (node: ProseNode) => TURNABLE.has(node.type.name) || Boolean(wrapper(node.type.name));
 const LISTS = new Set(['bullet_list', 'ordered_list']);
 
 /** `nodes` as `kind`: wrapped as they are in a callout or toggle; else their writing, one list or quote or code block for them all. */
 function turned(nodes: ProseNode[], kind: BlockTurn): ProseNode[] | null {
 	const schema = nodes[0]?.type.schema;
 	if (!schema) return null;
-	const wrapper = WRAPPERS[kind];
-	if (wrapper) {
+	const attrs = wrapper(kind);
+	if (attrs) {
 		const type = schema.nodes[kind];
 		if (!type) return null;
 		// From the other wrapper, what it held.
-		const content = nodes.flatMap((node) => (WRAPPERS[blockKind(node) as BlockTurn] ? [...asChildren(node)] : [node]));
-		return [type.create(wrapper, content)];
+		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? [...asChildren(node)] : [node]));
+		return [type.create(attrs, content)];
 	}
 	const paragraphs = nodes.flatMap(asParagraphs);
 	return paragraphs.length ? nodesFor(paragraphs, kind) : null;
@@ -283,7 +297,7 @@ export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTu
 		return false;
 	});
 	if (!blocks.length || blocks.every((node) => blockKind(node) === kind)) return null;
-	const wrapping = Boolean(WRAPPERS[kind]);
+	const wrapping = Boolean(wrapper(kind));
 	const nodes: ProseNode[] = [];
 	let run: ProseNode[] = [];
 	const flush = () => {
@@ -292,7 +306,7 @@ export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTu
 		run = [];
 	};
 	for (const node of blocks) {
-		if (wrapping || TURNABLE.has(node.type.name)) run.push(node);
+		if (wrapping || turnable(node)) run.push(node);
 		else {
 			flush();
 			nodes.push(node);
