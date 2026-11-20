@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { noPushEnv, riskOf } from '../risky-commands.mjs';
@@ -26,7 +26,7 @@ test('what loses work or stops the Studio is asked about; the everyday is not', 
 	assert.equal(riskOf('rm -rf /tmp', cwd)?.refuse, false);
 });
 
-test('in an AI’s environment git pushes nowhere, and still fetches', (t) => {
+test('in an AI’s environment git pushes nowhere, and still fetches; to the host’s helper, saying why, when given', (t) => {
 	const root = mkdtempSync(join(tmpdir(), 'studio-no-push-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const git = (args, options = {}) => execFileSync('git', args, { cwd: join(root, 'work'), stdio: 'pipe', encoding: 'utf8', ...options });
@@ -34,10 +34,15 @@ test('in an AI’s environment git pushes nowhere, and still fetches', (t) => {
 	execFileSync('git', ['init', '-q', join(root, 'work')]);
 	git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']);
 	git(['remote', 'add', 'origin', join(root, 'remote.git')]);
-	const env = { ...process.env, ...noPushEnv(), PATH: `${resolve('bin')}:${process.env.PATH}` };
-	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：Studio 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
+	// No helper given, none there: git refuses all the same.
+	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env: { ...process.env, ...noPushEnv() } }), (error) => /ai-may-not-push/u.test(String(error.stderr)));
+	// The host's helper, on the PATH: it says why.
+	mkdirSync(join(root, 'bin'));
+	writeFileSync(join(root, 'bin', 'git-remote-host-says-no'), '#!/bin/sh\necho "the host says no" >&2\nexit 1\n', { mode: 0o755 });
+	const env = { ...process.env, ...noPushEnv(process.env, { helper: 'host-says-no' }), PATH: `${join(root, 'bin')}:${process.env.PATH}` };
+	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /the host says no/u.test(String(error.stderr)));
 	git(['fetch', 'origin'], { env });
 	// Its own settings (GIT_CONFIG_COUNT) kept.
-	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }).GIT_CONFIG_KEY_2, 'url.studio-ai-may-not-push::.pushInsteadOf');
+	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: 'host-says-no' }).GIT_CONFIG_KEY_2, 'url.host-says-no::.pushInsteadOf');
 	git(['push', '-q', 'origin', 'HEAD:main']);
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { saidWhole } from './chat-store.mjs';
+import { saidWhole } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**

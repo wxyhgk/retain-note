@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { promptFor } from '@blog/agents/inline-ai.mjs';
+import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { contextBlock, NO_PUSH_HELPER, studioChatPage, studioTell, withContext } from './studio-agents.mjs';
+
+const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+const agent = { id: 'claude', name: 'Claude', acp: standIn };
+
+test('what is said is told where the author is, marked as the Studio’s; with nothing to tell, as it was said', () => {
+	assert.equal(withContext('总结一下'), '总结一下');
+	const told = withContext('总结一下', {
+		article: { title: '方法', path: 'method/index.md', brief: 'method/ai/brief.md' },
+		selection: { start: 12, end: 14, text: '```py\nx = 1\n```' },
+		mentions: [{ title: '结果', path: 'result/index.md', brief: null }],
+	});
+	assert.equal(told, [
+		'总结一下',
+		'',
+		'<studio-context>',
+		'（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）',
+		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
+		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
+		'````markdown',
+		'```py\nx = 1\n```',
+		'````',
+		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
+		'回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接',
+		'</studio-context>',
+	].join('\n'));
+});
+
+test('for pi (its system prompt changed only where it differs): where the author is there, what goes with each thing said with it', () => {
+	const where = {
+		article: { title: '方法', path: 'method/index.md' },
+		selection: { start: 35, end: 35, text: 'H₂O₂ 的步数' },
+		files: ['/chats/c/ai/files/ab12cd34/opt.log'],
+	};
+	const standing = contextBlock(where, 'standing');
+	assert.match(standing, /当前打开的文章：《方法》/u);
+	assert.doesNotMatch(standing, /选中|附上的文件/u);
+	// Told with each message, the same lines selected again told again.
+	const message = withContext('这部分在图里没有', where, 'message');
+	assert.match(message, /^这部分在图里没有\n\n<studio-context>/u);
+	assert.match(message, /这句话选中的是《方法》（method\/index\.md）的第 35 行：\n```markdown\nH₂O₂ 的步数\n```/u);
+	assert.match(message, /随这句话附上的文件（在本机，用读文件的工具或命令去读）：\n- \/chats\/c\/ai\/files\/ab12cd34\/opt\.log/u);
+	// The article too, a line (its brief in the system prompt): told once there, a model lost it after a long run.
+	assert.match(message, /<studio-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
+	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<studio-context>[\s\S]*当前打开的文章：《方法》/u);
+	assert.equal(withContext('你好', {}, 'message'), '你好');
+	// Selected lines cut short: said so, and where the rest is.
+	const cut = withContext('总结', { ...where, selection: { start: 1, end: 900, text: '很长', cut: true } }, 'message');
+	assert.match(cut, /选中的太长，上面只有开头 2 个字；其余的在文件的这几行里/u);
+	// Some words of a paragraph selected: which, after the paragraph; the whole of it selected, nothing more.
+	const words = withContext('这个词什么意思', { ...where, selection: { start: 35, end: 35, text: 'H₂O₂ 的步数', words: '步数' } }, 'message');
+	assert.match(words, /```\n其中用户选中的只是这几个字：「步数」；/u);
+	assert.doesNotMatch(withContext('总结', { ...where, selection: { ...where.selection, words: 'H₂O₂ 的步数' } }, 'message'), /其中用户选中的/u);
+});
+
+test('what the widgets in the answers told of themselves (note.tell) goes with what is said next, each by its title', () => {
+	const widgets = [{ title: '参数', state: '{"a":7}' }, { title: '', state: 'null' }];
+	const told = withContext('用 a=7 重算', { widgets }, 'message');
+	assert.match(told, /对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note\.tell 交给你的：\n- 「参数」：\{"a":7\}\n- 「交互模块」：null/u);
+	// Not where the author is: not in pi's system prompt.
+	assert.equal(contextBlock({ widgets }, 'standing'), '');
+});
+
+
+test('a conversation given the Studio’s tell is told where the author is so, marked <studio-context>', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'studio-agents-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: studioTell });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const where = { article: { title: '方法', path: 'method/index.md', brief: null } };
+	session.prompt('上下文', where);
+	await new Promise((resolve) => {
+		const stop = session.subscribe(() => session.state === 'idle' && session.items.length > 1 && (queueMicrotask(() => stop()), resolve()));
+	});
+	assert.equal(session.items.at(-1).text, `收到的是：\n\n~~~~~~text\n${withContext('上下文', where)}\n~~~~~~`);
+	// What the Studio added, not taken for the title.
+	assert.equal(studioTell.untold(withContext('上下文', where)), '上下文\n\n');
+});
+
+test('the AI in the editor is told it helps change a note of 计算化学手记, written as blog/AGENTS.md says', () => {
+	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, studioTell);
+	assert.match(told, /^你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog\/AGENTS\.md）：《方法》，文件 method\/index\.md。\n\n/u);
+	assert.match(told, /《方法》，文件 method\/index\.md/u);
+});
+
+test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'studio-agents-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const store = new ChatStore(join(root, 'chats'), { page: studioChatPage });
+	const record = { id: store.newId(), title: '几块', created: '2026-11-20T10:00:00.000Z' };
+	await store.append(record, [
+		{ kind: 'user', id: 'u', text: '看 ```x```', quotes: ['引的'], pictures: ['/x/ai/pictures/p.png'] },
+		{ kind: 'message', id: 'm', text: '能量和质量的关系：\n\n$$\nE = mc^2\n$$\n' },
+	]);
+	assert.equal(await readFile(store.page(record.id), 'utf8'), '---\ntitle: "几块"\npubDate: 2026-11-20\ndraft: true\n---\n\n````ask\n> 引的\n\n看 ```x```\n````\n\n![](ai/pictures/p.png)\n\n能量和质量的关系：\n\n$$\nE = mc^2\n$$\n');
+});
+
+test('an AI’s push goes to the Studio’s helper (bin/), which says the author pushes', (t) => {
+	const root = mkdtempSync(join(tmpdir(), 'studio-no-push-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const git = (args, options = {}) => execFileSync('git', args, { cwd: join(root, 'work'), stdio: 'pipe', encoding: 'utf8', ...options });
+	execFileSync('git', ['init', '-q', '--bare', join(root, 'remote.git')]);
+	execFileSync('git', ['init', '-q', join(root, 'work')]);
+	git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']);
+	git(['remote', 'add', 'origin', join(root, 'remote.git')]);
+	const env = { ...process.env, ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), PATH: `${resolve('bin')}:${process.env.PATH}` };
+	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：Studio 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
+	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: NO_PUSH_HELPER }).GIT_CONFIG_KEY_2, 'url.studio-ai-may-not-push::.pushInsteadOf');
+});

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { AgentSessions, contextBlock, titleFrom, withContext } from '../agent-sessions.mjs';
+import { AgentSessions, titleFrom } from '../agent-sessions.mjs';
 import { ChatStore } from '../chat-store.mjs';
 import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
@@ -179,7 +179,8 @@ test('kept in chats/ as a page; read back after the Studio restarts, as it was; 
 	// The server stopping: what changed last written at once.
 	first.closeAll();
 	const page = await readFile(join(cwd, 'chats', said.id, 'index.md'), 'utf8');
-	assert.match(page, /^---\ntitle: "几块"\npubDate: \d{4}-\d\d-\d\d\ndraft: true\n---\n\n```ask\n几块\n```\n\n能量和质量的关系：\n\n\$\$\nE = mc\^2\n\$\$\n\n- 要点一\n- 要点二\n$/u);
+	// As the store's page format says (none given: plainPage, the author's words quoted).
+	assert.match(page, /^---\ntitle: "几块"\ncreated: \d{4}-\d\d-\d\d\n---\n\n> 几块\n\n能量和质量的关系：\n\n\$\$\nE = mc\^2\n\$\$\n\n- 要点一\n- 要点二\n$/u);
 	// The page is the author's to edit: a turn after is added at its end, the edit kept.
 	await writeFile(join(cwd, 'chats', said.id, 'index.md'), page.replace('- 要点一', '- 我改的要点'));
 
@@ -199,7 +200,7 @@ test('kept in chats/ as a page; read back after the Studio restarts, as it was; 
 	assert.equal(back.items.some((item) => item.text?.includes('重放的历史')), false);
 	assert.deepEqual(back.items.map((item) => item.kind), ['user', 'message', 'user', 'message']);
 	await until(back, (s) => s.pageThrough === s.items.at(-1).id);
-	assert.match(await readFile(join(cwd, 'chats', said.id, 'index.md'), 'utf8'), /\n- 我改的要点\n- 要点二\n\n```ask\n接上了吗\n```\n\n接上了 fake-session-\d+\n$/u);
+	assert.match(await readFile(join(cwd, 'chats', said.id, 'index.md'), 'utf8'), /\n- 我改的要点\n- 要点二\n\n> 接上了吗\n\n接上了 fake-session-\d+\n$/u);
 	second.closeAll();
 
 	// Its session not there any more: a new one, told the gist of what was said (handoff.mjs) and where the whole is.
@@ -295,7 +296,7 @@ test('gone back to before something said (回退): it and what came after taken 
 	const forked = await sessions.find(fork.id);
 	assert.deepEqual(forked.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'changes']);
 	assert.equal(forked.state, 'saved');
-	assert.equal((await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8')).match(/```ask/gu).length, 2);
+	assert.equal((await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8')).match(/^> /gmu).length, 2);
 	assert.deepEqual(forked.asides.map((aside) => aside.id), ['aside-1']);
 	assert.equal(JSON.parse(await readFile(join(root, 'chats', fork.id, 'ai', 'conversation.json'), 'utf8')).asides[0].turns[0].answer, '一个文件');
 	assert.doesNotMatch(await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8'), /一个文件/u);
@@ -310,7 +311,7 @@ test('gone back to before something said (回退): it and what came after taken 
 	// What was asked beside the answer taken out goes with it.
 	assert.deepEqual(session.asides, []);
 	const page = await readFile(join(root, 'chats', session.id, 'index.md'), 'utf8');
-	assert.equal(page.match(/```ask/gu).length, 1);
+	assert.equal(page.match(/^> /gmu).length, 1);
 	assert.doesNotMatch(page, /几块/u);
 	// Its agent let go: spoken to, it begins anew, told the gist of what is left only.
 	assert.equal(session.state, 'saved');
@@ -328,62 +329,35 @@ test('gone back to before something said (回退): it and what came after taken 
 	assert.deepEqual(await sessions.search('  '), []);
 });
 
-test('what is said is told where the author is, marked as the Studio’s; with nothing to tell, as it was said', () => {
-	assert.equal(withContext('总结一下'), '总结一下');
-	const told = withContext('总结一下', {
-		article: { title: '方法', path: 'method/index.md', brief: 'method/ai/brief.md' },
-		selection: { start: 12, end: 14, text: '```py\nx = 1\n```' },
-		mentions: [{ title: '结果', path: 'result/index.md', brief: null }],
-	});
-	assert.equal(told, [
-		'总结一下',
-		'',
-		'<studio-context>',
-		'（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）',
-		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
-		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
-		'````markdown',
-		'```py\nx = 1\n```',
-		'````',
-		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
-		'回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接',
-		'</studio-context>',
-	].join('\n'));
-});
-
-test('for pi (its system prompt changed only where it differs): where the author is there, what goes with each thing said with it', () => {
-	const where = {
-		article: { title: '方法', path: 'method/index.md' },
-		selection: { start: 35, end: 35, text: 'H₂O₂ 的步数' },
-		files: ['/chats/c/ai/files/ab12cd34/opt.log'],
+test('what goes with what is said is told as the host’s tell says; none given, plainly', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const where = { article: { title: '方法', path: 'method/index.md', brief: null }, selection: { start: 3, end: 4, text: '两行' } };
+	const told = async (sessions) => {
+		t.after(() => sessions.closeAll());
+		const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+		session.prompt('上下文', where);
+		await until(session, (s) => s.state === 'idle');
+		return session.items.at(-1).text;
 	};
-	const standing = contextBlock(where, 'standing');
-	assert.match(standing, /当前打开的文章：《方法》/u);
-	assert.doesNotMatch(standing, /选中|附上的文件/u);
-	// Told with each message, the same lines selected again told again.
-	const message = withContext('这部分在图里没有', where, 'message');
-	assert.match(message, /^这部分在图里没有\n\n<studio-context>/u);
-	assert.match(message, /这句话选中的是《方法》（method\/index\.md）的第 35 行：\n```markdown\nH₂O₂ 的步数\n```/u);
-	assert.match(message, /随这句话附上的文件（在本机，用读文件的工具或命令去读）：\n- \/chats\/c\/ai\/files\/ab12cd34\/opt\.log/u);
-	// The article too, a line (its brief in the system prompt): told once there, a model lost it after a long run.
-	assert.match(message, /<studio-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
-	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<studio-context>[\s\S]*当前打开的文章：《方法》/u);
-	assert.equal(withContext('你好', {}, 'message'), '你好');
-	// Selected lines cut short: said so, and where the rest is.
-	const cut = withContext('总结', { ...where, selection: { start: 1, end: 900, text: '很长', cut: true } }, 'message');
-	assert.match(cut, /选中的太长，上面只有开头 2 个字；其余的在文件的这几行里/u);
-	// Some words of a paragraph selected: which, after the paragraph; the whole of it selected, nothing more.
-	const words = withContext('这个词什么意思', { ...where, selection: { start: 35, end: 35, text: 'H₂O₂ 的步数', words: '步数' } }, 'message');
-	assert.match(words, /```\n其中用户选中的只是这几个字：「步数」；/u);
-	assert.doesNotMatch(withContext('总结', { ...where, selection: { ...where.selection, words: 'H₂O₂ 的步数' } }, 'message'), /其中用户选中的/u);
-});
-
-test('what the widgets in the answers told of themselves (note.tell) goes with what is said next, each by its title', () => {
-	const widgets = [{ title: '参数', state: '{"a":7}' }, { title: '', state: 'null' }];
-	const told = withContext('用 a=7 重算', { widgets }, 'message');
-	assert.match(told, /对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note\.tell 交给你的：\n- 「参数」：\{"a":7\}\n- 「交互模块」：null/u);
-	// Not where the author is: not in pi's system prompt.
-	assert.equal(contextBlock({ widgets }, 'standing'), '');
+	// The host's: each part asked of it, as it says it.
+	const asked = [];
+	const tell = {
+		context: (context, part) => {
+			asked.push(part);
+			return context.article ? `[${part}: ${context.article.path}, ${context.selection?.start ?? '-'}]` : '';
+		},
+		untold: (text) => text.split('[')[0],
+		editing: (article) => `edit ${article.path}`,
+	};
+	const hosted = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell });
+	assert.equal(hosted.tell, tell);
+	assert.match(await told(hosted), /~~~~~~text\n上下文\n\n\[all: method\/index\.md, 3\]\n~~~~~~/u);
+	assert.deepEqual(asked, ['all']);
+	// None given: plainly, marked <context>, no host's conventions.
+	const plain = await told(new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env }));
+	assert.match(plain, /~~~~~~text\n上下文\n\n<context>\n打开的文件：method\/index\.md\n选中的是它的第 3–4 行：\n```\n两行\n```\n<\/context>\n~~~~~~/u);
+	assert.doesNotMatch(plain, /《|studio-context|brief/u);
 });
 
 test('one made ready is taken by the next begun with the same (no adapter started then); the idle beyond the latest few are put to sleep, woken when spoken to', async (t) => {

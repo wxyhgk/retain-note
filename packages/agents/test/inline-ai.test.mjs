@@ -13,7 +13,9 @@ const article = { title: '方法', path: 'method/index.md' };
 
 test('what the AI in the editor is told: the article, what is around, what to change, and to give back Markdown alone', () => {
 	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article, before: '## 引言\n前一段。', selected: '要改的 `一段`。', after: '后一段。' });
-	assert.match(told, /《方法》，文件 method\/index\.md/u);
+	// What it helps change, as the host's tell says (none given: plainly, the file).
+	assert.match(told, /^你在帮作者改一个 Markdown 文件：method\/index\.md。\n\n/u);
+	assert.match(promptFor({ mode: 'write', instruction: '写', article }, { editing: (it) => `edit ${it.title}` }), /^edit 方法\n\n要在这里/u);
 	assert.match(told, /前文（最后 60 行以内）：\n\n````markdown\n## 引言\n前一段。\n````/u);
 	assert.match(told, /要改的是这一段：\n\n````markdown\n要改的 `一段`。\n````/u);
 	assert.match(told, /要求：改得更简洁/u);
@@ -29,7 +31,15 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 		await rm(cwd, { recursive: true, force: true });
 	});
 	let started = 0;
+	// Told what it helps change as the sessions' tell says (the host's), unless given its own.
+	assert.equal(new InlineAi({ sessions, cwd, start: async () => ({}) }).tell, sessions.tell);
+	const editing = [];
+	const tell = { ...sessions.tell, editing: (it) => (editing.push(it.path), `改 ${it.path}。`) };
+	const hosted = new AgentSessions({ binFolder: cwd, tell });
+	assert.equal(new InlineAi({ sessions: hosted, cwd, start: async () => ({}) }).tell, tell);
+	hosted.closeAll();
 	const inline = new InlineAi({
+		tell,
 		sessions,
 		cwd,
 		start: async () => (started++, { agent: { id: 'claude', name: 'Claude', acp: standIn }, env: { PATH: process.env.PATH }, models: null }),
@@ -39,5 +49,6 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 	assert.deepEqual(await inline.ask({ ...asked, id: 'two', mode: 'write' }), { markdown: 'AI 写的新段落。' });
 	// One for each ask, and one ready for the next; none of them the panel's conversations.
 	assert.equal(started, 3);
+	assert.deepEqual(editing, ['method/index.md', 'method/index.md']);
 	assert.deepEqual(await sessions.list(), []);
 });

@@ -3,23 +3,29 @@ import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
+import { saidWhole } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
  * The AI panel's conversations kept, each a folder of `chats/` (beside blog/, never published, kept out of git):
  *
- * - `index.md`: what was said, to read as a page (YAML frontmatter as an article's draft): what the author said in an
- *   ` ```ask ` block, the AI's answers as they came, their Markdown blocks (formulas, molecules, code…) as an
- *   article's. Each turn is added at its end once it is over;
+ * - `index.md`: what was said, to read as a page, written as the host's page format says (`page`: its YAML
+ *   frontmatter, how what the author said is shown; `plainPage` if none: the author's words quoted, the AI's answers'
+ *   Markdown as it came). Each turn is added at its end once it is over;
  * - `ai/conversation.json`: all of it (its thinking, the tools it called, leave asked), the agent it was, which
  *   session of the agent's (to go on with it), and the last item put on the page (`pageThrough`).
  *
  * A conversation is a folder named for when it began (`chat-20261025-153012`); that name is its id.
  */
 export class ChatStore {
-	/** @param {string} root the `chats/` folder */
-	constructor(root) {
+	/**
+	 * @param {string} root the `chats/` folder
+	 * @param {{ page?: ChatPage }} [options] `page`: how a conversation is written as a page (none: `plainPage`)
+	 */
+	constructor(root, { page = plainPage } = {}) {
 		this.root = root;
+		/** How a conversation is written as a page. */
+		this.format = page;
 		/** Ids given and not yet written, so that two begun in the same second are not one. */
 		this.given = new Set();
 	}
@@ -83,9 +89,9 @@ export class ChatStore {
 	 */
 	async append(record, items, { sync = false } = {}) {
 		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
-		const blocks = turnMarkdown(items);
+		const blocks = this.format.said(items);
 		const page = this.page(record.id);
-		const read = () => (existsSync(page) ? readFileSync(page, 'utf8') : chatFront(record));
+		const read = () => (existsSync(page) ? readFileSync(page, 'utf8') : this.format.front(record));
 		// A page begun before anything was said is titled 新对话 until the conversation has a title (the author's, if retitled).
 		const titled = (before) => (record.title ? before.replace(/^(---\n(?:[^\n]*\n)*?)title: "新对话"\n/u, `$1title: ${JSON.stringify(record.title)}\n`) : before);
 		const next = (before) => titled(blocks ? `${before.replace(/\s*$/u, '')}\n\n${blocks}\n` : before);
@@ -106,8 +112,8 @@ export class ChatStore {
 		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
 		const page = this.page(record.id);
 		const before = existsSync(page) ? await readFile(page, 'utf8') : '';
-		const front = /^---\n[\s\S]*?\n---\n/u.exec(before)?.[0] ?? chatFront(record);
-		const blocks = turnMarkdown(items);
+		const front = /^---\n[\s\S]*?\n---\n/u.exec(before)?.[0] ?? this.format.front(record);
+		const blocks = this.format.said(items);
 		await mkdir(join(this.root, record.id, 'ai'), { recursive: true });
 		await atomicWriteText(page, blocks ? `${front.replace(/\s*$/u, '')}\n\n${blocks}\n` : front);
 	}
@@ -175,38 +181,29 @@ function writeAtOnce(path, content) {
 	renameSync(temporary, path);
 }
 
-/** A conversation's page begun: its properties as an article's (a draft, dated the day it began), no text yet. */
-export function chatFront({ title, created }) {
-	return ['---', `title: ${JSON.stringify(title || '新对话')}`, `pubDate: ${String(created).slice(0, 10)}`, 'draft: true', '---', ''].join('\n'); // i18n-ignore: written into the file
-}
-
 /**
- * What the author said, whole: what they quoted of the conversation (as quotes) before their words, what they pasted
- * at length (each in a ```text block) after them.
- * @param {{ text: string, quotes?: string[], pastes?: string[] }} said
+ * How a conversation is written as a page (`index.md`), the host's to say: how one is begun, how what was said is put
+ * on it. The page is the author's to edit; the store keeps its frontmatter as it is and adds each turn at its end.
+ * @typedef {object} ChatPage
+ * @property {(record: { title: string, created: string }) => string} front a page begun: its YAML frontmatter, with a
+ *   `title:` line (written `"新对话"` till the conversation has a title, then put over), no text yet
+ * @property {(items: Array<Record<string, any>>) => string} said what was said in `items` (a turn, or all of them):
+ *   the author's words and the AI's answers as Markdown blocks; empty for nothing to show
  */
-export function saidWhole({ text, quotes = [], pastes = [] }) {
-	const quoted = quotes.map((quote) => quote.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'));
-	const pasted = pastes.map((paste) => {
-		const fence = '`'.repeat(Math.max(3, ...[...paste.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
-		return `${fence}text\n${paste.replace(/\n+$/u, '')}\n${fence}`;
-	});
-	return [...quoted, text.trim(), ...pasted].filter(Boolean).join('\n\n');
-}
 
-/** What was said, as a page has it: the author's words in ` ```ask ` blocks, each answer's Markdown as it is. */
-export function turnMarkdown(items) {
-	const blocks = [];
-	for (const item of items) {
-		if (item.kind === 'user') {
-			// What was quoted, as quotes before the words, what was pasted after; the pictures given, after them (from the page's folder).
-			const said = saidWhole(item);
-			const fence = '`'.repeat(Math.max(3, ...[...said.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
-			blocks.push(`${fence}ask\n${said}\n${fence}`);
-			for (const path of item.pictures ?? []) blocks.push(`![](ai/pictures/${basename(path)})`);
-		} else if (item.kind === 'message' && item.text.trim()) {
-			blocks.push(item.text.trim());
+/** @type {ChatPage} the page with no host's conventions: a title and when it began; the author's words quoted. */
+export const plainPage = {
+	front: ({ title, created }) => ['---', `title: ${JSON.stringify(title || '新对话')}`, `created: ${String(created).slice(0, 10)}`, '---', ''].join('\n'), // i18n-ignore: written into the file
+	said(items) {
+		const blocks = [];
+		for (const item of items) {
+			if (item.kind === 'user') {
+				blocks.push(saidWhole(item).split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'));
+				for (const path of item.pictures ?? []) blocks.push(`![](ai/pictures/${basename(path)})`);
+			} else if (item.kind === 'message' && item.text.trim()) {
+				blocks.push(item.text.trim());
+			}
 		}
-	}
-	return blocks.join('\n\n');
-}
+		return blocks.join('\n\n');
+	},
+};
