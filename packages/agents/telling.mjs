@@ -1,0 +1,91 @@
+/**
+ * What an agent is told besides the author's words, and how: the host's to say (its conventions: where an article's
+ * writing rules are, how titles become links, how what it adds is marked), given to AgentSessions as `tell`, used by
+ * each conversation and by the AI in the editor (inline-ai.mjs). `plainTell` is what is told when the host gives
+ * none: the plainest saying of it, no host's conventions. The Studio's is src/studio/server/ai/studio-agents.mjs.
+ *
+ * What the author said, whole (`saidWhole`: what they quoted before their words, what they pasted after) is this
+ * package's: it is what a conversation tells its agent, what 问问 tells its own (ai-aside.mjs), and what a page of a
+ * conversation shows (chat-store.mjs, or the host's page format).
+ */
+
+/**
+ * Where the author is, as a conversation is told it (paths from its folder). The host's tell may know more of it
+ * (the Studio's: each article's ai/brief.md, the widgets in the answers).
+ * @typedef {object} PromptContext
+ * @property {{ slug?: string, title: string, path: string, brief?: string | null }} [article] the article open (its ai/brief.md, or null for none)
+ * @property {{ start: number, end: number, text: string, words?: string, cut?: boolean }} [selection] the lines of it selected, and the words selected of them
+ * @property {Array<{ slug?: string, title: string, path: string, brief?: string | null }>} [mentions] the articles named with @
+ * @property {string[]} [files] the files given with what is said (kept beside the conversation's page)
+ * @property {string} [history] where what was said before is kept (chats/…/index.md), for an agent that cannot remember it
+ * @property {string} [handoff] the gist of what was said before (handoff.mjs), with where the whole is, for such an agent
+ * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
+ *   (note.tell): each its title, and its value as JSON
+ */
+
+/**
+ * How a host tells its agents what goes with what the author says.
+ * @typedef {object} Tell
+ * @property {(where: PromptContext, part?: 'all' | 'standing' | 'message') => string} context where the author is, as
+ *   put after what was said (`all`); pi in the Studio's process takes `standing` (where the author is) into its
+ *   system prompt and `message` (what goes with this one thing said) after it. Empty when there is nothing to tell.
+ * @property {(told: string) => string} untold what an agent was told (a title it made of it), without what `context`
+ *   added after the author's words
+ * @property {(article: { title: string, path: string }) => string} editing how the AI in the editor is told what it
+ *   helps change (inline-ai.mjs `promptFor`): its first line
+ */
+
+/** The lines `start`–`end`, as an agent is told them. */
+const linesTold = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
+
+/** A fence long enough for `text`, of `at least` backticks. */
+const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+
+/**
+ * Where the author is, said plainly (no host's conventions), between `<context>` and `</context>`: what was said
+ * before, the file open, the lines selected, the files named and given.
+ * @param {PromptContext} [where]
+ * @param {'all' | 'standing' | 'message'} [part]
+ */
+function plainContext({ article, selection, mentions = [], files = [], history, handoff } = {}, part = 'all') {
+	const standing = part !== 'message';
+	const message = part !== 'standing';
+	const lines = [];
+	if (standing && handoff) lines.push(handoff);
+	else if (standing && history) lines.push(`之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
+	if (article) lines.push(`打开的文件：${article.path}`); // i18n-ignore: for the AI
+	if (message && article && selection) {
+		const fence = fenceFor(selection.text);
+		lines.push(`选中的是它的${linesTold(selection)}：`, fence, selection.text, fence); // i18n-ignore: for the AI
+	}
+	if (message) for (const mention of mentions) lines.push(`提到的文件：${mention.path}`); // i18n-ignore: for the AI
+	if (message && files.length) lines.push('附上的文件：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
+	return lines.length ? `<context>\n${lines.join('\n')}\n</context>` : '';
+}
+
+/** @type {Tell} */
+export const plainTell = {
+	context: plainContext,
+	untold: (told) => told.split('<context>')[0],
+	editing: (article) => `你在帮作者改一个 Markdown 文件：${article.path}。`, // i18n-ignore: for the AI
+};
+
+/** What the author said, then what `tell` adds of where they are (`part` of it). */
+export function withContext(text, where = {}, part = 'all', tell = plainTell) {
+	const block = tell.context(where, part);
+	return block ? `${text}\n\n${block}` : text;
+}
+
+/**
+ * What the author said, whole: what they quoted of the conversation (as quotes) before their words, what they pasted
+ * at length (each in a ```text block) after them.
+ * @param {{ text: string, quotes?: string[], pastes?: string[] }} said
+ */
+export function saidWhole({ text, quotes = [], pastes = [] }) {
+	const quoted = quotes.map((quote) => quote.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'));
+	const pasted = pastes.map((paste) => {
+		const fence = fenceFor(paste);
+		return `${fence}text\n${paste.replace(/\n+$/u, '')}\n${fence}`;
+	});
+	return [...quoted, text.trim(), ...pasted].filter(Boolean).join('\n\n');
+}

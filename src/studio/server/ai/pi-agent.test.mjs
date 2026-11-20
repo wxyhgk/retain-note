@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { studioChatPage, studioTell } from './studio-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 
 /**
@@ -105,9 +106,9 @@ test('pi in this process: no process started; words and a command (in the Studio
 	const service = await fakeService(t, picturePath);
 	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good'), STUDIO_MARK: 'studio' };
-	const store = new ChatStore(join(cwd, 'chats'));
-	// No adapter there to start: binFolder has none.
-	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store });
+	const store = new ChatStore(join(cwd, 'chats'), { page: studioChatPage });
+	// No adapter there to start: binFolder has none. Told where the author is as the Studio tells it (studio-agents.mjs).
+	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store, tell: studioTell });
 	const session = await first.start({ agent, cwd, env });
 	assert.equal(session.state, 'idle');
 	assert.deepEqual(session.summary().configOptions.find((option) => option.id === 'model').currentValue, 'fake/m1');
@@ -156,7 +157,7 @@ test('pi in this process: no process started; words and a command (in the Studio
 	first.closeAll();
 
 	// After a restart: woken, pi's own session of before loaded, what was said there.
-	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store });
+	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store, tell: studioTell });
 	t.after(() => second.closeAll());
 	const back = await second.find(session.id);
 	await second.wake(back, { agent, env });

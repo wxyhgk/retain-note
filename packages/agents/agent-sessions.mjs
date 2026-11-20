@@ -8,8 +8,8 @@ import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
 import { commandWords, endWithServer, loginShell } from '@blog/process/tasks.mjs';
-import { saidWhole } from './chat-store.mjs';
 import { handoffOf } from './handoff.mjs';
+import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -84,17 +84,21 @@ export class AgentSessions {
 	#tidying = null;
 	/** How an agent is served in this process instead of started (pi, by the Studio's pi-agent.mjs); none: always started. */
 	#inProcess = null;
+	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
+	tell = plainTell;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
-	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is)
+	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
+	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell }) {
 		this.binFolder = binFolder;
 		this.#inProcess = inProcess;
+		this.tell = tell;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -119,7 +123,7 @@ export class AgentSessions {
 			return spare;
 		}
 		// As the agent sees it (no link in it: /private/var… on a Mac), so the paths it names are shown under it.
-		const session = new AgentSession({ agent, cwd: await realpath(cwd), slug, models, id: listed ? this.store?.newId() : undefined });
+		const session = new AgentSession({ agent, cwd: await realpath(cwd), slug, models, id: listed ? this.store?.newId() : undefined, tell: this.tell });
 		if (listed) {
 			this.#list(session);
 		} else {
@@ -140,7 +144,7 @@ export class AgentSessions {
 		const key = spareKey(agent, cwd, env, models);
 		if (this.#closed || this.#spare?.key === key) return;
 		this.#dropSpare();
-		const session = new AgentSession({ agent, cwd, slug: null, models, id: this.store?.newId() });
+		const session = new AgentSession({ agent, cwd, slug: null, models, id: this.store?.newId(), tell: this.tell });
 		const ready = (async () => {
 			session.cwd = await realpath(cwd);
 			await this.#open(session, agent, env, false);
@@ -232,7 +236,7 @@ export class AgentSessions {
 		const record = await this.store.read(id);
 		// Read twice at once: the first one read.
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
-		const session = AgentSession.kept(record, this.store.page(id));
+		const session = AgentSession.kept(record, this.store.page(id), this.tell);
 		session.checkpoints = this.checkpoints;
 		this.#sessions.set(id, session);
 		this.#forgetOld();
@@ -512,8 +516,11 @@ class AgentSession {
 	#listing = Promise.resolve();
 	#forget = () => {};
 
-	constructor({ agent, cwd, slug, models = null, id = randomUUID() }) {
+	/** @param {{ agent: { id: string, name: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
+	constructor({ agent, cwd, slug, models = null, id = randomUUID(), tell = plainTell }) {
 		this.id = id;
+		/** How it tells its agent where the author is (AgentSessions' `tell`). */
+		this.tell = tell;
 		this.agent = { id: agent.id, name: agent.name };
 		this.cwd = cwd;
 		this.slug = slug;
@@ -531,8 +538,8 @@ class AgentSession {
 	}
 
 	/** A conversation of chats/, as it was left: shown, not going on until it is woken (AgentSessions.wake). */
-	static kept(record, page) {
-		const session = new AgentSession({ agent: record.agent, cwd: record.cwd, slug: record.slug ?? null, id: record.id });
+	static kept(record, page, tell = plainTell) {
+		const session = new AgentSession({ agent: record.agent, cwd: record.cwd, slug: record.slug ?? null, id: record.id, tell });
 		session.state = 'saved';
 		session.title = record.named ? (record.title ?? '') : titleFrom(record.title ?? '');
 		session.named = record.named === true;
@@ -725,11 +732,11 @@ class AgentSession {
 	}
 
 	/**
-	 * Tells the agent `text`, with what the Studio adds of where the author is (`context`: the article open, the lines
-	 * selected in it, the articles named with @, each by its file); resolves when it has begun, the turn going on by
-	 * itself. The conversation shows what the author said, and the context as what it names.
+	 * Tells the agent `text`, with what the host adds of where the author is (`context`: the article open, the lines
+	 * selected in it, the articles named with @, each by its file; said as its `tell` says); resolves when it has begun,
+	 * the turn going on by itself. The conversation shows what the author said, and the context as what it names.
 	 * @param {string} text
-	 * @param {PromptContext} [context]
+	 * @param {import('./telling.mjs').PromptContext} [context]
 	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[] }} [with_] pictures sent with it
 	 *   (keepPicture's paths), files given with it (keepFile's), what was quoted of the conversation (Markdown), put
 	 *   before it, and what was pasted at length, after it
@@ -775,8 +782,8 @@ class AgentSession {
 		this.#follow(
 			this.#kept(asked, () =>
 				this.#here
-					? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message') }, ...images], _meta: { studioContext: contextBlock(where, 'standing') } })
-					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where) }, ...images] }),
+					? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(where, 'standing') } })
+					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'all', this.tell) }, ...images] }),
 			),
 		);
 	}
@@ -848,7 +855,7 @@ class AgentSession {
 		if (this.#forgot) {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
-			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {});
+			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {}, 'all', this.tell);
 			this.#forgot = false;
 			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
@@ -1232,7 +1239,7 @@ class AgentSession {
 				return this.#put({ ...before, summary: before.summary + (update.content?.text ?? '') }, this.#byId.has(id));
 			}
 			case 'session_info_update':
-				if (typeof update.title === 'string' && !this.named) this.title = titleFrom(withoutContext(update.title, this.items.find((item) => item.kind === 'user')?.text ?? ''));
+				if (typeof update.title === 'string' && !this.named) this.title = titleFrom(withoutContext(update.title, this.items.find((item) => item.kind === 'user')?.text ?? '', this.tell));
 				break;
 			case 'config_option_update':
 				this.configOptions = update.configOptions ?? this.configOptions;
@@ -1395,25 +1402,8 @@ function modelChoices(option) {
 	return (option.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
 }
 
-/**
- * @typedef {object} PromptContext where the author is, as the Studio tells the agent (paths from its folder)
- * @property {{ slug?: string, title: string, path: string, brief?: string | null }} [article] the article open (its ai/brief.md, or null for none)
- * @property {{ start: number, end: number, text: string, words?: string }} [selection] the lines of it selected, and the words selected of them
- * @property {Array<{ slug?: string, title: string, path: string, brief?: string | null }>} [mentions] the articles named with @
- * @property {string} [history] where what was said before is kept (chats/…/index.md), for an agent that cannot remember it
- * @property {string} [handoff] the gist of what was said before (handoff.mjs), with where the whole is, for such an agent
- * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
- *   (note.tell): each its title, and its value as JSON
- */
-
+/** The lines selected, as the conversation shows them (what the author said is about). */
 const lineRange = ({ start, end }) => (start === end ? t('第 {start} 行', { start }) : t('第 {start}–{end} 行', { start, end }));
-const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
-
-/** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
-function briefOf({ brief }) {
-	if (brief === undefined) return '';
-	return brief ? `；它的写作要求在 ${brief}，先读` : '（没有 ai/brief.md，不用找）'; // i18n-ignore: for the AI
-}
 
 /** Lines kept around a change in a diff kept, and of the change itself at most (the panel shows the change). */
 const DIFF_AROUND = 3;
@@ -1458,46 +1448,6 @@ function cutOff(item) {
 	return null;
 }
 
-/** What the author said, then what the Studio adds of where they are (`part` of it), marked as the Studio's. */
-export function withContext(text, context = {}, part = 'all') {
-	const block = contextBlock(context, part);
-	return block ? `${text}\n\n${block}` : text;
-}
-
-/**
- * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
- * takes it into its system prompt instead): empty when there is nothing to tell.
- */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [] } = {}, part = 'all') {
-	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
-	const standing = part !== 'message';
-	const message = part !== 'standing';
-	const lines = [];
-	if (standing && handoff) lines.push(handoff);
-	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
-	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI
-	// pi has the article in its system prompt too, but told there once: after a long run a model lost it (10-30), so a
-	// line of it goes with each thing said.
-	if (message && !standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}`); // i18n-ignore: for the AI
-	if (message && article && selection) {
-		const fence = '`'.repeat(Math.max(3, ...[...selection.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
-		lines.push(`这句话选中的是《${article.title}》（${article.path}）的${promptLineRange(selection)}：`, `${fence}markdown`, selection.text, fence); // i18n-ignore: for the AI
-		if (selection.cut) lines.push(`选中的太长，上面只有开头 ${selection.text.length} 个字；其余的在文件的这几行里，要用就去读`); // i18n-ignore: for the AI
-		// Only some words of those lines selected: which, for 「这句」「这个词」 to be them, not the whole paragraph.
-		const words = selection.words?.trim();
-		if (words && words !== selection.text.trim()) lines.push(`其中用户选中的只是这几个字：「${words}」；「这句」「这里」「这个」说的是它们，上面几行是它们所在的段落`); // i18n-ignore: for the AI
-	}
-	if (message) for (const mention of mentions) lines.push(`用 @ 提到的文章：《${mention.title}》，文件 ${mention.path}${briefOf(mention)}`); // i18n-ignore: for the AI
-	if (message && files.length) lines.push('随这句话附上的文件（在本机，用读文件的工具或命令去读）：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
-	if (message && widgets.length) {
-		lines.push('对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note.tell 交给你的：'); // i18n-ignore: for the AI
-		for (const widget of widgets) lines.push(`- 「${widget.title || '交互模块'}」：${widget.state}`); // i18n-ignore: for the AI
-	}
-	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
-	if (!lines.length) return '';
-	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
-}
-
 /** Where the first of `words` is in `text`: a line of it around them, its ends cut (…). */
 export function passageOf(text, words) {
 	const flat = String(text).replace(/\s+/gu, ' ').trim();
@@ -1508,10 +1458,6 @@ export function passageOf(text, words) {
 	return `${from > 0 ? '…' : ''}${flat.slice(from, to)}${to < flat.length ? '…' : ''}`;
 }
 
-/**
- * A title some agents make of the first thing told (cut short, perhaps): what the author said of it, not what the
- * Studio added after it (withContext).
- */
 /**
  * A conversation's title from what was first said: its first line of words, not of a formula (a passage quoted, a
  * formula selected and asked of: `\\begin{array}…` is no title); a formula's words when it is all there is
@@ -1535,8 +1481,12 @@ export function titleFrom(said) {
 	return title.length > 40 ? `${title.slice(0, 40)}…` : title;
 }
 
-function withoutContext(title, said) {
+/**
+ * A title some agents make of the first thing told (cut short, perhaps): what the author said of it, not what the
+ * host added after it (its tell's `context`, telling.mjs).
+ */
+function withoutContext(title, said, tell = plainTell) {
 	const at = said ? title.indexOf(said.trim()) : -1;
 	if (at >= 0 && /^\s*</u.test(title.slice(at + said.trim().length))) return title.slice(0, at + said.trim().length).trim();
-	return title.split('<studio-context>')[0].trim();
+	return tell.untold(title).trim();
 }

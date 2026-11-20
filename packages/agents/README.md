@@ -6,13 +6,14 @@
 
 | 文件 | 内容 |
 |---|---|
-| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉；每段对话（`AgentSession`）收 ACP 的更新记成条目、发给跟随它的页面，问许可、问表单、插话、重试、回退、另开、换 AI。另有 `withContext` / `contextBlock`（告诉 AI 作者在看什么）、`titleFrom`、`trimmedDiff`、`passageOf` |
-| `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录；`saidWhole`、`turnMarkdown`、`chatFront` |
+| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉；每段对话（`AgentSession`）收 ACP 的更新记成条目、发给跟随它的页面，问许可、问表单、插话、重试、回退、另开、换 AI。另有 `titleFrom`、`trimmedDiff`、`passageOf` |
+| `telling.mjs` | 除了作者的话，还告诉 AI 什么、怎么说：`Tell`（宿主注入的说法）、默认的 `plainTell`、`withContext`；`saidWhole`（作者说的整句：引用在前、长贴在后） |
+| `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（Studio 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |
-| `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor` |
+| `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说） |
 | `ai-aside.mjs` | `Asides`：对话旁边的问问小窗，各用一个自己的会话；`asidePrompt` |
-| `risky-commands.mjs` | `noPushEnv`（AI 的程序里 git 推不出去）、`riskOf`（删文件夹、丢掉改动、起开发服务器、kill 这类要先问作者的命令） |
+| `risky-commands.mjs` | `noPushEnv`（AI 的程序里 git 推不出去，推到宿主给的 remote helper）、`riskOf`（删文件夹、丢掉改动、起开发服务器、kill 这类要先问作者的命令） |
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
@@ -25,7 +26,11 @@ const conversations = new AgentSessions({
 	store,           // new ChatStore(chats 文件夹)；不给就不存，服务器停了就没了
 	checkpoints,     // new TurnCheckpoints(笔记文件夹, 快照放哪)；不给就不记每一轮改了什么
 	inProcess,       // 可选：(env) => { stream, stop }，命令是 `pi-acp` 的 AI 改在这个进程里跑
+	tell,            // 可选：怎么告诉 AI 作者在哪里（Tell）；不给就是 plainTell
 });
+const store = new ChatStore(chats 文件夹, { page });   // page 可选：对话写成页面的格式（ChatPage）；不给就是 plainPage
+const inline = new InlineAi({ sessions, cwd, start }); // 可选 tell，不给用 sessions.tell
+noPushEnv(env, { helper });                              // helper 可选：推送去的 remote helper 的名字
 ```
 
 - `inProcess`：Studio 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 Studio：它给 pi 的工具是 Studio 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
@@ -36,15 +41,24 @@ const conversations = new AgentSessions({
 - 只引用 `node:*`、`@blog/i18n`、`@blog/process`、`@agentclientprotocol/sdk` 和 pi 的包，**不引用 `src/studio`**。要 Studio 的东西，从构造参数传进来。
 - `atomic-write.mjs` 是 `src/studio/server/files/atomic-write.mjs` 的一份拷贝，只有 `atomicWriteText`，没有 `watchWrites`：那些监听者（disk-backups.mjs）只管 `blog/` 里的写入，`chats/` 从来不在 `blog/` 里（`chatsRootOf`），所以对话的写入不用告诉它们。
 
-## 还带着 Studio 的约定（下一步要改成注入）
+## 宿主注入什么
 
-这些先原样搬过来了，换一个宿主用这个包之前要改成构造参数：
+包里不认识 Studio 的笔记约定（文章的写作要求在 `ai/brief.md`、标题用《》括起来变成链接、对话页面是文章草稿、` ```ask ` 块、`blog/AGENTS.md`）。这些由宿主从构造参数传进来；不传就用包里的默认，没有任何宿主的约定。Studio 的那一份在 `src/studio/server/ai/studio-agents.mjs`，在 `src/plugins/studio-dev.mjs`（`tell`、`page`）和 `src/studio/server/routes/conversations.mjs`（`helper`）传进来。
 
-- `agent-sessions.mjs` 的 `contextBlock` / `briefOf`：告诉 AI 的话写死了 Studio 的约定：文章的写作要求在 `ai/brief.md`、提到文章要用《》括起来（Studio 会变成链接）、`<studio-context>` 标签。`AgentSession` 有三处调用 `withContext`，要改成 `AgentSessions` 收一个 `context(where, part)` 再交给每段对话。
-- `inline-ai.mjs` 的 `promptFor` 写着「博客『计算化学手记』，写法见 blog/AGENTS.md」。
-- `chat-store.mjs` 把对话写成 Studio 文章草稿格式的 `index.md`（YAML 头、`draft: true`、作者的话放在 ` ```ask ` 块里），这样 Studio 能把它当页面打开。
-- `risky-commands.mjs` 的 `noPushEnv` 把推送指到 `studio-ai-may-not-push::`，靠 Studio 仓库 `bin/` 里的 `git-remote-studio-ai-may-not-push`（Studio 把 `bin/` 放进 AI 程序的 PATH）。
+| 注入点 | 接口 | 默认 | Studio 的 |
+|---|---|---|---|
+| `AgentSessions` 的 `tell` | `context(where, part)`：作者在哪里（打开的文章、选中的行、@ 的文章、附的文件、之前的对话在哪、交接的要点），说成一段话，放在作者的话后面（`part` 为 `all`）；进程内的 pi 分两段：`standing` 进系统提示，`message` 跟着这句话。没有要说的给空字符串。`untold(text)`：AI 拿说给它的话起的标题，去掉 `context` 加的部分。`editing(article)`：编辑器里的 AI 的提示词第一行（改的是什么） | `plainTell`：`<context>…</context>` 里平铺直叙（打开的文件、选中的行、提到的文件、附上的文件、交接的要点或之前的话在哪） | `studioTell`：`<studio-context>`，文章的标题和文件、`ai/brief.md`、《》链接、交互模块的状态；「计算化学手记、写法见 blog/AGENTS.md」 |
+| `ChatStore` 的 `page` | `front(record)`：页面开头的 YAML 头，要有 `title:` 一行（还没标题时写 `"新对话"`，有了由包换掉；改名也由包改这一行）；`said(items)`：一轮（或全部）说的话写成 Markdown 块 | `plainPage`：`title`、`created`；作者的话用 `>` 引起来，回答原样 | `studioChatPage`：文章草稿（`pubDate`、`draft: true`），作者的话在 ` ```ask ` 块里，Studio 能把它当页面打开 |
+| `noPushEnv` 的 `helper` | git 的 remote helper 名字：推送都改去 `<helper>::`，git 找 PATH 上的 `git-remote-<helper>` | `ai-may-not-push`：PATH 上没有，git 找不到 helper，照样推不出去（只是说不清为什么） | `studio-ai-may-not-push`：仓库 `bin/` 里的脚本，说明推送由作者做（`bin/` 在 AI 程序的 PATH 上） |
+
+留在包里的、是通用的：
+
+- `saidWhole`（`telling.mjs`）：作者说的整句（引用的对话在前、长贴的在后，各用 ```text 围起来）。它是包自己告诉 AI 的东西（对话、重试、问问都用），页面格式也用它，所以属于包，不属于页面格式。
+- `handoff.mjs` 的交接说明：只说之前的对话有什么（最近几轮、没做完的计划、改过的文件、最后的命令），完整记录在哪由包算出（对话页面相对于对话目录的路径），不提宿主的约定。
+- `ai-aside.mjs` 的问问提示词：只说「这是一段对话、选中了哪几个字、作者问什么、简短回答、不用工具」，不提文章、链接或 Studio 的写法。
+- `risky-commands.mjs` 的 `riskOf`：哪些命令要先问作者（推送、删文件夹、丢掉改动、起开发服务器、kill），规则是通用的。
+- 进程内的 pi 用的协议扩展名（`_meta.studioContext`、`_studio/again`、`_studio/steer`）：这是 `AgentSessions` 和 `inProcess` 之间的约定，名字带 studio，但内容是 `tell.context(where, 'standing')`，不是 Studio 的写法。
 
 ## 测试
 
-`test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`STUDIO_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 Studio 那边（`src/studio/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。
+`test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`STUDIO_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 Studio 那边（`src/studio/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。包里的测试用假的 `tell`、`page` 和默认的；Studio 那一份的文字（给 AI 的话、页面格式、推送 helper）在 `src/studio/server/ai/studio-agents.test.mjs` 里测。

@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { plainTell } from './telling.mjs';
 
 /**
  * The AI in the editor (选中文字 → AI 改写, 空行按空格): one thing asked at a time of the AI chosen in the panel, in a
@@ -17,13 +18,15 @@ export class InlineAi {
 	#asking = new Map();
 
 	/**
-	 * @param {{ sessions: import('./agent-sessions.mjs').AgentSessions, cwd: string, start: (agentId: string) => Promise<{ agent: any, env: Record<string, string>, models: any }> }} options
-	 * `start`: what a session of that AI is started with (the service chosen for it in the panel)
+	 * @param {{ sessions: import('./agent-sessions.mjs').AgentSessions, cwd: string, start: (agentId: string) => Promise<{ agent: any, env: Record<string, string>, models: any }>, tell?: import('./telling.mjs').Tell }} options
+	 * `start`: what a session of that AI is started with (the service chosen for it in the panel); `tell`: how it is
+	 * told what it helps change (its `editing`; none: the sessions' tell, the host's)
 	 */
-	constructor({ sessions, cwd, start }) {
+	constructor({ sessions, cwd, start, tell = sessions.tell ?? plainTell }) {
 		this.sessions = sessions;
 		this.cwd = cwd;
 		this.start = start;
+		this.tell = tell;
 	}
 
 	/** A session of `agentId` made ready, if none is (the author is about to ask). */
@@ -60,7 +63,7 @@ export class InlineAi {
 					}
 				});
 			});
-			session.prompt(promptFor(asked));
+			session.prompt(promptFor(asked, this.tell));
 			await done;
 			const said = session.items.slice(session.items.findIndex((item) => item.kind === 'user') + 1);
 			const failed = said.find((item) => item.kind === 'error' || item.kind === 'stop');
@@ -103,15 +106,18 @@ async function configured(session, options = {}) {
 	}
 }
 
-/** What the AI is told: the article, what is asked about and what is around it, and to give back Markdown only. */
-export function promptFor({ mode, instruction, article, selected = '', before = '', after = '' }) {
+/**
+ * What the AI is told: the article (as `tell` says: its `editing`), what is asked about and what is around it, and to
+ * give back Markdown only.
+ */
+export function promptFor({ mode, instruction, article, selected = '', before = '', after = '' }, tell = plainTell) {
 	const fence = (text) => {
 		const ticks = '`'.repeat(Math.max(4, ...[...text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
 		return `${ticks}markdown\n${text}\n${ticks}`;
 	};
 	const tail = (text, lines) => text.split('\n').slice(-lines).join('\n').trim();
 	const head = (text, lines) => text.split('\n').slice(0, lines).join('\n').trim();
-	const parts = [`你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog/AGENTS.md）：《${article.title}》，文件 ${article.path}。`]; // i18n-ignore: for the AI
+	const parts = [tell.editing(article)];
 	if (before.trim()) parts.push(`前文（最后 ${AROUND} 行以内）：`, fence(tail(before, AROUND))); // i18n-ignore: for the AI
 	if (mode === 'rewrite') parts.push('要改的是这一段：', fence(selected.trim())); // i18n-ignore: for the AI
 	else parts.push('要在这里（前文和后文之间）写新的内容。'); // i18n-ignore: for the AI
