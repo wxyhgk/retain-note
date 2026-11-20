@@ -7,7 +7,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeVie
 import { keymap } from '@milkdown/prose/keymap';
 import { $markSchema, $prose } from '@milkdown/utils';
 
-import { renderMathHtml } from '@blog/science/rendering/math.ts';
+import { renderMathHtml } from '@blog/math/render.ts';
 import { equationLabels, referencesKey } from './equation-numbers.ts';
 import { createFormulaBlock } from './formula-block.ts';
 import { renderWhileTyping } from './formula-typing.ts';

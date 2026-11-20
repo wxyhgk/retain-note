@@ -9,7 +9,7 @@
   "dependencies": {
     "@blog/i18n": "*",
     "@blog/markdown": "*",
-    "@blog/science": "*",
+    "@blog/math": "*",
     "@milkdown/ctx": "^7.22.0",
     "@milkdown/kit": "^7.22.0",
     "@milkdown/prose": "^7.22.0",

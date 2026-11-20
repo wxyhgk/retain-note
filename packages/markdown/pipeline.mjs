@@ -1,5 +1,6 @@
+import rehypeKatexMhchem from '@blog/math/plugins/rehype-katex-mhchem.mjs';
+
 import rehypeArticleHtml from './plugins/rehype-article-html.mjs';
-import rehypeKatexMhchem from './plugins/rehype-katex-mhchem.mjs';
 import remarkCallouts from './plugins/remark-callouts.mjs';
 import remarkCitations from './plugins/remark-citations.mjs';
 import remarkCodeFiles from './plugins/remark-code-files.mjs';

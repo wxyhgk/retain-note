@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
-import { breakIntoLines } from '../rendering/line-breaks.mjs';
+import { breakIntoLines } from '../line-breaks.mjs';
 
 const require = createRequire(import.meta.url);
 const katex = require('katex');

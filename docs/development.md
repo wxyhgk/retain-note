@@ -34,7 +34,8 @@ src/
   plugins/studio-dev.mjs   组装后端（一个 Vite 插件），接口在 studio/server/routes/
 packages/             博客和 Studio 共用的包（各有 README）
   markdown/           一篇笔记怎么写：构建、发布前检查、编辑器共用的规则
-  science/            化学结构和公式
+  science/            化学结构
+  math/               公式：KaTeX 选项、编号、长公式断行、宏、博客画公式的插件
   compute/            ```job 计算块（xtb、CREST）
   office/             在网页里看 Word、PowerPoint、Excel
   kernel/             插件内核

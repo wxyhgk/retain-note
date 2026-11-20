@@ -3,8 +3,8 @@ import test from 'node:test';
 
 import katex from 'katex';
 
-import { katexOptions } from '@blog/science/rendering/katex-options.mjs';
-import { macrosFor } from '../src/math-macros.mjs';
+import { katexOptions } from '../katex-options.mjs';
+import { macrosFor } from '../macros.mjs';
 
 const text = (html: string) => html.replace(/<[^>]+>/gu, '').replace(/[\u200b\s]+/gu, '');
 
@@ -24,7 +24,7 @@ test('the blog numbers the formula blocks that give a number, links references a
 	const remarkMath = (await import('remark-math')).default;
 	const remarkRehype = (await import('remark-rehype')).default;
 	const rehypeStringify = (await import('rehype-stringify')).default;
-	const rehypeKatexMhchem = (await import('@blog/markdown/plugins/rehype-katex-mhchem.mjs')).default;
+	const rehypeKatexMhchem = (await import('../plugins/rehype-katex-mhchem.mjs')).default;
 	const processor = unified().use(remarkParse).use(remarkMath).use(remarkRehype).use(rehypeKatexMhchem).use(rehypeStringify);
 	const markdown = '见 $\\eqref{eq:e}$。\n\n$$\nE = \\Ha \\tag{1} \\label{eq:e}\n$$\n\n$$\na\n$$\n\n```math\nb\n```\n';
 	const file = await processor.process({ value: markdown, data: { astro: { frontmatter: { macros: { Ha: '\\hat{H}' } } } } });
@@ -44,7 +44,7 @@ test('a reference to a formula that gives no number says to give it one', async 
 	const remarkMath = (await import('remark-math')).default;
 	const remarkRehype = (await import('remark-rehype')).default;
 	const rehypeStringify = (await import('rehype-stringify')).default;
-	const rehypeKatexMhchem = (await import('@blog/markdown/plugins/rehype-katex-mhchem.mjs')).default;
+	const rehypeKatexMhchem = (await import('../plugins/rehype-katex-mhchem.mjs')).default;
 	const processor = unified().use(remarkParse).use(remarkMath).use(remarkRehype).use(rehypeKatexMhchem).use(rehypeStringify);
 	const file = await processor.process('见 $\\eqref{eq:e}$。\n\n$$\nE \\label{eq:e}\n$$\n\n$$\nF \\label{eq:unused}\n$$\n');
 	assert.doesNotMatch(String(file), /class="katex-tag"/u);

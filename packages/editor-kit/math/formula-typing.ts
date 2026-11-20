@@ -1,5 +1,5 @@
-import type { EquationLabel } from '@blog/science/rendering/equations.mjs';
-import { renderMathHtml } from '@blog/science/rendering/math.ts';
+import type { EquationLabel } from '@blog/math/equations.mjs';
+import { renderMathHtml } from '@blog/math/render.ts';
 
 import { markFormula } from './formula-marks.ts';
 

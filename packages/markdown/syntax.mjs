@@ -3,10 +3,11 @@ import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
+import remarkMathBrackets from '@blog/math/plugins/remark-math-brackets.mjs';
+
 import { gfmOptions } from './plugins/markdown-gfm.mjs';
 import remarkCjkEmphasis from './plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from './plugins/remark-table-breaks.mjs';
-import remarkMathBrackets from './plugins/remark-math-brackets.mjs';
 
 /**
  * How an article's Markdown is read, wherever it is read: CommonMark with
