@@ -274,7 +274,8 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 					<ChevronDown aria-hidden />
 				</button>
 			</PopoverTrigger>
-			<PopoverContent side="top" align="end" className="ai-picker" onOpenAutoFocus={(event) => event.preventDefault()}>
+			{/* Gone at once when closed (no fading out): while it faded it still took Esc, which then did not stop the AI. */}
+			<PopoverContent side="top" align="end" className="ai-picker" style={open ? undefined : { animation: 'none' }} onOpenAutoFocus={(event) => event.preventDefault()}>
 				{purpose === 'retry' && <p className="ai-picker-purpose">{t('换个模型重试：选一个模型，从断的地方接着做')}</p>}
 				<div className="ai-picker-search">
 					<Search aria-hidden />

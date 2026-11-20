@@ -72,6 +72,8 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 	/** A conversation to speak to: one over (kept in chats/, its agent gone) gone on with, its agent started again. */
 	const awake = async (id) => {
 		const session = await conversations.find(id);
+		// Its agent being started (another AI or model just chosen): spoken to once it is, not refused meanwhile.
+		if (session.state === 'starting') await session.ready();
 		if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
 		const agent = (await agents()).find((candidate) => candidate.id === session.agent.id);
 		if (!agent) throw refuse(404, t('「{name}」不能在面板里用了：新开一个对话', { name: session.agent.name }));

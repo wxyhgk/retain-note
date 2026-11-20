@@ -490,3 +490,47 @@ test('a conversation titled by its first words, not a formula selected or quoted
 	assert.equal(titleFrom('$$\n\\mathcal{H}\n$$'), '');
 	assert.equal(titleFrom('很长'.repeat(30)).length, 41);
 });
+
+test('spoken to while its agent is being started again (another model just chosen): it waits for it, then is told', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const env = { PATH: process.env.PATH };
+	const session = await sessions.start({ agent, cwd, env });
+	session.sleep();
+	assert.equal(session.state, 'saved');
+	const waking = sessions.wake(session, { agent, env });
+	assert.equal(session.state, 'starting');
+	assert.equal(await session.ready(), session);
+	assert.equal(session.state, 'idle');
+	await waking;
+	session.prompt('几块');
+	await until(session, (s) => s.state === 'idle' && s.items.length > 1);
+	assert.equal(session.items.at(-1).kind, 'message');
+	assert.equal(await session.ready(), session);
+});
+
+test('woken twice at once (a word said just as another model is chosen): one agent started, both given it', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const env = { PATH: process.env.PATH };
+	const session = await sessions.start({ agent, cwd, env });
+	session.sleep();
+	const states = [];
+	session.subscribe((event) => event.type === 'session' && states.push(event.session.state));
+	// Each given it once it can be spoken to, not while it is still starting.
+	const whenGiven = (woken) => woken.then((given) => [given, given.state]);
+	const [first, second] = await Promise.all([whenGiven(sessions.wake(session, { agent, env })), whenGiven(sessions.wake(session, { agent, env }))]);
+	assert.deepEqual(first, [session, 'idle']);
+	assert.deepEqual(second, [session, 'idle']);
+	assert.equal(session.state, 'idle');
+	// Started once: one `starting`, then `idle`.
+	assert.equal(states.filter((state) => state === 'starting').length, 1);
+});

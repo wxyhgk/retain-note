@@ -69,6 +69,8 @@ export class AgentSessions {
 	/** All closed (the server going away): one that comes up after is closed at once. */
 	#closed = false;
 	#path = null;
+	/** Conversations being woken (their agent started again), each its waking: asked again meanwhile, the same. */
+	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
 	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
@@ -191,13 +193,20 @@ export class AgentSessions {
 	 * @param {AgentSession} session
 	 * @param {{ agent: { id: string, name: string, acp: string }, env?: Record<string, string>, models?: object | null }} options
 	 */
-	async wake(session, { agent, env = {}, models = null }) {
-		if (!ASLEEP.has(session.state)) return session;
-		session.models = models;
-		await this.#open(session, agent, env, true);
-		if (models?.provider) await session.useService(models.provider);
-		this.#tidy();
-		return session;
+	wake(session, { agent, env = {}, models = null }) {
+		// Being started already (woken by another request): that one waited for, not a second agent started.
+		const going = this.#waking.get(session);
+		if (going) return going;
+		if (!ASLEEP.has(session.state)) return session.ready();
+		const woken = (async () => {
+			session.models = models;
+			await this.#open(session, agent, env, true);
+			if (models?.provider) await session.useService(models.provider);
+			this.#tidy();
+			return session;
+		})().finally(() => this.#waking.delete(session));
+		this.#waking.set(session, woken);
+		return woken;
 	}
 
 	async #open(session, agent, env, again) {
@@ -1110,6 +1119,21 @@ class AgentSession {
 		if (mode && this.modes) this.modes = { ...this.modes, currentModeId: mode.currentValue };
 		this.#tell({ type: 'session', session: this.summary() });
 		return this.summary();
+	}
+
+	/**
+	 * Resolves once it is no longer starting (its agent started, or failed to): what is said to it meanwhile (just after
+	 * another AI or model was chosen, its agent being started for it) waits for that, not refused.
+	 */
+	ready() {
+		if (this.state !== 'starting') return Promise.resolve(this);
+		return new Promise((resolve) => {
+			const stop = this.subscribe(() => {
+				if (this.state === 'starting') return;
+				queueMicrotask(() => stop());
+				resolve(this);
+			});
+		});
 	}
 
 	/** When something last happened in it (said, done, changed): the latest are left running (AgentSessions #tidy). */
