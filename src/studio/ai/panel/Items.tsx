@@ -1,9 +1,9 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
 
-import { Copy, FilePlus2, Paperclip, PencilLine, RotateCcw, type LucideIcon } from 'lucide-react';
+import { Copy, FilePlus2, GitBranch, Paperclip, PencilLine, RotateCcw, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { Conversation, ConversationItem, Subagent } from '../../api/client';
+import type { ChangedFile, Conversation, ConversationItem, Subagent } from '../../api/client';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
@@ -169,10 +169,10 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 					<pre>{paste}</pre>
 				</details>
 			))}
-			{/* Copied, or put back in the input to be changed and said again. */}
+			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
 			<div className="ai-message-actions ai-user-actions">
 				<Act icon={Copy} label={t('复制')} onClick={() => actions.copy(item.text)} />
-				<Act icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} />
+				{item.steer ? <Act icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />}
 			</div>
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
 			{named.length > 0 && (
@@ -198,6 +198,95 @@ function Message({ item, last }: { item: Extract<ConversationItem, { kind: 'mess
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
 					<Act icon={Copy} label={t('复制')} onClick={() => actions.copy(whole)} />
+					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
+				</div>
+			)}
+		</div>
+	);
+}
+
+const CHANGE_MARKS: Record<string, string> = { added: t('新'), changed: t('改'), deleted: t('删') };
+
+/**
+ * What a turn changed, at its end: one quiet line (改了 3 个文件 +12 −3); opened, each file, its change looked at,
+ * put back as it was before the turn (撤销), or all of them. A picture or a large file changed is not kept as it was:
+ * it cannot be put back (one made can: taken away).
+ */
+function Changes({ item }: { item: Extract<ConversationItem, { kind: 'changes' }> }) {
+	const { actions, conversation } = useItems();
+	const [open, setOpen] = useState(false);
+	const [looked, setLooked] = useState<string | null>(null);
+	const [texts, setTexts] = useState<{ path: string; before: string | null; after: string | null } | null>(null);
+	const undone = new Set(item.undone ?? []);
+	const undoable = (file: ChangedFile) => !undone.has(file.path) && (file.copied || file.status === 'added');
+	const left = item.files.filter(undoable);
+	const added = item.files.reduce((sum, file) => sum + (file.added ?? 0), 0);
+	const removed = item.files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
+	const working = conversation?.state === 'running';
+	const look = (path: string) => {
+		if (looked === path) return setLooked(null);
+		setLooked(path);
+		setTexts(null);
+		actions.changeOf(item.id, path).then(setTexts, () => setTexts({ path, before: null, after: null }));
+	};
+	return (
+		<div className="ai-changes">
+			<button type="button" className="ai-changes-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+				<span aria-hidden>✎</span>
+				<span>{t('改了 {count} 个文件', { count: item.files.length })}</span>
+				{added > 0 && <span className="is-added">{`+${added}`}</span>}
+				{removed > 0 && <span className="is-removed">{`−${removed}`}</span>}
+				{undone.size > 0 && <span>{t('· 撤销了 {count} 个', { count: undone.size })}</span>}
+				<span className="ai-changes-chevron" aria-hidden>
+					›
+				</span>
+			</button>
+			{open && (
+				<div className="ai-changes-body">
+					<ul>
+						{item.files.map((file) => (
+							<li key={file.path} className={`ai-change is-${file.status}${undone.has(file.path) ? ' is-undone' : ''}`}>
+								<div className="ai-change-row">
+									<span className="ai-change-mark" title={file.status === 'added' ? t('新建') : file.status === 'deleted' ? t('删除') : t('修改')}>
+										{CHANGE_MARKS[file.status]}
+									</span>
+									<button type="button" className="ai-change-path" title={t('看改动')} aria-expanded={looked === file.path} onClick={() => look(file.path)}>
+										{file.path}
+									</button>
+									<span className="ai-change-lines">{file.added !== undefined ? `+${file.added} −${file.removed ?? 0}` : ''}</span>
+									{undone.has(file.path) ? (
+										<span className="ai-change-undone">{t('已撤销')}</span>
+									) : (
+										<button
+											type="button"
+											className="ai-change-undo"
+											disabled={working || !undoable(file)}
+											title={undoable(file) ? t('放回这一轮之前的样子') : t('图片、视频、大文件没有留底，放不回去')}
+											onClick={() => actions.undoChanges(item.id, [file.path])}
+										>
+											{t('撤销')}
+										</button>
+									)}
+								</div>
+								{looked === file.path &&
+									(texts ? (
+										texts.before === null && texts.after === null ? (
+											<p className="ai-change-note">{t('不是文本文件，看不了改动')}</p>
+										) : (
+											// A file's last line break is not a line of its own.
+											<Diff path={file.path} before={(texts.before ?? '').replace(/\n$/u, '')} after={(texts.after ?? '').replace(/\n$/u, '')} />
+										)
+									) : (
+										<p className="ai-change-note">…</p>
+									))}
+							</li>
+						))}
+					</ul>
+					{left.length > 1 && (
+						<button type="button" className="ai-changes-undo-all" disabled={working} onClick={() => actions.undoChanges(item.id, null)}>
+							{t('全部撤销')}
+						</button>
+					)}
 				</div>
 			)}
 		</div>
@@ -581,7 +670,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[]): { 
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
 	const before = item.kind === 'error' ? items[at - 1] : undefined;
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
-	return { item, last: items.at(-1) === item, ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
+	// What a turn changed, listed after it, is not what it ended with (its error's buttons, 继续 after a stop, stay).
+	const end = items.findLast((entry) => entry.kind !== 'changes');
+	return { item, last: end === item, ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
 }
 
 /**
@@ -665,5 +756,7 @@ export const Item = memo(function Item({ item, last, tool, tried, inCard }: { it
 			return <Failed item={item} last={last} {...(tried ? { tried } : {})} />;
 		case 'compaction':
 			return <Compaction item={item} />;
+		case 'changes':
+			return <Changes item={item} />;
 	}
 });

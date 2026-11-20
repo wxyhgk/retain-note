@@ -49,6 +49,8 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 			conversations: await conversations.list(),
 		};
 	});
+	// The conversations with these words in their title or in what was said (搜索对话).
+	api.get('/conversations/search', async ({ query }) => ({ results: await conversations.search(query.get('q') ?? '') }));
 	// 设置 › AI › 高级: Claude Code and Codex, on or off.
 	api.get('/agents', () => agentSettings.shown(used));
 	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));
@@ -145,6 +147,26 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 	api.post('/conversations/:id/again', async ({ params }) => {
 		(await awake(params.id)).again();
 		return reply(202, { id: params.id });
+	});
+	// Gone back to before something the author said (回退): it and what came after taken out, the files the turns since
+	// changed put back too when asked (`files`); what was said there given back, to be changed and said again.
+	api.post('/conversations/:id/rewind', async ({ params, json }) => {
+		const { item, files } = await json();
+		if (typeof item !== 'string') throw refuse(400, t('要说回到哪一句'));
+		return conversations.rewind(params.id, item, { files: files === true });
+	});
+	// A conversation of its own from this one, through the turn of `item` (另开对话); this one left as it is.
+	api.post('/conversations/:id/fork', async ({ params, json }) => {
+		const { item } = await json();
+		if (typeof item !== 'string') throw refuse(400, t('要说从哪一条另开'));
+		return reply(201, await conversations.fork(params.id, item));
+	});
+	// What a turn changed (its `changes` item): a file of it, before and after; put back (some, or all), those changed
+	// again since named first unless `force`.
+	api.get('/conversations/:id/changes/:item', async ({ params, query }) => (await conversations.find(params.id)).changeOf(params.item, query.get('path') ?? ''));
+	api.post('/conversations/:id/changes/:item/undo', async ({ params, json }) => {
+		const { paths, force } = await json();
+		return (await conversations.find(params.id)).undo(params.item, Array.isArray(paths) ? paths.filter((path) => typeof path === 'string') : null, { force: force === true });
 	});
 	api.post('/conversations/:id/cancel', ({ params }) => {
 		conversations.get(params.id).cancel();

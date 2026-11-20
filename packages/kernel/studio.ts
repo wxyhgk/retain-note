@@ -72,6 +72,8 @@ export type StudioHost = {
 	toast(message: string, error?: boolean): void;
 	/** Opens the right column on this tab (the Studio's own `files`, `terminal`, `drive`, or a plugin's `ctx.panels`); throws when there is none. */
 	showPanel(key: string): void;
+	/** Puts `text` in the AI panel's input (the panel shown), for the author to finish and send. */
+	askAI(text: string): void;
 	/** The author's apps (apps/<id>/, the 小程序). */
 	apps: {
 		/**

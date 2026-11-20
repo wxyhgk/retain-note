@@ -49,6 +49,19 @@ export function confirmPublish(issues: ArticleIssue[]): Promise<boolean> {
 	return new Promise((done) => openDialog('publishCheck', { issues, done }));
 }
 
+/**
+ * 回到这里，改一改再问 (shell/dialogs/AskDialogs.tsx): `turns`, what is said from there on; `files`, what the AI changed
+ * since. Resolves with the files put back too (`files`), only what was said (`talk`), or not (null).
+ */
+export function askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null> {
+	return new Promise((done) => openDialog('rewind', { turns, files, done: (choice) => done(choice === 'cancel' ? null : choice) }));
+}
+
+/** 搜索对话 (shell/dialogs/ChatSearchDialog.tsx): the one chosen shown by `open`. */
+export function searchChats(open: (id: string) => void): void {
+	openDialog('chatSearch', { open });
+}
+
 /** The finder asked last (one at a time): given up when another is asked for. */
 let round = 0;
 let givenUp: (() => void) | null = null;

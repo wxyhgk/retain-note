@@ -32,6 +32,7 @@ import { t } from '@blog/i18n/index.mjs';
  *   prompt for that run, not in what the author said (so it is not carried on, turn after turn);
  * - words of the author's while it works (`_studio/steer`), taken once its step is done;
  * - a turn gone wrong or stopped, gone on with where it was (`_studio/again`), nothing said again;
+ * - the conversation gone back to before something the author said (`_studio/rewind`), along pi's session tree;
  * - how much of its context is used, after each turn.
  * - its thinking, shown in the panel, asked for in Chinese as its words are (THINK_IN_CHINESE, in every run).
  */
@@ -134,11 +135,14 @@ async function stopped(session) {
  * right, a model not to be had), said, as an adapter's error is.
  */
 async function turn(entry, run) {
-	await compactedIfOver(entry.session);
+	entry.turning = true;
 	try {
+		await compactedIfOver(entry.session);
 		await run();
 	} catch (error) {
 		if (!entry.cancelled) throw said(error instanceof Error ? error.message : String(error));
+	} finally {
+		entry.turning = false;
 	}
 	if (entry.cancelled) return { stopReason: 'cancelled' };
 	const last = entry.session.messages.at(-1);
@@ -356,9 +360,26 @@ function servePi(stream, env) {
 			entry.cancelled = false;
 			return turn(entry, () => entry.session.sendCustomMessage({ customType: 'studio-again', content: AGAIN, display: false }, { triggerTurn: true }));
 		}))
+		// The conversation gone back to before the `keep`th thing the author said (回退): pi's session goes back along its
+		// tree to just before it (what came after left on a branch of its own, not read). Said not done when what was said
+		// there is not what the Studio has (a word in between pi never took): the Studio then begins it anew.
+		.onRequest('_studio/rewind', { parse: (params) => params }, told(async ({ params }) => {
+			const entry = known(params.sessionId);
+			await entry.stopping;
+			const { session } = entry;
+			if (!session.isIdle) return { done: false };
+			const asked = session.sessionManager.getBranch().filter((each) => each.type === 'message' && each.message?.role === 'user');
+			const target = asked[Number(params.keep)];
+			const start = String(params.text ?? '').trim().slice(0, 40);
+			if (!target || !Number.isInteger(params.keep) || (start && !wordsOf(target.message).includes(start))) return { done: false };
+			await session.navigateTree(target.id, { summarize: false });
+			return { done: true };
+		}))
 		// The author's words while it works: taken once its step is done.
 		.onRequest('_studio/steer', { parse: (params) => params }, told(async ({ params }) => {
 			const entry = known(params.sessionId);
+			// Told just as its turn began (compacting first, its model not yet answering): once it is.
+			for (let waited = 0; entry.turning && !entry.session.isStreaming && waited < 5000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
 			if (entry.session.isStreaming) await entry.session.steer(String(params.text ?? ''));
 			else throw said(t('pi 已经做完了：直接说就行'));
 			return {};
@@ -592,4 +613,11 @@ function resultText(result) {
 	if (words) return words;
 	const details = result.details ?? {};
 	return [details.stdout ?? details.output ?? '', details.stderr ?? ''].filter(Boolean).join('\n');
+}
+
+/** The words of a message of pi's (its content a string, or parts of which some are text). */
+function wordsOf(message) {
+	const content = message?.content;
+	if (typeof content === 'string') return content;
+	return Array.isArray(content) ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('') : '';
 }

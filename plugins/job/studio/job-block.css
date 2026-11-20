@@ -13,6 +13,7 @@
 .job-card-actions .job-run:hover { opacity: 0.88; background: var(--accent); }
 .job-card-actions .job-run.is-stop { border-color: var(--danger); background: transparent; color: var(--danger); }
 .job-card-actions .job-run:disabled { opacity: 0.55; cursor: wait; }
+.job-card-actions .job-ask[hidden] { display: none; }
 .job-card-actions .job-menu-button { width: 26px; padding: 0; border-color: transparent; color: rgb(var(--gray)); }
 
 /* The sheet's 设置. */

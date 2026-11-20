@@ -13,7 +13,7 @@ import type { ArticlePayload } from '../types';
 import type { Studio } from './studio';
 
 /** `shown`: the article the editor shows, or is about to (the plugins' `ctx.studio.shown()`). */
-export function startPlugins(studio: Studio, { shown, safe }: { shown(): ArticlePayload | null; safe: SafeMode }): void {
+export function startPlugins(studio: Studio, { shown, safe, askAI }: { shown(): ArticlePayload | null; safe: SafeMode; askAI(text: string): void }): void {
 	const { shell, session, editor, sidePanel } = studio;
 
 	// Those turned off (插件) are left out; if the list cannot be read, all are put in.
@@ -46,6 +46,7 @@ export function startPlugins(studio: Studio, { shown, safe }: { shown(): Article
 			trash: async (slug, path) => void (await trashArticleFile(slug, path)),
 			toast: (message, error = false) => showToast(message, error),
 			showPanel: (key) => sidePanel.show(key),
+			askAI,
 			shown: () => shown()?.slug ?? null,
 			views: {
 				get: () => shown()?.chemistryViews ?? {},

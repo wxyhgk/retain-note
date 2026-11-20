@@ -5,7 +5,11 @@ import {
 	closeConversation,
 	deleteConversation,
 	followConversation,
+	forkConversation,
 	listConversations,
+	rewindConversation,
+	undoConversationChanges,
+	conversationChange,
 	pageConversation,
 	panelModels,
 	piModels,
@@ -25,7 +29,7 @@ import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
 import type { ArticleSummary } from '../../types';
 import { createStore, type Store } from '../../shell/store';
-import { openSettings, provideModels } from '../../shell/dialogs/ask';
+import { askRewind, openSettings, provideModels, searchChats } from '../../shell/dialogs/ask';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings';
 
 /** What the AI panel needs of the Studio around it. */
@@ -394,7 +398,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 				// Something said: the conversation is listed now.
 				if (event.item.kind === 'user' && conversation) host.changed?.(conversation.id);
 				const at = items.findIndex((entry) => entry.id === event.item.id);
-				set({ items: at >= 0 ? items.map((entry, index) => (index === at ? event.item : entry)) : [...items, event.item] });
+				const after = event.after ? items.findIndex((entry) => entry.id === event.after) : -1;
+				if (at >= 0) set({ items: items.map((entry, index) => (index === at ? event.item : entry)) });
+				else if (after >= 0) set({ items: [...items.slice(0, after + 1), event.item, ...items.slice(after + 1)] });
+				else set({ items: [...items, event.item] });
 				break;
 			}
 			case 'gone': {
@@ -614,6 +621,73 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		}
 	}
 
+	/**
+	 * 回到这里，改一改再问: the conversation gone back to before `item` (what the author said), what was said there put
+	 * back in the input; asked first, with the files the AI changed since, whether they go back too.
+	 */
+	async function rewind(item: string): Promise<void> {
+		const { conversation: shown, items } = get();
+		if (!shown) return;
+		if (shown.state === 'running' || shown.state === 'starting') return host.toast(t('它还在做事：等它做完，或者先停下'));
+		const at = items.findIndex((entry) => entry.id === item);
+		if (at < 0) return;
+		const since = items.slice(at);
+		const files = [...new Set(since.flatMap((entry) => (entry.kind === 'changes' ? entry.files.filter((file) => !(entry.undone ?? []).includes(file.path)).map((file) => file.path) : [])))];
+		const turns = since.filter((entry) => entry.kind === 'user' && !entry.steer).length;
+		const choice = await askRewind(turns, files);
+		if (!choice) return;
+		try {
+			const back = await rewindConversation(shown.id, item, choice === 'files');
+			set({ draft: back.text, quotes: back.quotes, focusAsked: get().focusAsked + 1 });
+			if (back.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: back.failed.length, paths: back.failed.map((entry) => entry.path).join('、') }));
+			else if (back.restored.length) host.toast(t('已退回 {count} 个文件', { count: back.restored.length }));
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能回退'));
+		}
+	}
+
+	/** 另开对话: a conversation of its own through the turn of `item`, shown; this one left as it is. */
+	async function fork(item: string): Promise<void> {
+		const shown = get().conversation;
+		if (!shown) return;
+		try {
+			const made = await forkConversation(shown.id, item);
+			follow(made);
+			host.changed?.(made.id);
+			host.toast(t('已另开一个对话，原来的那个照旧'));
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能另开对话'));
+		}
+	}
+
+	/** What a turn changed put back (`paths`, or all of it); those changed again since, asked about first. */
+	async function undoChanges(item: string, paths: string[] | null): Promise<void> {
+		const shown = get().conversation;
+		if (!shown) return;
+		try {
+			let done = await undoConversationChanges(shown.id, item, paths);
+			if (done.changedSince.length) {
+				if (!window.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: done.changedSince.join('\n') }))) return;
+				done = await undoConversationChanges(shown.id, item, paths, true);
+			}
+			if (done.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: done.failed.length, paths: done.failed.map((entry) => entry.path).join('、') }));
+			else if (done.restored.length) host.toast(t('已撤销 {count} 个文件的改动', { count: done.restored.length }));
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能撤销'));
+		}
+	}
+
+	/** 搜索对话: the one chosen shown. */
+	function search(): void {
+		searchChats((id) => {
+			void listConversations().then((known) => {
+				const found = known.conversations.find((entry) => entry.id === id);
+				if (found) follow(found);
+				else host.toast(t('没有这个对话了'));
+			});
+		});
+	}
+
 	async function steer(id: string, text: string): Promise<void> {
 		set({ draft: '' });
 		try {
@@ -731,6 +805,19 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		},
 		/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): what was said not said again. */
 		retry: () => void again(),
+		/** 回到这里，改一改再问: gone back to before what was said in `item`, it put back in the input. */
+		rewind: (item: string) => void rewind(item),
+		/** 另开对话: a conversation of its own through the turn of `item`. */
+		fork: (item: string) => void fork(item),
+		/** What a turn changed put back: some files, or all (null). */
+		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
+		/** A file a turn changed, before and after. */
+		changeOf: (item: string, path: string) => {
+			const shown = get().conversation;
+			return shown ? conversationChange(shown.id, item, path) : Promise.reject(new Error(t('没有对话')));
+		},
+		/** 搜索对话. */
+		search,
 		/** The last turn tried again by another model (it failed with this one): switched to it, then gone on with. */
 		retryWith(choice: ModelChoice): void {
 			void switchTo(choice).then((switched) => (switched ? again() : undefined));
@@ -825,6 +912,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			void listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
+				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, 'separator'];
 				const menu: MenuItem[] = entries.length
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),
@@ -845,7 +933,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 						},
 					});
 				}
-				showContextMenu(menu, anchor);
+				showContextMenu([...found, ...menu], anchor);
 			});
 		},
 		/** What a widget in an answer told of itself before (`key`: its conversation's, its answer's, its place in it). */

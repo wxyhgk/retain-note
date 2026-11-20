@@ -462,7 +462,8 @@ export type ToolContent = { type: 'content'; content: { type: string; text?: str
 export type Subagent = { id: string; name: string; task: string; status: 'waiting' | 'running' | 'completed' | 'failed' | 'interrupted'; model: string; step: number | null; steps: Array<{ title: string; kind: string; failed: boolean }>; toolUses: number; turns: number; tokens: number; cost: number; doing: string; output: string; error: string; startedAt: number; endedAt: number | null };
 /** What a conversation is made of, in order. */
 export type ConversationItem =
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[] }
+	/** `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). */
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
 	| { kind: 'message'; id: string; text: string }
 	| { kind: 'thought'; id: string; text: string }
 	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
@@ -475,10 +476,17 @@ export type ConversationItem =
 	/** `resume`: a turn over with nothing said; it can be asked to go on (接着说). */
 	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean }
 	| { kind: 'stop'; id: string; reason: string }
-	| { kind: 'error'; id: string; message: string };
+	| { kind: 'error'; id: string; message: string }
+	/** The files a turn changed, at its end (`undone`: those put back since). */
+	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] };
+/** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
+export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };
+/** A conversation found by its words: where they are (the author's, or the AI's). */
+export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };
 export type ConversationEvent =
 	| { type: 'all'; session: Conversation; items: ConversationItem[] }
-	| { type: 'item'; item: ConversationItem }
+	/** `after`: a new one put after that one, not at the end (what a turn changed, listed once something was said after it). */
+	| { type: 'item'; item: ConversationItem; after?: string }
 	| { type: 'append'; id: string; text: string }
 	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
 	| { type: 'gone'; ids: string[] }
@@ -565,6 +573,34 @@ export async function answerQuestion(id: string, question: string, answer: { act
 /** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
 export async function againConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
+}
+
+/**
+ * Gone back to before what was said in `item` (回退): it and all after it taken out (the AI forgets them too);
+ * `files`, what the turns since changed put back. What was said there, given back to be changed and said again.
+ */
+export function rewindConversation(id: string, item: string, files: boolean): Promise<{ text: string; quotes: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
+	return request(conversationApi(id, 'rewind'), jsonOptions('POST', { item, files }));
+}
+
+/** A conversation of its own from this one, through the turn of `item` (另开对话). */
+export function forkConversation(id: string, item: string): Promise<Conversation> {
+	return request(conversationApi(id, 'fork'), jsonOptions('POST', { item }));
+}
+
+/** A file a turn changed (its `changes` item), before and after (null: not there then, or not text). */
+export function conversationChange(id: string, item: string, path: string): Promise<{ path: string; before: string | null; after: string | null }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}?path=${encodeURIComponent(path)}`);
+}
+
+/** What a turn changed put back (`paths`, or all): those changed again since named, not put back, unless `force`. */
+export function undoConversationChanges(id: string, item: string, paths: string[] | null, force = false): Promise<{ changedSince: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}/undo`, jsonOptions('POST', { paths, force }));
+}
+
+/** The conversations with all these words in them (搜索对话), the latest first. */
+export async function searchConversations(query: string): Promise<FoundConversation[]> {
+	return (await request<{ results: FoundConversation[] }>(`/api/studio/conversations/search?q=${encodeURIComponent(query)}`)).results;
 }
 
 export async function stopConversation(id: string): Promise<void> {

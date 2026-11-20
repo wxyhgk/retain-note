@@ -55,7 +55,26 @@ export type JobHost = {
 	moleculeEditor(): MoleculeEditor | null;
 	/** The tabs other plugins add to the sheet. */
 	extraTabs(detail: JobSheetDetail): SheetTab[];
+	/** Puts `text` in the AI panel's input, for the author to finish and send. */
+	askAI(text: string): void;
 };
+
+/**
+ * 问 AI of a run: what the AI panel is given to look at it (it reads the files itself, from blog/), and a question
+ * fit for how it went, for the author to change and send.
+ */
+export function askOfRun(slug: string, title: string, record: RunRecord, number: number): string {
+	const folder = `${slug}/${runFolder(record.id, record.run)}/`;
+	const state = RUN_STATE_NAMES[record.state] ?? record.state;
+	const exit = record.exitCode !== null && record.exitCode !== 0 ? t('，退出码 {code}', { code: record.exitCode }) : '';
+	const problem = record.problem || record.error;
+	const question = record.state === 'failed' || record.state === 'lost' ? t('它为什么没成功？该怎么改？') : record.state === 'done' ? t('帮我读一下结果，看看有没有问题。') : record.state === 'cancelled' ? t('它停下时跑到哪一步了？') : t('现在跑到哪一步了？');
+	return [
+		t('看一下计算「{title}」的第 {number} 次运行（{program}，{state}{exit}）：它的文件在 {folder}，输入 {input}，输出 {output}。', { title: title || t('未命名计算'), number, program: record.program, state, exit, folder, input: record.input, output: record.output }),
+		...(problem ? [t('Studio 记下的问题：{problem}', { problem })] : []),
+		question,
+	].join('\n');
+}
 
 /** A program as the Studio has it: its definition and its view. */
 export type JobPrograms = JobProgram & ProgramView;
@@ -181,7 +200,11 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 		const menuButton = element('button', 'job-menu-button', '⋯');
 		menuButton.type = 'button';
 		menuButton.setAttribute('aria-label', t('块操作'));
-		card.actions.append(runButton, menuButton);
+		// The run shown, given to the AI panel to look at (its folder, how it went), once there is one.
+		const askButton = element('button', 'job-ask', t('问 AI'));
+		askButton.type = 'button';
+		askButton.title = t('把这次运行的文件和结果交给 AI 面板，问它');
+		card.actions.append(askButton, runButton, menuButton);
 		dom.append(card.root);
 
 		// The form, the command line, the structure: the sheet's 设置.
@@ -295,6 +318,7 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 			runButton.textContent = running() ? t('停止') : busy ? '…' : t('运行');
 			runButton.classList.toggle('is-stop', running());
 			runButton.disabled = busy;
+			askButton.hidden = !record || !jobHost;
 			dom.dataset.state = record?.state ?? 'none';
 			sheet?.setTitle(fence.title || t('未命名计算'));
 			sheet?.setActions(sheetActions());
@@ -527,7 +551,18 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 			}
 		};
 
+		/** 问 AI: the run shown, in the AI panel's input. */
+		const ask = () => {
+			const slug = jobHost?.slug();
+			if (!record || !slug || !jobHost) return;
+			const number = runs.length - runs.findIndex((candidate) => candidate.run === record?.run);
+			// The sheet closed: the panel, beside the page, in sight.
+			sheet?.close();
+			jobHost.askAI(askOfRun(slug, fence.title, record, Math.min(number, runs.length) || 1));
+		};
+
 		const sheetActions = (): SheetAction[] => [
+			...(record && jobHost ? [{ label: t('问 AI'), title: t('把这次运行的文件和结果交给 AI 面板，问它'), run: ask }] : []),
 			running()
 				? { label: t('停止'), danger: true, disabled: busy, run: () => void run() }
 				: { label: busy ? '…' : t('运行'), title: '⌘↩', primary: true, disabled: busy, run: () => void run() },
@@ -728,6 +763,7 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 		structureText.addEventListener('input', () => later({ body: structureText.value.replace(/\n+$/u, '') }));
 
 		runButton.addEventListener('click', () => void run());
+		askButton.addEventListener('click', ask);
 		menuButton.addEventListener('mousedown', (event) => {
 			event.preventDefault();
 			const pos = getPos();

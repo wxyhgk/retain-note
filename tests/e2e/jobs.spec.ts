@@ -84,6 +84,13 @@ test('a calculation is a card; its sheet sets it up, runs it, shows what it foun
 	// The card: a few numbers and the structure, small.
 	await expect(job.locator('.job-card-line')).toHaveText('E −11.39434 Eh  ·  G −11.34158 Eh  ·  能隙 12.89 eV  ·  无虚频');
 	await expect(job.locator('.job-thumbnail circle')).toHaveCount(3);
+	// 问 AI: the run given to the AI panel (its folder, how it went), for the author to finish and send; the sheet closed.
+	await sheet(page).locator('.block-sheet-action', { hasText: '问 AI' }).click();
+	await expect(sheet(page)).toHaveCount(0);
+	const asked = page.locator('#side-ai .ai-input .ProseMirror');
+	await expect(asked).toContainText(`看一下计算「水的优化和频率」的第 1 次运行（xtb，完成）：它的文件在 studio-fixture/assets/jobs/water-opt/${first}/，输入 input.xyz，输出 xtb.out。`);
+	await expect(asked).toContainText('帮我读一下结果，看看有没有问题。');
+	await job.dblclick();
 	const record = JSON.parse(readFileSync(join(process.env.STUDIO_BLOG_DIR as string, 'studio-fixture', 'assets/jobs/water-opt', first, 'run.json'), 'utf8'));
 	expect(record).toMatchObject({ state: 'done', exitCode: 0, command: 'xtb input.xyz --ohess --alpb water --parallel 2' });
 	expect(record.files).toEqual(['g98.out', 'input.xyz', 'vibspectrum', 'xtb.out', 'xtbopt.log', 'xtbopt.xyz']);
@@ -182,7 +189,7 @@ test('a long run followed in its card and its sheet, and stopped from the card',
 	await job.dblclick();
 	await tab(page, '输出').click();
 	await expect(sheet(page).locator('.job-log-text')).toContainText('xtb version 6.7.1');
-	await expect(sheet(page).locator('.block-sheet-action')).toHaveText('停止');
+	await expect(sheet(page).locator('.block-sheet-action')).toHaveText(['问 AI', '停止']);
 	await page.keyboard.press('Escape');
 	await job.hover();
 	await job.locator('.job-run').click();

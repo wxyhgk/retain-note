@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { AgentSessions, contextBlock, titleFrom, withContext } from './agent-sessions.mjs';
 import { ChatStore } from './chat-store.mjs';
+import { TurnCheckpoints } from './turn-checkpoints.mjs';
 
 const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
@@ -219,6 +220,105 @@ test('kept in chats/ as a page; read back after the Studio restarts, as it was; 
 	await third.remove(said.id);
 	await assert.rejects(stat(join(cwd, 'chats', said.id)), /ENOENT/u);
 	assert.deepEqual(await third.list(), []);
+});
+
+/** Where the notes are (the agent works there), with turns kept (turn-checkpoints.mjs) and conversations (chats/). */
+async function notes(t) {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-turns-')));
+	const cwd = join(root, 'blog');
+	await mkdir(cwd);
+	const sessions = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')), checkpoints: new TurnCheckpoints(cwd, join(root, 'cache')) });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(root, { recursive: true, force: true });
+	});
+	const env = { PATH: process.env.PATH };
+	const say = async (session, text) => {
+		session.prompt(text);
+		await until(session, (s) => s.state === 'idle');
+		await session.changesListed();
+	};
+	return { root, cwd, sessions, env, say };
+}
+
+test('what a turn changed listed at its end; each file looked at, put back; one changed again since named first', async (t) => {
+	const { cwd, sessions, env, say } = await notes(t);
+	const session = await sessions.start({ agent, cwd, env });
+	await say(session, '写文件 a.md：一');
+	// Nothing changed: nothing listed.
+	await say(session, '几块');
+	await say(session, '写文件 a.md：二');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'user', 'message', 'changes']);
+	assert.match(session.items[0].checkpoint, /^[0-9a-f]{40}$/u);
+	const [made, changed] = session.items.filter((item) => item.kind === 'changes');
+	assert.deepEqual(made.files, [{ path: 'a.md', status: 'added', copied: true, added: 1, removed: 0 }]);
+	assert.deepEqual(changed.files, [{ path: 'a.md', status: 'changed', copied: true, added: 1, removed: 1 }]);
+	assert.deepEqual(await session.changeOf(changed.id, 'a.md'), { path: 'a.md', before: '一\n', after: '二\n' });
+
+	assert.deepEqual(await session.undo(changed.id), { changedSince: [], restored: ['a.md'], failed: [] });
+	assert.equal(await readFile(join(cwd, 'a.md'), 'utf8'), '一\n');
+	assert.deepEqual(session.items.at(-1).undone, ['a.md']);
+
+	// Changed by hand since the first turn: named, not put back, unless asked again.
+	await writeFile(join(cwd, 'a.md'), '我改的\n');
+	assert.deepEqual(await session.undo(made.id, ['a.md']), { changedSince: ['a.md'], restored: [], failed: [] });
+	assert.equal(await readFile(join(cwd, 'a.md'), 'utf8'), '我改的\n');
+	await session.undo(made.id, ['a.md'], { force: true });
+	await assert.rejects(stat(join(cwd, 'a.md')), /ENOENT/u);
+	await assert.rejects(session.undo('nothing'), /没有这些改动/u);
+
+	// Spoken to again as soon as a turn is over: what it changed listed at its end all the same, not after what came next.
+	session.prompt('写文件 c.md：三');
+	await until(session, (s) => s.state === 'idle');
+	session.prompt('几块');
+	await until(session, (s) => s.state === 'idle');
+	await session.changesListed();
+	assert.deepEqual(session.items.slice(-5).map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message']);
+});
+
+test('gone back to before something said (回退): it and what came after taken out, its files put back, the agent told only what is left; another conversation from a turn (另开对话); found by its words', async (t) => {
+	const { root, cwd, sessions, env, say } = await notes(t);
+	const session = await sessions.start({ agent, cwd, env });
+	await say(session, '写文件 a.md：一');
+	await say(session, '写文件 b.md：二');
+	await say(session, '几块');
+	await until(session, (s) => s.pageThrough === s.items.at(-1).id);
+	const [, second] = session.items.filter((item) => item.kind === 'user');
+
+	// Another from the second turn: through its end (what it changed too), this one left as it is.
+	const answer = session.items.find((item) => item.kind === 'message' && item.text.includes('b.md'));
+	const fork = await sessions.fork(session.id, answer.id);
+	assert.notEqual(fork.id, session.id);
+	assert.match(fork.title, /（分支）$/u);
+	const forked = await sessions.find(fork.id);
+	assert.deepEqual(forked.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'changes']);
+	assert.equal(forked.state, 'saved');
+	assert.equal((await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8')).match(/```ask/gu).length, 2);
+	assert.equal(session.items.length, 8);
+
+	// Back to before the second thing said, its file put back (b.md, made then, taken away; a.md left).
+	const back = await sessions.rewind(session.id, second.id, { files: true });
+	assert.deepEqual(back, { text: '写文件 b.md：二', quotes: [], restored: ['b.md'], failed: [] });
+	await assert.rejects(stat(join(cwd, 'b.md')), /ENOENT/u);
+	assert.equal(await readFile(join(cwd, 'a.md'), 'utf8'), '一\n');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message', 'changes']);
+	const page = await readFile(join(root, 'chats', session.id, 'index.md'), 'utf8');
+	assert.equal(page.match(/```ask/gu).length, 1);
+	assert.doesNotMatch(page, /几块/u);
+	// Its agent let go: spoken to, it begins anew, told the gist of what is left only.
+	assert.equal(session.state, 'saved');
+	await sessions.wake(session, { agent, env });
+	await say(session, '上下文');
+	assert.match(session.items.at(-1).text, /用户：写文件 a\.md：一/u);
+	assert.doesNotMatch(session.items.at(-1).text, /b\.md|几块/u);
+	await assert.rejects(sessions.rewind(session.id, 'nothing'), /没有这句话/u);
+
+	// Found by their words, any case: the latest first, with where.
+	assert.deepEqual((await sessions.search('B.MD')).map((found) => found.id), [fork.id]);
+	const both = await sessions.search('写文件 a.md');
+	assert.deepEqual(both.map((found) => found.id).sort(), [session.id, fork.id].sort());
+	assert.deepEqual(both.find((found) => found.id === fork.id).hits[0], { kind: 'user', text: '写文件 a.md：一' });
+	assert.deepEqual(await sessions.search('  '), []);
 });
 
 test('what is said is told where the author is, marked as the Studio’s; with nothing to tell, as it was said', () => {

@@ -86,7 +86,7 @@ import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { confirmPublish, createQuickFind, openSettings, providePlugins } from './shell/dialogs/ask';
+import { confirmPublish, createQuickFind, openSettings, providePlugins, searchChats } from './shell/dialogs/ask';
 import { answerWindows } from './windows/studio-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
@@ -121,6 +121,7 @@ mountShell(shell, {
 	importNotion: () => pages.importNotion(),
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
+	searchChats: () => searchChats((id) => chat.openChat(id)),
 	chatMenu: (entry, row) => chat.chatList.menu(entry, row),
 	moveChat: (id, before) => void chat.chatList.move(id, before),
 	renameChat: (entry) => chat.chatList.rename(entry),
@@ -826,7 +827,15 @@ const library = createLibrary(studio);
 // 安全模式 (?safe, or after two starts that did not finish): no plugins, whatever they are; a bar says so.
 const safe = safeModeNow();
 showSafeModeBar(safe);
-startPlugins(studio, { shown: () => shownArticle, safe });
+startPlugins(studio, {
+	shown: () => shownArticle,
+	safe,
+	// A plugin's block asking the AI (问 AI on a calculation): in the AI panel's input, for the author to finish and send.
+	askAI: (text) => {
+		chat.showAi();
+		chat.aiPanel.ask(text);
+	},
+});
 
 // Something changed in blog/: the terminal, Finder or another editor.
 watchDisk((changes) => {

@@ -20,6 +20,7 @@ import { FileRepository } from '../studio/server/files/file-repository.mjs';
 import { TerminalHost } from '../studio/server/system/terminal-host.mjs';
 import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
 import { AgentSessions } from '../studio/server/ai/agent-sessions.mjs';
+import { TurnCheckpoints } from '../studio/server/ai/turn-checkpoints.mjs';
 import { ChatStore } from '../studio/server/ai/chat-store.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
@@ -155,7 +156,11 @@ export default function studioDev({ site, builds } = {}) {
 			// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 			// Kept in chats/ beside blog/ (out of git), each a page; the browser tests' beside their copy of blog/.
 			const chats = new ChatStore(chatsRootOf(blogRoot));
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats });
+			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
+			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
+			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
+			setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text

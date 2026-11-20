@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 
@@ -789,9 +789,12 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await tell(page, '用量');
 	// Under the answer, its actions there without a pointer on it.
 	await expect(pane(page).locator('.ai-answer').last().getByRole('button', { name: '插入到页面' })).toBeVisible();
-	await pane(page).locator('.ai-user').last().getByRole('button', { name: '改一改再问' }).click();
-	await expect(input(page)).toHaveText('用量');
-	await input(page).fill('');
+	// Gone back to before it (回到这里，改一改再问), asked first: not, here (the test of 回退 below goes back).
+	await pane(page).locator('.ai-user').last().getByRole('button', { name: '回到这里，改一改再问' }).click();
+	await expect(page.locator('#rewind-dialog')).toContainText('这句话和 AI 的回答会从对话里去掉');
+	await page.locator('#rewind-dialog').getByRole('button', { name: '取消' }).click();
+	await expect(page.locator('#rewind-dialog')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
 
 	// Nearly full: the ring says so, and clicked, /compact is in the input; sent, a line where it was compacted.
 	const ring = pane(page).locator('.ai-usage-ring');
@@ -1088,4 +1091,65 @@ test('a formula with its $$ written against it (as answers write it) is drawn, a
 	await expect(answer.locator('.ai-math .katex')).toHaveCount(1);
 	await expect(answer.locator('p', { hasText: 'aligned' })).toHaveCount(0);
 	await expect(answer.locator('.ai-block').last()).toHaveAttribute('data-markdown', /^验算一下/u);
+});
+
+test('what a turn changed listed under it, looked at, undone; gone back to before something said, its files too; another conversation from an answer; conversations searched', async ({ page }) => {
+	const blog = process.env.STUDIO_BLOG_DIR as string;
+	const made = (name: string) => join(blog, name);
+	await openAi(page);
+	await tell(page, '写文件 turn-a.md：第一版');
+	const changes = pane(page).locator('.ai-changes');
+	await expect(changes).toHaveCount(1);
+	await expect(changes.first().locator('.ai-changes-head')).toHaveText(/改了 1 个文件\s*\+1/u);
+	// Opened: each file; its change looked at.
+	await changes.first().locator('.ai-changes-head').click();
+	await changes.first().locator('.ai-change-path', { hasText: 'turn-a.md' }).click();
+	await expect(changes.first().locator('.ai-diff-lines')).toHaveText('+ 第一版\n');
+
+	// Changed again, undone: as it was before that turn.
+	await tell(page, '写文件 turn-a.md：第二版');
+	await expect(changes).toHaveCount(2);
+	await expect.poll(() => readFileSync(made('turn-a.md'), 'utf8')).toBe('第二版\n');
+	await changes.nth(1).locator('.ai-changes-head').click();
+	await changes.nth(1).getByRole('button', { name: '撤销', exact: true }).click();
+	await expect(changes.nth(1).locator('.ai-change-undone')).toHaveText('已撤销');
+	await expect(changes.nth(1).locator('.ai-changes-head')).toContainText('撤销了 1 个');
+	expect(readFileSync(made('turn-a.md'), 'utf8')).toBe('第一版\n');
+
+	// Gone back to before the second thing said: it and what came after taken out, the file made since taken away,
+	// what was said there back in the input.
+	await tell(page, '写文件 turn-b.md：别的');
+	await expect(changes).toHaveCount(3);
+	const said = pane(page).locator('.ai-user');
+	await said.nth(1).getByRole('button', { name: '回到这里，改一改再问' }).click();
+	const dialog = page.locator('#rewind-dialog');
+	await expect(dialog).toContainText('这句话和它之后的 1 轮都会从对话里去掉');
+	await expect(dialog.locator('#rewind-files li')).toHaveText(['turn-b.md']);
+	await dialog.getByRole('button', { name: '对话和文件一起退回' }).click();
+	await expect(said).toHaveCount(1);
+	await expect(changes).toHaveCount(1);
+	await expect(input(page)).toHaveText('写文件 turn-a.md：第二版');
+	expect(existsSync(made('turn-b.md'))).toBe(false);
+	expect(readFileSync(made('turn-a.md'), 'utf8')).toBe('第一版\n');
+	await input(page).fill('');
+
+	// Another conversation from the first answer: shown, the first left as it was.
+	const first = await pane(page).locator('.ai-title').textContent();
+	await pane(page).locator('.ai-answer').first().getByRole('button', { name: '从这里另开对话' }).click();
+	await expect(pane(page).locator('.ai-title')).toHaveText(`${first}（分支）`);
+	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
+	await expect(pane(page).locator('.ai-changes')).toHaveCount(1);
+
+	// Searched by their words (≡ › 搜索对话…): both found, the first opened again.
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: '搜索对话…' }).click();
+	await page.locator('#chat-search-input').fill('TURN-A 第一版');
+	const found = page.locator('#chat-search-results .chat-search-result');
+	await expect(found).toHaveCount(2);
+	await expect(found.first().locator('mark').first()).toHaveText(/turn-a|第一版/u);
+	await found.filter({ hasNotText: '（分支）' }).click();
+	await expect(page.locator('#chat-search-dialog')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-title')).toHaveText(first ?? '');
+	await page.locator('#chat-search-input').waitFor({ state: 'detached' });
+	rmSync(made('turn-a.md'), { force: true });
 });
