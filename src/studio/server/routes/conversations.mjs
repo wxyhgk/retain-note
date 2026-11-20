@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { Asides } from '../ai/ai-aside.mjs';
 import { InlineAi } from '../ai/inline-ai.mjs';
 import { accountsLoggedIn, PiModels } from '../ai/panel-models.mjs';
 import { noPushEnv } from '../ai/risky-commands.mjs';
@@ -281,6 +282,27 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 	});
 	api.post('/inline/:id/cancel', ({ params }) => {
 		inline.cancel(params.id);
+		return { id: params.id };
+	});
+
+	// 问问: a question beside a conversation, of words selected in one of its answers, answered in a card over it (ai-aside.mjs).
+	const asides = new Asides({ inline, conversations });
+	api.post('/conversations/:id/aside', async ({ params, json }) => {
+		const asked = await json();
+		const text = (value) => (typeof value === 'string' ? value : '');
+		const options = asked.options && typeof asked.options === 'object' ? Object.fromEntries(Object.entries(asked.options).filter(([, value]) => typeof value === 'string')) : {};
+		return reply(202, await asides.ask({ conversation: params.id, aside: text(asked.aside) || null, agent: text(asked.agent), options, item: text(asked.item), selected: text(asked.selected), question: text(asked.question) }));
+	});
+	api.get('/asides/:id/events', ({ params, request, response }) => {
+		if (!asides.has(params.id)) throw refuse(404, t('这个小窗已经关了'));
+		sendEvents(request, response, (send) => asides.follow(params.id, send));
+	}, { streams: true });
+	api.post('/asides/:id/cancel', ({ params }) => {
+		asides.cancel(params.id);
+		return { id: params.id };
+	});
+	api.post('/asides/:id/close', ({ params }) => {
+		asides.close(params.id);
 		return { id: params.id };
 	});
 

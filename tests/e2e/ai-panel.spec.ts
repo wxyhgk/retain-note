@@ -1153,3 +1153,46 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	await page.locator('#chat-search-input').waitFor({ state: 'detached' });
 	rmSync(made('turn-a.md'), { force: true });
 });
+
+test('问问: words selected in an answer asked of beside the conversation, in a card; asked again there; put into the conversation; nothing said in it meanwhile', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '几块');
+	const answer = pane(page).locator('.ai-message').last();
+	await expect(answer.locator('.ai-block')).toHaveCount(4);
+	await answer.evaluate((node) => {
+		const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+		let text = walker.nextNode();
+		while (text && !text.textContent!.includes('质量')) text = walker.nextNode();
+		const at = text!.textContent!.indexOf('质量');
+		const range = document.createRange();
+		range.setStart(text!, at);
+		range.setEnd(text!, at + 2);
+		document.getSelection()!.removeAllRanges();
+		document.getSelection()!.addRange(range);
+		node.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+	});
+	await page.locator('.ai-selection-bar').getByRole('button', { name: '问问' }).click();
+	const card = page.locator('.ai-aside');
+	await expect(card.locator('.ai-aside-title')).toHaveText('问问「质量」');
+	const field = card.locator('textarea');
+	await expect(field).toBeFocused();
+	await expect(field).toHaveValue('解释一下这个');
+	await field.press('Enter');
+	// Told the whole conversation and the words: answered in the card.
+	await expect(card.locator('.ai-aside-answer')).toHaveText('旁支回答：解释一下这个（看到了 1 句作者的话，选中「质量」）');
+	await field.fill('再简单点');
+	await field.press('Enter');
+	await expect(card.locator('.ai-aside-question')).toHaveText(['解释一下这个', '再简单点']);
+	await expect(card.locator('.ai-aside-answer').last()).toHaveText('旁支回答：再简单点');
+	// Nothing of it said in the conversation.
+	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
+	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
+
+	// 放进对话: the last of it quoted over the input, to go with what is said next.
+	await card.getByRole('button', { name: '放进对话' }).click();
+	await expect(pane(page).locator('.ai-quote-row .ai-quote')).toContainText('再简单点');
+	await expect(pane(page).locator('.ai-quote-row .ai-quote')).toContainText('旁支回答：再简单点');
+	// Esc: closed.
+	await field.press('Escape');
+	await expect(card).toHaveCount(0);
+});

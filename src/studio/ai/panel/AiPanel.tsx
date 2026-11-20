@@ -2,14 +2,15 @@ import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from 'react-dom';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
-import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Paperclip, History, Maximize2, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
+import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Paperclip, History, Maximize2, MessageCircleQuestion, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { cn, uiLayer } from '@studio/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
-import type { Conversation, ConversationItem } from '../../api/client';
+import { warmInline, type Conversation, type ConversationItem } from '../../api/client';
+import { Aside, type AsideAsk } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { useStore, type Store } from '../../shell/store';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
@@ -246,8 +247,13 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	/** The stretches of work opened (by their first step). */
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
 	const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null);
-	/** Something of what the AI said selected: a button over it, to quote it in what is said next. */
-	const [quoting, setQuoting] = useState<{ top: number; left: number; markdown: string } | null>(null);
+	/**
+	 * Something of what the AI said selected: buttons over it, to quote it in what is said next, or to ask of it beside
+	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
+	 */
+	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
+	/** Asked aside: its card, open over the conversation (Aside.tsx). */
+	const [aside, setAside] = useState<AsideAsk | null>(null);
 	const rows = useMemo(() => laidOut(items), [items]);
 	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
 	usePluginBlocks(root);
@@ -273,13 +279,18 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 		if (!from || !to || !node.contains(from) || !node.contains(to)) return setQuoting(null);
 		const markdown = markdownOfSelection(range, node);
 		const rect = range.getBoundingClientRect();
-		setQuoting(markdown ? { top: rect.top, left: rect.left + rect.width / 2, markdown } : null);
+		const holder = from.closest<HTMLElement>('.ai-answer[data-item]');
+		const item = holder && holder === to.closest('.ai-answer[data-item]') ? (holder.dataset.item ?? null) : null;
+		setQuoting(markdown ? { top: rect.top, left: rect.left + rect.width / 2, bottom: rect.bottom, start: rect.left, markdown, item } : null);
+		// Asked aside perhaps, next: a session of its AI made ready meanwhile.
+		if (markdown && item && conversation) void warmInline(conversation.agent.id).catch(() => {});
 	}
 
 	// Another conversation shown (one of before, opened): none open, at its end (the list made anew for it, below).
 	useLayoutEffect(() => {
 		setFar(null);
 		setOpened(new Set());
+		setAside(null);
 	}, [conversation?.id]);
 
 	/** A stretch opened or closed. */
@@ -374,23 +385,43 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
 			{quoting &&
 				createPortal(
-					<button
-						type="button"
-						className="ai-quote-button"
-						style={{ top: Math.max(8, quoting.top - 36), left: quoting.left }}
+					<div
+						className="ai-selection-bar"
+						style={{ top: Math.max(8, quoting.top - 38), left: quoting.left }}
 						// The selection kept as it is clicked.
 						onMouseDown={(event) => event.preventDefault()}
-						onClick={() => {
-							actions.quote(quoting.markdown);
-							document.getSelection()?.removeAllRanges();
-							setQuoting(null);
-						}}
 					>
-						<TextQuote aria-hidden />
-						{t('引用')}
-					</button>,
+						<button
+							type="button"
+							className="ai-quote-button"
+							onClick={() => {
+								actions.quote(quoting.markdown);
+								document.getSelection()?.removeAllRanges();
+								setQuoting(null);
+							}}
+						>
+							<TextQuote aria-hidden />
+							{t('引用')}
+						</button>
+						{quoting.item && conversation && (
+							<button
+								type="button"
+								className="ai-ask-button"
+								title={t('在小窗里问它，不进这段对话（AI 知道整段对话）')}
+								onClick={() => {
+									setAside({ item: quoting.item!, selected: quoting.markdown, rect: { top: quoting.top, bottom: quoting.bottom, left: quoting.start } });
+									document.getSelection()?.removeAllRanges();
+									setQuoting(null);
+								}}
+							>
+								<MessageCircleQuestion aria-hidden />
+								{t('问问')}
+							</button>
+						)}
+					</div>,
 					uiLayer() ?? document.body,
 				)}
+			{aside && conversation && createPortal(<Aside key={`${aside.item}-${aside.selected}`} conversation={conversation} ask={aside} onClose={() => setAside(null)} />, uiLayer() ?? document.body)}
 		</div>
 	);
 }

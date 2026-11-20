@@ -315,9 +315,36 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-quote-row { display: flex; align-items: flex-start; gap: 4px; max-height: 120px; margin: 0 2px 6px; overflow: auto; }
 .ai-quote-row .ai-quote { flex: 1; min-width: 0; }
 .ai-user-quote { max-width: 88%; margin-bottom: 2px; color: rgb(var(--gray)); }
-.ai-quote-button { position: fixed; z-index: 60; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; transform: translateX(-50%); border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
-.ai-quote-button:hover { background: var(--surface-soft); }
-.ai-quote-button svg { width: 14px; height: 14px; }
+/* Over what is selected of an answer: 引用 and 问问. */
+.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: 2px; padding: 2px; transform: translateX(-50%); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-selection-bar > button:hover { background: var(--surface-soft); }
+.ai-selection-bar svg { width: 14px; height: 14px; }
+
+/* 问问: a card over the conversation, its questions and answers; the input at its foot. */
+.ai-aside { position: fixed; z-index: 61; display: flex; flex-direction: column; min-height: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--studio-shadow-modal); color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-aside-head { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 8px 6px 12px; border-bottom: 1px solid rgb(var(--gray-light)); }
+.ai-aside-title { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-aside-selected { color: rgb(var(--gray-dark)); }
+.ai-aside-close, .ai-aside-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); cursor: pointer; }
+.ai-aside-close:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-aside-close svg, .ai-aside-send svg { width: 15px; height: 15px; }
+.ai-aside-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.ai-aside-turn { display: flex; flex-direction: column; min-width: 0; }
+.ai-aside-question { align-self: flex-end; max-width: 88%; margin: 0 0 6px; padding: 4px 10px; border-radius: 10px; background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-aside-answer { line-height: 1.6; overflow-wrap: anywhere; }
+.ai-aside-answer > :first-child { margin-top: 0; }
+.ai-aside-answer > :last-child { margin-bottom: 0; }
+.ai-aside-waiting { margin: 0; color: rgb(var(--gray)); }
+.ai-aside-actions { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 0 10px 6px; }
+.ai-aside-actions button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-aside-actions button:hover { border-color: rgb(var(--gray)); }
+.ai-aside-actions svg { width: 13px; height: 13px; }
+.ai-aside-input { display: flex; flex: none; align-items: flex-end; gap: 4px; margin: 0 8px 8px; padding: 4px 4px 4px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 9px; }
+.ai-aside-input:focus-within { border-color: rgb(var(--gray)); }
+.ai-aside-input textarea { flex: 1; min-height: 24px; max-height: 120px; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.45; resize: none; outline: none; field-sizing: content; }
+.ai-aside-send { background: rgb(var(--black)); color: var(--surface); }
+.ai-aside-send:disabled { opacity: 0.35; cursor: default; }
 
 /* Pictures given with what is said: small in the input's row, and over what was said. */
 .ai-picture-chip { height: 44px; padding: 2px 2px 2px 2px; border-radius: 8px; }

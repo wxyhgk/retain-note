@@ -47,11 +47,7 @@ export class InlineAi {
 		this.#ready.delete(asked.agent);
 		this.#asking.set(asked.id, session);
 		try {
-			for (const [configId, value] of Object.entries(asked.options ?? {})) {
-				const option = session.configOptions.find((entry) => entry.id === configId);
-				const choices = (option?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
-				if (option && option.currentValue !== value && choices.some((choice) => choice.value === value)) await session.configure(configId, value).catch(() => {});
-			}
+			await configured(session, asked.options);
 			const done = new Promise((resolve) => {
 				let began = false;
 				const stop = session.subscribe((event) => {
@@ -80,9 +76,30 @@ export class InlineAi {
 		}
 	}
 
+	/**
+	 * The session made ready for `agentId`, taken (another made ready after it), its options set as the panel has them:
+	 * for something else to ask in it (ai-aside.mjs); the taker closes it.
+	 */
+	async take(agentId, options = {}) {
+		const session = await this.warm(agentId);
+		this.#ready.delete(agentId);
+		void this.warm(agentId).catch(() => {});
+		await configured(session, options);
+		return session;
+	}
+
 	/** Stops what is asked under `id`. */
 	cancel(id) {
 		this.#asking.get(id)?.cancel();
+	}
+}
+
+/** A session's options (model, effort) set to those given, where it has them. */
+async function configured(session, options = {}) {
+	for (const [configId, value] of Object.entries(options ?? {})) {
+		const option = session.configOptions.find((entry) => entry.id === configId);
+		const choices = (option?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
+		if (option && option.currentValue !== value && choices.some((choice) => choice.value === value)) await session.configure(configId, value).catch(() => {});
 	}
 }
 
