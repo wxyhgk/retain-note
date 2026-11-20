@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { visit } from 'unist-util-visit';
 import { t } from '@blog/i18n/index.mjs';
-import { siteColors } from '../../src/styles/palette.mjs';
+import { siteColors } from '@blog/ui/palette.mjs';
 
 import {
 	DEFAULT_WIDGET_HEIGHT,
@@ -13,7 +13,7 @@ import {
 	widgetFile,
 	widgetOptions,
 	widgetReads,
-} from './widgets.mjs';
+} from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * The blog's build: ```widget fences become their frame (widgets.mjs): a

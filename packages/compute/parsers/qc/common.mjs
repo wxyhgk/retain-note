@@ -5,11 +5,14 @@
 
 /** @typedef {import('./qc.mjs').Atom} Atom */
 
+import { ELEMENT_SYMBOLS, formulaOf, HARTREE_IN_EV, HARTREE_IN_KCAL } from '@blog/science/chem/chem.mjs';
+
+/** The elements, units and sum formula the readers share (@blog/science/chem). */
+export { ELEMENT_SYMBOLS as ELEMENTS, formulaOf, HARTREE_IN_EV, HARTREE_IN_KCAL };
+
 /** A number as programs print them: `-188.443`, `1.0D-05`, `.5`. */
 export const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?`;
 
-export const HARTREE_IN_EV = 27.211386245988;
-export const HARTREE_IN_KCAL = 627.509474;
 
 /** @param {string | undefined} text */
 export function toNumber(text) {
@@ -17,8 +20,6 @@ export function toNumber(text) {
 	const value = Number(text.replace(/[dD]/u, 'e'));
 	return Number.isFinite(value) ? value : null;
 }
-
-export const ELEMENTS = ['X', 'H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca', 'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr', 'Rb', 'Sr', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', 'Sb', 'Te', 'I', 'Xe', 'Cs', 'Ba', 'La', 'Ce', 'Pr', 'Nd', 'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', 'Lu', 'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn'];
 
 /**
  * A rule: where a value is (`pattern`, its lines matched with `m`), which of its matches to take,
@@ -62,11 +63,3 @@ export function seconds(/** @type {(string | undefined)[]} */ parts) {
 	return ((days * 24 + hours) * 60 + minutes) * 60 + rest;
 }
 
-/** The chemical formula of atoms, carbon and hydrogen first (Hill). */
-export function formulaOf(/** @type {Atom[]} */ atoms) {
-	/** @type {Map<string, number>} */
-	const counts = new Map();
-	for (const atom of atoms) counts.set(atom.symbol, (counts.get(atom.symbol) ?? 0) + 1);
-	const order = counts.has('C') ? ['C', 'H', ...[...counts.keys()].filter((symbol) => symbol !== 'C' && symbol !== 'H').sort()] : [...counts.keys()].sort();
-	return order.filter((symbol) => counts.has(symbol)).map((symbol) => `${symbol}${counts.get(symbol) === 1 ? '' : counts.get(symbol)}`).join('');
-}

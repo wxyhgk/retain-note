@@ -1,6 +1,5 @@
 import { Crepe, CrepeFeature } from '@milkdown/crepe';
 import { editorViewCtx, editorViewOptionsCtx, serializerCtx } from '@milkdown/kit/core';
-import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { Plugin, TextSelection } from '@milkdown/prose/state';
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import type { EditorView } from '@milkdown/prose/view';
@@ -12,10 +11,9 @@ import 'katex/contrib/mhchem';
 
 import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
-import { gfmOptions } from '@blog/markdown/plugins/markdown-gfm.mjs';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulaTakesEnter, inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
-import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
+import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
 
 /** Where the caret is, as the panel's menus need it: the words before it in its block; whether that is the first. */
 export type PromptCaret = { before: string; first: boolean };
@@ -115,9 +113,10 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 			},
 		}),
 	}));
-	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(mathBracketsRemark).use(told);
+	// Read as articles are (@blog/editor-kit/syntax.ts): what is written here reads as it will in the answer and the page.
+	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(told);
 	crepe.editor.config((ctx) => {
-		ctx.set(remarkGFMPlugin.options.key, gfmOptions);
+		setArticleSyntax(ctx);
 		ctx.update(editorViewOptionsCtx, (prev) => ({
 			...prev,
 			attributes: { ...(typeof prev.attributes === 'object' ? prev.attributes : {}), class: 'ai-input-doc', 'aria-label': t('对 AI 说'), role: 'textbox', 'aria-multiline': 'true' },

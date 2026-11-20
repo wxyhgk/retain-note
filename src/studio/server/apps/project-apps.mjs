@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 
-import { endWithServer, loginShell } from '../tasks/tasks.mjs';
+import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**

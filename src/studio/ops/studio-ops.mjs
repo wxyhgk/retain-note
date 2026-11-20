@@ -11,7 +11,7 @@ import { parseArticleSource } from '../../articles/schemas.mjs';
 import { parseStudioDocument } from '@blog/document/parse.ts';
 import { replaceStudioDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterProps, updateStudioFrontmatter } from '@blog/document/frontmatter.ts';
-import { referenceText } from '../../articles/database-blocks.mjs';
+import { referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
 import { previewArticle } from '../server/articles/article-preview.mjs';

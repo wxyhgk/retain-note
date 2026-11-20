@@ -18,7 +18,7 @@ import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embe
 import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
 import { blockAt } from '@blog/ui/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { INLINE_MARK_NAMES } from './inline-marks.ts';
+import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from './heading-fold.ts';
 import { evenWidths, hasWidths, transposeTable } from './table-actions.ts';
 

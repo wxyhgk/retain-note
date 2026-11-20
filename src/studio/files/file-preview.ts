@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
+import { studioFileUrl } from '../api/file-url.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';

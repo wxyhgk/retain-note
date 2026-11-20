@@ -40,9 +40,9 @@ import {
 	type Row,
 	type ViewSettings,
 	type ViewType,
-} from './database-config';
+} from '@blog/database/config.ts';
 import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
-import { copiedText, tableText } from './table-clipboard';
+import { copiedText, tableText } from '@blog/database/clipboard.ts';
 
 /** What the database's view needs from the Studio around the editor. */
 export type DatabaseHost = {

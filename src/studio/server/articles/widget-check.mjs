@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
-// The widget's own page and bridge, as the editor and the blog run it (the widget plugin's).
-import { publicArticlePath, WIDGET_LANGUAGE, WIDGET_MESSAGE, widgetDocument, widgetFile, widgetOptions } from '../../../../plugins/widget/widgets.mjs';
+// The widget's own page and bridge, as the editor and the blog run it (the widget plugin's too).
+import { publicArticlePath, WIDGET_LANGUAGE, WIDGET_MESSAGE, widgetDocument, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * An article's widgets run for an AI, which cannot see them: each in a headless browser, as the article shows it

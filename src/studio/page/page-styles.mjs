@@ -4,7 +4,7 @@
  * the blog's own, the editor's, the Studio's, the page's last.
  */
 const CSS = {
-	globalCss: '../../styles/global.css',
+	globalCss: '@blog/ui/global.css',
 	katexCss: 'katex/dist/katex.min.css',
 	crepeCommonCss: '@milkdown/crepe/theme/common/style.css',
 	crepeClassicCss: '@milkdown/crepe/theme/classic.css',

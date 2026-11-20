@@ -70,7 +70,7 @@ export function apply(ctx: Context): void {
 }
 ```
 
-设计变量（全部在 `packages/kernel/theme.ts` 的 `DESIGN_TOKENS`，默认值在 `src/styles/global.css` 和 `src/studio/tokens.css`）：
+设计变量（全部在 `packages/kernel/theme.ts` 的 `DESIGN_TOKENS`，默认值在 `packages/ui/global.css` 和 `src/studio/tokens.css`）：
 
 | 类 | 名字 |
 |---|---|

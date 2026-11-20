@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 
 import { proxyFetch } from '../apps/mini-apps.mjs';
-import { runProgram } from '../tasks/tasks.mjs';
+import { runProgram } from '@blog/process/tasks.mjs';
 import { refuse, reply, sendEvents } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 

@@ -1,14 +1,14 @@
 import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps } from '@blog/document/frontmatter.ts';
-import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '../../editor/database/database-config.ts';
+import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
 import { parseArticleSource } from '../../../articles/schemas.mjs';
-import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, sourceOf, withDefinitionText } from '../../../articles/database-blocks.mjs';
+import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
 import { autoSlug, freeSlug } from '../../pages/page-names.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
  * A database (数据库, as Notion's): a page of its own (`type: database`), its rows the pages under it, each row's values
  * that page's own (`props:` at its top, `{"方法": "B3LYP", "能量": -76.4}`), its title the row's title; what columns
- * there are, of what kind, and how the rows are shown its ```database block (database-blocks.mjs). Opened, it is the
+ * there are, of what kind, and how the rows are shown its ```database block (@blog/database/blocks.mjs). Opened, it is the
  * database the whole page; a ```database block naming it shows it in any other page. A database is asked for by its
  * page's folder name. A block from before databases were pages (its columns in it, in an ordinary page) is made one:
  * `detach`, all of them at once when the server starts (`migrate`).

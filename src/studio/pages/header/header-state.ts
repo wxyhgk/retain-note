@@ -1,6 +1,6 @@
 import { createStore, type Store } from '../../shell/store.ts';
 import type { ArticleProperties } from '../../types.ts';
-import type { Column, DatabaseConfig } from '../../editor/database/database-config.ts';
+import type { Column, DatabaseConfig } from '@blog/database/config.ts';
 
 /** What the page header needs from the Studio around it. */
 export type PageHeaderHost = {

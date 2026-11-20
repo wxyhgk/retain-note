@@ -21,6 +21,5 @@ export function rewriteMovedReferences(
 	to: string,
 ): { source: string; changed: number; moves: Array<{ kind: ReferenceKind; from: string; to: string }> };
 export function articlePath(written: string): string | null;
-export function studioFileUrl(slug: string, path: string): string;
 /** The article's office file a link points at (`assets/组会.pptx`, published with the article); null for any other link. */
 export function officeFileOf(url: string): string | null;

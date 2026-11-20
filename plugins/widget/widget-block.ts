@@ -5,7 +5,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { createWidget, startWidget } from './widget-host.ts';
-import { WIDGET_LANGUAGE, publicArticlePath, widgetFile, widgetOptions } from './widgets.mjs';
+import { WIDGET_LANGUAGE, publicArticlePath, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * ```widget blocks in the editor (widgets.mjs): their HTML is edited as

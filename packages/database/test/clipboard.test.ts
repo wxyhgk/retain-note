@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cellsOf, copiedText, pastedValue, tableText } from '../src/studio/editor/database/table-clipboard.ts';
-import type { Column, Row } from '../src/studio/editor/database/database-config.ts';
+import { cellsOf, copiedText, pastedValue, tableText } from '../clipboard.ts';
+import type { Column, Row } from '../config.ts';
 
 test('cells as a spreadsheet copies them, and back: tabs, lines, a quoted cell with a tab, a line break or a quote', () => {
 	const grid = [['方法', '能量'], ['B3LYP', '-76.41'], ['说 "好"', '一行\n两行'], ['a\tb', '']];

@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
+import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 
 import { runnerOf } from './run-blocks.mjs';
 
@@ -43,7 +44,10 @@ export async function runBlock({ language, code, cwd, request, shell = process.e
 	const started = Date.now();
 	try {
 		return await new Promise((resolve) => {
-			const child = spawn(shell, ['-lc', 'exec "$@"', 'run-block', runner.program, file], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+			const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'run-block', runner.program, file], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+			// In a process group of its own (a stop takes what it started too): ended with the Studio, however it ends.
+			const forget = child.pid ? endWithServer(child.pid) : () => {};
+			child.once('close', forget);
 			let output = '';
 			const take = (chunk) => {
 				if (output.length < KEPT) output += chunk;

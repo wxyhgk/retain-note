@@ -27,7 +27,7 @@ import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../studio/server/apps/app-checkpoints.mjs';
 import { forwardUpgrade, proxyToApp } from '../studio/server/apps/app-proxy.mjs';
-import { Tasks } from '../studio/server/tasks/tasks.mjs';
+import { Tasks } from '@blog/process/tasks.mjs';
 import { studioBlogRoot } from '../studio/server/articles/page-version.mjs';
 import { atomicWriteText } from '../studio/server/files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';

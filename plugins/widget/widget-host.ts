@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
-import { WIDGET_MESSAGE, publicArticlePath, widgetDocument, widgetOptions } from './widgets.mjs';
+import { WIDGET_MESSAGE, publicArticlePath, widgetDocument, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * The page's side of the widgets (widgets.mjs): each frame says how tall it

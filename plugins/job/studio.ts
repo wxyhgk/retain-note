@@ -50,6 +50,7 @@ export async function apply(ctx: Context): Promise<void> {
 			moleculeEditor: () => ctx.molecules.editor(),
 			extraTabs: (detail) => ctx.sheetTabs.for(name, detail),
 			askAI: (text) => ctx.studio.askAI(text),
+			fileUrl: (slug, path) => ctx.studio.fileUrl(slug, path),
 		});
 		return () => {
 			setJobHost(null);

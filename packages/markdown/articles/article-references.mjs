@@ -234,10 +234,6 @@ function splitSource(source) {
 	return { bodyStart: closing.end, frontmatter: { yamlStart: opening.end, yamlEnd: closing.start } };
 }
 
-/** Where the Studio serves a file of the article: `img/a.png` → `/api/studio/articles/<slug>/files/img/a.png`. */
-export function studioFileUrl(slug, path) {
-	return `/api/studio/articles/${encodeURIComponent(slug)}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
-}
 
 /** The article's office file a link points at (`assets/组会.pptx`, published with the article); null for any other link. */
 export function officeFileOf(url) {

@@ -1,4 +1,4 @@
-import { HARTREE_IN_KCAL } from '@blog/compute/parsers/crest.ts';
+import { HARTREE_IN_KCAL } from '@blog/science/chem/chem.mjs';
 import { parseG98Modes, parseVibSpectrum, parseXtbOutput } from '@blog/compute/parsers/xtb.ts';
 import { parseXyzFrames } from '@blog/compute/parsers/xyz-frames.ts';
 import { energyChart, fixed, notes, numbers, runErrors, runFacts, section, signed, structureSection, vibrationSection, type ProgramView } from '@blog/compute/browser/job-view.ts';

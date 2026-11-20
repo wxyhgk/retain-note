@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
-import { coerceValue, shown, type Column, type DatabaseConfig } from '../../editor/database/database-config';
+import { coerceValue, shown, type Column, type DatabaseConfig } from '@blog/database/config.ts';
 import { OptionPicker, Pill, Pop, TYPE_ICONS } from '../../editor/database/database-parts';
 import '../../editor/database/database.css';
 

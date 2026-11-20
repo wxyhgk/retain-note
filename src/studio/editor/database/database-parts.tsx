@@ -4,7 +4,7 @@ import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripV
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
-import { COLUMN_TYPES, shownDate, type Column, type ColumnType } from './database-config';
+import { COLUMN_TYPES, shownDate, type Column, type ColumnType } from '@blog/database/config.ts';
 
 /** The pieces the database's table and board are made of: a choice's chip, a menu's rows, the pickers (choices, a day), a cell's field. */
 

@@ -1,6 +1,6 @@
 /**
  * A database's settings (as Notion's: its columns and view), kept as JSON in a ```database block in its own page (a
- * page `type: database`, its rows the pages under it; database-blocks.mjs):
+ * page `type: database`, its rows the pages under it; blocks.mjs):
  *
  *     ```database
  *     {
@@ -25,7 +25,7 @@
  */
 
 import { t } from '@blog/i18n/index.mjs';
-import { DATABASE_ID } from '../../../articles/database-blocks.mjs';
+import { DATABASE_ID } from './blocks.mjs';
 
 export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url';
 export type Column = {

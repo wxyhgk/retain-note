@@ -1,4 +1,4 @@
-import { coerceValue, TITLE, type Column, type Row } from './database-config.ts';
+import { coerceValue, TITLE, type Column, type Row } from './config.ts';
 
 /**
  * A database table's cells copied and pasted as a spreadsheet's are (Excel, Numbers, Google Sheets, Notion): lines of

@@ -12,7 +12,7 @@
  */
 
 /**
- * @typedef {{ symbol: string, x: number, y: number, z: number }} Atom
+ * @typedef {import('@blog/science/chem/chem.mjs').Atom} Atom
  * @typedef {{ frequency: number, intensity: number | null, symmetry: string | null, displacements: [number, number, number][] }} Vibration
  * @typedef {{ state: number, energy: number, wavelength: number, strength: number, symmetry: string | null }} ExcitedState
  * @typedef {{

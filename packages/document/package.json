@@ -5,5 +5,9 @@
   "type": "module",
   "exports": {
     "./*": "./*"
+  },
+  "dependencies": {
+    "@blog/i18n": "*",
+    "@blog/markdown": "*"
   }
 }

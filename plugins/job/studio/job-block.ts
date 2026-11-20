@@ -11,7 +11,6 @@ import { JOB_LANGUAGE, RUN_STATE_NAMES, jobFenceMeta, newJobId, parseJobFence, r
 import type { JobProgram, ProgramField } from '@blog/compute/programs.mjs';
 import { formulaOf, parseXyzFrames } from '@blog/compute/parsers/xyz-frames.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
 import { openBlockSheet, type OpenSheet, type SheetAction, type SheetTab } from '@blog/ui/block-sheet.ts';
 import type { MoleculeEditor, OpenMoleculeEditor } from '@blog/kernel/studio.ts';
 import './job-block.css';
@@ -57,6 +56,14 @@ export type JobHost = {
 	extraTabs(detail: JobSheetDetail): SheetTab[];
 	/** Puts `text` in the AI panel's input, for the author to finish and send. */
 	askAI(text: string): void;
+	/** Where a file of an article is served from (the Studio's `ctx.studio.fileUrl`). */
+	fileUrl(slug: string, path: string): string;
+};
+
+/** Where a file of the article is (none without the plugin's host: not in the Studio). */
+const fileUrlOf = (slug: string, path: string): string => {
+	if (!jobHost) throw new Error(t('页面尚未载入'));
+	return jobHost.fileUrl(slug, path);
 };
 
 /**
@@ -376,7 +383,7 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 			const structureOf = fence.structure;
 			if (structureOf.kind === 'file') {
 				structureInfo.textContent = structureOf.path ? t('用页面里的文件 {path}', { path: structureOf.path }) : t('{path} 不是页面里的文件', { path: structureOf.written });
-				const url = structureOf.path && slug() ? studioFileUrl(slug() as string, structureOf.path) : null;
+				const url = structureOf.path && slug() ? fileUrlOf(slug() as string, structureOf.path) : null;
 				if (url && /\.xyz$/iu.test(structureOf.path ?? '')) {
 					void fetch(url, { cache: 'no-store' }).then((response) => (response.ok ? response.text() : null)).then((text) => (text ? structureStage.show(text) : undefined)).catch(() => {});
 				} else {
@@ -402,12 +409,12 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 		const readFile = (current: RunRecord) => async (name: string) => {
 			const article = slug();
 			if (!article) return null;
-			const response = await fetch(studioFileUrl(article, `${runFolder(current.id, current.run)}/${name}`), { cache: 'no-store' });
+			const response = await fetch(fileUrlOf(article, `${runFolder(current.id, current.run)}/${name}`), { cache: 'no-store' });
 			return response.ok ? response.text() : null;
 		};
 		const fileUrl = (current: RunRecord, name: string) => {
 			const article = slug();
-			return article ? studioFileUrl(article, `${runFolder(current.id, current.run)}/${name}`) : null;
+			return article ? fileUrlOf(article, `${runFolder(current.id, current.run)}/${name}`) : null;
 		};
 
 		/** The card's numbers: read again while a run goes, once when it has ended. */
@@ -645,7 +652,7 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 			const sourceOf = async (): Promise<string> => {
 				if (structureOf.kind === 'inline') return structureOf.text;
 				if (structureOf.kind === 'file' && structureOf.path && slug()) {
-					const response = await fetch(studioFileUrl(slug() as string, structureOf.path), { cache: 'no-store' });
+					const response = await fetch(fileUrlOf(slug() as string, structureOf.path), { cache: 'no-store' });
 					return response.ok ? response.text() : '';
 				}
 				return '';

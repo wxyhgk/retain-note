@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
-import { commandWords, endWithServer, loginShell } from '../tasks/tasks.mjs';
+import { commandWords, endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { saidWhole } from './chat-store.mjs';
 import { handoffOf } from './handoff.mjs';
 import { t } from '@blog/i18n/index.mjs';

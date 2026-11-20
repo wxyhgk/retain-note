@@ -29,7 +29,7 @@ export function createArticleFrontmatterSchema(image = null) {
 		// Formula macros of this article, over the site's (src/katex-macros.json): `\\Ha: \\hat{H}`.
 		macros: z.record(z.string(), z.string()).optional(),
 		// A database (the Studio's 数据库, as Notion's): the pages under it its rows, its columns a ```database block in
-		// it (database-blocks.mjs).
+		// it (@blog/database/blocks.mjs).
 		type: z.enum(['database']).optional(),
 		// Its values as a row of the database it is under: `{ "方法": "B3LYP", "能量": -76.4 }`.
 		props: z.record(z.string(), z.unknown()).optional(),

@@ -4,6 +4,7 @@
 
 | 目录 | 内容 |
 |---|---|
+| `chem/` | 大家共用的化学基础：按原子序数的元素符号 `ELEMENT_SYMBOLS`、Hartree 换算（`HARTREE_IN_EV`、`HARTREE_IN_KCAL`）、原子类型 `Atom`、Hill 顺序的分子式 `formulaOf`（元素符号大小写不同也算同一种）。计算输出的解析、结果卡片都从这里拿，不要再各写一份 |
 | `parsers/` | 分子（SMILES、SDF/MOL、XYZ、GJF）和 cube 文件的解析。PDB、mol2、CIF 跟着 3Dmol 去掉了：要用时先给 fast-mol 加读取器，再在 `parsers/molecule-block.ts` 的表里加上 |
 | `rendering/` | 公式：KaTeX 选项、mhchem、编号和引用（`equations.mjs`）；分子绘制前的准备 |
 | `browser/` | 在页面里画分子（RDKit 二维；三维和 cube 等值面用 fast-mol，`browser/fast-mol.ts`），和它们下面的视角按钮（`mountViewControls`） |

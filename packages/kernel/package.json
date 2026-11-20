@@ -7,6 +7,10 @@
     "./*": "./*"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "4.0.5"
+    "@blog/i18n": "*",
+    "@blog/ui": "*",
+    "@deepseek-ai/cordis": "4.0.5",
+    "prosemirror-model": "^1.25.11",
+    "prosemirror-view": "^1.42.2"
   }
 }

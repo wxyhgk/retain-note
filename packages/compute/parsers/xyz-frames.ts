@@ -4,7 +4,11 @@
  * and an ensemble of conformers (`crest_conformers.xyz`, the energy alone).
  */
 
-export type Atom = { symbol: string; x: number; y: number; z: number };
+import type { Atom } from '@blog/science/chem/chem.mjs';
+
+export type { Atom };
+/** The sum formula, Hill order (@blog/science/chem). */
+export { formulaOf } from '@blog/science/chem/chem.mjs';
 
 export type XyzFrame = {
 	atoms: Atom[];
@@ -58,14 +62,3 @@ export function frameToXyz(frame: { atoms: Atom[]; comment?: string }): string {
 	return [String(frame.atoms.length), frame.comment?.trim() ?? '', ...rows].join('\n') + '\n';
 }
 
-/** The sum formula, Hill order: C, H, then the rest by symbol (`C2H6O`). */
-export function formulaOf(atoms: Atom[]): string {
-	const counts = new Map<string, number>();
-	for (const { symbol } of atoms) {
-		const name = symbol.charAt(0).toUpperCase() + symbol.slice(1).toLowerCase();
-		counts.set(name, (counts.get(name) ?? 0) + 1);
-	}
-	const order = counts.has('C') ? ['C', 'H'] : [];
-	const names = [...order.filter((name) => counts.has(name)), ...[...counts.keys()].filter((name) => !order.includes(name)).sort()];
-	return names.map((name) => `${name}${counts.get(name) === 1 ? '' : counts.get(name)}`).join('');
-}

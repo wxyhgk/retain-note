@@ -1,8 +1,8 @@
 // The project's plugins (plugins/*/studio.ts: the calculation block, RetainMol…), given the article open, its files and
 // their API; told when its file changes; put in again when one is edited.
 import { t } from '@blog/i18n/index.mjs';
-import { studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
-import { listPlugins, pluginApi, trashArticleFile, uploadArticleFile } from '../api/client';
+import { studioFileUrl } from '../api/file-url.mjs';
+import { listMiniApps, listPlugins, pluginApi, trashArticleFile, uploadArticleFile } from '../api/client';
 import { appBlockFrame } from '../panels/mini-apps';
 import { showToast } from '../common/toast';
 import { setFileBlocks } from '../files/article-files';
@@ -55,7 +55,7 @@ export function startPlugins(studio: Studio, { shown, safe, askAI }: { shown(): 
 					return session.saveView(key, format, view, display);
 				},
 			},
-			apps: { frame: appBlockFrame },
+			apps: { frame: appBlockFrame, list: () => listMiniApps().catch(() => []) },
 			api: pluginApi,
 		}, off, present, { safe: safe.safe }))
 		.then((problems) => {

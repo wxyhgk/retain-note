@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { Tasks, commandWords, loginShell, runProgram, stopAllPrograms } from './tasks.mjs';
+import { Tasks, commandWords, loginShell, runProgram, stopAllPrograms } from '../tasks.mjs';
 
 const over = (tasks, id) => new Promise((resolve) => {
 	const check = () => (tasks.get(id).state !== 'running' ? resolve(tasks.get(id)) : setTimeout(check, 10));

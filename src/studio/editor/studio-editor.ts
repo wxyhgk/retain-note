@@ -14,16 +14,15 @@ import {
 } from '@milkdown/kit/plugin/diff';
 import { blockConfig } from '@milkdown/kit/plugin/block';
 import { hardbreakFilterNodes, syncHeadingIds } from '@milkdown/kit/preset/commonmark';
-import { remarkGFMPlugin, strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
+import { strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
 import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
-import { $prose, $remark, callCommand, insert } from '@milkdown/utils';
+import { $prose, callCommand, insert } from '@milkdown/utils';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 import 'katex/contrib/mhchem';
-import { gfmOptions } from '@blog/markdown/plugins/markdown-gfm.mjs';
 import { linkPath } from '../files/article-files';
 import { blockFeelPlugins, buildBlockMenu, buildToolbarAsk, buildToolbarClear, buildToolbarTurn } from './block-menu';
 import { filesNamed, headingSection } from './split-section';
@@ -50,11 +49,9 @@ import { officeCardPlugins } from './office-card-block';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
 import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
-import { mathBracketsRemark } from '@blog/editor-kit/math/math-brackets.ts';
-import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
-import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { tableCellBreaks } from './table-breaks';
-import { buildToolbarMarks, inlineMarkPlugins } from './inline-marks';
+import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
+import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
 import { foldAt, headingFoldPlugins } from './heading-fold';
 import { headingNumberPlugins } from './heading-numbers';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
@@ -759,12 +756,10 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(blockFeelPlugins);
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);
-		crepe.editor.use(mathBracketsRemark);
-		// `**粗体**` next to Chinese punctuation is bold, as the blog reads it (syntax.mjs).
-		crepe.editor.use($remark('cjk-emphasis', () => remarkCjkEmphasis as unknown as ReturnType<Parameters<typeof $remark>[1]>));
+		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input
+		// reads them too (@blog/editor-kit/syntax.ts).
+		crepe.editor.use(syntaxPlugins);
 		crepe.editor.use(tableCellBreaks);
-		// Highlight, underline, superscript, subscript and keys, written as their HTML tags (inline-marks.ts).
-		crepe.editor.use(inlineMarkPlugins);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
@@ -786,10 +781,10 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(blockKeyPlugins(host));
 		// A line in a table's cell (↩ or ⇧↩ there), written `<br>` and read back so (remark-table-breaks.mjs): its reading
 		// last, after the others have read the cells' words.
-		crepe.editor.use($remark('table-breaks', () => remarkTableBreaks as unknown as ReturnType<Parameters<typeof $remark>[1]>));
+		crepe.editor.use(tableBreaksRemark);
 		crepe.editor
 			.config((ctx) => {
-				ctx.set(remarkGFMPlugin.options.key, gfmOptions);
+				setArticleSyntax(ctx);
 				ctx.update(editorStateOptionsCtx, (prev) => (options) => {
 					const next = prev(options);
 					return next.doc ? { ...next, doc: withHeadingIds(ctx, next.doc) } : next;

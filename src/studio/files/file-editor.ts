@@ -4,7 +4,7 @@ import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
-import { studioFileUrl } from '@blog/markdown/articles/article-references.mjs';
+import { studioFileUrl } from '../api/file-url.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';

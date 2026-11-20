@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { DatabaseConfig } from './database-config';
+import type { DatabaseConfig } from '@blog/database/config.ts';
 import { said } from './database-parts';
 import { DatabaseView, type DatabaseHost } from './DatabaseView';
 

@@ -1231,3 +1231,16 @@ test('问问: words selected in an answer asked of beside the conversation, in a
 	await expect(pane(page).locator('.ai-aside-chip')).toHaveText('问问「质量」3');
 	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
 });
+
+test('the input reads Markdown as articles do: bold beside Chinese punctuation is bold there too, not stars', async ({ page }) => {
+	await openAi(page);
+	// Pasted as Markdown (as text copied from a page or an answer): read as the article and the answer read it.
+	await input(page).click();
+	await input(page).evaluate((node) => {
+		const transfer = new DataTransfer();
+		transfer.setData('text/plain', '**公制（mm）**微观');
+		node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+	});
+	await expect(input(page).locator('strong')).toHaveText('公制（mm）');
+	await expect(input(page)).not.toContainText('**');
+});
