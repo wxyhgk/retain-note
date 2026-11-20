@@ -15,6 +15,8 @@ import {
 	type TableSettings,
 } from './table-model';
 import { timeAgo } from '../common/time-ago';
+import { keep, kept } from '../common/kept';
+import { element } from '@blog/ui/dom.ts';
 
 const STORAGE_KEY = 'studio.article-table';
 
@@ -231,25 +233,11 @@ function option(value: string, text: string): HTMLOptionElement {
 	return item;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-}
-
 function loadSettings(): TableSettings {
-	try {
-		return readSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-	} catch {
-		return readSettings(null);
-	}
+	return readSettings(kept<unknown>(STORAGE_KEY, null));
 }
 
 function saveSettings(settings: TableSettings): void {
-	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-	} catch {
-		// Private windows may refuse storage; the table keeps these settings for this visit.
-	}
+	// Private windows may refuse storage; the table keeps these settings for this visit.
+	keep(STORAGE_KEY, settings);
 }

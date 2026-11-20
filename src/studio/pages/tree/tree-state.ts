@@ -1,5 +1,6 @@
 import { listArticles, type PagePlace } from '../../api/client.ts';
 import type { DiskChange } from '../../common/disk-events.ts';
+import { keep, kept } from '../../common/kept.ts';
 import { createStore, type Store } from '../../shell/store.ts';
 import type { ArticleProperties, ArticleSummary, GitStatus } from '../../types.ts';
 import { pageTree, visibleOrder, within, type PageTree } from './page-tree.ts';
@@ -60,20 +61,12 @@ const FOLDED_KEY = 'studio.page-tree.folded';
 const OPENED_KEY = 'studio.page-tree.databases';
 
 function readFolded(key = FOLDED_KEY): Set<string> {
-	try {
-		const kept = JSON.parse(localStorage.getItem(key) ?? '[]');
-		return new Set(Array.isArray(kept) ? kept.filter((slug) => typeof slug === 'string') : []);
-	} catch {
-		return new Set();
-	}
+	return new Set(kept<unknown[]>(key, [], Array.isArray).filter((slug): slug is string => typeof slug === 'string'));
 }
 
 function keepFolded(folded: ReadonlySet<string>, key = FOLDED_KEY): void {
-	try {
-		localStorage.setItem(key, JSON.stringify([...folded]));
-	} catch {
-		// Not kept: folded for this visit only.
-	}
+	// Not kept: folded for this visit only.
+	keep(key, [...folded]);
 }
 
 /** The page tree's state, and what changes it. */

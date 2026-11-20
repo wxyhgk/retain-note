@@ -1,3 +1,5 @@
+import { keep, kept } from '../common/kept';
+
 /**
  * Where each article was being read, as SiYuan keeps it: going back to an article (from the tree, ‹ ›, a link) shows it
  * where it was left, not at its top. Kept as the block at the top of the editor and how far into it, not as a height:
@@ -11,21 +13,13 @@ const KEPT = 200;
 type Place = { block: number; offset: number; at: number; start?: number };
 
 function read(): Record<string, Place> {
-	try {
-		const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-		return kept && typeof kept === 'object' ? kept : {};
-	} catch {
-		return {};
-	}
+	return kept<Record<string, Place>>(KEY, {}, (value) => typeof value === 'object');
 }
 
 function write(places: Record<string, Place>): void {
 	const newest = Object.entries(places).sort(([, left], [, right]) => right.at - left.at).slice(0, KEPT);
-	try {
-		localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(newest)));
-	} catch {
-		// Not kept (a private window): from the top next time.
-	}
+	// Not kept (a private window): from the top next time.
+	keep(KEY, Object.fromEntries(newest));
 }
 
 export function createReadingPlace(scroller: HTMLElement, windowStart: () => number | null = () => null) {

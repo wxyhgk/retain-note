@@ -1,3 +1,5 @@
+import { forget, keep, kept } from './kept';
+
 /**
  * How large the article's words are (设置 › 外观 › 正文字号, SiYuan's 字号): the editor's text only, the rest of the
  * window as it is (⌘= ⌘- in the Mac app make all of it larger). Kept in this browser; each window follows the others.
@@ -8,12 +10,7 @@ export const DEFAULT_TEXT_SIZE = 16;
 const KEY = 'studio.textSize';
 
 export function textSize(): number {
-	try {
-		const kept = Number(localStorage.getItem(KEY));
-		return (TEXT_SIZES as readonly number[]).includes(kept) ? kept : DEFAULT_TEXT_SIZE;
-	} catch {
-		return DEFAULT_TEXT_SIZE;
-	}
+	return kept(KEY, DEFAULT_TEXT_SIZE, (size) => (TEXT_SIZES as readonly unknown[]).includes(size));
 }
 
 function show(): void {
@@ -23,12 +20,9 @@ function show(): void {
 }
 
 export function setTextSize(size: number): void {
-	try {
-		if (size === DEFAULT_TEXT_SIZE) localStorage.removeItem(KEY);
-		else localStorage.setItem(KEY, String(size));
-	} catch {
-		// Not kept: this time only.
-	}
+	// Kept as the number it is (`17`), as it was kept before.
+	if (size === DEFAULT_TEXT_SIZE) forget(KEY);
+	else keep(KEY, size);
 	show();
 }
 

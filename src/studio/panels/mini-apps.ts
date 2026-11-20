@@ -1,8 +1,9 @@
-import { AppWindow, Maximize2, PanelRight, PictureInPicture2 } from 'lucide-react';
-
 import type { StudioPanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
+import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
+import { kept } from '../common/kept';
+import { layoutMenu } from '../common/layout-menu';
 import { watchApps } from '../common/disk-events';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import { t } from '@blog/i18n/index.mjs';
@@ -58,13 +59,10 @@ export function appBlockFrame(id: string, entry: string, height: number, link: A
 // Sizes kept before the windows could be sized from their edges (opened smaller) are let go.
 const PLACES = 'studio.mini-app-windows';
 
-type Place = { left: number; top: number; width: number; height: number };
 /** The smallest a window is made, opened or sized by hand; the least it opens at; the room kept around it. */
 const SMALLEST = { width: 280, height: 180 };
 const ROOMY = { width: 420, height: 520 };
 const MARGIN = 16;
-/** Where a window is sized from: its edges and corners, each moving the sides it names. */
-const GRIPS = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
 /**
  * `port`: the app's line to the Studio, handed to the page the Studio put in the frame (its first `ready`) and to
  * no other: a page the frame goes to afterwards (a link clicked in it) gets none, and the line is cut. `loading`:
@@ -90,6 +88,8 @@ type AppWindow = {
 	entry: string;
 	/** Where it is shown: as the 小程序 page (全屏), floating over the Studio (悬浮), or in the right column (侧栏). */
 	where: Where;
+	/** Moved and sized while it floats, where it was left kept. */
+	floating: FloatingBox;
 };
 
 type Where = 'page' | 'float' | 'side';
@@ -100,38 +100,6 @@ const LOG_LINES = 50;
 
 const theme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-function readPlaces(): Record<string, Place> {
-	try {
-		return JSON.parse(localStorage.getItem(PLACES) ?? '{}') as Record<string, Place>;
-	} catch {
-		return {};
-	}
-}
-
-function keepPlace(id: string, place: Place): void {
-	try {
-		localStorage.setItem(PLACES, JSON.stringify({ ...readPlaces(), [id]: place }));
-	} catch {
-		// Private windows may refuse storage: the window opens where it opens.
-	}
-}
-
-/** `place` made to fit the Studio's window: no smaller than the least, no larger than the window, on screen. */
-function fitted(place: Place): Place {
-	const width = Math.min(Math.max(place.width, SMALLEST.width), innerWidth - 2 * MARGIN);
-	const height = Math.min(Math.max(place.height, SMALLEST.height), innerHeight - 2 * MARGIN);
-	const left = Math.min(Math.max(place.left, MARGIN), innerWidth - MARGIN - width);
-	const top = Math.min(Math.max(place.top, MARGIN), innerHeight - MARGIN - height);
-	return { left, top, width, height };
-}
-
-function placeOf(root: HTMLElement): Place {
-	return { left: root.offsetLeft, top: root.offsetTop, width: root.offsetWidth, height: root.offsetHeight };
-}
-
-function put(root: HTMLElement, place: Place): void {
-	Object.assign(root.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
-}
 
 /**
  * 小程序: the tools of apps/. The 小程序 page (`page`, in the middle as 全部文章 is) lists them all, to be found however
@@ -302,17 +270,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	/** 显示方式, as the AI panel's (and Notion's): 侧栏, 悬浮, 全屏, and 新窗口 (a window of the computer's own). */
 	function showLayoutMenu(shown: AppWindow, anchor: HTMLElement): void {
-		const mark = (where: Where) => (shown.where === where ? '✓' : undefined);
-		showContextMenu(
-			[
-				{ label: t('侧栏'), icon: PanelRight, hint: mark('side'), action: () => moveTo(shown, 'side') },
-				{ label: t('悬浮'), icon: PictureInPicture2, hint: mark('float'), action: () => moveTo(shown, 'float') },
-				{ label: t('全屏'), icon: Maximize2, hint: mark('page'), action: () => moveTo(shown, 'page') },
-				'separator',
-				{ label: t('新窗口'), icon: AppWindow, action: () => void popOut(shown) },
-			],
-			anchor,
-		);
+		layoutMenu(anchor, shown.where === 'page' ? 'full' : shown.where, (layout) => {
+			if (layout === 'window') void popOut(shown);
+			else moveTo(shown, layout === 'full' ? 'page' : layout);
+		});
 	}
 
 	/**
@@ -337,7 +298,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		} else if (where === 'float') {
 			const width = Math.max(shown.app.width, ROOMY.width);
 			const height = Math.max(shown.app.height, ROOMY.height);
-			put(shown.root, fitted(readPlaces()[shown.app.id] ?? { left: innerWidth - width - 40, top: 80, width, height }));
+			shown.floating.place({ left: innerWidth - width - 40, top: 80, width, height });
 			shown.root.hidden = false;
 			layer.append(shown.root);
 			focus(shown);
@@ -698,7 +659,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		// The size its app.json asks, but roomy enough to work in; where it was left, if it was.
 		const width = Math.max(app.width, ROOMY.width);
 		const height = Math.max(app.height, ROOMY.height);
-		const place = fitted(readPlaces()[app.id] ?? { left: innerWidth - width - 40 - open.size * 24, top: 80 + open.size * 24, width, height });
+		const firstPlace = { left: innerWidth - width - 40 - open.size * 24, top: 80 + open.size * 24, width, height };
 		const root = document.createElement('section');
 		root.className = 'mini-app-window';
 		const where: Where = floating ? 'float' : side ? 'side' : 'page';
@@ -706,7 +667,6 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		root.classList.toggle('is-side', where === 'side');
 		root.dataset.app = app.id;
 		root.setAttribute('aria-label', app.name);
-		if (floating) put(root, place);
 		const bar = document.createElement('header');
 		bar.className = 'mini-app-bar';
 		bar.title = t('拖动移动；双击放大或还原');
@@ -764,7 +724,25 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		frame.title = app.name;
 		// Not sandboxed: the author's own tool, of the Studio's origin (its files load as a page's; `studio` does the rest).
 		frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
-		const shown: AppWindow = { app, root, frame, port: null, loading: false, loaded: false, errors: [], errorBadge, state, status: null, polling: null, sheet, entry, where };
+		root.append(bar, frame, sheet);
+		// Double-click on the bar: as large as the Studio's window allows, and back to where it was.
+		let enlarged: Place | null = null;
+		// Moved by its bar, kept on screen; sized from any edge or corner, the opposite sides staying where they are. The
+		// frame takes no pointer meanwhile, so a quick move does not lose it.
+		const box = floatingBox(root, {
+			key: [PLACES, app.id],
+			smallest: SMALLEST,
+			margin: MARGIN,
+			handle: () => bar,
+			grip: 'mini-app-grip',
+			stopAtWindow: true,
+			active: () => shown.where === 'float',
+			onStart: () => (frame.style.pointerEvents = 'none'),
+			onMove: () => (enlarged = null),
+			onEnd: () => (frame.style.pointerEvents = ''),
+		});
+		if (floating) box.place(firstPlace);
+		const shown: AppWindow = { app, root, frame, port: null, loading: false, loaded: false, errors: [], errorBadge, state, status: null, polling: null, sheet, entry, where, floating: box };
 		layoutButton.addEventListener('click', () => showLayoutMenu(shown, layoutButton));
 		errorBadge.addEventListener('click', () => showErrors(shown));
 		more.addEventListener('click', () => showMenu(shown, more));
@@ -775,13 +753,6 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		});
 		if (app.kind === 'project') void start(shown, 'start');
 		else load(shown, entry);
-		const grips = GRIPS.map((edge) => {
-			const grip = document.createElement('div');
-			grip.className = 'mini-app-grip';
-			grip.dataset.edge = edge;
-			return grip;
-		});
-		root.append(bar, frame, sheet, ...grips);
 		labelLayout(shown);
 		open.set(app.id, shown);
 		if (where === 'float') {
@@ -801,67 +772,16 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			else load(shown, `?${Date.now()}`);
 		});
 		shut.addEventListener('click', () => close(app.id));
-		const remember = () => keepPlace(app.id, placeOf(root));
-		// Double-click on the bar: as large as the Studio's window allows, and back to where it was.
-		let enlarged: Place | null = null;
-		/**
-		 * Follows the pointer from `handle` until it is let go, `change` given how far it went. The frame takes no
-		 * pointer meanwhile, so a quick move does not lose it.
-		 */
-		const drag = (handle: HTMLElement, event: PointerEvent, change: (start: Place, dx: number, dy: number) => Place) => {
-			event.preventDefault();
-			const start = placeOf(root);
-			const from = { x: event.clientX, y: event.clientY };
-			handle.setPointerCapture(event.pointerId);
-			frame.style.pointerEvents = 'none';
-			const move = (moved: PointerEvent) => {
-				put(root, change(start, moved.clientX - from.x, moved.clientY - from.y));
-				enlarged = null;
-			};
-			const up = () => {
-				handle.removeEventListener('pointermove', move);
-				frame.style.pointerEvents = '';
-				remember();
-			};
-			handle.addEventListener('pointermove', move);
-			handle.addEventListener('pointerup', up, { once: true });
-			handle.addEventListener('pointercancel', up, { once: true });
-		};
-		// Moved by its bar, kept on screen.
-		bar.addEventListener('pointerdown', (event) => {
-			if (shown.where !== 'float' || (event.target as Element).closest('button')) return;
-			drag(bar, event, (start, dx, dy) => fitted({ ...start, left: start.left + dx, top: start.top + dy }));
-		});
-		// Sized from any edge or corner: the opposite sides stay where they are.
-		for (const grip of grips) {
-			const edge = grip.dataset.edge ?? '';
-			grip.addEventListener('pointerdown', (event) => shown.where === 'float' && drag(grip, event, (start, dx, dy) => {
-				const right = start.left + start.width;
-				const bottom = start.top + start.height;
-				let { left, top, width, height } = start;
-				if (edge.includes('e')) width = Math.min(Math.max(start.width + dx, SMALLEST.width), innerWidth - left);
-				if (edge.includes('s')) height = Math.min(Math.max(start.height + dy, SMALLEST.height), innerHeight - top);
-				if (edge.includes('w')) {
-					left = Math.min(Math.max(start.left + dx, 0), right - SMALLEST.width);
-					width = right - left;
-				}
-				if (edge.includes('n')) {
-					top = Math.min(Math.max(start.top + dy, 0), bottom - SMALLEST.height);
-					height = bottom - top;
-				}
-				return { left, top, width, height };
-			}));
-		}
 		bar.addEventListener('dblclick', (event) => {
 			if (shown.where !== 'float' || (event.target as Element).closest('button')) return;
 			if (enlarged) {
-				put(root, fitted(enlarged));
+				box.put(fitted(enlarged, { smallest: SMALLEST, margin: MARGIN }));
 				enlarged = null;
 			} else {
-				enlarged = placeOf(root);
-				put(root, { left: MARGIN, top: MARGIN, width: innerWidth - 2 * MARGIN, height: innerHeight - 2 * MARGIN });
+				enlarged = box.now();
+				box.put({ left: MARGIN, top: MARGIN, width: innerWidth - 2 * MARGIN, height: innerHeight - 2 * MARGIN });
 			}
-			remember();
+			box.keep();
 		});
 	}
 
@@ -920,11 +840,8 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			}
 			// Its own settings (a key it asks for…), kept in this browser (its own `localStorage` is there too now).
 			case 'storage.get':
-				try {
-					return JSON.parse(localStorage.getItem(`studio.app.${app.id}.${String(args[0])}`) ?? 'null');
-				} catch {
-					return null;
-				}
+				return kept(`studio.app.${app.id}.${String(args[0])}`, null);
+			// Not kept (storage refused or full): the app is told, its call failing.
 			case 'storage.set':
 				localStorage.setItem(`studio.app.${app.id}.${String(args[0])}`, JSON.stringify(args[1] ?? null));
 				return true;

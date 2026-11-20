@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 
 import { openTerminal } from '../api/client';
+import { keepText, keptText } from '../common/kept';
 import type { SourceLines } from '@blog/document/source-lines.ts';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -48,20 +49,12 @@ export function questionAboutDriveFile(path: string, text: string | null): strin
 }
 
 function readCwd(): Cwd {
-	try {
-		const saved = localStorage.getItem(CWD_KEY);
-		return saved === 'article' || saved === 'drive' ? saved : 'root';
-	} catch {
-		return 'root';
-	}
+	const saved = keptText(CWD_KEY);
+	return saved === 'article' || saved === 'drive' ? saved : 'root';
 }
 
 function writeCwd(cwd: Cwd): void {
-	try {
-		localStorage.setItem(CWD_KEY, cwd);
-	} catch {
-		// Private windows may refuse storage; the choice then lasts for this visit.
-	}
+	keepText(CWD_KEY, cwd);
 }
 
 /**

@@ -1,4 +1,3 @@
-import { AppWindow, Maximize2, PanelRight, PictureInPicture2 } from 'lucide-react';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -6,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { t } from '@blog/i18n/index.mjs';
 import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client';
 import { createAiPanel } from '../ai/ai-panel';
-import { showContextMenu } from '../common/context-menu';
+import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { ContextMenu } from '../shell/ContextMenu';
 import { Dialogs } from '../shell/dialogs/Dialogs';
@@ -70,8 +69,9 @@ function tell(what: string): void {
 }
 
 /** 显示方式 in a window of its own: back into the Studio, shown there so (侧栏, 悬浮, 全屏); or this window, as it is. */
-function layoutMenu(anchor: HTMLElement, back: (where: 'side' | 'float' | 'full') => Promise<unknown>): void {
-	const go = (where: 'side' | 'float' | 'full') => {
+function dockMenu(anchor: HTMLElement, back: (where: Exclude<Layout, 'window'>) => Promise<unknown>): void {
+	layoutMenu(anchor, 'window', (where) => {
+		if (where === 'window') return;
 		tell(`显示方式：选了 ${where}`); // i18n-ignore: developer log
 		void back(where).then(
 			() => {
@@ -83,17 +83,7 @@ function layoutMenu(anchor: HTMLElement, back: (where: 'side' | 'float' | 'full'
 				showToast(error instanceof Error ? error.message : String(error), true);
 			},
 		);
-	};
-	showContextMenu(
-		[
-			{ label: t('侧栏'), icon: PanelRight, action: () => go('side') },
-			{ label: t('悬浮'), icon: PictureInPicture2, action: () => go('float') },
-			{ label: t('全屏'), icon: Maximize2, action: () => go('full') },
-			'separator',
-			{ label: t('新窗口'), icon: AppWindow, hint: '✓', action: () => {} },
-		],
-		anchor,
-	);
+	});
 }
 
 function barButton(text: string, title: string, run: () => void): HTMLButtonElement {
@@ -135,7 +125,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 	});
 	// 显示方式, as in the Studio: back into it, shown there as chosen, at the page it is at here.
 	const layout = barButton('⧉', t('显示方式：放回 Studio 的侧栏、悬浮、全屏'), () =>
-		layoutMenu(layout, (where) => {
+		dockMenu(layout, (where) => {
 			let here = '';
 			try {
 				const shown = frame.contentWindow?.location;
@@ -221,7 +211,7 @@ function aiWindow(): void {
 			return true;
 		},
 		// 显示方式 here: back into the Studio, as it is shown there; or this window, as it is.
-		layout: (anchor) => layoutMenu(anchor, (where) => line.call('ai.dock', where, panel.current())),
+		layout: (anchor) => dockMenu(anchor, (where) => line.call('ai.dock', where, panel.current())),
 		// Its turn over: what it changed in the article open, held in the Studio meanwhile, looked over there now.
 		turnOver: () => void line.call('ai.working', false).catch(() => {}),
 	});
