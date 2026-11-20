@@ -56,6 +56,8 @@ export type ShellActions = {
 	importNotion(): void;
 	newChat(): void;
 	openChat(id: string): void;
+	/** 搜索对话: the conversations found by their words, the one chosen shown. */
+	searchChats(): void;
 	chatMenu(chat: Conversation, anchor: HTMLElement): void;
 	/** A conversation dragged to before another (to the end with none); one named anew (double-click). */
 	moveChat(id: string, before: string | null): void;
@@ -123,6 +125,7 @@ export const ActionsContext = createContext<ShellActions>({
 	importNotion: nothing,
 	newChat: nothing,
 	openChat: nothing,
+	searchChats: nothing,
 	chatMenu: nothing,
 	moveChat: nothing,
 	renameChat: nothing,

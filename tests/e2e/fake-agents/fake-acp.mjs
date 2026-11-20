@@ -1,10 +1,13 @@
 // A stand-in for an agent's ACP adapter (the AI panel's browser tests): an agent that thinks a little, says what it
 // will do, asks leave to run a command, runs it (or not) and says how it went, with a plan; told 「慢」 it goes on
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
-// service it was started for; told 「问我」 it asks a question (a form); given pictures, it counts them; a slash
+// service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
+// where it works; given pictures, it counts them; a slash
 // command it says back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
-import { Readable, Writable } from 'node:stream';
+import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { Readable, Writable } from 'node:stream';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { agent, ndJsonStream, PROTOCOL_VERSION } = await import(require.resolve('@agentclientprotocol/sdk'));
@@ -124,6 +127,13 @@ const app = agent({ name: 'fake' })
 			state.failures = (state.failures ?? 0) + 1;
 			if (state.failures === 1) throw new Error('服务忙');
 			await words('agent_message_chunk', `第 ${state.failures} 次好了`);
+			return { stopReason: 'end_turn' };
+		}
+		// A file written where it works (「写文件 a.md：words」), as its tools would: what the turn changed.
+		if (said.startsWith('写文件')) {
+			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
+			if (name) writeFileSync(join(process.cwd(), name), `${text}\n`);
+			await words('agent_message_chunk', `写好了 ${name}`);
 			return { stopReason: 'end_turn' };
 		}
 		// Leave asked to change a file: the change in the asking.
@@ -305,11 +315,13 @@ const app = agent({ name: 'fake' })
 		}
 		if (said.includes('慢')) {
 			await update({ sessionUpdate: 'tool_call', toolCallId: 'slow', title: 'sleep 100', kind: 'execute', status: 'in_progress' });
-			state.steered = '';
+			// Words in between kept till taken (they may come before this turn has begun to be handled: not cleared here).
 			while (!state.cancelled && !state.steered) await pause(20);
 			if (state.steered) {
+				const steered = state.steered;
+				state.steered = '';
 				await update({ sessionUpdate: 'tool_call_update', toolCallId: 'slow', status: 'completed' });
-				await words('agent_message_chunk', `插话收到：${state.steered}`);
+				await words('agent_message_chunk', `插话收到：${steered}`);
 				return { stopReason: 'end_turn' };
 			}
 			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'slow', status: 'failed' });

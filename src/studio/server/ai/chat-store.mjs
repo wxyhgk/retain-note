@@ -98,6 +98,20 @@ export class ChatStore {
 		await atomicWriteText(page, next(read()));
 	}
 
+	/**
+	 * The page written anew with what was said in `items` (a conversation gone back to: what was taken out of it no
+	 * longer on it); its properties kept as they are.
+	 */
+	async rewrite(record, items) {
+		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
+		const page = this.page(record.id);
+		const before = existsSync(page) ? await readFile(page, 'utf8') : '';
+		const front = /^---\n[\s\S]*?\n---\n/u.exec(before)?.[0] ?? chatFront(record);
+		const blocks = turnMarkdown(items);
+		await mkdir(join(this.root, record.id, 'ai'), { recursive: true });
+		await atomicWriteText(page, blocks ? `${front.replace(/\s*$/u, '')}\n\n${blocks}\n` : front);
+	}
+
 	/** The order the author dragged the conversations into (`order.json`): their ids; none when never dragged. */
 	async order() {
 		try {

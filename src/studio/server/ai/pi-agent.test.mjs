@@ -343,3 +343,29 @@ test('pi: a turn gone wrong, gone on with where it broke (重试): its broken an
 	assert.match(words(sent[0]), /^服务坏了吗/u);
 	assert.match(words(sent[1]), /上一次回答中途出错或被停下了/u);
 });
+
+test('pi: gone back to before something said (回退): its session goes back along its tree, what came after not sent again', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
+	for (const said of ['第一句', '第二句', '第三句']) {
+		session.prompt(said);
+		await until(session, (s) => s.state === 'idle');
+	}
+	const second = session.items.filter((item) => item.kind === 'user')[1];
+	const back = await sessions.rewind(session.id, second.id);
+	assert.equal(back.text, '第二句');
+	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message']);
+	// pi went back itself: still going, not begun anew.
+	assert.equal(session.state, 'idle');
+
+	session.prompt('第四句');
+	await until(session, (s) => s.state === 'idle');
+	const sent = service.asked.at(-1).filter((message) => message.role === 'user');
+	const words = (message) => (typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join(''));
+	assert.deepEqual(sent.map((message) => words(message).split('\n')[0]), ['第一句', '第四句']);
+});

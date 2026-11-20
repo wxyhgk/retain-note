@@ -34,15 +34,22 @@ function Item({ icon: Icon, href, count, children, className, ...props }: { icon
 }
 
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
-function Heading({ title, add, label, onAdd, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; hidden: boolean }) {
+function Heading({ title, add, label, onAdd, onSearch, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; onSearch?(): void; hidden: boolean }) {
 	return (
 		<div className="flex min-h-8 items-center justify-between pt-2 pr-[11px] pl-[15px]" hidden={hidden}>
 			<h2 className="text-[12px] font-medium text-muted-foreground">{title}</h2>
-			{onAdd && (
-				<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
-					<Plus aria-hidden className="size-4" />
-				</Button>
-			)}
+			<span className="flex items-center gap-0.5">
+				{onSearch && (
+					<Button id="search-chats" type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={t('搜索对话')} aria-label={t('搜索对话')} onClick={onSearch}>
+						<Search aria-hidden className="size-3.5" />
+					</Button>
+				)}
+				{onAdd && (
+					<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
+						<Plus aria-hidden className="size-4" />
+					</Button>
+				)}
+			</span>
 		</div>
 	);
 }
@@ -193,7 +200,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<Heading title={t('页面')} add="new-article" label={t('新建页面')} onAdd={act.newPage} hidden={chatting} />
 			{/* The pages, as a tree: article-list.ts draws it. */}
 			<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting} />
-			<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} hidden={!chatting} />
+			<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} onSearch={act.searchChats} hidden={!chatting} />
 			<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-[7px] pt-px pb-8" hidden={!chatting}>
 				<ChatList chats={chats} chosen={chat} />
 			</nav>

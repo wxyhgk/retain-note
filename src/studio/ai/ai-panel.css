@@ -433,3 +433,26 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* The AI wants the author (it waits for leave, or is done) while its panel is out of sight: a dot on its tab (ai-chat.ts). */
 #side-tab-ai[data-attention] { position: relative; }
 #side-tab-ai[data-attention]::after { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--gray-dark)); content: ''; }
+
+/* What a turn changed, at its end: a quiet line (改了 3 个文件 +12 −3 ›); opened, each file with its change and 撤销. */
+.ai-changes { min-width: 0; }
+.ai-changes-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-changes-head:hover { color: rgb(var(--gray-dark)); }
+.ai-changes-head .is-added { color: rgb(var(--black)); font-weight: 500; }
+.ai-changes-head .is-removed { color: rgb(var(--gray)); }
+.ai-changes-chevron { transition: transform 0.12s; }
+.ai-changes-head[aria-expanded='true'] .ai-changes-chevron { transform: rotate(90deg); }
+.ai-changes-body { margin: 4px 0 0; padding: 6px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); }
+.ai-changes-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; font-size: 12px; }
+.ai-change-mark { color: rgb(var(--gray)); text-align: center; }
+.ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-change-path:hover { text-decoration: underline; }
+.ai-change.is-undone .ai-change-path { color: rgb(var(--gray)); text-decoration: line-through; }
+.ai-change-lines, .ai-change-undone, .ai-change-note { color: rgb(var(--gray)); font-size: 12px; }
+.ai-change-note { margin: 2px 0 4px 24px; }
+.ai-change-undo, .ai-changes-undo-all { padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-change-undo:hover:not(:disabled), .ai-changes-undo-all:hover:not(:disabled) { border-color: rgb(var(--gray)); }
+.ai-change-undo:disabled, .ai-changes-undo-all:disabled { opacity: 0.45; cursor: default; }
+.ai-changes-undo-all { margin-top: 6px; }
+.ai-change .ai-diff { margin-left: 24px; }

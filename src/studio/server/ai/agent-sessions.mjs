@@ -25,9 +25,15 @@ import { t } from '@blog/i18n/index.mjs';
  *   whole each time it changes (`output`: what a command printed, when the adapter streams it);
  * - `{ kind: 'plan', id, entries }`: its plan, the latest one;
  * - `{ kind: 'permission', id, title, toolCallId, options, chosen }`: leave asked, and what the author chose;
- * - `{ kind: 'notice', id, severity, title, description }`, `{ kind: 'stop', id, reason }`, `{ kind: 'error', id, message }`.
+ * - `{ kind: 'notice', id, severity, title, description }`, `{ kind: 'stop', id, reason }`, `{ kind: 'error', id, message }`;
+ * - `{ kind: 'changes', id, from, to, files, undone }`: the files a turn changed (turn-checkpoints.mjs: the notes before
+ *   and after it, `files` how each changed), at its end; `undone`, those put back since.
  *
- * Events to a follower: `all` (the session and its items), `item` (one new or changed), `append` (text added to a
+ * What the author said is kept with the notes as they were just before (`checkpoint` of a user item), so that the
+ * conversation can go back to before it (回退), its files too.
+ *
+ * Events to a follower: `all` (the session and its items), `item` (one new or changed; `after`, the one it goes
+ * after when it is not the last), `append` (text added to a
  * message or thought) and `session` (its state, title, options, modes, usage changed).
  *
  * Given a store (chat-store.mjs), each conversation is kept in `chats/` as it goes, and is there after the Studio
@@ -72,6 +78,8 @@ export class AgentSessions {
 	#path = null;
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
+	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
+	checkpoints = null;
 	/**
 	 * A conversation made ready before it is asked for (an agent takes 2–5 s to start): the next begun with the same
 	 * agent, place and service takes it, and another is made ready. One at most.
@@ -81,15 +89,17 @@ export class AgentSessions {
 	#tidying = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
-	 * the conversations are kept (none: forgotten when the server stops)
+	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
+	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null }) {
 		this.binFolder = binFolder;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
+		this.checkpoints = checkpoints;
 		this.#tidying = setInterval(() => this.#tidy(), TIDY_EVERY);
 		this.#tidying.unref?.();
 	}
@@ -159,6 +169,7 @@ export class AgentSessions {
 
 	/** A conversation among those listed, kept in chats/ once spoken to. */
 	#list(session) {
+		session.checkpoints = this.checkpoints;
 		this.#sessions.set(session.id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -216,6 +227,7 @@ export class AgentSessions {
 		// Read twice at once: the first one read.
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
 		const session = AgentSession.kept(record, this.store.page(id));
+		session.checkpoints = this.checkpoints;
 		this.#sessions.set(id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -272,6 +284,70 @@ export class AgentSessions {
 
 	close(id) {
 		this.get(id).close();
+	}
+
+	/**
+	 * The conversation `id` gone back to before what the author said in `item` (回退): that and all after it taken
+	 * out (its page written again without them), the agent's memory of them too; `files`, the files the turns since
+	 * changed put back as they were. Resolves with what was said there (to be put back in the input), and the files
+	 * put back or not.
+	 */
+	async rewind(id, item, { files = false } = {}) {
+		const session = await this.find(id);
+		const done = await session.rewind(item, { files });
+		if (this.store && (session.madePage || session.pageThrough)) {
+			const through = session.pageThrough ? session.items.findIndex((entry) => entry.id === session.pageThrough) + 1 : 0;
+			const record = session.record();
+			await this.store.rewrite(record, session.items.slice(0, through));
+			await this.store.save(record);
+			session.pageWrote(session.pageThrough);
+		}
+		return done;
+	}
+
+	/**
+	 * A conversation of its own from `id` as it was through the turn of `item` (另开对话): what was said till then
+	 * copied, the first is left as it is; its agent, spoken to, begins a session of its own, told the gist of it.
+	 */
+	async fork(id, item) {
+		if (!this.store) throw Object.assign(new Error(t('对话没有地方存')), { statusCode: 500 });
+		const source = await this.find(id);
+		const at = source.items.findIndex((entry) => entry.id === item);
+		if (at < 0) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
+		// Through the end of its turn: up to the next thing the author said (not a word said while it worked).
+		let end = at + 1;
+		while (end < source.items.length && !(source.items[end].kind === 'user' && !source.items[end].steer)) end += 1;
+		const items = structuredClone(source.items.slice(0, end)).map((entry) => (entry.kind === 'permission' && !entry.chosen ? { ...entry, chosen: 'cancelled' } : entry));
+		const now = new Date().toISOString();
+		const summary = source.summary();
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null };
+		await this.store.save(record);
+		await this.store.rewrite(record, items);
+		return (await this.find(record.id)).summary();
+	}
+
+	/**
+	 * The conversations kept with all of `query`'s words (any case) in their title or in what was said: the latest
+	 * first, each with a few lines where they are.
+	 */
+	async search(query, { limit = 50 } = {}) {
+		const words = String(query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
+		if (!words.length) return [];
+		const live = new Map([...this.#sessions.values()].filter(spokenTo).map((session) => [session.id, { id: session.id, agent: session.agent, title: session.summary().title, named: true, items: session.items, created: session.created, updated: session.updated }]));
+		const kept = this.store ? (await this.store.list()).filter((record) => !live.has(record.id)) : [];
+		const all = [...live.values(), ...kept].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+		const found = [];
+		for (const record of all) {
+			const said = (record.items ?? []).filter((item) => (item.kind === 'user' || item.kind === 'message') && typeof item.text === 'string');
+			if (!said.some((item) => item.kind === 'user')) continue;
+			const title = record.named ? (record.title ?? '') : titleFrom(record.title ?? '') || titleFrom(said.find((item) => item.kind === 'user')?.text ?? '');
+			const text = [title, ...said.map((item) => item.text)].join('\n').toLowerCase();
+			if (!words.every((word) => text.includes(word))) continue;
+			const hits = said.filter((item) => words.some((word) => item.text.toLowerCase().includes(word))).slice(0, 3).map((item) => ({ kind: item.kind, text: passageOf(item.text, words) }));
+			found.push({ id: record.id, title, agent: record.agent, updated: record.updated ?? record.created, hits });
+			if (found.length >= limit) break;
+		}
+		return found;
 	}
 
 	/** A conversation gone: stopped, and its folder of chats/ removed. */
@@ -410,6 +486,16 @@ class AgentSession {
 	#replaying = false;
 	/** Gone on with in a new session of the agent's (the one before could not be loaded): it is told where what was said is. */
 	#forgot = false;
+	/** The notes before and after each turn (turn-checkpoints.mjs), given by AgentSessions; none: not kept. */
+	checkpoints = null;
+	/** The notes as they were when the turn going on began (a snapshot), to say what it changed once it is over. */
+	#turnFrom = null;
+	/** Stopped while the notes were being kept, before the agent was told anything: not told then. */
+	#stoppedEarly = false;
+	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
+	#told = Promise.resolve();
+	/** Resolves once what the last turn changed is listed (#changed). */
+	#listing = Promise.resolve();
 	#forget = () => {};
 
 	constructor({ agent, cwd, slug, models = null, id = randomUUID() }) {
@@ -661,17 +747,66 @@ class AgentSession {
 		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
 		// from what was said before this (handoff.mjs).
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
-		this.#add({ kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) });
+		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) };
+		this.#add(asked);
 		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}) };
 		if (!command) this.#forgot = false;
 		const images = shown.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
 		// with what is said (the lines selected, the articles named, the files given) goes with it, as for the others:
 		// its system prompt is changed only where it differs, so the same lines selected again would be told it once.
-		const turn = this.#here
-			? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message') }, ...images], _meta: { studioContext: contextBlock(where, 'standing') } })
-			: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where) }, ...images] });
-		this.#follow(turn);
+		this.#follow(
+			this.#kept(asked, () =>
+				this.#here
+					? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message') }, ...images], _meta: { studioContext: contextBlock(where, 'standing') } })
+					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where) }, ...images] }),
+			),
+		);
+	}
+
+	/**
+	 * A turn begun once the notes are kept as they are (its user item, if any, keeps the snapshot: it can be gone
+	 * back to): `send` tells the agent. Stopped meanwhile, the agent is not told.
+	 */
+	async #kept(asked, send) {
+		this.#stoppedEarly = false;
+		let told = () => {};
+		this.#told = new Promise((resolve) => {
+			told = resolve;
+		});
+		try {
+			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
+			if (this.#turnFrom && asked && this.#byId.has(asked.id)) this.#put({ ...this.#byId.get(asked.id), checkpoint: this.#turnFrom }, true);
+			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
+			return send();
+		} finally {
+			told();
+		}
+	}
+
+	/**
+	 * The files the turn just over changed, if any: listed at its end (a `changes` item), there even when something
+	 * was said meanwhile (its turn over, the author need not wait for this).
+	 */
+	#changed() {
+		const from = this.#turnFrom;
+		this.#turnFrom = null;
+		const after = this.items.at(-1)?.id ?? null;
+		if (!from || !this.checkpoints) return;
+		this.#listing = (async () => {
+			try {
+				const to = await this.checkpoints.take();
+				const files = await this.checkpoints.changes(from, to);
+				if (files.length) this.#addAfter(after, { kind: 'changes', id: randomUUID(), from, to, files, undone: [] });
+			} catch {
+				// Not listed.
+			}
+		})();
+	}
+
+	/** Once what the last turn changed is listed (if it changed anything). */
+	changesListed() {
+		return this.#listing;
 	}
 
 	/**
@@ -683,9 +818,13 @@ class AgentSession {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
-		let end = this.items.length;
-		while (end > asked + 1 && GONE_WRONG.has(this.items[end - 1].kind)) end -= 1;
-		this.#drop(this.items.slice(end));
+		// What said it went wrong after it (what it changed meanwhile stays listed).
+		const gone = [];
+		for (let at = this.items.length - 1; at > asked; at -= 1) {
+			if (GONE_WRONG.has(this.items[at].kind)) gone.unshift(this.items[at]);
+			else if (this.items[at].kind !== 'changes') break;
+		}
+		this.#drop(gone);
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI chosen to try it again): what was asked told it
 		// again, with the gist of what came before (handoff.mjs), as a first thing said to it is.
@@ -694,13 +833,77 @@ class AgentSession {
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
 			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {});
 			this.#forgot = false;
-			return this.#follow(this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] }));
+			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
 		this.#follow(
-			this.#here
-				? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId })
-				: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: AGAIN }] }),
+			this.#kept(null, () =>
+				this.#here
+					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId })
+					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: AGAIN }] }),
+			),
 		);
+	}
+
+	/**
+	 * Gone back to before what the author said in `item` (回退): it and all after it taken out; `files`, what the turns
+	 * since changed put back as it was (turn-checkpoints.mjs). The agent forgets them too: pi in this process goes back
+	 * along its session's tree; another agent (or pi, when that cannot be) begins a session anew when next spoken to,
+	 * told the gist of what is left (as when its session cannot be loaded). Resolves with what was said there.
+	 */
+	async rewind(item, { files = false } = {}) {
+		if (this.state === 'running' || this.state === 'starting') throw Object.assign(new Error(t('它还在做事：等它做完，或者先停下')), { statusCode: 409 });
+		const at = this.items.findIndex((entry) => entry.id === item && entry.kind === 'user' && !entry.steer);
+		if (at < 0) throw Object.assign(new Error(t('没有这句话')), { statusCode: 404 });
+		const said = this.items[at];
+		const since = this.items.slice(at);
+		let put = { restored: [], failed: [] };
+		if (files && this.checkpoints) {
+			const changes = since.filter((entry) => entry.kind === 'changes');
+			const paths = [...new Set(changes.flatMap((entry) => entry.files.map((file) => file.path)))];
+			const from = said.checkpoint ?? changes[0]?.from;
+			if (paths.length && from) put = await this.checkpoints.restore(from, paths);
+		}
+		const keep = this.items.slice(0, at).filter((entry) => entry.kind === 'user').length;
+		this.#drop(since);
+		let wentBack = false;
+		if (this.state === 'idle' && this.#here) {
+			const done = await this.#connection.agent.request('_studio/rewind', { sessionId: this.#acpId, keep, text: said.text }).catch(() => null);
+			wentBack = done?.done === true;
+		}
+		if (!wentBack) {
+			this.sleep();
+			this.#acpId = null;
+			this.#forgot = false;
+		}
+		this.#tell({ type: 'session', session: this.summary() });
+		return { text: said.text, quotes: said.quotes ?? [], restored: put.restored, failed: put.failed };
+	}
+
+	/**
+	 * What a turn changed put back (`paths`, or all of it), as it was before it (its `changes` item): those changed
+	 * again since are named first, not put back, unless `force`.
+	 */
+	async undo(item, paths = null, { force = false } = {}) {
+		const changes = this.#byId.get(item);
+		if (changes?.kind !== 'changes' || !this.checkpoints) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
+		if (this.state === 'running' || this.state === 'starting') throw Object.assign(new Error(t('它还在做事：等它做完，或者先停下')), { statusCode: 409 });
+		const undone = new Set(changes.undone ?? []);
+		const listed = new Set(changes.files.map((file) => file.path));
+		const wanted = (Array.isArray(paths) ? paths : [...listed]).filter((path) => listed.has(path) && !undone.has(path));
+		if (!force) {
+			const since = await this.checkpoints.changedSince(changes.to, wanted);
+			if (since.length) return { changedSince: since, restored: [], failed: [] };
+		}
+		const put = await this.checkpoints.restore(changes.from, wanted);
+		this.#put({ ...this.#byId.get(item), undone: [...undone, ...put.restored] }, true);
+		return { changedSince: [], restored: put.restored, failed: put.failed };
+	}
+
+	/** A file a turn changed, before and after it (text; null where it was not, or is not text). */
+	async changeOf(item, path) {
+		const changes = this.#byId.get(item);
+		if (changes?.kind !== 'changes' || !this.checkpoints || !changes.files.some((file) => file.path === path)) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
+		return this.checkpoints.texts(changes.from, changes.to, path);
 	}
 
 	/** Items taken out of the conversation (what said a turn went wrong, gone on with now); its page still had them up to before. */
@@ -733,12 +936,14 @@ class AgentSession {
 				else if (!turn.some((item) => item.kind === 'message' && item.text.trim())) {
 					this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停下了，但没有说结论', { name: this.agent.name }), description: t('模型有时想完或做完就结束了这一轮。'), resume: true });
 				}
+				this.#changed();
 				if (this.state === 'running') this.#setState('idle');
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
 				this.#settle();
 				this.#add({ kind: 'error', id: randomUUID(), message: this.#why(error) });
+				this.#changed();
 				this.#setState('idle');
 			},
 		);
@@ -794,17 +999,17 @@ class AgentSession {
 		if (typeof text !== 'string' || !text.trim()) throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
 		this.#add({ kind: 'user', id: randomUUID(), text, context: { article: null, selection: null, mentions: [] }, steer: true });
 		const missed = (error) => this.#add({ kind: 'error', id: randomUUID(), message: t('插话没送到：{error}', { error: this.#why(error) }) });
-		if (this.#here) {
-			void this.#connection.agent.request('_studio/steer', { sessionId: this.#acpId, text }).catch(missed);
-			return;
-		}
-		// Its turn over meanwhile: said to be sent again (as something said, not words in between).
-		void this.#connection.agent
-			.request('_session/steering', { sessionId: this.#acpId, prompt: [{ type: 'text', text }], _meta: { steering: { idleBehavior: 'promptRequired' } } })
-			.then((done) => {
-				if (done?.outcome === 'promptRequired') missed(new Error(t('它刚好做完了这一轮：再发一次')));
-				else if (done?.outcome === 'failed') missed(new Error(done.reason ?? t('它没收下')));
-			}, missed);
+		// Said before the turn was told it (the notes still being kept): after it, not to an agent with nothing going.
+		void this.#told.then(() => {
+			if (this.#here) return void this.#connection.agent.request('_studio/steer', { sessionId: this.#acpId, text }).catch(missed);
+			// Its turn over meanwhile: said to be sent again (as something said, not words in between).
+			void this.#connection.agent
+				.request('_session/steering', { sessionId: this.#acpId, prompt: [{ type: 'text', text }], _meta: { steering: { idleBehavior: 'promptRequired' } } })
+				.then((done) => {
+					if (done?.outcome === 'promptRequired') missed(new Error(t('它刚好做完了这一轮：再发一次')));
+					else if (done?.outcome === 'failed') missed(new Error(done.reason ?? t('它没收下')));
+				}, missed);
+		});
 	}
 
 	/**
@@ -844,6 +1049,7 @@ class AgentSession {
 	 */
 	cancel() {
 		if (this.state !== 'running') return;
+		this.#stoppedEarly = true;
 		for (const answer of this.#asked.values()) answer(null);
 		void this.#connection.agent.notify('session/cancel', { sessionId: this.#acpId }).catch(() => {});
 		const turn = this.#turns;
@@ -860,6 +1066,7 @@ class AgentSession {
 		this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停不下来，已经强制停下', { name: this.agent.name }), description: t('再说话时会重新接上这个对话。') });
 		this.#setState('idle');
 		this.sleep('SIGKILL');
+		this.#changed();
 	}
 
 	/** What was going when its turn ended: cut off (status `interrupted`), not left turning. */
@@ -1088,6 +1295,15 @@ class AgentSession {
 		this.#tell({ type: 'item', item });
 	}
 
+	/** `item` put just after the one with the id `after` (followers told where), or at the end. */
+	#addAfter(after, item) {
+		const at = after ? this.items.findIndex((entry) => entry.id === after) : -1;
+		if (at < 0 || at === this.items.length - 1) return this.#add(item);
+		this.items.splice(at + 1, 0, item);
+		this.#byId.set(item.id, item);
+		this.#tell({ type: 'item', item, after });
+	}
+
 	/** `item` in place of the one with its id (`known`), or added. */
 	#put(item, known) {
 		const at = known ? this.items.findIndex((entry) => entry.id === item.id) : -1;
@@ -1232,6 +1448,16 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	if (!lines.length) return '';
 	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
+}
+
+/** Where the first of `words` is in `text`: a line of it around them, its ends cut (…). */
+export function passageOf(text, words) {
+	const flat = String(text).replace(/\s+/gu, ' ').trim();
+	const lower = flat.toLowerCase();
+	const at = Math.max(0, Math.min(...words.map((word) => lower.indexOf(word)).filter((index) => index >= 0), flat.length));
+	const from = Math.max(0, at - 30);
+	const to = Math.min(flat.length, at + 90);
+	return `${from > 0 ? '…' : ''}${flat.slice(from, to)}${to < flat.length ? '…' : ''}`;
 }
 
 /**

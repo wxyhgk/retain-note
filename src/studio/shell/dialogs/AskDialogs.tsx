@@ -96,3 +96,55 @@ export function DeletePageDialog({ title, summary, notes, deleteLabel, canLift, 
 		</Frame>
 	);
 }
+
+/** Going back: with the files changed since (`files`), as they are (`talk`), or not (`cancel`). */
+export type RewindChoice = 'files' | 'talk' | 'cancel';
+export type RewindAsk = { turns: number; files: string[]; done(choice: RewindChoice): void };
+
+/**
+ * 回到这里，改一改再问: what goes (this and what came after), what was said there back in the input; the files the
+ * AI changed since put back as they were, or left as they are.
+ */
+export function RewindDialog({ turns, files, done, onClose }: RewindAsk & { onClose(): void }) {
+	const first = useRef<HTMLButtonElement>(null);
+	const answer = (choice: RewindChoice) => {
+		done(choice);
+		onClose();
+	};
+	return (
+		<Frame
+			id="rewind-dialog"
+			title={t('回到这句话之前')}
+			description={turns > 1 ? t('这句话和它之后的 {count} 轮都会从对话里去掉，AI 也不再记得；这句话放回输入框，改了再发。', { count: turns - 1 }) : t('这句话和 AI 的回答会从对话里去掉，AI 也不再记得；这句话放回输入框，改了再发。')}
+			className="sm:max-w-[520px]"
+			onClose={() => answer('cancel')}
+			focus={() => first.current}
+		>
+			{files.length > 0 && (
+				<>
+					<p className="text-xs text-muted-foreground">{t('这之后 AI 改过 {count} 个文件：', { count: files.length })}</p>
+					<Notes id="rewind-files">
+						{files.map((path) => (
+							<li key={path} className={noteLook}>
+								{path}
+							</li>
+						))}
+					</Notes>
+				</>
+			)}
+			<Actions>
+				<Button type="button" variant="outline" size="sm" onClick={() => answer('cancel')}>
+					{t('取消')}
+				</Button>
+				{files.length > 0 && (
+					<Button id="rewind-talk" type="button" variant="outline" size="sm" onClick={() => answer('talk')}>
+						{t('只退对话，文件不动')}
+					</Button>
+				)}
+				<Button id="rewind-go" ref={first} type="button" size="sm" onClick={() => answer(files.length ? 'files' : 'talk')}>
+					{files.length ? t('对话和文件一起退回') : t('回到这里')}
+				</Button>
+			</Actions>
+		</Frame>
+	);
+}
