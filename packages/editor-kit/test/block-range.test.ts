@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 
-import { BlockRangeSelection, blockRangeKey, blockSpan, selectableBlock } from '../src/studio/editor/block-range.ts';
+import { BlockRangeSelection, blockRangeKey, blockSpan, selectableBlock } from '../blocks/block-range.ts';
 
 function editorSchema() {
 	return new Schema({

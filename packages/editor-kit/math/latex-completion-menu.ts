@@ -1,4 +1,4 @@
-import { currentMacros, renderMathHtml } from '@blog/science/rendering/math.ts';
+import { currentMacros, renderMathHtml } from '@blog/math/render.ts';
 import { completeLatex, latexCommands, type LatexCommand } from './latex-assist.ts';
 import { t } from '@blog/i18n/index.mjs';
 

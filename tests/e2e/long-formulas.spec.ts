@@ -4,7 +4,7 @@ import { appendToFixture, openStudio, resetFixture } from './studio.ts';
 
 // Display formulas wider than their line are shown in lines (at their relations, or a long sum at its + and −),
 // and smaller if still too wide, not scrolled sideways (line-breaks.mjs, fit-formulas.ts). The blog's pages use the same
-// fit-formulas.ts on what the build drew (packages/markdown/test: the lines drawn hidden after the formula).
+// fit-formulas.ts on what the build drew (packages/markdown/test/formula-lines.test.ts: the lines drawn hidden after the formula).
 
 const CHAIN = String.raw`g_x = 4(-1.953125) + 7.5 + 0.3125 = -7.8125 + 7.5 + 0.3125 = 0.3125 - 0.3125 + 0.0000 + 0.0000 + 0.0000 = 0`;
 const SUM = String.raw`E(\zeta) = \frac{\zeta^2}{2} - Z\zeta + \frac{5}{8}\zeta + \sum_{i=1}^{N} \sum_{j>i}^{N} \frac{1}{r_{ij}} + \sum_{i}\left(-\frac{1}{2}\nabla_i^2 - \sum_A \frac{Z_A}{r_{iA}}\right) + \int \rho(\mathbf{r})\, v(\mathbf{r})\, d\mathbf{r} + E_{xc}[\rho]`;

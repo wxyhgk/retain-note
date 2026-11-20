@@ -1,6 +1,7 @@
-import type { EquationLabel } from '@blog/science/rendering/equations.mjs';
-import { renderMathHtml } from '@blog/science/rendering/math.ts';
+import type { EquationLabel } from '@blog/math/equations.mjs';
+import { renderMathHtml } from '@blog/math/render.ts';
 
+import { backslashesBefore } from './backslashes.ts';
 import { markFormula } from './formula-marks.ts';
 
 /**
@@ -11,12 +12,6 @@ import { markFormula } from './formula-marks.ts';
  * keeps the last good drawing; the page shows it as an error only once the
  * typing stops (the CSS waits) or the formula is left.
  */
-
-function backslashesBefore(text: string, index: number): number {
-	let count = 0;
-	for (let at = index - 1; at >= 0 && text[at] === '\\'; at -= 1) count += 1;
-	return count;
-}
 
 /** The formula as far as it is written, `caret` being where the typing is; null when nothing is unfinished. */
 export function writtenSoFar(source: string, caret: number): string | null {

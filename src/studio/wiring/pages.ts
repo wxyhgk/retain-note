@@ -18,7 +18,7 @@ import type { Studio } from './studio';
 import { rememberRecent } from '../state/recent-pages';
 import { saveWebPictures, webPictures } from '../editor/web-pictures';
 import { showHeadingNumbers } from '../editor/heading-numbers';
-import { spaceOutCjk } from '../editor/cjk-spacing';
+import { spaceOutCjk } from '@blog/editor-kit/blocks/cjk-spacing.ts';
 
 
 /** The page open last, kept on this machine: what the Studio opens again when it is started, not the first page. */

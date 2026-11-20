@@ -3,8 +3,8 @@ import test from 'node:test';
 
 import katex from 'katex';
 
-import { numberEquations, prepareFormula, resolveReferences } from '../rendering/equations.mjs';
-import { katexOptions, mergeMacros } from '../rendering/katex-options.mjs';
+import { numberEquations, prepareFormula, resolveReferences } from '../equations.mjs';
+import { katexOptions, mergeMacros } from '../katex-options.mjs';
 
 const render = (source: string, displayMode = true) =>
 	katex.renderToString(source, { ...katexOptions, output: 'html', displayMode, macros: {} });

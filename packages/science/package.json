@@ -1,13 +1,12 @@
 {
   "name": "@blog/science",
   "private": true,
-  "description": "Chemistry and formulas in notes: molecule and cube parsers, RDKit and fast-mol drawing in the browser, KaTeX with mhchem and numbered equations.",
+  "description": "Chemistry in notes: molecule and cube parsers, RDKit and fast-mol drawing in the browser, the elements and units the readers share.",
   "type": "module",
   "exports": {
     "./*": "./*"
   },
   "dependencies": {
-    "@blog/i18n": "*",
-    "katex": "^0.18.2"
+    "@blog/i18n": "*"
   }
 }

@@ -4,8 +4,8 @@ import test from 'node:test';
 import { Schema, type Node as ProseNode } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 
-import { duplicateBlocks, linkInputRule, moveBlocks, selectBlockInHand, selectTextblock, todoInputRule, unlistAtStart, writeAtEnd } from '../src/studio/editor/block-keys.ts';
-import { BlockRangeSelection, blockRangeKey } from '../src/studio/editor/block-range.ts';
+import { duplicateBlocks, linkInputRule, moveBlocks, selectBlockInHand, selectTextblock, todoInputRule, unlistAtStart, writeAtEnd } from '../blocks/block-keys.ts';
+import { BlockRangeSelection, blockRangeKey } from '../blocks/block-range.ts';
 
 const schema = new Schema({
 	nodes: {

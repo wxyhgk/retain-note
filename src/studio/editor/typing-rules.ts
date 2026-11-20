@@ -4,7 +4,7 @@ import { InputRule, inputRules, textblockTypeInputRule, wrappingInputRule } from
 import { Plugin, PluginKey, type Transaction } from '@milkdown/prose/state';
 import { $prose } from '@milkdown/utils';
 
-import { todoInputRule } from './block-keys.ts';
+import { todoInputRule } from '@blog/editor-kit/blocks/block-keys.ts';
 
 /**
  * The Markdown shortcuts as a Chinese input method types them (as SiYuan

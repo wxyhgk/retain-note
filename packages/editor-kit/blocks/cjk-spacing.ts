@@ -1,5 +1,5 @@
-import type { Mark, Node as ProseNode } from 'prosemirror-model';
-import type { EditorView } from 'prosemirror-view';
+import type { Mark, Node as ProseNode } from '@milkdown/prose/model';
+import type { EditorView } from '@milkdown/prose/view';
 
 /**
  * 中英文之间加空格 (SiYuan's 优化排版, pangu's rule): a space between Chinese and Latin letters or digits that touch

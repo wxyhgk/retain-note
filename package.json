@@ -30,6 +30,7 @@
     "@blog/i18n": "*",
     "@blog/process": "*",
     "@blog/markdown": "*",
+    "@blog/math": "*",
     "@blog/office": "*",
     "@blog/science": "*",
     "@codemirror/language-data": "^6.5.2",

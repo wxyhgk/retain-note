@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import { SKIP, visitParents } from 'unist-util-visit-parents';
 
 import { t } from '@blog/i18n/index.mjs';
-import { numberEquations, prepareFormula, resolveReferences, unresolvedReferences } from '@blog/science/rendering/equations.mjs';
-import { katexOptions, lenientOptions, mergeMacros } from '@blog/science/rendering/katex-options.mjs';
-import { breakIntoLines } from '@blog/science/rendering/line-breaks.mjs';
+import { numberEquations, prepareFormula, resolveReferences, unresolvedReferences } from '../equations.mjs';
+import { katexOptions, lenientOptions, mergeMacros } from '../katex-options.mjs';
+import { breakIntoLines } from '../line-breaks.mjs';
 
 const require = createRequire(import.meta.url);
 const katex = require('katex');

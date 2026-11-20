@@ -1,5 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 
+import { backslashesBefore } from './backslashes.ts';
+
 /**
  * Help typing LaTeX: completing `\al` to `\alpha`, pairing braces, and Tab
  * to the next `{}`. These work on a formula's text and the caret in it, so
@@ -122,12 +124,6 @@ export function latexCommands(macros: Record<string, unknown> = {}): LatexComman
 	const own = macroCommands(macros);
 	const names = new Set(own.map((command) => command.name));
 	return [...own, ...BUILT_IN.filter((command) => !names.has(command.name))];
-}
-
-function backslashesBefore(text: string, index: number): number {
-	let count = 0;
-	for (let at = index - 1; at >= 0 && text[at] === '\\'; at -= 1) count += 1;
-	return count;
 }
 
 /** The command being typed at the caret, `\al|` or `\al|pha`: what it replaces, and its letters before the caret. */

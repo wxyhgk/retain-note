@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 
-import { softBreakTransaction } from '../src/studio/editor/paragraph-breaks.ts';
+import { softBreakTransaction } from '../blocks/paragraph-breaks.ts';
 
 function editorSchema() {
 	return new Schema({

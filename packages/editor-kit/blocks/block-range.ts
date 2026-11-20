@@ -1,4 +1,4 @@
-import type { Node as ProseNode } from 'prosemirror-model';
+import type { Node as ProseNode } from '@milkdown/prose/model';
 import { Selection, SelectionRange, TextSelection, type EditorState } from '@milkdown/prose/state';
 import type { Mappable } from '@milkdown/prose/transform';
 

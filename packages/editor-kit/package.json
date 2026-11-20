@@ -1,7 +1,7 @@
 {
   "name": "@blog/editor-kit",
   "private": true,
-  "description": "Parts of the Studio's Milkdown editors that know nothing of the Studio: formulas edited in place (inline and display, completions, \\tag numbers, \\(…\\) brackets) and what drawing near the screen and an edit's changed range need.",
+  "description": "Parts of the Studio's Milkdown editors that know nothing of the Studio: formulas edited in place (inline and display, completions, \\tag numbers, \\(…\\) brackets), what drawing near the screen and an edit's changed range need, and block selections and keys, paragraph breaks, table actions and CJK spacing.",
   "type": "module",
   "exports": {
     "./*": "./*"
@@ -9,7 +9,7 @@
   "dependencies": {
     "@blog/i18n": "*",
     "@blog/markdown": "*",
-    "@blog/science": "*",
+    "@blog/math": "*",
     "@milkdown/ctx": "^7.22.0",
     "@milkdown/kit": "^7.22.0",
     "@milkdown/prose": "^7.22.0",
