@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { atomicWriteText } from '../files/atomic-write.mjs';
+import { atomicWriteText } from './atomic-write.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**

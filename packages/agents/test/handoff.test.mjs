@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { handoffOf } from './handoff.mjs';
+import { handoffOf } from '../handoff.mjs';
 
 const user = (text, extra = {}) => ({ kind: 'user', id: text, text, ...extra });
 const said = (text) => ({ kind: 'message', id: `m-${text}`, text });

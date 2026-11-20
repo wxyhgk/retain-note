@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { AgentSessions } from './agent-sessions.mjs';
-import { ChatStore } from './chat-store.mjs';
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { piInProcess } from './pi-agent.mjs';
 
 /**
  * A service as OpenAI's chat completions (streamed): asked to run something, it calls pi's shell tool, then says what
@@ -106,7 +107,7 @@ test('pi in this process: no process started; words and a command (in the Studio
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good'), STUDIO_MARK: 'studio' };
 	const store = new ChatStore(join(cwd, 'chats'));
 	// No adapter there to start: binFolder has none.
-	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store });
 	const session = await first.start({ agent, cwd, env });
 	assert.equal(session.state, 'idle');
 	assert.deepEqual(session.summary().configOptions.find((option) => option.id === 'model').currentValue, 'fake/m1');
@@ -155,7 +156,7 @@ test('pi in this process: no process started; words and a command (in the Studio
 	first.closeAll();
 
 	// After a restart: woken, pi's own session of before loaded, what was said there.
-	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store });
 	t.after(() => second.closeAll());
 	const back = await second.find(session.id);
 	await second.wake(back, { agent, env });
@@ -166,7 +167,7 @@ test('pi in this process: no process started; words and a command (in the Studio
 	assert.ok(told.filter((role) => role === 'user').length >= 3, `pi 带上了之前说过的话：${told}`);
 
 	// A key the service refuses: said where the answer would be.
-	const refused = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	const refused = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
 	t.after(() => refused.closeAll());
 	const wrong = await refused.start({ agent, cwd, env: { ...env, PI_CODING_AGENT_DIR: await piFolder(join(cwd, 'wrong'), service.url, 'bad') } });
 	wrong.prompt('你好');
@@ -181,7 +182,7 @@ test('pi with a model said to hold a million: used by 272k at most; past 200k, a
 	const service = await fakeService(t);
 	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good', { contextWindow: 1_048_576 }) };
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent, cwd, env });
 
@@ -251,7 +252,7 @@ test('pi’s subagents (its subagent extension): each shown apart as it goes, wh
 	const folder = await piFolder(cwd, service.url, 'good');
 	await mkdir(join(folder, 'extensions'), { recursive: true });
 	await writeFile(join(folder, 'extensions', 'fake-subagent.js'), FAKE_SUBAGENT);
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store: new ChatStore(join(cwd, 'chats')) });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store: new ChatStore(join(cwd, 'chats')) });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder } });
 	const seen = [];
@@ -288,7 +289,7 @@ test('pi asks no one before a command, so the Studio does: a push refused, delet
 	await mkdir(join(cwd, 'old-notes'));
 	const service = await fakeService(t);
 	const folder = await piFolder(cwd, service.url, 'good');
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store: new ChatStore(join(cwd, 'chats')) });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store: new ChatStore(join(cwd, 'chats')) });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder } });
 
@@ -325,7 +326,7 @@ test('pi: a turn gone wrong, gone on with where it broke (重试): its broken an
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
 
@@ -349,7 +350,7 @@ test('pi: gone back to before something said (回退): its session goes back alo
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
 	for (const said of ['第一句', '第二句', '第三句']) {

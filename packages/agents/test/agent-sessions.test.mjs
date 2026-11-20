@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { AgentSessions, contextBlock, titleFrom, withContext } from './agent-sessions.mjs';
-import { ChatStore } from './chat-store.mjs';
-import { TurnCheckpoints } from './turn-checkpoints.mjs';
+import { AgentSessions, contextBlock, titleFrom, withContext } from '../agent-sessions.mjs';
+import { ChatStore } from '../chat-store.mjs';
+import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
-const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
 
 /** A conversation with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs), and every event it sends. */
@@ -463,7 +463,7 @@ test('read back after the Studio went mid-turn: what was going is cut off, a sub
 });
 
 test('a file’s change kept as the change and a few lines around it, not the whole file twice', async () => {
-	const { trimmedDiff } = await import('./agent-sessions.mjs');
+	const { trimmedDiff } = await import('../agent-sessions.mjs');
 	const lines = Array.from({ length: 1000 }, (_, at) => `第 ${at + 1} 行`);
 	const changed = lines.map((line, at) => (at === 499 ? '改过的第 500 行' : line));
 	const kept = trimmedDiff({ type: 'diff', path: '/a/index.md', oldText: lines.join('\n'), newText: changed.join('\n') });

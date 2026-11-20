@@ -1,31 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
-import {
-	againConversation,
-	answerConversation,
-	closeConversation,
-	deleteConversation,
-	followConversation,
-	forkConversation,
-	listConversations,
-	rewindConversation,
-	undoConversationChanges,
-	conversationChange,
-	pageConversation,
-	panelModels,
-	piModels,
-	setConversationOption,
-	startConversation,
-	answerQuestion,
-	keepConversationFile,
-	keepConversationPicture,
-	stopConversation,
-	switchConversation,
-	tellConversation,
-	type Conversation,
-	type ConversationEvent,
-	type ConversationItem,
-	type AsideRecord,
-} from '../../api/client';
+import { serverConversations, type ConversationApi } from './conversation-api';
+import { followedAfter } from './panel-events';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
@@ -225,11 +201,11 @@ function when(iso: string | undefined): string {
 export type PanelActions = ReturnType<typeof createPanelState>['actions'];
 
 /**
- * The AI panel's conversation and what goes with it: which AI, the conversation followed (server/ai/agent-sessions.mjs,
+ * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
  * over the Agent Client Protocol), what is typed and told with it. The panel (AiPanel.tsx) draws `store`; its buttons
- * call `actions`.
+ * call `actions`. `api`: what it asks the server (a stand-in in a test).
  */
-export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
+export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: ConversationApi = serverConversations) {
 	const store: Store<PanelState> = createStore<PanelState>({
 		agents: [],
 		agent: '',
@@ -293,7 +269,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 
 	async function read(): Promise<void> {
 		try {
-			const known = await listConversations();
+			const known = await api.listConversations();
 			const chosen = remembered(AGENT_KEY);
 			const agents = known.agents;
 			set({ agents, agent: agents.some((agent) => agent.id === chosen) ? chosen! : agents.some((agent) => agent.id === known.default) ? known.default : (agents[0]?.id ?? '') });
@@ -320,7 +296,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		set({ starting: true });
 		say(t('正在启动 {name}…', { name: get().agents.find((entry) => entry.id === agent)?.name ?? 'AI' }));
 		// Listed (AI 问答) once something is said in it, not before.
-		const started = startConversation(agent).then(chosenAgain).then(
+		const started = api.startConversation(agent).then(chosenAgain).then(
 			(made) => {
 				if (starting === started) {
 					starting = null;
@@ -347,7 +323,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		const { conversation, items } = get();
 		const unused = conversation && !items.length ? conversation : null;
 		const made = begin();
-		if (unused) void closeConversation(unused.id).catch(() => {});
+		if (unused) void api.closeConversation(unused.id).catch(() => {});
 		return made;
 	}
 
@@ -365,7 +341,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			if (typeof value !== 'string' || value === option.currentValue || !SHOWN_OPTIONS.includes(option.category ?? option.id)) continue;
 			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 			if (!choices.some((choice) => choice.value === value)) continue;
-			now = await setConversationOption(made.id, option.id, value).catch(() => now);
+			now = await api.setConversationOption(made.id, option.id, value).catch(() => now);
 		}
 		return now;
 	}
@@ -378,7 +354,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
-		if (next) unfollow = followConversation(next.id, receive);
+		if (next) unfollow = api.followConversation(next.id, receive);
 	}
 
 	/** Words streaming in, by item: drawn once a frame, not once a piece. */
@@ -393,34 +369,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 
 	function receive(event: ConversationEvent): void {
 		if (event.type !== 'append') flushPieces();
+		// What it shows of the conversation (its items, the 问问 kept with it), as the event changes it.
+		const was = get();
+		const change = followedAfter(was, event);
+		if (change) set(change);
 		switch (event.type) {
 			case 'all':
 				lost = false;
-				set({ conversation: event.session, items: [...event.items], asides: event.asides ?? [] });
 				break;
-			case 'aside': {
-				const { asides } = get();
-				const at = asides.findIndex((entry) => entry.id === event.aside.id);
-				set({ asides: at >= 0 ? asides.map((entry, index) => (index === at ? event.aside : entry)) : [...asides, event.aside] });
-				break;
-			}
 			case 'lost':
 				lost = true;
 				break;
 			case 'item': {
-				const { conversation, items } = get();
+				const { conversation } = get();
 				// Something said: the conversation is listed now.
 				if (event.item.kind === 'user' && conversation) host.changed?.(conversation.id);
-				const at = items.findIndex((entry) => entry.id === event.item.id);
-				const after = event.after ? items.findIndex((entry) => entry.id === event.after) : -1;
-				if (at >= 0) set({ items: items.map((entry, index) => (index === at ? event.item : entry)) });
-				else if (after >= 0) set({ items: [...items.slice(0, after + 1), event.item, ...items.slice(after + 1)] });
-				else set({ items: [...items, event.item] });
-				break;
-			}
-			case 'gone': {
-				const gone = new Set(event.ids);
-				set({ items: get().items.filter((item) => !gone.has(item.id)), asides: get().asides.filter((aside) => !gone.has(aside.item)) });
 				break;
 			}
 			case 'append':
@@ -428,8 +391,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 				frame ||= requestAnimationFrame(flushPieces);
 				return;
 			case 'session': {
-				const before = get().conversation;
-				set({ conversation: event.session });
+				const before = was.conversation;
 				if (before?.id === event.session.id && (before.title !== event.session.title || before.updated !== event.session.updated)) host.changed?.(event.session.id);
 				if (before?.state === 'running' && event.session.state === 'running') runningSince ??= Date.now();
 				if (before?.state !== 'running' && event.session.state === 'running') runningSince = Date.now();
@@ -532,9 +494,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		if (selecting && !selection) host.toast(t('选中的内容没能附上（页面没保存好），这句话只带了页面'));
 		const widgets = toldSince(target.id);
 		try {
-			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => keepConversationPicture(target.id, picture.blob))))];
-			const files = [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => keepConversationFile(target.id, attachment.file))))];
-			await tellConversation(
+			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
+			const files = [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => api.keepConversationFile(target.id, attachment.file))))];
+			await api.tellConversation(
 				target.id,
 				text,
 				{
@@ -585,7 +547,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			set({ switching: true });
 			say(t('正在换到 {name}…', { name: choice.name || (get().agents.find((agent) => agent.id === choice.agent)?.name ?? 'AI') }));
 			try {
-				now = await switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
+				now = await api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
 			} catch (error) {
 				say(error instanceof Error ? error.message : t('没能换'), true);
 				return false;
@@ -608,7 +570,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		if (!shown) return false;
 		const agent = shown.agent.id;
 		try {
-			const changed = await setConversationOption(shown.id, id, value);
+			const changed = await api.setConversationOption(shown.id, id, value);
 			if (get().conversation?.id === changed.id) set({ conversation: changed });
 			let chosen: Record<string, string> = {};
 			try {
@@ -629,7 +591,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		const shown = get().conversation;
 		if (!shown || shown.state === 'running') return;
 		try {
-			await againConversation(shown.id);
+			await api.againConversation(shown.id);
 		} catch (error) {
 			say(error instanceof Error ? error.message : t('没能重试'), true);
 		}
@@ -651,7 +613,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		const choice = await askRewind(turns, files);
 		if (!choice) return;
 		try {
-			const back = await rewindConversation(shown.id, item, choice === 'files');
+			const back = await api.rewindConversation(shown.id, item, choice === 'files');
 			set({ draft: back.text, quotes: back.quotes, focusAsked: get().focusAsked + 1 });
 			if (back.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: back.failed.length, paths: back.failed.map((entry) => entry.path).join('、') }));
 			else if (back.restored.length) host.toast(t('已退回 {count} 个文件', { count: back.restored.length }));
@@ -665,7 +627,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		const shown = get().conversation;
 		if (!shown) return;
 		try {
-			const made = await forkConversation(shown.id, item);
+			const made = await api.forkConversation(shown.id, item);
 			follow(made);
 			host.changed?.(made.id);
 			host.toast(t('已另开一个对话，原来的那个照旧'));
@@ -679,10 +641,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		const shown = get().conversation;
 		if (!shown) return;
 		try {
-			let done = await undoConversationChanges(shown.id, item, paths);
+			let done = await api.undoConversationChanges(shown.id, item, paths);
 			if (done.changedSince.length) {
 				if (!window.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: done.changedSince.join('\n') }))) return;
-				done = await undoConversationChanges(shown.id, item, paths, true);
+				done = await api.undoConversationChanges(shown.id, item, paths, true);
 			}
 			if (done.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: done.failed.length, paths: done.failed.map((entry) => entry.path).join('、') }));
 			else if (done.restored.length) host.toast(t('已撤销 {count} 个文件的改动', { count: done.restored.length }));
@@ -694,7 +656,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 	/** 搜索对话: the one chosen shown. */
 	function search(): void {
 		searchChats((id) => {
-			void listConversations().then((known) => {
+			void api.listConversations().then((known) => {
 				const found = known.conversations.find((entry) => entry.id === id);
 				if (found) follow(found);
 				else host.toast(t('没有这个对话了'));
@@ -705,7 +667,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 	async function steer(id: string, text: string): Promise<void> {
 		set({ draft: '' });
 		try {
-			await tellConversation(id, text, {}, { steer: true });
+			await api.tellConversation(id, text, {}, { steer: true });
 		} catch (error) {
 			set({ draft: text });
 			say(error instanceof Error ? error.message : t('没发出去'), true);
@@ -765,7 +727,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		sendOrStop(): void {
 			const shown = get().conversation;
 			if (shown?.state !== 'running') return void submit();
-			void stopConversation(shown.id).catch((error: unknown) => {
+			void api.stopConversation(shown.id).catch((error: unknown) => {
 				host.toast(error instanceof Error ? error.message : t('没能停下'));
 				// Perhaps not going on any more (its server restarted): shown as it is now.
 				follow(get().conversation);
@@ -794,7 +756,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		async services(agent: string): Promise<MenuService[]> {
 			const kind = get().agents.find((entry) => entry.id === agent)?.kind;
 			if (kind === 'claude') {
-				const shown = await panelModels();
+				const shown = await api.panelModels();
 				return shown.providers.map((entry) => ({
 					id: entry.id,
 					name: entry.name,
@@ -802,7 +764,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 					models: entry.main ? [{ value: 'default', name: entry.main }, ...(entry.fast && entry.fast !== entry.main ? [{ value: 'haiku', name: t('{fast}（快）', { fast: entry.fast }) }] : [])] : [],
 				}));
 			}
-			if (kind === 'pi') return (await piModels()).providers.filter((entry) => entry.env).map((entry) => ({ id: entry.id, name: entry.name, usable: entry.hasKey, models: [] }));
+			if (kind === 'pi') return (await api.piModels()).providers.filter((entry) => entry.env).map((entry) => ({ id: entry.id, name: entry.name, usable: entry.hasKey, models: [] }));
 			return [];
 		},
 		newConversation(): void {
@@ -828,7 +790,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		/** A file a turn changed, before and after. */
 		changeOf: (item: string, path: string) => {
 			const shown = get().conversation;
-			return shown ? conversationChange(shown.id, item, path) : Promise.reject(new Error(t('没有对话')));
+			return shown ? api.conversationChange(shown.id, item, path) : Promise.reject(new Error(t('没有对话')));
 		},
 		/** 搜索对话. */
 		search,
@@ -884,18 +846,18 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			const said = queued.find((entry) => entry.id === id);
 			if (!said || !conversation) return;
 			set({ queued: [said, ...queued.filter((entry) => entry !== said)] });
-			void stopConversation(conversation.id).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能停下')));
+			void api.stopConversation(conversation.id).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能停下')));
 		},
 		/** A question it asked, answered. */
-		answerQuestion(item: string, answer: Parameters<typeof answerQuestion>[2]): void {
+		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): void {
 			const shown = get().conversation;
 			if (!shown) return;
-			answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			api.answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
 		},
 		answer(item: string, option: string): void {
 			const shown = get().conversation;
 			if (!shown) return;
-			answerConversation(shown.id, item, option).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			api.answerConversation(shown.id, item, option).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
 		},
 		/** Nothing said after its work: asked to say it. */
 		resume(): void {
@@ -918,7 +880,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			if (get().full) return host.closeWhole?.();
 			const shown = get().conversation;
 			// Listed there once it is kept.
-			void (shown ? pageConversation(shown.id).catch(() => null) : Promise.resolve(null)).then(() => host.openWhole?.());
+			void (shown ? api.pageConversation(shown.id).catch(() => null) : Promise.resolve(null)).then(() => host.openWhole?.());
 		},
 		/** 显示方式: in the side, floating, or whole (as Notion's AI chat). */
 		layout(anchor: HTMLElement): void {
@@ -926,7 +888,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 		},
 		/** 对话记录: the other conversations, to go on with; the one shown, to delete. */
 		history(anchor: HTMLElement): void {
-			void listConversations().then((known) => {
+			void api.listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
 				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, 'separator'];
@@ -943,7 +905,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 						label: t('删除这个对话'),
 						action: () => {
 							if (!window.confirm(t('删除对话「{title}」？\n它在 chats/ 里的记录也会删掉，不能恢复。', { title: shown.title || t('新对话') }))) return;
-							void deleteConversation(shown.id).then(
+							void api.deleteConversation(shown.id).then(
 								() => void begin(),
 								(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能删除')),
 							);
@@ -1017,7 +979,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost) {
 			showing = (async () => {
 				try {
 					await load();
-					const entry = (await listConversations()).conversations.find((candidate) => candidate.id === id);
+					const entry = (await api.listConversations()).conversations.find((candidate) => candidate.id === id);
 					if (entry) follow(entry);
 					else say(t('找不到这个对话（可能已经删了）'), true);
 				} catch (error) {

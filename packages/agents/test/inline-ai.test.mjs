@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { AgentSessions } from './agent-sessions.mjs';
-import { InlineAi, promptFor } from './inline-ai.mjs';
+import { AgentSessions } from '../agent-sessions.mjs';
+import { InlineAi, promptFor } from '../inline-ai.mjs';
 
-const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const article = { title: '方法', path: 'method/index.md' };
 
 test('what the AI in the editor is told: the article, what is around, what to change, and to give back Markdown alone', () => {

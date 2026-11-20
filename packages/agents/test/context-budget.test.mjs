@@ -4,7 +4,7 @@ import test from 'node:test';
 import { isContextOverflow } from '@earendil-works/pi-ai/compat';
 import { SettingsManager } from '@earendil-works/pi-coding-agent';
 
-import { contextTokens, tooLong, usableWindow, USABLE_CONTEXT, withinBudget } from './context-budget.mjs';
+import { contextTokens, tooLong, usableWindow, USABLE_CONTEXT, withinBudget } from '../context-budget.mjs';
 
 const million = { provider: 'opencode-go', id: 'muse-spark-1.3-contributor', contextWindow: 1_048_576 };
 const small = { provider: 'deepseek', id: 'deepseek-chat', contextWindow: 128_000 };

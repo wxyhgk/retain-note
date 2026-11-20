@@ -1,10 +1,10 @@
 import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { Asides } from '../ai/ai-aside.mjs';
-import { InlineAi } from '../ai/inline-ai.mjs';
+import { Asides } from '@blog/agents/ai-aside.mjs';
+import { InlineAi } from '@blog/agents/inline-ai.mjs';
 import { accountsLoggedIn, PiModels } from '../ai/panel-models.mjs';
-import { noPushEnv } from '../ai/risky-commands.mjs';
+import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -19,7 +19,7 @@ const WORDS_MAX = 2000;
 const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
 /**
- * The AI panel's conversations (agent-sessions.mjs): the agents it can talk to (those with an ACP adapter) and the
+ * The AI panel's conversations (@blog/agents/agent-sessions.mjs): the agents it can talk to (those with an ACP adapter) and the
  * conversations going on; one begun, in the open article's folder or the repository; what it is told, stopped,
  * the leave it asks answered, its options (model, mode, effort) set; followed as events; closed.
  * @param {import('../api.mjs').StudioApi} api
@@ -254,7 +254,7 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 	api.put('/panel-models/pi', async ({ json }) => piModels.set(await json()));
 	api.post('/panel-models/pi/check', () => piModels.check());
 
-	// The AI in the editor (inline-ai.mjs): a session of the AI chosen made ready; one thing asked; stopped.
+	// The AI in the editor (@blog/agents/inline-ai.mjs): a session of the AI chosen made ready; one thing asked; stopped.
 	const inline = new InlineAi({
 		sessions: conversations,
 		cwd: blogRoot,
@@ -285,7 +285,7 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		return { id: params.id };
 	});
 
-	// 问问: a question beside a conversation, of words selected in one of its answers, answered in a card over it (ai-aside.mjs).
+	// 问问: a question beside a conversation, of words selected in one of its answers, answered in a card over it (@blog/agents/ai-aside.mjs).
 	const asides = new Asides({ inline, conversations });
 	api.post('/conversations/:id/aside', async ({ params, json }) => {
 		const asked = await json();

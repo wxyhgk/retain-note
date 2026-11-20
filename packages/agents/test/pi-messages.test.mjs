@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { plainTextAfterCalls } from './pi-messages.mjs';
+import { plainTextAfterCalls } from '../pi-messages.mjs';
 
 const signed = (text, id) => ({ type: 'text', text, textSignature: JSON.stringify({ v: 1, id, phase: 'commentary' }) });
 const thinking = { type: 'thinking', thinking: '', thinkingSignature: '{"id":"rs_t","type":"reasoning"}' };

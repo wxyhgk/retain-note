@@ -3,7 +3,8 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { ArrowUp, ChevronDown, ChevronUp, Copy, FilePlus2, Square, TextQuote, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { askAside, closeAside, followAside, stopAside, type AsideRecord, type Conversation, type ConversationEvent, type ConversationItem } from '../../api/client';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { askAside, closeAside, followAside, stopAside } from '../../api/conversations';
 import { EDGES, type Size } from '../../common/floating-box';
 import { keep, kept } from '../../common/kept';
 import { useFloatingBox } from '../../common/use-floating-box';
@@ -40,7 +41,7 @@ function placed(rect: AsideAsk['rect'], size: { width: number; height: number } 
 
 /**
  * 问问: a card over the conversation, for questions of the words selected in an answer (a concept explained), asked of
- * the conversation's AI in a session of its own (server/ai/ai-aside.mjs) that is told the whole conversation; asked
+ * the conversation's AI in a session of its own (@blog/agents/ai-aside.mjs) that is told the whole conversation; asked
  * again there, it goes on. Nothing of it is said in the conversation, unless put there (放进对话) or in the page.
  */
 export function Aside({ conversation, ask, onClose }: { conversation: Conversation; ask: AsideAsk; onClose(): void }) {
