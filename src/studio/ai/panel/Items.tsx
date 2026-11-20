@@ -1,9 +1,9 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
 
-import { Copy, FilePlus2, GitBranch, Paperclip, PencilLine, RotateCcw, type LucideIcon } from 'lucide-react';
+import { Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { ChangedFile, Conversation, ConversationItem, Subagent } from '../../api/client';
+import type { AsideRecord, ChangedFile, Conversation, ConversationItem, Subagent } from '../../api/client';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
@@ -187,7 +187,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 }
 
 /** What the AI said, block by block as in an article; under it, all of it put in, or copied as Markdown. */
-function Message({ item, last }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean }) {
+function Message({ item, last, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; asides?: AsideRecord[] }) {
 	const { actions, conversation } = useItems();
 	const whole = item.text.trim();
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
@@ -201,6 +201,27 @@ function Message({ item, last }: { item: Extract<ConversationItem, { kind: 'mess
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
 				</div>
 			)}
+			{/* 问问 asked of it before, kept: each opened again, what was asked and answered in it. */}
+			{asides?.length ? (
+				<div className="ai-asides">
+					{asides.map((aside) => (
+						<button
+							key={aside.id}
+							type="button"
+							className="ai-aside-chip"
+							title={aside.turns.map((turn) => turn.question).join('\n')}
+							onClick={(event) => {
+								const rect = event.currentTarget.getBoundingClientRect();
+								actions.openAside({ item: aside.item, selected: aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: aside });
+							}}
+						>
+							<MessageCircleQuestion aria-hidden />
+							<span className="ai-aside-chip-words">{t('问问「{words}」', { words: aside.selected.replace(/\s+/gu, ' ').trim() })}</span>
+							<span className="ai-aside-chip-count">{aside.turns.length}</span>
+						</button>
+					))}
+				</div>
+			) : null}
 		</div>
 	);
 }
@@ -665,14 +686,15 @@ const toldWith = (notice: ConversationItem | undefined): notice is Extract<Conve
  * What an item needs of the others: whether it is the last; a leave asked, the tool call it is for; an error, the
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[]): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[] } {
+	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
 	const before = item.kind === 'error' ? items[at - 1] : undefined;
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
 	// What a turn changed, listed after it, is not what it ended with (its error's buttons, 继续 after a stop, stay).
 	const end = items.findLast((entry) => entry.kind !== 'changes');
-	return { item, last: end === item, ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
+	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
 }
 
 /**
@@ -702,13 +724,13 @@ function Failed({ item, tried, last }: { item: Extract<ConversationItem, { kind:
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, tool, tried, inCard }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean }) {
+export const Item = memo(function Item({ item, last, tool, tried, inCard, asides }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[] }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} />;
+			return <Message item={item} last={last} asides={asides} />;
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':

@@ -63,12 +63,20 @@ test('问问: a question beside a conversation, told the whole of it and the wor
 	await asides.ask({ conversation: main.id, aside, agent: 'claude', item: answer.id, selected: '质量', question: '再简单点' });
 	await answered(asides, aside);
 	assert.equal(shown.filter((item) => item.kind === 'message').at(-1).text, '旁支回答：再简单点');
-	// The conversation as it was: nothing said in it.
+	// The conversation as it was: nothing said in it; what was asked kept with it, not in it.
 	assert.equal(main.items.length, before);
+	assert.deepEqual(main.asides.map((kept) => [kept.id, kept.item, kept.selected, kept.turns]), [[aside, answer.id, '质量', [{ question: '解释一下这个', answer: '旁支回答：解释一下这个（看到了 1 句作者的话，选中「质量」）' }, { question: '再简单点', answer: '旁支回答：再简单点' }]]]);
+	assert.equal(main.record().asides.length, 1);
 
+	// Closed, opened again: a new session, told what was asked before; kept as one.
 	asides.close(aside);
 	assert.equal(asides.has(aside), false);
-	await assert.rejects(asides.ask({ conversation: main.id, aside, agent: 'claude', item: answer.id, selected: '', question: '还在吗' }), /已经关了/u);
+	assert.deepEqual(await asides.ask({ conversation: main.id, aside, agent: 'claude', item: answer.id, selected: '', question: '还有呢' }), { aside });
+	await answered(asides, aside);
+	assert.equal(main.asides.length, 1);
+	assert.equal(main.asides[0].turns.at(-1).answer, '旁支回答：还有呢（看到了 1 句作者的话，选中「质量」，之前问过 2 次）');
+	asides.close(aside);
+	await assert.rejects(asides.ask({ conversation: main.id, aside: 'none', agent: 'claude', item: answer.id, selected: '', question: '还在吗' }), /没有这个问问的记录/u);
 	await assert.rejects(asides.ask({ conversation: main.id, agent: 'claude', item: answer.id, selected: '', question: ' ' }), /要说点什么/u);
 });
 

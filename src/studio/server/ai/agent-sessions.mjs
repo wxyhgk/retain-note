@@ -320,7 +320,9 @@ export class AgentSessions {
 		const items = structuredClone(source.items.slice(0, end)).map((entry) => (entry.kind === 'permission' && !entry.chosen ? { ...entry, chosen: 'cancelled' } : entry));
 		const now = new Date().toISOString();
 		const summary = source.summary();
-		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null };
+		const kept = new Set(items.map((entry) => entry.id));
+		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}) };
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		return (await this.find(record.id)).summary();
@@ -457,6 +459,12 @@ class AgentSession {
 	error = '';
 	/** @type {Array<Record<string, any>>} */
 	items = [];
+	/**
+	 * 问问 asked beside it (ai-aside.mjs), kept with it but not in it (its AI never told): each its id, the answer it
+	 * was asked of (`item`) and the words selected, its questions and answers (`turns`).
+	 * @type {Array<{ id: string, item: string, selected: string, created: string, turns: Array<{ question: string, answer: string, failed?: string }> }>}
+	 */
+	asides = [];
 	/** @type {Map<string, Record<string, any>>} */
 	#byId = new Map();
 	/** @type {Set<(event: Record<string, any>) => void>} */
@@ -535,6 +543,7 @@ class AgentSession {
 		});
 		for (const item of session.items) session.#byId.set(item.id, item);
 		session.#acpId = record.acpSessionId ?? null;
+		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.page = page;
 		session.madePage = true;
 		// Kept before pages were added to turn by turn: all of it was written on it.
@@ -584,7 +593,7 @@ class AgentSession {
 	record() {
 		this.updated = new Date().toISOString();
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}) };
 	}
 
 	/**
@@ -604,7 +613,7 @@ class AgentSession {
 
 	/** Follows the conversation: told it whole at once, then each change. Returns how to stop. */
 	subscribe(listener) {
-		listener({ type: 'all', session: this.summary(), items: this.items });
+		listener({ type: 'all', session: this.summary(), items: this.items, asides: this.asides });
 		this.#listeners.add(listener);
 		return () => this.#listeners.delete(listener);
 	}
@@ -906,6 +915,13 @@ class AgentSession {
 		return this.checkpoints.texts(changes.from, changes.to, path);
 	}
 
+	/** A 问问 asked beside it, kept with it as it now is (asked again: in its place); followers told. */
+	keepAside(aside) {
+		const at = this.asides.findIndex((entry) => entry.id === aside.id);
+		this.asides = at >= 0 ? this.asides.map((entry, index) => (index === at ? aside : entry)) : [...this.asides, aside];
+		this.#tell({ type: 'aside', aside });
+	}
+
 	/** Items taken out of the conversation (what said a turn went wrong, gone on with now); its page still had them up to before. */
 	#drop(gone) {
 		if (!gone.length) return;
@@ -917,6 +933,8 @@ class AgentSession {
 		}
 		this.items = this.items.filter((item) => !ids.has(item.id));
 		for (const id of ids) this.#byId.delete(id);
+		// What was asked beside the answers taken out goes with them.
+		this.asides = this.asides.filter((aside) => !ids.has(aside.item));
 		this.#tell({ type: 'gone', ids: [...ids] });
 	}
 

@@ -483,8 +483,12 @@ export type ConversationItem =
 export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };
 /** A conversation found by its words: where they are (the author's, or the AI's). */
 export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };
+/** 问问 asked beside a conversation (server/ai/ai-aside.mjs), kept with it: of which answer, the words, what was asked and answered. */
+export type AsideRecord = { id: string; item: string; selected: string; created: string; turns: Array<{ question: string; answer: string; failed?: string }> };
 export type ConversationEvent =
-	| { type: 'all'; session: Conversation; items: ConversationItem[] }
+	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[] }
+	/** A 问问 asked beside it, kept (asked again: in its place). */
+	| { type: 'aside'; aside: AsideRecord }
 	/** `after`: a new one put after that one, not at the end (what a turn changed, listed once something was said after it). */
 	| { type: 'item'; item: ConversationItem; after?: string }
 	| { type: 'append'; id: string; text: string }

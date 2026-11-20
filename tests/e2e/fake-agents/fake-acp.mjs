@@ -134,7 +134,8 @@ const app = agent({ name: 'fake' })
 			const question = /^作者的问题：(.*)$/mu.exec(said)?.[1] ?? said.split('\n')[0];
 			const told = (said.match(/【作者】/gu) ?? []).length;
 			const selected = /^选中的是：「(.*)」$/mu.exec(said)?.[1];
-			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」）` : ''}`);
+			const before = (said.match(/^问：/gmu) ?? []).length;
+			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」${before ? `，之前问过 ${before} 次` : ''}）` : ''}`);
 			return { stopReason: 'end_turn' };
 		}
 		// A file written where it works (「写文件 a.md：words」), as its tools would: what the turn changed.
