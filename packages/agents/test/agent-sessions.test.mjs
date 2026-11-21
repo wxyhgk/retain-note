@@ -487,6 +487,29 @@ test('spoken to while its agent is being started again (another model just chose
 	assert.equal(await session.ready(), session);
 });
 
+test('woken after it was put to sleep: the model and effort chosen before, not its agent’s own defaults', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const env = { PATH: process.env.PATH };
+	const session = await sessions.start({ agent, cwd, env });
+	await session.configure('model', 'large');
+	await session.configure('thought_level', 'high');
+	// As ten minutes idle does: its agent stopped; started again, it has its own defaults (small, medium) till told.
+	session.sleep();
+	await sessions.wake(session, { agent, env });
+	const chosen = () => session.configOptions.map((option) => [option.id, option.currentValue]);
+	assert.deepEqual(chosen(), [['mode', 'default'], ['model', 'large'], ['thought_level', 'high']]);
+	// A value its agent no longer offers is left as it has it.
+	session.configOptions = session.configOptions.map((option) => (option.id === 'model' ? { ...option, currentValue: 'gone' } : option));
+	session.sleep();
+	await sessions.wake(session, { agent, env });
+	assert.deepEqual(chosen(), [['mode', 'default'], ['model', 'small'], ['thought_level', 'high']]);
+});
+
 test('woken twice at once (a word said just as another model is chosen): one agent started, both given it', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
