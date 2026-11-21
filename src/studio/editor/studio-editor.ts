@@ -43,17 +43,17 @@ import { smartPastePlugins } from './smart-paste';
 import { blockKeyPlugins } from './block-key-plugins';
 import { selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
-import { calloutPlugins } from './callout-block';
+import { calloutPlugins } from '@blog/editor-kit/blocks/callout-block.ts';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
 import { officeCardPlugins } from './office-card-block';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
 import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
-import { tableCellBreaks } from './table-breaks';
+import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
-import { foldAt, headingFoldPlugins } from './heading-fold';
-import { headingNumberPlugins } from './heading-numbers';
+import { foldAt, headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
@@ -62,8 +62,8 @@ import { BookText, bookHeadings, CHUNK, formulaCount, isBook, type BookHeading }
 import { ANCHORED, type Anchored } from '../pages/scroll-anchor.ts';
 import type { MarkdownBlockSlice } from '@blog/document/types.ts';
 import { SELECTION_END, SELECTION_START } from '@blog/document/source-lines.ts';
-import { togglePlugins } from './toggle-block';
-import { columnsPlugins } from './columns-block';
+import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
+import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
 import { sourcePlugins } from './retainpdf-source';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
@@ -753,7 +753,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(headingFoldPlugins);
 		// 标题编号: shown, not written (heading-numbers.ts).
 		crepe.editor.use(headingNumberPlugins);
-		crepe.editor.use(blockFeelPlugins);
+		// The margin's drag: in the page's scrolling box, round the editor; a press on the page's header is never one.
+		crepe.editor.use(blockFeelPlugins({ scroller, ignore: ['.document-header'] }));
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);
 		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input

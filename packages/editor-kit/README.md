@@ -27,8 +27,20 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 | `blocks/paragraph-breaks.ts` | 段落里的换行字符拆成段落（`softBreakTransaction`、`paragraphBreakPlugin`），只看改动附近 |
 | `blocks/table-actions.ts` | 表格块菜单里对整张表的操作：行列互换、列宽平均分 |
 | `blocks/cjk-spacing.ts` | 中英文之间加空格（`spaceOutCjk`），代码和公式不动 |
+| `blocks/block-at.ts` | `blockAt(doc, pos)`：某个位置所在的顶层块（块菜单、化学块用） |
+| `blocks/block-range-drag.ts` | 拖着选块（`blockRangePlugin(options)`）：从页边拖出框选、在块里从一块拖进另一块就变成整块选中、选中的块一起拖走、右键开它们的菜单、⇧点选到那一块。`options.scroller` 是滚动编辑器的那个盒子（按下、贴边自动滚、画框都在它里面），`options.ignore` 是它里面不算页边的地方（比如页头）。`blockAtPoint(view, x, y)`：屏幕上某一点下面最深的那一块 |
+| `blocks/block-edges.ts` | 块边上的 ⌫ ⌦ ↩ ↑↓（`blockEdgePlugin`）：文字不并进非文字块、标题一下变正文、引用和提示块开头 ⌫ 移出来、中间空行 ↩ 不拆开、↑↓ 进代码块停在同一列 |
+| `blocks/block-actions.ts` | 块菜单的操作（不含菜单本身）：复制、删除、上下移、转换成（`planBlockEdit`、`planTurn`）、标题里回车（`headingEnter`） |
+| `blocks/containers.ts` | 「容器块」登记表（`registerContainer`）：装着别的块的块（提示块、折叠块、分栏和每一栏）各自登记，拖着选块、块边的键、转换成都问它，不认节点名。插件的块也可以登记 |
+| `blocks/callout-block.ts` | 提示块（`> [!TIP]`）：点图标换种类；`wrapInCallout` |
+| `blocks/toggle-block.ts` | 折叠块（`<details>`）：标题在原处打，三角折叠；`wrapInToggle` |
+| `blocks/columns-block.ts` | 分栏（`<div class="columns">`）：拖到块的左右边放在旁边、拖中缝改宽度、＋ 加一栏；`insertColumns` |
+| `blocks/heading-fold.ts` | 标题折叠和「只看这一节」（只是看的方式，不写进文章）；`foldedHeadings`、`foldHeadings` 让外面记住哪些折着 |
+| `blocks/heading-numbers.ts` | 标题编号（只显示，不写进文章）：`showHeadingNumbers(view, on)` |
+| `blocks/table-breaks.ts` | 表格单元格里 ↩、⇧↩ 是换行（`tableCellBreaks`） |
+| `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 Studio 的选中色、编辑器尺寸（`--studio-select`、`--studio-select-edge`、`--studio-editor-width`、`--studio-editor-padding`、`--studio-fs-caption`、`--studio-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
 
-这些块的样式（`.pm-block-range` 等）和拖动、块柄、块菜单还在 Studio 里（`src/studio/editor/`、`studio-page.css`）：它们写死了外壳的 `.editor-scroll` 和节点名。
+块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 Studio 里（`src/studio/editor/`）：它们接着 Studio 的 AI、子页面、插件的块、文件这些。
 
 用法：
 
@@ -45,8 +57,20 @@ crepe.editor.config((ctx) => setArticleSyntax(ctx));
 
 ```css
 @import '@blog/editor-kit/math/math.css'; /* 编辑器外层元素加 class="math-editor" */
+@import '@blog/editor-kit/blocks/blocks.css'; /* 编辑器外层元素加 class="block-editor" */
 ```
 
-规矩：这里的代码只能引用 `@milkdown/*`、`katex` 和别的 `@blog/*` 包，不能引用 `src/studio`。
+块（文章编辑器 `src/studio/editor/studio-editor.ts` 这样接）：
 
-测试在 `test/`：`node --experimental-strip-types --test packages/editor-kit/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）；浏览器里的在 `tests/e2e/`（`formula*.spec.ts`、`block-*.spec.ts`、`cjk-spacing.spec.ts`……）。
+```ts
+import { blockRangePlugin } from '@blog/editor-kit/blocks/block-range-drag.ts';
+import { blockEdgePlugin } from '@blog/editor-kit/blocks/block-edges.ts';
+import { calloutPlugins } from '@blog/editor-kit/blocks/callout-block.ts';
+
+const scroller = () => root.closest<HTMLElement>('.editor-scroll');
+crepe.editor.use(blockRangePlugin({ scroller, ignore: ['.document-header'] })).use(blockEdgePlugin).use(calloutPlugins());
+```
+
+规矩：这里的代码只能引用 `@milkdown/*`、`prosemirror-*`、`katex` 和别的 `@blog/*` 包，不能引用 `src/studio`。
+
+测试在 `test/`：`node --experimental-strip-types --test packages/editor-kit/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）；浏览器里的在 `tests/e2e/`（`formula*.spec.ts`、`block-*.spec.ts`、`blocks.spec.ts`、`columns.spec.ts`、`heading-fold.spec.ts`、`cjk-spacing.spec.ts`……）。

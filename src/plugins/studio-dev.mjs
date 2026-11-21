@@ -22,6 +22,7 @@ import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
@@ -154,15 +155,17 @@ export default function studioDev({ site, builds } = {}) {
 			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.studio-cache', 'app-checkpoints'));
 			const tasks = new Tasks();
 			// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
-			// Kept in chats/ beside blog/ (out of git), each a page; the browser tests' beside their copy of blog/.
-			const chats = new ChatStore(chatsRootOf(blogRoot));
+			// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
+			// the browser tests' beside their copy of blog/.
+			const chats = new ChatStore(chatsRootOf(blogRoot), { page: studioChatPage });
 			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
 			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
 			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 			setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
 			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess });
+			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text

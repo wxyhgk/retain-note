@@ -1,0 +1,100 @@
+import { basename } from 'node:path';
+
+import { saidWhole, withContext as toldWith } from '@blog/agents/telling.mjs';
+
+/**
+ * What the Studio gives @blog/agents, its conventions the package does not know:
+ *
+ * - `studioTell` (AgentSessions' `tell`, InlineAi's through it): how the AI is told where the author is: the article
+ *   open by its title and file, its writing rules in ai/brief.md (blog/AGENTS.md: read them first), titles in 《》 for
+ *   the Studio to make links of, the widgets in the answers, all marked `<studio-context>` as the Studio's; and what
+ *   the AI in the editor is told it helps change (a note of 计算化学手记, written as blog/AGENTS.md says);
+ * - `studioChatPage` (ChatStore's `page`): a conversation's page as an article's draft (YAML frontmatter, `draft:
+ *   true`), what the author said in a ` ```ask ` block, so that the Studio opens it as a page;
+ * - `NO_PUSH_HELPER` (noPushEnv's `helper`): bin/git-remote-studio-ai-may-not-push, on the PATH of the programs the
+ *   Studio runs for an AI (programEnv), says why a push goes nowhere.
+ *
+ * Assembled in src/plugins/studio-dev.mjs and src/studio/server/routes/conversations.mjs.
+ */
+
+/** The remote helper an AI's pushes go to (bin/git-remote-studio-ai-may-not-push): it says the author pushes. */
+export const NO_PUSH_HELPER = 'studio-ai-may-not-push';
+
+const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
+
+/** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
+function briefOf({ brief }) {
+	if (brief === undefined) return '';
+	return brief ? `；它的写作要求在 ${brief}，先读` : '（没有 ai/brief.md，不用找）'; // i18n-ignore: for the AI
+}
+
+/**
+ * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
+ * takes it into its system prompt instead): empty when there is nothing to tell.
+ */
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [] } = {}, part = 'all') {
+	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
+	const standing = part !== 'message';
+	const message = part !== 'standing';
+	const lines = [];
+	if (standing && handoff) lines.push(handoff);
+	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
+	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI
+	// pi has the article in its system prompt too, but told there once: after a long run a model lost it (10-30), so a
+	// line of it goes with each thing said.
+	if (message && !standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}`); // i18n-ignore: for the AI
+	if (message && article && selection) {
+		const fence = '`'.repeat(Math.max(3, ...[...selection.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+		lines.push(`这句话选中的是《${article.title}》（${article.path}）的${promptLineRange(selection)}：`, `${fence}markdown`, selection.text, fence); // i18n-ignore: for the AI
+		if (selection.cut) lines.push(`选中的太长，上面只有开头 ${selection.text.length} 个字；其余的在文件的这几行里，要用就去读`); // i18n-ignore: for the AI
+		// Only some words of those lines selected: which, for 「这句」「这个词」 to be them, not the whole paragraph.
+		const words = selection.words?.trim();
+		if (words && words !== selection.text.trim()) lines.push(`其中用户选中的只是这几个字：「${words}」；「这句」「这里」「这个」说的是它们，上面几行是它们所在的段落`); // i18n-ignore: for the AI
+	}
+	if (message) for (const mention of mentions) lines.push(`用 @ 提到的文章：《${mention.title}》，文件 ${mention.path}${briefOf(mention)}`); // i18n-ignore: for the AI
+	if (message && files.length) lines.push('随这句话附上的文件（在本机，用读文件的工具或命令去读）：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
+	if (message && widgets.length) {
+		lines.push('对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note.tell 交给你的：'); // i18n-ignore: for the AI
+		for (const widget of widgets) lines.push(`- 「${widget.title || '交互模块'}」：${widget.state}`); // i18n-ignore: for the AI
+	}
+	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
+	if (!lines.length) return '';
+	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
+}
+
+/** What the author said, then what the Studio adds of where they are (`part` of it), marked as the Studio's. */
+export function withContext(text, context = {}, part = 'all') {
+	return toldWith(text, context, part, studioTell);
+}
+
+/** @type {import('@blog/agents/telling.mjs').Tell} */
+export const studioTell = {
+	context: contextBlock,
+	untold: (told) => told.split('<studio-context>')[0],
+	editing: (article) => `你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog/AGENTS.md）：《${article.title}》，文件 ${article.path}。`, // i18n-ignore: for the AI
+};
+
+/** A conversation's page begun: its properties as an article's (a draft, dated the day it began), no text yet. */
+export function chatFront({ title, created }) {
+	return ['---', `title: ${JSON.stringify(title || '新对话')}`, `pubDate: ${String(created).slice(0, 10)}`, 'draft: true', '---', ''].join('\n'); // i18n-ignore: written into the file
+}
+
+/** What was said, as a page has it: the author's words in ` ```ask ` blocks, each answer's Markdown as it is. */
+export function turnMarkdown(items) {
+	const blocks = [];
+	for (const item of items) {
+		if (item.kind === 'user') {
+			// What was quoted, as quotes before the words, what was pasted after; the pictures given, after them (from the page's folder).
+			const said = saidWhole(item);
+			const fence = '`'.repeat(Math.max(3, ...[...said.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+			blocks.push(`${fence}ask\n${said}\n${fence}`);
+			for (const path of item.pictures ?? []) blocks.push(`![](ai/pictures/${basename(path)})`);
+		} else if (item.kind === 'message' && item.text.trim()) {
+			blocks.push(item.text.trim());
+		}
+	}
+	return blocks.join('\n\n');
+}
+
+/** @type {import('@blog/agents/chat-store.mjs').ChatPage} */
+export const studioChatPage = { front: chatFront, said: turnMarkdown };

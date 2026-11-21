@@ -7,7 +7,6 @@
     "./*": "./*"
   },
   "dependencies": {
-    "@blog/i18n": "*",
-    "prosemirror-model": "^1.25.11"
+    "@blog/i18n": "*"
   }
 }

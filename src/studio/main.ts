@@ -6,7 +6,7 @@ import './locale';
 import { followTheme, toggleTheme } from './common/theme';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
-import { showHeadingNumbers } from './editor/heading-numbers';
+import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import {
 	articleFileHead,
 	articleFileUrl,

@@ -10,22 +10,29 @@ import { t } from '@blog/i18n/index.mjs';
  * Studio's), killing processes.
  */
 
-/** A push nowhere: a remote's address with this in front is a helper that says no (bin/git-remote-studio-ai-may-not-push). */
-const NO_PUSH = 'studio-ai-may-not-push::';
+/**
+ * A push nowhere: a remote's address with `<helper>::` in front is git's remote helper `git-remote-<helper>`, looked
+ * for on the PATH. With none of that name, git says it cannot find it and pushes nothing; a host gives its own, there,
+ * to say why (the Studio's: bin/git-remote-studio-ai-may-not-push).
+ */
+const NO_HELPER = 'ai-may-not-push';
 
-/** How addresses begin (a path, the web, ssh), each taken to NO_PUSH when pushed to. */
+/** How addresses begin (a path, the web, ssh), each taken to the helper when pushed to. */
 const PUSHED_FROM = ['/', '~', '.', 'file://', 'https://', 'http://', 'ssh://', 'git://', 'git@'];
 
 /**
  * The environment of an AI's programs (its agent, the commands it runs, the agents those start) in which git pushes
  * nowhere: `pushInsteadOf` from the environment (GIT_CONFIG_*), so a repository's own settings and the author's
- * terminal are as they were, and fetching still is.
+ * terminal are as they were, and fetching still is. `helper`: the remote helper pushes go to (`git-remote-<helper>`,
+ * on the programs' PATH: the host's, saying why; none there, git refuses all the same).
+ * @param {Record<string, string | undefined>} [env]
+ * @param {{ helper?: string }} [options]
  */
-export function noPushEnv(env = process.env) {
+export function noPushEnv(env = process.env, { helper = NO_HELPER } = {}) {
 	const at = Number(env.GIT_CONFIG_COUNT) || 0;
 	const added = {};
 	PUSHED_FROM.forEach((prefix, index) => {
-		added[`GIT_CONFIG_KEY_${at + index}`] = `url.${NO_PUSH}.pushInsteadOf`;
+		added[`GIT_CONFIG_KEY_${at + index}`] = `url.${helper}::.pushInsteadOf`;
 		added[`GIT_CONFIG_VALUE_${at + index}`] = prefix;
 	});
 	return { ...added, GIT_CONFIG_COUNT: String(at + PUSHED_FROM.length) };

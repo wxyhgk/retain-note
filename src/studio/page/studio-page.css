@@ -82,37 +82,6 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 /* Where a search took the author to, for a moment. */
 .search-flash { position: absolute; z-index: 1; border-radius: 4px; pointer-events: none; animation: search-flash 1.6s ease-out forwards; }
 @keyframes search-flash { from { background: rgba(var(--gray), 0.28); } to { background: transparent; } }
-/* Toggles: a triangle and a title, the blocks under them folded away or not. */
-.crepe-host .toggle-block { margin: 4px 0; }
-.crepe-host .toggle-head { display: flex; align-items: center; gap: 2px; }
-.crepe-host .toggle-arrow { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 14px; line-height: 24px; cursor: pointer; transition: transform 120ms ease; transform: rotate(90deg); }
-.crepe-host .toggle-block.is-folded > .toggle-head .toggle-arrow { transform: none; }
-.crepe-host .toggle-arrow:hover { background: var(--surface-soft); }
-.crepe-host .toggle-summary { flex: 1; min-width: 0; padding: 2px 2px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; outline: none; }
-.crepe-host .toggle-summary::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
-.crepe-host .toggle-body { padding-left: 26px; }
-.crepe-host .toggle-block.is-folded > .toggle-body { display: none; }
-/* Columns: side by side, as many as there are; nothing drawn around them, as in Notion. */
-.crepe-host .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0; }
-/* The gap holds the handle (＋ and ⠿) of a block in the column on its right, with room either side. */
-.crepe-host .milkdown .ProseMirror .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; }
-/* ＋ at the right adds a column; shown while the pointer is over the columns. */
-.crepe-host .milkdown .ProseMirror .columns-add { position: absolute; top: 0; right: -30px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 16px; line-height: 22px; cursor: pointer; opacity: 0; }
-.crepe-host .milkdown .ProseMirror .columns-block:hover > .columns-add { opacity: 1; }
-.crepe-host .milkdown .ProseMirror .columns-add:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-/* The gap between two columns is dragged to share their width otherwise. */
-.crepe-host .milkdown .ProseMirror .columns-block.is-over-gap > .columns { cursor: col-resize; }
-.crepe-host .milkdown.columns-over-gap .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
-.crepe-host .milkdown .ProseMirror .columns-resize-line { position: absolute; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: rgb(var(--gray-dark)); opacity: 0; pointer-events: none; }
-.crepe-host .milkdown .ProseMirror .columns-block.is-over-gap > .columns-resize-line { opacity: 0.2; }
-.crepe-host .milkdown .ProseMirror .columns-block.is-resizing > .columns-resize-line { opacity: 0.45; }
-/* A block dragged to the side of another: an upright line where it goes, instead of the one between blocks. */
-.columns-drop-line { position: fixed; z-index: 50; width: 3px; border-radius: 2px; background: rgb(var(--gray-dark)); opacity: 0.4; pointer-events: none; }
-/* The indicator shows itself with an inline style. */
-.crepe-host .milkdown.columns-side-drop .crepe-drop-cursor { display: none !important; }
-.crepe-host .milkdown .ProseMirror .column { min-width: 0; }
-.crepe-host .milkdown .ProseMirror .column > :first-child { margin-top: 0; }
-.crepe-host .milkdown .ProseMirror .column > :last-child { margin-bottom: 0; }
 .crepe-host { min-height: calc(100vh - 210px); background: transparent; }
 .crepe-host .milkdown {
 	--crepe-color-background: var(--surface);
@@ -139,20 +108,6 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror h1 { font-size: 1.7em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.35em; }
 .crepe-host .milkdown .ProseMirror h2 { font-size: 1.35em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.3em; }
 .crepe-host .milkdown .ProseMirror h3 { font-size: 1.12em; font-weight: 600; line-height: 1.35; margin: 1.2em 0 0.25em; }
-/* 标题编号 (heading-numbers.ts): the number before the heading's words, grey, not part of them (not selected, not copied). */
-.crepe-host .milkdown .ProseMirror > [data-number]::before { content: attr(data-number); margin-right: 0.5em; color: rgb(var(--gray)); font-weight: 600; font-variant-numeric: tabular-nums; user-select: none; }
-/* A heading's section folded (heading-fold.ts): the arrow left of each of the article's own headings, pointed at
-   (always, folded); what is under it hidden. 只看这一节: the bar over it, back to all of the article. */
-.crepe-host .milkdown .ProseMirror > .fold-hidden { display: none; }
-.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6) { position: relative; }
-.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6)::after { content: ''; position: absolute; top: calc(0.65lh - 9px); left: -22px; width: 18px; height: 18px; border-radius: 4px; background-color: rgb(var(--gray)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; opacity: 0; cursor: pointer; transition: opacity 0.12s, transform 0.12s; }
-.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):hover::after { opacity: 0.75; }
-.crepe-host .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6).is-folded::after { opacity: 0.75; transform: rotate(-90deg); }
-.crepe-host .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--studio-editor-width)); margin: 0 auto; padding: 6px var(--studio-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--studio-fs-caption, 12px); }
-.crepe-host .milkdown .fold-focus-bar[hidden] { display: none; }
-.crepe-host .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--studio-radius-xs, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
-.crepe-host .milkdown .fold-focus-back:hover { background: var(--surface-soft); }
-.crepe-host .milkdown .fold-focus-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Highlight, underline, superscript, subscript, keys (inline-marks.ts): grey, as the rest of the page. */
 .crepe-host .milkdown .ProseMirror mark { padding: 0 2px; border-radius: 3px; background: rgba(var(--gray), 0.22); color: inherit; }
 .crepe-host .milkdown .ProseMirror u { text-decoration: underline; text-underline-offset: 3px; }
@@ -204,24 +159,9 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror.ProseMirror-hideselection *::-moz-selection { background: transparent; }
 /* The block a handle belongs to, while the pointer is on the handle. */
 .milkdown-block-handle-target { z-index: 5; border-radius: 3px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
-/* Blocks selected (a drag from the margin, Esc…), as Notion has them: each under one translucent layer, whatever it is
-   (code, a formula, a figure: what they paint themselves stays under it); the browser's own selection of their text,
-   and CodeMirror's, not shown meanwhile. The box being dragged out, over them. */
-.crepe-host .milkdown .ProseMirror .pm-block-range { position: relative; }
-.crepe-host .milkdown .ProseMirror .pm-block-range::after { content: ''; position: absolute; z-index: 4; inset: 0 -4px; border-radius: var(--studio-radius-xs); background: var(--studio-select); pointer-events: none; }
-.crepe-host .milkdown .ProseMirror.pm-has-block-range,
-.crepe-host .milkdown .ProseMirror.pm-has-block-range * { caret-color: transparent; }
-.crepe-host .milkdown .ProseMirror.pm-has-block-range::selection,
-.crepe-host .milkdown .ProseMirror.pm-has-block-range *::selection { background: transparent; }
-.crepe-host .milkdown .ProseMirror.pm-has-block-range .cm-selectionBackground { background: transparent !important; }
 /* What is not text (a picture, a drawn formula, a code block's bar and line numbers) is never the browser's to select:
    a drag across it selects blocks, and no highlight lands on its labels or glyphs. */
 .crepe-host .milkdown .ProseMirror :is(.pm-figure-frame, .pm-display-math-formula, .milkdown-code-block .tools, .milkdown-code-block .cm-gutters) { user-select: none; -webkit-user-select: none; }
-/* A block being dragged: the frames in the article (a widget's) do not take the drag (it would go into them). */
-.crepe-host .milkdown .ProseMirror.pm-dragging iframe { pointer-events: none; }
-.pm-block-marquee { position: absolute; z-index: 20; box-sizing: border-box; border: 1px solid var(--studio-select-edge); border-radius: 2px; background: color-mix(in srgb, var(--studio-select) 60%, transparent); pointer-events: none; }
-.editor-scroll.pm-block-dragging,
-.editor-scroll.pm-block-dragging .ProseMirror { user-select: none; }
 /* Until Crepe first places it, the hidden block handle sits after the last block and makes the article scroll further. */
 .crepe-host .milkdown-block-handle { top: 0; }
 
@@ -279,8 +219,6 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-block-handle { margin-left: -2px; gap: 0; transition: none; }
 /* Where a dragged block will land: a line to be seen, in the ink's gray, right where the pointer is (no sliding after it). */
 .crepe-host .milkdown .crepe-drop-cursor { background-color: rgb(var(--gray-dark)); opacity: 0.4; transition: none; }
-/* Selecting blocks by dragging in the margin: no handle jumping from block to block under the pointer meanwhile. */
-.editor-scroll.pm-block-dragging .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
 .crepe-host .milkdown .milkdown-block-handle .operation-item { width: 24px; height: 24px; padding: 2px; border-radius: 6px; }
 .crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 18px; height: 18px; }
 /* The slash menu, as Notion's: one list under its groups' names; each block a tile, its name, what it is for, and what

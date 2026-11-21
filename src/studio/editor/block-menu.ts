@@ -7,19 +7,19 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import type { Node as ProseNode } from 'prosemirror-model';
 
-import { blockActionItems, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit } from './block-actions.ts';
-import { blockEdgePlugin } from './block-edges.ts';
+import { blockActionItems, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit } from '@blog/editor-kit/blocks/block-actions.ts';
+import { blockEdgePlugin } from '@blog/editor-kit/blocks/block-edges.ts';
 import { duplicateBlocks, moveBlocks } from '@blog/editor-kit/blocks/block-keys.ts';
 import { BlockRangeSelection, blockRangeKey, coveredRange } from '@blog/editor-kit/blocks/block-range.ts';
-import { blockRangePlugin } from './block-range-drag.ts';
+import { blockRangePlugin, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE } from './figure-block.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, StudioBlock } from '@blog/kernel/studio.ts';
-import { blockAt } from '@blog/ui/block-at.ts';
+import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
-import { focusSection, toggleFold } from './heading-fold.ts';
+import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
@@ -303,4 +303,5 @@ export const writingKeymap = $prose(() =>
 	}),
 );
 
-export const blockFeelPlugins = [blockRangePlugin, writingKeymap, paragraphBreakPlugin, blockEdgePlugin];
+/** How blocks are selected, written in and left: the margin's drag (in the box that scrolls the editor: `range`), keys. */
+export const blockFeelPlugins = (range: BlockRangeOptions) => [blockRangePlugin(range), writingKeymap, paragraphBreakPlugin, blockEdgePlugin];

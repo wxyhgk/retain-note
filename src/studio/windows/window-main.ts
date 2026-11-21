@@ -9,6 +9,7 @@ import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { ContextMenu } from '../shell/ContextMenu';
 import { Dialogs } from '../shell/dialogs/Dialogs';
+import { provideModels } from '../shell/dialogs/ask';
 import { Toast } from '../shell/Toast';
 import { studioLine } from './studio-line';
 import { followTheme } from '../common/theme';
@@ -215,6 +216,8 @@ function aiWindow(): void {
 		// Its turn over: what it changed in the article open, held in the Studio meanwhile, looked over there now.
 		turnOver: () => void line.call('ai.working', false).catch(() => {}),
 	});
+	// ⚙ here: 设置 › AI › 模型和账号 in this window, telling this panel what was saved.
+	provideModels(panel.models);
 	// At work: the Studio holds what it changes in the article open, as it does for the AI shown there.
 	let working = false;
 	window.setInterval(() => {

@@ -5,9 +5,9 @@ import type { EditorView } from 'prosemirror-view';
 import { insertInlineFormula } from '@blog/editor-kit/math/inline-math.ts';
 
 import { insertPage, linkArticleAt, type ArticleLinkHost } from './article-links.ts';
-import { wrapInCallout } from './callout-block.ts';
-import { insertColumns } from './columns-block.ts';
-import { wrapInToggle } from './toggle-block.ts';
+import { wrapInCallout } from '@blog/editor-kit/blocks/callout-block.ts';
+import { insertColumns } from '@blog/editor-kit/blocks/columns-block.ts';
+import { wrapInToggle } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { insertDatabase } from './database/database-block.ts';
 import type { StudioBlock } from '@blog/kernel/studio.ts';
 import type { StudioCommand } from '@blog/kernel/ui.ts';

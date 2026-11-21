@@ -1,5 +1,5 @@
 import type { EditorView } from '@milkdown/prose/view';
-import { foldedHeadings, foldHeadings } from '../editor/heading-fold';
+import { foldedHeadings, foldHeadings } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { keep, kept } from '../common/kept';
 
 /**

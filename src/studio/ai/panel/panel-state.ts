@@ -1,14 +1,17 @@
 import { t } from '@blog/i18n/index.mjs';
-import { serverConversations, type ConversationApi } from './conversation-api';
-import { followedAfter } from './panel-events';
+import type { ConversationApi } from './conversation-api.ts';
+import { followedAfter } from './panel-events.ts';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import type { AsideAsk } from './Aside';
+import type { AsideAsk } from './Aside.tsx';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
-import { showContextMenu, type MenuItem } from '../../common/context-menu';
-import type { ArticleSummary } from '../../types';
-import { createStore, type Store } from '../../shell/store';
-import { askRewind, openSettings, provideModels, searchChats } from '../../shell/dialogs/ask';
-import type { ModelsHost } from '../../shell/dialogs/ModelsSettings';
+import type { MenuItem } from '../../common/context-menu.ts';
+import { keepText, keptText, forget } from '../../common/kept.ts';
+import type { ArticleSummary } from '../../types.ts';
+import { createStore, type Store } from '../../shell/create-store.ts';
+import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
+
+// This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the Studio's shell
+// (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
 
 /** What the AI panel needs of the Studio around it. */
 export type AiPanelHost = {
@@ -43,6 +46,46 @@ export type AiPanelHost = {
 	 * is over; null when nothing. Said to them where they are when the panel is not in sight (ai-chat.ts).
 	 */
 	attention?(what: { kind: 'asking' | 'done'; title: string } | null): void;
+};
+
+/** Where the panel's choices are kept (the AI, the conversation left open, the options, the models starred). */
+export type ChoiceStorage = {
+	get(key: string): string | null;
+	/** null: let go. */
+	set(key: string, value: string | null): void;
+};
+
+/** This browser's (common/kept.ts): reading gives null and writing does nothing where storage is refused. */
+export const keptChoices: ChoiceStorage = {
+	get: keptText,
+	set: (key, value) => (value === null ? forget(key) : keepText(key, value)),
+};
+
+/**
+ * What the panel opens and uses of the Studio's shell and of the browser: the dialogs, the menu, storage, frames and
+ * timers. ai-panel.ts gives the Studio's (the same in its window and in a window of its own); a test, stand-ins.
+ */
+export type PanelServices = {
+	/**
+	 * 回到这里，改一改再问 asked (shell/dialogs/ask.ts askRewind): `turns` said from there on, `files` the AI changed since.
+	 * Resolves with the files put back too (`files`), only what was said (`talk`), or not (null).
+	 */
+	askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null>;
+	/** 搜索对话 (shell/dialogs/ask.ts searchChats): the one chosen shown by `open`. */
+	searchChats(open: (id: string) => void): void;
+	/** ⚙: 设置 › AI › 模型和账号. */
+	openModels(): void;
+	/** A menu under `anchor` (common/context-menu.ts). */
+	showMenu(items: readonly MenuItem[], anchor: HTMLElement): void;
+	/** Asked yes or no (window.confirm: a dialog of the system's in the Mac app). */
+	confirm(message: string): boolean;
+	storage: ChoiceStorage;
+	/** Told each time the selection in the page changes (the document's selectionchange). */
+	onSelectionChange(listener: () => void): void;
+	/** `run` before the next frame is drawn (requestAnimationFrame). */
+	nextFrame(run: () => void): void;
+	/** `run` every `ms` until the function returned is called (setInterval). */
+	every(run: () => void, ms: number): () => void;
 };
 
 export type ArticleRef = { slug: string; title: string };
@@ -146,27 +189,11 @@ const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** The options the author chose for an AI, given again to each conversation begun with it. */
 const OPTIONS_KEY = (agent: string) => `studio.ai.options.${agent}`;
 
-const remembered = (key: string): string | null => {
-	try {
-		return localStorage.getItem(key);
-	} catch {
-		return null;
-	}
-};
-const remember = (key: string, value: string | null): void => {
-	try {
-		if (value === null) localStorage.removeItem(key);
-		else localStorage.setItem(key, value);
-	} catch {
-		// Private windows may refuse storage: the panel then starts afresh each visit.
-	}
-};
-
 const FAVORITES_KEY = 'studio.ai.favorites';
 
-function readFavorites(): ModelChoice[] {
+function readFavorites(storage: ChoiceStorage): ModelChoice[] {
 	try {
-		const kept = JSON.parse(remembered(FAVORITES_KEY) ?? '[]') as unknown;
+		const kept = JSON.parse(storage.get(FAVORITES_KEY) ?? '[]') as unknown;
 		return Array.isArray(kept) ? kept.filter((entry): entry is ModelChoice => typeof entry?.agent === 'string' && typeof entry?.value === 'string' && typeof entry?.name === 'string') : [];
 	} catch {
 		return [];
@@ -203,9 +230,14 @@ export type PanelActions = ReturnType<typeof createPanelState>['actions'];
 /**
  * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
  * over the Agent Client Protocol), what is typed and told with it. The panel (AiPanel.tsx) draws `store`; its buttons
- * call `actions`. `api`: what it asks the server (a stand-in in a test).
+ * call `actions`. `api`: what it asks the server, `services`: what it uses of the shell and the browser (stand-ins in
+ * a test: tests/ai-panel-state.test.ts). `models`, returned: what 设置 › AI › 模型和账号 asks of it (given to the
+ * dialogs where it is made: wiring/ai-chat.ts, windows/window-main.ts).
  */
-export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: ConversationApi = serverConversations) {
+export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: ConversationApi, services: PanelServices) {
+	// The choices kept; where storage is refused (a private window), the panel starts afresh each visit.
+	const remembered = (key: string): string | null => services.storage.get(key);
+	const remember = (key: string, value: string | null): void => services.storage.set(key, value);
 	const store: Store<PanelState> = createStore<PanelState>({
 		agents: [],
 		agent: '',
@@ -221,7 +253,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		selectionLeftOut: false,
 		draft: '',
 		focusAsked: 0,
-		favorites: readFavorites(),
+		favorites: readFavorites(services.storage),
 		switching: false,
 		pictures: [],
 		files: [],
@@ -359,9 +391,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** Words streaming in, by item: drawn once a frame, not once a piece. */
 	const pieces = new Map<string, string>();
-	let frame = 0;
+	let framed = false;
 	function flushPieces(): void {
-		frame = 0;
+		framed = false;
 		if (!pieces.size) return;
 		set({ items: get().items.map((item) => (pieces.has(item.id) && 'text' in item ? { ...item, text: item.text + pieces.get(item.id)! } : item)) });
 		pieces.clear();
@@ -388,7 +420,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			}
 			case 'append':
 				pieces.set(event.id, (pieces.get(event.id) ?? '') + event.text);
-				frame ||= requestAnimationFrame(flushPieces);
+				if (!framed) {
+					framed = true;
+					services.nextFrame(flushPieces);
+				}
 				return;
 			case 'session': {
 				const before = was.conversation;
@@ -415,7 +450,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	/** The status line, as the conversation is. */
 	/** Since when its turn has gone on (said in the status, and ticked); null when it is not at work. */
 	let runningSince: number | null = null;
-	let ticking = 0;
+	let ticking: (() => void) | null = null;
 
 	function sessionSaid(): void {
 		const { conversation, items } = get();
@@ -428,10 +463,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// How long it has been at work: said each second, after the first few.
 		if (running) {
 			runningSince ??= Date.now();
-			ticking ||= window.setInterval(sessionSaid, 1000);
+			ticking ??= services.every(sessionSaid, 1000);
 		} else if (ticking) {
-			clearInterval(ticking);
-			ticking = 0;
+			ticking();
+			ticking = null;
 		}
 		if (lost) return say(t('和 Studio 服务器断开了，正在重新连上…'), true);
 		if (conversation?.state === 'starting' && items.length) say(t('正在接上之前的对话（启动 {name}）…', { name: conversation.agent.name }));
@@ -610,7 +645,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const since = items.slice(at);
 		const files = [...new Set(since.flatMap((entry) => (entry.kind === 'changes' ? entry.files.filter((file) => !(entry.undone ?? []).includes(file.path)).map((file) => file.path) : [])))];
 		const turns = since.filter((entry) => entry.kind === 'user' && !entry.steer).length;
-		const choice = await askRewind(turns, files);
+		const choice = await services.askRewind(turns, files);
 		if (!choice) return;
 		try {
 			const back = await api.rewindConversation(shown.id, item, choice === 'files');
@@ -643,7 +678,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		try {
 			let done = await api.undoConversationChanges(shown.id, item, paths);
 			if (done.changedSince.length) {
-				if (!window.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: done.changedSince.join('\n') }))) return;
+				if (!services.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: done.changedSince.join('\n') }))) return;
 				done = await api.undoConversationChanges(shown.id, item, paths, true);
 			}
 			if (done.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: done.failed.length, paths: done.failed.map((entry) => entry.path).join('、') }));
@@ -655,7 +690,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** 搜索对话: the one chosen shown. */
 	function search(): void {
-		searchChats((id) => {
+		services.searchChats((id) => {
 			void api.listConversations().then((known) => {
 				const found = known.conversations.find((entry) => entry.id === id);
 				if (found) follow(found);
@@ -693,12 +728,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (selected === get().selected) return;
 		set(selected ? { selected, selectionLeftOut: false } : { selected });
 	}
-	document.addEventListener('selectionchange', followSelection);
+	services.onSelectionChange(followSelection);
 
 	const actions = {
 		say,
 		/** ⚙: 设置 › AI › 模型和账号. */
-		openModels: () => openSettings('ai-models'),
+		openModels: () => services.openModels(),
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),
 		/** The model picker opened (⌘/), or opened to try the last turn again by the model chosen (换个模型重试). */
@@ -904,7 +939,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					menu.push({
 						label: t('删除这个对话'),
 						action: () => {
-							if (!window.confirm(t('删除对话「{title}」？\n它在 chats/ 里的记录也会删掉，不能恢复。', { title: shown.title || t('新对话') }))) return;
+							if (!services.confirm(t('删除对话「{title}」？\n它在 chats/ 里的记录也会删掉，不能恢复。', { title: shown.title || t('新对话') }))) return;
 							void api.deleteConversation(shown.id).then(
 								() => void begin(),
 								(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能删除')),
@@ -912,7 +947,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 						},
 					});
 				}
-				showContextMenu([...found, ...menu], anchor);
+				services.showMenu([...found, ...menu], anchor);
 			});
 		},
 		/** What a widget in an answer told of itself before (`key`: its conversation's, its answer's, its place in it). */
@@ -1004,15 +1039,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 	};
 
-	provideModels(modelsHost);
-	return { store, actions, panel };
+	return { store, actions, panel, models: modelsHost };
 }
 
 /** The AI chosen in the panel (the one asked by the AI in the editor too), and the options chosen for it. */
-export function chosenAI(): { agent: string; options: Record<string, string> } {
-	const agent = remembered(AGENT_KEY) || 'pi';
+export function chosenAI(storage: ChoiceStorage = keptChoices): { agent: string; options: Record<string, string> } {
+	const agent = storage.get(AGENT_KEY) || 'pi';
 	try {
-		return { agent, options: JSON.parse(remembered(OPTIONS_KEY(agent)) ?? '{}') as Record<string, string> };
+		return { agent, options: JSON.parse(storage.get(OPTIONS_KEY(agent)) ?? '{}') as Record<string, string> };
 	} catch {
 		return { agent, options: {} };
 	}

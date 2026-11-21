@@ -7,10 +7,8 @@ import { NodeSelection, Selection, TextSelection, type EditorState, type Transac
 import type { EditorView } from '@milkdown/prose/view';
 import { liftTarget } from '@milkdown/prose/transform';
 
-import { CALLOUT_TYPE } from './callout-block.ts';
-import { COLUMNS_TYPE } from './columns-block.ts';
-import { isFormulaBlock } from '@blog/editor-kit/math/formula-block.ts';
-import { TOGGLE_TYPE } from './toggle-block.ts';
+import { isFormulaBlock } from '../math/formula-block.ts';
+import { containerBlock } from './containers.ts';
 
 // ⌫, ⌦ and ↩ at the edges of blocks, as SiYuan has them: text is never
 // merged into what is not text, a heading is a line again in one press, and a
@@ -18,10 +16,15 @@ import { TOGGLE_TYPE } from './toggle-block.ts';
 
 type Dispatch = (tr: Transaction) => void;
 
+/** Blocks laid out across the page, not written in: a table, columns (a container side by side: containers.ts). */
+function isLayout(node: ProseNode): boolean {
+	return node.type.name === 'table' || containerBlock(node.type.name)?.holds === 'side-by-side';
+}
+
 /** A block that is not text being written: a figure, a table, columns, code or a formula. */
 export function holdsNoProse(node: ProseNode): boolean {
 	if (node.isTextblock) return Boolean(node.type.spec.code);
-	return node.isAtom || node.type.name === 'table' || node.type.name === COLUMNS_TYPE;
+	return node.isAtom || isLayout(node);
 }
 
 /** The caret alone in a line of text (not code). */
@@ -35,7 +38,7 @@ function caretInText(state: EditorState): ResolvedPos | null {
 
 /** On the block at `pos`: one with no text selected whole; in a table or columns, the caret at its near end. */
 function selectionOn(doc: ProseNode, pos: number, node: ProseNode, side: -1 | 1): Selection {
-	if (!(node.type.name === 'table' || node.type.name === COLUMNS_TYPE) && NodeSelection.isSelectable(node)) return NodeSelection.create(doc, pos);
+	if (!isLayout(node) && NodeSelection.isSelectable(node)) return NodeSelection.create(doc, pos);
 	return Selection.near(doc.resolve(side < 0 ? pos + node.nodeSize : pos), side);
 }
 
@@ -82,12 +85,15 @@ export function deleteBeforeBlock(state: EditorState, dispatch?: Dispatch): bool
 	return true;
 }
 
-/** ⌫ at the start of the first line in a quote or a callout: that line goes out in front of it, not into the line above. */
+/**
+ * ⌫ at the start of the first line in a quote or a callout (a container that `liftsAtStart`: containers.ts): that line
+ * goes out in front of it, not into the line above.
+ */
 export function liftOutAtStart(state: EditorState, dispatch?: Dispatch): boolean {
 	const $at = caretInText(state);
 	if (!$at || $at.parentOffset !== 0 || $at.depth < 2 || $at.index(-1) !== 0) return false;
 	const holder = $at.node(-1).type.name;
-	if (holder !== 'blockquote' && holder !== CALLOUT_TYPE) return false;
+	if (holder !== 'blockquote' && !containerBlock(holder)?.liftsAtStart) return false;
 	const range = $at.blockRange();
 	const target = range && liftTarget(range);
 	if (!range || target == null) return false;
@@ -104,12 +110,15 @@ export function headingToText(state: EditorState, dispatch?: Dispatch): boolean 
 	return true;
 }
 
-/** ↩ on an empty line in the middle of a quote, a callout or a toggle: a new line there, not the block split in two. */
+/**
+ * ↩ on an empty line in the middle of a quote, a callout or a toggle (a container that `keepsEmptyLines`:
+ * containers.ts): a new line there, not the block split in two.
+ */
 export function enterInsideHolder(state: EditorState, dispatch?: Dispatch): boolean {
 	const $at = caretInText(state);
 	if (!$at || $at.parent.content.size !== 0 || $at.parent.type.name !== 'paragraph' || $at.depth < 2) return false;
 	const holder = $at.node(-1);
-	if (!['blockquote', CALLOUT_TYPE, TOGGLE_TYPE].includes(holder.type.name)) return false;
+	if (holder.type.name !== 'blockquote' && !containerBlock(holder.type.name)?.keepsEmptyLines) return false;
 	if ($at.index(-1) === holder.childCount - 1) return false;
 	return splitBlock(state, dispatch);
 }
