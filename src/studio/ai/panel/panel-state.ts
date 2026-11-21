@@ -228,6 +228,24 @@ function when(iso: string | undefined): string {
 export type PanelActions = ReturnType<typeof createPanelState>['actions'];
 
 /**
+ * What the AI answered in the turn `id` is of (from what the author said before it to what they say next), its pieces
+ * one after another: an answer split by the steps between them is copied whole (SiYuan's), not its last piece.
+ */
+export function turnAnswer(items: readonly ConversationItem[], id: string): string {
+	const at = items.findIndex((item) => item.id === id);
+	if (at < 0) return '';
+	const said = (item: ConversationItem) => item.kind === 'user' && !item.steer;
+	let from = at;
+	while (from > 0 && !said(items[from - 1]!)) from -= 1;
+	let to = at + 1;
+	while (to < items.length && !said(items[to]!)) to += 1;
+	return items
+		.slice(from, to)
+		.flatMap((item) => (item.kind === 'message' && item.text.trim() ? [item.text.trim()] : []))
+		.join('\n\n');
+}
+
+/**
  * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
  * over the Agent Client Protocol), what is typed and told with it. The panel (AiPanel.tsx) draws `store`; its buttons
  * call `actions`. `api`: what it asks the server, `services`: what it uses of the shell and the browser (stand-ins in
@@ -905,6 +923,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** `text` copied; `said`, what is said once it is. */
 		copy(text: string, said = t('已复制 Markdown')): void {
 			navigator.clipboard.writeText(text).then(() => host.toast(said), () => host.toast(t('没能复制')));
+		},
+		/** 复制 under an answer: the whole of its turn's answer (turnAnswer). */
+		copyTurn(id: string): void {
+			actions.copy(turnAnswer(get().items, id));
 		},
 		leaveOutArticle: () => set({ leftOut: get().article?.slug ?? null }),
 		leaveOutSelection: () => set({ selectionLeftOut: true }),

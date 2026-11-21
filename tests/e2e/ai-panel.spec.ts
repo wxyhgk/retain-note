@@ -1293,3 +1293,45 @@ test('the input reads Markdown as articles do: bold beside Chinese punctuation i
 	await expect(input(page).locator('strong')).toHaveText('公制（mm）');
 	await expect(input(page)).not.toContainText('**');
 });
+
+test('↑ in the empty input brings back what was said before, the latest first; ↓ back to what was being written; typed into, it is the author’s', async ({ page }) => {
+	await openAi(page);
+	// Each once the one before is answered (said while it works, it would be a word in between).
+	for (const [at, said] of ['你好 一', '你好 二'].entries()) {
+		await tell(page, said);
+		await expect(pane(page).locator('.ai-message')).toHaveCount(at + 1);
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	}
+	await input(page).click();
+	await page.keyboard.press('ArrowUp');
+	await expect(input(page)).toHaveText('你好 二');
+	await page.keyboard.press('ArrowUp');
+	await expect(input(page)).toHaveText('你好 一');
+	await page.keyboard.press('ArrowUp');
+	await expect(input(page)).toHaveText('你好 一');
+	await page.keyboard.press('ArrowDown');
+	await expect(input(page)).toHaveText('你好 二');
+	await page.keyboard.press('ArrowDown');
+	await expect(input(page)).toHaveText('');
+	// Something written: ↑ moves in it, nothing brought back over it.
+	await page.keyboard.type('写了一半');
+	await page.keyboard.press('ArrowUp');
+	await expect(input(page)).toHaveText('写了一半');
+});
+
+test('a long conversation’s rail: a mark for each thing said, its words as the pointer rests on it; clicked, the conversation there', async ({ page }) => {
+	await openAi(page);
+	await expect(pane(page).locator('.ai-rail')).toHaveCount(0);
+	// Each once the one before is answered (said while it works, it would be a word in between).
+	for (const [at, said] of ['你好 第一句', '你好 第二句', '你好 第三句'].entries()) {
+		await tell(page, said);
+		await expect(pane(page).locator('.ai-message')).toHaveCount(at + 1);
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	}
+	const marks = pane(page).locator('.ai-rail-mark');
+	await expect(marks).toHaveCount(3);
+	await expect(marks.first()).toHaveAttribute('aria-label', '你好 第一句');
+	await marks.first().hover();
+	await marks.first().click();
+	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toHaveText(/第一句/u);
+});
