@@ -37,6 +37,13 @@ import { t } from '@blog/i18n/index.mjs';
  * - its thinking, shown in the panel, asked for in Chinese as its words are (THINK_IN_CHINESE, in every run).
  */
 
+/**
+ * Said in its system prompt each run: the Studio's operations are its own tools. blog/AGENTS.md (read by Claude Code,
+ * Codex and pi alike) names them as the `studio` command; once its context was compacted (the calls it had made gone
+ * into a summary), pi ran `studio check-page` in its shell instead of check_page, and kept on (11-21).
+ */
+const STUDIO_TOOLS_SAID = `Studio 的页面操作你都有现成的工具，直接调用：${[...OPERATIONS.map((operation) => operation.name), 'show_picture'].join('、')}。AGENTS.md 和技能里写的 \`studio 某某-某某\` 命令就是这些工具（连字符换成下划线，参数同名），那是给没有这些工具的 AI 用的；你不要在 bash 里跑 studio 命令。`; // i18n-ignore: prompt
+
 /** Said in its system prompt each run: models think in English unless asked, and the author reads its thinking. */
 const THINK_IN_CHINESE = '你的思考过程（thinking / reasoning）也一律用简体中文写，和回答一样；代码、命令、文件名、公式照原样。'; // i18n-ignore: prompt
 
@@ -228,7 +235,7 @@ function servePi(stream, env) {
 				(pi) => {
 					pi.on('before_agent_start', (event) => {
 						const options = event.systemPromptOptions;
-						options.appendSystemPrompt = [options.appendSystemPrompt, THINK_IN_CHINESE, subagentsSaid(agentDir ?? getAgentDir()), where.context].filter(Boolean).join('\n\n');
+						options.appendSystemPrompt = [options.appendSystemPrompt, THINK_IN_CHINESE, STUDIO_TOOLS_SAID, subagentsSaid(agentDir ?? getAgentDir()), where.context].filter(Boolean).join('\n\n');
 					});
 					// pi asks no one before it runs a command: what may not be done refused, what loses work or stops the
 					// Studio asked of the author first, as an adapter asks (the panel's 允许/拒绝).
@@ -244,7 +251,7 @@ function servePi(stream, env) {
 						return message ? { message } : undefined;
 					});
 					// An article's text edited as any file, but not its properties, not written over (article-guard.mjs).
-					const articles = articleGuard();
+					const articles = articleGuard({ tools: true });
 					pi.on('tool_result', (event) => articles.after(event));
 					pi.on('tool_call', async (event, context) => {
 						const article = articles.before(event, cwd);

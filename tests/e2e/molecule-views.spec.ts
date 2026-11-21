@@ -120,3 +120,24 @@ test('a cube’s surfaces follow its display (a phase hidden, the molecule drawn
 	await expect(again.getByLabel('分子骨架显示方式')).toHaveValue('sphere');
 	await expect.poll(() => bluePixels(page)).toBeLessThan(20);
 });
+
+test('turned again once the block is selected (a still click selects it): it turns, the block is not dragged away', async ({ page }) => {
+	await openStudio(page);
+	const canvas = water(page).locator('.chem-stage canvas');
+	await expect(canvas).toBeVisible();
+	// Drags begun and let go on (not stopped by the time they reach the window): the block dragged away.
+	await page.evaluate(() => {
+		(window as unknown as { dragged: string[] }).dragged = [];
+		window.addEventListener('dragstart', (event) => {
+			if (!event.defaultPrevented) (window as unknown as { dragged: string[] }).dragged.push((event.target as Element)?.className ?? String(event.target));
+		});
+	});
+	// A still click: the block selected (its frame shown), not made draggable as ProseMirror makes a selected node.
+	await canvas.click();
+	await expect(water(page)).toHaveClass(/ProseMirror-selectednode/u);
+	await expect(water(page)).not.toHaveAttribute('draggable', 'true');
+	// Then a drag across it: a turn, no drag of the block (its ghost following the pointer).
+	await turn(page);
+	await expect(water(page).locator('.chem-view-controls span')).toHaveText('视角有改动 · 尚未写入页面');
+	expect(await page.evaluate(() => (window as unknown as { dragged: string[] }).dragged)).toEqual([]);
+});

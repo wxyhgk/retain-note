@@ -253,6 +253,12 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			event.preventDefault();
 			selectBlock();
 		});
+		// The 3D view never dragged as the block: what its pointer does there is turn the molecule (the block is moved by
+		// its handle). A selected block was draggable (ProseMirror's own selectNode), and a turn begun on it dragged it
+		// away instead, its ghost under the pointer.
+		preview.addEventListener('dragstart', (event) => {
+			if (spatialTarget(event.target)) event.preventDefault();
+		});
 		preview.addEventListener('mouseup', (event) => {
 			const start = press;
 			press = null;
@@ -285,6 +291,10 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			},
 			// Without this ProseMirror would try to draw a caret inside a node with no editable DOM.
 			setSelection: () => open(),
+			// Selected: its frame shown, but not made draggable as ProseMirror makes a selected node (a turn of the 3D view
+			// then dragged the whole block); it is moved by its handle.
+			selectNode: () => dom.classList.add('ProseMirror-selectednode'),
+			deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
 			destroy: () => {
 				destroyed = true;
 				clearTimeout(timer);
