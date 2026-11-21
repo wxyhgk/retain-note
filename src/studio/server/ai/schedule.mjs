@@ -1,0 +1,110 @@
+import { t } from '@blog/i18n/index.mjs';
+
+/**
+ * When a scheduled task (定时任务, automations.mjs) runs: its rule, and the time it runs next after a given time, on
+ * this machine's clock (its time zone). The rule has the shape of ReinAgent's ScheduleRule (src/lib/automations/types.ts,
+ * the page's copy in src/studio/ai/automations/schedule-rules.ts); the computing is the Studio's own.
+ *
+ * - `minute`: every `interval` minutes, counted from 0:00 each day (every 30: on the hour and at half past);
+ * - `hourly`: every hour, at `minute`;
+ * - `daily`: every day at `hour`:`minute`;
+ * - `weekly`: on the `weekdays` (0 Sunday … 6 Saturday) at `hour`:`minute`;
+ * - `monthly`: on the `monthDays` at `hour`:`minute`; a day a month has not (31 in April, 30 in February) is its last.
+ *
+ * @typedef {{ unit: 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly', interval: number, hour: number, minute: number, weekdays: number[] | null, monthDays: number[] | null }} ScheduleRule
+ */
+
+export const UNITS = Object.freeze(['minute', 'hourly', 'daily', 'weekly', 'monthly']);
+
+const MINUTES_A_DAY = 24 * 60;
+
+/** A whole number of `value` between `least` and `most`, or null. */
+function whole(value, least, most) {
+	const number = Number(value);
+	return Number.isInteger(number) && number >= least && number <= most ? number : null;
+}
+
+/** The numbers of `values` between `least` and `most`, each once, in order; null when there are none. */
+function some(values, least, most) {
+	const kept = [...new Set((Array.isArray(values) ? values : []).map((value) => whole(value, least, most)).filter((value) => value !== null))].sort((a, b) => a - b);
+	return kept.length ? kept : null;
+}
+
+/**
+ * The rule asked for (from the page), as it is kept: only what its unit uses; refused (400) when it cannot be run.
+ * @returns {ScheduleRule}
+ */
+export function ruleOf(asked) {
+	const refuse = (message) => Object.assign(new Error(message), { statusCode: 400 });
+	if (!asked || typeof asked !== 'object' || !UNITS.includes(asked.unit)) throw refuse(t('不认识这种时间安排'));
+	const hour = whole(asked.hour ?? 0, 0, 23);
+	const minute = whole(asked.minute ?? 0, 0, 59);
+	if (hour === null || minute === null) throw refuse(t('时间要在 00:00 到 23:59 之间'));
+	switch (asked.unit) {
+		case 'minute': {
+			const interval = whole(asked.interval, 1, MINUTES_A_DAY);
+			if (interval === null) throw refuse(t('每隔几分钟要在 1 到 1440 之间'));
+			return { unit: 'minute', interval, hour: 0, minute: 0, weekdays: null, monthDays: null };
+		}
+		case 'hourly':
+			return { unit: 'hourly', interval: 1, hour: 0, minute, weekdays: null, monthDays: null };
+		case 'daily':
+			return { unit: 'daily', interval: 1, hour, minute, weekdays: null, monthDays: null };
+		case 'weekly': {
+			const weekdays = some(asked.weekdays, 0, 6);
+			if (!weekdays) throw refuse(t('每周要选至少一天'));
+			return { unit: 'weekly', interval: 1, hour, minute, weekdays, monthDays: null };
+		}
+		default: {
+			const monthDays = some(asked.monthDays, 1, 31);
+			if (!monthDays) throw refuse(t('每月要选哪一天（1 到 31）'));
+			return { unit: 'monthly', interval: 1, hour, minute, weekdays: null, monthDays };
+		}
+	}
+}
+
+/**
+ * The first time after `after` (milliseconds, not it) that `rule` runs, in milliseconds. Days and months are counted
+ * by this machine's calendar, so 08:00 stays 08:00 across a change of summer time.
+ * @param {ScheduleRule} rule
+ * @param {number} after
+ */
+export function nextRun(rule, after) {
+	const from = new Date(after);
+	const year = from.getFullYear();
+	const month = from.getMonth();
+	const date = from.getDate();
+	/** The day `offset` days after `after`'s, at the rule's time. */
+	const onDay = (offset) => new Date(year, month, date + offset, rule.hour, rule.minute).getTime();
+	switch (rule.unit) {
+		case 'minute': {
+			// The next mark of the day's 0:00, `interval` minutes, `2 × interval`… after `after`; the next day's 0:00 past the last.
+			const midnight = new Date(year, month, date).getTime();
+			const passed = Math.floor((after - midnight) / 60_000);
+			const next = (Math.floor(passed / rule.interval) + 1) * rule.interval;
+			return next < MINUTES_A_DAY ? new Date(year, month, date, 0, next).getTime() : new Date(year, month, date + 1).getTime();
+		}
+		case 'hourly': {
+			const hour = from.getHours();
+			const thisHour = new Date(year, month, date, hour, rule.minute).getTime();
+			return thisHour > after ? thisHour : new Date(year, month, date, hour + 1, rule.minute).getTime();
+		}
+		case 'daily':
+			return onDay(0) > after ? onDay(0) : onDay(1);
+		case 'weekly':
+			// Within the next eight days, one of them is one of its weekdays (today's, past its time, a week on).
+			for (let offset = 0; offset <= 7; offset += 1) {
+				const at = onDay(offset);
+				if (at > after && rule.weekdays.includes(new Date(at).getDay())) return at;
+			}
+			break;
+		case 'monthly':
+			for (let offset = 0; offset <= 12; offset += 1) {
+				const last = new Date(year, month + offset + 1, 0).getDate();
+				const times = rule.monthDays.map((day) => new Date(year, month + offset, Math.min(day, last), rule.hour, rule.minute).getTime()).filter((at) => at > after);
+				if (times.length) return Math.min(...times);
+			}
+			break;
+	}
+	throw new Error(t('算不出下一次什么时候运行'));
+}

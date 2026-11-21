@@ -1,6 +1,7 @@
 import { createStore, useStore } from '../store';
 import { CiteDialog, type CiteAsk } from './CiteDialog';
 import { DeletePageDialog, PublishCheckDialog, RewindDialog, type DeletePageAsk, type PublishCheckAsk, type RewindAsk } from './AskDialogs';
+import { AutomationsDialog, type AutomationsAsk } from './AutomationsDialog';
 import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
@@ -24,6 +25,7 @@ type Asks = {
 	notion: NotionAsk;
 	rewind: RewindAsk;
 	chatSearch: ChatSearchAsk;
+	automations: AutomationsAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -55,6 +57,7 @@ export function Dialogs() {
 			{asks.notion && <NotionDialog {...asks.notion} onClose={closer('notion')} />}
 			{asks.rewind && <RewindDialog {...asks.rewind} onClose={closer('rewind')} />}
 			{asks.chatSearch && <ChatSearchDialog {...asks.chatSearch} onClose={closer('chatSearch')} />}
+			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
 		</>
 	);
 }

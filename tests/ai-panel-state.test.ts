@@ -86,6 +86,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 	const services: PanelServices = {
 		askRewind: record('askRewind', async () => rewind),
 		searchChats: record('searchChats', () => {}),
+		scheduledTasks: record('scheduledTasks', () => {}),
 		openModels: record('openModels', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
@@ -330,7 +331,7 @@ test('the connection lost is said until it is back', async () => {
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });
 
-test('⚙, 搜索对话 and 对话记录 open through the shell given', async () => {
+test('⚙, 搜索对话, 定时任务 and 对话记录 open through the shell given', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.actions.openModels();
 	panel.actions.search();
@@ -338,8 +339,13 @@ test('⚙, 搜索对话 and 对话记录 open through the shell given', async ()
 	await settled();
 	assert.equal(panel.named('openModels').length, 1);
 	assert.equal(panel.named('searchChats').length, 1);
-	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string } | 'separator'>]>;
-	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', 'separator', '还没有别的对话', '删除这个对话']);
+	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string; action(): void } | 'separator'>]>;
+	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', '定时任务…', 'separator', '还没有别的对话', '删除这个对话']);
+	// 定时任务: a new task's AI the panel's, the AIs it can talk to.
+	(items[1] as { action(): void }).action();
+	const [[, asked]] = panel.named('scheduledTasks') as Array<[string, { chosen: unknown; agents: unknown; models: unknown }]>;
+	assert.deepEqual(asked.chosen, { agent: 'pi', options: {} });
+	assert.deepEqual(asked.agents, [{ id: 'pi', name: 'pi' }, { id: 'claude', name: 'Claude Code' }]);
 });
 
 test('a service saved in 设置 for the AI chosen: a conversation begun afresh with it', async () => {

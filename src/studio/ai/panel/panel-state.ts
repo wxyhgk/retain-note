@@ -9,6 +9,7 @@ import { keepText, keptText, forget } from '../../common/kept.ts';
 import type { ArticleSummary } from '../../types.ts';
 import { createStore, type Store } from '../../shell/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
+import type { AutomationsAsk } from '../../shell/dialogs/AutomationsDialog.tsx';
 
 // This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the Studio's shell
 // (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
@@ -73,6 +74,8 @@ export type PanelServices = {
 	askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null>;
 	/** 搜索对话 (shell/dialogs/ask.ts searchChats): the one chosen shown by `open`. */
 	searchChats(open: (id: string) => void): void;
+	/** 定时任务 (shell/dialogs/ask.ts scheduledTasks): a run's conversation shown by `open`; a new task's AI the panel's. */
+	scheduledTasks(ask: AutomationsAsk): void;
 	/** ⚙: 设置 › AI › 模型和账号. */
 	openModels(): void;
 	/** A menu under `anchor` (common/context-menu.ts). */
@@ -717,6 +720,29 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		});
 	}
 
+	/**
+	 * 定时任务: a new task's AI and model those of the panel now (the conversation shown's model, if it is with that AI); a
+	 * run's conversation shown here.
+	 */
+	function scheduledTasks(): void {
+		const { agent, agents, conversation } = get();
+		const chosen = chosenAI(services.storage);
+		const model = conversation?.agent.id === agent ? conversation.configOptions.find((option) => option.category === 'model' && option.type === 'select') : undefined;
+		const models = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
+		services.scheduledTasks({
+			open: (id) => {
+				void api.listConversations().then((known) => {
+					const found = known.conversations.find((entry) => entry.id === id);
+					if (found) follow(found);
+					else host.toast(t('没有这个对话了'));
+				});
+			},
+			chosen: { agent, options: { ...(chosen.agent === agent ? chosen.options : {}), ...(model ? { model: String(model.currentValue) } : {}) } },
+			agents: agents.map(({ id, name }) => ({ id, name })),
+			models,
+		});
+	}
+
 	async function steer(id: string, text: string): Promise<void> {
 		set({ draft: '' });
 		try {
@@ -948,7 +974,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
-				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, 'separator'];
+				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, { label: t('定时任务…'), action: scheduledTasks }, 'separator'];
 				const menu: MenuItem[] = entries.length
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),

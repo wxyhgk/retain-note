@@ -97,8 +97,8 @@ export class InlineAi {
 	}
 }
 
-/** A session's options (model, effort) set to those given, where it has them. */
-async function configured(session, options = {}) {
+/** A session's options (model, effort) set to those given, where it has them (the scheduled tasks' too). */
+export async function configured(session, options = {}) {
 	for (const [configId, value] of Object.entries(options ?? {})) {
 		const option = session.configOptions.find((entry) => entry.id === configId);
 		const choices = (option?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));

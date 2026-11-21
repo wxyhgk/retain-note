@@ -2,6 +2,7 @@ import { StudioApi } from '../api.mjs';
 import { aiRoutes } from './ai.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
+import { automationRoutes } from './automations.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { driveRoutes } from './drive.mjs';
 import { notionRoutes } from './notion.mjs';
@@ -44,6 +45,8 @@ import { taskRoutes } from './tasks.mjs';
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
+ * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
+ * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered
@@ -60,6 +63,7 @@ export function studioApi(studio) {
 	aiRoutes(api, studio);
 	taskRoutes(api, studio);
 	conversationRoutes(api, studio);
+	automationRoutes(api, studio);
 	pluginRoutes(api, studio);
 	settingRoutes(api, studio);
 	repoRoutes(api, studio);
