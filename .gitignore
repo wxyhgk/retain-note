@@ -23,6 +23,8 @@ pnpm-debug.log*
 
 # browser test output
 test-results/
+test-results-remote/
+test-results-mac.log
 playwright-report/
 
 # this machine's own: where the notes are (notes-root.mjs)
