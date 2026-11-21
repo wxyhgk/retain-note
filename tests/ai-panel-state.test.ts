@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { ConversationApi } from '../src/studio/ai/panel/conversation-api.ts';
-import { createPanelState, type AiPanelHost, type ModelChoice, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
+import { createPanelState, turnAnswer, type AiPanelHost, type ModelChoice, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
 
 // The AI panel's state (ai/panel/panel-state.ts) in node: the server, the Studio around it, its dialogs and the browser
 // all stand-ins, so that what each action asks of them, and what the panel then shows, can be looked at.
@@ -350,4 +350,23 @@ test('a service saved in 设置 for the AI chosen: a conversation begun afresh w
 	assert.deepEqual(panel.named('closeConversation'), [['closeConversation', 'c1']]);
 	assert.deepEqual(panel.toasts, ['AI 面板的 pi 改用「DeepSeek」']);
 	assert.equal(panel.state().conversation?.id, 'new');
+});
+
+test('复制 under an answer: the whole of its turn, its pieces between the steps too; not the turns around it', () => {
+	const items = [
+		{ kind: 'user', id: 'u1', text: '先算' },
+		{ kind: 'message', id: 'm1', text: '第一轮的回答。' },
+		{ kind: 'user', id: 'u2', text: '再算' },
+		{ kind: 'message', id: 'm2', text: '我先看看文件。' },
+		{ kind: 'tool', id: 't1' },
+		{ kind: 'user', id: 's1', text: '快点', steer: true },
+		{ kind: 'message', id: 'm3', text: '结果是 $E=1$。' },
+		{ kind: 'user', id: 'u3', text: '好' },
+		{ kind: 'message', id: 'm4', text: '第三轮。' },
+	] as unknown as ConversationItem[];
+	assert.equal(turnAnswer(items, 'm2'), '我先看看文件。\n\n结果是 $E=1$。');
+	assert.equal(turnAnswer(items, 'm3'), '我先看看文件。\n\n结果是 $E=1$。');
+	assert.equal(turnAnswer(items, 'm1'), '第一轮的回答。');
+	assert.equal(turnAnswer(items, 'm4'), '第三轮。');
+	assert.equal(turnAnswer(items, 'none'), '');
 });

@@ -207,6 +207,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 @keyframes ai-breathe { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-thought.is-going summary, .ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent-doing, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-user.is-flashed .ai-bubble { animation: none; }
 }
 
 /* 模型和账号 (shell/dialogs/ModelsSettings.tsx): its form, in 设置 › AI. */
@@ -387,6 +388,15 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-latest { position: absolute; right: 18px; bottom: 10px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
 .ai-latest svg { width: 15px; height: 15px; }
 .ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
+/* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
+.ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; width: 14px; pointer-events: none; }
+.ai-rail-mark { position: absolute; right: 0; width: 14px; height: 7px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateY(-50%); }
+.ai-rail-mark::before { content: ''; position: absolute; top: 3px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: rgb(var(--gray-light)); transition: width 0.12s, background-color 0.12s; }
+.ai-rail-mark.is-here::before { width: 10px; background: rgb(var(--gray-dark)); }
+.ai-rail-mark:hover::before, .ai-rail-mark:focus-visible::before { width: 12px; background: rgb(var(--black)); }
+.ai-rail-mark:hover::after, .ai-rail-mark:focus-visible::after { content: attr(data-text); position: absolute; top: 50%; right: 18px; max-width: 260px; padding: 3px 8px; overflow: hidden; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); }
+.ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
+@keyframes ai-said-flash { from { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 2px transparent; } }
 
 /* How full its context is: a ring and a percentage; dark when nearly full. */
 .ai-usage-ring { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--studio-fs-caption); cursor: default; }

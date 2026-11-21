@@ -85,6 +85,38 @@ test('done while its panel is out of sight: a dot on its tab and in the window�
 	await expect.poll(() => page.title()).not.toMatch(/^● /u);
 });
 
+test('done with the Studio behind another app’s window: in Studio.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
+	// As in Studio.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+	await page.addInitScript(() => {
+		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
+		kept.__TAURI_INTERNALS__ = {};
+		kept.notices = [];
+		new MutationObserver((changes) => {
+			for (const change of changes) for (const node of change.addedNodes) if (node instanceof HTMLIFrameElement && 'notice' in node.dataset) kept.notices.push(node.src);
+		}).observe(document, { childList: true, subtree: true });
+	});
+	const notices = () => page.evaluate(() => (window as unknown as { notices: string[] }).notices.map((src) => Object.fromEntries(new URL(src).searchParams)));
+	await openStudio(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await input(page).fill('长回答');
+	await input(page).press('Enter');
+	// In front, only away to the files: the dot and the message, no notification.
+	await page.locator('#side-tab-files').click();
+	await expect(page.locator('#side-tab-ai')).toHaveAttribute('data-attention', 'done', { timeout: 20_000 });
+	expect(await notices()).toEqual([]);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	// Behind another app's window.
+	await input(page).fill('长回答，再来一遍');
+	await input(page).press('Enter');
+	await page.evaluate(() => {
+		document.hasFocus = () => false;
+	});
+	await expect.poll(notices, { timeout: 20_000 }).toEqual([{ title: 'AI 做完了', body: expect.any(String) }]);
+	expect((await notices())[0].body).not.toBe('');
+});
+
 test('at work a while, the status says for how long', async ({ page }) => {
 	await openStudio(page);
 	await page.locator('#side-tab-ai').click();

@@ -139,7 +139,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 		...(told?.widgets ?? []).map((title) => ({ label: t('交互模块：{title}', { title: title || t('交互模块') }), page: undefined })),
 	];
 	return (
-		<div className="ai-user">
+		<div className="ai-user" data-said={item.id}>
 			{(item.quotes ?? []).map((quote, at) => (
 				<Markdown key={at} className="ai-quote ai-user-quote" text={quote} />
 			))}
@@ -197,7 +197,8 @@ function Message({ item, last, asides }: { item: Extract<ConversationItem, { kin
 			{whole && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
-					<Act icon={Copy} label={t('复制')} onClick={() => actions.copy(whole)} />
+					{/* The whole turn's answer, its pieces between the steps too. */}
+					<Act icon={Copy} label={t('复制')} onClick={() => actions.copyTurn(item.id)} />
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
 				</div>
 			)}

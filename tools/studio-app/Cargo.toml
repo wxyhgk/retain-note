@@ -15,7 +15,7 @@ serde_json = "1"
 libc = "0.2"
 block2 = "0.6"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry", "NSArray", "NSUserNotification"] }
 objc2-app-kit = { version = "0.3", features = ["NSAlert", "NSApplication", "NSButton", "NSControl", "NSTextField", "NSView", "NSResponder", "NSWindow", "block2"] }
 
 [features]

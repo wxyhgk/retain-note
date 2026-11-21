@@ -1,8 +1,10 @@
 import type { MilkdownPlugin } from '@milkdown/ctx';
 import { commandsCtx } from '@milkdown/kit/core';
 import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip';
+import { inlineCodeSchema } from '@milkdown/kit/preset/commonmark';
 import { extendListItemSchemaForTask } from '@milkdown/kit/preset/gfm';
 import { InputRule, inputRules } from '@milkdown/prose/inputrules';
+import { splitBlock } from '@milkdown/prose/commands';
 import { NodeSelection, Plugin, Selection, TextSelection, type EditorState } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
@@ -53,6 +55,11 @@ const blockKeysPlugin = (host: BlockKeysHost) => $prose(
 						}
 					}
 					if (event.key === 'Backspace' && plain) return run(unlistAtStart);
+					// ⇧Enter in a heading: the line after it, as Enter (SiYuan's): a heading has no line breaks (one was
+					// written as a setext heading, `标题\` over `-`).
+					if (event.key === 'Enter' && event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && view.state.selection.$from.parent.type.name === 'heading') {
+						return run(splitBlock);
+					}
 					if (event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
 						const up = event.key === 'ArrowUp';
 						return run((state, dispatch) => growIntoBlocks(state, up ? -1 : 1, view.endOfTextblock(up ? 'up' : 'down'), dispatch));
@@ -137,6 +144,12 @@ const tightListItems = extendListItemSchemaForTask.extendSchema((schema) => (ctx
 	return { ...base, attrs: { ...base.attrs, spread: { ...base.attrs?.spread, default: false } } };
 });
 
+/**
+ * Inline code ends where it ends: what is typed or pasted right after it is plain text, as after a link (SiYuan's);
+ * it went into the code, `代码后`. Inside it, it is code still.
+ */
+const inlineCodeEnds = inlineCodeSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
+
 export function blockKeyPlugins(host: BlockKeysHost): MilkdownPlugin[] {
-	return [blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, dropCaret].flat();
+	return [blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
 }

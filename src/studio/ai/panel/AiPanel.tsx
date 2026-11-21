@@ -241,6 +241,35 @@ const ROW_PARTS = {
 	Header: () => <div className="ai-items-start" />,
 };
 
+/** The rail is shown from so many things said on. */
+const RAIL_LEAST = 3;
+
+/**
+ * A long conversation's rail (SiYuan's): a mark for each thing the author said, down its side in order; the text it
+ * is, as the pointer rests on one; clicked, the conversation there. The one last said above the screen is marked.
+ */
+function SaidRail({ marks, at, onGo }: { marks: Array<{ index: number; id: string; text: string }>; at: string; onGo: (mark: { index: number; id: string; text: string }) => void }) {
+	return (
+		<nav className="ai-rail" aria-label={t('跳到说过的话')}>
+			{marks.map((mark, place) => {
+				const line = mark.text.trim().split('\n')[0] ?? '';
+				const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
+				return (
+					<button
+						key={mark.id}
+						type="button"
+						className={cn('ai-rail-mark', mark.id === at && 'is-here')}
+						style={{ top: `${((place + 0.5) / marks.length) * 100}%` }}
+						aria-label={shown}
+						data-text={shown}
+						onClick={() => onGo(mark)}
+					/>
+				);
+			})}
+		</nav>
+	);
+}
+
 function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, items } = state;
 	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
@@ -265,6 +294,13 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 		return by;
 	}, [state.asides]);
 	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
+	/** What the author said, each by the row it is: the rail's marks (RAIL_LEAST of them or more). */
+	const marks = useMemo(
+		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
+		[rows],
+	);
+	/** The first row on the screen: the mark of what was said last above it, marked as where one is. */
+	const [topRow, setTopRow] = useState(0);
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
 	useEffect(() => {
@@ -371,6 +407,7 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 							<Item {...itemProps(row.item, state.items, asidesBy)} />
 						)
 					}
+					rangeChanged={(range) => setTopRow(range.startIndex)}
 					onScroll={(event) => {
 						const node = event.currentTarget as HTMLElement;
 						if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
@@ -389,6 +426,22 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 				>
 					<ArrowDown aria-hidden />
 				</button>
+			)}
+			{marks.length >= RAIL_LEAST && (
+				<SaidRail
+					marks={marks}
+					at={marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]!.id}
+					onGo={(mark) => {
+						virtuoso.current?.scrollToIndex({ index: mark.index, align: 'start', behavior: 'smooth' });
+						// Shown where it is, a moment (once it is on the page).
+						setTimeout(() => {
+							const bubble = root.current?.querySelector(`.ai-user[data-said="${CSS.escape(mark.id)}"]`);
+							bubble?.classList.remove('is-flashed');
+							void (bubble as HTMLElement | undefined)?.offsetWidth;
+							bubble?.classList.add('is-flashed');
+						}, 400);
+					}}
+				/>
 			)}
 			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
 			{quoting &&
@@ -535,6 +588,11 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 	const [mentionsClosed, setMentionsClosed] = useState(false);
 	const [dropping, setDropping] = useState(false);
 	const running = conversation?.state === 'running';
+	/**
+	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
+	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
+	 */
+	const recall = useRef<{ at: number; kept: string; shown: string } | null>(null);
 
 	// Asked to take the keys (focus, ask).
 	useEffect(() => {
@@ -644,6 +702,26 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 			}
 			if (event.key === 'Escape') {
 				setMentionsClosed(true);
+				return true;
+			}
+		}
+		if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+			const said = state.items.flatMap((item) => (item.kind === 'user' && !item.steer && item.text.trim() ? [item.text] : []));
+			// As the input writes it back (its spaces and line ends may differ a little from what was said).
+			const same = (one: string, two: string) => one.replace(/\s+/gu, ' ').trim() === two.replace(/\s+/gu, ' ').trim();
+			const browsing = recall.current && same(recall.current.shown, draft) ? recall.current : null;
+			const bare = !draft.trim() && !pictures.length && !files.length && !quotes.length && !pastes.length;
+			if (event.key === 'ArrowUp' && said.length && (browsing || bare)) {
+				const at = browsing ? Math.max(0, browsing.at - 1) : said.length - 1;
+				recall.current = { at, kept: browsing ? browsing.kept : draft, shown: said[at]! };
+				actions.type(said[at]!);
+				return true;
+			}
+			if (event.key === 'ArrowDown' && browsing) {
+				const at = browsing.at + 1;
+				const text = at < said.length ? said[at]! : browsing.kept;
+				recall.current = at < said.length ? { ...browsing, at, shown: text } : null;
+				actions.type(text);
 				return true;
 			}
 		}
