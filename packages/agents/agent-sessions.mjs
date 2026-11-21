@@ -676,6 +676,8 @@ class AgentSession {
 			void exited.then((error) => this.#child === child && this.#ended(error));
 			this.#connection = app.connect(ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout)));
 		}
+		// What was chosen of its options (model, effort, mode…) before it was stopped: chosen again once it is started.
+		const chosen = again ? this.configOptions : [];
 		try {
 			const agent = this.#connection.agent;
 			const opening = (async () => {
@@ -696,6 +698,7 @@ class AgentSession {
 			this.#prelude = made._meta?.piAcp?.startupInfo ?? null;
 			this.configOptions = made.configOptions ?? [];
 			this.modes = made.modes ?? null;
+			await this.#chooseAgain(agent, chosen);
 			this.#setState('idle');
 		} catch (error) {
 			this.error = this.#why(error);
@@ -703,6 +706,28 @@ class AgentSession {
 			this.#setState('failed');
 			throw Object.assign(new Error(t('{name} 没能启动：{error}', { name: this.agent.name, error: this.error })), { statusCode: 502 });
 		}
+	}
+
+	/**
+	 * Its options as they were chosen (`chosen`, before its agent was stopped and started again): an agent started again
+	 * has its own defaults, its session resumed or not (Codex its config.toml's model, which a ChatGPT account may not
+	 * take: woken after ten minutes idle, it failed till another model was chosen). Those it still has, with a value it
+	 * still offers; one it refuses left as it is.
+	 */
+	async #chooseAgain(agent, chosen) {
+		for (const was of chosen) {
+			const now = this.configOptions.find((option) => option.id === was.id);
+			if (!now || now.currentValue === was.currentValue) continue;
+			if (now.type === 'select' && !modelChoices(now).some((choice) => choice.value === was.currentValue)) continue;
+			try {
+				const done = await agent.request('session/set_config_option', { sessionId: this.#acpId, configId: was.id, value: was.currentValue });
+				this.configOptions = done.configOptions ?? this.configOptions;
+			} catch {
+				// Not taken: its own stays.
+			}
+		}
+		const mode = this.configOptions.find((option) => option.category === 'mode');
+		if (mode && this.modes) this.modes = { ...this.modes, currentModeId: mode.currentValue };
 	}
 
 	/**
