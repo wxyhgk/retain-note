@@ -560,6 +560,25 @@ test('a conversation is kept in chats/ as a page: there again once the page is o
 	expect(existsSync(folder)).toBe(false);
 });
 
+test('a command that ran and exited other than 0 (grep finding nothing) is said in gray, not counted failed; one not there at all fails still', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '找一下');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
+	const work = pane(page).locator('.ai-work');
+	await expect(work).toHaveText('⚙运行了 2 个命令1 步失败›');
+	await work.click();
+	const [found, missing] = [pane(page).locator('.ai-tool').first(), pane(page).locator('.ai-tool').last()];
+	await expect(found).toHaveClass(/is-exited/u);
+	await expect(found.locator('.ai-tool-state')).toHaveText('退出码 1');
+	await expect(missing).not.toHaveClass(/is-exited/u);
+	await expect(missing.locator('.ai-tool-state')).toHaveText('✗');
+	// Gray, not the red of what failed.
+	const colour = (at: typeof found) => at.locator('.ai-tool-state').evaluate((element) => getComputedStyle(element).color);
+	expect(await colour(found)).not.toBe(await colour(missing));
+	await missing.locator('.ai-tool-row').click();
+	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
+});
+
 test('a turn over with nothing said (only thought) is said so; 接着说 asks for what it concluded', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '只想不说');

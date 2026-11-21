@@ -8,7 +8,7 @@ import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
 import { mentionsIn, type PageInfo, type PanelActions } from './panel-state';
-import { commandOf, tookOf } from './tool-words';
+import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
 
 export { commandOf, tookOf };
 
@@ -362,19 +362,22 @@ function Tool({ item }: { item: ToolItem }) {
 	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
 	const pictures = picturesOf(item);
 	const output = item.output ? (item.output.length > 20_000 ? `…${item.output.slice(-20_000)}` : item.output) : '';
-	const failedExit = item.exitCode !== null && item.exitCode !== 0;
+	const code = exitOf(item);
+	const failedExit = code !== null && code !== 0;
+	// Ran, and exited other than 0: said as that, in gray, not as a call that failed (its output is there to read).
+	const exited = exitedOnly(item);
 	const hasDetail = (paths.length > 0 && item.toolKind !== 'edit') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
 	const label = command ?? item.title ?? '';
 	return (
-		<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}`} data-status={item.status} data-kind={item.toolKind}>
+		<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-kind={item.toolKind}>
 			<button type="button" className="ai-tool-row" aria-expanded={open} onClick={() => setOpen(!open)}>
 				<span className="ai-tool-icon">{TOOL_ICONS[item.toolKind] ?? TOOL_ICONS.other}</span>
 				<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
 					{label}
 				</span>
 				{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
-				<span className="ai-tool-state" aria-label={{ pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
-					{item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
+				<span className="ai-tool-state" aria-label={exited ? exitWords(item, code!) : { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
+					{exited ? exitWords(item, code!) : item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
 				</span>
 			</button>
 			<div className="ai-tool-detail">
@@ -390,7 +393,7 @@ function Tool({ item }: { item: ToolItem }) {
 					<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={relativeTo(conversation, path)} />
 				))}
 				{output && <pre className="ai-tool-output">{output}</pre>}
-				{failedExit && <p className="ai-tool-exit">{t('退出码 {code}', { code: item.exitCode })}</p>}
+				{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
 			</div>
 		</div>
 	);
