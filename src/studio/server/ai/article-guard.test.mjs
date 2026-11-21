@@ -32,6 +32,16 @@ test('an article’s text edited by an AI’s file tool as any file; its propert
 	assert.equal(guard.before({ toolName: 'edit', toolCallId: 'o', input: { path: '/elsewhere/x/index.md', edits: [{ oldText: 'title', newText: '' }] } }, cwd), undefined);
 });
 
+test('pi in the Studio’s process, which has the Studio’s operations as tools, is told the tool, not the studio command', async (t) => {
+	const cwd = await blog(t);
+	const guard = articleGuard({ tools: true });
+	const reason = guard.before({ toolName: 'edit', toolCallId: 'e', input: { path: 'ts/index.md', edits: [{ oldText: 'title', newText: 'x' }] } }, cwd).reason;
+	assert.match(reason, /update_page 工具.*slug 填 ts/u);
+	assert.doesNotMatch(reason, /studio /u);
+	assert.match(guard.before({ toolName: 'write', toolCallId: 'w', input: { path: join(cwd, 'ts', 'index.md') } }, cwd).reason, /update_page 工具/u);
+	assert.match(guard.before({ toolName: 'write', toolCallId: 'w2', input: { path: 'new-page/index.md' } }, cwd).reason, /create_page 工具/u);
+});
+
 test('an edit that left the properties unreadable put back as it was, the AI told; one that did not, let be', async (t) => {
 	const cwd = await blog(t);
 	const file = join(cwd, 'ts', 'index.md');
