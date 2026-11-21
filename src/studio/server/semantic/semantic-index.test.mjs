@@ -135,7 +135,9 @@ test('debounced: edits close together make one pass', async (t) => {
 		writeFileSync(join(blog, 'basis', 'index.md'), BASIS_PAGE.replace('计算量增长很快', `计算量增长很快 ${n}`));
 		index.schedule();
 	}
-	await new Promise((done) => setTimeout(done, 80));
+	for (let waited = 0; service.inputs.length === first && waited < 10_000; waited += 20) await new Promise((done) => setTimeout(done, 20));
+	await index.running;
+	await new Promise((done) => setTimeout(done, 100));
 	await index.running;
 	assert.equal(service.inputs.length - first, 1);
 	assert.match(service.inputs.at(-1), /很快 3/u);
