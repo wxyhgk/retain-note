@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,7 +76,44 @@ test('a program that will not stop is killed after a while; all of them end with
 	const ended = await over(tasks, left.id);
 	assert.equal(ended.state, 'failed');
 	assert.match(ended.error, /SIGTERM/u);
+
+	// One that the stop does not end (as when bash loses it, starting the program) is killed after its grace.
+	const deaf = tasks.start({ kind: 'test', title: '没听见' }, ({ log, signal }) =>
+		runProgram(['/bin/sh', '-c', "trap '' TERM; echo started; sleep 30"], { cwd: tmpdir(), log, signal, shell: '/bin/sh', grace: 200 }),
+	);
+	while (!tasks.get(deaf.id).log) await new Promise((resolve) => setTimeout(resolve, 10));
+	const stoppedAt = Date.now();
+	assert.equal(stopAllPrograms().grace, 200);
+	assert.match((await over(tasks, deaf.id)).error, /SIGKILL/u);
+	assert.ok(Date.now() - stoppedAt < 3000);
 	// A shell that runs no `exec "$@"` (fish) has sh start programs.
 	assert.equal(loginShell('/opt/homebrew/bin/fish'), '/bin/sh');
 	assert.equal(loginShell('/bin/zsh'), '/bin/zsh');
+});
+
+test('a program that will not stop is killed after the server has gone, too', async (t) => {
+	// A server that starts one, says so once it runs, and exits when told. The program leads its own process group,
+	// the server's only child then.
+	const server = `
+		import { Tasks, runProgram } from ${JSON.stringify(new URL('../tasks.mjs', import.meta.url).href)};
+		new Tasks().start({ kind: 'test', title: '不肯停' }, ({ log, signal }) =>
+			runProgram(['/bin/sh', '-c', "trap '' TERM; echo started; sleep 30"], { cwd: ${JSON.stringify(tmpdir())}, log: (text) => { log(text); console.log('running'); }, signal, shell: '/bin/sh', grace: 200 }));
+		process.stdin.once('data', () => process.exit(0));
+	`;
+	const child = spawn(process.execPath, ['--input-type=module', '-e', server], { stdio: ['pipe', 'pipe', 'inherit'] });
+	await new Promise((resolve) => child.stdout.once('data', resolve));
+	const group = Number(execFileSync('pgrep', ['-P', String(child.pid)], { encoding: 'utf8' }).trim());
+	assert.ok(group > 0);
+	const alive = () => {
+		try {
+			return process.kill(-group, 0);
+		} catch {
+			return false;
+		}
+	};
+	t.after(() => alive() && process.kill(-group, 'SIGKILL'));
+	child.stdin.write('\n');
+	await new Promise((resolve) => child.once('exit', resolve));
+	for (let waited = 0; alive() && waited < 3000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
+	assert.equal(alive(), false);
 });

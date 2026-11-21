@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -123,16 +123,31 @@ test('a long page read in parts, by its outline, or a section; pages listed by w
 	assert.deepEqual(Object.keys(await ops.gitStatus({ slug: short.slug })).sort(), ['available', 'slug', 'state']);
 });
 
-test('the command line: one operation per command, JSON out, its mistakes said on stderr', (t) => {
+test('the command line: one operation per command, JSON out, its mistakes said on stderr', async (t) => {
 	temporaryBlog(t);
-	const studio = (...args: string[]) => execFileSync(process.execPath, [join(root, 'bin/studio.mjs'), ...args], { env: process.env, encoding: 'utf8' });
-	assert.match(studio('help'), /create-page/u);
-	assert.match(studio('help', 'move-page'), /--before/u);
-	const made = JSON.parse(studio('create-page', '--title', '新页', '--body', '-'));
+	// Each command a node of its own (most of a second each): those that wait for nothing run side by side.
+	const studio = (...args: string[]) =>
+		new Promise<string>((resolve, reject) => {
+			const child = execFile(process.execPath, [join(root, 'bin/studio.mjs'), ...args], { env: process.env, encoding: 'utf8' }, (error, stdout, stderr) =>
+				error ? reject(Object.assign(error, { stderr })) : resolve(stdout),
+			);
+			// Nothing given in (`--body -` reads an empty body), as execFileSync gave.
+			child.stdin?.end();
+		});
+	const said = (pattern: RegExp) => (error: { stderr: string }) => pattern.test(error.stderr);
+	const [help, moveHelp, made] = await Promise.all([
+		studio('help'),
+		studio('help', 'move-page'),
+		studio('create-page', '--title', '新页', '--body', '-').then(JSON.parse),
+		assert.rejects(studio('read-page'), said(/需要 --slug/u)),
+	]);
+	assert.match(help, /create-page/u);
+	assert.match(moveHelp, /--before/u);
 	assert.match(made.slug, /^note-/u);
-	assert.equal(JSON.parse(studio('list-pages'))[0].title, '新页');
-	assert.throws(() => studio('move-page', '--slug', made.slug, '--parent', 'nowhere'), (error: { stderr: string }) => /上级页面不存在/u.test(error.stderr));
-	assert.throws(() => studio('read-page'), (error: { stderr: string }) => /需要 --slug/u.test(error.stderr));
+	await Promise.all([
+		studio('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
+		assert.rejects(studio('move-page', '--slug', made.slug, '--parent', 'nowhere'), said(/上级页面不存在/u)),
+	]);
 });
 
 test('the MCP server: initialize, the tools with their schemas, a call and its result', async (t) => {

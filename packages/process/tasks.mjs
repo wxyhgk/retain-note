@@ -102,20 +102,51 @@ export class Tasks {
 	}
 }
 
-/** Process groups of the programs running for tasks: ended with the server, however it ends. */
-const running = new Set();
+/** Process groups of the programs running for tasks, each with how long it is given to stop: ended with the server, however it ends. */
+const running = new Map();
 
 /** How long a program stopped is given to end before it is killed, in ms. */
 const STOP_GRACE = 5000;
 
-/** Ends every program the tasks started (the server going away): at once, nothing waited for. */
+/** Sends a process group a signal; false when it is over already. */
+function signalGroup(group, signal) {
+	try {
+		process.kill(-group, signal);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Ends every program the tasks started (the server going away): stopped at once, and killed after their grace if
+ * still there. A stop alone is not enough: bash (macOS's /bin/sh) loses a SIGTERM that comes between starting a
+ * program and running it, and the program then runs on (one time in ten, tried: a script's `sleep 30` stopped as it
+ * began ran its 30 seconds). Returns the groups stopped, with the longest grace among them.
+ */
 export function stopAllPrograms(signal = 'SIGTERM') {
-	for (const group of running) {
-		try {
-			process.kill(-group, signal);
-		} catch {
-			// Over already.
-		}
+	const groups = [...running].filter(([group]) => signalGroup(group, signal));
+	const grace = Math.max(0, ...groups.map(([, wait]) => wait));
+	if (signal !== 'SIGKILL' && groups.length) {
+		const killer = setTimeout(() => {
+			for (const [group] of groups) signalGroup(group, 'SIGKILL');
+		}, grace);
+		killer.unref();
+	}
+	return { groups: groups.map(([group]) => group), grace };
+}
+
+/**
+ * The server ending: what it stopped is killed after their grace by a program of its own, since no timer of the
+ * server's runs once it has gone.
+ */
+function stopAllAndKillLater() {
+	const { groups, grace } = stopAllPrograms();
+	if (!groups.length) return;
+	try {
+		spawn('/bin/sh', ['-c', `sleep ${grace / 1000}; kill -9 -- ${groups.map((group) => `-${group}`).join(' ')} 2>/dev/null`], { detached: true, stdio: 'ignore' }).unref();
+	} catch {
+		// Nothing more can be done as the server goes.
 	}
 }
 
@@ -123,9 +154,9 @@ export function stopAllPrograms(signal = 'SIGTERM') {
  * A process group the Studio started otherwise (an AI's conversation, @blog/agents/agent-sessions.mjs): ended with the server
  * too. Returns how to let it go once it has ended.
  */
-export function endWithServer(group) {
+export function endWithServer(group, grace = STOP_GRACE) {
 	watchExit();
-	running.add(group);
+	running.set(group, grace);
 	return () => running.delete(group);
 }
 
@@ -139,10 +170,10 @@ let watching = false;
 function watchExit() {
 	if (watching) return;
 	watching = true;
-	process.once('exit', () => stopAllPrograms());
+	process.once('exit', () => stopAllAndKillLater());
 	for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 		const ended = () => {
-			stopAllPrograms();
+			stopAllAndKillLater();
 			if (process.listenerCount(name) === 0) process.kill(process.pid, name);
 		};
 		process.once(name, ended);
@@ -177,7 +208,7 @@ export function runProgram(argv, { cwd, env = {}, log, signal, shell = process.e
 			// Its own process group: stopping it stops what it started too.
 			detached: true,
 		});
-		if (child.pid) running.add(child.pid);
+		if (child.pid) running.set(child.pid, grace);
 		const decoder = (stream) => {
 			stream.setEncoding('utf8');
 			stream.on('data', log);

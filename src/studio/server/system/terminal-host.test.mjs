@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +22,9 @@ function connect(url) {
 }
 
 test('a ticket opens one shell in the folder it names', { skip, timeout: 15000 }, async (t) => {
-	const host = new TerminalHost(crate, { cargo: 'true' });
+	// sh for the shell, not the author's: a zsh with its setup took seconds to start, past the time given on a busy machine.
+	const spawnImpl = (command, args, options) => spawn(command, args, { ...options, env: { ...process.env, SHELL: '/bin/sh' } });
+	const host = new TerminalHost(crate, { cargo: 'true', spawnImpl });
 	t.after(() => host.close());
 	const { url } = await host.open(tmpdir(), { STUDIO_ARTICLE: 'note' });
 	assert.match(url, /^ws:\/\/127\.0\.0\.1:\d+\/pty\?ticket=[0-9a-f]{64}$/u);
