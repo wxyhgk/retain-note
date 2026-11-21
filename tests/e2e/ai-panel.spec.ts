@@ -821,6 +821,36 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await expect(pane(page).locator('.ai-user .ai-bubble', { hasText: '出错' })).toHaveCount(1);
 });
 
+test('refused by its service for what is in the conversation: said so, no compacting, gone back to before the turn that set it off', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '你好');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
+	// Answered a little, then refused: said what it is; trying again in other words refused again.
+	await tell(page, '读敏感文件');
+	const failed = pane(page).locator('.ai-failed');
+	await expect(failed.locator('.ai-failed-title')).toHaveText('被服务的内容审核拦下了');
+	await expect(failed.locator('.ai-failed-why')).toContainText('回退到它们之前');
+	await tell(page, '换个说法再试');
+	await expect(failed).toHaveCount(2);
+	await expect(failed.first().getByRole('button')).toHaveCount(0);
+	// The way back: to before what set it off (not the last thing said), or another model.
+	const ways = failed.last().getByRole('button');
+	await expect(ways).toHaveText(['回退到「读敏感文件」之前', '换个模型重试']);
+	await expect(pane(page).locator('.ai-compaction')).toHaveCount(0);
+	await ways.first().click();
+	const dialog = page.locator('#rewind-dialog');
+	await expect(dialog).toContainText('从对话里去掉');
+	await dialog.getByRole('button', { name: '回到这里' }).click();
+	await expect(failed).toHaveCount(0);
+	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['你好']);
+	await expect(input(page)).toHaveText('读敏感文件');
+	// Taken again after it.
+	await input(page).fill('');
+	await tell(page, '你好');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
+	await expect(failed).toHaveCount(0);
+});
+
 test('the model tried again: one line while it is tried, its reason on hover; gone once it answers', async ({ page }) => {
 	await openAi(page);
 	const notices = pane(page).locator('.ai-notice');

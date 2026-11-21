@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
-const { agent, ndJsonStream, PROTOCOL_VERSION } = await import(require.resolve('@agentclientprotocol/sdk'));
+const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
 // As pi (pi-acp): models of several services, `service/model`.
 const asPi = Boolean(process.env.PI_ACP_PI_COMMAND);
@@ -120,6 +120,21 @@ const app = agent({ name: 'fake' })
 		// A turn gone wrong or stopped, gone on with (重试, 继续: @blog/agents/agent-sessions.mjs again): nothing said again.
 		if (said.includes('上一次回答中途出错或被停下了')) {
 			await words('agent_message_chunk', '接着做完了');
+			return { stopReason: 'end_turn' };
+		}
+		// Refused by its service for what is in the conversation (as opencode-go refuses): from the turn that read it,
+		// set off once it has said something, every request of this conversation after it; a new one (gone back
+		// from, its agent started again) is not.
+		const refusal = 'opencode-go API error (400): {"code":"content_policy_violation","message":"The response was filtered due to the prompt triggering our content management policy.","param":"prompt","type":"invalid_request_error"}';
+		// Its words sent on as pi-agent.mjs sends them (an Error's are not: 「Internal error」).
+		if (said.includes('读敏感文件')) {
+			(state.refused ??= new Set()).add(sessionId);
+			await words('agent_message_chunk', '去读。');
+			throw new RequestError(-32603, refusal);
+		}
+		if (state.refused?.has(sessionId)) throw new RequestError(-32603, refusal);
+		if (said.startsWith('你好')) {
+			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };
 		}
 		// Fails the first time it is asked, answers the next.

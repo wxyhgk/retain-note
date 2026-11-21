@@ -69,7 +69,8 @@ export type ConversationItem =
 	/** `resume`: a turn over with nothing said; it can be asked to go on (接着说). */
 	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean }
 	| { kind: 'stop'; id: string; reason: string }
-	| { kind: 'error'; id: string; message: string }
+	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
+	| { kind: 'error'; id: string; message: string; refused?: true }
 	/** The files a turn changed, at its end (`undone`: those put back since). */
 	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] };
 
