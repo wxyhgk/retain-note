@@ -29,6 +29,7 @@
 //! (WKWebView's own: the page laid out again, not scaled); how far is kept with the places (`zoom.txt`).
 
 mod dialogs;
+mod notice;
 
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
@@ -278,6 +279,10 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             // The start page's choices (start-page links): done here, not gone to.
             if url.scheme() == "studio-action" {
+                if url.host_str() == Some("notify") {
+                    asked_notice(&handle, "main", url);
+                    return false;
+                }
                 let app = handle.clone();
                 let action = url.host_str().unwrap_or_default().to_owned();
                 thread::spawn(move || choose(&app, &action));
@@ -343,6 +348,25 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
         })
         .build()
+}
+
+/// A page's `studio-action://notify?title=…&body=…` (the AI done, or waiting): said in the Notification Center when no
+/// window of the app's is the one in front (when one is, the page says it itself).
+fn asked_notice(app: &AppHandle, window: &str, url: &Url) {
+    let asked: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    let title = asked.get("title").map(String::as_str).unwrap_or_default().trim().to_owned();
+    if title.is_empty() {
+        return;
+    }
+    let body = asked.get("body").cloned().unwrap_or_default();
+    let (app, window) = (app.clone(), window.to_owned());
+    let handle = app.clone();
+    let _ = handle.run_on_main_thread(move || {
+        if app.webview_windows().values().any(|open| open.is_focused().unwrap_or(false)) {
+            return;
+        }
+        notice::notify(&app, &window, &title, &body);
+    });
 }
 
 /// Shows `message` on the start page.
@@ -938,6 +962,9 @@ fn open_own_window(app: &AppHandle, url: Url) {
             // Put back into the Studio (its 显示方式): shut. WebKit lets a page shut only a window it opened itself, so
             // the page asks by going to studio-action://close.
             if url.scheme() == "studio-action" {
+                if url.host_str() == Some("notify") {
+                    asked_notice(&closer.0, &closer.1, url);
+                }
                 if url.host_str() == Some("close") {
                     let (app, label) = closer.clone();
                     thread::spawn(move || {
