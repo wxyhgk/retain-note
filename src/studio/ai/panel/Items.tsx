@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
 
-import { Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, type LucideIcon } from 'lucide-react';
+import { Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AsideRecord, ChangedFile, Conversation, ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
@@ -682,11 +682,39 @@ export function SettingsFix() {
 /** A notice of the turn's going wrong (試了 N 次…), said in the card of the error after it, not apart. */
 const toldWith = (notice: ConversationItem | undefined): notice is Extract<ConversationItem, { kind: 'notice' }> => notice?.kind === 'notice' && !notice.passing && notice.severity === 'warning';
 
+/** What the author said that can be gone back to before (回到这里…): not a word said while it worked. */
+type Said = { id: string; text: string };
+
+/** What was said, short enough for a button: its first line, its first 16 characters. */
+function clipped(text: string): string {
+	const line = text.trim().split('\n')[0] ?? '';
+	const characters = [...line];
+	return characters.length > 16 ? `${characters.slice(0, 16).join('')}…` : line;
+}
+
+/**
+ * A refusal by the service for what is in the conversation: what the author said before it was first refused, refused
+ * since at every try (what set it off, read or said in that turn, goes with each request). Back over the refusals in a
+ * row, nothing answered between them; then what was said before the first.
+ */
+function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
+	let first = at;
+	for (let index = at - 1; index >= 0; index -= 1) {
+		const entry = items[index]!;
+		if (entry.kind === 'error' && entry.refused) first = index;
+		// Answered: taken then, so set off after.
+		else if (entry.kind === 'message' && entry.text.trim()) break;
+	}
+	const said = items.slice(0, first).findLast((entry): entry is Extract<ConversationItem, { kind: 'user' }> => entry.kind === 'user' && !entry.steer);
+	return said ? { id: said.id, text: said.text } : undefined;
+}
+
 /**
  * What an item needs of the others: whether it is the last; a leave asked, the tool call it is for; an error, the
- * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`).
+ * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
+ * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[] } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
@@ -694,15 +722,40 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
 	// What a turn changed, listed after it, is not what it ended with (its error's buttons, 继续 after a stop, stay).
 	const end = items.findLast((entry) => entry.kind !== 'changes');
-	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}) };
+	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
+	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
  * A turn gone wrong: what went wrong (the service's words), and, while it is the last thing in the conversation, the
  * ways on: tried again where it broke (nothing said again), by another model, or the key and login looked at.
  */
-function Failed({ item, tried, last }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean }) {
+function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean; goBack?: Said }) {
 	const { actions } = useItems();
+	// Refused for what is in the conversation: trying again sends it again, so gone back to before it (another
+	// service may take it: 换个模型重试).
+	if (item.refused) {
+		return (
+			<div className="ai-failed">
+				<p className="ai-failed-title">{t('被服务的内容审核拦下了')}</p>
+				<p className="ai-failed-why">{t('多半是这几轮读到或说到的内容引起的。它们还在对话里，每次都会一起发过去，所以重试、压缩都没用；回退到它们之前，就去掉了。')}</p>
+				<p className="ai-error">{item.message}</p>
+				{last && (
+					<div className="ai-failed-actions">
+						{goBack && (
+							<button type="button" className="ai-failed-again" onClick={() => actions.rewind(goBack.id)}>
+								<Undo2 aria-hidden />
+								{t('回退到「{said}」之前', { said: clipped(goBack.text) })}
+							</button>
+						)}
+						<button type="button" onClick={() => actions.pick('retry')}>
+							{t('换个模型重试')}
+						</button>
+					</div>
+				)}
+			</div>
+		);
+	}
 	return (
 		<div className="ai-failed">
 			<p className="ai-failed-title">{tried ?? t('这一轮没做完')}</p>
@@ -724,7 +777,7 @@ function Failed({ item, tried, last }: { item: Extract<ConversationItem, { kind:
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, tool, tried, inCard, asides }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[] }) {
+export const Item = memo(function Item({ item, last, tool, tried, inCard, asides, goBack }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
@@ -775,7 +828,7 @@ export const Item = memo(function Item({ item, last, tool, tried, inCard, asides
 				</div>
 			);
 		case 'error':
-			return <Failed item={item} last={last} {...(tried ? { tried } : {})} />;
+			return <Failed item={item} last={last} {...(tried ? { tried } : {})} {...(goBack ? { goBack } : {})} />;
 		case 'compaction':
 			return <Compaction item={item} />;
 		case 'changes':

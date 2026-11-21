@@ -9,6 +9,7 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 import { commandWords, endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { handoffOf } from './handoff.mjs';
+import { refusedByService } from './refused.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -975,7 +976,9 @@ class AgentSession {
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
 				this.#settle();
-				this.#add({ kind: 'error', id: randomUUID(), message: this.#why(error) });
+				const message = this.#why(error);
+				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx).
+				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}) });
 				this.#changed();
 				this.#setState('idle');
 			},

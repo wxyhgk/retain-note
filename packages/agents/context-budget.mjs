@@ -13,6 +13,8 @@ import { calculateContextTokens, getLastAssistantUsage } from '@earendil-works/p
 
 import { t } from '@blog/i18n/index.mjs';
 
+import { refusedByService } from './refused.mjs';
+
 /** The most of a model's context pi uses before it compacts (less pi's reserve, 16k): about 256k. */
 export const USABLE_CONTEXT = 272_000;
 /** Past this, an unknown failure may be the context's size. */
@@ -60,6 +62,8 @@ export function withinBudget(settings) {
 export function tooLong(message, tokens) {
 	if (message?.role !== 'assistant' || message.stopReason !== 'error' || !message.errorMessage) return undefined;
 	if (!(tokens > LARGE_CONTEXT) || isContextOverflow(message) || !MAYBE_TOO_LONG.test(message.errorMessage)) return undefined;
+	// Refused for what is in it (a 400 too): compacting keeps the last turns as they are, and is refused itself.
+	if (refusedByService(message.errorMessage)) return undefined;
 	// 「context length exceeded」 is what pi looks for (pi-ai's overflow.js), left in English for it. Shown only if pi's
 	// compacting and trying again fails too (else the failure is left out of the conversation).
 	return { ...message, errorMessage: t('对话太长了，这个服务处理不了（context length exceeded，约 {tokens} 万 token），可以新开一个对话接着做。服务说：{error}', { tokens: Math.round(tokens / 10_000), error: message.errorMessage }) };
