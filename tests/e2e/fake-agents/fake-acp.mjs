@@ -133,6 +133,14 @@ const app = agent({ name: 'fake' })
 			throw new RequestError(-32603, refusal);
 		}
 		if (state.refused?.has(sessionId)) throw new RequestError(-32603, refusal);
+		// A command that found nothing (pi's way of saying its exit: the last line of what it printed), one not there at all.
+		if (said.startsWith('找一下')) {
+			const said = (text) => [{ type: 'content', content: { type: 'text', text } }];
+			await update({ sessionUpdate: 'tool_call', toolCallId: `grep-${state.turns}`, title: 'grep -c 黎曼 notes.md', kind: 'execute', status: 'failed', rawInput: { command: 'grep -c 黎曼 notes.md' }, content: said('0\n\nCommand exited with code 1') });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `nope-${state.turns}`, title: 'mail -s hi', kind: 'execute', status: 'failed', rawInput: { command: 'mail -s hi' }, content: said('zsh:1: command not found: mail\n\nCommand exited with code 127') });
+			await words('agent_message_chunk', '没找到。');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('你好')) {
 			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };

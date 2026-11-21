@@ -1,3 +1,4 @@
+import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
@@ -18,4 +19,35 @@ export function tookOf(item: ToolItem): number | null {
 	if (item.toolKind !== 'execute' || !item.startedAt || !item.endedAt) return null;
 	const took = item.endedAt - item.startedAt;
 	return took >= 2000 ? took : null;
+}
+
+/** How pi says a command's end, on the last line of what it printed (pi-coding-agent's bash tool). */
+const PI_EXIT = /(?:^|\n)Command exited with code (\d+)\s*$/u;
+
+/**
+ * What a command it ran exited with, if it said: Codex beside the call (its terminal's exit, or the call's raw output),
+ * pi on the last line of what the command printed. Null when not said (not a command, still running, never ran).
+ */
+export function exitOf(item: ToolItem): number | null {
+	if (typeof item.exitCode === 'number') return item.exitCode;
+	const raw = (item as { rawOutput?: { exit_code?: unknown } | null }).rawOutput?.exit_code;
+	if (typeof raw === 'number') return raw;
+	const said = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' ? [content.content.text] : [])).join('\n');
+	const code = PI_EXIT.exec(said)?.[1];
+	return code === undefined ? null : Number(code);
+}
+
+/**
+ * Failed only in that the command ran and exited other than 0 (grep finding nothing, `which` not finding a program, the
+ * last of several commands): what it printed is there for the agent to read, and it goes on; not a failure of the call.
+ * 126 and 127 (could not run it, no such command) and past 128 (killed by a signal) are failures still.
+ */
+export function exitedOnly(item: ToolItem): boolean {
+	const code = exitOf(item);
+	return item.status === 'failed' && code !== null && code > 0 && code < 126;
+}
+
+/** What is said of its exit beside a call that only exited other than 0: a search that found nothing (grep's 1) as that. */
+export function exitWords(item: ToolItem, code: number): string {
+	return item.toolKind === 'search' && code === 1 ? t('没找到') : t('退出码 {code}', { code });
 }

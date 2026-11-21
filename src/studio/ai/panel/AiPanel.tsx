@@ -20,6 +20,7 @@ import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { commandOf, Item, itemProps, ItemsContext, Markdown, PageChip, PanelContext, picturesOf, relativeTo, SettingsFix, type ToolItem } from './Items';
 import { PagePeek } from './PagePeek';
+import { exitedOnly } from './tool-words';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** What each kind of tool call did, counted in a stretch of work: 读了 3 个文件. */
@@ -62,10 +63,13 @@ function laidOut(items: ConversationItem[]): Array<{ work: ConversationItem[] } 
 	return rows;
 }
 
-/** What a stretch did (读了 3 个文件 · 运行了 1 个命令), or what it is doing now; how many of its steps failed. */
+/**
+ * What a stretch did (读了 3 个文件 · 运行了 1 个命令), or what it is doing now; how many of its steps failed (a command
+ * that ran and only exited other than 0 not among them: grep finding nothing is no failure).
+ */
 function workSummary(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): { text: string; going: boolean; failed: number } {
 	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
-	const failed = tools.filter((tool) => tool.status === 'failed').length;
+	const failed = tools.filter((tool) => tool.status === 'failed' && !exitedOnly(tool)).length;
 	const last = run.at(-1)!;
 	const going = conversation?.state === 'running' && items.at(-1) === last;
 	if (going) {
