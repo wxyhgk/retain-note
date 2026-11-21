@@ -22,9 +22,11 @@ import { ArticleRepository } from '../server/articles/article-repository.mjs';
 import { Databases } from '../server/articles/databases.mjs';
 import { MiniApps } from '../server/apps/mini-apps.mjs';
 import { Repositories } from '../server/repos/repositories.mjs';
-import { articleBundlePaths, reposRootOf } from '../../articles/bundle-paths.mjs';
+import { articleBundlePaths, chatsRootOf, reposRootOf } from '../../articles/bundle-paths.mjs';
 import { Drive } from '../server/drive/drive.mjs';
 import { DriveText } from '../server/drive/drive-text.mjs';
+import { EmbeddingSettings } from '../server/semantic/embedding-settings.mjs';
+import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-index.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../server/files/file-manager.mjs';
 import { studioBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
@@ -97,6 +99,10 @@ export function createStudioOps({ root, site } = {}) {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
 		return process.env.STUDIO_URL || (await said('.studio-cache/server.json')) || (await said('.astro/dev.json'));
 	};
+
+	// 按意思搜: the index the Studio's server keeps (the notes' .studio-cache/, the tests' beside their blog/), searched, never
+	// written from here (semantic-index.mjs).
+	let meaning = null;
 
 	const databases = new Databases({ articles, history, site });
 	const pages = () => articles.list();
@@ -194,6 +200,37 @@ export function createStudioOps({ root, site } = {}) {
 		/** @param {{ query: string, limit?: number }} args */
 		searchPages({ query, limit }) {
 			return articles.search(query, { limit });
+		},
+
+		/**
+		 * The passages nearest in meaning to `query` (a question, a description) in the pages, the drive's files and the
+		 * AI panel's conversations, as the Studio has indexed them: where each is (a page and its heading, a drive file, a
+		 * conversation's page) and its words.
+		 */
+		/** @param {{ query: string, limit?: number, kinds?: string[] }} args */
+		async semanticSearch({ query, limit = 10, kinds }) {
+			if (!String(query ?? '').trim()) throw new StudioOpsError(t('要给出要找的意思（query）'));
+			meaning ??= new SemanticIndex({ file: semanticIndexFile(testBlog ?? notes), settings: new EmbeddingSettings(settingsFile) });
+			let found;
+			try {
+				found = await meaning.search(query, { limit, kinds: Array.isArray(kinds) ? kinds : typeof kinds === 'string' ? kinds.split(',') : null });
+			} catch (error) {
+				throw new StudioOpsError(error instanceof Error ? error.message : String(error));
+			}
+			if (!found.configured) throw new StudioOpsError(t('还没有设置按意思搜：在 Studio 的「设置 › AI › 按意思搜」里填向量模型（OpenAI 兼容的 /embeddings），或者用 search_pages 按字找'));
+			const driveRoot = found.results.some((hit) => hit.kind === 'drive') ? await drive.root() : null;
+			const chats = chatsRootOf(blogRoot);
+			const results = found.results.map(({ kind, slug, path, chat, title, heading, passage, score }) => ({
+				kind,
+				...(kind === 'page' ? { slug, heading } : kind === 'drive' ? { path } : { chat, file: relative(notes, resolve(chats, chat, 'index.md')) }),
+				title,
+				passage: passage.length > 1200 ? `${passage.slice(0, 1200)}…` : passage,
+				score,
+			}));
+			const said = found.indexing && found.total
+				? t('Studio 正在建立索引（{done}/{total}），结果可能不全', { done: found.done, total: found.total })
+				: results.length ? undefined : t('没有找到：索引可能还没建好（Studio 开着时会在后台建立），或者用 search_pages 按字找');
+			return { ...(driveRoot ? { driveRoot } : {}), results, ...(said ? { note: said } : {}) };
 		},
 
 		/** The pages that link to it, with the words around each link. */

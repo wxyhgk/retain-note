@@ -28,6 +28,7 @@ src/
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
       ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 Studio 约定（studio-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图；对话本身在 packages/agents
       tasks/ apps/    后台任务和 PDF 识别；小程序
+      semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .studio-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；测试用 fake-embeddings.mjs，不调真的服务
       system/         终端、在 Finder 中显示、选文件夹
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   studio/serve.mjs         Studio 自己的服务器（Vite）：页面在 studio/page/（render.tsx 画出 /studio、/studio/window）

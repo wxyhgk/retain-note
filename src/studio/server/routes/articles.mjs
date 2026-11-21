@@ -14,12 +14,14 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates }) {
-	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; and a page app's
-	// files changed, `event: app-changed` (`data: {"id":"…"}`): one line for the page, which may keep only a few open.
+export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic }) {
+	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
+	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
+	// (`data: {"state":"indexing","done":3,"total":40}`): one line for the page, which may keep only a few open.
 	api.get('/events', ({ request, response }) =>
 		sendEvents(request, response, (send) => {
 			const stops = [watcher.subscribe(send), appChanges.subscribe((id) => send({ id }, 'app-changed'))];
+			if (semantic) stops.push(semantic.subscribe((progress) => send(progress, 'semantic-index')));
 			return () => stops.forEach((stop) => stop());
 		}), { streams: true });
 

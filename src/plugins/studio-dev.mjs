@@ -36,6 +36,8 @@ import { LocaleSettings, studioSettingsFile } from '../studio/server/locale-sett
 import { notesRoot } from '../studio/server/notes-root.mjs';
 import { PluginSettings } from '../studio/server/plugin-settings.mjs';
 import { AiSettings } from '../studio/server/ai/ai-settings.mjs';
+import { EmbeddingSettings } from '../studio/server/semantic/embedding-settings.mjs';
+import { SemanticIndex, semanticIndexFile } from '../studio/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
 import { studioApi } from '../studio/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -256,6 +258,32 @@ export default function studioDev({ site, builds } = {}) {
 			});
 			server.httpServer?.once('listening', () => void remote.resume().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlogRoot ? `${blogRoot}-home` : undefined });
+			// 按意思搜: the notes, the drive's words and the conversations, given vectors by the model of 设置 › AI › 按意思搜 (none
+			// set: nothing done), in the background, kept in the notes' .studio-cache/ (the browser tests' beside their blog/).
+			const semantic = new SemanticIndex({
+				file: semanticIndexFile(privateRoot),
+				settings: new EmbeddingSettings(settingsFile),
+				blogRoot,
+				chatsRoot: chatsRootOf(blogRoot),
+				driveText,
+				warn: (message) => server.config.logger.warn(`[studio] ${message}`),
+			});
+			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
+			const unwatchPages = watcher.subscribe(() => semantic.schedule());
+			let chatsWatcher = null;
+			try {
+				chatsWatcher = watch(chatsRootOf(blogRoot), { recursive: true }, () => semantic.schedule());
+				chatsWatcher.unref?.();
+				chatsWatcher.on('error', () => chatsWatcher?.close());
+			} catch {
+				// No chats/ yet: the next pass after an edit finds those begun meanwhile.
+			}
+			setTimeout(() => semantic.schedule(0), testBlogRoot ? 0 : 8000).unref();
+			server.httpServer?.on('close', () => {
+				unwatchPages();
+				chatsWatcher?.close();
+				semantic.close();
+			});
 
 			const api = studioApi({
 				site,
@@ -293,6 +321,7 @@ export default function studioDev({ site, builds } = {}) {
 				notesIndex,
 				repositories,
 				remote,
+				semantic,
 			});
 
 			server.middlewares.use(async (request, response, next) => {
