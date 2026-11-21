@@ -20,6 +20,7 @@ import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from 
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose, callCommand, insert } from '@milkdown/utils';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
+import { codeIndentByContent } from './code-indent';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 import 'katex/contrib/mhchem';
@@ -668,6 +669,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				[CrepeFeature.CodeMirror]: {
 					// The plugins' code blocks first (```widget is HTML), then code files', then CodeMirror's.
 					languages: [...(codeBlocks.flatMap((code) => code.languages ?? []) as typeof codeMirrorLanguages), ...codeFileLanguageDescriptions, ...codeMirrorLanguages],
+					// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so).
+					extensions: [codeIndentByContent()],
 					copyText: t('复制'),
 					previewLabel: t('预览'),
 					previewLoading: t('正在渲染…'),

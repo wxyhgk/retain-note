@@ -1,7 +1,8 @@
 import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
 import { parserCtx } from '@milkdown/kit/core';
-import { Slice, type Mark } from '@milkdown/prose/model';
-import { Plugin, TextSelection } from '@milkdown/prose/state';
+import { Slice, type Fragment, type Mark } from '@milkdown/prose/model';
+import { Plugin, TextSelection, type Transaction } from '@milkdown/prose/state';
+import { TableMap } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
@@ -25,6 +26,9 @@ import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
  * MathJax, or MathML, as on Wikipedia) come in as formulas, from the source
  * the page keeps beside them; and Markdown that a chat app put on the
  * clipboard as bare HTML (its marks as text) comes in as Markdown.
+ * Cells pasted into a table (from a table, a sheet, columns of text), as SiYuan takes them: from the cell the
+ * caret is in, each cell's text in place of what it held, as far as the table goes (it is not made larger, not split,
+ * as the clipboard's own handling did, a table in the middle of it).
  * Anything else pastes as it did.
  */
 
@@ -94,13 +98,83 @@ export function tableMarkdown(rows: string[][]): string {
 	return [line(rows[0]!), line(rows[0]!.map(() => '---')), ...rows.slice(1).map(line)].join('\n');
 }
 
+/** The cells of the clipboard: an HTML table's, or columns of text (one line of them too); null for none. */
+export function clipboardCells(html: string, text: string): string[][] | null {
+	if (/<table[\s>]/iu.test(html)) {
+		const page = new DOMParser().parseFromString(html, 'text/html');
+		const rows = [...page.querySelectorAll('tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => (cell.textContent ?? '').replace(/\s+/gu, ' ').trim()));
+		return rows.some((row) => row.length) ? rows : null;
+	}
+	const lines = text.replace(/\r\n?/gu, '\n').replace(/\n+$/u, '').split('\n');
+	return lines.some((line) => line.includes('\t')) ? lines.map((line) => line.split('\t')) : null;
+}
+
+/** `rows` put into the cells of the table the caret is in, from its cell on; false when it is in none. */
+function pasteIntoCells(view: EditorView, rows: string[][]): boolean {
+	const { $from } = view.state.selection;
+	let cellDepth = -1;
+	let tableDepth = -1;
+	for (let depth = $from.depth; depth > 0; depth--) {
+		const role = $from.node(depth).type.spec.tableRole;
+		if (cellDepth < 0 && (role === 'cell' || role === 'header_cell')) cellDepth = depth;
+		if (role === 'table') {
+			tableDepth = depth;
+			break;
+		}
+	}
+	if (cellDepth < 0 || tableDepth < 0) return false;
+	const table = $from.node(tableDepth);
+	const start = $from.start(tableDepth);
+	const map = TableMap.get(table);
+	const at = map.findCell($from.before(cellDepth) - start);
+	const { schema } = view.state;
+	const edits: Array<{ from: number; to: number; text: string; cell: number }> = [];
+	rows.forEach((row, down) => {
+		const y = at.top + down;
+		if (y >= map.height) return;
+		row.forEach((text, across) => {
+			const x = at.left + across;
+			if (x >= map.width) return;
+			const pos = map.map[y * map.width + x]!;
+			const cell = table.nodeAt(pos)!;
+			edits.push({ from: start + pos + 1, to: start + pos + cell.nodeSize - 1, text, cell: start + pos });
+		});
+	});
+	if (!edits.length) return false;
+	// From the last back, so that what is put in does not move where the others go.
+	let tr: Transaction = view.state.tr;
+	for (const edit of [...edits].sort((a, b) => b.from - a.from)) {
+		const paragraph = schema.nodes.paragraph!.create(null, edit.text ? schema.text(edit.text) : null);
+		tr = tr.replaceWith(edit.from, edit.to, paragraph);
+	}
+	// The caret where it was: in the cell it pasted from, at the end of what went in.
+	const first = tr.mapping.map(edits[0]!.cell);
+	tr = tr.setSelection(TextSelection.near(tr.doc.resolve(first + 1 + tr.doc.nodeAt(first)!.content.size), -1));
+	view.dispatch(tr.scrollIntoView());
+	return true;
+}
+
 function pasteTable(ctx: Ctx, view: EditorView, rows: string[][]): boolean {
 	const { $from } = view.state.selection;
 	for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.spec.tableRole) return false;
 	const doc = ctx.get(parserCtx)(tableMarkdown(rows));
 	if (!doc) return false;
-	view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, 0, 0)).scrollIntoView());
+	view.dispatch(blocksInPlace(view, doc.content).scrollIntoView());
 	return true;
+}
+
+/**
+ * Blocks pasted where the caret is: on an empty line, in its place (SiYuan's), not after it, the empty line left
+ * above them (written `<br />`); else as the clipboard's own handling puts them.
+ */
+function blocksInPlace(view: EditorView, content: Fragment): Transaction {
+	const { selection } = view.state;
+	const { $from } = selection;
+	if (selection.empty && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
+		const tr = view.state.tr.replaceWith($from.before(), $from.after(), content);
+		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before()) + content.size), -1));
+	}
+	return view.state.tr.replaceSelection(new Slice(content, 0, 0));
 }
 
 /** What marks Markdown in plain text: a heading, a list, a quote, a fence, a table row, bold, a formula. */
@@ -122,7 +196,7 @@ function pasteMarkdown(ctx: Ctx, view: EditorView, text: string): boolean {
 	if (!doc || typeof doc === 'string' || !doc.childCount) return false;
 	// One line of text joins the line it is pasted into.
 	const inline = doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph';
-	view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, inline ? 1 : 0, inline ? 1 : 0)).scrollIntoView());
+	view.dispatch((inline ? view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)) : blocksInPlace(view, doc.content)).scrollIntoView());
 	return true;
 }
 
@@ -168,13 +242,21 @@ function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPas
 	if (!clipboard || !link) return false;
 	const { selection } = view.state;
 	const { $from } = selection;
+	const cells = clipboardCells(clipboard.getData('text/html'), clipboard.getData('text/plain'));
+	if (cells && pasteIntoCells(view, cells)) {
+		event.preventDefault();
+		return true;
+	}
 	if ($from.parent.type.spec.code || !$from.parent.isTextblock || $from.marks().some((mark) => mark.type.spec.code)) return false;
 	const rows = clipboard.getData('text/html') ? null : pastedTable(clipboard.getData('text/plain'));
 	if (rows && pasteTable(ctx, view, rows)) {
 		event.preventDefault();
 		return true;
 	}
-	if (markdownAsHtml(clipboard.getData('text/html'), clipboard.getData('text/plain')) && pasteMarkdown(ctx, view, clipboard.getData('text/plain'))) {
+	// Markdown as plain text on an empty line (a table, a list): its blocks in the line's place, not after it.
+	const onEmptyLine = selection.empty && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
+	const plainMarkdown = !clipboard.getData('text/html') && onEmptyLine && MARKDOWN.test(clipboard.getData('text/plain'));
+	if ((plainMarkdown || markdownAsHtml(clipboard.getData('text/html'), clipboard.getData('text/plain'))) && pasteMarkdown(ctx, view, clipboard.getData('text/plain'))) {
 		event.preventDefault();
 		return true;
 	}
