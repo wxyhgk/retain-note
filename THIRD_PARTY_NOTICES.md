@@ -1,0 +1,45 @@
+# 第三方代码
+
+## ReinAgent
+
+<https://github.com/web3claw/ReinAgent>，MIT License。下面这些文件改写自它（每个文件开头也写着出处）：
+
+| Studio 里的文件 | ReinAgent 里的来源 |
+|---|---|
+| `packages/agents/goal.mjs` | `src/lib/goals/goalState.ts` |
+| `packages/agents/test/goal.test.mjs` | `src/lib/goals/goalState.test.mjs` |
+| `packages/agents/memory-gate.mjs` | `src/lib/memory/extraction/gating.ts` |
+| `packages/agents/test/memory-gate.test.mjs` | `src/lib/memory/extraction/gating.test.mjs` |
+| `src/studio/ai/automations/schedule-rules.ts` | `src/lib/automations/types.ts` |
+| `src/studio/server/semantic/chunker.mjs` | `src/lib/knowledge/chunker.ts` |
+| `src/studio/server/semantic/index-plan.mjs` | `src/lib/knowledge/indexingPlan.ts` |
+| `src/studio/server/semantic/embedding-client.mjs` | `src/lib/knowledge/embeddingClient.ts` |
+| `src/studio/server/semantic/semantic-store.mjs` | `src-tauri/src/knowledge_index.rs`（用 Node 重写） |
+| `tests/semantic-chunks.test.ts` | `src/lib/knowledge/knowledge.test.mjs` |
+| `src/studio/server/web/web-article.mjs` | `src-tauri/src/web_clip.rs` |
+| `src/studio/server/web/web-fetch.mjs` | `src-tauri/src/web_tools.rs` |
+| `src/studio/server/web/web-search.mjs` | `src-tauri/src/web_tools.rs` |
+
+```
+MIT License
+
+Copyright (c) 2026 ReinAgent Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
