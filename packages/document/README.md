@@ -9,6 +9,8 @@
 | `merge.ts` | 合并：编辑器给的新正文和原文逐块对齐，只换改动附近的块 |
 | `serialize.ts` | 写回：属性和正文拼成文件，换正文时属性一个字不动 |
 | `frontmatter.ts` | 改属性：页头改了标题、标签、图标…，只改 YAML 里对应的几行 |
+| `three-way-merge.ts` | 三方合并：文章打开时磁盘上被改了（AI、终端），以上次载入或保存的版本为底，把作者没保存的改动和磁盘上的合在一起；按 Markdown 块合（代码块、公式块、表格整块，列表按项），两边改了同一块才要作者选（改写自 ArcMD） |
+| `text-diff.ts` | 逐行、逐字的差异（中文、emoji、韩文按字算），合并冲突和历史版本里标出不同的地方（改写自 ArcMD） |
 | `source-lines.ts` | 选中的内容在文件的第几行到第几行（`sourceLinesOf`），告诉终端里或面板里的 AI 看哪里 |
 | `empty-lines.ts` | 文末空行的处理 |
 | `types.ts` | 类型；`ArticleProperties` 是页头的属性 |

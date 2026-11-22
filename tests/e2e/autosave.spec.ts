@@ -66,7 +66,7 @@ test('opening another article saves this one first, without asking', async ({ pa
 	}
 });
 
-test('a save that meets a change on disk asks nothing: the difference is reviewed, and rejecting it keeps the edits', async ({ page }) => {
+test('a save that meets a change on disk asks nothing: the change elsewhere is merged with the edits, and both saved', async ({ page }) => {
 	await openStudio(page, { autosaveDelay: 300 });
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
@@ -86,10 +86,10 @@ test('a save that meets a change on disk asks nothing: the difference is reviewe
 	writeFileSync(file, readFileSync(file, 'utf8').replace('开头段落', '终端改过的开头'));
 	release();
 
-	await expect(page.locator('#review-bar')).toBeVisible();
-	await page.locator('#review-bar').getByRole('button', { name: '全部拒绝' }).click();
+	await expect(page.locator('.studio-toast')).toContainText('已合并 AI 的改动（1 处）');
+	await expect(page.locator('#review-bar')).toBeHidden();
 	await expect(saveStatus(page)).toHaveText('已保存');
 	await expect.poll(savedMarkdown).toContain('结尾段落。我的改动');
-	expect(savedMarkdown()).not.toContain('终端改过的开头');
+	expect(savedMarkdown()).toContain('终端改过的开头');
 	expect(dialogs).toBe(0);
 });

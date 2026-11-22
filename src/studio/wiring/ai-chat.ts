@@ -131,7 +131,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 	function lookOverHeld(): void {
 		const held = heldChanges;
 		heldChanges = null;
-		if (held && held.slug === studio.session.slug) studio.session.changedOnDisk([...held.paths]);
+		if (held && held.slug === studio.session.slug) studio.session.changedOnDisk([...held.paths], { lookOver: true });
 	}
 	const aiPaneHome = { parent: aiPane.parentElement!, next: aiPane.nextSibling };
 

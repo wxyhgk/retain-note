@@ -6,6 +6,7 @@ import { diffComponent, diffComponentConfig } from '@milkdown/kit/component/diff
 import {
 	acceptAllDiffsCmd,
 	clearDiffReviewCmd,
+	computeDocDiff,
 	diff,
 	diffConfig,
 	diffPluginKey,
@@ -19,6 +20,7 @@ import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose, callCommand, insert } from '@milkdown/utils';
+import { closeHistory } from '@milkdown/prose/history';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
 import '@milkdown/crepe/theme/common/style.css';
@@ -137,6 +139,12 @@ export type StudioEditor = {
 	 * reject; resolves with the Markdown shown once every one is decided.
 	 */
 	review(body: string): Promise<string>;
+	/**
+	 * Puts `body` in place of the body shown, as one edit: only what differs is replaced, the caret and the place read
+	 * stay where they were, and ⌘Z takes it back in one step (unless `undoable` is false: a step of a review, not an
+	 * edit). A review open is over. Resolves with the Markdown the editor then holds (all of it, a book's too).
+	 */
+	apply(body: string, options?: { undoable?: boolean }): Promise<string>;
 	acceptAll(): void;
 	rejectAll(): void;
 	/**
@@ -1135,6 +1143,60 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		});
 	}
 
+	async function apply(body: string, { undoable = true }: { undoable?: boolean } = {}): Promise<string> {
+		if (!crepe) return body;
+		// A long article still coming in: all of it first. A book's window: shown anew, where it was.
+		await loaded;
+		if (!crepe) return body;
+		if (book) {
+			await mount(body, true);
+			return wholeNow();
+		}
+		const editor = crepe;
+		endReview();
+		editor.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			if (diffPluginKey.getState(view.state)?.active) view.dispatch(view.state.tr.setMeta(diffPluginKey, { type: 'clear' }));
+			const next = readDocument(editor, body);
+			const { doc } = view.state;
+			if (doc.eq(next)) return;
+			// What differs, put in from the last to the first (the places before stay where they are): the caret in a
+			// paragraph not changed is mapped along, as it is through any edit.
+			const ignoreAttrs = { heading: ['id'] };
+			// The same but for the ids the editor gives headings (given again as it is edited).
+			const reached = (made: ProseNode) => made.eq(next) || computeDocDiff(made, next, { ignoreAttrs }).length === 0;
+			let tr = view.state.tr;
+			try {
+				const changes = computeDocDiff(doc, next, { ignoreAttrs });
+				if (!changes.length) return;
+				for (let index = changes.length - 1; index >= 0; index -= 1) {
+					const change = changes[index]!;
+					tr.replace(change.fromA, change.toA, next.slice(change.fromB, change.toB));
+				}
+			} catch {
+				// Not one the differences can be put in by: tried as a whole, below.
+			}
+			if (!reached(tr.doc)) {
+				// The one stretch from the first difference to the last, at least.
+				tr = view.state.tr;
+				const start = doc.content.findDiffStart(next.content);
+				const end = doc.content.findDiffEnd(next.content);
+				if (start !== null && end) {
+					const overlap = Math.max(0, start - Math.min(end.a, end.b));
+					tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
+				}
+				if (!reached(tr.doc)) tr = view.state.tr.replaceWith(0, doc.content.size, next.content);
+			}
+			// A step of its own to undo, not joined to what was typed just before.
+			if (undoable) closeHistory(tr);
+			else tr.setMeta('addToHistory', false);
+			stayingPut(view, () => view.dispatch(tr));
+			// Told by the caller, who gave it: not an edit to report again.
+			reported = view.state.doc;
+		});
+		return markdownOf(editor);
+	}
+
 	/** Markdown put in as blocks (insertMarkdown, without what is done after). */
 	function putMarkdown(markdown: string, where: 'caret' | 'end' | { after: number }): HTMLElement | null {
 		return (
@@ -1234,6 +1296,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			if (book && crepe) await mount(book.full(markdownOf(crepe)), false, { windowed: false });
 			return loaded.then(() => startReview(body));
 		},
+		apply,
 		acceptAll: () => crepe?.editor.action(callCommand(acceptAllDiffsCmd.key)),
 		rejectAll: () => crepe?.editor.action(callCommand(clearDiffReviewCmd.key)),
 	};

@@ -53,7 +53,7 @@ test.afterEach(async ({ page }) => {
 	await setAi(page, { provider: 'openai', model: '', baseUrl: '', apiKey: '', workspaceId: '' });
 });
 
-test('a picture read as a formula: AI 设置 asked for first, the formula comes under the picture, to accept', async ({ page }) => {
+test('a picture read as a formula: AI 设置 asked for first, the formula comes under the picture, merged in', async ({ page }) => {
 	const model = await fakeModel('```latex\nE = mc^2\n```');
 	writeFixtureFile('img/eq.png', PLOT);
 	appendToFixture('\n![质能方程](./img/eq.png)\n\n图后面的段落。\n');
@@ -76,9 +76,9 @@ test('a picture read as a formula: AI 设置 asked for first, the formula comes 
 	await dialog.locator('#ai-key').press('Enter');
 	await expect(dialog).toBeHidden();
 
-	// Read, and put under the picture as a change from outside: to accept or not.
-	await expect(page.locator('#review-bar')).toBeVisible();
-	await page.locator('#review-bar').getByRole('button', { name: '全部接受' }).click();
+	// Read, and put under the picture as a change from outside: merged in, to look over (查看) or undo.
+	await expect(page.locator('.studio-toast')).toContainText('已合并 AI 的改动（1 处）');
+	await expect(page.locator('#review-bar')).toBeHidden();
 	await expect(editor(page).locator('.pm-display-math-formula .katex').last()).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect.poll(savedMarkdown).toContain('![质能方程](./img/eq.png)\n\n$$\nE = mc^2\n$$\n\n图后面的段落。');

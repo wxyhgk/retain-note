@@ -63,6 +63,11 @@ function semanticFingerprint(block: MarkdownBlockSlice): string {
 let lastOriginal: { body: string; blocks: MarkdownBlockSlice[] } | null = null;
 let lastEdited: { body: string; blocks: MarkdownBlockSlice[]; from: string } | null = null;
 
+/** The bodies whose blocks are known already (the original's, the last edit's): another body is cut from the nearest. */
+export function knownBodyBlocks(): Array<{ body: string; blocks: MarkdownBlockSlice[] }> {
+	return [lastOriginal, lastEdited].filter((known) => known !== null);
+}
+
 function originalBlocksOf(body: string): MarkdownBlockSlice[] {
 	if (lastOriginal?.body === body) return lastOriginal.blocks;
 	// Just saved: cut again round what changed since the last original.

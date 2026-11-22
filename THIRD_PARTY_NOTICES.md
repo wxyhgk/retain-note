@@ -95,6 +95,7 @@ SOFTWARE.
 | `src/studio/server/articles/text-index.test.mjs` | `internal/search/search_test.go` |
 | `src/studio/server/articles/passage-search.mjs` | `internal/spacefs/tools.go`（`Search`、`searchTokens`、`splitQueryTerms`、`tokenWeight`） |
 | `src/studio/server/articles/passage-search.test.mjs` | `internal/spacefs/spacefs_test.go` |
+| `packages/document/three-way-merge.ts`、`packages/document/text-diff.ts`、`packages/document/test/three-way-merge.test.ts` | `internal/merge/threeway.go`、`internal/merge/merge_test.go`（三方合并）；`internal/history/history.go`（逐行和逐字的差异，中文、emoji、韩文按字算） |
 
 ```
 MIT License
