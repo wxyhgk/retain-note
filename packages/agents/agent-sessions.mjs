@@ -87,19 +87,27 @@ export class AgentSessions {
 	#inProcess = null;
 	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
 	tell = plainTell;
+	/**
+	 * The host's, told of each turn of a listed conversation once it is over (not of the editor's AI): the conversation
+	 * and the turn's items, from what the author said on. None: no one told.
+	 * @type {((session: AgentSession, turn: Array<Record<string, any>>) => void) | null}
+	 */
+	afterTurn = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
 	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
-	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions)
+	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `afterTurn`:
+	 * told of each turn over (none: no one)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, afterTurn = null }) {
 		this.binFolder = binFolder;
 		this.#inProcess = inProcess;
 		this.tell = tell;
+		this.afterTurn = afterTurn;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -174,6 +182,7 @@ export class AgentSessions {
 	/** A conversation among those listed, kept in chats/ once spoken to. */
 	#list(session) {
 		session.checkpoints = this.checkpoints;
+		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		this.#sessions.set(session.id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -239,6 +248,7 @@ export class AgentSessions {
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
 		const session = AgentSession.kept(record, this.store.page(id), this.tell);
 		session.checkpoints = this.checkpoints;
+		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		this.#sessions.set(id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -511,6 +521,8 @@ class AgentSession {
 	#turnFrom = null;
 	/** Stopped while the notes were being kept, before the agent was told anything: not told then. */
 	#stoppedEarly = false;
+	/** Told of each turn over, ended as it should (AgentSessions' `afterTurn`): its items, from what the author said on. */
+	afterTurn = null;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
 	/** Resolves once what the last turn changed is listed (#changed). */
@@ -956,6 +968,29 @@ class AgentSession {
 		return this.checkpoints.texts(changes.from, changes.to, path);
 	}
 
+	/**
+	 * An item of the host's own (a suggestion after a turn: not the agent's, never told it), put after the item `after`
+	 * (or at the end); put again with its id, in its place; taken out (`removeItem`). Followers told, and it is kept.
+	 */
+	addItem(item, after = null) {
+		this.#addAfter(after, item);
+	}
+
+	putItem(item) {
+		if (!this.#byId.has(item.id)) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
+		this.#put(item, true);
+	}
+
+	removeItem(id) {
+		const item = this.#byId.get(id);
+		if (item) this.#drop([item]);
+	}
+
+	/** The item with this id (none: undefined). */
+	item(id) {
+		return this.#byId.get(id);
+	}
+
 	/** A 问问 asked beside it, kept with it as it now is (asked again: in its place); followers told. */
 	keepAside(aside) {
 		const at = this.asides.findIndex((entry) => entry.id === aside.id);
@@ -997,6 +1032,14 @@ class AgentSession {
 				}
 				this.#changed();
 				if (this.state === 'running') this.#setState('idle');
+				// Told once it is over: what it does after (a suggestion put after the turn) comes after it.
+				if (done.stopReason === 'end_turn' && turn.length) {
+					try {
+						this.afterTurn?.(this.items.slice(this.items.findLastIndex((item) => item.kind === 'user' && !item.steer)));
+					} catch {
+						// The host's: the conversation goes on.
+					}
+				}
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;

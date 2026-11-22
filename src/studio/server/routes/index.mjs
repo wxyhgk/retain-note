@@ -44,6 +44,7 @@ import { taskRoutes } from './tasks.mjs';
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
+ * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered

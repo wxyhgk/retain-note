@@ -4,7 +4,7 @@ AI 面板里一段对话的数据长什么样：**只有类型**，服务器（�
 
 | 文件 | 内容 |
 |---|---|
-| `conversation.ts` | `Conversation`（一段对话：哪个 AI、状态、选项、用量……）、`ConversationOption`、`ConversationItem`（对话里的一条：作者的话 `user`、AI 的话 `message`、思考 `thought`、工具调用 `tool`、计划 `plan`、压缩 `compaction`、提问 `question`、请求许可 `permission`、提示 `notice`、停下 `stop`、出错 `error`、一轮改了哪些文件 `changes`）、`ToolContent`、`Subagent`、`ChangedFile`、`ConversationEvent`（跟随一段对话收到的事件：`all`、`item`、`append`、`gone`、`session`、`aside`、`lost`）、`AsideRecord`（问问的记录）、`FoundConversation`、`FormField` / `FormSchema` |
+| `conversation.ts` | `Conversation`（一段对话：哪个 AI、状态、选项、用量……）、`ConversationOption`、`ConversationItem`（对话里的一条：作者的话 `user`、AI 的话 `message`、思考 `thought`、工具调用 `tool`、计划 `plan`、压缩 `compaction`、提问 `question`、请求许可 `permission`、提示 `notice`、停下 `stop`、出错 `error`、一轮改了哪些文件 `changes`、一轮之后问要不要记住的偏好 `memory`）、`ToolContent`、`Subagent`、`ChangedFile`、`ConversationEvent`（跟随一段对话收到的事件：`all`、`item`、`append`、`gone`、`session`、`aside`、`lost`）、`AsideRecord`（问问的记录）、`FoundConversation`、`FormField` / `FormSchema` |
 
 规矩：
 - 只放类型（`export type`），不放代码，不引用任何别的包。

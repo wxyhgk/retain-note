@@ -1,6 +1,7 @@
 import {
 	againConversation,
 	answerConversation,
+	answerMemory,
 	answerQuestion,
 	closeConversation,
 	conversationChange,
@@ -29,6 +30,7 @@ import {
 export type ConversationApi = {
 	againConversation: typeof againConversation;
 	answerConversation: typeof answerConversation;
+	answerMemory: typeof answerMemory;
 	answerQuestion: typeof answerQuestion;
 	closeConversation: typeof closeConversation;
 	conversationChange: typeof conversationChange;
@@ -54,6 +56,7 @@ export type ConversationApi = {
 export const serverConversations: ConversationApi = {
 	againConversation,
 	answerConversation,
+	answerMemory,
 	answerQuestion,
 	closeConversation,
 	conversationChange,

@@ -72,7 +72,12 @@ export type ConversationItem =
 	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
 	| { kind: 'error'; id: string; message: string; refused?: true }
 	/** The files a turn changed, at its end (`undone`: those put back since). */
-	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] };
+	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] }
+	/**
+	 * A preference the author said in the turn before, offered to be remembered (the host's, never told the AI): `text`
+	 * the entry, `quote` the author's own words it is from; `kept` once remembered (不用: taken out).
+	 */
+	| { kind: 'memory'; id: string; text: string; quote: string; kept?: true };
 
 /** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
 export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };

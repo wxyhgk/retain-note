@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Switch } from '@studio/ui/switch';
-import { listAgents, saveAgents, type AgentsShown } from '../../api/client';
+import { listAgents, memorySuggest, saveAgents, saveMemorySuggest, type AgentsShown, type MemorySuggestShown } from '../../api/client';
 import { errorText, Status } from './Frame';
 
 const ABOUT: Record<string, string> = {
@@ -17,9 +17,20 @@ const ABOUT: Record<string, string> = {
 export function AgentsSettings() {
 	const [shown, setShown] = useState<AgentsShown | null>(null);
 	const [status, setStatus] = useState({ text: '', error: false });
+	const [memory, setMemory] = useState<MemorySuggestShown | null>(null);
 	useEffect(() => {
 		listAgents().then(setShown, (error: unknown) => setStatus({ text: errorText(error, t('读不到设置')), error: true }));
+		memorySuggest().then(setMemory, () => {});
 	}, []);
+
+	async function turnMemory(on: boolean): Promise<void> {
+		try {
+			setMemory(await saveMemorySuggest(on));
+			setStatus({ text: t('已保存'), error: false });
+		} catch (error) {
+			setStatus({ text: errorText(error, t('没能保存')), error: true });
+		}
+	}
 
 	async function turn(id: string, on: boolean): Promise<void> {
 		if (!shown) return;
@@ -46,6 +57,18 @@ export function AgentsSettings() {
 					</li>
 				))}
 			</ul>
+			{memory && (
+				<div id="memory-suggest" className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+					<div className="grid min-w-0 gap-0.5">
+						<strong className="text-[13px] font-semibold text-accent-foreground">{t('对话后问要不要记住偏好')}</strong>
+						<span className="text-xs leading-normal text-muted-foreground">
+							{t('你在 AI 面板里说了以后都要这样的话（比如「公式不要自动编号」），这一轮之后问一句「记住这条？」；点了记住才写进 .agents/memory/preferences.md，每个 AI 开始前都会读它。')}
+							{memory.model ? t('用 {service} 的 {model} 来找，很便宜。', { service: memory.model.service, model: memory.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不会问。')}
+						</span>
+					</div>
+					<Switch checked={memory.on} aria-label={t('对话后问要不要记住偏好')} onCheckedChange={(on) => void turnMemory(on)} />
+				</div>
+			)}
 			<Status id="agents-status" {...status} />
 		</>
 	);

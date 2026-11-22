@@ -16,6 +16,7 @@
 | `risky-commands.mjs` | `noPushEnv`（AI 的程序里 git 推不出去，推到宿主给的 remote helper）、`riskOf`（删文件夹、丢掉改动、起开发服务器、kill 这类要先问作者的命令） |
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
+| `memory-gate.mjs` | `skipReason`：一轮说完，值不值得问模型「作者有没有说以后都要这样的话」（太短、闲聊、同一句问过、离上次太近、正有一个在问，都不问）；改编自 ReinAgent 的 `gating.ts`（MIT） |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
 
 ## 怎么组装
@@ -31,6 +32,8 @@ const conversations = new AgentSessions({
 const store = new ChatStore(chats 文件夹, { page });   // page 可选：对话写成页面的格式（ChatPage）；不给就是 plainPage
 const inline = new InlineAi({ sessions, cwd, start }); // 可选 tell，不给用 sessions.tell
 noPushEnv(env, { helper });                              // helper 可选：推送去的 remote helper 的名字
+// AgentSessions 还可以给 afterTurn：(session, turn) => void，面板里的对话每一轮正常说完时告诉宿主（turn 是这一轮的条目，从作者的话起）；
+// 宿主可以用 session.addItem / putItem / removeItem 在对话里放自己的条目（不告诉 AI），比如 Studio 的「记住这条？」（memory 条目）
 ```
 
 - `inProcess`：Studio 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 Studio：它给 pi 的工具是 Studio 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。

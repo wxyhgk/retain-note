@@ -71,6 +71,22 @@ export async function answerQuestion(id: string, question: string, answer: { act
 	await request(`${conversationApi(id, 'questions')}/${encodeURIComponent(question)}`, jsonOptions('POST', answer));
 }
 
+/** 记住这条？ answered: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not offered again. */
+export async function answerMemory(id: string, item: string, keep: boolean): Promise<void> {
+	await request(`${conversationApi(id, 'memory')}/${encodeURIComponent(item)}`, jsonOptions('POST', { keep }));
+}
+
+/** Whether preferences said in the AI panel are offered to be remembered (设置 › AI › 高级), and the model asked (null: none). */
+export type MemorySuggestShown = { on: boolean; model: { service: string; model: string } | null };
+
+export function memorySuggest(): Promise<MemorySuggestShown> {
+	return request<MemorySuggestShown>('/api/studio/memory-suggest');
+}
+
+export function saveMemorySuggest(on: boolean): Promise<MemorySuggestShown> {
+	return request<MemorySuggestShown>('/api/studio/memory-suggest', jsonOptions('PUT', { on }));
+}
+
 /** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
 export async function againConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
