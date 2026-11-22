@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BellRing, Brain, ChartColumnBig, FileCode, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
+import { BellRing, Brain, ChartColumnBig, FileCode, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -11,6 +11,7 @@ import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
 import { ModelsSettings, type ModelsHost } from './ModelsSettings';
 import { FileOpenSettings } from './FileOpenSettings';
+import { EditingSettings } from './EditingSettings';
 import { MemorySettings, type MemoryFocus } from './MemorySettings';
 import { RemoteSettings } from './RemoteSettings';
 import { SemanticSettings } from './SemanticSettings';
@@ -21,7 +22,7 @@ import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
 import { UsageSettings } from './UsageSettings';
 
-export type SettingsSection = 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins';
+export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins';
 
 /**
  * 设置 opened at `section`. For want of an AI setting (识别图片): `why` said above it, and `done` told what was saved
@@ -40,6 +41,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			entries: [
 				{ id: 'locale', label: t('语言'), icon: Languages, title: t('语言'), description: t('Studio 界面和提示用的语言。'), words: t('language locale 界面 中文 english') },
 				{ id: 'theme', label: t('外观'), icon: Palette, title: t('外观'), description: t('亮色、暗色，或者跟着系统变（博客的页面也一样），和正文字号。存在这个浏览器里，马上生效'), words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
+				{ id: 'editing', label: t('编辑'), icon: PenLine, title: t('编辑'), description: t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效'), words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
 				{ id: 'files', label: t('打开文件'), icon: FileCode, title: t('打开文件'), description: t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 Studio 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效'), words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
 				{ id: 'remote', label: t('其他设备访问'), icon: Tablet, title: t('其他设备访问'), description: t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 Studio：页面、AI、终端都在 Mac 上跑。默认关着'), words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
 			],
@@ -148,6 +150,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 						<div className="border-t border-border pt-5">
 							{shown === 'locale' && <LocaleSettings />}
 							{shown === 'theme' && <ThemeSettings />}
+							{shown === 'editing' && <EditingSettings />}
 							{shown === 'files' && <FileOpenSettings />}
 							{shown === 'remote' && <RemoteSettings />}
 							{shown === 'notion' && <NotionSettings />}

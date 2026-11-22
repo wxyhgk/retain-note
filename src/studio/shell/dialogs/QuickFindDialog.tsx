@@ -7,6 +7,7 @@ import type { ArticleSummary } from '../../types';
 import { filterArticles } from '../../pages/tree/page-tree';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { Finder, type FinderRow } from './Finder';
+import { mentionDates } from '../../editor/mention-dates';
 
 /** What the quick find needs from the Studio around it. */
 export type QuickFindHost = {
@@ -30,8 +31,8 @@ export type QuickCommand = { key: string; label: string; icon?: string; hint?: s
 /** What was picked when an article was asked for: one there is, or a new page under the open one, of this title. */
 export type Picked = { slug: string } | { create: string };
 
-/** What `@` puts in (`mention`): a page, a file of the open article, a file of the drive (copied into it). */
-export type Mentioned = { slug: string } | { file: string } | { drive: string };
+/** What `@` puts in (`mention`): a page, a file of the open article, a file of the drive (copied into it), a date. */
+export type Mentioned = { slug: string } | { file: string } | { drive: string } | { date: string };
 
 /**
  * ⌘K, as Notion's search (`find`); or asked which article (`pick`: to link, a new one made by its title), or where pages
@@ -49,7 +50,7 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string };
 
 /** What is typed to find commands, as in VS Code: `>` and their words. */
 const COMMANDS = '>';
@@ -135,7 +136,9 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			const files = ask.files
 				.filter((entry) => !wanted || entry.path.toLocaleLowerCase('zh-CN').includes(wanted))
 				.map((entry): Row => ({ key: `f:${entry.path}`, slug: '', file: entry.path, title: entry.path.split('/').pop() ?? entry.path, icon: '▢', snippet: entry.size === undefined ? t('这篇的文件') : t('这篇的文件 · {size}', { size: fileSize(entry.size) }) }));
-			return [...files, ...found];
+			// 今天, 明天, 昨天 (`@jt`, `@today`): first, once typed.
+			const dates = mentionDates(new Date(), query).map((day): Row => ({ key: `t:${day.date}`, slug: '', date: day.date, title: day.label, icon: '▦', snippet: day.date }));
+			return [...dates, ...files, ...found];
 		}
 		if (ask.mode !== 'pick' || !query || found.some((row) => row.title === query)) return found;
 		return [...found, { key: 'c:', slug: '', title: t('新建子页面「{query}」', { query }), icon: '＋', create: query }];
@@ -262,12 +265,12 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 
 	function choose(key: string): void {
 		const row = rows.find((entry) => entry.key === key);
-		if (!row || (!row.slug && !row.drivePath && !row.file && !row.create && !row.command && !row.chat && !row.settings && row.place === undefined)) return;
+		if (!row || (!row.slug && !row.drivePath && !row.file && !row.date && !row.create && !row.command && !row.chat && !row.settings && row.place === undefined)) return;
 		onClose();
 		if (row.settings) return host.openSearchSettings();
 		if (row.chat) return host.openChat(row.chat);
 		if (row.command) return commands.current.find((command) => command.key === row.command)?.run();
-		if (ask.mode === 'mention') ask.done(row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
+		if (ask.mode === 'mention') ask.done(row.date ? { date: row.date } : row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
 		else if (ask.mode === 'place') ask.done(row.place ?? row.slug);
 		else if (ask.mode === 'pick') ask.done(row.create ? { create: row.create } : { slug: row.slug });
 		else if (row.drivePath) host.openDriveFile(row.drivePath);
