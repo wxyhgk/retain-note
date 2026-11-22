@@ -1,13 +1,16 @@
+import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
 import { TextSelection } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
+import { closeHistory } from '@milkdown/prose/history';
 import { keymap } from '@milkdown/prose/keymap';
 import { $prose } from '@milkdown/utils';
 
+import { displayFenceDollar, planDisplayParagraph, planFormulaFromParagraph, rememberPromotion } from '../display-fence.ts';
 import { typeBrace } from '../latex-assist.ts';
-import { applyExpand, applyFormulaEdit, closeTypedFormula, collapseMath, finishLiveMath, insertInlineFormula } from './edits.ts';
+import { applyExpand, applyFormulaEdit, closeTypedFormula, collapseMath, finishLiveMath, insertInlineFormula, leaveLiveMath } from './edits.ts';
 import { formulaSourceAt, readMathSource } from './source.ts';
 import { idleMath, literalDollarMarkName, liveMathKey, mathPendingMarkName } from './state.ts';
-import { planArmedFormula, planDollarBlock, planDollarEscape, planDollarMath, planLiteralDollarChar } from './typing.ts';
+import { planArmedFormula, planDollarBlock, planDollarEscape, planDollarMath, planDollarPair, planLiteralDollarChar } from './typing.ts';
 
 /** What typing and keys do to inline formulas (the plans are in `typing.ts`). */
 
@@ -44,16 +47,32 @@ export function inlineMathTextInput(view: EditorView, from: number, to: number, 
 				cursor: live.from + 1,
 			});
 			if (committed) {
+				// A step of its own: undo gives back the source as typed.
+				closeHistory(committed);
 				view.dispatch(committed.setMeta(liveMathKey, { arm: committed.selection.from, live: null }));
 				return true;
 			}
 		}
+		// Typed over the closing `$` of a pair that is not a formula (empty: `$$`): past it, as text.
+		return leaveLiveMath(view, live);
 	}
+	if (!live && from === to && compileDisplayFence(view, from)) return true;
 	const armed = !live && edit.arm != null && from === to ? planArmedFormula(view.state.doc, edit.arm, from) : null;
 	if (armed) return closeTypedFormula(view, armed, true);
 	const dropArm = !live && edit.arm != null && from === to;
 	const plan = planDollarMath(view.state.doc, from, to);
 	if (!plan) return false;
+	const pair = !live && plan.kind === 'literal' && plan.from === from ? planDollarPair(view.state.doc, from, to) : null;
+	if (pair) {
+		const tr = view.state.tr.insertText('$$', pair.at);
+		view.dispatch(
+			tr
+				.setSelection(TextSelection.create(tr.doc, pair.at + 1))
+				.setMeta(liveMathKey, { from: pair.at, to: pair.at + 2, paired: true })
+				.scrollIntoView(),
+		);
+		return true;
+	}
 	if (plan.kind === 'literal') {
 		const literal = view.state.schema.marks[literalDollarMarkName];
 		if (literal && plan.from < from) {
@@ -75,6 +94,43 @@ export function inlineMathTextInput(view: EditorView, from: number, to: number, 
 }
 
 /**
+ * A `$` typed at the end of a line `$$ … `: as text (no pair), and the one that closes `$$ … $$` makes the line that
+ * formula, opened to go on writing it (Backspace or Esc right after gives the line back). Whether it was taken.
+ */
+function compileDisplayFence(view: EditorView, pos: number): boolean {
+	const $pos = view.state.doc.resolve(pos);
+	if (!$pos.parent.isTextblock || $pos.parent.type.spec.code || $pos.parentOffset !== $pos.parent.content.size) return false;
+	if ($pos.parent.childCount !== 1 || !$pos.parent.firstChild?.isText) return false;
+	const before = $pos.parent.textContent;
+	const fence = displayFenceDollar(before);
+	if (!fence) return false;
+	if (fence.kind === 'literal') {
+		view.dispatch(view.state.tr.insertText('$', pos).scrollIntoView());
+		return true;
+	}
+	const plan = planFormulaFromParagraph(view.state.doc, pos, fence.formula);
+	if (!plan) return false;
+	let tr = view.state.tr.replaceWith(plan.from, plan.to, plan.nodes);
+	tr = tr.setSelection(TextSelection.create(tr.doc, plan.cursor)).setMeta(liveMathKey, null).scrollIntoView();
+	view.dispatch(tr);
+	const size = plan.nodes.reduce((sum, node) => sum + node.nodeSize, 0);
+	rememberPromotion(view, plan.from, plan.from + size, `${before}$`, $pos.parent.attrs);
+	return true;
+}
+
+/** Makes `$$` (or `$|$` being written) and Enter a formula block, as `plan` has it; Backspace or Esc right after gives the line back. */
+function dollarBlock(view: EditorView, plan: { from: number; to: number; nodes: ProseMirrorNode[]; cursor: number }): boolean {
+	const paragraph = view.state.doc.resolve(plan.from + 1).parent;
+	let tr = view.state.tr.replaceWith(plan.from, plan.to, plan.nodes);
+	const cursor = Math.max(0, Math.min(plan.cursor, tr.doc.content.size));
+	tr = tr.setSelection(TextSelection.near(tr.doc.resolve(cursor), 1)).setMeta(liveMathKey, null).scrollIntoView();
+	view.dispatch(tr);
+	const size = plan.nodes.reduce((sum, node) => sum + node.nodeSize, 0);
+	rememberPromotion(view, plan.from, plan.from + size, '$$', paragraph.attrs);
+	return true;
+}
+
+/**
  * A key without modifiers: the LaTeX help's first (`latexKey`), then Esc and Enter finishing a formula or making a
  * formula block, and arrows or deleting into a formula opening its source. Whether it was taken.
  */
@@ -86,7 +142,20 @@ export function inlineMathKeyDown(view: EditorView, event: KeyboardEvent, latexK
 	const live = (liveMathKey.getState(view.state) ?? idleMath).live;
 	const inside = Boolean(live && selection.from > live.from && selection.from < live.to);
 	if (event.key === 'Escape') {
+		if (inside && live?.paired && !readMathSource(view.state.doc, live.from, live.to)) {
+			// The closing `$` came with the opening one and nothing that is a formula is in it yet (`$`, `$5 元`):
+			// taken away, the `$` stays as typed. With a formula in it, Esc finishes it, as before.
+			let tr = view.state.tr.delete(live.to - 1, live.to);
+			const pending = view.state.schema.marks[mathPendingMarkName];
+			if (pending) tr = tr.removeMark(live.from, live.to - 1, pending);
+			// Not a delimiter any more (as `\$` typed): the next `$` opens a formula.
+			const literal = view.state.schema.marks[literalDollarMarkName];
+			if (literal) tr = tr.addMark(live.from, live.from + 1, literal.create());
+			view.dispatch(tr.setMeta(liveMathKey, null).scrollIntoView());
+			return true;
+		}
 		if (inside && live && finishLiveMath(view, live)) return true;
+		if (inside && live) return leaveLiveMath(view, live);
 		const escapePlan = planDollarEscape(view.state.doc, selection.from);
 		if (!escapePlan) return false;
 		const at = escapePlan.at;
@@ -102,23 +171,23 @@ export function inlineMathKeyDown(view: EditorView, event: KeyboardEvent, latexK
 		if (inside && live) {
 			if (finishLiveMath(view, live)) return true;
 			const blockFromInside = planDollarBlock(view.state.doc, live.to);
-			if (blockFromInside) {
-				let tr = view.state.tr.replaceWith(blockFromInside.from, blockFromInside.to, blockFromInside.nodes);
-				const cursor = Math.max(0, Math.min(blockFromInside.cursor, tr.doc.content.size));
-				tr = tr
-					.setSelection(TextSelection.near(tr.doc.resolve(cursor), 1))
-					.setMeta(liveMathKey, null)
-					.scrollIntoView();
-				view.dispatch(tr);
-				return true;
-			}
+			if (blockFromInside) return dollarBlock(view, blockFromInside);
+			return leaveLiveMath(view, live);
 		}
 		const blockPlan = planDollarBlock(view.state.doc, selection.from);
-		if (!blockPlan) return false;
-		let tr = view.state.tr.replaceWith(blockPlan.from, blockPlan.to, blockPlan.nodes);
-		const cursor = Math.max(0, Math.min(blockPlan.cursor, tr.doc.content.size));
-		tr = tr.setSelection(TextSelection.near(tr.doc.resolve(cursor), 1)).setMeta(liveMathKey, null).scrollIntoView();
-		view.dispatch(tr);
+		if (blockPlan) return dollarBlock(view, blockPlan);
+		const display = planDisplayParagraph(view.state.doc, selection.from);
+		if (!display) return false;
+		const tr = view.state.tr.replaceWith(display.from, display.to, display.nodes);
+		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, display.cursor)).setMeta(liveMathKey, null).scrollIntoView());
+		return true;
+	}
+	if (event.key === 'Backspace' && inside && live && live.to - live.from === 2) {
+		// An empty pair `$|$`: both dollars go.
+		const pending = view.state.schema.marks[mathPendingMarkName];
+		let tr = view.state.tr.delete(live.from, live.to);
+		if (pending) tr = tr.removeStoredMark(pending);
+		view.dispatch(tr.setMeta(liveMathKey, null).scrollIntoView());
 		return true;
 	}
 	// Moving or deleting into a formula opens its source, rather than passing or deleting it whole.

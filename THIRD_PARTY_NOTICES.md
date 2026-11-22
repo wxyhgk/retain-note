@@ -81,3 +81,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ArcMD
+
+<https://github.com/Ciao1019/ArcMD>，MIT License（它的公式样子照 Textus，<https://github.com/CatVinci-Studio/Textus>，MIT License）。ArcMD 是 Go 写的：下面这些文件照它的做法和常数改写（没有搬代码；每个文件开头也写着出处）：
+
+| Studio 里的文件 | ArcMD 里的来源 |
+|---|---|
+| `packages/editor-kit/math/inline/capsule.ts`、`inline/typing.ts`（`planDollarPair`）、`inline/keys.ts`、`display-fence.ts`、`display-math.ts`（离开公式的键） | `internal/editor/inline.go`（行内公式的胶囊：`inlineTokens`、`watchInline`、`buildEditingInlineMath`、`paintInlineMathPopover`）、`internal/editor/autopair.go`、`internal/editor/livecompile.go`（`promoteParagraphToMath`、`mathFenceRollback`、`consumeMathFenceEnter`）、`internal/editor/math.go`（`exitDisplayMath`）、`internal/document/mathinput.go`（`enterMath`、`SingleLineDisplayMath`） |
+
+```
+MIT License
+
+Copyright (c) 2026 ArcMD contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

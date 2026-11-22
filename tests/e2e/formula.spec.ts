@@ -219,14 +219,14 @@ test.describe('typing an inline formula', () => {
 		await page.keyboard.type('前 $ab$');
 		await expect(inlineFormulas(page)).toHaveCount(3);
 		await page.keyboard.press('Backspace');
-		await expect(editor(page).locator('.pm-math-source')).toHaveText('$ab$');
+		await expect(editor(page).locator('.pm-math-bar-source')).toHaveText('$ab$');
 		await page.keyboard.press('Backspace');
 		await page.keyboard.press('Escape');
 		await expect(inlineFormulas(page)).toHaveCount(3);
 		expect(await saved(page)).toContain('前 $a$');
 	});
 
-	test('commands complete as they are typed; braces pair; Tab goes to the next slot', async ({ page }) => {
+	test('commands complete as they are typed; braces pair; Tab goes to the next slot, then out', async ({ page }) => {
 		await newParagraph(page);
 		await page.keyboard.type('比值 $\\fr');
 		const menu = page.locator('.latex-completion:not([hidden])');
@@ -239,8 +239,9 @@ test.describe('typing an inline formula', () => {
 		await page.keyboard.type('a');
 		await page.keyboard.press('Tab');
 		await page.keyboard.type('b^{2}');
+		// No place left to go to: out of the formula.
 		await page.keyboard.press('Tab');
-		await page.keyboard.type('$ 完');
+		await page.keyboard.type(' 完');
 		await expect(inlineFormulas(page)).toHaveCount(3);
 		expect(await saved(page)).toContain('比值 $\\frac{a}{b^{2}}$ 完');
 	});
@@ -255,17 +256,14 @@ test.describe('typing an inline formula', () => {
 		await expect(inlineFormulas(page)).toHaveCount(3);
 	});
 
-	test('an open formula’s preview is drawn as far as it is written', async ({ page }) => {
+	test('an open formula is drawn in its line as far as it is written', async ({ page }) => {
 		await newParagraph(page);
-		await page.keyboard.type('前 $$');
-		await page.keyboard.press('ArrowLeft');
-		await page.keyboard.type('x + \\si');
-		// The list of commands covers the preview; closed, the preview shows.
+		await page.keyboard.type('前 $x + \\si');
 		await page.keyboard.press('Escape');
-		const preview = editor(page).locator('.pm-math-preview-body');
-		await expect(preview.locator('.katex')).toBeVisible();
-		await expect(preview.locator('.katex-error')).toHaveCount(0);
-		await expect(preview.locator('.pm-math-preview-error')).toHaveCount(0);
+		const drawn = editor(page).locator('.pm-math-capsule');
+		await expect(drawn.locator('.katex')).toBeVisible();
+		await expect(drawn.locator('.katex-error')).toHaveCount(0);
+		await expect(editor(page).locator('.pm-math-bar')).not.toHaveClass(/is-error/u);
 	});
 
 	test('undo after a formula is drawn gives back the dollars as typed', async ({ page }) => {
@@ -274,7 +272,12 @@ test.describe('typing an inline formula', () => {
 		await expect(inlineFormulas(page)).toHaveCount(3);
 		await page.keyboard.press('ControlOrMeta+z');
 		await expect(inlineFormulas(page)).toHaveCount(2);
-		await expect(editor(page).getByText('前 $x$', { exact: true })).toBeVisible();
+		// Its source open again, being written (the capsule), the caret in it.
+		await expect(editor(page).locator('.pm-math-bar-source')).toHaveText('$x$');
+		await page.keyboard.type('y');
+		await page.keyboard.press('Tab');
+		await expect(inlineFormulas(page)).toHaveCount(3);
+		expect(await saved(page)).toContain('前 $xy$');
 	});
 });
 

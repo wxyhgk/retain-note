@@ -4,11 +4,12 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 
 | 文件 | 内容 |
 |---|---|
-| `math/inline-math.ts` | 行内公式：`$…$` 在原处显示源码、上面浮着渲染结果，离开就画成公式；`formulaTakesEnter` 说回车该不该归公式。这个文件只把下面 `math/inline/` 的几块接进编辑器，别的文件要用的名字都从这里导出 |
+| `math/inline-math.ts` | 行内公式：光标在 `$…$` 里时公式照样画在行里，源码在它下面浮着的一条里写（胶囊，照 ArcMD），离开就画成公式；打 `$` 自带收尾的 `$`；`formulaTakesEnter` 说回车该不该归公式。这个文件只把下面 `math/inline/` 的几块接进编辑器，别的文件要用的名字都从这里导出 |
 
-| `math/inline/` | 行内公式的各块：`state.ts`（插件状态、两种 mark 的名字）、`schema.ts`（两种 mark）、`source.ts`（从文字里读出公式：哪些 `$` 算数、光标所在的公式）、`typing.ts`（打字时怎么办，只算计划不碰视图）、`keys.ts`（输入和按键）、`paste.ts`（粘贴的文字里的公式）、`edits.ts`（画成公式、展开成源码这些步骤）、`preview.ts`（展开时的源码样式和浮着的预览）、`view.ts`（画好的公式）、`completion.ts`（命令补全的接线） |
+| `math/inline/` | 行内公式的各块：`state.ts`（插件状态、两种 mark 的名字）、`schema.ts`（两种 mark）、`source.ts`（从文字里读出公式：哪些 `$` 算数、光标所在的公式）、`typing.ts`（打字时怎么办，只算计划不碰视图）、`keys.ts`（输入和按键）、`paste.ts`（粘贴的文字里的公式）、`edits.ts`（画成公式、展开成源码这些步骤）、`capsule.ts`（胶囊：行里的公式、下面写源码的那条，行高和基线不动）、`view.ts`（画好的公式）、`completion.ts`（命令补全的接线） |
 | `math/backslashes.ts` | `backslashesBefore`：某处前面有几个反斜杠（奇数个就是转义）。公式代码里数反斜杠都用它 |
-| `math/display-math.ts` | 行间公式：画在原处，点开在弹窗里改 |
+| `math/display-math.ts` | 行间公式：画在原处，点开和下面的源码连成一张卡片改；回车两次、Tab、打 `$$` 离开 |
+| `math/display-fence.ts` | `$$` 行变成行间公式（`$$` 回车、打完 `$$ x $$`、`$$ x $$` 回车），刚变完时 ⌫ 或 Esc 还原成那一行；离开公式的几个键 |
 | `math/formula-typing.ts` | 边打边画：画不出来时留着上一次画好的，停手一秒才报错 |
 | `math/formula-marks.ts` | 正在写的公式像 MathLive 那样画：光标画在公式里、光标所在的一层有浅底、空位是虚线方框（只给画用的 LaTeX 加 `\htmlClass{pm-math-…}`，源码不动） |
 | `math/latex-assist.ts`、`math/latex-completion-menu.ts` | 命令补全（`\fr` → `\frac{}{}`）和括号自动配对 |
