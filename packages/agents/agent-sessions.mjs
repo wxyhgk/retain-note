@@ -593,6 +593,8 @@ class AgentSession {
 	 * of the agent's begun anew; pi in this process has it in its system prompt each run.
 	 */
 	#memoryTold = null;
+	/** Whether its agent has been told to cite the notes (PromptContext `cite`): once a session of the agent's, as the memory. */
+	#citeTold = false;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
 	/** Resolves once what the last turn changed is listed (#changed). */
@@ -802,6 +804,7 @@ class AgentSession {
 				if (before) return before;
 				if (again && this.items.length) this.#forgot = true;
 				this.#memoryTold = null;
+				this.#citeTold = false;
 				return agent.request('session/new', { cwd: this.cwd, mcpServers: [] });
 			})();
 			// An adapter that exits before it answers (not installed, not logged in) says so on stderr.
@@ -930,6 +933,11 @@ class AgentSession {
 					if (told.memory && !this.#here) {
 						if (told.memory.key && told.memory.key === this.#memoryTold) delete told.memory;
 						else this.#memoryTold = told.memory.key ?? null;
+					}
+					// How to cite the notes, likewise told once to an agent that keeps its session.
+					if (told.cite && !this.#here) {
+						if (this.#citeTold) delete told.cite;
+						else this.#citeTold = true;
 					}
 					return this.#here
 						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(told, 'standing') } })
