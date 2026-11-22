@@ -232,7 +232,7 @@ test('a save that meets a change on disk elsewhere asks nothing: both are merged
 	assert.match(api.kept[1][0], /我的改动/u);
 	assert.equal(page.reviews.length, 0);
 	assert.equal(page.conflicts.length, 0);
-	assert.ok(page.toasts.includes('已合并 AI 的改动（1 处）'));
+	assert.ok(page.toasts.includes('已合并磁盘上的改动（1 处）'));
 	assert.match(api.disk.source, /终端改的。\n\n我的改动\n$/u);
 	assert.equal(page.states.at(-1), '已保存');
 });
@@ -252,7 +252,7 @@ test('a change on disk with nothing unsaved comes into the editor where it is, a
 	assert.equal(api.saves.length, 0);
 	assert.equal(session.current.source, api.disk.source);
 	assert.equal(session.current.dirty, false);
-	assert.deepEqual(page.toasts, ['已合并 AI 的改动（1 处）']);
+	assert.deepEqual(page.toasts, ['已合并磁盘上的改动（1 处）']);
 	// What was there before the change is kept, to go back to.
 	assert.deepEqual(api.kept, [[SOURCE, 'before-change']]);
 

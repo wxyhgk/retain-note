@@ -25,7 +25,7 @@ const mergeReview = (page: Page): Locator => page.locator('#merge-review');
 
 /** 查看 in the message that a change on disk was merged in: what came in, reviewed. */
 async function lookAtIncoming(page: Page, count = 1): Promise<void> {
-	await expect(toast(page)).toContainText(`已合并 AI 的改动（${count} 处）`);
+	await expect(toast(page)).toContainText(`已合并磁盘上的改动（${count} 处）`);
 	await toast(page).getByRole('button', { name: '查看' }).click();
 	await expect(reviewBar(page)).toBeVisible();
 }
@@ -114,7 +114,7 @@ test('typing in one paragraph while the disk changes another: merged by itself, 
 	await expect(saveStatus(page)).toHaveText('未保存');
 
 	editOnDisk('开头段落', '终端改过的开头');
-	await expect(toast(page)).toContainText('已合并 AI 的改动（1 处）');
+	await expect(toast(page)).toContainText('已合并磁盘上的改动（1 处）');
 	await expect(editor(page)).toContainText('终端改过的开头');
 	await expect(editor(page)).toContainText('结尾段落。我的改动');
 	await expect(reviewBar(page)).toBeHidden();

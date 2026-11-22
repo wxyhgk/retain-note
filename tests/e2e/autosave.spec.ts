@@ -86,7 +86,7 @@ test('a save that meets a change on disk asks nothing: the change elsewhere is m
 	writeFileSync(file, readFileSync(file, 'utf8').replace('开头段落', '终端改过的开头'));
 	release();
 
-	await expect(page.locator('.studio-toast')).toContainText('已合并 AI 的改动（1 处）');
+	await expect(page.locator('.studio-toast')).toContainText('已合并磁盘上的改动（1 处）');
 	await expect(page.locator('#review-bar')).toBeHidden();
 	await expect(saveStatus(page)).toHaveText('已保存');
 	await expect.poll(savedMarkdown).toContain('结尾段落。我的改动');

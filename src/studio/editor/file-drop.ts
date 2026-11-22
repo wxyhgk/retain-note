@@ -134,8 +134,11 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 		return editorCtx!.get(parserCtx)(markdown.join('\n\n')).content;
 	}
 
-	/** Puts `markdown`'s blocks at `pos`; the pictures among them spring in, the last one's caption to be written. */
-	function insertAt(view: EditorView, pos: number, markdown: readonly string[], placeholder?: symbol): void {
+	/**
+	 * Puts `markdown`'s blocks at `pos`; the pictures among them spring in, the last one's caption to be written
+	 * (`caption`; not for a paste: the author goes on typing where they were).
+	 */
+	function insertAt(view: EditorView, pos: number, markdown: readonly string[], placeholder?: symbol, caption = true): void {
 		const tr = view.state.tr;
 		if (placeholder) tr.setMeta(placeholderKey, { remove: placeholder } satisfies PlaceholderAction);
 		const figures: number[] = [];
@@ -149,10 +152,10 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 			});
 		}
 		view.dispatch(tr.scrollIntoView());
-		if (figures.length) welcomeFigures(view, figures);
+		if (figures.length) welcomeFigures(view, figures, caption);
 	}
 
-	function upload(view: EditorView, pos: number, files: readonly File[]): void {
+	function upload(view: EditorView, pos: number, files: readonly File[], caption = true): void {
 		const label = files.length === 1 ? t('正在上传 {name}…', { name: files[0].name }) : t('正在上传 {count} 个文件…', { count: files.length });
 		// The pictures' sizes read meanwhile, from the files here: their room kept as soon as they are put in.
 		const sizes = Promise.all(files.map(readPictureSize));
@@ -165,11 +168,11 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 			});
 			return paths;
 		};
-		bring(view, pos, label, uploaded, UPLOADED);
+		bring(view, pos, label, uploaded, UPLOADED, caption);
 	}
 
 	/** Files coming into the article (`task`), a placeholder at `pos` until they are there and put in its place. */
-	function bring(view: EditorView, pos: number, label: string, task: () => Promise<string[]>, said: Brought): void {
+	function bring(view: EditorView, pos: number, label: string, task: () => Promise<string[]>, said: Brought, caption = true): void {
 		const id = Symbol('upload');
 		view.dispatch(view.state.tr.setMeta(placeholderKey, { add: { id, pos, label } } satisfies PlaceholderAction));
 		task().then(
@@ -182,7 +185,7 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 					host.report(said.lost(paths.join('、')));
 					return;
 				}
-				insertAt(view, at, markdown, id);
+				insertAt(view, at, markdown, id, caption);
 				host.report(paths.length === 1 ? said.one(paths[0]) : said.many(paths.length));
 			},
 			(error: unknown) => {
@@ -234,7 +237,7 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 						// Word and Excel put a picture of the copied text next to the text; that is a text paste.
 						if (!data || !files.length || data.getData('text/plain').trim()) return false;
 						event.preventDefault();
-						upload(view, view.state.selection.from, files);
+						upload(view, view.state.selection.from, files, false);
 						return true;
 					},
 					drop(view, event) {
@@ -254,7 +257,7 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 								(markdown) => {
 									if (view.isDestroyed) return;
 									const there = findPlaceholder(view.state, id);
-									insertAt(view, there < 0 ? view.state.selection.from : there, [markdown], id);
+									insertAt(view, there < 0 ? view.state.selection.from : there, [markdown], id, false);
 									view.focus();
 								},
 								(error: unknown) => {

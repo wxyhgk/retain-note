@@ -77,7 +77,7 @@ test('a picture read as a formula: AI 设置 asked for first, the formula comes 
 	await expect(dialog).toBeHidden();
 
 	// Read, and put under the picture as a change from outside: merged in, to look over (查看) or undo.
-	await expect(page.locator('.studio-toast')).toContainText('已合并 AI 的改动（1 处）');
+	await expect(page.locator('.studio-toast')).toContainText('已合并磁盘上的改动（1 处）');
 	await expect(page.locator('#review-bar')).toBeHidden();
 	await expect(editor(page).locator('.pm-display-math-formula .katex').last()).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+s');

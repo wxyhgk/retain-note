@@ -164,11 +164,12 @@ export function rememberPictureSize(src: string, size: [number, number], preview
 
 /**
  * Pictures just put in (dropped, pasted, chosen; at `positions`): each springs to its size from a tilted card, and
- * the last one's caption takes the caret, what it says selected, so that typing writes it (ArcMD's
+ * (`caption`: dropped or chosen, not pasted — the author pasting goes on typing where they were) the last one's
+ * caption takes the caret, what it says selected, so that typing writes it (ArcMD's
  * `FocusInsertedImage`, MIT, Copyright (c) 2026 ArcMD contributors; the spring is figure-arrive in editor-touches.css).
  */
-export function welcomeFigures(view: EditorView, positions: readonly number[]): void {
-	positions.forEach((pos, index) => figureViews.get(view.nodeDOM(pos) as Node)?.arrive(index === positions.length - 1));
+export function welcomeFigures(view: EditorView, positions: readonly number[], caption = true): void {
+	positions.forEach((pos, index) => figureViews.get(view.nodeDOM(pos) as Node)?.arrive(caption && index === positions.length - 1));
 }
 
 /** lucide's (ISC) icons for the picture's tools, drawn in the text's colour. */

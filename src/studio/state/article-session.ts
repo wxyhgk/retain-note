@@ -607,7 +607,7 @@ export class ArticleSession {
 			await this.reviewIncoming();
 		} else if (merge.incoming) {
 			const count = this.#incoming!.count;
-			this.#host.toast([t('已合并 AI 的改动（{count} 处）', { count }), ...notes].join('；'), { label: t('查看'), run: () => void this.reviewIncoming() });
+			this.#host.toast([t('已合并磁盘上的改动（{count} 处）', { count }), ...notes].join('；'), { label: t('查看'), run: () => void this.reviewIncoming() });
 		} else if (notes.length) this.#host.toast(notes.join('；'));
 	}
 
