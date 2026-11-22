@@ -30,6 +30,28 @@ export function aiSettings(): Promise<AiSettingsShown> {
 	return request('/api/studio/ai/settings');
 }
 
+/** What was used, summed (server/ai/ai-usage.mjs): turns, conversations, tokens of each kind, cost by currency. */
+export type UsageTotal = { turns: number; conversations: number; input: number; output: number; cacheRead: number; cacheWrite: number; tokens: number; cost: Record<string, number> };
+
+/** 设置 › AI › 用量: what the AI panel's conversations used in a range, the range before it, per model and AI, by hour. */
+export type UsageShown = {
+	range: UsageRange;
+	from: string | null;
+	to: string;
+	total: UsageTotal;
+	/** The range just before, as long (none for `all`). */
+	previous: UsageTotal | null;
+	models: Array<UsageTotal & { name: string; agent: string }>;
+	agents: Array<UsageTotal & { name: string }>;
+	/** Turns by day of the week (Monday first) and hour. */
+	hours: number[][];
+};
+export type UsageRange = '7d' | '30d' | 'all';
+
+export function aiUsage(range: UsageRange): Promise<UsageShown> {
+	return request(`/api/studio/ai/usage?range=${range}`);
+}
+
 /** Changes the AI settings; `apiKey: ''` forgets a saved key, and leaving it out keeps it. */
 export function saveAiSettings(change: Partial<Pick<AiSettingsShown, 'provider' | 'model' | 'baseUrl' | 'workspaceId'>> & { apiKey?: string }): Promise<AiSettingsShown> {
 	return request('/api/studio/ai/settings', jsonOptions('PUT', change));

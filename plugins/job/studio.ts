@@ -6,7 +6,8 @@ import type { StudioBlock } from '@blog/kernel/studio.ts';
 
 import { jobApi } from './studio/api.ts';
 import { createComputeHostsDialog } from './studio/hosts-dialog.ts';
-import { insertJob, jobBlockPlugins, jobFilesChanged, jobProgramsChanged, setJobHost, type JobPrograms } from './studio/job-block.ts';
+import { insertJob, jobBlockPlugins, jobFilesChanged, jobProgramsChanged, revealJob, setJobHost, type JobPrograms } from './studio/job-block.ts';
+import { watchJobEnds } from './studio/job-watch.ts';
 
 const ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5L4.5 18a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8V3"/><path d="M10 15l2-2 2 2"/></svg>';
@@ -18,6 +19,7 @@ const ICON =
  * molecule editor (`ctx.molecules`), their sheets open to other plugins'
  * tabs (`ctx.sheetTabs`, as block-job). The programs are plugins of their
  * own (plugins/xtb, plugins/crest) in `ctx.jobs`, which this one provides.
+ * A run that ends while the author looks elsewhere is said (studio/job-watch.ts).
  */
 export const name = 'block-job';
 export const description = t('计算块（```job）：在笔记里搭分子、跑计算（程序是各自的插件，如 xtb、CREST），每次运行都留着；计算机器在块的窗口里设置。');
@@ -59,6 +61,10 @@ export async function apply(ctx: Context): Promise<void> {
 	}, 'job host');
 	// The files of a job's runs changed on disk: its block looks again.
 	ctx.on('studio/files-changed', (slug, paths) => jobFilesChanged(slug, paths));
+	// A run that ended on any page, said to an author looking elsewhere (the Mac's notice, or a message with 去看看).
+	const ends = watchJobEnds(ctx.studio, (id) => revealJob(ctx.studio.editor.view(), id));
+	ctx.on('studio/disk-changed', (changes) => ends.changed(changes));
+	ctx.effect(() => () => ends.dispose(), 'job ends');
 	// A program's plugin loaded again (or turned off, or on): the blocks are drawn with the programs there are now.
 	ctx.on('studio/plugins-changed', () => jobProgramsChanged());
 	ctx.blocks.register({

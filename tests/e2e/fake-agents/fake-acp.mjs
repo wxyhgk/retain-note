@@ -121,11 +121,13 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `命令 ${said}`);
 			return { stopReason: 'end_turn' };
 		}
-		// How much of its context is used: nearly all.
+		// How much of its context is used: nearly all; what the conversation has cost so far (as Claude Code says it, the
+		// whole of it each time, 0.42 a turn), and the turn's tokens with its answer (ACP's `usage`).
 		if (said.startsWith('用量')) {
-			await update({ sessionUpdate: 'usage_update', used: 170000, size: 200000, cost: { amount: 0.42, currency: 'USD' } });
+			state.spent = (state.spent ?? 0) + 0.42;
+			await update({ sessionUpdate: 'usage_update', used: 170000, size: 200000, cost: { amount: state.spent, currency: 'USD' } });
 			await words('agent_message_chunk', '用了不少。');
-			return { stopReason: 'end_turn' };
+			return { stopReason: 'end_turn', usage: { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 5000, cachedWriteTokens: 0, totalTokens: 6500 } };
 		}
 		// A turn gone wrong or stopped, gone on with (重试, 继续: @blog/agents/agent-sessions.mjs again): nothing said again.
 		if (said.includes('上一次回答中途出错或被停下了')) {

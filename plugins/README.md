@@ -33,7 +33,7 @@ export function apply(ctx) { … }             // 在这里注册
 | 构建 | `ctx.blocks.register({ name, fence, remark(node, file), rehype?(tree, file) })` | 认领一种（或几种：`fence` 可以是数组）代码块；`remark` 返回替换它的节点，什么都不返回就原样留着（页面上再画），`file.message(…)` 报给发布前检查；`rehype` 在 HTML 安全检查之后拿到整页，补上只有块自己能加的（交互模块的 `srcdoc`） |
 | 页面 | `ctx.page` | `articleSlug`、`fileUrl(path)`：文章发布出去的文件地址；`views`：文章存的块的视角（article.views.json，比如分子的三维视角） |
 | Studio | `ctx.blocks.register({ name, fence, … })` | 块在编辑器里的一切，都是可选的字段，见下面「Studio 里的块」 |
-| Studio | `ctx.studio` | 打开的文章 `slug()`、正在显示（或马上要画）的文章 `shown()`、它存的块视角 `views.get()` / `views.save(key, 值)`、`article()`（`{ slug, title }`，标题是正在编辑的）、整个文件 `source()`（编辑器里的样子，没保存的也算，**含开头的 `---` 属性**）、`fileUrl(slug, path)`、`save()`；编辑器 `editor.view()`（ProseMirror）、`editor.insert(markdown)`（插成独立的块）、`editor.insertText(文字)`（插在光标所在的行里）；`upload(slug, 文件夹, 文件, { replace?, onProgress? })`（放进文章的 `img/` 或 `assets/`，回给它在文章里的路径）、`trash(slug, 路径)`（把文章里的一个文件移进回收站）、`apps.frame(小程序, 页面, 高度, link)`（在块里放一个小程序的页面，`link` 是块的状态和存图，见 `plugins/app-blocks/`）、`toast(文字, 出错?)`、`showPanel(key)`；自己的接口 `api.get/post/put('/<插件>/…')` |
+| Studio | `ctx.studio` | 打开的文章 `slug()`、正在显示（或马上要画）的文章 `shown()`、它存的块视角 `views.get()` / `views.save(key, 值)`、`article()`（`{ slug, title }`，标题是正在编辑的）、整个文件 `source()`（编辑器里的样子，没保存的也算，**含开头的 `---` 属性**）、`fileUrl(slug, path)`、`save()`；编辑器 `editor.view()`（ProseMirror）、`editor.insert(markdown)`（插成独立的块）、`editor.insertText(文字)`（插在光标所在的行里）；`upload(slug, 文件夹, 文件, { replace?, onProgress? })`（放进文章的 `img/` 或 `assets/`，回给它在文章里的路径）、`trash(slug, 路径)`（把文章里的一个文件移进回收站）、`apps.frame(小程序, 页面, 高度, link)`（在块里放一个小程序的页面，`link` 是块的状态和存图，见 `plugins/app-blocks/`）、`toast(文字, 出错? 或 { error?, action?: { label, run } })`（`action` 是提示里的一个按钮，比如「去看看」）、`notice(标题, 正文)`（Mac 的通知中心，只在 Studio.app 里、它的窗口都不在最前面时）、`pages.title(slug)` / `pages.open(slug)`（一页的标题、打开一页）、`showPanel(key)`；自己的接口 `api.get/post/put('/<插件>/…')` |
 | Studio | `ctx.panels` | 右栏的页签：`register({ key, label, icon?, order?, draw(pane) })`（`icon` 是 SVG 或一个字符，有它时页签只显示图标，名字在悬停时显示），见下面「界面：面板和命令」 |
 | Studio | `ctx.commands` | 命令：`register({ id, label, run, keys?, places? })`，可以挂快捷键、斜杠菜单、⋯ 菜单、左栏；`run(id)` 跑别人的命令 |
 | Studio | `ctx.molecules` | 分子编辑器接缝：`register(editor)` 提供一个，`editor()` 取一个 |
@@ -45,7 +45,8 @@ export function apply(ctx) { … }             // 在这里注册
 | Studio | 事件 `studio/source-changed (slug, source)` | 打开的文章变了（打字、换文章、磁盘上被改），停下 250 毫秒后通知一次；`source` 和 `ctx.studio.source()` 一样。要跟着正文更新就听它，不要定时去查 |
 | Studio | 事件 `studio/article-showing (slug)` | 编辑器马上要画这篇文章（打开，或审阅改动时重画）：块画的时候要用的东西（文章的文件、`views`）现在换成它的 |
 | Studio | 事件 `studio/article-opened (slug)` | 打开了一篇文章（换了一篇，或同一篇从磁盘重新载入） |
-| Studio | 事件 `studio/files-changed (slug, paths)`、`studio/ready`、`studio/plugins-changed (names)` | 磁盘上文章的文件变了；Studio 打开并稳定下来了；有插件装上或撤下了 |
+| Studio | 事件 `studio/files-changed (slug, paths)`、`studio/ready`、`studio/plugins-changed (names)` | 磁盘上打开的文章的文件变了；Studio 打开并稳定下来了；有插件装上或撤下了 |
+| Studio | 事件 `studio/disk-changed (changes)` | 磁盘上任何一篇文章的文件变了（不只打开的那篇）：`[{ slug, paths }]`，比如计算块听它知道别的页面上的计算跑完了 |
 | 服务器 | `ctx.routes.get/post/put('/<插件>/…', handler)` | 接口，挂在 `/api/studio/plugins/` 下；`handler({ params, query, json() })` 的返回值就是 JSON 回答，`created(值)` 回 201；错误的 `statusCode` 和信息会变成回答 |
 | 服务器 | `ctx.server` | `projectRoot`、`blogRoot`、`settingsFile`、`privateFile(名字)`、`testing`、`files`（`articleFolder(slug)`、`inside(…)`、`writeText(…)`）、`logger` |
 

@@ -111,8 +111,11 @@ async function until(read, check, timeout = 8000) {
 
 test('a run here: kept in the article with what was run, its output and results, its scratch left behind', async (t) => {
 	const { runs, article, project } = await fixture(t);
-	const started = await runs.start('note', { id: 'water-opt', program: 'xtb', args: '--opt tight', host: 'local', body: WATER });
+	const started = await runs.start('note', { id: 'water-opt', program: 'xtb', args: '--opt tight', host: 'local', body: WATER, title: '水的优化', molecule: 'H2O' });
 	assert.equal(started.state, 'preparing');
+	// Its name and molecule as the page had them, to say it by where its block is not open.
+	assert.equal(started.title, '水的优化');
+	assert.equal(started.molecule, 'H2O');
 	assert.match(started.run, /^\d{8}-\d{6}$/u);
 	assert.equal(started.command, 'xtb input.xyz --opt tight --parallel 2');
 	assert.equal(await readFile(join(article, 'assets/jobs/water-opt', started.run, 'input.xyz'), 'utf8'), WATER);

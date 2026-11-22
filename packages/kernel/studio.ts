@@ -68,8 +68,15 @@ export type StudioHost = {
 	upload(slug: string, folder: string, file: File, options?: { replace?: boolean; onProgress?(loaded: number, total: number): void }): Promise<{ path: string }>;
 	/** Moves a file of an article (`assets/a.svg`) to the Studio's trash (回收站), where it can be brought back from. */
 	trash(slug: string, path: string): Promise<void>;
-	/** Says something for a moment at the bottom of the page (in red when it is an error). */
-	toast(message: string, error?: boolean): void;
+	/** Says something for a moment at the bottom of the page (in red when it is an error), with a button if given (去看看). */
+	toast(message: string, options?: boolean | { error?: boolean; action?: { label: string; run(): void } }): void;
+	/**
+	 * Says something in the Mac's Notification Center, for what ends while the author is in another app (Studio.app only,
+	 * and only while none of its windows is in front; nothing in a browser).
+	 */
+	notice(title: string, body?: string): void;
+	/** The pages: one's title as the page tree has it (null: no such page), one opened in the editor. */
+	pages: { title(slug: string): string | null; open(slug: string): Promise<void> };
 	/** Opens the right column on this tab (the Studio's own `files`, `terminal`, `drive`, or a plugin's `ctx.panels`); throws when there is none. */
 	showPanel(key: string): void;
 	/** Puts `text` in the AI panel's input (the panel shown), for the author to finish and send. */
@@ -259,8 +266,10 @@ export interface StudioEvents {
 	 * moment after the last change: the same as `ctx.studio.source()` gives.
 	 */
 	'studio/source-changed'(slug: string, source: string): void;
-	/** Files of an article changed on disk (its paths in the article's folder). */
+	/** Files of the open article changed on disk (its paths in the article's folder). */
 	'studio/files-changed'(slug: string, paths: string[]): void;
+	/** Files changed on disk in any article, the open one or not: each article's, its paths in its folder. */
+	'studio/disk-changed'(changes: Array<{ slug: string; paths: string[] }>): void;
 	/** The Studio has opened and settled: a time to get ready what will be wanted. */
 	'studio/ready'(): void;
 	/** Plugins were loaded again after an edit (their names), with what went wrong. */

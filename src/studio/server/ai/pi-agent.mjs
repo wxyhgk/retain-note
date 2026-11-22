@@ -144,6 +144,7 @@ async function stopped(session) {
  */
 async function turn(entry, run) {
 	entry.turning = true;
+	entry.spent = null;
 	try {
 		await compactedIfOver(entry.session);
 		await run();
@@ -152,10 +153,41 @@ async function turn(entry, run) {
 	} finally {
 		entry.turning = false;
 	}
-	if (entry.cancelled) return { stopReason: 'cancelled' };
+	if (entry.cancelled) return { stopReason: 'cancelled', ...spentSaid(entry.spent) };
 	const last = entry.session.messages.at(-1);
 	if (last?.role === 'assistant' && last.stopReason === 'error') throw said(last.errorMessage || t('pi 的模型没能回答'));
-	return { stopReason: 'end_turn' };
+	return { stopReason: 'end_turn', ...spentSaid(entry.spent) };
+}
+
+/**
+ * What one of pi's answers used (its message's `usage`, as its service said it; the cost pi reckons from its model's
+ * prices), added to what the turn has used so far (its compaction's summary, its subagents' own runs not among them).
+ */
+function spentOn(spent, message) {
+	const usage = message?.usage;
+	if (message?.role !== 'assistant' || !usage) return spent;
+	const sum = spent ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, model: '' };
+	const count = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
+	return {
+		input: sum.input + count(usage.input),
+		output: sum.output + count(usage.output),
+		cacheRead: sum.cacheRead + count(usage.cacheRead),
+		cacheWrite: sum.cacheWrite + count(usage.cacheWrite),
+		cost: sum.cost + count(usage.cost?.total),
+		model: message.provider && message.model ? `${message.provider}/${message.model}` : sum.model,
+	};
+}
+
+/**
+ * What a turn used, as ACP says it with the answer (`usage`), and in `_meta.studio` the model and what pi reckons it
+ * cost (none: a model without prices, not said as free); nothing for a turn of which nothing was said.
+ */
+function spentSaid(spent) {
+	if (!spent) return {};
+	return {
+		usage: { inputTokens: spent.input, outputTokens: spent.output, cachedReadTokens: spent.cacheRead, cachedWriteTokens: spent.cacheWrite, totalTokens: spent.input + spent.output + spent.cacheRead + spent.cacheWrite },
+		_meta: { studio: { ...(spent.model ? { model: spent.model } : {}), ...(spent.cost > 0 ? { cost: { amount: spent.cost, currency: 'USD' } } : {}) } },
+	};
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
@@ -290,9 +322,17 @@ function servePi(stream, env) {
 			});
 		const { session } = made;
 		opened.sessionId = session.sessionId;
-		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {} };
+		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {}, turning: false, spent: null };
 		const send = (update) => void client.notify('session/update', { sessionId: session.sessionId, update }).catch(() => {});
-		entry.stop = session.subscribe(translator(cwd, send, session));
+		const follow = session.subscribe(translator(cwd, send, session));
+		// What each answer of the turn going on used, said with the turn's end (`turn`).
+		const counting = session.subscribe((event) => {
+			if (event.type === 'message_end' && entry.turning) entry.spent = spentOn(entry.spent, event.message);
+		});
+		entry.stop = () => {
+			follow();
+			counting();
+		};
 		sessions.set(session.sessionId, entry);
 		return entry;
 	}

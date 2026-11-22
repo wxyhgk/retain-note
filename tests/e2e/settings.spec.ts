@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
 
-// 设置: 语言, the AI's (模型和账号, 识别图片, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
+// 设置: 语言, the AI's (模型和账号, 识别图片, 用量, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
 
 const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
 
@@ -24,7 +24,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['语言', '外观', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '高级', 'Notion', '插件']);
+	await expect(nav).toHaveText(['语言', '外观', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '用量', '高级', 'Notion', '插件']);
 	// 语言 first, the search with the keys.
 	await expect(dialog.locator('#settings-locale #studio-locale')).toBeVisible();
 	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('语言');

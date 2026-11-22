@@ -188,7 +188,9 @@ export class JobRuns {
 	 * preparing, then sent to its machine and started there. Resolves with
 	 * its run.json once it is written; how the start goes is in run.json.
 	 * @param {string} slug
-	 * @param {{ id: string, program: string, args?: string, host: string, threads?: number, body: string }} request
+	 * @param {{ id: string, program: string, args?: string, host: string, threads?: number, body: string, title?: string, molecule?: string }} request
+	 * `title` and `molecule`: the block's name and its molecule's formula as the page has them, kept with the run so that
+	 * it can be named where its block is not open (计算完成：水的优化 · H2O)
 	 */
 	async start(slug, request) {
 		const id = String(request?.id ?? '');
@@ -202,6 +204,8 @@ export class JobRuns {
 		if (args.length > MAX_ARGS || /[\r\n\0]/u.test(args)) throw new JobRunError(t('命令行参数要写在一行里'));
 		const host = await this.hosts.get(String(request.host || 'local'));
 		const threads = Number.isInteger(request.threads) && request.threads > 0 && request.threads <= 1024 ? request.threads : host.threads;
+		const title = String(request.title ?? '').trim().slice(0, 200);
+		const molecule = String(request.molecule ?? '').trim().slice(0, 100);
 		const [input, contents] = await this.#input(slug, String(request.body ?? ''));
 		const directory = await this.#article(slug);
 
@@ -225,6 +229,8 @@ export class JobRuns {
 			format: 1,
 			id,
 			run,
+			...(title ? { title } : {}),
+			...(molecule ? { molecule } : {}),
 			program: program.name,
 			args,
 			command: joinArgs(command),

@@ -837,6 +837,7 @@ startPlugins(studio, {
 		chat.showAi();
 		chat.aiPanel.ask(text);
 	},
+	open: (slug) => pages.openAt(slug),
 });
 
 // Something changed in blog/: the terminal, Finder or another editor.
@@ -847,6 +848,8 @@ watchDisk((changes) => {
 	backlinks.changed();
 	articleList.changedOnDisk(changes);
 	refreshGit();
+	// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
+	studioPlugins.emit('studio/disk-changed', changes);
 	const change = changes.find((entry) => entry.slug === session.slug);
 	if (!change) return;
 	void filePanel.refresh();
