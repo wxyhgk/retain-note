@@ -733,7 +733,14 @@ function Remembered({ item }: { item: Extract<ConversationItem, { kind: 'remembe
 						{t('撤销')}
 					</button>
 				)}
-				<button type="button" onClick={() => actions.openMemory(item.changes.find((change) => change.after !== null)?.path)}>
+				<button
+					type="button"
+					onClick={() => {
+						// At what it wrote: the file, its first line added (an entry, as the page finds it).
+						const written = item.changes.find((change) => change.after !== null);
+						actions.openMemory(written?.path, written?.added.find((line) => /^[-*]\s/u.test(line)));
+					}}
+				>
 					{t('查看记忆')}
 				</button>
 			</div>

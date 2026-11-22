@@ -125,7 +125,7 @@ test('记住: the line added to preferences.md as the file has them; 不用: tak
 	assert.equal(kept.kept, true);
 	assert.equal(first.session.items.at(-1).kept, true);
 	const written = await readFile(preferencesFile, 'utf8');
-	assert.match(written, /^# 作者的偏好\n\n- 2026-10-24 回复和说明一律用中文。\n- \d{4}-\d\d-\d\d Python 代码一律用四个空格缩进。\n$/u);
+	assert.match(written, /^# 作者的偏好\n\n- 2026-10-24 回复和说明一律用中文。\n- \d{4}-\d\d-\d\d Python 代码一律用四个空格缩进。（来源 [^；]+；已确认）\n$/u);
 	// Remembered already: said again, not offered again (it is in the file), nor written twice.
 	assert.deepEqual((await say(RULE)).added, []);
 	await memory.remember(first.session, first.added[0].id);

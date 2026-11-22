@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
+import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { atomicWriteText, watchWrites } from '../files/atomic-write.mjs';
 
 /**
@@ -22,6 +23,11 @@ import { atomicWriteText, watchWrites } from '../files/atomic-write.mjs';
  *
  * The Studio's own writes (记住, 撤销, the window, 整理) are not the AI's: a turn going on meanwhile takes them as they
  * are (watchWrites), so they are not listed after it.
+ *
+ * Every change, whoever made it (the AI in a turn, 整理, 记住这条？, the author), kept with the text before and after it
+ * (`history`, 改动记录: beside the conversations, out of git), to be undone from there (`revert`). An entry the author
+ * sets aside (归档) goes to `.archived.md` in the folder (hidden: not listed, not told), whence it can be put back.
+ * Turned off (设置 › AI › 记忆, `agentMemory.on`), the AIs are not told of it, and nothing they write is listed.
  */
 
 /** The index: told each conversation. */
@@ -37,6 +43,12 @@ const FILE_MAX = 256 * 1024;
 const FILES_MAX = 300;
 /** The most of a file's texts a 记下了 keeps (before and after, for 撤销): one larger is listed, not undone. */
 const KEPT_MAX = 64 * 1024;
+/** The most changes 改动记录 keeps, the latest. */
+const HISTORY_MAX = 300;
+/** Where entries set aside are kept (hidden: not a file of the memory the AIs see). */
+export const ARCHIVE = '.archived.md';
+/** The mark an entry set aside carries of where it was and when: `<!-- 归档自 projects/x.md 2026-11-22 -->`. */
+const ARCHIVED_FROM = /\s*<!-- 归档自 (\S+) (\d{4}-\d{2}-\d{2}) -->\s*$/u;
 /** The most lines a 记下了 shows of a file added to or taken from. */
 const SHOWN_LINES = 40;
 
@@ -86,15 +98,28 @@ function cut(text, lines, chars) {
 	return { text: kept, cut: kept.length < text.trimEnd().length };
 }
 
+/** Today as entries are dated (2026-11-22), in this machine's time. */
+export const today = (now = Date.now()) => {
+	const date = new Date(now);
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
 export class AgentMemory {
 	/** Each turn going on: the folder as it was when it began (its files' texts by path), by conversation. */
 	#pending = new Map();
+	/** Changes to 改动记录 made one after another. */
+	#noting = Promise.resolve();
 
 	/**
-	 * @param {{ folder: string }} options `folder`: the memory's (dirname of preferencesFileOf)
+	 * @param {{ folder: string, settingsFile?: string | null, historyFile?: string | null, now?: () => number }} options
+	 * `folder`: the memory's (dirname of preferencesFileOf); `settingsFile`: where it is turned on or off (none: on);
+	 * `historyFile`: 改动记录 (none: not kept); `now`: for tests
 	 */
-	constructor({ folder }) {
+	constructor({ folder, settingsFile = null, historyFile = null, now = Date.now }) {
 		this.folder = resolve(folder);
+		this.settingsFile = settingsFile;
+		this.historyFile = historyFile;
+		this.now = now;
 		// The Studio's own writes into it, taken by the turns going on as they are: not the AI's.
 		this.stop = watchWrites((path, content) => this.#own(path, content));
 	}
@@ -132,24 +157,171 @@ export class AgentMemory {
 	 * A file written (begun if there is none, its folder too). `base`: the text it was read as; another there now (an
 	 * AI wrote it meanwhile), not written (409).
 	 */
-	async write(path, text, { base } = {}) {
+	async write(path, text, { base, by = 'you', conversation = null } = {}) {
 		const full = inside(this.folder, path);
 		if (typeof text !== 'string') throw Object.assign(new Error(t('要写点什么')), { statusCode: 400 });
-		if (base !== undefined) {
-			const now = await readFile(full, 'utf8').catch(() => null);
-			if (now !== base) throw Object.assign(new Error(t('这个文件刚被改过，重新打开再改')), { statusCode: 409 });
-		}
+		const before = await readFile(full, 'utf8').catch(() => null);
+		if (base !== undefined && before !== base) throw Object.assign(new Error(t('这个文件刚被改过，重新打开再改')), { statusCode: 409 });
 		await mkdir(dirname(full), { recursive: true });
 		await atomicWriteText(full, text);
-		return { path: relative(this.folder, full).split(sep).join('/'), text };
+		const rel = relative(this.folder, full).split(sep).join('/');
+		await this.noted([{ path: rel, before, after: text }], { by, conversation });
+		return { path: rel, text };
 	}
 
 	/** A file taken out (none there: nothing to do). */
-	async remove(path) {
+	async remove(path, { by = 'you' } = {}) {
 		const full = inside(this.folder, path);
+		const before = await readFile(full, 'utf8').catch(() => null);
 		await rm(full, { force: true });
 		this.#own(full, null);
+		if (before !== null) await this.noted([{ path: relative(this.folder, full).split(sep).join('/'), before, after: null }], { by });
 		return { path };
+	}
+
+	/** Whether the AIs are told of it and what they write into it is listed (设置 › AI › 记忆). */
+	async on() {
+		if (!this.settingsFile) return true;
+		const settings = await readSettings(this.settingsFile).catch(() => ({}));
+		return settings.agentMemory?.on !== false;
+	}
+
+	/** Turned on or off. */
+	async set(change) {
+		if (typeof change?.on !== 'boolean') throw Object.assign(new Error(t('要说开还是关')), { statusCode: 400 });
+		if (this.settingsFile) await updateSettings(this.settingsFile, (settings) => ({ ...settings, agentMemory: { ...(settings.agentMemory ?? {}), on: change.on } }));
+		return { on: change.on };
+	}
+
+	/**
+	 * One entry of a file (a line of it, as it is now) changed into `to` (a line; null: taken out). The line not there any
+	 * more (changed meanwhile): refused (409).
+	 */
+	async entry(path, line, to) {
+		const text = await this.read(path);
+		const lines = (text ?? '').split('\n');
+		const at = lines.findIndex((each) => each.trimEnd() === String(line ?? '').trimEnd());
+		if (text === null || at < 0 || !String(line ?? '').trim()) throw Object.assign(new Error(t('这一条刚被改过，刷新再看')), { statusCode: 409 });
+		if (to === null) lines.splice(at, 1);
+		else if (typeof to === 'string' && to.trim() && !to.includes('\n')) lines[at] = to.trimEnd();
+		else throw Object.assign(new Error(t('要写成一行')), { statusCode: 400 });
+		return this.write(path, lines.join('\n'), { base: text });
+	}
+
+	/** An entry set aside (归档): out of its file, into the archive, marked with where it was and when. */
+	async archive(path, line) {
+		const text = String(line ?? '').trimEnd();
+		await this.entry(path, text, null);
+		const file = join(this.folder, ARCHIVE);
+		const before = await readFile(file, 'utf8').catch(() => '');
+		const after = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${text} <!-- 归档自 ${path} ${today(this.now())} -->\n`; // i18n-ignore: a mark in the file
+		await mkdir(this.folder, { recursive: true });
+		await atomicWriteText(file, after);
+		await this.noted([{ path: ARCHIVE, before: before || null, after }], { by: 'you' });
+		return { path, line: text };
+	}
+
+	/** The entries set aside: each its line, the file it was in, the day. */
+	async archived() {
+		const text = await readFile(join(this.folder, ARCHIVE), 'utf8').catch(() => '');
+		return text
+			.split('\n')
+			.filter((line) => line.trim())
+			.map((raw) => {
+				const found = ARCHIVED_FROM.exec(raw);
+				return { raw, line: raw.replace(ARCHIVED_FROM, ''), from: found?.[1] ?? 'MEMORY.md', day: found?.[2] ?? '' };
+			});
+	}
+
+	/** An entry set aside put back at the end of the file it was in (begun if there is none). */
+	async restore(raw) {
+		const file = join(this.folder, ARCHIVE);
+		const before = await readFile(file, 'utf8').catch(() => '');
+		const lines = before.split('\n');
+		const at = lines.findIndex((each) => each.trimEnd() === String(raw ?? '').trimEnd());
+		if (at < 0 || !String(raw ?? '').trim()) throw Object.assign(new Error(t('这一条已经不在归档里了')), { statusCode: 409 });
+		const found = ARCHIVED_FROM.exec(lines[at]);
+		const path = found?.[1] ?? 'MEMORY.md';
+		const line = lines[at].replace(ARCHIVED_FROM, '');
+		const was = await this.read(path);
+		const text = was ?? '';
+		await this.write(path, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`, { base: was });
+		lines.splice(at, 1);
+		const after = lines.join('\n');
+		await atomicWriteText(file, after);
+		await this.noted([{ path: ARCHIVE, before, after }], { by: 'you' });
+		return { path, line };
+	}
+
+	/**
+	 * Changes noted in 改动记录 (the latest kept): each file's text before and after (null: none), who made it (`ai`, a
+	 * turn of `conversation`; `tidy`, 整理; `remember`, 记住这条？; `you`; `undo`, 撤销 of another).
+	 * @param {Array<{ path: string, before: string | null, after: string | null }>} changes
+	 * @param {{ by: string, conversation?: string | null, undoes?: string }} who
+	 */
+	async noted(changes, { by, conversation = null, undoes } = {}) {
+		if (!this.historyFile || !changes.length) return;
+		const at = this.now();
+		const entries = changes
+			.filter((change) => change.before !== change.after)
+			.map((change) => {
+				const large = (change.before?.length ?? 0) + (change.after?.length ?? 0) > KEPT_MAX;
+				return { id: randomUUID(), at, by, ...(conversation ? { conversation } : {}), ...(undoes ? { undoes } : {}), path: change.path, ...lineChanges(change.before, change.after), ...(large ? { large: true, before: null, after: null } : { before: change.before, after: change.after }) };
+			});
+		if (!entries.length) return;
+		const noting = this.#noting.then(async () => {
+			const kept = await this.#history();
+			await mkdir(dirname(this.historyFile), { recursive: true });
+			await atomicWriteText(this.historyFile, `${JSON.stringify([...kept, ...entries].slice(-HISTORY_MAX), null, '\t')}\n`);
+		});
+		this.#noting = noting.catch(() => {});
+		await noting;
+	}
+
+	async #history() {
+		if (!this.historyFile) return [];
+		try {
+			const kept = JSON.parse(await readFile(this.historyFile, 'utf8'));
+			return Array.isArray(kept) ? kept : [];
+		} catch {
+			return [];
+		}
+	}
+
+	/**
+	 * 改动记录, the latest first: each change, its lines added and taken out (not the whole texts), whether it can be
+	 * undone now (the file still as it left it) and whether it was.
+	 */
+	async history() {
+		const kept = await this.#history();
+		const undone = new Set(kept.map((entry) => entry.undoes).filter(Boolean));
+		const shown = [];
+		for (const entry of kept.slice().reverse()) {
+			const now = entry.large ? undefined : await readFile(join(this.folder, entry.path), 'utf8').catch(() => null);
+			shown.push({ id: entry.id, at: entry.at, by: entry.by, conversation: entry.conversation ?? null, path: entry.path, added: entry.added.slice(0, SHOWN_LINES), removed: entry.removed.slice(0, SHOWN_LINES), undone: undone.has(entry.id), ...(entry.undoes ? { undoes: entry.undoes } : {}), canUndo: !entry.large && now === entry.after });
+		}
+		return shown;
+	}
+
+	/**
+	 * A change of 改动记录 undone: its file put back as it was before it, if it is still as the change left it (else
+	 * refused, 409, unless `force`: put back all the same, what came after lost).
+	 */
+	async revert(id, { force = false } = {}) {
+		const entry = (await this.#history()).find((each) => each.id === id);
+		if (!entry) throw Object.assign(new Error(t('没有这条改动')), { statusCode: 404 });
+		if (entry.large) throw Object.assign(new Error(t('这个文件太大，没留改之前的样子，撤销不了')), { statusCode: 409 });
+		const full = entry.path === ARCHIVE ? join(this.folder, ARCHIVE) : inside(this.folder, entry.path);
+		const now = await readFile(full, 'utf8').catch(() => null);
+		if (now !== entry.after && !force) throw Object.assign(new Error(t('{path} 在这之后又改过了', { path: entry.path })), { statusCode: 409 });
+		if (entry.before === null) await rm(full, { force: true });
+		else {
+			await mkdir(dirname(full), { recursive: true });
+			await atomicWriteText(full, entry.before);
+		}
+		this.#own(full, entry.before);
+		await this.noted([{ path: entry.path, before: now, after: entry.before }], { by: 'undo', undoes: entry.id });
+		return { id, path: entry.path };
 	}
 
 	/** Its files' texts, by path (those too large, and past the most, left out). */
@@ -186,6 +358,7 @@ export class AgentMemory {
 	 */
 	async beforeTurn(session) {
 		try {
+			if (!(await this.on())) return {};
 			this.#pending.set(session.id, await this.snapshot());
 			return { memory: await this.told({ cwd: session.cwd, conversation: session.id }) };
 		} catch {
@@ -217,6 +390,10 @@ export class AgentMemory {
 			if (!changes.length) return null;
 			// What it wrote, taken by the other turns going on as it is: theirs to list only what they write.
 			for (const change of changes) this.#own(join(this.folder, change.path), change.after);
+			await this.noted(
+				changes.filter((change) => !change.large),
+				{ by: 'ai', conversation: session.id },
+			).catch(() => {});
 			const item = { kind: 'remembered', id: randomUUID(), changes };
 			session.addItem(item, session.items.at(-1)?.id ?? null);
 			return item;
@@ -245,8 +422,8 @@ export class AgentMemory {
 				kept.push(change.path);
 				continue;
 			}
-			if (change.before === null) await this.remove(change.path);
-			else await this.write(change.path, change.before);
+			if (change.before === null) await this.remove(change.path, { by: 'undo' });
+			else await this.write(change.path, change.before, { by: 'undo' });
 		}
 		const undone = { ...item, undone: true, ...(kept.length ? { kept } : {}) };
 		session.putItem(undone);

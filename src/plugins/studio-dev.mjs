@@ -178,10 +178,11 @@ export default function studioDev({ site, builds } = {}) {
 			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
 			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
 			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
-			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot) });
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
-			// begins, what a turn wrote into it shown after it (记下了, to be undone).
-			const memory = new AgentMemory({ folder: dirname(preferencesFileOf(blogRoot)) });
+			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
+			// conversations (chats/memory-history.json: out of git).
+			const memory = new AgentMemory({ folder: dirname(preferencesFileOf(blogRoot)), settingsFile, historyFile: resolve(chatsRootOf(blogRoot), 'memory-history.json') });
+			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot), memory });
 			// 整理记忆: each night the memory gone over with the day's conversations, changes proposed (memory-dream.mjs),
 			// kept beside the conversations (chats/memory-dream.json). Not on its own in the browser tests (by hand only,
 			// of a stand-in on this machine).
