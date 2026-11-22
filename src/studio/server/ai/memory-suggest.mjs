@@ -97,6 +97,15 @@ export function candidatesOf(answer) {
 	}
 }
 
+/** Whether `address` is of this machine (a stand-in's). */
+const onThisMachine = (address) => {
+	try {
+		return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname);
+	} catch {
+		return false;
+	}
+};
+
 /** Whether the model was sure: `high`, or a number of 0.8 and more. */
 const sure = (confidence) => (typeof confidence === 'number' ? confidence >= 0.8 : String(confidence ?? '').trim().toLowerCase() === 'high');
 
@@ -109,12 +118,15 @@ export class MemorySuggest {
 	#writing = Promise.resolve();
 
 	/**
-	 * @param {{ settingsFile: string, preferencesFile: string, fetch?: typeof fetch, now?: () => number, minInterval?: number }} options
-	 * `preferencesFile`: the notes' .agents/memory/preferences.md (preferencesFileOf); `fetch`, `now`: for tests
+	 * @param {{ settingsFile: string, preferencesFile: string, localOnly?: boolean, fetch?: typeof fetch, now?: () => number, minInterval?: number }} options
+	 * `preferencesFile`: the notes' .agents/memory/preferences.md (preferencesFileOf); `localOnly`: a model asked only
+	 * at an address of this machine (the browser tests' server: a key a test typed is never tried on the real service);
+	 * `fetch`, `now`: for tests
 	 */
-	constructor({ settingsFile, preferencesFile, fetch: fetchImpl = globalThis.fetch, now = Date.now, minInterval = MIN_INTERVAL }) {
+	constructor({ settingsFile, preferencesFile, localOnly = false, fetch: fetchImpl = globalThis.fetch, now = Date.now, minInterval = MIN_INTERVAL }) {
 		this.settingsFile = settingsFile;
 		this.preferencesFile = preferencesFile;
+		this.localOnly = localOnly;
 		this.fetch = fetchImpl;
 		this.now = now;
 		this.minInterval = minInterval;
@@ -170,7 +182,7 @@ export class MemorySuggest {
 		try {
 			const { settings, on, declined } = await this.#saved();
 			const model = on ? cheapModel(settings) : null;
-			if (!model) return [];
+			if (!model || (this.localOnly && !onThisMachine(model.baseUrl))) return [];
 			this.#last.set(session.id, { key: asked.id, at: now });
 			const found = candidatesOf(await this.#ask(model, said, answer.slice(0, ANSWER_MAX)));
 			// Gone back from meanwhile (回退): nothing to put after it.

@@ -167,7 +167,8 @@ export default function studioDev({ site, builds } = {}) {
 			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
 			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
 			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
-			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot) });
+			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
+			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot) });
 			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn) });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
