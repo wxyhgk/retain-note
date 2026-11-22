@@ -62,7 +62,8 @@ import { bodyParts } from '@blog/document/parse.ts';
 import { BookText, bookHeadings, CHUNK, formulaCount, isBook, type BookHeading } from './book-window.ts';
 import { ANCHORED, type Anchored } from '../pages/scroll-anchor.ts';
 import type { MarkdownBlockSlice } from '@blog/document/types.ts';
-import { SELECTION_END, SELECTION_START } from '@blog/document/source-lines.ts';
+import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/source-lines.ts';
+import { parseStudioDocument } from '@blog/document/parse.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
 import { sourcePlugins } from './retainpdf-source';
@@ -142,6 +143,12 @@ export type StudioEditor = {
 	 * (source-lines.ts): which lines of the file they are. Null with nothing shown.
 	 */
 	markSelection(): string | null;
+	/**
+	 * The top-level blocks (their elements) that show lines `from`–`to` of `source`, the article's file as on disk (an
+	 * AI's citation of them gone to, source-lines.ts shownBlocksOf): a book's window opened there first. Empty when
+	 * they cannot be told.
+	 */
+	blocksAtLines(source: string, from: number, to: number): Promise<HTMLElement[]>;
 	/** Whether something is selected in the article (not a caret alone). */
 	hasSelection(): boolean;
 	/** The words selected (as text, a line for each block); empty for none, or for a block selected whole (a picture, a formula). */
@@ -1167,19 +1174,68 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		);
 	}
 
+	/** Blocks written one by one to line them up with the file's: around the lines, in a long article (each takes a while). */
+	const LINED_UP_MOST = 800;
+
+	/** A book's window opened at `at` (an offset in its body). */
+	async function revealBook(at: number): Promise<void> {
+		if (!book || !crepe || mounting || loading || review) return;
+		// Typed and not reported: reported first, the window's place left after.
+		report();
+		await mount(wholeNow(), false, { from: at });
+	}
+
+	async function blocksAtLines(source: string, from: number, to: number): Promise<HTMLElement[]> {
+		if (!crepe || mounting) return [];
+		const lines = source.split('\n');
+		if (from < 1 || from > lines.length) return [];
+		// A book: its window opened at the lines first.
+		if (book) {
+			const at = lines.slice(0, from - 1).reduce((sum, line) => sum + line.length + 1, 0) - parseStudioDocument(source).body.start;
+			await revealBook(Math.max(0, at));
+			if (!crepe || mounting) return [];
+		}
+		return crepe.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			const serialize = ctx.get(serializerCtx);
+			const { doc } = view.state;
+			const count = doc.childCount;
+			if (!count) return [];
+			// In a long article, the blocks about as far through it as the lines are through the file.
+			let first = 0;
+			let last = count - 1;
+			if (count > LINED_UP_MOST) {
+				const middle = Math.round((from / lines.length) * count);
+				first = Math.max(0, Math.min(count - LINED_UP_MOST, middle - LINED_UP_MOST / 2));
+				last = first + LINED_UP_MOST - 1;
+			}
+			const shown: string[] = [];
+			const starts: number[] = [];
+			doc.forEach((node, offset, index) => {
+				if (index < first || index > last) return;
+				starts.push(offset);
+				shown.push(serialize(doc.type.create(doc.attrs, [node])));
+			});
+			const found = shownBlocksOf(source, from, to, shown);
+			if (!found) return [];
+			const elements: HTMLElement[] = [];
+			for (let index = found.first; index <= found.last; index += 1) {
+				const dom = view.nodeDOM(starts[index]!);
+				if (dom instanceof HTMLElement) elements.push(dom);
+			}
+			return elements;
+		});
+	}
+
 	/** The whole body as the editor holds it now, a book's window and all. */
 	const wholeNow = (): string => (crepe ? whole(markdownOf(crepe)) : '');
 
 	return {
 		bookStart: () => book?.start ?? null,
 		bookHeadings: () => (book ? bookHeadings(wholeNow()) : null),
-		async revealBook(at) {
-			if (!book || !crepe || mounting || loading || review) return;
-			// Typed and not reported: reported first, the window's place left after.
-			report();
-			await mount(wholeNow(), false, { from: at });
-		},
+		revealBook,
 		markSelection,
+		blocksAtLines,
 		hasSelection: () => crepe?.editor.action((ctx) => !ctx.get(editorViewCtx).state.selection.empty) ?? false,
 		selectedWords: () =>
 			crepe?.editor.action((ctx) => {

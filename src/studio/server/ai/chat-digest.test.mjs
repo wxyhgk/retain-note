@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { ChatDigest, digestMarkdown, readDigestMarkdown, transcriptOf, turnsWorth, validDigest, verbatim } from './chat-digest.mjs';
+import { ChatDigest, digestMarkdown, readDigestMarkdown, transcriptOf, turnsWorth, validDigest, verbatim, wordsOf } from './chat-digest.mjs';
 import { ChatLibrary } from './chat-library.mjs';
 import { ChatSettled } from './chat-settled.mjs';
 
@@ -125,6 +125,11 @@ test('transcriptOf: thinking and reading left out, failed output kept short; a l
 	const items = [user('看看文件'), { kind: 'thought', id: 'th', text: '想一想' }, tool('cat a.txt', { toolKind: 'read' }), message('看过了，没问题，可以接着往下做下一步了。这一段话够长，算是有内容的回答了吧。')];
 	const { text } = transcriptOf(items);
 	assert.doesNotMatch(text, /想一想|cat a\.txt/u);
+	// The notes' lines an answer cites are not its words: not given (not taken for the transcript's [a4]), not checked against.
+	const cited = transcriptOf([user('HF 怎么收敛'), message('用 DIIS 加速 [hf-notes#L12-L18]，能量 -76.408 Hartree [hf-notes#L30]。这一段话够长，算是有内容的回答了吧。')]);
+	assert.match(cited.text, /用 DIIS 加速，能量 -76\.408 Hartree。/u);
+	assert.doesNotMatch(cited.text, /#L/u);
+	assert.equal(wordsOf(message('结论 [hf#L3]。')), '结论。');
 	const long = [];
 	for (let turn = 1; turn <= 40; turn += 1) {
 		long.push(user(`第 ${turn} 个问题`));

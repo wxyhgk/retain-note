@@ -504,3 +504,5 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror a:has(> .pm-file-mention) { color: inherit; text-decoration: none; cursor: pointer; }
 
 
+/* Where an AI's citation took the author to (pages/block-flash.ts): longer, as the lines are looked for in it. */
+.search-flash.cite-flash { animation-duration: 2.4s; }

@@ -23,6 +23,8 @@ import { goalSaid } from './goal.mjs';
  * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
  *   (note.tell): each its title, and its value as JSON
  * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
+ * @property {boolean} [cite] the host asks each answer to say where in the notes what it says comes from (its words
+ *   for it, if any: the Studio's, `[slug#L12-L18]`; plainTell: none)
  * @property {string[]} [rules] how the host asks this one thing said to be answered, in its words (a scheduled task's
  *   run: begin with [quiet] when there is nothing new, quiet.mjs)
  * @property {{ folder: string, conversation?: string | null, index: string, preferences: string, cut?: boolean, key?: string }} [memory]
