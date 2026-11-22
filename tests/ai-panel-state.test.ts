@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { ConversationApi } from '../src/studio/ai/panel/conversation-api.ts';
-import { createPanelState, turnAnswer, type AiPanelHost, type ModelChoice, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
+import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
 
 // The AI panel's state (ai/panel/panel-state.ts) in node: the server, the Studio around it, its dialogs and the browser
 // all stand-ins, so that what each action asks of them, and what the panel then shows, can be looked at.
@@ -34,9 +34,11 @@ const aside = (id: string, item: string): AsideRecord => ({ id, item, selected: 
 type Call = [string, ...unknown[]];
 
 /** The panel made with stand-ins, the conversation `c1` (kept from before) followed once it is on screen. */
-async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null } = {}) {
+async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null, organize = null as { style: OrganizeStyle; parent: string } | null } = {}) {
 	const calls: Call[] = [];
 	const toasts: string[] = [];
+	/** The buttons in the toasts (打开), by the toast's words. */
+	const toastActions = new Map<string, () => void>();
 	const kept = new Map<string, string>([['studio.ai.conversation', 'c1']]);
 	let listener: ((event: ConversationEvent) => void) | null = null;
 	const frames: Array<() => void> = [];
@@ -61,7 +63,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		followConversation: record('followConversation', (_id: string, heard: (event: ConversationEvent) => void) => {
 			listener = heard;
 			return () => {
-				listener = null;
+				if (listener === heard) listener = null;
 			};
 		}),
 		tellConversation: record('tellConversation', async () => {}),
@@ -71,21 +73,31 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		stopConversation: record('stopConversation', async () => {}),
 		startConversation: record('startConversation', async () => conversation('idle', { id: 'new' })),
 		closeConversation: record('closeConversation', async () => {}),
+		setConversationGoal: record('setConversationGoal', async (id: string, command: { action: string; objective?: string }) =>
+			conversation('idle', { id, goal: command.action === 'set' ? { objective: command.objective ?? '', status: 'active', updated: 't' } : null }),
+		),
+		listArticles: record('listArticles', async () => pages),
 		...answers,
 	} as unknown as ConversationApi;
 	const host: AiPanelHost = {
 		article: () => ({ slug: 'a', title: '甲' }),
 		articles: () => pages,
-		openArticle: () => {},
 		hasSelection: () => false,
 		selection: async () => null,
-		toast: (message) => void toasts.push(message),
+		toast: (message, action) => {
+			toasts.push(message);
+			if (action) toastActions.set(message, action.run);
+		},
+		openArticle: record('openArticle', () => {}),
 		runInTerminal: () => {},
 		insert: () => false,
 	};
 	const services: PanelServices = {
 		askRewind: record('askRewind', async () => rewind),
+		askOrganize: record('askOrganize', async () => organize),
 		searchChats: record('searchChats', () => {}),
+		scheduledTasks: record('scheduledTasks', () => {}),
+		importChats: record('importChats', () => {}),
 		openModels: record('openModels', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
@@ -106,7 +118,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		listener(event);
 	};
 	tell({ type: 'all', session: conversation(), items });
-	return { ...made, calls, toasts, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
+	return { ...made, calls, toasts, toastActions, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
 }
 
 /** What was begun (promises, their thens) gone through. */
@@ -330,7 +342,7 @@ test('the connection lost is said until it is back', async () => {
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });
 
-test('⚙, 搜索对话 and 对话记录 open through the shell given', async () => {
+test('⚙, 搜索对话, 定时任务 and 对话记录 open through the shell given; 导入其他 AI 的对话 too, the first imported shown', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.actions.openModels();
 	panel.actions.search();
@@ -338,8 +350,19 @@ test('⚙, 搜索对话 and 对话记录 open through the shell given', async ()
 	await settled();
 	assert.equal(panel.named('openModels').length, 1);
 	assert.equal(panel.named('searchChats').length, 1);
-	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string } | 'separator'>]>;
-	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', 'separator', '还没有别的对话', '删除这个对话']);
+	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string; action(): void } | 'separator'>]>;
+	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', '定时任务…', '导入其他 AI 的对话…', 'separator', '还没有别的对话', '删除这个对话']);
+	// 定时任务: a new task's AI the panel's, the AIs it can talk to.
+	(items[1] as { action(): void }).action();
+	const [[, asked]] = panel.named('scheduledTasks') as Array<[string, { chosen: unknown; agents: unknown; models: unknown }]>;
+	assert.deepEqual(asked.chosen, { agent: 'pi', options: {} });
+	assert.deepEqual(asked.agents, [{ id: 'pi', name: 'pi' }, { id: 'claude', name: 'Claude Code' }]);
+	(items[2] as { action(): void }).action();
+	const [[, done]] = panel.named('importChats') as Array<[string, (ids: string[], failed: string[]) => void]>;
+	done(['c1', 'c2'], ['坏了']);
+	await settled();
+	assert.deepEqual(panel.toasts, ['导入了 2 个对话，1 个没能导入：坏了']);
+	assert.equal(panel.state().conversation?.id, 'c1');
 });
 
 test('a service saved in 设置 for the AI chosen: a conversation begun afresh with it', async () => {
@@ -369,4 +392,95 @@ test('复制 under an answer: the whole of its turn, its pieces between the step
 	assert.equal(turnAnswer(items, 'm1'), '第一轮的回答。');
 	assert.equal(turnAnswer(items, 'm4'), '第三轮。');
 	assert.equal(turnAnswer(items, 'none'), '');
+});
+
+test('/goal sets the conversation’s goal (not said to the AI); /goal alone shows it; pause, resume, clear only as the whole', async () => {
+	const goal = { objective: '把 HF 推导写完整', status: 'active' as const, updated: 't' };
+	const panel = await shownPanel();
+	panel.actions.type('/goal 把 HF 推导写完整');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('setConversationGoal'), [['setConversationGoal', 'c1', { action: 'set', objective: '把 HF 推导写完整' }]]);
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.equal(panel.state().draft, '');
+	assert.deepEqual(panel.state().conversation?.goal, goal);
+	panel.actions.type('/goal');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.toasts.at(-1), '目标：把 HF 推导写完整');
+	for (const [typed, command] of [
+		['/goal pause', { action: 'pause' }],
+		['/goal RESUME', { action: 'resume' }],
+		['/goal clear', { action: 'clear' }],
+		['/goal clear the build cache', { action: 'set', objective: 'clear the build cache' }],
+	] as const) {
+		panel.actions.type(typed);
+		panel.actions.submit();
+		await settled();
+		assert.deepEqual(panel.named('setConversationGoal').at(-1)?.[2], command);
+	}
+	// Not /goal: said to the AI as it is.
+	panel.actions.type('/goals');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 1);
+	// The chip's buttons.
+	panel.actions.goal('pause');
+	await settled();
+	assert.deepEqual(panel.named('setConversationGoal').at(-1)?.[2], { action: 'pause' });
+});
+
+test('整理成笔记: asked how and where (the page last open first); a new conversation asked, the conversation pasted; the page it made offered', async () => {
+	const items = [
+		{ kind: 'user', id: 'u1', text: '推一下 HF', context: { article: '甲', selection: null, mentions: [], articleSlug: 'a' } },
+		{ kind: 'message', id: 'm1', text: '$F = h + J - K$' },
+	] as ConversationItem[];
+	let listed = 0;
+	const panel = await shownPanel({
+		items,
+		organize: { style: 'qna', parent: 'a' },
+		answers: { listArticles: async () => (listed++ ? [{ slug: 'a', title: '甲' }, { slug: 'hf-note', title: 'HF 笔记', parent: 'a' }] : [{ slug: 'a', title: '甲' }]) } as unknown as Partial<ConversationApi>,
+	});
+	panel.panel.showArticle({ slug: 'b', title: '乙' });
+	panel.actions.organize();
+	await settled();
+	assert.deepEqual(panel.named('askOrganize')[0]?.[1], { title: '新对话', pages: [{ slug: 'a', title: '甲' }, { slug: 'b', title: '乙' }], parent: 'a' });
+	assert.equal(panel.state().conversation?.id, 'new');
+	const [told] = panel.named('tellConversation');
+	assert.equal(told?.[1], 'new');
+	assert.equal(told?.[2], organizeAsk('qna', '新对话', { slug: 'a', title: '甲' }));
+	// Told alone: not the article open (乙).
+	assert.deepEqual(told?.[3], {});
+	assert.deepEqual((told?.[4] as { pastes: string[] }).pastes, ['【作者】推一下 HF\n\n【AI】$F = h + J - K$']);
+	// Its turn over: the page it made under 甲 offered.
+	const follows = panel.named('followConversation').filter((call) => call[1] === 'new');
+	const watching = follows.at(-1)![2] as (event: ConversationEvent) => void;
+	watching({ type: 'all', session: conversation('idle', { id: 'new' }), items: [] });
+	watching({ type: 'session', session: conversation('running', { id: 'new' }) });
+	watching({ type: 'session', session: conversation('idle', { id: 'new' }) });
+	await settled();
+	assert.equal(panel.toasts.at(-1), '整理好了：《HF 笔记》');
+	panel.toastActions.get('整理好了：《HF 笔记》')!();
+	assert.deepEqual(panel.named('openArticle'), [['openArticle', 'hf-note']]);
+});
+
+test('整理成笔记 given up: nothing begun', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.actions.organize();
+	await settled();
+	assert.equal(panel.named('askOrganize').length, 1);
+	assert.equal(panel.named('startConversation').length, 0);
+});
+
+test('what 整理成笔记 gives: the author’s words with what they quoted, the answers; the page it is about, the last open', () => {
+	const items = [
+		{ kind: 'user', id: 'u1', text: '这个', quotes: ['原话'], context: { article: '甲', selection: null, mentions: [], articleSlug: 'a' } },
+		{ kind: 'tool', id: 't1' },
+		{ kind: 'message', id: 'm1', text: '回答' },
+		{ kind: 'user', id: 'u2', text: '再看', context: { article: '丙', selection: null, mentions: [], articleSlug: 'gone' } },
+	] as unknown as ConversationItem[];
+	assert.equal(transcriptOf(items), '【作者】> 原话\n\n这个\n\n【AI】回答\n\n【作者】再看');
+	assert.equal(pageAbout(items, [{ slug: 'a', title: '甲' }]), 'a');
+	assert.equal(pageAbout(items, []), '');
+	assert.match(organizeAsk('detailed', '对话', null), /不给 parent，放在最上层/u);
 });

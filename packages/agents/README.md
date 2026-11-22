@@ -10,13 +10,17 @@
 | `telling.mjs` | 除了作者的话，还告诉 AI 什么、怎么说：`Tell`（宿主注入的说法）、默认的 `plainTell`、`withContext`；`saidWhole`（作者说的整句：引用在前、长贴在后） |
 | `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（Studio 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
+| `goal.mjs` | 对话的目标（`/goal`）：`parseGoalCommand`（`/goal` 后面的话是什么命令）、`goalAfter`（设定、暂停、继续、清除后的目标）、`goalSaid`（每一轮怎么告诉 AI：`tell.context` 的 standing 部分）。改自 ReinAgent（MIT） |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |
 | `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说） |
 | `ai-aside.mjs` | `Asides`：对话旁边的问问小窗，各用一个自己的会话；`asidePrompt` |
 | `risky-commands.mjs` | `noPushEnv`（AI 的程序里 git 推不出去，推到宿主给的 remote helper）、`riskOf`（删文件夹、丢掉改动、起开发服务器、kill 这类要先问作者的命令） |
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
+| `memory-gate.mjs` | `skipReason`：一轮说完，值不值得问模型「作者有没有说以后都要这样的话」（太短、闲聊、同一句问过、离上次太近、正有一个在问，都不问）；改编自 ReinAgent 的 `gating.ts`（MIT） |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
+| `session-importers.mjs` | 读别的 AI 在这台电脑上留下的会话：Claude Code（`~/.claude/projects`）、Codex（`~/.codex/sessions`，大文件只读头尾）、pi（`~/.pi/agent/sessions`，只取会话现在所在的分支）、OpenCode（老的文件夹和 SQLite）。改编自 ReinAgent（MIT），文件开头有出处 |
+| `session-import.mjs` | 「导入其他 AI 的对话」：`sessionRoots`（各家会话在哪）、`scanSessions`、`chatItemsOf`（读出的会话变成对话的条目：说的话、回答、工具调用作为步骤）、`importedChatId`（由来源算出的 id，再导一次还是同一个）、`SessionImport`（列出、导入进 `ChatStore`；pi、Claude Code、Codex 的接上它们自己的会话，在原来的文件夹里接着说，接不上就交接要点） |
 
 ## 怎么组装
 
@@ -31,6 +35,8 @@ const conversations = new AgentSessions({
 const store = new ChatStore(chats 文件夹, { page });   // page 可选：对话写成页面的格式（ChatPage）；不给就是 plainPage
 const inline = new InlineAi({ sessions, cwd, start }); // 可选 tell，不给用 sessions.tell
 noPushEnv(env, { helper });                              // helper 可选：推送去的 remote helper 的名字
+// AgentSessions 还可以给 afterTurn：(session, turn) => void，面板里的对话每一轮正常说完时告诉宿主（turn 是这一轮的条目，从作者的话起）；
+// 宿主可以用 session.addItem / putItem / removeItem 在对话里放自己的条目（不告诉 AI），比如 Studio 的「记住这条？」（memory 条目）
 ```
 
 - `inProcess`：Studio 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 Studio：它给 pi 的工具是 Studio 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
@@ -62,3 +68,5 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 ## 测试
 
 `test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`STUDIO_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 Studio 那边（`src/studio/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。包里的测试用假的 `tell`、`page` 和默认的；Studio 那一份的文字（给 AI 的话、页面格式、推送 helper）在 `src/studio/server/ai/studio-agents.test.mjs` 里测。
+
+导入其他 AI 的对话的测试用 `test/fixtures/session-home`（编出来的会话，来自 ReinAgent 的测试）当作家目录；浏览器测试的服务器也用它（`tests/e2e/server.mjs` 设 `STUDIO_SESSIONS_HOME`），测试不读真的 `~/.claude` 这些。pi 的会话导入后接着说（pi 自己载入原来的会话）在 Studio 那边测（`src/studio/server/ai/session-import.test.mjs`）。

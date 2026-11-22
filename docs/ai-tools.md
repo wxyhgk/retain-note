@@ -82,6 +82,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `page_tree` | `studio page-tree` | — | 页面树：每个页面和它下面的页面，按 Studio 侧边栏的顺序。 |
 | `read_page` | `studio read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
 | `search_pages` | `studio search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面，每篇带上出现的几行。 |
+| `semantic_search` | `studio semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：页面、资料库文件的文字和 AI 对话里和 query 意思相近的段落（不要求字面一样），每段带上在哪（页面和它的标题、资料库路径、对话的页面）。要在 Studio 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 Studio 在后台建，这个命令只搜。 |
 | `backlinks` | `studio backlinks` | `slug` | 哪些页面链接到这一页，每处带上前后的话。 |
 | `create_page` | `studio create-page` | `title`、`parent`?、`body`?、`slug`?、`props`?、`database`? | 新建一个草稿页面。给了 parent 就放在那个页面下面；给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）；上级页面有数据库时，`props` 是这一行的值（命令行写 JSON），它就成了那个数据库的一行（属性里写上 `database: <id>`）；上级有几个数据库时用 `database` 说是哪个。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。 |
 | `update_page` | `studio update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；Studio 里开着这篇时，作者会看到改动并逐处接受或拒绝。 |
@@ -108,6 +109,9 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `list_history` | `studio list-history` | `slug` | 一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。 |
 | `read_history` | `studio read-history` | `slug`、`name` | 读一个历史版本的完整 Markdown。 |
 | `search_drive` | `studio search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
+| `clip_url` | `studio clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
+| `web_fetch` | `studio web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
+| `web_search` | `studio web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 在网上搜索（DuckDuckGo，不要密钥）：标题、网址、摘要；可以只要或不要某些网站的结果。 |
 
 ## 规矩
 
@@ -116,6 +120,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 - 删除是移到回收站，30 天内能恢复。
 - 发布前一定做检查，有会让博客构建失败的问题就不发布。
 - 可以提交到 git，但**不会推送**；推送由作者做。
+- 读网页（`clip_url`、`web_fetch`、`web_search`）不读本机和内网的地址（localhost、私有 IP、带用户名密码的网址，以及域名解析到这些地址的），读过的网页 15 分钟内不重新下载。
 - AI 在 `blog/` 里写作的其他约定见笔记文件夹里的 `blog/AGENTS.md`，写法细节在那里 `.agents/skills/` 的技能里。
 
 ## 加一个新操作

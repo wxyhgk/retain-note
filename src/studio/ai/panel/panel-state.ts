@@ -1,4 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
+import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
+import { saidWhole } from '@blog/agents/telling.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -9,6 +11,7 @@ import { keepText, keptText, forget } from '../../common/kept.ts';
 import type { ArticleSummary } from '../../types.ts';
 import { createStore, type Store } from '../../shell/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
+import type { AutomationsAsk } from '../../shell/dialogs/AutomationsDialog.tsx';
 
 // This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the Studio's shell
 // (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
@@ -25,7 +28,8 @@ export type AiPanelHost = {
 	hasSelection(): boolean;
 	/** The lines of the article selected (the article saved first, so they are the file's), and the words selected of them; null when none. */
 	selection(): Promise<{ start: number; end: number; text: string; words?: string } | null>;
-	toast(message: string): void;
+	/** `action`: a button in it (打开). */
+	toast(message: string, action?: { label: string; run(): void }): void;
 	/** Runs a command in the 终端 tab (an account's login). */
 	runInTerminal(command: string): void;
 	/** Puts Markdown in the article open, where its caret is, as blocks; false when no article is open. */
@@ -73,6 +77,15 @@ export type PanelServices = {
 	askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null>;
 	/** 搜索对话 (shell/dialogs/ask.ts searchChats): the one chosen shown by `open`. */
 	searchChats(open: (id: string) => void): void;
+	/**
+	 * 整理成笔记 (shell/dialogs/ask.ts askOrganize): how (摘要, 详细, 问答) and under which page (`parent` first; '' the top);
+	 * null when given up.
+	 */
+	askOrganize(ask: { title: string; pages: PageInfo[]; parent: string }): Promise<{ style: OrganizeStyle; parent: string } | null>;
+	/** 定时任务 (shell/dialogs/ask.ts scheduledTasks): a run's conversation shown by `open`; a new task's AI the panel's. */
+	scheduledTasks(ask: AutomationsAsk): void;
+	/** 导入其他 AI 的对话 (shell/dialogs/ask.ts importChats): `done` given the conversations imported, why the others were not. */
+	importChats(done: (ids: string[], failed: string[]) => void): void;
 	/** ⚙: 设置 › AI › 模型和账号. */
 	openModels(): void;
 	/** A menu under `anchor` (common/context-menu.ts). */
@@ -145,9 +158,10 @@ export type Picture = { id: string; blob: Blob; url: string };
 export type Attachment = { id: string; file: File };
 /**
  * Something to say: the words, the articles named with @, the pictures and files (`kept`, `keptFiles`: sent before),
- * what was quoted and pasted.
+ * what was quoted and pasted; `alone`, told without where the author is (the article open, what is selected in it):
+ * 整理成笔记's ask, which says where the note goes itself.
  */
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[] };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[]; alone?: boolean };
 
 /** Pasted text this long (lines, or characters) is a chip, not words in the input. */
 export const PASTE_LINES = 10;
@@ -243,6 +257,77 @@ export function turnAnswer(items: readonly ConversationItem[], id: string): stri
 		.slice(from, to)
 		.flatMap((item) => (item.kind === 'message' && item.text.trim() ? [item.text.trim()] : []))
 		.join('\n\n');
+}
+
+/** 整理成笔记: how the conversation is made a note. */
+export type OrganizeStyle = 'summary' | 'detailed' | 'qna';
+
+/** The ways of 整理成笔记, as the dialog offers them and as the AI is asked (ReinAgent's three, the ideas of them). */
+export const ORGANIZE_STYLES: Record<OrganizeStyle, { label: string; about: string; ask: string }> = {
+	summary: {
+		label: t('摘要'),
+		about: t('只留结论和要点，几百字'),
+		ask: '摘要式：只留下结论和要点，精简到几百字；推导只写关键的一两步。', // i18n-ignore: for the AI
+	},
+	detailed: {
+		label: t('详细'),
+		about: t('保留推导、数据和代码，分节组织'),
+		ask: '详细式：保留对话里有用的全部内容（推导的每一步、数据、代码、计算的输入输出），按主题分节组织，结构清楚；去掉来回试错和闲话。', // i18n-ignore: for the AI
+	},
+	qna: {
+		label: t('问答'),
+		about: t('一问一答，每个问题一个小标题'),
+		ask: '问答式：把对话改写成一问一答，每个问题是一个小标题（###），下面是整理好的回答。', // i18n-ignore: for the AI
+	},
+};
+
+/** What the author said, whole (@blog/agents/telling.mjs: its JSDoc not read through the destructured parameter). */
+const whole = saidWhole as (said: { text: string; quotes?: string[]; pastes?: string[] }) => string;
+
+/** How much of a conversation goes with 整理成笔记's ask, at most (characters): the end of a longer one. */
+const TRANSCRIPT_MAX = 80_000;
+
+/**
+ * What was said in a conversation, as 整理成笔记 gives it the AI: the author's words (with what they quoted and pasted)
+ * and the answers, each marked whose (as 问问 is told it: @blog/agents/ai-aside.mjs); the steps between left out.
+ */
+export function transcriptOf(items: readonly ConversationItem[]): string {
+	const lines: string[] = [];
+	for (const item of items) {
+		if (item.kind === 'user' && !item.steer) lines.push(`【作者】${whole({ text: item.text, quotes: item.quotes ?? [], pastes: item.pastes ?? [] })}`); // i18n-ignore: for the AI
+		else if (item.kind === 'user') lines.push(`【作者插话】${item.text}`); // i18n-ignore: for the AI
+		else if (item.kind === 'message' && item.text.trim()) lines.push(`【AI】${item.text.trim()}`); // i18n-ignore: for the AI
+	}
+	const told = lines.join('\n\n');
+	return told.length > TRANSCRIPT_MAX ? `（前面还有，太长省略了）\n\n${told.slice(-TRANSCRIPT_MAX)}` : told; // i18n-ignore: for the AI
+}
+
+/** The page a conversation is about: the one open when the author last spoke (still there), else none (''). */
+export function pageAbout(items: readonly ConversationItem[], pages: readonly ArticleRef[]): string {
+	for (const item of [...items].reverse()) {
+		const slug = item.kind === 'user' ? item.context?.articleSlug : null;
+		if (slug && pages.some((page) => page.slug === slug)) return slug;
+	}
+	return '';
+}
+
+/**
+ * 整理成笔记's ask: the conversation (`title`) made a note of the Studio's, by create_page under `parent` (null: at the
+ * top), written as the notes are (blog/AGENTS.md and the skills: headings, formulas, molecules, code and outputs in
+ * their blocks). What was said goes after it, pasted.
+ */
+export function organizeAsk(style: OrganizeStyle, title: string, parent: ArticleRef | null): string {
+	return [
+		`把下面这段对话「${title}」整理成一篇笔记，${ORGANIZE_STYLES[style].ask}`, // i18n-ignore: for the AI
+		'',
+		`- 用 create_page 新建一个页面（没有这个工具就用 \`studio create-page\` 命令），${parent ? `parent 是 ${parent.slug}（《${parent.title}》），放在它下面` : '不给 parent，放在最上层'}；标题你来起，说清内容，不要叫「对话整理」这类。`, // i18n-ignore: for the AI
+		'- 正文照 blog/AGENTS.md 和技能里的笔记写法：分级标题；公式用 $…$ 和 $$…$$；对话里有分子结构、代码、计算的输入输出的，用对应的代码块放进去（见 notes-molecules、notes-calc-output 技能）。', // i18n-ignore: for the AI
+		'- 写成笔记本身：不写「在对话中」「AI 说」「作者问」这类话；对话里错了又改正的，只写对的。', // i18n-ignore: for the AI
+		'- 只新建这一个页面，别的页面不要动；写好后用 check_page 检查一遍，有问题就改。', // i18n-ignore: for the AI
+		'- 最后用一句话告诉我新页面的标题。', // i18n-ignore: for the AI
+		'',
+		'对话记录在下面：【作者】是作者说的话，【AI】是回答。', // i18n-ignore: for the AI
+	].join('\n');
 }
 
 /**
@@ -508,6 +593,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const { draft, pictures, files, quotes, pastes } = get();
 		const text = draft.trim();
 		if (!text && !pastes.length) return;
+		// /goal: the Studio's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
+		const goalAsked = /^\/goal(?:\s+([\s\S]*))?$/u.exec(text);
+		if (goalAsked) {
+			set({ draft: '' });
+			return goal(parseGoalCommand(goalAsked[1] ?? ''));
+		}
 		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes };
 		const shown = get().conversation;
 		if (shown?.state === 'running') {
@@ -529,23 +620,29 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		set({ draft: said.text, pictures: said.pictures, files: said.files, quotes: said.quotes, pastes: said.pastes });
 	}
 
-	async function send(said: Said): Promise<void> {
-		const { text, mentions: named, quotes, pastes } = said;
-		// Said before the AIs were read (the tab just opened), or before the conversation chosen is followed: that first.
+	/**
+	 * The conversation what is said goes to: the one shown, once it is followed (the AIs read first, the tab just opened);
+	 * one over goes on (its agent started again), unless nothing was said in it: then, and with none, one begun.
+	 */
+	async function addressee(): Promise<Conversation | null> {
 		await load();
 		await showing;
-		let target = get().conversation;
-		// One over goes on (its agent started again), unless nothing was said in it.
-		if (!target || ((target.state === 'closed' || target.state === 'failed') && !get().items.length)) target = await (starting ?? begin());
-		else if (starting) target = await starting;
+		const target = get().conversation;
+		if (!target || ((target.state === 'closed' || target.state === 'failed') && !get().items.length)) return starting ?? begin();
+		return starting ?? target;
+	}
+
+	async function send(said: Said): Promise<void> {
+		const { text, mentions: named, quotes, pastes } = said;
+		const target = await addressee();
 		if (!target) return;
 		const { article, leftOut, selectionLeftOut } = get();
-		const open = article && leftOut !== article.slug ? article : null;
+		const open = article && leftOut !== article.slug && !said.alone ? article : null;
 		const selecting = Boolean(open && !selectionLeftOut && host.hasSelection());
 		const selection = selecting ? await host.selection() : null;
 		// The lines not found (the article not saved, the selection not in its text): said, not sent as if they were.
 		if (selecting && !selection) host.toast(t('选中的内容没能附上（页面没保存好），这句话只带了页面'));
-		const widgets = toldSince(target.id);
+		const widgets = said.alone ? [] : toldSince(target.id);
 		try {
 			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
 			const files = [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => api.keepConversationFile(target.id, attachment.file))))];
@@ -717,6 +814,41 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		});
 	}
 
+	/**
+	 * 定时任务: a new task's AI and model those of the panel now (the conversation shown's model, if it is with that AI); a
+	 * run's conversation shown here.
+	 */
+	function scheduledTasks(): void {
+		const { agent, agents, conversation } = get();
+		const chosen = chosenAI(services.storage);
+		const model = conversation?.agent.id === agent ? conversation.configOptions.find((option) => option.category === 'model' && option.type === 'select') : undefined;
+		const models = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
+		services.scheduledTasks({
+			open: (id) => {
+				void api.listConversations().then((known) => {
+					const found = known.conversations.find((entry) => entry.id === id);
+					if (found) follow(found);
+					else host.toast(t('没有这个对话了'));
+				});
+			},
+			chosen: { agent, options: { ...(chosen.agent === agent ? chosen.options : {}), ...(model ? { model: String(model.currentValue) } : {}) } },
+			agents: agents.map(({ id, name }) => ({ id, name })),
+			models,
+		});
+	}
+
+	/** 导入其他 AI 的对话: the first of those imported shown (listed on the left too, as one followed is). */
+	function importOthers(): void {
+		services.importChats((ids, failed) => {
+			const said = failed.length ? t('，{count} 个没能导入：{why}', { count: failed.length, why: failed[0] }) : '';
+			void api.listConversations().then((known) => {
+				const first = known.conversations.find((entry) => entry.id === ids[0]);
+				if (first) follow(first);
+				host.toast(t('导入了 {count} 个对话', { count: ids.length }) + said);
+			});
+		});
+	}
+
 	async function steer(id: string, text: string): Promise<void> {
 		set({ draft: '' });
 		try {
@@ -725,6 +857,79 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: text });
 			say(error instanceof Error ? error.message : t('没发出去'), true);
 		}
+	}
+
+	/**
+	 * /goal (@blog/agents/goal.mjs): the conversation's goal shown, or set, paused, gone on with, cleared (the conversation
+	 * begun first, when there is none); told its AI with each thing said from then on.
+	 */
+	async function goal(command: GoalCommand): Promise<void> {
+		if (command.action === 'show') {
+			const now = get().conversation?.goal;
+			return host.toast(now ? (now.status === 'paused' ? t('目标（已暂停）：{objective}', { objective: now.objective }) : t('目标：{objective}', { objective: now.objective })) : t('这段对话还没有目标：/goal 后面写上要达成的事'));
+		}
+		const target = await addressee();
+		if (!target) return;
+		try {
+			const changed = await api.setConversationGoal(target.id, command);
+			if (get().conversation?.id === changed.id) set({ conversation: changed });
+			const said = { set: t('目标已设定：之后每一轮都会提醒 AI'), pause: t('目标已暂停'), resume: t('目标继续'), clear: t('目标已清除') } as const;
+			host.toast(said[command.action]);
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能设定目标'));
+		}
+	}
+
+	/**
+	 * 整理成笔记: asked how and where (the page the conversation is about first), a new conversation of the AI chosen is
+	 * asked to make a note of this one, by create_page, as the notes are written; it is shown (the author sees it work,
+	 * answers what it asks). Once its turn is over, the page it made is offered to be opened.
+	 */
+	async function organize(): Promise<void> {
+		const { conversation: source, items } = get();
+		if (!source || !items.some((item) => item.kind === 'user')) return host.toast(t('这段对话还没有内容可以整理'));
+		const pages = host.articles();
+		const title = source.title || t('新对话');
+		const asked = await services.askOrganize({ title, pages, parent: pageAbout(items, pages) });
+		if (!asked) return;
+		const parent = pages.find((page) => page.slug === asked.parent) ?? null;
+		const said: Said = { id: crypto.randomUUID(), text: organizeAsk(asked.style, title, parent), mentions: [], pictures: [], files: [], quotes: [], pastes: [transcriptOf(items)], alone: true };
+		// The pages there are before, to find the one it makes.
+		const before = new Set((await api.listArticles().catch(() => pages)).map((page) => page.slug));
+		const made = await beginAfresh();
+		if (!made) return;
+		madeNote(made.id, before, parent?.slug ?? '');
+		host.toast(t('正在整理成笔记：在新对话里'));
+		await send(said);
+	}
+
+	/**
+	 * The conversation `id` making a note followed (whichever is shown meanwhile): once its turn is over, the page it made
+	 * (one not among `before`; under `parent` first) offered to be opened.
+	 */
+	function madeNote(id: string, before: ReadonlySet<string>, parent: string): void {
+		let began = false;
+		let over = false;
+		let stop: (() => void) | null = null;
+		stop = api.followConversation(id, (event) => {
+			if (over || (event.type !== 'all' && event.type !== 'session')) return;
+			const state = event.session.state;
+			// Over before it was followed: what was said there already.
+			if (state === 'running' || (event.type === 'all' && event.items.some((item) => item.kind === 'user'))) began = true;
+			if (!began || state === 'running' || state === 'starting') return;
+			over = true;
+			stop?.();
+			void api.listArticles().then(
+				(pages) => {
+					const fresh = pages.filter((page) => !before.has(page.slug));
+					const page = fresh.find((entry) => (entry.parent ?? '') === parent) ?? fresh[0];
+					if (page) host.toast(t('整理好了：《{title}》', { title: page.title || page.slug }), { label: t('打开'), run: () => host.openArticle(page.slug) });
+					else if (state === 'idle') host.toast(t('整理完了，但没有找到它新建的页面'));
+				},
+				() => {},
+			);
+		});
+		if (over) stop();
 	}
 
 	/**
@@ -847,6 +1052,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		/** 搜索对话. */
 		search,
+		/** The goal's chip: paused, gone on with, cleared (as /goal pause, resume, clear). */
+		goal: (action: 'pause' | 'resume' | 'clear') => void goal({ action }),
+		/** 整理成笔记: this conversation made a note, by the AI in a new conversation. */
+		organize: () => void organize(),
 		/** 问问: its card opened (a new one, or one kept, again); closed. */
 		openAside: (ask: AsideAsk) => set({ aside: ask }),
 		closeAside: () => set({ aside: null }),
@@ -907,6 +1116,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (!shown) return;
 			api.answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
 		},
+		/** 记住这条？ answered: 记住 (`keep`) or 不用. */
+		answerMemory(item: string, keep: boolean): void {
+			const shown = get().conversation;
+			if (!shown) return;
+			api.answerMemory(shown.id, item, keep).then(
+				() => keep && host.toast(t('已记进偏好（.agents/memory/preferences.md）')),
+				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能记住')),
+			);
+		},
 		answer(item: string, option: string): void {
 			const shown = get().conversation;
 			if (!shown) return;
@@ -948,7 +1166,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
-				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, 'separator'];
+				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, { label: t('定时任务…'), action: scheduledTasks }, { label: t('导入其他 AI 的对话…'), action: importOthers }, 'separator'];
 				const menu: MenuItem[] = entries.length
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),

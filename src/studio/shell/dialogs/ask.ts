@@ -1,9 +1,12 @@
 import { t } from '@blog/i18n/index.mjs';
 import type { AiSettingsShown } from '../../api/client';
 import type { ArticleIssue } from '../../types';
+import type { AutomationsAsk } from './AutomationsDialog';
 import type { CiteHost } from './CiteDialog';
 import { openDialog } from './Dialogs';
 import type { ModelsHost } from './ModelsSettings';
+import type { OrganizeAsk } from './OrganizeDialog';
+import type { OrganizeStyle } from '../../ai/panel/panel-state';
 import type { PluginsHost } from './PluginSettings';
 import type { SettingsSection } from './SettingsDialog';
 import type { Mentioned, Picked, QuickFindHost } from './QuickFindDialog';
@@ -57,9 +60,27 @@ export function askRewind(turns: number, files: string[]): Promise<'files' | 'ta
 	return new Promise((done) => openDialog('rewind', { turns, files, done: (choice) => done(choice === 'cancel' ? null : choice) }));
 }
 
+/**
+ * 整理成笔记 (shell/dialogs/OrganizeDialog.tsx): how the conversation `title` is made a note (摘要, 详细, 问答) and under
+ * which page (`parent` first, '' the top); null when given up.
+ */
+export function askOrganize(ask: Omit<OrganizeAsk, 'done'>): Promise<{ style: OrganizeStyle; parent: string } | null> {
+	return new Promise((done) => openDialog('organize', { ...ask, done }));
+}
+
 /** 搜索对话 (shell/dialogs/ChatSearchDialog.tsx): the one chosen shown by `open`. */
 export function searchChats(open: (id: string) => void): void {
 	openDialog('chatSearch', { open });
+}
+
+/** 定时任务 (shell/dialogs/AutomationsDialog.tsx): the tasks, made and changed; a run's conversation shown by `open`. */
+export function scheduledTasks(ask: AutomationsAsk): void {
+	openDialog('automations', ask);
+}
+
+/** 导入其他 AI 的对话 (shell/dialogs/ImportChatsDialog.tsx): `done` given the conversations imported, why the others were not. */
+export function importChats(done: (ids: string[], failed: string[]) => void): void {
+	openDialog('importChats', { done });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

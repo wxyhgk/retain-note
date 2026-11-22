@@ -1,6 +1,7 @@
 import {
 	againConversation,
 	answerConversation,
+	answerMemory,
 	answerQuestion,
 	closeConversation,
 	conversationChange,
@@ -14,6 +15,7 @@ import {
 	panelModels,
 	piModels,
 	rewindConversation,
+	setConversationGoal,
 	setConversationOption,
 	startConversation,
 	stopConversation,
@@ -21,14 +23,16 @@ import {
 	tellConversation,
 	undoConversationChanges,
 } from '../../api/conversations.ts';
+import { listArticles } from '../../api/articles.ts';
 
 /**
  * What the AI panel asks of the server (api/conversations.ts): its conversations, what is said in them, the services
- * and models it offers. createPanelState takes it (ai-panel.ts gives the server's), so that a test can give a stand-in.
+ * and models it offers; the pages as they are now (整理成笔记 finds the one made). createPanelState takes it (ai-panel.ts gives the server's), so that a test can give a stand-in.
  */
 export type ConversationApi = {
 	againConversation: typeof againConversation;
 	answerConversation: typeof answerConversation;
+	answerMemory: typeof answerMemory;
 	answerQuestion: typeof answerQuestion;
 	closeConversation: typeof closeConversation;
 	conversationChange: typeof conversationChange;
@@ -37,11 +41,13 @@ export type ConversationApi = {
 	forkConversation: typeof forkConversation;
 	keepConversationFile: typeof keepConversationFile;
 	keepConversationPicture: typeof keepConversationPicture;
+	listArticles: typeof listArticles;
 	listConversations: typeof listConversations;
 	pageConversation: typeof pageConversation;
 	panelModels: typeof panelModels;
 	piModels: typeof piModels;
 	rewindConversation: typeof rewindConversation;
+	setConversationGoal: typeof setConversationGoal;
 	setConversationOption: typeof setConversationOption;
 	startConversation: typeof startConversation;
 	stopConversation: typeof stopConversation;
@@ -54,6 +60,7 @@ export type ConversationApi = {
 export const serverConversations: ConversationApi = {
 	againConversation,
 	answerConversation,
+	answerMemory,
 	answerQuestion,
 	closeConversation,
 	conversationChange,
@@ -62,11 +69,13 @@ export const serverConversations: ConversationApi = {
 	forkConversation,
 	keepConversationFile,
 	keepConversationPicture,
+	listArticles,
 	listConversations,
 	pageConversation,
 	panelModels,
 	piModels,
 	rewindConversation,
+	setConversationGoal,
 	setConversationOption,
 	startConversation,
 	stopConversation,

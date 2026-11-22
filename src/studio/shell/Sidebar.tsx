@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Blocks, ChevronDown, FolderUp, Upload, FileText, Globe, House, Library, MessageCircle, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { Blocks, ChevronDown, FolderUp, Newspaper, Upload, FileText, Globe, House, Library, MessageCircle, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -130,6 +130,10 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 					<Upload aria-hidden />
 					{t('从 Notion 导入…')}
 				</DropdownMenuItem>
+				<DropdownMenuItem id="clip-web" className={item} onSelect={act.clipWeb}>
+					<Newspaper aria-hidden />
+					{t('剪藏网页…')}
+				</DropdownMenuItem>
 				<DropdownMenuItem id="open-trash" className={item} onSelect={act.openTrash}>
 					<Trash2 aria-hidden />
 					{t('回收站')}
@@ -155,7 +159,7 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
  * or the conversations of AI 问答; the workspace's menu (the blog, the trash, the plugins, the settings) at the foot.
  */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { view, chats, chat, count } = useShell();
+	const { view, chats, chat, count, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
@@ -177,6 +181,15 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<SquarePen aria-hidden className="size-4" />
 				</Button>
 			</div>
+			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
+			{indexing && (
+				<div id="semantic-index-progress" className="flex items-center gap-2 px-[15px] pb-1.5 text-xs text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
+					<span className="h-[3px] flex-1 overflow-hidden rounded-full bg-[var(--studio-fill-2)]">
+						<span className="block h-full rounded-full bg-muted-foreground/50 transition-[width]" style={{ width: `${indexing.total ? Math.round((indexing.done / indexing.total) * 100) : 0}%` }} />
+					</span>
+					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
+				</div>
+			)}
 			<div className="flex items-center gap-0.5 px-[9px] pb-1.5" role="tablist" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
 				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />

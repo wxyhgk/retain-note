@@ -373,3 +373,33 @@ test('pi: gone back to before something said (回退): its session goes back alo
 	const words = (message) => (typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join(''));
 	assert.deepEqual(sent.map((message) => words(message).split('\n')[0]), ['第一句', '第四句']);
 });
+
+test('pi: what each turn used said with its answer (its service’s tokens, the cost pi reckons from the model’s prices), noted for 用量', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
+	// $1 a million tokens in, $2 out.
+	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good', { cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } }) };
+	const noted = [];
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, usage: { record: (entry) => noted.push(entry) } });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env });
+	session.prompt('你好');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(noted.length, 1);
+	const [entry] = noted;
+	assert.equal(entry.agent, 'pi');
+	assert.equal(entry.model, 'fake/m1');
+	assert.equal(entry.turn, true);
+	assert.equal(entry.input + entry.cacheRead, 1200);
+	assert.equal(entry.output, 30);
+	assert.equal(entry.cost.toFixed(6), (1200 / 1e6 + 60 / 1e6).toFixed(6));
+	// A command run in between: two answers, one turn.
+	noted.length = 0;
+	session.prompt('运行一下');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(noted.length, 1);
+	assert.equal(noted[0].output, 60);
+});

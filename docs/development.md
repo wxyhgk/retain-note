@@ -26,8 +26,10 @@ src/
     server/           Studio 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
       articles/       文章：读写、文件、发布前检查、git、历史版本、文献库、磁盘监视
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
-      ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 Studio 约定（studio-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图；对话本身在 packages/agents
+      ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 Studio 约定（studio-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents
       tasks/ apps/    后台任务和 PDF 识别；小程序
+      web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
+      semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .studio-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；测试用 fake-embeddings.mjs，不调真的服务
       system/         终端、在 Finder 中显示、选文件夹
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   studio/serve.mjs         Studio 自己的服务器（Vite）：页面在 studio/page/（render.tsx 画出 /studio、/studio/window）
@@ -117,6 +119,7 @@ E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 - WebKit（Mac 应用用的浏览器）：`E2E_CHROME_CHANNEL= … --browser=webkit`。
 - 失败的测试默认只留截图。要 trace（能逐步回看的记录）加 `E2E_TRACE=1`：它存下页面加载的每个模块，每次失败要多写一分钟左右。
 - 测试服务器和你自己的有两处不同：编辑器（Milkdown 的 fork）预先打成包（`STUDIO_MILKDOWN_BUNDLED=1`，见 `src/plugins/milkdown-source.mjs`），一页从一千多个请求降到四百个；终端的 zsh 不读你的 `~/.zshrc` 这些（`ZDOTDIR` 指向空文件夹），启动快，各台机器一样。
+- 「导入其他 AI 的对话」在测试服务器上只找 `packages/agents/test/fixtures/session-home` 里编出来的会话（`STUDIO_SESSIONS_HOME`），不读你的 `~/.claude`、`~/.codex`、`~/.pi` 这些。
 - 同一组端口上同时只能跑一轮：第二轮会直接报错，不会去清空第一轮正在用的文件夹。要同时跑，用 `E2E_PORT` 换一组端口。
 
 测试服务器和 Studio.app 用的是同一个服务器（`startStudio`）。

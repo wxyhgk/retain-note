@@ -20,6 +20,9 @@ export type RunRecord = {
 	format: number;
 	id: string;
 	run: string;
+	/** The block's name and its molecule when it was run (newer runs only). */
+	title?: string;
+	molecule?: string;
 	program: string;
 	args: string;
 	command: string;

@@ -42,6 +42,8 @@ export type Conversation = {
 	/** Whether its agent takes pictures with what it is told. */
 	/** Whether its agent takes pictures; null till it has said (as it starts). */
 	seesPictures?: boolean | null;
+	/** Its goal (/goal), told its agent with each thing said; paused, told not to go on with it; null for none. */
+	goal?: { objective: string; status: 'active' | 'paused'; updated: string } | null;
 };
 
 /** A tool call's content: words, a change to a file, or a terminal. */
@@ -72,7 +74,12 @@ export type ConversationItem =
 	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
 	| { kind: 'error'; id: string; message: string; refused?: true }
 	/** The files a turn changed, at its end (`undone`: those put back since). */
-	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] };
+	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] }
+	/**
+	 * A preference the author said in the turn before, offered to be remembered (the host's, never told the AI): `text`
+	 * the entry, `quote` the author's own words it is from; `kept` once remembered (不用: taken out).
+	 */
+	| { kind: 'memory'; id: string; text: string; quote: string; kept?: true };
 
 /** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
 export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };
@@ -100,3 +107,10 @@ export type ConversationEvent =
 export type FormField = { type: string; title?: string; description?: string; oneOf?: Array<{ const: string; title?: string; description?: string }>; items?: { anyOf?: Array<{ const: string; title?: string; description?: string }> } };
 
 export type FormSchema = { type: 'object'; properties: Record<string, FormField>; required?: string[] };
+
+/**
+ * A session another coding agent kept on this machine, to import (@blog/agents/session-import.mjs): where it came from,
+ * its title, the folder it was had in, its model, how many entries (null: too large to count), when; `imported`, the
+ * conversation it was imported as.
+ */
+export type ImportableSession = { source: 'claude-code' | 'codex' | 'pi' | 'opencode'; externalId: string; title: string; projectPath: string | null; model: string | null; messageCount: number | null; createdAt: string; updatedAt: string; imported: string | null };

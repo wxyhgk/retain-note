@@ -1,3 +1,5 @@
+import type { SemanticProgress } from '../api/semantic.ts';
+
 /** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
 export type DiskChange = { slug: string; paths: string[] };
 
@@ -39,4 +41,17 @@ export function watchApps(onChange: (id: string) => void): () => void {
 	};
 	news().addEventListener('app-changed', heard as EventListener);
 	return () => news().removeEventListener('app-changed', heard as EventListener);
+}
+
+/** Listens for how far 按意思搜's indexing is (`semantic-index`: off, idle, or `done` of `total` sources). */
+export function watchSemanticIndex(onProgress: (progress: SemanticProgress) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			onProgress(JSON.parse(event.data) as SemanticProgress);
+		} catch {
+			// Not news of the index.
+		}
+	};
+	news().addEventListener('semantic-index', heard as EventListener);
+	return () => news().removeEventListener('semantic-index', heard as EventListener);
 }

@@ -661,6 +661,37 @@ function Question({ item }: { item: Extract<ConversationItem, { kind: 'question'
 	);
 }
 
+/**
+ * 记住这条？: a preference the author said in the turn before, offered quietly (a gray card, the author's own words
+ * under it): 记住 adds it to the preferences every AI reads first, 不用 takes it away. Remembered, a line saying so.
+ */
+function Memory({ item }: { item: Extract<ConversationItem, { kind: 'memory' }> }) {
+	const { actions } = useItems();
+	const [sent, setSent] = useState(false);
+	if (item.kept) return <p className="ai-memory is-kept">{t('已记住：{text}', { text: item.text })}</p>;
+	const answer = (keep: boolean) => {
+		setSent(true);
+		actions.answerMemory(item.id, keep);
+	};
+	return (
+		<div className="ai-memory" role="group" aria-label={t('记住这条？')}>
+			<p className="ai-memory-ask">{t('记住这条？')}</p>
+			<p className="ai-memory-text">{item.text}</p>
+			<p className="ai-memory-quote" title={t('你的原话')}>
+				{t('「{quote}」', { quote: item.quote })}
+			</p>
+			<div className="ai-memory-actions">
+				<button type="button" className="is-keep" disabled={sent} onClick={() => answer(true)}>
+					{t('记住')}
+				</button>
+				<button type="button" disabled={sent} onClick={() => answer(false)}>
+					{t('不用')}
+				</button>
+			</div>
+		</div>
+	);
+}
+
 /** Its context compacted: a line across; the summary it keeps of what was said before, opened from it. */
 function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compaction' }> }) {
 	const said = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') }[item.status];
@@ -837,5 +868,7 @@ export const Item = memo(function Item({ item, last, tool, tried, inCard, asides
 			return <Compaction item={item} />;
 		case 'changes':
 			return <Changes item={item} />;
+		case 'memory':
+			return <Memory item={item} />;
 	}
 });

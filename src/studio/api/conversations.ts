@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
 import { follow } from './events.ts';
 import { jsonOptions, request } from './http.ts';
 
@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
  * models, the AI in the editor, 问问. What a conversation is made of is @blog/agent-protocol's, shared with the server.
  */
-export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
+export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
 /** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
 export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
@@ -71,6 +71,22 @@ export async function answerQuestion(id: string, question: string, answer: { act
 	await request(`${conversationApi(id, 'questions')}/${encodeURIComponent(question)}`, jsonOptions('POST', answer));
 }
 
+/** 记住这条？ answered: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not offered again. */
+export async function answerMemory(id: string, item: string, keep: boolean): Promise<void> {
+	await request(`${conversationApi(id, 'memory')}/${encodeURIComponent(item)}`, jsonOptions('POST', { keep }));
+}
+
+/** Whether preferences said in the AI panel are offered to be remembered (设置 › AI › 高级), and the model asked (null: none). */
+export type MemorySuggestShown = { on: boolean; model: { service: string; model: string } | null };
+
+export function memorySuggest(): Promise<MemorySuggestShown> {
+	return request<MemorySuggestShown>('/api/studio/memory-suggest');
+}
+
+export function saveMemorySuggest(on: boolean): Promise<MemorySuggestShown> {
+	return request<MemorySuggestShown>('/api/studio/memory-suggest', jsonOptions('PUT', { on }));
+}
+
 /** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
 export async function againConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
@@ -104,6 +120,19 @@ export async function searchConversations(query: string): Promise<FoundConversat
 	return (await request<{ results: FoundConversation[] }>(`/api/studio/conversations/search?q=${encodeURIComponent(query)}`)).results;
 }
 
+/** 导入其他 AI 的对话: the sessions of Claude Code, Codex, pi and OpenCode on this machine, the latest first. */
+export function listImportableSessions(): Promise<{ sessions: ImportableSession[]; truncated: Record<string, number> }> {
+	return request('/api/studio/conversations/importable');
+}
+
+/**
+ * Those picked kept as conversations (those imported before as they are): each conversation's id, title, whether it is
+ * new; those that could not be, and why.
+ */
+export function importSessions(sessions: Array<Pick<ImportableSession, 'source' | 'externalId'>>): Promise<{ conversations: Array<{ id: string; title: string; imported: boolean }>; failed: Array<{ key: string; why: string }> }> {
+	return request('/api/studio/conversations/import', jsonOptions('POST', { sessions }));
+}
+
 export async function stopConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'cancel'), jsonOptions('POST', {}));
 }
@@ -116,6 +145,11 @@ export async function answerConversation(id: string, permission: string, option:
 /** Gone on with by another service (`provider`: Claude Code's or pi's) or another AI (`agent`), what was said kept. */
 export function switchConversation(id: string, to: { agent?: string; provider?: string }): Promise<Conversation> {
 	return request(conversationApi(id, 'switch'), jsonOptions('POST', to));
+}
+
+/** Its goal (/goal) set, paused, gone on with or cleared: the conversation as it is then. */
+export function setConversationGoal(id: string, command: { action: 'set'; objective: string } | { action: 'pause' | 'resume' | 'clear' }): Promise<Conversation> {
+	return request(conversationApi(id, 'goal'), jsonOptions('POST', command));
 }
 
 export function setConversationOption(id: string, configId: string, value: string | boolean): Promise<Conversation> {

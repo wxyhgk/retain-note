@@ -56,7 +56,8 @@ import type { ArticlePayload } from './types';
 import { createArticleActions } from './pages/article-actions';
 import { favoriteSlugs } from './pages/favorites';
 import { createArticleList } from './pages/article-list';
-import { watchDisk } from './common/disk-events';
+import { watchDisk, watchSemanticIndex } from './common/disk-events';
+import { semanticStatus, type SemanticProgress } from './api/semantic';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
@@ -119,6 +120,7 @@ mountShell(shell, {
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
 	importNotion: () => pages.importNotion(),
+	clipWeb: () => void pages.clipWeb(),
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	searchChats: () => searchChats((id) => chat.openChat(id)),
@@ -835,6 +837,7 @@ startPlugins(studio, {
 		chat.showAi();
 		chat.aiPanel.ask(text);
 	},
+	open: (slug) => pages.openAt(slug),
 });
 
 // Something changed in blog/: the terminal, Finder or another editor.
@@ -845,6 +848,8 @@ watchDisk((changes) => {
 	backlinks.changed();
 	articleList.changedOnDisk(changes);
 	refreshGit();
+	// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
+	studioPlugins.emit('studio/disk-changed', changes);
 	const change = changes.find((entry) => entry.slug === session.slug);
 	if (!change) return;
 	void filePanel.refresh();
@@ -859,6 +864,26 @@ watchDisk((changes) => {
 
 const backlinks = createBacklinks(shell.querySelector<HTMLElement>('#page-backlinks')!, { open: (slug, text) => void pages.openAt(slug, text) });
 
+// 按意思搜 indexing in the background: how far, under the search in the left column; not for the moment an edit takes
+// (one page indexed again), only once it has gone on a while.
+let indexingSince = 0;
+let indexingTimer = 0;
+const indexingShown = (progress: SemanticProgress) => {
+	window.clearTimeout(indexingTimer);
+	if (progress.state !== 'indexing' || !progress.total) {
+		indexingSince = 0;
+		shellState.set({ indexing: null });
+		return;
+	}
+	indexingSince ||= Date.now();
+	const show = () => shellState.set({ indexing: { done: progress.done, total: progress.total } });
+	const wait = indexingSince + 1500 - Date.now();
+	if (wait <= 0) show();
+	else indexingTimer = window.setTimeout(show, wait);
+};
+watchSemanticIndex(indexingShown);
+void semanticStatus().then(indexingShown, () => {});
+
 const quickFind = createQuickFind({
 	articles: () => articleList.articles(),
 	open: (slug, text) => pages.openAt(slug, text),
@@ -866,6 +891,8 @@ const quickFind = createQuickFind({
 		showView('drive');
 		void drive.page.reveal(path);
 	},
+	openChat: (id) => chat.openChat(id),
+	openSearchSettings: () => openSettings('ai-search'),
 	// `> …`: the plugins' commands, each app (opened, or at a command it gives), and making one.
 	async commands() {
 		const plugin = (pluginCommands()?.list() ?? []).map((command) => ({
@@ -890,6 +917,7 @@ const quickFind = createQuickFind({
 			{ key: 'studio:import-files', label: t('导入 Markdown 文件…'), icon: '⇪', hint: '.md .zip', run: () => void pages.importMarkdown('files') },
 			{ key: 'studio:import-folder', label: t('导入 Markdown 文件夹…'), icon: '⇪', run: () => void pages.importMarkdown('folder') },
 			{ key: 'studio:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
+			{ key: 'studio:clip-web', label: t('剪藏网页…'), icon: '⇣', hint: t('网址上的文章存成一个页面'), run: () => void pages.clipWeb() },
 		];
 		const theme = { key: 'studio:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
 		const spacing = { key: 'studio:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };

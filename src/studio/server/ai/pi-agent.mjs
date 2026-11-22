@@ -73,15 +73,16 @@ const thinkingNames = () => ({ off: t('不思考'), minimal: t('最少'), low: t
 const KINDS = {
 	read: 'read', ls: 'read', write: 'edit', edit: 'edit', bash: 'execute', grep: 'search', find: 'search',
 	list_pages: 'read', page_tree: 'read', read_page: 'read', list_trash: 'read', list_history: 'read', read_history: 'read', git_status: 'read', check_page: 'read', preview_page: 'read', check_widgets: 'read', list_apps: 'read', app_status: 'read', list_repos: 'read', show_picture: 'read',
-	search_pages: 'search', backlinks: 'search', search_drive: 'search',
-	create_page: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
+	search_pages: 'search', semantic_search: 'search', backlinks: 'search', search_drive: 'search', web_search: 'search', web_fetch: 'fetch',
+	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
 };
 /** The Studio's operations, as the panel names them. */
 const operationNames = () => ({
-	list_pages: t('列出页面'), page_tree: t('看页面树'), read_page: t('读页面'), search_pages: t('搜页面'), backlinks: t('看反向链接'), create_page: t('新建页面'),
+	list_pages: t('列出页面'), page_tree: t('看页面树'), read_page: t('读页面'), search_pages: t('搜页面'), semantic_search: t('按意思搜'), backlinks: t('看反向链接'), create_page: t('新建页面'),
 	update_page: t('改页面'), move_page: t('移动页面'), rename_page: t('改页面的文件夹名'), split_page: t('拆出子页面'), merge_page: t('并入上级页面'), delete_page: t('删页面'),
 	list_trash: t('看回收站'), restore_page: t('恢复页面'), check_page: t('检查页面'), preview_page: t('看页面怎么显示'), check_widgets: t('运行交互模块看看'), list_apps: t('列出小程序'), app_status: t('看小程序的状态'), list_repos: t('列出代码仓库'), add_repo: t('添加代码仓库'), create_repo: t('新建代码仓库'), remove_repo: t('从代码仓库移除'), publish_page: t('发布页面'), unpublish_page: t('取消发布'), commit_page: t('提交页面'),
 	git_status: t('看 git 状态'), list_history: t('看历史版本'), read_history: t('读历史版本'), search_drive: t('搜资料库'), show_picture: t('给作者看图'),
+	clip_url: t('剪藏网页'), web_fetch: t('读网页'), web_search: t('搜网页'),
 });
 /** What an operation's result says, at most so long (the rest left out, said so). */
 const RESULT_KEPT = 60_000;
@@ -143,6 +144,7 @@ async function stopped(session) {
  */
 async function turn(entry, run) {
 	entry.turning = true;
+	entry.spent = null;
 	try {
 		await compactedIfOver(entry.session);
 		await run();
@@ -151,10 +153,41 @@ async function turn(entry, run) {
 	} finally {
 		entry.turning = false;
 	}
-	if (entry.cancelled) return { stopReason: 'cancelled' };
+	if (entry.cancelled) return { stopReason: 'cancelled', ...spentSaid(entry.spent) };
 	const last = entry.session.messages.at(-1);
 	if (last?.role === 'assistant' && last.stopReason === 'error') throw said(last.errorMessage || t('pi 的模型没能回答'));
-	return { stopReason: 'end_turn' };
+	return { stopReason: 'end_turn', ...spentSaid(entry.spent) };
+}
+
+/**
+ * What one of pi's answers used (its message's `usage`, as its service said it; the cost pi reckons from its model's
+ * prices), added to what the turn has used so far (its compaction's summary, its subagents' own runs not among them).
+ */
+function spentOn(spent, message) {
+	const usage = message?.usage;
+	if (message?.role !== 'assistant' || !usage) return spent;
+	const sum = spent ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, model: '' };
+	const count = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
+	return {
+		input: sum.input + count(usage.input),
+		output: sum.output + count(usage.output),
+		cacheRead: sum.cacheRead + count(usage.cacheRead),
+		cacheWrite: sum.cacheWrite + count(usage.cacheWrite),
+		cost: sum.cost + count(usage.cost?.total),
+		model: message.provider && message.model ? `${message.provider}/${message.model}` : sum.model,
+	};
+}
+
+/**
+ * What a turn used, as ACP says it with the answer (`usage`), and in `_meta.studio` the model and what pi reckons it
+ * cost (none: a model without prices, not said as free); nothing for a turn of which nothing was said.
+ */
+function spentSaid(spent) {
+	if (!spent) return {};
+	return {
+		usage: { inputTokens: spent.input, outputTokens: spent.output, cachedReadTokens: spent.cacheRead, cachedWriteTokens: spent.cacheWrite, totalTokens: spent.input + spent.output + spent.cacheRead + spent.cacheWrite },
+		_meta: { studio: { ...(spent.model ? { model: spent.model } : {}), ...(spent.cost > 0 ? { cost: { amount: spent.cost, currency: 'USD' } } : {}) } },
+	};
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
@@ -289,9 +322,17 @@ function servePi(stream, env) {
 			});
 		const { session } = made;
 		opened.sessionId = session.sessionId;
-		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {} };
+		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {}, turning: false, spent: null };
 		const send = (update) => void client.notify('session/update', { sessionId: session.sessionId, update }).catch(() => {});
-		entry.stop = session.subscribe(translator(cwd, send, session));
+		const follow = session.subscribe(translator(cwd, send, session));
+		// What each answer of the turn going on used, said with the turn's end (`turn`).
+		const counting = session.subscribe((event) => {
+			if (event.type === 'message_end' && entry.turning) entry.spent = spentOn(entry.spent, event.message);
+		});
+		entry.stop = () => {
+			follow();
+			counting();
+		};
 		sessions.set(session.sessionId, entry);
 		return entry;
 	}
@@ -458,7 +499,7 @@ function translator(cwd, send, session) {
 					before.set(toolCallId, { path: locations[0].path, old });
 				}
 				const named = operationNames()[toolName];
-				const title = toolName === 'bash' && typeof args?.command === 'string' ? args.command : named ? [named, args?.slug ?? args?.query ?? args?.title ?? ''].filter(Boolean).join(' ') : toolName === 'subagent' ? subagentTitle(args) : toolName;
+				const title = toolName === 'bash' && typeof args?.command === 'string' ? args.command : named ? [named, args?.slug ?? args?.query ?? args?.title ?? args?.url ?? ''].filter(Boolean).join(' ') : toolName === 'subagent' ? subagentTitle(args) : toolName;
 				send({ sessionUpdate: 'tool_call', toolCallId, title, kind: KINDS[toolName] ?? 'other', status: 'in_progress', locations, rawInput: args });
 				return;
 			}
@@ -550,7 +591,7 @@ function subagentTitle(args) {
 /** One of a subagent's tool calls, as a line: the command, the file, what is searched for. */
 function stepTitle(name, args) {
 	if (name === 'bash' && typeof args?.command === 'string') return args.command.split('\n')[0].slice(0, 200);
-	const value = args?.command ?? args?.path ?? args?.file_path ?? args?.pattern ?? args?.query ?? args?.slug ?? '';
+	const value = args?.command ?? args?.path ?? args?.file_path ?? args?.pattern ?? args?.query ?? args?.slug ?? args?.url ?? '';
 	return [operationNames()[name] ?? name, typeof value === 'string' ? value.split('\n')[0].slice(0, 200) : ''].filter(Boolean).join(' ');
 }
 

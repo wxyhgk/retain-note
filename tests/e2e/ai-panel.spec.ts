@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editFixture, editor, fixtureHas, openStudio, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openStudio, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './studio.ts';
 
 // The AI tab: a coding agent spoken to over the Agent Client Protocol (a stand-in here:
 // tests/e2e/fake-agents/fake-acp.mjs), which thinks, says what it will do, asks leave to run a command, runs it,
@@ -791,6 +791,30 @@ test('what the AI said, selected (a formula in it taken whole, as written), quot
 	await expect(told).toContainText('这是什么意思');
 	await expect(pane(page).locator('.ai-quote-row')).toHaveCount(0);
 	await expect(pane(page).locator('.ai-user').last().locator('.ai-user-quote .katex')).toHaveCount(1);
+});
+
+test('设置 › AI › 用量: what the conversations used, across them, from what the agent said of its turn (its tokens, its cost)', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '用量');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('用了不少。');
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	const usage = (await openSettings(page, 'ai-usage')).locator('#usage-settings');
+	await expect(usage.locator('[data-range="7d"]')).toHaveAttribute('aria-checked', 'true');
+	// Other tests on this server may have talked to it too: at least this turn.
+	await expect(usage.locator('[data-total="turns"] dd').first()).toHaveText(/^[1-9]\d*$/u);
+	await expect(usage.locator('[data-total="tokens"] dd').first()).toHaveText(/^(\d{1,3}(,\d{3})+|[\d.]+ 万)$/u);
+	await expect(usage.locator('[data-total="cost"] dd').first()).toHaveText(/^\$\d+\.\d\d$/u);
+	const model = usage.locator('#usage-models tr[data-row="Small"]');
+	await expect(model).toContainText('Claude');
+	await expect(model.locator('td').last()).toHaveText(/^\$\d+\.\d\d$/u);
+	await expect(usage.locator('#usage-agents tr[data-row="Claude"]')).toBeVisible();
+	// When: this hour of today has a turn.
+	const now = await page.evaluate(() => ({ day: (new Date().getDay() + 6) % 7, hour: new Date().getHours() }));
+	await expect(usage.locator('#usage-hours [data-count]').nth(now.day * 24 + now.hour)).not.toHaveAttribute('data-count', '0');
+	// Ever: the same turn there too.
+	await usage.locator('[data-range="all"]').click();
+	await expect(usage.locator('[data-range="all"]')).toHaveAttribute('aria-checked', 'true');
+	await expect(usage.locator('#usage-models tr[data-row="Small"]')).toBeVisible();
 });
 
 test('leave to change a file shows the change, to be read before it is allowed', async ({ page }) => {

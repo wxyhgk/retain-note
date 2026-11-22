@@ -3,9 +3,11 @@ import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Asides } from '@blog/agents/ai-aside.mjs';
 import { InlineAi } from '@blog/agents/inline-ai.mjs';
-import { accountsLoggedIn, PiModels } from '../ai/panel-models.mjs';
-import { noPushEnv } from '@blog/agents/risky-commands.mjs';
-import { NO_PUSH_HELPER } from '../ai/studio-agents.mjs';
+import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
+import { accountsLoggedIn } from '../ai/panel-models.mjs';
+import { isClaude, isPi } from '../ai/panel-conversations.mjs';
+import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
+import { studioSideSession } from '../ai/studio-agents.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -26,20 +28,8 @@ const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function conversationRoutes(api, { blogRoot, conversations, agentSettings, panelModels, articles, drive, programEnv, articleFolder }) {
-	/** The AIs of the conversations kept: those of 设置 › AI › 高级 on for an author who has not said (agent-settings.mjs). */
-	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
-	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
-	const agents = async () => (await agentSettings.config(used)).list;
-	/** Claude Code and pi talk to the services chosen in the panel (panel-models.mjs); Codex to its own. */
-	const isClaude = (agent) => /(^|\/)claude-agent-acp(\s|$)/u.test(agent.acp);
-	const isPi = (agent) => /(^|\/)pi-acp(\s|$)/u.test(agent.acp);
-	const piModels = new PiModels(panelModels.settingsFile, conversations.binFolder);
-	const serviceOf = async (agent) => {
-		if (isClaude(agent)) return { env: await panelModels.env(), models: await panelModels.models() };
-		if (isPi(agent)) return { env: await piModels.env(), models: await piModels.service() };
-		return { env: {}, models: null };
-	};
+export function conversationRoutes(api, { blogRoot, conversations, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
+	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
 		const known = await agentSettings.config(used);
@@ -60,27 +50,13 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 	// which one is, with the lines selected and the articles named with @ (contextOf).
 	api.post('/conversations', async ({ json }) => {
 		const { agent: wanted, page } = await json();
-		const agent = (await agents()).find((candidate) => candidate.id === wanted);
-		if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: wanted }));
-		const service = await serviceOf(agent);
-		const begun = { agent, cwd: blogRoot, env: { ...programEnv(null, await drive.root()), ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), ...service.env }, models: service.models };
+		const begun = await panel.begun(wanted);
 		const session = await conversations.start(begun);
 		if (page === true) await conversations.makePage(session);
 		// The next one begun with this AI made ready meanwhile (its agent takes seconds to start).
 		conversations.prepare(begun);
 		return reply(201, session.summary());
 	});
-	/** A conversation to speak to: one over (kept in chats/, its agent gone) gone on with, its agent started again. */
-	const awake = async (id) => {
-		const session = await conversations.find(id);
-		// Its agent being started (another AI or model just chosen): spoken to once it is, not refused meanwhile.
-		if (session.state === 'starting') await session.ready();
-		if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
-		const agent = (await agents()).find((candidate) => candidate.id === session.agent.id);
-		if (!agent) throw refuse(404, t('「{name}」不能在面板里用了：新开一个对话', { name: session.agent.name }));
-		const service = await serviceOf(agent);
-		return conversations.wake(session, { agent, env: { ...programEnv(null, await drive.root()), ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), ...service.env }, models: service.models });
-	};
 	// Gone on with by another service (Claude Code's, pi's) or another agent: its agent started again for it, what
 	// was said kept (told to another agent where it is).
 	api.post('/conversations/:id/switch', async ({ params, json }) => {
@@ -239,6 +215,22 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		void request;
 		await sendFile(response, { body: createReadStream(path), contentType, size: info.size, range: null });
 	}, { streams: true });
+	// Its goal (/goal): set, paused, gone on with, cleared; kept with it, told its agent from the next thing said.
+	api.post('/conversations/:id/goal', async ({ params, json }) => {
+		const { action, objective } = await json();
+		if (!['set', 'pause', 'resume', 'clear'].includes(action)) throw refuse(400, t('不认识的 /goal 命令'));
+		return (await conversations.find(params.id)).setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
+	});
+	// 记住这条？ after a turn: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not
+	// offered again (memory-suggest.mjs). Whether it is offered at all (设置 › AI › 高级), and the model it asks.
+	api.post('/conversations/:id/memory/:item', async ({ params, json }) => {
+		const { keep } = await json();
+		if (typeof keep !== 'boolean') throw refuse(400, t('要说记住还是不用'));
+		const session = await conversations.find(params.id);
+		return keep ? memorySuggest.remember(session, params.item) : memorySuggest.decline(session, params.item);
+	});
+	api.get('/memory-suggest', () => memorySuggest.shown());
+	api.put('/memory-suggest', async ({ json }) => memorySuggest.set(await json()));
 	// Named by the author; the order they dragged them into.
 	api.post('/conversations/:id/title', async ({ params, json }) => conversations.rename(params.id, (await json()).title));
 	api.put('/conversations/order', async ({ json }) => conversations.reorder((await json()).ids));
@@ -264,8 +256,7 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		start: async (agentId) => {
 			const agent = (await agents()).find((candidate) => candidate.id === agentId);
 			if (!agent) throw refuse(404, t('没有能用的 AI「{id}」', { id: agentId }));
-			const service = await serviceOf(agent);
-			return { agent, env: { ...programEnv(null, await drive.root()), ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), ...service.env }, models: service.models };
+			return startOf(agent);
 		},
 	});
 	api.post('/inline/warm', async ({ json }) => {
@@ -308,6 +299,27 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		asides.close(params.id);
 		return { id: params.id };
 	});
+
+	// 导入其他 AI 的对话 (@blog/agents/session-import.mjs): the sessions of Claude Code, Codex, pi and OpenCode on this
+	// machine (the tests': STUDIO_SESSIONS_HOME's), listed; those picked kept as conversations. Those of the AIs of the
+	// panel go on with their session, where they were had; OpenCode's with pi, told the gist.
+	const preset = (id, own = true) => {
+		const { name } = AGENT_PRESETS.find((agent) => agent.id === id) ?? { name: id };
+		return { id, name, own };
+	};
+	const sessionImport = new SessionImport({
+		store: conversations.store,
+		roots: process.env.STUDIO_SESSIONS_HOME ? sessionRoots({ home: process.env.STUDIO_SESSIONS_HOME, own: false }) : sessionRoots(),
+		agents: { 'claude-code': preset('claude'), codex: preset('codex'), pi: preset('pi'), opencode: preset('pi', false) },
+		cwd: blogRoot,
+		leftOut: studioSideSession,
+	});
+	const kept = () => {
+		if (!conversations.store) throw refuse(500, t('对话没有地方存'));
+		return sessionImport;
+	};
+	api.get('/conversations/importable', () => kept().list());
+	api.post('/conversations/import', async ({ json }) => kept().import((await json()).sessions));
 
 	api.post('/conversations/:id/close', ({ params }) => {
 		conversations.close(params.id);

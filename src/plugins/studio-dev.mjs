@@ -14,7 +14,7 @@ import { DiskBackups } from '../studio/server/articles/disk-backups.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../studio/server/drive/drive-text.mjs';
-import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
+import { articleBundlePaths, chatsRootOf, preferencesFileOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../studio/server/files/file-manager.mjs';
 import { FileRepository } from '../studio/server/files/file-repository.mjs';
 import { TerminalHost } from '../studio/server/system/terminal-host.mjs';
@@ -22,8 +22,12 @@ import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
+import { panelConversations } from '../studio/server/ai/panel-conversations.mjs';
+import { Automations } from '../studio/server/ai/automations.mjs';
+import { agentDispatch } from '../studio/server/ai/automation-dispatch.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../studio/server/apps/app-checkpoints.mjs';
@@ -36,6 +40,9 @@ import { LocaleSettings, studioSettingsFile } from '../studio/server/locale-sett
 import { notesRoot } from '../studio/server/notes-root.mjs';
 import { PluginSettings } from '../studio/server/plugin-settings.mjs';
 import { AiSettings } from '../studio/server/ai/ai-settings.mjs';
+import { AiUsage } from '../studio/server/ai/ai-usage.mjs';
+import { EmbeddingSettings } from '../studio/server/semantic/embedding-settings.mjs';
+import { SemanticIndex, semanticIndexFile } from '../studio/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
 import { studioApi } from '../studio/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -165,7 +172,12 @@ export default function studioDev({ site, builds } = {}) {
 			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
 			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell });
+			// What each of their turns used, as the agent says it (设置 › AI › 用量), in the Studio's cache (out of git).
+			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
+			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
+			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
+			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot) });
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, usage: aiUsage, afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn) });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -177,6 +189,16 @@ export default function studioDev({ site, builds } = {}) {
 				...(slug ? { STUDIO_ARTICLE: slug, STUDIO_ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, STUDIO_ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
 				...(driveRoot ? { STUDIO_DRIVE_DIR: driveRoot, STUDIO_DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 			});
+			const panelModels = new PanelModels(settingsFile);
+			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
+			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
+			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
+			// public repository's git, as chats/ is), not in .studio-cache (the code's, thrown away with it). Looked for
+			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
+			const automations = new Automations({ file: resolve(chatsRootOf(blogRoot), 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
+			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
+				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
+			}
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -221,6 +243,7 @@ export default function studioDev({ site, builds } = {}) {
 				projectApps.closeAll();
 				watcher.close();
 				terminals.close();
+				automations.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -256,6 +279,32 @@ export default function studioDev({ site, builds } = {}) {
 			});
 			server.httpServer?.once('listening', () => void remote.resume().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlogRoot ? `${blogRoot}-home` : undefined });
+			// 按意思搜: the notes, the drive's words and the conversations, given vectors by the model of 设置 › AI › 按意思搜 (none
+			// set: nothing done), in the background, kept in the notes' .studio-cache/ (the browser tests' beside their blog/).
+			const semantic = new SemanticIndex({
+				file: semanticIndexFile(privateRoot),
+				settings: new EmbeddingSettings(settingsFile),
+				blogRoot,
+				chatsRoot: chatsRootOf(blogRoot),
+				driveText,
+				warn: (message) => server.config.logger.warn(`[studio] ${message}`),
+			});
+			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
+			const unwatchPages = watcher.subscribe(() => semantic.schedule());
+			let chatsWatcher = null;
+			try {
+				chatsWatcher = watch(chatsRootOf(blogRoot), { recursive: true }, () => semantic.schedule());
+				chatsWatcher.unref?.();
+				chatsWatcher.on('error', () => chatsWatcher?.close());
+			} catch {
+				// No chats/ yet: the next pass after an edit finds those begun meanwhile.
+			}
+			setTimeout(() => semantic.schedule(0), testBlogRoot ? 0 : 8000).unref();
+			server.httpServer?.on('close', () => {
+				unwatchPages();
+				chatsWatcher?.close();
+				semantic.close();
+			});
 
 			const api = studioApi({
 				site,
@@ -286,13 +335,18 @@ export default function studioDev({ site, builds } = {}) {
 				pluginSettings,
 				localeSettings: new LocaleSettings(settingsFile),
 				aiSettings,
+				aiUsage,
 				agentSettings,
 				conversations,
-				panelModels: new PanelModels(settingsFile),
+				panelModels,
+				panel,
+				automations,
+				memorySuggest,
 				plugins,
 				notesIndex,
 				repositories,
 				remote,
+				semantic,
 			});
 
 			server.middlewares.use(async (request, response, next) => {

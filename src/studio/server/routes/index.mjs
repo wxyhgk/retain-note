@@ -2,13 +2,16 @@ import { StudioApi } from '../api.mjs';
 import { aiRoutes } from './ai.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
+import { automationRoutes } from './automations.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { driveRoutes } from './drive.mjs';
 import { notionRoutes } from './notion.mjs';
 import { pluginRoutes } from './plugins.mjs';
 import { repoRoutes } from './repos.mjs';
+import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
 import { taskRoutes } from './tasks.mjs';
+import { webRoutes } from './web.mjs';
 
 /**
  * What the Studio's server is made of, as the routes use it (put together in
@@ -42,13 +45,18 @@ import { taskRoutes } from './tasks.mjs';
  * @property {import('../plugin-settings.mjs').PluginSettings} pluginSettings
  * @property {import('../locale-settings.mjs').LocaleSettings} localeSettings the language the Studio speaks
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
+ * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
+ * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
+ * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
+ * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by
  * @property {import('../repos/repositories.mjs').Repositories} repositories 代码仓库: the git repositories the author keeps code in
+ * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
  */
 
 /** The Studio's API (/api/studio/…), every route of it. */
@@ -60,9 +68,12 @@ export function studioApi(studio) {
 	aiRoutes(api, studio);
 	taskRoutes(api, studio);
 	conversationRoutes(api, studio);
+	automationRoutes(api, studio);
 	pluginRoutes(api, studio);
 	settingRoutes(api, studio);
 	repoRoutes(api, studio);
 	notionRoutes(api, studio);
+	webRoutes(api, studio);
+	semanticRoutes(api, studio);
 	return api;
 }

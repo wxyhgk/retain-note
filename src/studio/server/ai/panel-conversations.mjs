@@ -1,0 +1,58 @@
+import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { t } from '@blog/i18n/index.mjs';
+import { PiModels } from './panel-models.mjs';
+import { NO_PUSH_HELPER } from './studio-agents.mjs';
+
+/** Claude Code and pi talk to the services chosen in the panel (panel-models.mjs); Codex to its own. */
+export const isClaude = (agent) => /(^|\/)claude-agent-acp(\s|$)/u.test(agent.acp);
+export const isPi = (agent) => /(^|\/)pi-acp(\s|$)/u.test(agent.acp);
+
+/**
+ * How the AI panel's conversations are begun and gone on with, as the panel's routes (routes/conversations.mjs) and the
+ * scheduled tasks (automations.mjs) both do: the AIs there are, the service each talks to, and the environment it is
+ * started in (the notes, the drive, no pushing).
+ * @param {Pick<import('../routes/index.mjs').Studio, 'blogRoot' | 'conversations' | 'agentSettings' | 'panelModels' | 'drive' | 'programEnv'>} studio
+ */
+export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv }) {
+	/** The AIs of the conversations kept: those of 设置 › AI › 高级 on for an author who has not said (agent-settings.mjs). */
+	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
+	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
+	const agents = async () => (await agentSettings.config(used)).list;
+	const piModels = new PiModels(panelModels.settingsFile, conversations.binFolder);
+	const serviceOf = async (agent) => {
+		if (isClaude(agent)) return { env: await panelModels.env(), models: await panelModels.models() };
+		if (isPi(agent)) return { env: await piModels.env(), models: await piModels.service() };
+		return { env: {}, models: null };
+	};
+	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */
+	const startOf = async (agent) => {
+		const service = await serviceOf(agent);
+		return { agent, env: { ...programEnv(null, await drive.root()), ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), ...service.env }, models: service.models };
+	};
+	/** The AI `id`, if the panel can talk to it. */
+	const agentOf = async (id) => (await agents()).find((candidate) => candidate.id === id) ?? null;
+	return {
+		used,
+		agents,
+		agentOf,
+		piModels,
+		serviceOf,
+		startOf,
+		/** How a conversation with the AI `id` is begun (refused, 404, if there is no such AI). */
+		async begun(id) {
+			const agent = await agentOf(id);
+			if (!agent) throw Object.assign(new Error(t('没有能在面板里用的 AI「{id}」', { id })), { statusCode: 404 });
+			return { ...(await startOf(agent)), cwd: blogRoot };
+		},
+		/** A conversation to speak to: one over (kept in chats/, its agent gone) gone on with, its agent started again. */
+		async awake(id) {
+			const session = await conversations.find(id);
+			// Its agent being started (another AI or model just chosen): spoken to once it is, not refused meanwhile.
+			if (session.state === 'starting') await session.ready();
+			if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
+			const agent = await agentOf(session.agent.id);
+			if (!agent) throw Object.assign(new Error(t('「{name}」不能在面板里用了：新开一个对话', { name: session.agent.name })), { statusCode: 404 });
+			return conversations.wake(session, await startOf(agent));
+		},
+	};
+}

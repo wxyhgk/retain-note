@@ -8,6 +8,7 @@ import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
 import { commandWords, endWithServer, loginShell } from '@blog/process/tasks.mjs';
+import { goalAfter } from './goal.mjs';
 import { handoffOf } from './handoff.mjs';
 import { refusedByService } from './refused.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
@@ -87,19 +88,31 @@ export class AgentSessions {
 	#inProcess = null;
 	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
 	tell = plainTell;
+	/** Where what the agents say their turns used is noted (the host's: 设置 › AI › 用量); none: not noted. */
+	usageLog = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell }} options
+	 * The host's, told of each turn of a listed conversation once it is over (not of the editor's AI): the conversation
+	 * and the turn's items, from what the author said on. None: no one told.
+	 * @type {((session: AgentSession, turn: Array<Record<string, any>>) => void) | null}
+	 */
+	afterTurn = null;
+
+	/**
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
 	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
-	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions)
+	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `usage`: where
+	 * what each turn used is noted, as its agent says it (none: not noted); `afterTurn`: told of each turn over (none: no one)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null }) {
 		this.binFolder = binFolder;
+		this.usageLog = usage;
 		this.#inProcess = inProcess;
 		this.tell = tell;
+		this.afterTurn = afterTurn;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -174,6 +187,7 @@ export class AgentSessions {
 	/** A conversation among those listed, kept in chats/ once spoken to. */
 	#list(session) {
 		session.checkpoints = this.checkpoints;
+		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		this.#sessions.set(session.id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -215,6 +229,7 @@ export class AgentSessions {
 	}
 
 	async #open(session, agent, env, again) {
+		session.usageLog = this.usageLog;
 		const path = `${this.binFolder}${delimiter}${env.PATH ?? (await this.#loginPath())}`;
 		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
@@ -239,6 +254,7 @@ export class AgentSessions {
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
 		const session = AgentSession.kept(record, this.store.page(id), this.tell);
 		session.checkpoints = this.checkpoints;
+		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		this.#sessions.set(id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -333,7 +349,7 @@ export class AgentSessions {
 		const summary = source.summary();
 		const kept = new Set(items.map((entry) => entry.id));
 		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
-		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}) };
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		return (await this.find(record.id)).summary();
@@ -476,6 +492,11 @@ class AgentSession {
 	 * @type {Array<{ id: string, item: string, selected: string, created: string, turns: Array<{ question: string, answer: string, failed?: string }> }>}
 	 */
 	asides = [];
+	/**
+	 * Its goal (/goal: goal.mjs), told its agent with each thing said while it is there; null for none.
+	 * @type {import('./goal.mjs').Goal | null}
+	 */
+	goal = null;
 	/** @type {Map<string, Record<string, any>>} */
 	#byId = new Map();
 	/** @type {Set<(event: Record<string, any>) => void>} */
@@ -493,6 +514,15 @@ class AgentSession {
 	modes = null;
 	commands = [];
 	usage = null;
+	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
+	usageLog = null;
+	/** What its agent last said the conversation has cost (in this adapter: a new one starts again from nothing). */
+	#costSaid = null;
+	/**
+	 * The model its agent last said it used (Claude Code, with what the conversation cost: `_meta['_claude/model']`), for
+	 * the turn's tokens said just after, so that both are one model's.
+	 */
+	#modelSaid = null;
 	#child = null;
 	/** pi served in this process instead of a child (AgentSessions' `inProcess`): how to stop it. */
 	#here = null;
@@ -511,6 +541,8 @@ class AgentSession {
 	#turnFrom = null;
 	/** Stopped while the notes were being kept, before the agent was told anything: not told then. */
 	#stoppedEarly = false;
+	/** Told of each turn over, ended as it should (AgentSessions' `afterTurn`): its items, from what the author said on. */
+	afterTurn = null;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
 	/** Resolves once what the last turn changed is listed (#changed). */
@@ -558,6 +590,7 @@ class AgentSession {
 		for (const item of session.items) session.#byId.set(item.id, item);
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
+		session.goal = goalOf(record);
 		session.page = page;
 		session.madePage = true;
 		// Kept before pages were added to turn by turn: all of it was written on it.
@@ -567,11 +600,11 @@ class AgentSession {
 
 	/** What the list says of a conversation of chats/ not read back. */
 	static summaryOf(record) {
-		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true };
+		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record) };
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures };
+		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal };
 	}
 
 	/**
@@ -607,7 +640,17 @@ class AgentSession {
 	record() {
 		this.updated = new Date().toISOString();
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
+	}
+
+	/**
+	 * Its goal set, paused, gone on with or cleared (/goal: goal.mjs goalAfter); told its agent from the next thing said.
+	 * @param {import('./goal.mjs').GoalCommand} command
+	 */
+	setGoal(command) {
+		this.goal = goalAfter(this.goal, command);
+		this.#tell({ type: 'session', session: this.summary() });
+		return this.summary();
 	}
 
 	/**
@@ -646,6 +689,8 @@ class AgentSession {
 			this.#stderr = '';
 			this.#setState('starting');
 		}
+		this.#costSaid = null;
+		this.#modelSaid = null;
 		const app = client({ name: 'studio' })
 			.onNotification('session/update', ({ params }) => this.#update(params.update))
 			.onRequest('session/request_permission', ({ params, signal }) => this.#askLeave(params, signal))
@@ -799,26 +844,54 @@ class AgentSession {
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
 		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) };
 		this.#add(asked);
-		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}) };
+		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 		if (!command) this.#forgot = false;
 		const images = shown.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
 		// with what is said (the lines selected, the articles named, the files given) goes with it, as for the others:
 		// its system prompt is changed only where it differs, so the same lines selected again would be told it once.
+		// What the host does first and tells with it (the page a link said alone is to, read): the program's, not left
+		// to the agent, which may not do it and say what it thinks the page says (telling.mjs `before`).
+		const before = command ? null : (this.tell.before?.(text) ?? null);
 		this.#follow(
-			this.#kept(asked, () =>
-				this.#here
-					? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(where, 'standing') } })
-					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'all', this.tell) }, ...images] }),
+			this.#kept(
+				asked,
+				(found) => {
+					const told = { ...where, ...found };
+					return this.#here
+						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(told, 'standing') } })
+						: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
+				},
+				before,
 			),
 		);
 	}
 
 	/**
-	 * A turn begun once the notes are kept as they are (its user item, if any, keeps the snapshot: it can be gone
-	 * back to): `send` tells the agent. Stopped meanwhile, the agent is not told.
+	 * The host's step before the agent is told (`before`), shown as a step of the turn while it goes, done or failed:
+	 * what it found, for the agent to be told with what was said. Stopped meanwhile: nothing.
+	 * @param {NonNullable<ReturnType<NonNullable<import('./telling.mjs').Tell['before']>>>} step
 	 */
-	async #kept(asked, send) {
+	async #before(step) {
+		const item = { kind: 'tool', id: randomUUID(), title: step.title, toolKind: step.kind ?? 'fetch', status: 'in_progress', content: [], locations: [], rawInput: step.input ?? null, output: '', exitCode: null, startedAt: Date.now() };
+		this.#add(item);
+		let done;
+		try {
+			done = await step.run();
+		} catch (error) {
+			done = { failed: true, output: this.#why(error), context: {} };
+		}
+		if (this.#stoppedEarly) return {};
+		this.#put({ ...item, status: done.failed ? 'failed' : 'completed', output: done.output ?? '', endedAt: Date.now() }, true);
+		return done.context ?? {};
+	}
+
+	/**
+	 * A turn begun once the notes are kept as they are (its user item, if any, keeps the snapshot: it can be gone
+	 * back to), and the host's step before it done (`before`): `send` tells the agent, with what that step found. Stopped
+	 * meanwhile, the agent is not told.
+	 */
+	async #kept(asked, send, before = null) {
 		this.#stoppedEarly = false;
 		let told = () => {};
 		this.#told = new Promise((resolve) => {
@@ -828,7 +901,9 @@ class AgentSession {
 			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
 			if (this.#turnFrom && asked && this.#byId.has(asked.id)) this.#put({ ...this.#byId.get(asked.id), checkpoint: this.#turnFrom }, true);
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
-			return send();
+			const found = before ? await this.#before(before) : {};
+			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
+			return send(found);
 		} finally {
 			told();
 		}
@@ -881,7 +956,7 @@ class AgentSession {
 		if (this.#forgot) {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
-			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {}, 'all', this.tell);
+			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
 			this.#forgot = false;
 			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
@@ -956,6 +1031,29 @@ class AgentSession {
 		return this.checkpoints.texts(changes.from, changes.to, path);
 	}
 
+	/**
+	 * An item of the host's own (a suggestion after a turn: not the agent's, never told it), put after the item `after`
+	 * (or at the end); put again with its id, in its place; taken out (`removeItem`). Followers told, and it is kept.
+	 */
+	addItem(item, after = null) {
+		this.#addAfter(after, item);
+	}
+
+	putItem(item) {
+		if (!this.#byId.has(item.id)) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
+		this.#put(item, true);
+	}
+
+	removeItem(id) {
+		const item = this.#byId.get(id);
+		if (item) this.#drop([item]);
+	}
+
+	/** The item with this id (none: undefined). */
+	item(id) {
+		return this.#byId.get(id);
+	}
+
 	/** A 问问 asked beside it, kept with it as it now is (asked again: in its place); followers told. */
 	keepAside(aside) {
 		const at = this.asides.findIndex((entry) => entry.id === aside.id);
@@ -987,6 +1085,7 @@ class AgentSession {
 				// Stopped by force meanwhile (#forceStop): over already.
 				if (this.#turns !== turnNumber) return;
 				this.#settle();
+				this.#turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
 				if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
@@ -997,6 +1096,14 @@ class AgentSession {
 				}
 				this.#changed();
 				if (this.state === 'running') this.#setState('idle');
+				// Told once it is over: what it does after (a suggestion put after the turn) comes after it.
+				if (done.stopReason === 'end_turn' && turn.length) {
+					try {
+						this.afterTurn?.(this.items.slice(this.items.findLastIndex((item) => item.kind === 'user' && !item.steer)));
+					} catch {
+						// The host's: the conversation goes on.
+					}
+				}
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
@@ -1280,11 +1387,63 @@ class AgentSession {
 				break;
 			case 'usage_update':
 				this.usage = { used: update.used, size: update.size, cost: update.cost ?? this.usage?.cost ?? null };
+				this.#costGrew(update);
 				break;
 			default:
 				return;
 		}
 		this.#tell({ type: 'session', session: this.summary() });
+	}
+
+	/**
+	 * What a turn used, as its agent says it with its answer (ACP's `usage`; pi's in this process also its cost and model,
+	 * in `_meta.studio`), noted; an agent that says nothing has nothing noted.
+	 */
+	#turnUsed(done) {
+		const usage = done?.usage;
+		const said = done?._meta?.studio ?? {};
+		if (!usage || typeof usage !== 'object') return;
+		const count = (value) => (Number.isFinite(value) && value >= 0 ? value : 0);
+		this.#noteUsage({
+			...(typeof said.model === 'string' ? { model: said.model } : this.#modelSaid ? { model: this.#modelSaid } : {}),
+			input: count(usage.inputTokens),
+			output: count(usage.outputTokens),
+			cacheRead: count(usage.cachedReadTokens),
+			cacheWrite: count(usage.cachedWriteTokens),
+			...(Number.isFinite(said.cost?.amount) ? { cost: said.cost.amount, currency: said.cost.currency || 'USD' } : {}),
+			turn: true,
+		});
+	}
+
+	/**
+	 * What the conversation has cost so far, as its agent says it (Claude Code: the whole of it, each turn): what it grew
+	 * by noted. Less than before is an agent started again, counting from nothing.
+	 */
+	#costGrew(update) {
+		const cost = update.cost;
+		if (!cost || !Number.isFinite(cost.amount)) return;
+		const before = this.#costSaid;
+		this.#costSaid = cost;
+		const grown = before && before.currency === cost.currency && cost.amount >= before.amount ? cost.amount - before.amount : cost.amount;
+		const model = update._meta?.['_claude/model'];
+		if (typeof model === 'string' && model) this.#modelSaid = model;
+		if (grown > 0) this.#noteUsage({ ...(typeof model === 'string' ? { model } : {}), cost: grown, currency: cost.currency || 'USD' });
+	}
+
+	#noteUsage(entry) {
+		if (!this.usageLog) return;
+		try {
+			this.usageLog.record({ conversation: this.id, agent: this.agent.id, agentName: this.agent.name, ...entry, model: entry.model || this.#modelName() });
+		} catch {
+			// Not noted: the conversation goes on.
+		}
+	}
+
+	/** The model chosen, as the panel names it ('' when it has no choice of models). */
+	#modelName() {
+		const option = this.#shownOptions().find((entry) => entry.category === 'model' && entry.type === 'select');
+		if (!option) return '';
+		return modelChoices(option).find((choice) => choice.value === option.currentValue)?.name ?? String(option.currentValue ?? '');
 	}
 
 	/** Its words or thinking: added to the last item if that is the same (the same message), else a new one. */
@@ -1419,11 +1578,23 @@ const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
  * @typedef {(env: Record<string, string>) => PiServed | Promise<PiServed>} InProcess
  */
 
+/**
+ * Where what the agents say their turns used is noted (the Studio's ai-usage.mjs): a turn's tokens (`turn`), or what a
+ * conversation's cost grew by; what an agent did not say is left out.
+ * @typedef {{ record(entry: { conversation: string, agent: string, agentName?: string, model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cost?: number, currency?: string, turn?: boolean }): void }} UsageLog
+ */
+
 /** What a conversation made ready is for: the same agent, place, and service. */
 const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.acp, cwd, env, models]);
 
 /** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
 const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
+
+/** The goal kept with a conversation of chats/ (one kept wrong: none). */
+function goalOf(record) {
+	const goal = record?.goal;
+	return goal && typeof goal.objective === 'string' && goal.objective.trim() && (goal.status === 'active' || goal.status === 'paused') ? { objective: goal.objective, status: goal.status, updated: String(goal.updated ?? '') } : null;
+}
 
 /** A select option's choices, its groups flattened. */
 function modelChoices(option) {

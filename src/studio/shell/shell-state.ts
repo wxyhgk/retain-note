@@ -43,6 +43,8 @@ export type ShellState = {
 	/** The conversations of AI 问答, the latest first (null: not read yet), and the one shown. */
 	chats: Conversation[] | null;
 	chat: string | null;
+	/** 按意思搜 indexing in the background: how many sources of how many; null when it is not. */
+	indexing: { done: number; total: number } | null;
 };
 
 /** What the shell's buttons do: the rest of the Studio's (main.ts). */
@@ -54,6 +56,8 @@ export type ShellActions = {
 	importMarkdown(kind: 'files' | 'folder'): void;
 	/** 从 Notion 导入: a page or database shared with the Studio's Notion integration, chosen. */
 	importNotion(): void;
+	/** 剪藏网页: an address asked for, its article made a page. */
+	clipWeb(): void;
 	newChat(): void;
 	openChat(id: string): void;
 	/** 搜索对话: the conversations found by their words, the one chosen shown. */
@@ -104,6 +108,7 @@ function initialState(): ShellState {
 		tab: 'files',
 		chats: null,
 		chat: null,
+		indexing: null,
 	};
 }
 
@@ -123,6 +128,7 @@ export const ActionsContext = createContext<ShellActions>({
 	newPage: nothing,
 	importMarkdown: nothing,
 	importNotion: nothing,
+	clipWeb: nothing,
 	newChat: nothing,
 	openChat: nothing,
 	searchChats: nothing,

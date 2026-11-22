@@ -19,7 +19,8 @@ export type ComputeHost = {
 
 export type HostDetected = { programs: Partial<Record<string, string>>; cpus: number | null; slurm: boolean; partitions: string[] };
 
-export type JobInput = { program: string; args: string; host: string; threads: number; body: string };
+/** A run asked for: the block's program, options and structure; its name and molecule kept with the run, to say it by. */
+export type JobInput = { program: string; args: string; host: string; threads: number; body: string; title?: string; molecule?: string };
 
 /** This plugin's API on the dev server (server.mjs), through the Studio's `ctx.studio.api`. */
 export function jobApi(api: StudioHost['api']) {

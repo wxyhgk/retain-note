@@ -1,8 +1,8 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Newspaper, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
+import { clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
@@ -152,6 +152,33 @@ export function createPages(studio: Studio) {
 			showToast(done.missing.length ? `${said}；${t('有 {count} 处引用的文件没找到：{first}', { count: done.missing.length, first: done.missing[0] })}` : said, done.missing.length > 0);
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('没能导入'), true);
+		}
+	}
+
+	/**
+	 * 剪藏网页: the address asked for, the article there read by the server (its main text as Markdown, pictures as
+	 * links, formulas kept) and made a page (under `parent` when given), opened; how far it has come, and why it could
+	 * not (a page made by its JavaScript, a site saying no), told.
+	 */
+	async function clipWeb(parent = ''): Promise<void> {
+		const url = window.prompt(t('要剪藏的网页地址'), '')?.trim();
+		if (!url) return;
+		if (!(await session.saveBeforeLeaving())) return;
+		const ongoing = 'clip-web';
+		let host = url;
+		try {
+			host = new URL(/^https?:\/\//iu.test(url) ? url : `https://${url}`).hostname;
+		} catch {}
+		showToast(t('正在剪藏 {host}…', { host }), { ongoing });
+		try {
+			const clipped = await trackWrite(() => clipWebPage(url, parent));
+			await articleList.load();
+			studio.showView('editor');
+			await session.open(clipped.slug);
+			const said = t('已剪藏「{title}」（{count} 字）', { title: clipped.title, count: clipped.chars });
+			showToast(clipped.truncated ? `${said}；${t('原文太长，只剪了前面一部分')}` : said);
+		} catch (error) {
+			showToast(t('没能剪藏：{why}', { why: error instanceof Error ? error.message : String(error) }), true);
 		}
 	}
 
@@ -528,6 +555,7 @@ export function createPages(studio: Studio) {
 			'separator',
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
 			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
+			{ label: t('剪藏网页到这页下面…'), icon: Newspaper, action: () => void clipWeb(article.slug) },
 			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
 			{ label: t('导出 Markdown'), icon: Download, action: () => void exportPage(article.slug, false) },
 			...(articleList.articles().some((page) => page.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
@@ -541,5 +569,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
 }
