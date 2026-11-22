@@ -79,6 +79,7 @@ import { createBacklinks } from './pages/backlinks';
 import { createArticleTable } from './pages/article-table';
 import { createPageHeader } from './pages/page-header';
 import { createReviewBar } from './pages/review-bar';
+import { createMergeReview } from './pages/merge-review';
 import { createSidePanel } from './panels/side-panel';
 import { createTerminalPane } from './panels/terminal';
 import { createMiniApps } from './panels/mini-apps';
@@ -735,6 +736,7 @@ const reviewBar = createReviewBar(shell, {
 	},
 });
 bindTitleFocus(() => properties.focusTitle());
+const mergeReview = createMergeReview(shell);
 
 const session = new ArticleSession(
 	{
@@ -775,9 +777,15 @@ const session = new ArticleSession(
 			reviewBar.reviewing(from);
 			return editor.review(body);
 		},
+		apply: (body, options) => editor.apply(body, options),
+		resolve(article, conflicts) {
+			useArticleContext(article);
+			return mergeReview.resolve(conflicts);
+		},
+		stopResolving: () => mergeReview.stop(),
 		settle: () => editor.settle(),
 		confirm: (message) => window.confirm(message),
-		toast: (message) => showToast(message),
+		toast: (message, action) => showToast(message, action ? { action } : false),
 		opened({ article, properties: shown }) {
 			openTitle = shown.title || t('无标题');
 			studioPlugins.emit('studio/article-opened', article.slug);
