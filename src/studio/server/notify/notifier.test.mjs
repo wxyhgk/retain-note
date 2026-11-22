@@ -31,6 +31,12 @@ test('at the Mac: not sent (the page says it); away for a while: sent; always: s
 	await notifier.set({ always: true });
 	assert.equal(await notifier.send({ kind: 'job', title: '又一个' }), 'sent');
 	assert.deepEqual(got.map((notice) => notice.title), ['算完了', '又一个']);
+	got.length = 0;
+	// What the author asked for from the channel itself: sent at the Mac too, the kind off too; once per key.
+	await notifier.set({ kinds: { 'ai-done': false } });
+	assert.equal(await notifier.send({ kind: 'ai-done', title: '答复', key: 'ai-done:c:u', force: true }), 'sent');
+	assert.equal(await notifier.send({ kind: 'ai-done', title: '答复', key: 'ai-done:c:u' }), 'off');
+	assert.equal(await notifier.send({ kind: 'ai-done', title: '答复', key: 'ai-done:c:u', force: true }), 'again');
 	// A test is sent at the Mac.
 	await notifier.set({ always: false });
 	assert.equal(await notifier.send({ kind: 'test', title: '测试' }), 'sent');

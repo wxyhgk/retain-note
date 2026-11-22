@@ -31,6 +31,8 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {string | null} [key] the same key is sent once
  * @property {string | null} [conversation] the AI panel's conversation it is about (a reply from the channel goes to it)
  * @property {boolean} [urgent] said in 免打扰 hours too (the AI waiting on a permission the author set it to ask)
+ * @property {boolean} [force] sent whatever the settings (away or not, the kind off, 免打扰): an answer to what the
+ *   author asked from the channel itself (QQ), which they are waiting for there; still once per key
  */
 
 /** @typedef {{ name: string, ready(): boolean, send(notice: Notice): Promise<void> }} Channel */
@@ -144,12 +146,13 @@ export class Notifier {
 	async send(notice) {
 		try {
 			const settings = await this.settings();
-			if (notice.kind !== 'test' && !settings.kinds[notice.kind]) return 'off';
-			if (notice.kind !== 'test' && !settings.always && !(await this.away())) return 'here';
+			const asked = notice.kind === 'test' || notice.force === true;
+			if (!asked && !settings.kinds[notice.kind]) return 'off';
+			if (!asked && !settings.always && !(await this.away())) return 'here';
 			const channels = [...this.#channels.values()].filter((channel) => channel.ready());
 			if (!channels.length) return 'nowhere';
 			if (notice.key && (await this.#sent()).includes(notice.key)) return 'again';
-			const until = notice.urgent || notice.kind === 'test' ? null : inQuiet(quietWindow(settings.quiet), this.now());
+			const until = notice.urgent || asked ? null : inQuiet(quietWindow(settings.quiet), this.now());
 			if (until) {
 				this.#hold(notice, until);
 				return 'held';
