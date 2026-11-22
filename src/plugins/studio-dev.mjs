@@ -226,6 +226,11 @@ export default function studioDev({ site, builds } = {}) {
 					void memory.turnOver(session);
 					sessionNotices.turnOver(session);
 					settled.turnOver(session);
+					// Spoken in again: an archived conversation is in use, so out of the archive (kept as whoever archived it).
+					void chatLibrary
+						.placed(session.id)
+						.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
+						.catch(() => {});
 				},
 				changed: (session, event) => sessionNotices.changed(session, event),
 			});
