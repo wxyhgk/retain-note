@@ -29,6 +29,8 @@ import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
 import { automationNotice } from '../studio/server/notify/automation-notices.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
+import { DailyBrief, scheduledToday, waitingIn } from '../studio/server/notify/daily-brief.mjs';
+import { InterestFinder } from '../studio/server/notify/interest-finder.mjs';
 import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
@@ -249,6 +251,17 @@ export default function studioDev({ site, builds } = {}) {
 			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			}
+			// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is
+			// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
+			// on their own in the browser tests (by hand only, of stand-ins on this machine).
+			const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: Boolean(testBlogRoot) });
+			const interestFinder = new InterestFinder({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, localOnly: Boolean(testBlogRoot) });
+			if (!testBlogRoot) {
+				server.httpServer?.once('listening', () => {
+					dailyBrief.start();
+					interestFinder.start();
+				});
+			}
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -298,6 +311,8 @@ export default function studioDev({ site, builds } = {}) {
 				terminals.close();
 				automations.stop();
 				memoryDream.stop();
+				dailyBrief.stop();
+				interestFinder.stop();
 				notifier.stop();
 				qq.stop();
 				sessionNotices.stop();
@@ -400,6 +415,8 @@ export default function studioDev({ site, builds } = {}) {
 				automations,
 				notifier,
 				qq,
+				dailyBrief,
+				interestFinder,
 				memory,
 				memoryDream,
 				memorySuggest,
