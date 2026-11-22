@@ -9,6 +9,7 @@ import { atomicWriteText } from '../../../src/studio/server/files/atomic-write.m
 import { ComputeHosts, readHost } from '../server/compute-hosts.mjs';
 import { JobShell, shellPath, shellWord } from '../server/job-shell.mjs';
 import { JobRuns, runScript } from '../server/job-runs.mjs';
+import { runNotice } from '../server/run-notice.mjs';
 import { crest } from '../../crest/program.mjs';
 import { xtb } from '../../xtb/program.mjs';
 
@@ -33,6 +34,8 @@ for i in $(seq 1 "$steps"); do
 done
 printf '3\\n energy: -5.085 gnorm: 0.0001 xtb: 6.7.1\\nO 0 0 0.1\\nH 0 0.77 -0.46\\nH 0 -0.77 -0.46\\n' > xtbopt.xyz
 echo restart > xtbrestart
+echo "   *** GEOMETRY OPTIMIZATION CONVERGED AFTER $steps ITERATIONS ***"
+echo "          | TOTAL ENERGY               -5.085123456789 Eh   |"
 echo "normal termination of xtb"
 exit "$code"
 `;
@@ -278,4 +281,63 @@ test('a run goes on with its article renamed meanwhile (published, renamed by th
 	const done = await until(() => record(join(blogRoot, 'water'), 'water-opt', first.run), (value) => value.state === 'done');
 	assert.deepEqual(done.files, ['input.xyz', 'xtb.out', 'xtbopt.xyz']);
 	assert.match(await readFile(join(blogRoot, 'water', 'assets/jobs/water-opt', first.run, 'xtb.out'), 'utf8'), /normal termination of xtb/u);
+});
+
+test('told when a run ends, once, with what its output says; not of one that ended while the Studio was closed', async (t) => {
+	const { runs, article, blogRoot, hosts, shellFor, stateFile, project } = await fixture(t);
+	runs.close();
+	const told = [];
+	const watching = () => {
+		const watcher = new JobRuns(filesOf(blogRoot), { programs: jobPrograms, hosts, stateFile, shellFor, intervals: { local: 30 }, ended: (slug, ended, folder) => told.push({ slug, record: ended, folder }) });
+		t.after(() => watcher.close());
+		return watcher;
+	};
+	const first = watching();
+	const started = await first.start('note', { id: 'water-opt', program: 'xtb', args: '--opt', host: 'local', body: WATER, title: '水的优化', molecule: 'H2O' });
+	await until(() => told.length, (count) => count === 1);
+	assert.equal(told[0].slug, 'note');
+	assert.equal(told[0].record.state, 'done');
+	assert.equal(told[0].folder, join(article, 'assets/jobs/water-opt', started.run));
+	const notice = await runNotice({ slug: 'note', article: 'Note', record: told[0].record, folder: told[0].folder, program: xtb });
+	assert.equal(notice.kind, 'job');
+	assert.equal(notice.key, `job:water-opt:${started.run}`);
+	assert.equal(notice.title, '计算完成：水的优化');
+	const [where, how, ...facts] = notice.body.split('\n');
+	assert.equal(where, '《Note》 · H2O · water-opt');
+	assert.match(how, /^用时 \d+ 秒 · xtb · 本机$/u);
+	assert.deepEqual(facts, ['- E −5.085123 Eh', '- 结构优化收敛（3 步）']);
+
+	// Left running when the Studio stopped, over before it started again: not told.
+	const missed = await first.start('note', { id: 'missed', program: 'xtb', args: '--steps 6 --sleep 0.05', host: 'local', body: WATER });
+	await until(() => record(article, 'missed', missed.run), (value) => value.state === 'running');
+	first.close();
+	await until(() => readFile(join(project, 'work-local/note/missed', missed.run, '.exit'), 'utf8').catch(() => ''), (text) => text.trim() === '0');
+	const second = watching();
+	await second.resume();
+	await until(() => record(article, 'missed', missed.run), (value) => value.state === 'done');
+
+	// Still going when it started again: told once it ends.
+	const going = await second.start('note', { id: 'going', program: 'xtb', args: '--steps 20 --sleep 0.05', host: 'local', body: WATER });
+	await until(() => record(article, 'going', going.run), (value) => value.state === 'running');
+	second.close();
+	const third = watching();
+	await third.resume();
+	await until(() => told.length, (count) => count === 2);
+	await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
+	assert.deepEqual(told.map((each) => [each.record.id, each.record.state]), [['water-opt', 'done'], ['going', 'done']]);
+});
+
+test('a notice of a run that failed: why, as the Studio wrote it or as its output says', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'studio-run-notice-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const base = { id: 'water-opt', run: '20261122-080000', program: 'xtb', host: 'far', hostLabel: '远处', output: 'xtb.out', created: '2026-11-22T08:00:00.000Z', started: '2026-11-22T08:00:05.000Z', finished: '2026-11-22T09:02:10.000Z', exitCode: null, error: null };
+	const notStarted = await runNotice({ slug: 'note', article: null, record: { ...base, state: 'failed', started: null, finished: '2026-11-22T08:00:20.000Z', error: '没能开始：ssh: connect to host far port 22: Operation timed out' }, folder, program: xtb });
+	assert.equal(notStarted.title, '计算失败：water-opt');
+	assert.equal(notStarted.body, 'note\n用时 20 秒 · xtb · 远处\n- 没能开始：ssh: connect to host far port 22: Operation timed out');
+	await writeFile(join(folder, 'xtb.out'), ' * xtb version 6.7.1\n[ERROR] Program stopped due to fatal error\n-1- prog_main: Could not read geometry\n##########\n');
+	const failed = await runNotice({ slug: 'note', article: 'Note', record: { ...base, state: 'failed', exitCode: 1 }, folder, program: xtb });
+	assert.equal(failed.body, '《Note》\n用时 1 小时 2 分 · xtb · 远处\n- prog_main: Could not read geometry');
+	const lost = await runNotice({ slug: 'note', article: 'Note', record: { ...base, state: 'lost', error: '进程不在了，也没有留下退出码（机器重启过？）' }, folder, program: null });
+	assert.equal(lost.title, '计算失败：water-opt');
+	assert.match(lost.body, /- 进程不在了/u);
 });

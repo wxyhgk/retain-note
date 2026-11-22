@@ -1,4 +1,5 @@
 import { watch } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { delimiter, dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../studio/server/articles/article-files.mjs';
 import { ArticleGit } from '../studio/server/articles/article-git.mjs';
@@ -24,6 +25,9 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
+import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
+import { automationNotice } from '../studio/server/notify/automation-notices.mjs';
+import { articleSummary } from '../articles/schemas.mjs';
 import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
@@ -182,6 +186,10 @@ export default function studioDev({ site, builds } = {}) {
 			// 主动告诉你: what the Studio tells the author of itself, at the Mac by the page, away by their channels (QQ);
 			// what was sent kept (its keys) in the Studio's cache, so a restart does not say it again.
 			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.studio-cache', 'notify-sent.json') });
+			// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
+			// conversations a scheduled task's run goes on in are told of by the task.
+			const automating = new Set();
+			const sessionNotices = new SessionNotices({ notifier, automating });
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
 			// conversations (chats/memory-history.json: out of git).
@@ -201,7 +209,11 @@ export default function studioDev({ site, builds } = {}) {
 				usage: aiUsage,
 				afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
 				beforeTurn: (session) => memory.beforeTurn(session),
-				turnOver: (session) => void memory.turnOver(session),
+				turnOver: (session) => {
+					void memory.turnOver(session);
+					sessionNotices.turnOver(session);
+				},
+				changed: (session, event) => sessionNotices.changed(session, event),
 			});
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
@@ -220,7 +232,15 @@ export default function studioDev({ site, builds } = {}) {
 			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 			// public repository's git, as chats/ is), not in .studio-cache (the code's, thrown away with it). Looked for
 			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
-			const automations = new Automations({ file: resolve(chatsRootOf(blogRoot), 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
+			// A run that found something, or failed, told the author where they are ([quiet]: not; automation-notices.mjs).
+			const automations = new Automations({
+				file: resolve(chatsRootOf(blogRoot), 'automations.json'),
+				dispatch: agentDispatch({ panel, conversations, running: automating }),
+				ended: (task, run, outcome) => {
+					const notice = automationNotice(task, run, outcome);
+					if (notice) void notifier.send(notice);
+				},
+			});
 			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			}
@@ -232,6 +252,9 @@ export default function studioDev({ site, builds } = {}) {
 				testing: Boolean(testBlogRoot),
 				files: { articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory, inside: resolveInside, writeText: atomicWriteText },
 				logger: server.config.logger,
+				// What a plugin tells the author of itself (a calculation over: plugins/job), as the Studio's other notices.
+				notify: (notice) => notifier.send(notice),
+				articleTitle: async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null,
 			}, { warn: (message) => server.config.logger.warn(`[studio] ${message}`), disabled }));
 			// A page app's file changed: its windows load it again (a project app's own server does that for it).
 			const changedApps = new Map();
@@ -271,6 +294,7 @@ export default function studioDev({ site, builds } = {}) {
 				automations.stop();
 				memoryDream.stop();
 				notifier.stop();
+				sessionNotices.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);

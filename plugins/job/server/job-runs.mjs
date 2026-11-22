@@ -137,9 +137,12 @@ export class JobRuns {
 
 	/**
 	 * @param {import('@blog/kernel/server.mjs').StudioFiles} files the articles' folders (the dev server's `ctx.server.files`)
-	 * @param {{ programs: { get(name: string): import('@blog/compute/programs.mjs').JobProgram | null, list(): import('@blog/compute/programs.mjs').JobProgram[] }, hosts: import('./compute-hosts.mjs').ComputeHosts, stateFile: string, shellFor?: (host: object) => JobShell, now?: () => Date, intervals?: Partial<typeof INTERVALS>, limits?: Partial<typeof LIMITS> }} options
+	 * @param {{ programs: { get(name: string): import('@blog/compute/programs.mjs').JobProgram | null, list(): import('@blog/compute/programs.mjs').JobProgram[] }, hosts: import('./compute-hosts.mjs').ComputeHosts, stateFile: string, shellFor?: (host: object) => JobShell, now?: () => Date, intervals?: Partial<typeof INTERVALS>, limits?: Partial<typeof LIMITS>, ended?: ((slug: string, record: Record<string, any>, folder: string) => void) | null }} options
+	 * `ended`: told of each run this server saw end (done, failed, stopped, lost), with its run.json as it is now and its
+	 * folder; not of one found over when it is first looked at after a start (it ended while the Studio was closed)
 	 */
-	constructor(files, { programs, hosts, stateFile, shellFor = (host) => new JobShell(host), now = () => new Date(), intervals = {}, limits = {} }) {
+	constructor(files, { programs, hosts, stateFile, shellFor = (host) => new JobShell(host), now = () => new Date(), intervals = {}, limits = {}, ended = null }) {
+		this.ended = ended;
 		this.files = files;
 		this.programs = programs;
 		this.hosts = hosts;
@@ -291,7 +294,8 @@ export class JobRuns {
 			this.#schedule();
 		} catch (error) {
 			this.#entries.delete(key);
-			await this.#update(entry, { state: 'failed', finished: this.now().toISOString(), error: `没能开始：${error.message}` }).catch(() => {}); // i18n-ignore: kept in run.json
+			const failed = await this.#update(entry, { state: 'failed', finished: this.now().toISOString(), error: `没能开始：${error.message}` }).catch(() => null); // i18n-ignore: kept in run.json
+			if (failed) this.#ended(entry, failed);
 		} finally {
 			this.#busy.delete(key);
 			if (staging) await rm(staging, { recursive: true, force: true }).catch(() => {});
@@ -340,7 +344,8 @@ export class JobRuns {
 			if (!entry || typeof entry !== 'object') continue;
 			const record = await this.#read(entry.slug, entry.id, entry.run).catch(() => null);
 			if (!record || FINISHED_STATES.includes(record.state)) continue;
-			this.#entries.set(this.#key(entry), { ...entry, misses: 0, next: 0 });
+			// Not seen going yet by this server: found over at its first look, it ended while the Studio was closed.
+			this.#entries.set(this.#key(entry), { ...entry, misses: 0, next: 0, unseen: true });
 		}
 		await this.#save();
 		this.#schedule();
@@ -427,6 +432,7 @@ export class JobRuns {
 			}
 			if (probe.state === 'running' || probe.state === 'queued') {
 				entry.misses = 0;
+				entry.unseen = false;
 				const record = await this.#read(entry.slug, entry.id, entry.run);
 				if (record.state !== probe.state) await this.#update(entry, { state: probe.state, started: probe.state === 'running' ? record.started ?? this.now().toISOString() : record.started });
 			}
@@ -489,10 +495,20 @@ export class JobRuns {
 		const finished = this.now().toISOString();
 		// One queued (Slurm) that ran and exited between two looks was never seen running: started by the time it ended.
 		const { started } = await this.#read(entry.slug, entry.id, entry.run);
-		await this.#update(entry, { state, exitCode: probe.code, started: started ?? (probe.state === 'exit' ? finished : null), finished, files, error });
+		const over = await this.#update(entry, { state, exitCode: probe.code, started: started ?? (probe.state === 'exit' ? finished : null), finished, files, error });
 		this.#entries.delete(this.#key(entry));
 		this.#problems.delete(this.#key(entry));
 		await this.#save();
+		if (!entry.unseen) this.#ended(entry, over);
+	}
+
+	/** Those told of runs that end (`ended`), told; what they do is theirs. */
+	#ended(entry, record) {
+		try {
+			this.ended?.(entry.slug, record, this.#runDirectory(entry.slug, entry.id, entry.run));
+		} catch {
+			// The host's: the runs go on.
+		}
 	}
 
 	async #problem(entry, message) {
@@ -524,7 +540,7 @@ export class JobRuns {
 	/** Where each running job is, for the next start of the Studio. */
 	#save() {
 		const runs = {};
-		for (const [key, { next, misses, cut, ...entry }] of this.#entries) runs[key] = entry;
+		for (const [key, { next, misses, cut, unseen, ...entry }] of this.#entries) runs[key] = entry;
 		this.#saving = this.#saving.then(async () => {
 			await mkdir(dirname(this.stateFile), { recursive: true });
 			await this.files.writeText(this.stateFile, `${JSON.stringify({ runs }, null, '\t')}\n`);

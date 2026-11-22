@@ -27,6 +27,13 @@ export type StudioServer = {
 	files: StudioFiles;
 	/** The server's log. */
 	logger: { info(message: string): void; warn(message: string): void };
+	/**
+	 * Tells the author something of itself, where they are (主动告诉你: at the Mac the page says it; away, their
+	 * channels): sent once per `key`, as the Studio's settings say. None where nothing can be told (tests).
+	 */
+	notify?(notice: { kind: 'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found'; title: string; body?: string; key?: string | null; urgent?: boolean }): Promise<unknown>;
+	/** An article's title (null when it has none, or is not there). */
+	articleTitle?(slug: string): Promise<string | null>;
 };
 
 declare module '@deepseek-ai/cordis' {
