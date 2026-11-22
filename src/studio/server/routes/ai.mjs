@@ -12,10 +12,12 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, programEnv, articleFolder }) {
+export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, aiUsage, programEnv, articleFolder }) {
 	// AI 设置: the page sees no key, only whether there is one.
 	api.get('/ai/settings', () => aiSettings.shown());
 	api.put('/ai/settings', async ({ json }) => aiSettings.set(await json()));
+	// 设置 › AI › 用量: what the conversations used in the last 7 or 30 days (`range`: 7d, 30d), or ever (all).
+	api.get('/ai/usage', ({ query }) => aiUsage.query(query.get('range') ?? '7d'));
 
 	// A shell for the 终端 tab: in the notes' folder, the open article's folder, or the drive.
 	api.post('/terminal', async ({ json }) => {

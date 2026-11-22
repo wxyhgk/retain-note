@@ -531,3 +531,37 @@ test('woken twice at once (a word said just as another model is chosen): one age
 	// Started once: one `starting`, then `idle`.
 	assert.equal(states.filter((state) => state === 'starting').length, 1);
 });
+
+test('what each turn used, as its agent says it, noted for 用量: its tokens with its answer, what its cost grew by; nothing made up', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const noted = [];
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, usage: { record: (entry) => noted.push(entry) } });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const idle = () => new Promise((resolve) => {
+		const stop = session.subscribe(() => {
+			if (session.state !== 'idle') return;
+			queueMicrotask(() => stop());
+			resolve();
+		});
+	});
+	session.prompt('用量');
+	await idle();
+	assert.deepEqual(noted, [
+		{ conversation: session.id, agent: 'claude', agentName: 'Claude', model: 'Small', cost: 0.42, currency: 'USD' },
+		{ conversation: session.id, agent: 'claude', agentName: 'Claude', model: 'Small', input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, turn: true },
+	]);
+	// The whole of it said again, grown: what it grew by.
+	noted.length = 0;
+	session.prompt('用量');
+	await idle();
+	assert.equal(noted[0].cost.toFixed(2), '0.42');
+	// A turn its agent says nothing of: nothing noted.
+	noted.length = 0;
+	session.prompt('你好');
+	await idle();
+	assert.deepEqual(noted, []);
+});

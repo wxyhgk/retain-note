@@ -36,6 +36,7 @@ import { LocaleSettings, studioSettingsFile } from '../studio/server/locale-sett
 import { notesRoot } from '../studio/server/notes-root.mjs';
 import { PluginSettings } from '../studio/server/plugin-settings.mjs';
 import { AiSettings } from '../studio/server/ai/ai-settings.mjs';
+import { AiUsage } from '../studio/server/ai/ai-usage.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
 import { studioApi } from '../studio/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -165,7 +166,9 @@ export default function studioDev({ site, builds } = {}) {
 			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
 			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell });
+			// What each of their turns used, as the agent says it (设置 › AI › 用量), in the Studio's cache (out of git).
+			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, usage: aiUsage });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -286,6 +289,7 @@ export default function studioDev({ site, builds } = {}) {
 				pluginSettings,
 				localeSettings: new LocaleSettings(settingsFile),
 				aiSettings,
+				aiUsage,
 				agentSettings,
 				conversations,
 				panelModels: new PanelModels(settingsFile),

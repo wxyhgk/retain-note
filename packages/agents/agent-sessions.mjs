@@ -87,17 +87,21 @@ export class AgentSessions {
 	#inProcess = null;
 	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
 	tell = plainTell;
+	/** Where what the agents say their turns used is noted (the host's: 设置 › AI › 用量); none: not noted. */
+	usageLog = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
 	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
-	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions)
+	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `usage`: where
+	 * what each turn used is noted, as its agent says it (none: not noted)
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null }) {
 		this.binFolder = binFolder;
+		this.usageLog = usage;
 		this.#inProcess = inProcess;
 		this.tell = tell;
 		this.shell = shell;
@@ -215,6 +219,7 @@ export class AgentSessions {
 	}
 
 	async #open(session, agent, env, again) {
+		session.usageLog = this.usageLog;
 		const path = `${this.binFolder}${delimiter}${env.PATH ?? (await this.#loginPath())}`;
 		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
@@ -493,6 +498,15 @@ class AgentSession {
 	modes = null;
 	commands = [];
 	usage = null;
+	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
+	usageLog = null;
+	/** What its agent last said the conversation has cost (in this adapter: a new one starts again from nothing). */
+	#costSaid = null;
+	/**
+	 * The model its agent last said it used (Claude Code, with what the conversation cost: `_meta['_claude/model']`), for
+	 * the turn's tokens said just after, so that both are one model's.
+	 */
+	#modelSaid = null;
 	#child = null;
 	/** pi served in this process instead of a child (AgentSessions' `inProcess`): how to stop it. */
 	#here = null;
@@ -646,6 +660,8 @@ class AgentSession {
 			this.#stderr = '';
 			this.#setState('starting');
 		}
+		this.#costSaid = null;
+		this.#modelSaid = null;
 		const app = client({ name: 'studio' })
 			.onNotification('session/update', ({ params }) => this.#update(params.update))
 			.onRequest('session/request_permission', ({ params, signal }) => this.#askLeave(params, signal))
@@ -987,6 +1003,7 @@ class AgentSession {
 				// Stopped by force meanwhile (#forceStop): over already.
 				if (this.#turns !== turnNumber) return;
 				this.#settle();
+				this.#turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
 				if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
@@ -1280,11 +1297,63 @@ class AgentSession {
 				break;
 			case 'usage_update':
 				this.usage = { used: update.used, size: update.size, cost: update.cost ?? this.usage?.cost ?? null };
+				this.#costGrew(update);
 				break;
 			default:
 				return;
 		}
 		this.#tell({ type: 'session', session: this.summary() });
+	}
+
+	/**
+	 * What a turn used, as its agent says it with its answer (ACP's `usage`; pi's in this process also its cost and model,
+	 * in `_meta.studio`), noted; an agent that says nothing has nothing noted.
+	 */
+	#turnUsed(done) {
+		const usage = done?.usage;
+		const said = done?._meta?.studio ?? {};
+		if (!usage || typeof usage !== 'object') return;
+		const count = (value) => (Number.isFinite(value) && value >= 0 ? value : 0);
+		this.#noteUsage({
+			...(typeof said.model === 'string' ? { model: said.model } : this.#modelSaid ? { model: this.#modelSaid } : {}),
+			input: count(usage.inputTokens),
+			output: count(usage.outputTokens),
+			cacheRead: count(usage.cachedReadTokens),
+			cacheWrite: count(usage.cachedWriteTokens),
+			...(Number.isFinite(said.cost?.amount) ? { cost: said.cost.amount, currency: said.cost.currency || 'USD' } : {}),
+			turn: true,
+		});
+	}
+
+	/**
+	 * What the conversation has cost so far, as its agent says it (Claude Code: the whole of it, each turn): what it grew
+	 * by noted. Less than before is an agent started again, counting from nothing.
+	 */
+	#costGrew(update) {
+		const cost = update.cost;
+		if (!cost || !Number.isFinite(cost.amount)) return;
+		const before = this.#costSaid;
+		this.#costSaid = cost;
+		const grown = before && before.currency === cost.currency && cost.amount >= before.amount ? cost.amount - before.amount : cost.amount;
+		const model = update._meta?.['_claude/model'];
+		if (typeof model === 'string' && model) this.#modelSaid = model;
+		if (grown > 0) this.#noteUsage({ ...(typeof model === 'string' ? { model } : {}), cost: grown, currency: cost.currency || 'USD' });
+	}
+
+	#noteUsage(entry) {
+		if (!this.usageLog) return;
+		try {
+			this.usageLog.record({ conversation: this.id, agent: this.agent.id, agentName: this.agent.name, ...entry, model: entry.model || this.#modelName() });
+		} catch {
+			// Not noted: the conversation goes on.
+		}
+	}
+
+	/** The model chosen, as the panel names it ('' when it has no choice of models). */
+	#modelName() {
+		const option = this.#shownOptions().find((entry) => entry.category === 'model' && entry.type === 'select');
+		if (!option) return '';
+		return modelChoices(option).find((choice) => choice.value === option.currentValue)?.name ?? String(option.currentValue ?? '');
 	}
 
 	/** Its words or thinking: added to the last item if that is the same (the same message), else a new one. */
@@ -1417,6 +1486,12 @@ const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
  * process, the ACP stream to speak to it over, and how to stop it.
  * @typedef {{ stream: ReturnType<typeof ndJsonStream>, stop: () => void }} PiServed
  * @typedef {(env: Record<string, string>) => PiServed | Promise<PiServed>} InProcess
+ */
+
+/**
+ * Where what the agents say their turns used is noted (the Studio's ai-usage.mjs): a turn's tokens (`turn`), or what a
+ * conversation's cost grew by; what an agent did not say is left out.
+ * @typedef {{ record(entry: { conversation: string, agent: string, agentName?: string, model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cost?: number, currency?: string, turn?: boolean }): void }} UsageLog
  */
 
 /** What a conversation made ready is for: the same agent, place, and service. */
