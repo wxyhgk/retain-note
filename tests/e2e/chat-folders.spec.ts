@@ -313,8 +313,8 @@ test('a conversation the AI filed: marked 「AI 放的」; 撤销 AI 的归类 p
 });
 
 test('先问我: where the AI would put a conversation, under it; 放进 puts it there (a new folder made), 不用 takes the question away', async ({ page }) => {
-	const one = seedChat(1, '要放进去的', 1);
-	const two = seedChat(2, '不想放的', 1);
+	const one = seedChat(91, '要放进去的', 1);
+	const two = seedChat(92, '不想放的', 1);
 	seedLibrary({
 		folders: [{ id: 'f-hf', name: 'HF 推导' }],
 		chats: { [one]: { suggest: { newFolder: { name: 'OCR 调研', parent: null }, why: '讲的是 OCR 模型', at: Date.now() } }, [two]: { suggest: { folder: 'f-hf', why: '讲 HF', at: Date.now() } } },

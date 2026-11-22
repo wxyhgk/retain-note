@@ -322,7 +322,8 @@ export class AgentSessions {
 		const session = this.#sessions.get(id);
 		if (session) {
 			if (by === 'ai' && session.named) return null;
-			session.retitle(name, by);
+			// Told once kept: told first, what keeps it on each change would keep it as spoken in now.
+			session.retitle(name, by, { tell: false });
 			if (this.store && spokenTo(session)) {
 				// Named, not spoken in: when it was last spoken in stays as it was.
 				const updated = session.updated;
@@ -330,6 +331,7 @@ export class AgentSessions {
 				session.updated = record.updated = updated;
 				await this.store.save(record);
 			}
+			session.announce();
 		} else if (this.store) {
 			const { aiTitled, ...record } = await this.store.read(id);
 			if (by === 'ai' && record.named) return null;
@@ -467,7 +469,7 @@ export class AgentSessions {
 	#keep(session) {
 		if (!this.store) return;
 		session.subscribe((event) => {
-			if (event.type === 'all' || !spokenTo(session) || this.#closed) return;
+			if (event.type === 'all' || event.titled || !spokenTo(session) || this.#closed) return;
 			// After this event has reached every follower: the page written tells them after it, not before.
 			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && this.#page(session));
 			clearTimeout(this.#saving.get(session));
@@ -679,12 +681,20 @@ class AgentSession {
 		this.#tell({ type: 'session', session: this.summary() });
 	}
 
-	/** Named by the author (`you`), or titled by the host's AI (`ai`): followers told. */
-	retitle(title, by = 'you') {
+	/** Named by the author (`you`), or titled by the host's AI (`ai`): followers told (`tell`; else by `announce`). */
+	retitle(title, by = 'you', { tell = true } = {}) {
 		this.title = title;
 		this.named = by !== 'ai';
 		this.aiTitled = by === 'ai';
-		this.#tell({ type: 'session', session: this.summary() });
+		if (tell) this.announce();
+	}
+
+	/**
+	 * Followers told its title now (`titled`: not a change to keep as spoken in — AgentSessions' rename has kept it, as
+	 * it was last spoken in).
+	 */
+	announce() {
+		this.#tell({ type: 'session', session: this.summary(), titled: true });
 	}
 
 	/** The title its agent gave it, or (Codex gives none) the start of what the author said first. */

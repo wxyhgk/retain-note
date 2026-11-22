@@ -111,12 +111,20 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 		const titles = Object.fromEntries(conversations.filter((entry) => SEEDED.includes(entry.id)).map((entry) => [entry.id, [entry.title, entry.titledBy]]));
 		expect(titles).toEqual({ [SCF]: ['HF 推导：SCF 收敛问题', 'ai'], [MEETING]: ['组会幻灯片准备', 'ai'], [IDLE]: ['试一下功能', 'ai'] });
 
-		// Undone (撤销): back where it was, and not filed again.
+		// Undone (撤销): back where it was, and not filed again (nor asked of the model again). Other conversations of
+		// this test server (other tests') may be gone over meanwhile: only this one is looked at.
 		await call(page, 'POST', `/api/studio/library/chats/${SCF}/undo`);
 		const asked = stand.asked.length;
+		const clicked = Date.now();
 		await shown.locator('#chat-tidy-run').click();
-		await expect(shown.locator('#chat-tidy-run-line')).toContainText('没有要整理的对话', { timeout: 15_000 });
-		expect(stand.asked.length).toBe(asked);
+		// That run over (begun after the click, not running any more).
+		await expect
+			.poll(async () => {
+				const tidy = (await call(page, 'GET', '/api/studio/chat-tidy')) as { running: boolean; run: { started: number; state: string } | null };
+				return !tidy.running && (tidy.run?.started ?? 0) >= clicked - 1000;
+			}, { timeout: 30_000 })
+			.toBe(true);
+		expect(stand.asked.slice(asked).some((content) => content.includes('SCF 为什么不收敛'))).toBe(false);
 		expect(((await call(page, 'GET', '/api/studio/library')) as Library).chats[SCF].folder ?? null).toBeNull();
 	} finally {
 		for (const id of SEEDED) await call(page, 'POST', `/api/studio/conversations/${id}/delete`).catch(() => {});
