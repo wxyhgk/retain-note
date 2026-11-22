@@ -186,7 +186,9 @@ test('pairs: typed in, the closer stepped over, an empty pair kept while typing 
 	state = type(state, '图');
 	const pair: Pair = { open: 2, close: 4, openText: '(', closeText: ')' };
 	assert.deepEqual(mapPair(state.tr.insertText('2', 4), pair), { ...pair, close: 5 });
-	assert.equal(mapPair(state.tr.insertText('x', 1), pair), null, 'a change outside it');
+	assert.deepEqual(mapPair(state.tr.insertText('x', 1), pair), { ...pair, open: 3, close: 5 }, 'a change clear of it');
+	assert.deepEqual(mapPair(state.tr.insertText('x', 2), pair), { ...pair, open: 3, close: 5 }, 'just before the opener');
+	assert.equal(mapPair(state.tr.delete(1, 3), pair), null, 'the opener deleted');
 	assert.equal(mapPair(state.tr.delete(4, 5), pair), null, 'the closer deleted');
 	const quoted = type(atEnd(doc(p('他说 '))), '"');
 	assert.equal(quoted.doc.firstChild!.textContent, '他说 “”');

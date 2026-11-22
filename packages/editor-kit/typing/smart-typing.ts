@@ -302,17 +302,22 @@ function elsewhere(tr: Transaction): boolean {
 	return Boolean(tr.getMeta('history$') || tr.getMeta('paste') || ui === 'paste' || ui === 'drop' || ui === 'cut');
 }
 
-/** `pair` after `tr`: kept while every change is between its opener and closer (typing in it), and both are still there. */
+/**
+ * `pair` after `tr`: kept while each change is between its opener and closer (typing in it) or clear of both (a long
+ * article's next part put in far away), and both are still there; a change touching either lets it go.
+ */
 export function mapPair(tr: Transaction, pair: Pair): Pair | null {
 	let { open, close } = pair;
 	for (const step of tr.steps as Step[]) {
 		const map = step.getMap();
-		let inside = true;
+		let kept = true;
 		map.forEach((oldStart, oldEnd) => {
-			if (oldStart < open + 1 || oldEnd > close) inside = false;
+			const inside = oldStart >= open + 1 && oldEnd <= close;
+			const clear = oldEnd <= open || oldStart >= close + 1;
+			if (!inside && !clear) kept = false;
 		});
-		if (!inside) return null;
-		open = map.map(open, -1);
+		if (!kept) return null;
+		open = map.map(open, 1);
 		close = map.map(close, 1);
 	}
 	const { doc } = tr;
