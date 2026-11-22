@@ -51,10 +51,11 @@ SOFTWARE.
 
 ## OpenMuse
 
-<https://github.com/OpenMuseAgent/OpenMuse>，MIT License。下面这个文件改写自它（文件开头也写着出处）：
+<https://github.com/OpenMuseAgent/OpenMuse>，MIT License。下面这些文件改写自它（每个文件开头也写着出处）：
 
 | Studio 里的文件 | OpenMuse 里的来源 |
 |---|---|
+| `src/studio/server/ai/memory-guards.mjs` | `openmuse/memory/consolidate.py`（整理记忆的检查：改写的一行不添新词、不删作者自己写的、一次最多改五分之一） |
 | `packages/agents/quiet.mjs` | `openmuse/prompts.py`（`QUIET_MARKER`、`split_quiet`；告诉 AI 的话照它的 `SURFACING` 写在 `src/studio/server/ai/automation-dispatch.mjs`） |
 
 ```

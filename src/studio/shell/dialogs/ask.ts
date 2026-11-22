@@ -85,18 +85,20 @@ export function importChats(done: (ids: string[], failed: string[]) => void): vo
 	openDialog('importChats', { done });
 }
 
-/** How 设置 › AI › 记忆 opens a conversation it names in the AI panel (main.ts gives it; none in a window of its own). */
-let memoryChat: ((id: string) => void) | null = null;
-/** The last run of 整理记忆 the author has seen the proposals of (wiring/memory-notice.ts). */
-let memorySeen: ((run: DreamRun | null) => void) | undefined;
-export function provideMemory(host: { openChat(id: string): void; seen?(run: DreamRun | null): void }): void {
-	memoryChat = host.openChat;
-	memorySeen = host.seen;
+/**
+ * What 设置 › AI › 记忆 is given of the Studio around it (main.ts gives it; none in a window of its own): how a
+ * conversation it names is opened in the AI panel, how a note it names is opened (`openArticle`) and called (its title,
+ * null when there is no such note), the last run of 整理记忆 whose proposals the author has seen (wiring/memory-notice.ts).
+ */
+export type MemoryHost = { openChat(id: string): void; openArticle?(slug: string): void; articleTitle?(slug: string): string | null; seen?(run: DreamRun | null): void };
+let memoryGiven: MemoryHost | null = null;
+export function provideMemory(host: MemoryHost): void {
+	memoryGiven = host;
 }
 
-/** What 记忆 (MemorySettings.tsx) is given of the Studio around it: how a conversation is opened, the proposals seen. */
-export function memoryHost(): { openChat: ((id: string) => void) | null; seen?(run: DreamRun | null): void } {
-	return { openChat: memoryChat, seen: memorySeen };
+/** What 记忆 (MemorySettings.tsx) is given of the Studio around it (provideMemory): what it was not given, null. */
+export function memoryHost(): { openChat: ((id: string) => void) | null; openArticle: ((slug: string) => void) | null; articleTitle(slug: string): string | null; seen?(run: DreamRun | null): void } {
+	return { openChat: memoryGiven?.openChat ?? null, openArticle: memoryGiven?.openArticle ?? null, articleTitle: (slug) => memoryGiven?.articleTitle?.(slug) ?? null, seen: memoryGiven?.seen };
 }
 
 /**
