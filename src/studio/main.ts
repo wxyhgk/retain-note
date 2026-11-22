@@ -119,6 +119,7 @@ mountShell(shell, {
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
 	importNotion: () => pages.importNotion(),
+	clipWeb: () => void pages.clipWeb(),
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	searchChats: () => searchChats((id) => chat.openChat(id)),
@@ -890,6 +891,7 @@ const quickFind = createQuickFind({
 			{ key: 'studio:import-files', label: t('导入 Markdown 文件…'), icon: '⇪', hint: '.md .zip', run: () => void pages.importMarkdown('files') },
 			{ key: 'studio:import-folder', label: t('导入 Markdown 文件夹…'), icon: '⇪', run: () => void pages.importMarkdown('folder') },
 			{ key: 'studio:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
+			{ key: 'studio:clip-web', label: t('剪藏网页…'), icon: '⇣', hint: t('网址上的文章存成一个页面'), run: () => void pages.clipWeb() },
 		];
 		const theme = { key: 'studio:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
 		const spacing = { key: 'studio:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };

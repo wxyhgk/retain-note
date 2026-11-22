@@ -33,6 +33,9 @@
  *   added after the author's words
  * @property {(article: { title: string, path: string }) => string} editing how the AI in the editor is told what it
  *   helps change (inline-ai.mjs `promptFor`): its first line
+ * @property {(text: string) => ({ title: string, kind?: string, input?: unknown, run: () => Promise<{ context?: Record<string, unknown>, output?: string, failed?: boolean }> } | null)} [before]
+ *   what the host does before the agent is told `text`, if anything (the Studio: the page a link said alone is to,
+ *   read): shown as a step (`title`, an ACP tool `kind`), what it found (`context`) told with what was said
  */
 
 /** The lines `start`–`end`, as an agent is told them. */

@@ -38,6 +38,9 @@ export function createArticleFrontmatterSchema(image = null) {
 		// From RetainPDF's 读书笔记 (a page of notes per book, taken out 2026-11-05): the book, or the page they were all
 		// under (`books: true`). Still read, so those pages are pages as any; nothing is done with it.
 		retainpdf: z.object({ document: z.string().optional(), job: z.string().optional(), books: z.boolean().optional() }).optional(),
+		// A page clipped from the web (剪藏网页): the address it was read from, and the site.
+		source: z.string().url().optional(),
+		site: z.string().optional(),
 	});
 }
 
@@ -139,6 +142,8 @@ const PROPERTY_PROBLEMS = Object.freeze({
 	order: '顺序（order）应是一个数',
 	props: '属性（props）应是「列名: 值」，如 { "方法": "B3LYP" }',
 	type: 'type 只能是 database（这一页是数据库）',
+	source: '来源（source）应是一个网址',
+	site: '网站（site）应是文字',
 });
 
 /**

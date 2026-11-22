@@ -83,6 +83,50 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.createPage(args),
 	},
 	{
+		name: 'clip_url',
+		description: '剪藏网页：读一个网址上的文章（正文转成 Markdown，图片保留为链接，公式保留），存成一个新的草稿页面，页面属性里记下来源网址（source）和网站（site）。parent、link、link_after 和 create_page 一样。正文太短（多半是要运行 JavaScript 才显示的网页）会先用后台浏览器打开再读，还读不到就报错说明原因。返回新页面的文件夹名、标题、字数，是否因太长截断（约 2.4 万字）。作者要把网页存成笔记时用它；只想看网页内容用 web_fetch。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				url: text('网页的地址（http 或 https）'), // i18n-ignore: for the AI
+				parent: text('放在哪个页面下面（文件夹名）；不给就放在最上层'), // i18n-ignore: for the AI
+				link: { type: 'boolean', description: '在上级页面里放链到新页面的链接；默认 true' }, // i18n-ignore: for the AI
+				link_after: text('链接放在上级页面的哪里：一个标题或一句话里的几个字；不给就放在末尾'), // i18n-ignore: for the AI
+			},
+			required: ['url'],
+		},
+		run: (ops, args) => ops.clipUrl(args),
+	},
+	{
+		name: 'web_fetch',
+		description: '读一个网页：HTML 转成可读的 Markdown（文章正文、标题、列表、表格、代码、公式，图片和链接是网址），别的文字（JSON、纯文本）照原样。一次给一部分（默认 2.4 万字），带 length（总长）和 next（下一部分从哪开始，传给 offset）。不读本机和内网的地址。读到的字太少会在 note 里说（多半是要运行 JavaScript 的网页）：这时不要猜它写了什么。读过的网页 15 分钟内再读不会重新下载。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				url: text('网页的地址（http 或 https；没写 https:// 会补上）'), // i18n-ignore: for the AI
+				offset: { type: 'number', description: '从第几个字符开始（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多给多少字符（默认 24000，最多 48000）' }, // i18n-ignore: for the AI
+			},
+			required: ['url'],
+		},
+		run: (ops, args) => ops.webFetch(args),
+	},
+	{
+		name: 'web_search',
+		description: '在网上搜索（DuckDuckGo）：每个结果的标题、网址和摘要。要看某个结果的内容，再用 web_fetch 读它的网址。allowed_domains 只要这些网站的结果，blocked_domains 不要这些网站的结果（两个只能给一个；写域名，比如 wikipedia.org，子域名也算）。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('搜什么'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几个结果，默认 10，最多 25' }, // i18n-ignore: for the AI
+				allowed_domains: { type: 'array', items: { type: 'string' }, description: '只要这些网站的结果' }, // i18n-ignore: for the AI
+				blocked_domains: { type: 'array', items: { type: 'string' }, description: '不要这些网站的结果' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.webSearch(args),
+	},
+	{
 		name: 'edit_page',
 		description: '改一篇正文里的一段：old 是正文里的原文（一字不差，要只出现一次，不够就多带几句前后文），new 是改成的样子（空字符串就是删掉）；all: true 把每一处都改。只改属性之后的正文，属性用 update_page 改。改之前的版本存进历史；Studio 里开着这篇时作者会逐处接受或拒绝。返回改在第几行和改完后页面的问题。在命令行里、或手边没有编辑工具时改正文用它；有编辑工具的，直接编辑 index.md 的正文也行（属性不能这样改）。', // i18n-ignore: for the AI
 		input: {

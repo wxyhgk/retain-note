@@ -37,6 +37,9 @@ import { t } from '@blog/i18n/index.mjs';
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
 const PAGE_PART = 40_000;
 
+/** Reading the web (server/web/), loaded when first asked for: the command line and the MCP server start without it. */
+const web = () => Promise.all([import('../server/web/web-article.mjs'), import('../server/web/web-clip.mjs'), import('../server/web/web-search.mjs')]).then(([article, clip, search]) => ({ ...article, ...clip, ...search }));
+
 export class StudioOpsError extends Error {
 	constructor(message) {
 		super(message);
@@ -228,6 +231,32 @@ export function createStudioOps({ root, site } = {}) {
 				await articles.save(folder, { source: setFrontmatterProps(source, values), expectedRevision: revision });
 			}
 			return { slug: folder, address: `/blog/${folder}/`, parent, ...(linked ? { linked: true } : {}) };
+		},
+
+		/**
+		 * 剪藏网页: the article at `url` read (web-article.mjs: its main text as Markdown, pictures as links, formulas
+		 * kept) and made a draft page, as create_page makes one (under `parent`, linked from it); its properties say
+		 * where it is from (`source`, `site`). A page with too little read (one made by its JavaScript) is said so.
+		 */
+		/** @param {{ url: string, parent?: string, link?: boolean, link_after?: string }} args */
+		async clipUrl({ url, parent = '', link = true, link_after = '' }) {
+			if (parent) await find(parent);
+			const { fetchArticle, withClipSource } = await web();
+			const article = await fetchArticle(url);
+			const made = await this.createPage({ title: article.title, parent, body: article.markdown, link, link_after });
+			const { source, revision } = await articles.read(made.slug);
+			await articles.save(made.slug, { source: withClipSource(source, { url: article.finalUrl, site: article.site }), expectedRevision: revision });
+			return { ...made, title: article.title, source: article.finalUrl, site: article.site, chars: article.chars, truncated: article.truncated, ...(article.rendered ? { rendered: true } : {}) };
+		},
+
+		/** A page of the web read (web_fetch): its article as Markdown (other text as it is), a part at a time. */
+		async webFetch(args) {
+			return (await web()).webFetch(args ?? {});
+		},
+
+		/** The web searched (web_search, DuckDuckGo): titles, addresses, what each says. */
+		async webSearch(args) {
+			return (await web()).webSearch(args ?? {});
 		},
 
 		/**

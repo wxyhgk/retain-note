@@ -43,6 +43,8 @@ if (process.env.E2E_MILKDOWN_SOURCE !== '1') process.env.STUDIO_MILKDOWN_BUNDLED
 // The terminal's shell without the author's own startup files (ZDOTDIR, for zsh): a conda or a prompt theme there took
 // it ten seconds and more to start with other test servers beside it, and the tests are the same on every machine.
 process.env.ZDOTDIR = mkdtempSync(join(tmpdir(), 'studio-e2e-zsh-'));
+// 剪藏网页 and the AI's web tools read the tests' stand-in for the web (src/studio/server/web/fixtures/fake-web.mjs), on this machine.
+process.env.STUDIO_WEB_ALLOW_LOCAL = '1';
 /**
  * The editor's fork as it is: its commit and what is changed in it. Vite keys its bundle of the dependencies on the
  * lockfile, not on source linked in (the fork's), so a change to the fork was not in the tests till its cache was

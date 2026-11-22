@@ -54,6 +54,8 @@ export type ShellActions = {
 	importMarkdown(kind: 'files' | 'folder'): void;
 	/** 从 Notion 导入: a page or database shared with the Studio's Notion integration, chosen. */
 	importNotion(): void;
+	/** 剪藏网页: an address asked for, its article made a page. */
+	clipWeb(): void;
 	newChat(): void;
 	openChat(id: string): void;
 	/** 搜索对话: the conversations found by their words, the one chosen shown. */
@@ -123,6 +125,7 @@ export const ActionsContext = createContext<ShellActions>({
 	newPage: nothing,
 	importMarkdown: nothing,
 	importNotion: nothing,
+	clipWeb: nothing,
 	newChat: nothing,
 	openChat: nothing,
 	searchChats: nothing,
