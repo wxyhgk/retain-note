@@ -56,7 +56,8 @@ import type { ArticlePayload } from './types';
 import { createArticleActions } from './pages/article-actions';
 import { favoriteSlugs } from './pages/favorites';
 import { createArticleList } from './pages/article-list';
-import { watchDisk } from './common/disk-events';
+import { watchDisk, watchSemanticIndex } from './common/disk-events';
+import { semanticStatus, type SemanticProgress } from './api/semantic';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
@@ -860,6 +861,26 @@ watchDisk((changes) => {
 
 const backlinks = createBacklinks(shell.querySelector<HTMLElement>('#page-backlinks')!, { open: (slug, text) => void pages.openAt(slug, text) });
 
+// 按意思搜 indexing in the background: how far, under the search in the left column; not for the moment an edit takes
+// (one page indexed again), only once it has gone on a while.
+let indexingSince = 0;
+let indexingTimer = 0;
+const indexingShown = (progress: SemanticProgress) => {
+	window.clearTimeout(indexingTimer);
+	if (progress.state !== 'indexing' || !progress.total) {
+		indexingSince = 0;
+		shellState.set({ indexing: null });
+		return;
+	}
+	indexingSince ||= Date.now();
+	const show = () => shellState.set({ indexing: { done: progress.done, total: progress.total } });
+	const wait = indexingSince + 1500 - Date.now();
+	if (wait <= 0) show();
+	else indexingTimer = window.setTimeout(show, wait);
+};
+watchSemanticIndex(indexingShown);
+void semanticStatus().then(indexingShown, () => {});
+
 const quickFind = createQuickFind({
 	articles: () => articleList.articles(),
 	open: (slug, text) => pages.openAt(slug, text),
@@ -867,6 +888,8 @@ const quickFind = createQuickFind({
 		showView('drive');
 		void drive.page.reveal(path);
 	},
+	openChat: (id) => chat.openChat(id),
+	openSearchSettings: () => openSettings('ai-search'),
 	// `> …`: the plugins' commands, each app (opened, or at a command it gives), and making one.
 	async commands() {
 		const plugin = (pluginCommands()?.list() ?? []).map((command) => ({

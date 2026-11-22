@@ -10,8 +10,9 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function driveRoutes(api, { drive, driveText, testing }) {
-	const refresh = () => void driveText.refresh().catch(() => {});
+export function driveRoutes(api, { drive, driveText, testing, semantic }) {
+	// Read for its words, then (按意思搜) for their meaning.
+	const refresh = () => void driveText.refresh().then(() => semantic?.schedule(), () => {});
 	/** What changes in the drive is read for its words once the change is done. */
 	const changing = (handler) => (context) => {
 		context.response.once('finish', refresh);

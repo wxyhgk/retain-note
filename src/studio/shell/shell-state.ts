@@ -43,6 +43,8 @@ export type ShellState = {
 	/** The conversations of AI 问答, the latest first (null: not read yet), and the one shown. */
 	chats: Conversation[] | null;
 	chat: string | null;
+	/** 按意思搜 indexing in the background: how many sources of how many; null when it is not. */
+	indexing: { done: number; total: number } | null;
 };
 
 /** What the shell's buttons do: the rest of the Studio's (main.ts). */
@@ -106,6 +108,7 @@ function initialState(): ShellState {
 		tab: 'files',
 		chats: null,
 		chat: null,
+		indexing: null,
 	};
 }
 

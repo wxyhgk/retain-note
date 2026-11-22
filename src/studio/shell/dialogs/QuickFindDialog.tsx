@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { searchArticles, searchDrive } from '../../api/client';
+import { searchMeaning, type SemanticHit } from '../../api/semantic';
 import type { ArticleSummary } from '../../types';
 import { filterArticles } from '../../pages/tree/page-tree';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
@@ -15,6 +16,10 @@ export type QuickFindHost = {
 	open(slug: string, text?: string): void;
 	/** Shows a file of the drive (资料库) that was found. */
 	openDriveFile(path: string): void;
+	/** Shows a conversation of the AI panel (按意思搜 finds them too). */
+	openChat(id: string): void;
+	/** 设置 › AI › 按意思搜, for want of a model to search with. */
+	openSearchSettings(): void;
 	/** What can be run from here (`> …`, as Emacs's M-x): the plugins', the apps', the Studio's. */
 	commands(): Promise<QuickCommand[]>;
 };
@@ -44,7 +49,7 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean };
 
 /** What is typed to find commands, as in VS Code: `>` and their words. */
 const COMMANDS = '>';
@@ -57,6 +62,33 @@ function around(text: string, needle: string): string {
 }
 
 const article = (entry: { slug: string; title: string; icon?: string }): Row => ({ key: `a:${entry.slug}`, slug: entry.slug, title: entry.title, icon: entry.icon ?? '' });
+
+/** A passage's words on a line: Markdown's marks taken out, spaces made one. */
+const passageLine = (passage: string) =>
+	passage
+		.replace(/^#{1,6}\s+/gmu, '')
+		.replace(/[*_`>~]+/gu, '')
+		.replace(/\s+/gu, ' ')
+		.trim();
+
+/**
+ * What the page is shown at once a passage is opened: its heading (the editor finds the block holding it), or, under
+ * none, the first words of its first line of plain text (a formula, a link, a picture are not as written there).
+ */
+function whereIn(hit: SemanticHit): string {
+	if (hit.heading) return hit.heading;
+	const plain = hit.passage.split('\n').map((line) => line.trim()).find((line) => line && !/[$`[\]()<>|*_#]/u.test(line));
+	return plain ? plain.slice(0, 24) : '';
+}
+
+/** A passage found by its meaning, as a line: where it is (a page › its heading, a drive file, a conversation), its words. */
+function meaningRow(hit: SemanticHit, index: number, icons: Map<string, string>): Row {
+	const words = passageLine(hit.passage);
+	const shared = { key: `m:${index}:${hit.kind}:${hit.slug ?? hit.path ?? hit.chat}`, snippet: words.length > 180 ? `${words.slice(0, 180)}…` : words, long: true };
+	if (hit.kind === 'drive') return { ...shared, slug: '', drivePath: hit.path, drive: true, title: hit.title, icon: '▢' };
+	if (hit.kind === 'chat') return { ...shared, slug: '', chat: hit.chat, title: hit.title || t('AI 对话'), icon: '◇' };
+	return { ...shared, slug: hit.slug ?? '', text: whereIn(hit), title: hit.heading ? `${hit.title} › ${hit.heading}` : hit.title, icon: icons.get(hit.slug ?? '') ?? '' };
+}
 
 /** Titles match as they are typed; the text (and the drive's files) is asked of the server a moment later. */
 export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose(): void }) {
@@ -75,9 +107,16 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	}
 
 	const commands = useRef<QuickCommand[]>([]);
+	/** ⌘K searching by meaning (按意思), not by the words typed: notes, the drive's files, the AI's conversations. */
+	const [meaning, setMeaning] = useState(false);
+	/** What the search by meaning says at the foot: indexing still going on, nothing set, an error. */
+	const [meaningNote, setMeaningNote] = useState('');
+	const [searching, setSearching] = useState(false);
 
 	/** What is offered for `query` at once: where pages can go, the commands, or the titles (and, asked to link, the page to make). */
-	function atOnce(query: string): Row[] {
+	function atOnce(query: string, byMeaning = meaning): Row[] {
+		// By meaning: nothing until the server answers (a title holding the words typed is not what was asked).
+		if (ask.mode === 'find' && byMeaning && !query.startsWith(COMMANDS)) return [];
 		if (ask.mode === 'find' && query.startsWith(COMMANDS)) {
 			const wanted = query.slice(COMMANDS.length).trim().toLocaleLowerCase('zh-CN');
 			return commands.current
@@ -134,9 +173,55 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		setSelected(next[0]?.key ?? '');
 	}
 
+	/** 按意思 on or off (its button, or Tab in the field): what is shown for the words typed, found the other way. */
+	function toggleMeaning(): void {
+		const next = !meaning;
+		setMeaning(next);
+		setMeaningNote('');
+		const shown = atOnce(query.trim(), next);
+		setRows(shown);
+		setSelected(shown[0]?.key ?? '');
+	}
+
+	// By meaning: asked of the server once typing pauses (each question costs the model a vector).
 	useEffect(() => {
 		const wanted = query.trim();
-		if (ask.mode === 'place' || !wanted || wanted.startsWith(COMMANDS)) return;
+		if (ask.mode !== 'find' || !meaning || !wanted || wanted.startsWith(COMMANDS)) {
+			setSearching(false);
+			return;
+		}
+		const controller = new AbortController();
+		setSearching(true);
+		const timer = window.setTimeout(() => {
+			searchMeaning(wanted, controller.signal).then(
+				(found) => {
+					if (controller.signal.aborted) return;
+					setSearching(false);
+					const icons = new Map(host.articles().map((entry) => [entry.slug, entry.icon ?? '']));
+					const next: Row[] = found.configured
+						? found.results.map((hit, index) => meaningRow(hit, index, icons))
+						: [{ key: 's:settings', slug: '', settings: true, icon: '⚙', title: t('按意思搜还没有设置向量模型'), snippet: t('在「设置 › AI › 按意思搜」里填一个 OpenAI 兼容的 /embeddings 接口（比如本机 Ollama 的 bge-m3）。按 ↵ 打开设置') }];
+					setRows(next);
+					setSelected(next[0]?.key ?? '');
+					setMeaningNote(found.indexing ? (found.total ? t('还在建立索引（{done}/{total}），结果可能不全', { done: found.done, total: found.total }) : t('还在建立索引，结果可能不全')) : '');
+				},
+				(error: unknown) => {
+					if (controller.signal.aborted) return;
+					setSearching(false);
+					setRows([]);
+					setMeaningNote(error instanceof Error ? error.message : t('没能按意思搜'));
+				},
+			);
+		}, 300);
+		return () => {
+			window.clearTimeout(timer);
+			controller.abort();
+		};
+	}, [query, meaning]);
+
+	useEffect(() => {
+		const wanted = query.trim();
+		if (ask.mode === 'place' || meaning || !wanted || wanted.startsWith(COMMANDS)) return;
 		const controller = new AbortController();
 		const timer = window.setTimeout(() => {
 			// The drive's files follow the articles; not offered when an article is asked for.
@@ -173,12 +258,14 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [query]);
+	}, [query, meaning]);
 
 	function choose(key: string): void {
 		const row = rows.find((entry) => entry.key === key);
-		if (!row || (!row.slug && !row.drivePath && !row.file && !row.create && !row.command && row.place === undefined)) return;
+		if (!row || (!row.slug && !row.drivePath && !row.file && !row.create && !row.command && !row.chat && !row.settings && row.place === undefined)) return;
 		onClose();
+		if (row.settings) return host.openSearchSettings();
+		if (row.chat) return host.openChat(row.chat);
 		if (row.command) return commands.current.find((command) => command.key === row.command)?.run();
 		if (ask.mode === 'mention') ask.done(row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
 		else if (ask.mode === 'place') ask.done(row.place ?? row.slug);
@@ -192,19 +279,49 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			id="quick-find-dialog"
 			inputId="quick-find-input"
 			icon="⌕"
-			placeholder={ask.mode === 'place' ? ask.placeholder : ask.mode === 'pick' ? t('链接到哪个页面…') : ask.mode === 'mention' ? t('插入页面或文件…（这篇的文件、页面、资料库）') : t('搜索页面和资料库…（输入 > 找命令）')}
+			placeholder={
+				ask.mode === 'place'
+					? ask.placeholder
+					: ask.mode === 'pick'
+						? t('链接到哪个页面…')
+						: ask.mode === 'mention'
+							? t('插入页面或文件…（这篇的文件、页面、资料库）')
+							: meaning
+								? t('按意思搜笔记、资料库和 AI 对话…（问一个问题也行）')
+								: t('搜索页面和资料库…（输入 > 找命令）')
+			}
+			needle={meaning ? '' : undefined}
+			aside={
+				ask.mode === 'find' && (
+					<button
+						id="quick-find-meaning"
+						type="button"
+						aria-pressed={meaning}
+						title={t('按意思搜（Tab）：不要求字面一样，找意思相近的段落')}
+						className="h-6 flex-none rounded-md border px-2 text-xs text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+						onClick={() => {
+							toggleMeaning();
+							document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();
+						}}
+					>
+						{t('按意思')}
+					</button>
+				)
+			}
+			onTab={ask.mode === 'find' ? toggleMeaning : undefined}
 			query={query}
 			onQuery={typed}
 			rows={rows}
 			selected={selected}
 			onSelected={setSelected}
 			onChoose={choose}
-			empty={query.trim() ? t('没有找到') : t('还没有页面')}
+			empty={meaning ? (searching ? t('正在按意思找…') : query.trim() ? meaningNote || t('没有找到意思相近的段落') : t('问一个问题，或者描述要找的内容')) : query.trim() ? t('没有找到') : t('还没有页面')}
 			title={ask.mode === 'mention' ? t('插入') : t('搜索')}
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · <kbd>esc</kbd> {t('关闭')}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
+					{meaning && meaningNote && rows.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}
 			onClose={() => {

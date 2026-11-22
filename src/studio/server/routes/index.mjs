@@ -7,6 +7,7 @@ import { driveRoutes } from './drive.mjs';
 import { notionRoutes } from './notion.mjs';
 import { pluginRoutes } from './plugins.mjs';
 import { repoRoutes } from './repos.mjs';
+import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
 import { taskRoutes } from './tasks.mjs';
 import { webRoutes } from './web.mjs';
@@ -50,6 +51,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by
  * @property {import('../repos/repositories.mjs').Repositories} repositories 代码仓库: the git repositories the author keeps code in
+ * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
  */
 
 /** The Studio's API (/api/studio/…), every route of it. */
@@ -66,5 +68,6 @@ export function studioApi(studio) {
 	repoRoutes(api, studio);
 	notionRoutes(api, studio);
 	webRoutes(api, studio);
+	semanticRoutes(api, studio);
 	return api;
 }

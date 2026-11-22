@@ -248,6 +248,23 @@ export class DriveText {
 	}
 
 	/**
+	 * The files whose words are kept, as they are now (no refresh): where the drive is, each file's path and the version
+	 * its words were read from. For 按意思搜 (semantic/semantic-index.mjs), which refreshes when it wants.
+	 * @returns {Promise<{ root: string | null, files: Array<{ path: string, stamp: string }> }>}
+	 */
+	async texts() {
+		const root = await this.drive.root();
+		if (!root) return { root: null, files: [] };
+		const manifest = await this.#manifest(root);
+		return { root, files: Object.entries(manifest.files).filter(([, entry]) => entry.text).map(([path, entry]) => ({ path, stamp: `${entry.size}:${entry.modified}` })) };
+	}
+
+	/** A file's words as kept (`texts` gave its path); empty when they are gone. */
+	text(root, path) {
+		return isDrivePath(path) ? readFile(join(root, TEXT_FOLDER, `${path}.txt`), 'utf8').catch(() => '') : Promise.resolve('');
+	}
+
+	/**
 	 * Files whose name or words hold `query` (case aside): those by name
 	 * first, each with the words around its first match.
 	 * @returns {Promise<{ results: Array<{ path: string; inName: boolean; snippet?: string }>; indexing: boolean }>}

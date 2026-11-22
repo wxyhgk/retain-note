@@ -7,7 +7,7 @@ import { Command, CommandItem, CommandList } from '@studio/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
 
 /** A line of a finder: an icon, a title, a line under it; what was typed marked in both. */
-export type FinderRow = { key: string; icon: string; title: string; snippet?: string; drive?: boolean };
+export type FinderRow = { key: string; icon: string; title: string; snippet?: string; drive?: boolean; long?: boolean };
 
 /** `text` with each `needle` in it marked. */
 function Marked({ text, needle }: { text: string; needle: string }) {
@@ -42,6 +42,9 @@ export function Finder({
 	empty,
 	hint,
 	onClose,
+	aside,
+	onTab,
+	needle,
 }: {
 	id: string;
 	title: string;
@@ -57,8 +60,15 @@ export function Finder({
 	empty: string;
 	hint: ReactNode;
 	onClose(): void;
+	/** Beside the field, at its end (⌘K's 按意思). */
+	aside?: ReactNode;
+	/** Tab in the field (not Shift+Tab, nor while a word is being put together): this instead of leaving it. */
+	onTab?(): void;
+	/** What is marked in the lines found; the words typed unless given ('' marks nothing). */
+	needle?: string;
 }) {
 	const input = useRef<HTMLInputElement>(null);
+	const marked = needle ?? query.trim();
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent
@@ -91,7 +101,13 @@ export function Finder({
 							placeholder={placeholder}
 							value={query}
 							onChange={(event) => onQuery(event.target.value)}
+							onKeyDown={(event) => {
+								if (!onTab || event.key !== 'Tab' || event.shiftKey || event.nativeEvent.isComposing) return;
+								event.preventDefault();
+								onTab();
+							}}
 						/>
+						{aside}
 					</label>
 					<CommandList id={`${id}-results`} className="max-h-[min(56vh,440px)] p-1.5">
 						{rows.map((row) => (
@@ -101,11 +117,11 @@ export function Finder({
 								</span>
 								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-accent-foreground">
 									<span className="quick-find-title truncate text-sm">
-										<Marked text={row.title} needle={query.trim()} />
+										<Marked text={row.title} needle={marked} />
 									</span>
 									{row.snippet && (
-										<span className="quick-find-snippet truncate text-xs text-muted-foreground">
-											<Marked text={row.snippet} needle={query.trim()} />
+										<span className={cn('quick-find-snippet text-xs text-muted-foreground', row.long ? 'line-clamp-2 leading-normal' : 'truncate')}>
+											<Marked text={row.snippet} needle={marked} />
 										</span>
 									)}
 								</span>

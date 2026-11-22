@@ -59,6 +59,20 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.searchPages(args),
 	},
 	{
+		name: 'semantic_search',
+		description: '按意思找：在页面、资料库的文件（PDF 等的文字）和 AI 对话里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出在哪（页面的文件夹名和标题、资料库里的路径、对话的页面）和那一段的文字，最相近的在前。要作者在 Studio 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的意思：一个问题或一句描述'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几段，默认 10' }, // i18n-ignore: for the AI
+				kinds: { type: 'array', items: { type: 'string', enum: ['page', 'drive', 'chat'] }, description: '只在这几种里找：page 页面，drive 资料库，chat AI 对话；默认都找' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.semanticSearch(args),
+	},
+	{
 		name: 'backlinks',
 		description: '哪些页面链接到这一页，每处带上前后的话。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug }, required: ['slug'] },

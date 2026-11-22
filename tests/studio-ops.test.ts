@@ -347,3 +347,25 @@ test('a page made under another is linked from it (where asked); a database’s 
 	execFileSync(process.execPath, [join(root, 'bin', 'studio.mjs'), 'edit-page', '--slug', project, '--old', '用 B3LYP。', '--new', ''], { env: process.env, encoding: 'utf8' });
 	assert.doesNotMatch(page(project), /用 B3LYP/u);
 });
+
+test('semantic_search: what the Studio indexed, searched by meaning; with no model set, said how to set one', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createStudioOps({ root });
+	await assert.rejects(ops.semanticSearch({ query: '怎么确认过渡态' }), /设置 › AI › 按意思搜/u);
+
+	const { FakeEmbeddings } = await import('../src/studio/server/semantic/fake-embeddings.mjs');
+	const { EmbeddingSettings } = await import('../src/studio/server/semantic/embedding-settings.mjs');
+	const { SemanticIndex, semanticIndexFile } = await import('../src/studio/server/semantic/semantic-index.mjs');
+	const service = await new FakeEmbeddings().start();
+	t.after(() => service.stop());
+	const settings = new EmbeddingSettings(join(blog, '.studio-settings.json'));
+	await settings.set({ baseUrl: service.baseUrl, model: 'fake' });
+	const page = await ops.createPage({ title: '过渡态', body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
+	// As the Studio's server indexes them (the command never does).
+	const index = new SemanticIndex({ file: semanticIndexFile(blog), settings, blogRoot: blog });
+	t.after(() => index.close());
+	await index.refresh();
+
+	const found = (await ops.semanticSearch({ query: '确认过渡态 虚频', limit: 1 })) as { results: Array<Record<string, unknown>> };
+	assert.deepEqual(found.results.map(({ kind, slug, heading, title, passage }) => ({ kind, slug, heading, title, passage })), [{ kind: 'page', slug: page.slug, heading: '验证', title: '过渡态', passage: '确认过渡态：只有一个虚频。' }]);
+});
