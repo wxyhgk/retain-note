@@ -531,3 +531,5 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .merge-review .merge-choose[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .merge-conflict[data-choice] .merge-side { opacity: 0.55; }
 .merge-conflict[data-choice='mine'] .merge-mine, .merge-conflict[data-choice='theirs'] .merge-theirs, .merge-conflict[data-choice='both'] .merge-side { opacity: 1; }
+/* Where an AI's citation took the author to (pages/block-flash.ts): longer, as the lines are looked for in it. */
+.search-flash.cite-flash { animation-duration: 2.4s; }

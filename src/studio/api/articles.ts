@@ -1,5 +1,6 @@
 import type { HastElement } from '@blog/markdown/code-files/render.mjs';
 import type { ArticleIssue, ArticlePayload, ArticleSummary, Backlink, GitStatus, HistoryEntry, HistoryReason, SearchResult } from '../types.ts';
+import type { CitedLines } from '../ai/note-citations.ts';
 import { articleApi, jsonOptions, request } from './http.ts';
 
 /** The articles (server/routes/articles.mjs): read, made, saved, moved, renamed, looked through, their kept versions. */
@@ -11,6 +12,11 @@ export async function listArticles(): Promise<ArticleSummary[]> {
 /** The articles that link to this one. */
 export async function articleBacklinks(slug: string): Promise<Backlink[]> {
 	return (await request<{ backlinks: Backlink[] }>(`/api/studio/articles/${encodeURIComponent(slug)}/backlinks`)).backlinks;
+}
+
+/** Lines `from`–`to` of an article's file, as an AI's citation of them shows them; `lines` null when it has no such lines. */
+export function citedLines(slug: string, from: number, to: number): Promise<{ slug: string; title: string; total: number; lines: CitedLines | null }> {
+	return request(`/api/studio/articles/${encodeURIComponent(slug)}/lines?from=${from}&to=${to}`);
 }
 
 /** The mark of what the page shows with this article open (page-version.mjs). */

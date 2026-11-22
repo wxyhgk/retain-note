@@ -11,7 +11,8 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { promptFor } from '@blog/agents/inline-ai.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
-import { contextBlock, NO_PUSH_HELPER, studioChatPage, studioTell, withContext } from './studio-agents.mjs';
+import { CITE_RULE, contextBlock, NO_PUSH_HELPER, studioChatPage, studioTell, withContext } from './studio-agents.mjs';
+import { citationsIn } from '../../ai/note-citations.ts';
 
 const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
@@ -91,6 +92,15 @@ test('a conversation given the Studio’s tell is told where the author is so, m
 	assert.equal(session.items.at(-1).text, `收到的是：\n\n~~~~~~text\n${withContext('上下文', where)}\n~~~~~~`);
 	// What the Studio added, not taken for the title.
 	assert.equal(studioTell.untold(withContext('上下文', where)), '上下文\n\n');
+});
+
+test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {
+	assert.ok(contextBlock({ cite: true }, 'standing').includes(CITE_RULE));
+	assert.equal(contextBlock({ cite: true }, 'message'), '');
+	assert.match(withContext('你好', { cite: true }), /^你好\n\n<studio-context>[\s\S]*\[文件夹名#L12-L18\]/u);
+	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);
+	// Its example is a citation as the panel reads them.
+	assert.deepEqual(citationsIn(CITE_RULE).flatMap((citation) => citation.refs.filter((ref) => ref.slug)), [{ path: 'hartree-fock', slug: 'hartree-fock', from: 12, to: 18 }]);
 });
 
 test('the goal is where the author is: for pi, in its system prompt each run, not again with what is said', () => {

@@ -7,6 +7,8 @@ import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { drawWhenNear, LONG, type Reach } from '@blog/editor-kit/near-screen.ts';
+import { citationsInText, linesLabel, type NoteRef } from './note-citations.ts';
+import { checkCited } from './cited-lines.ts';
 
 /** A text's formulas drawn as they come on the screen, and half a screen around it (each 6 ms of WebKit's laying out). */
 const NEAR_TEXT: Reach = { look: [0, 1], draw: [-0.5, 1.5] };
@@ -18,7 +20,8 @@ import { codeBlockPreview, drawsLanguage } from '../plugins';
  * KaTeX as in the editor, the plugins' blocks (an energy diagram, a molecule) as they draw them there, pictures on
  * this machine shown by their path. Raw HTML in it is dropped, and links go only to the web or within the page,
  * opened elsewhere. The blog's articles it names (《标题》, a link to one, its index.md) are links to them, as Notion's
- * page mentions: `[data-page]`, opened and previewed by the panel.
+ * page mentions: `[data-page]`, opened and previewed by the panel. Its citations of the notes' lines (`[slug#L12-L18]`,
+ * note-citations.ts) are chips (`[data-cite]`), shown and gone to by the panel (CitePeek.tsx).
  */
 
 /** An article of the blog as the panel names it. */
@@ -146,7 +149,10 @@ function beingWritten(language: string, meta: string): HTMLElement {
 
 function drawnWithPages(tree: Tree, pages: PageRef[], picture: (src: string) => string = pictureUrl, near: HTMLElement | null = null): DocumentFragment {
 	const fragment = drawnTree(tree, picture, near);
-	if (pages.length) linkPages(fragment, indexOf(pages));
+	if (pages.length) {
+		citeLines(fragment, indexOf(pages));
+		linkPages(fragment, indexOf(pages));
+	}
 	return fragment;
 }
 
@@ -315,6 +321,77 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 	}
 }
 
+/** The most of a title a citation's chip shows. */
+const CHIP_TITLE_MOST = 12;
+
+/** One article's lines cited, as written (one of several in a pair of brackets, by itself). */
+const refWords = (ref: NoteRef) => `[${ref.path}#L${ref.from}${ref.to === ref.from ? '' : `-L${ref.to}`}]`;
+
+/** A citation of lines that are not there (no such article, no such lines), as the muted words it was written as. */
+function citeAsWords(words: string, why: string): HTMLElement {
+	const span = document.createElement('span');
+	span.className = 'ai-cite-unknown';
+	span.textContent = words;
+	span.title = why;
+	return span;
+}
+
+/** One article's lines cited, as a chip: its short title and the lines; checked once drawn (lines it has not: words). */
+function citeChip(ref: NoteRef, page: PageRef): HTMLElement {
+	const chip = document.createElement('a');
+	chip.className = 'ai-cite';
+	chip.dataset.cite = page.slug;
+	chip.dataset.from = String(ref.from);
+	chip.dataset.to = String(ref.to);
+	chip.tabIndex = 0;
+	chip.setAttribute('role', 'link');
+	const lines = ref.from === ref.to ? t('第 {from} 行', { from: ref.from }) : t('第 {from}–{to} 行', { from: ref.from, to: ref.to });
+	chip.setAttribute('aria-label', t('《{title}》{lines}', { title: page.title, lines }));
+	const title = document.createElement('span');
+	title.className = 'ai-cite-title';
+	const letters = Array.from(page.title);
+	title.textContent = letters.length > CHIP_TITLE_MOST ? `${letters.slice(0, CHIP_TITLE_MOST - 1).join('')}…` : page.title;
+	const range = document.createElement('span');
+	range.className = 'ai-cite-lines';
+	range.textContent = linesLabel(ref.from, ref.to);
+	chip.append(title, range);
+	void checkCited(page.slug, ref.from, ref.to).then((there) => {
+		if (!there) chip.replaceWith(citeAsWords(refWords(ref), t('《{title}》没有这几行', { title: page.title })));
+	});
+	return chip;
+}
+
+/** In what was drawn (not in code, formulas, links): each citation of the notes' lines a chip, as written kept for a copy. */
+function citeLines(fragment: DocumentFragment, index: PageIndex): void {
+	const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT, {
+		acceptNode: (node) => (node.parentElement?.closest('a, code, pre, .ai-math, .ai-math-display, .ai-preview') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+	});
+	const texts: Text[] = [];
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) if ((node.textContent ?? '').includes('#L')) texts.push(node as Text);
+	for (const text of texts) {
+		const value = text.data;
+		const found = citationsInText(value);
+		if (!found.length) continue;
+		const parts: Node[] = [];
+		let last = 0;
+		for (const citation of found) {
+			parts.push(document.createTextNode(value.slice(last, citation.start)));
+			const group = document.createElement('span');
+			group.className = 'ai-cites';
+			group.dataset.source = citation.source;
+			for (const ref of citation.refs) {
+				const page = ref.slug ? index.bySlug.get(ref.slug) : undefined;
+				const written = citation.refs.length === 1 ? citation.source : refWords(ref);
+				group.append(page ? citeChip(ref, page) : citeAsWords(written, ref.slug ? t('没有这篇笔记：{slug}', { slug: ref.slug }) : t('不是笔记里的文章：{path}', { path: ref.path })));
+			}
+			parts.push(group);
+			last = citation.end;
+		}
+		if (last < value.length) parts.push(document.createTextNode(value.slice(last)));
+		text.replaceWith(...parts);
+	}
+}
+
 /** A link's words, as they are (formatting kept). */
 function wordsOf(link: HTMLElement): DocumentFragment {
 	const words = document.createDocumentFragment();
@@ -329,7 +406,7 @@ function wordsOf(link: HTMLElement): DocumentFragment {
 export function markdownOfSelection(range: Range, root: Element): string {
 	const within = range.cloneRange();
 	// A formula or a drawn block the selection starts or ends in: taken whole.
-	const whole = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.ai-math, .ai-math-display, .ai-preview');
+	const whole = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.ai-math, .ai-math-display, .ai-preview, .ai-cites');
 	const first = whole(within.startContainer);
 	if (first) within.setStartBefore(first);
 	const last = whole(within.endContainer);
@@ -363,6 +440,8 @@ function markdownOf(node: Node): string {
 		if (node.matches('.ai-math')) return `$${node.getAttribute('data-tex') ?? ''}$`;
 		if (node.matches('.ai-math-display')) return `\n\n$$\n${node.getAttribute('data-tex') ?? ''}\n$$\n\n`;
 		if (node.matches('.ai-preview')) return `\n\n${node.getAttribute('data-source') ?? ''}\n\n`;
+		// A citation, as written (its chips are its title and lines only).
+		if (node.matches('.ai-cites')) return node.getAttribute('data-source') ?? '';
 	}
 	const inner = [...node.childNodes].map(markdownOf).join('');
 	if (!(node instanceof Element)) return inner;

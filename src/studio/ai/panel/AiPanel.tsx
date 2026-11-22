@@ -19,6 +19,7 @@ import { EffortMenu, ModelMenu } from './ModelMenu';
 import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { commandOf, Item, itemProps, ItemsContext, Markdown, PageChip, PanelContext, picturesOf, relativeTo, SettingsFix, type ToolItem } from './Items';
+import { CitePeek } from './CitePeek';
 import { PagePeek } from './PagePeek';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
@@ -1088,6 +1089,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
 				<PagePeek root={pane} pages={actions.articles} open={actions.openArticle} />
+				<CitePeek open={actions.openLines} />
 				<Toolbar state={state} actions={actions} />
 				<Transcript state={state} actions={actions} />
 				<Composer state={state} actions={actions} />

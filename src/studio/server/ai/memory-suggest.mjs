@@ -7,6 +7,7 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
+import { withoutCitations } from '../../ai/note-citations.ts';
 import presets from './model-presets.json' with { type: 'json' };
 
 /**
@@ -195,7 +196,8 @@ export class MemorySuggest {
 		if (asked?.kind !== 'user') return [];
 		// The author's own words in it (what they said while it worked too); not what they quoted of the AI, nor pasted.
 		const said = turn.filter((item) => item.kind === 'user').map((item) => String(item.text ?? '').trim()).filter(Boolean).join('\n').slice(0, SAID_MAX);
-		const answer = turn.findLast((item) => item.kind === 'message' && item.text.trim())?.text ?? '';
+		// Its citations of the notes' lines (`[hf#L12]`) left out: what to remember is in its words, never where it read them.
+		const answer = withoutCitations(turn.findLast((item) => item.kind === 'message' && item.text.trim())?.text ?? '');
 		if (!answer) return [];
 		const last = this.#last.get(session.id);
 		const now = this.now();
