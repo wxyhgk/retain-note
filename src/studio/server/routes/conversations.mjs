@@ -239,6 +239,12 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		void request;
 		await sendFile(response, { body: createReadStream(path), contentType, size: info.size, range: null });
 	}, { streams: true });
+	// Its goal (/goal): set, paused, gone on with, cleared; kept with it, told its agent from the next thing said.
+	api.post('/conversations/:id/goal', async ({ params, json }) => {
+		const { action, objective } = await json();
+		if (!['set', 'pause', 'resume', 'clear'].includes(action)) throw refuse(400, t('不认识的 /goal 命令'));
+		return (await conversations.find(params.id)).setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
+	});
 	// Named by the author; the order they dragged them into.
 	api.post('/conversations/:id/title', async ({ params, json }) => conversations.rename(params.id, (await json()).title));
 	api.put('/conversations/order', async ({ json }) => conversations.reorder((await json()).ids));

@@ -4,6 +4,8 @@ import type { ArticleIssue } from '../../types';
 import type { CiteHost } from './CiteDialog';
 import { openDialog } from './Dialogs';
 import type { ModelsHost } from './ModelsSettings';
+import type { OrganizeAsk } from './OrganizeDialog';
+import type { OrganizeStyle } from '../../ai/panel/panel-state';
 import type { PluginsHost } from './PluginSettings';
 import type { SettingsSection } from './SettingsDialog';
 import type { Mentioned, Picked, QuickFindHost } from './QuickFindDialog';
@@ -55,6 +57,14 @@ export function confirmPublish(issues: ArticleIssue[]): Promise<boolean> {
  */
 export function askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null> {
 	return new Promise((done) => openDialog('rewind', { turns, files, done: (choice) => done(choice === 'cancel' ? null : choice) }));
+}
+
+/**
+ * 整理成笔记 (shell/dialogs/OrganizeDialog.tsx): how the conversation `title` is made a note (摘要, 详细, 问答) and under
+ * which page (`parent` first, '' the top); null when given up.
+ */
+export function askOrganize(ask: Omit<OrganizeAsk, 'done'>): Promise<{ style: OrganizeStyle; parent: string } | null> {
+	return new Promise((done) => openDialog('organize', { ...ask, done }));
 }
 
 /** 搜索对话 (shell/dialogs/ChatSearchDialog.tsx): the one chosen shown by `open`. */

@@ -2,8 +2,8 @@
 // will do, asks leave to run a command, runs it (or not) and says how it went, with a plan; told 「慢」 it goes on
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
-// where it works; given pictures, it counts them; a slash
-// command it says back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
+// conversation (整理成笔记), it writes one. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -73,6 +73,16 @@ const app = agent({ name: 'fake' })
 		state.turns += 1;
 		const run = `run-${state.turns}`;
 		if (said.includes('退出')) process.exit(3);
+		// 整理成笔记: the note made where it works (blog/), under the page it was told (as create_page would), the
+		// conversation it was given counted.
+		if (said.includes('整理成一篇笔记')) {
+			const parent = /parent 是 (\S+?)（/u.exec(said)?.[1];
+			const { mkdirSync } = await import('node:fs');
+			mkdirSync(join(process.cwd(), 'organized-note'), { recursive: true });
+			writeFileSync(join(process.cwd(), 'organized-note', 'index.md'), `---\ntitle: 'HF 推导笔记'\n${parent ? `parent: ${parent}\n` : ''}draft: true\n---\n\n## 问题\n\n整理了 ${(said.match(/^【作者】/gmu) ?? []).length} 句话。\n`);
+			await words('agent_message_chunk', '新页面是《HF 推导笔记》。');
+			return { stopReason: 'end_turn' };
+		}
 		// Files given with it: read where the Studio says they are, on this machine.
 		const given = [...said.matchAll(/^- (\/.+)$/gmu)].map((match) => match[1]).filter(() => said.includes('随这句话附上的文件'));
 		if (given.length) {

@@ -2,7 +2,7 @@ import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from 'react-dom';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
-import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Paperclip, History, Maximize2, MessageCircleQuestion, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
+import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Goal, Paperclip, History, Maximize2, MessageCircleQuestion, NotebookPen, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -44,6 +44,8 @@ const TOOL_DOING: Record<string, (what: string) => string> = {
 };
 /** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
 const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
+/** The Studio's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
+const STUDIO_COMMANDS: Conversation['commands'] = [{ name: 'goal', description: t('给这段对话定一个目标，每一轮都提醒 AI（pause、resume、clear）') }];
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
 	{ icon: TextQuote, text: t('总结这一页') },
 	{ icon: ScanSearch, text: t('检查这篇的公式和单位有没有错') },
@@ -175,6 +177,7 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 			<div className="pane-actions">
 				{button(t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏'))}
 				{button(t('模型和账号'), Settings2, actions.openModels, t('模型和账号：设置 › AI'))}
+				{state.items.some((item) => item.kind === 'user') && button(t('整理成笔记'), NotebookPen, actions.organize, t('整理成笔记：AI 把这段对话写成一篇笔记'))}
 				{button(t('对话记录'), History, (event) => actions.history(event.currentTarget))}
 				{button(t('新对话'), SquarePen, actions.newConversation)}
 			</div>
@@ -580,6 +583,26 @@ function PromptInput({ draft, placeholder, editor, handlers }: { draft: string; 
 	);
 }
 
+/** The goal of the conversation (/goal), a gray line over the input: paused or going on, paused or gone on with, cleared. */
+function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; actions: PanelActions }) {
+	const paused = goal.status === 'paused';
+	return (
+		<div className={cn('ai-goal', paused && 'is-paused')} title={goal.objective}>
+			<Goal aria-hidden />
+			<span className="ai-goal-text">
+				{paused ? t('目标（已暂停）：') : t('目标：')}
+				{goal.objective}
+			</span>
+			<button type="button" onClick={() => actions.goal(paused ? 'resume' : 'pause')}>
+				{paused ? t('继续') : t('暂停')}
+			</button>
+			<button type="button" className="ai-chip-remove" aria-label={t('清除目标')} title={t('清除目标')} onClick={() => actions.goal('clear')}>
+				×
+			</button>
+		</div>
+	);
+}
+
 function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, article, leftOut, selected, selectionLeftOut, draft, status, pictures, files, quotes, pastes, queued } = state;
 	const editor = useRef<PromptEditor | null>(null);
@@ -661,7 +684,7 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 		: [];
 	// A slash command its agent offers (/compact), typed at the start: chosen from a list as an article is with @.
 	const slash = mentionsClosed || !caret.first ? null : /^\/(\S*)$/u.exec(caret.before);
-	const commands = slash ? (conversation?.commands ?? []).filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
+	const commands = slash ? [...STUDIO_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !STUDIO_COMMANDS.some((own) => own.name === command.name))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
 	const listed = choices.length || commands.length;
 	const current = Math.min(mentionAt, Math.max(0, (choices.length || commands.length) - 1));
 
@@ -847,6 +870,8 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 					</button>
 				</div>
 			))}
+			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
+			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
 			{/* What is told with what is said: the article open, what is selected in it, the articles named with @, pictures. */}
 			<div className="ai-context" hidden={!chips.length}>
 				{chips}

@@ -42,6 +42,8 @@ export type Conversation = {
 	/** Whether its agent takes pictures with what it is told. */
 	/** Whether its agent takes pictures; null till it has said (as it starts). */
 	seesPictures?: boolean | null;
+	/** Its goal (/goal), told its agent with each thing said; paused, told not to go on with it; null for none. */
+	goal?: { objective: string; status: 'active' | 'paused'; updated: string } | null;
 };
 
 /** A tool call's content: words, a change to a file, or a terminal. */

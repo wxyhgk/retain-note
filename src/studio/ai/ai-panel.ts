@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { showContextMenu } from '../common/context-menu';
-import { askRewind, openSettings, searchChats } from '../shell/dialogs/ask';
+import { askOrganize, askRewind, openSettings, searchChats } from '../shell/dialogs/ask';
 import { AiPanel } from './panel/AiPanel';
 import { serverConversations } from './panel/conversation-api';
 import { createPanelState, keptChoices, type AiPanelHost, type PanelServices } from './panel/panel-state';
@@ -14,6 +14,7 @@ export type { AiPanelHost };
 /** What the panel uses of the Studio's shell and of the browser, as the Studio has them (in its window, and in one of its own). */
 const studioServices: PanelServices = {
 	askRewind,
+	askOrganize,
 	searchChats,
 	openModels: () => openSettings('ai-models'),
 	showMenu: (items, anchor) => showContextMenu(items, anchor),

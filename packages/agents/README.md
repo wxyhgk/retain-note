@@ -10,6 +10,7 @@
 | `telling.mjs` | 除了作者的话，还告诉 AI 什么、怎么说：`Tell`（宿主注入的说法）、默认的 `plainTell`、`withContext`；`saidWhole`（作者说的整句：引用在前、长贴在后） |
 | `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（Studio 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
+| `goal.mjs` | 对话的目标（`/goal`）：`parseGoalCommand`（`/goal` 后面的话是什么命令）、`goalAfter`（设定、暂停、继续、清除后的目标）、`goalSaid`（每一轮怎么告诉 AI：`tell.context` 的 standing 部分）。改自 ReinAgent（MIT） |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |
 | `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说） |
 | `ai-aside.mjs` | `Asides`：对话旁边的问问小窗，各用一个自己的会话；`asidePrompt` |

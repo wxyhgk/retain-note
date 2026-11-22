@@ -8,6 +8,7 @@
  * package's: it is what a conversation tells its agent, what 问问 tells its own (ai-aside.mjs), and what a page of a
  * conversation shows (chat-store.mjs, or the host's page format).
  */
+import { goalSaid } from './goal.mjs';
 
 /**
  * Where the author is, as a conversation is told it (paths from its folder). The host's tell may know more of it
@@ -21,6 +22,7 @@
  * @property {string} [handoff] the gist of what was said before (handoff.mjs), with where the whole is, for such an agent
  * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
  *   (note.tell): each its title, and its value as JSON
+ * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
  */
 
 /**
@@ -47,10 +49,11 @@ const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.mat
  * @param {PromptContext} [where]
  * @param {'all' | 'standing' | 'message'} [part]
  */
-function plainContext({ article, selection, mentions = [], files = [], history, handoff } = {}, part = 'all') {
+function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal } = {}, part = 'all') {
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
+	if (standing && goal) lines.push(goalSaid(goal));
 	if (standing && handoff) lines.push(handoff);
 	else if (standing && history) lines.push(`之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
 	if (article) lines.push(`打开的文件：${article.path}`); // i18n-ignore: for the AI
