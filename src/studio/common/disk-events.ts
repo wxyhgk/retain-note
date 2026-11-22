@@ -69,3 +69,10 @@ export function watchDigests(onChange: (id: string) => void): () => void {
 	news().addEventListener('chat-digest', heard as EventListener);
 	return () => news().removeEventListener('chat-digest', heard as EventListener);
 }
+
+/** Listens for the conversations' folders changed (对话的整理: by the author here or elsewhere, or by the AI). */
+export function watchChatLibrary(onChange: () => void): () => void {
+	const heard = () => onChange();
+	news().addEventListener('chat-library', heard);
+	return () => news().removeEventListener('chat-library', heard);
+}

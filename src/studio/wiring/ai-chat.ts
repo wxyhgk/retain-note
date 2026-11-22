@@ -8,6 +8,7 @@ import { keepText, keptText } from '../common/kept';
 import { layoutMenu } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { systemNotice } from '../common/system-notice';
+import { watchChatLibrary } from '../common/disk-events';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { createChatList } from '../shell/chat-list';
 import { provideModels } from '../shell/dialogs/ask';
@@ -252,6 +253,8 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		toast: (message) => showToast(message),
 	});
 	void chatList.refresh();
+	// The folders changed elsewhere (the AI that files them, another window): listed anew.
+	watchChatLibrary(() => void chatList.refreshLibrary());
 
 	/** The conversation shown in the address (?chat=…), to be shown again on reload. */
 	function showChatAddress(id: string | null): void {
@@ -272,6 +275,15 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		studio.showView('chat');
 		void aiPanel.newChat();
 		aiPanel.focus();
+	}
+
+	/** AI 问答 with a new conversation, put in `folder` at once (listed there once something is said in it). */
+	async function newChatIn(folder: string): Promise<void> {
+		studio.showView('chat');
+		const begun = aiPanel.newChat();
+		aiPanel.focus();
+		const id = await begun;
+		if (id) await chatList.place([id], { folder });
 	}
 
 	/**
@@ -326,6 +338,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		chatList,
 		openChat,
 		newChat,
+		newChatIn,
 		showChat,
 		hold,
 		showAi,

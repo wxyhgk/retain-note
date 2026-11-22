@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
+import type { ChatFolder, ChatLibraryShown, PlaceChange } from '../api/library.ts';
 import { createStore, useStore } from './store.ts';
 
 /** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
@@ -43,6 +44,8 @@ export type ShellState = {
 	/** The conversations of AI 问答, the latest first (null: not read yet), and the one shown. */
 	chats: Conversation[] | null;
 	chat: string | null;
+	/** 对话的整理: the conversations' folders and where each is (null: not read yet). */
+	chatLibrary: ChatLibraryShown | null;
 	/** 按意思搜 indexing in the background: how many sources of how many; null when it is not. */
 	indexing: { done: number; total: number } | null;
 };
@@ -62,10 +65,20 @@ export type ShellActions = {
 	openChat(id: string): void;
 	/** 搜索对话: the conversations found by their words, the one chosen shown. */
 	searchChats(): void;
-	chatMenu(chat: Conversation, anchor: HTMLElement): void;
-	/** A conversation dragged to before another (to the end with none); one named anew (double-click). */
-	moveChat(id: string, before: string | null): void;
+	/** A conversation named anew (double-click, its menu), deleted (asked first). */
 	renameChat(chat: Conversation): void;
+	deleteChat(chat: Conversation): void;
+	/** A new conversation, put in `folder`. */
+	newChatIn(folder: string): void;
+	/**
+	 * 对话的整理 (shell/chat-list.ts): a folder made (resolves with it; null when refused, said), changed, taken out (asked
+	 * first; what is in it goes up); conversations placed; what the AI did to one's place undone. Each read anew after.
+	 */
+	addChatFolder(name: string, parent: string | null): Promise<ChatFolder | null>;
+	changeChatFolder(id: string, change: { name?: string; parent?: string | null; pinned?: boolean; archived?: boolean }): Promise<void>;
+	removeChatFolder(folder: ChatFolder): Promise<void>;
+	placeChats(ids: string[], change: PlaceChange): Promise<void>;
+	undoChatPlace(id: string): Promise<void>;
 	openTrash(): void;
 	/** 设置: 语言, AI (模型和账号, 识别图片, 高级), 插件…. */
 	openSettings(): void;
@@ -108,6 +121,7 @@ function initialState(): ShellState {
 		tab: 'files',
 		chats: null,
 		chat: null,
+		chatLibrary: null,
 		indexing: null,
 	};
 }
@@ -132,9 +146,14 @@ export const ActionsContext = createContext<ShellActions>({
 	newChat: nothing,
 	openChat: nothing,
 	searchChats: nothing,
-	chatMenu: nothing,
-	moveChat: nothing,
 	renameChat: nothing,
+	deleteChat: nothing,
+	newChatIn: nothing,
+	addChatFolder: async () => null,
+	changeChatFolder: async () => {},
+	removeChatFolder: async () => {},
+	placeChats: async () => {},
+	undoChatPlace: async () => {},
 	openTrash: nothing,
 	openSettings: nothing,
 	pageMenu: nothing,

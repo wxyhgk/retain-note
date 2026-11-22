@@ -159,7 +159,7 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
  * or the conversations of AI 问答; the workspace's menu (the blog, the trash, the plugins, the settings) at the foot.
  */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { view, chats, chat, count, indexing } = useShell();
+	const { view, chats, chat, chatLibrary, count, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
@@ -215,7 +215,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting} />
 			<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} onSearch={act.searchChats} hidden={!chatting} />
 			<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-[7px] pt-px pb-8" hidden={!chatting}>
-				<ChatList chats={chats} chosen={chat} />
+				<ChatList chats={chats} chosen={chat} library={chatLibrary} />
 			</nav>
 			<div className="px-[7px] py-1.5">
 				<WorkspaceMenu siteTitle={siteTitle} />
