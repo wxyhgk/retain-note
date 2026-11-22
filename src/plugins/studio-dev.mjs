@@ -23,6 +23,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
+import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
@@ -181,6 +182,11 @@ export default function studioDev({ site, builds } = {}) {
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 			// begins, what a turn wrote into it shown after it (记下了, to be undone).
 			const memory = new AgentMemory({ folder: dirname(preferencesFileOf(blogRoot)) });
+			// 整理记忆: each night the memory gone over with the day's conversations, changes proposed (memory-dream.mjs),
+			// kept beside the conversations (chats/memory-dream.json). Not on its own in the browser tests (by hand only,
+			// of a stand-in on this machine).
+			const memoryDream = new MemoryDream({ settingsFile, memory, chatsRoot: chatsRootOf(blogRoot), file: resolve(chatsRootOf(blogRoot), 'memory-dream.json'), localOnly: Boolean(testBlogRoot) });
+			if (!testBlogRoot) server.httpServer?.once('listening', () => memoryDream.start());
 			const conversations = new AgentSessions({
 				binFolder: resolve(server.config.root, 'node_modules', '.bin'),
 				store: chats,
@@ -258,6 +264,7 @@ export default function studioDev({ site, builds } = {}) {
 				watcher.close();
 				terminals.close();
 				automations.stop();
+				memoryDream.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -356,6 +363,7 @@ export default function studioDev({ site, builds } = {}) {
 				panel,
 				automations,
 				memory,
+				memoryDream,
 				memorySuggest,
 				plugins,
 				notesIndex,
