@@ -6,6 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { AsideRecord, ChangedFile, Conversation, ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
+import { answerWords } from './asked-list';
 import { PageIcon } from './PagePeek';
 import { mentionsIn, type PageInfo, type PanelActions } from './panel-state';
 import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
@@ -581,24 +582,16 @@ function Question({ item }: { item: Extract<ConversationItem, { kind: 'question'
 		actions.answerQuestion(item.id, response);
 	};
 	if (item.answer) {
-		const content = item.answer.action === 'accept' ? item.answer.content : {};
-		const said = fields
-			.map(([key]) => content[key])
-			.flatMap((value) => (Array.isArray(value) ? value : [value]))
-			.filter((value) => value !== undefined && value !== null && value !== '')
-			.map(String);
 		return (
-			<div className="ai-question is-answered">
+			<div className="ai-question is-answered" data-asked={item.id}>
 				<p className="ai-question-ask">{item.message}</p>
-				<p className="ai-question-answer">
-					{item.answer.action === 'accept' && said.length ? t('你答：{answer}', { answer: said.join('；') }) : item.answer.action === 'decline' ? t('跳过了') : t('没有回答（已停止）')}
-				</p>
+				<p className="ai-question-answer">{answerWords(item)}</p>
 			</div>
 		);
 	}
 	const waiting = conversation?.state === 'running' && !sent;
 	return (
-		<div className="ai-question" role="group" aria-label={item.message}>
+		<div className="ai-question" role="group" aria-label={item.message} data-asked={item.id}>
 			<p className="ai-question-ask">{item.message}</p>
 			{fields.map(([key, field]) => {
 				const choices: Choice[] = field.oneOf ?? field.items?.anyOf ?? [];
