@@ -693,6 +693,7 @@ function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEdit
 			const files = listed().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
 			const picked = await quickFind.mention(files);
 			if (!picked) return null;
+			if ('date' in picked) return { text: picked.date };
 			if ('slug' in picked) {
 				const article = articleList.articles().find((entry) => entry.slug === picked.slug);
 				return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;

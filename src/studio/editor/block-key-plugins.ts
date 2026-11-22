@@ -10,6 +10,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { typingRulePlugins } from './typing-rules.ts';
+import { smartTyping } from './smart-typing.ts';
 import { duplicateBlocks, growIntoBlocks, linkInputRule, moveBlocks, selectBlockInHand, selectTextblock, todoInputRule, unlistAtStart, type Dispatch } from '@blog/editor-kit/blocks/block-keys.ts';
 
 /** ⌘ on a Mac, Ctrl elsewhere. */
@@ -151,5 +152,5 @@ const tightListItems = extendListItemSchemaForTask.extendSchema((schema) => (ctx
 const inlineCodeEnds = inlineCodeSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
 
 export function blockKeyPlugins(host: BlockKeysHost): MilkdownPlugin[] {
-	return [blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
+	return [...smartTyping, blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
 }

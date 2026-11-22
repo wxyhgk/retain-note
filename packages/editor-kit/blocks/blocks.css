@@ -38,6 +38,11 @@
 .block-editor .milkdown .ProseMirror .column { min-width: 0; }
 .block-editor .milkdown .ProseMirror .column > :first-child { margin-top: 0; }
 .block-editor .milkdown .ProseMirror .column > :last-child { margin-bottom: 0; }
+/* A bracket or quote pair the caret is in (typing/smart-typing.ts, after ArcMD): a soft capsule round it, and ⇥ at its
+   top right, Tab jumping out of it. */
+.block-editor .milkdown .ProseMirror .pm-pair-capsule { margin: 0 -1.5px; padding: 0 1.5px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 5.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.block-editor .milkdown .ProseMirror .pm-tab-out { position: relative; display: inline-block; width: 0; height: 0; vertical-align: top; pointer-events: none; user-select: none; }
+.block-editor .milkdown .ProseMirror .pm-tab-out-badge { position: absolute; top: -4px; left: -6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 15px; height: 13px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 7px; background: var(--surface); color: var(--accent); }
 /* 标题编号 (heading-numbers.ts): the number before the heading's words, grey, not part of them (not selected, not copied). */
 .block-editor .milkdown .ProseMirror > [data-number]::before { content: attr(data-number); margin-right: 0.5em; color: rgb(var(--gray)); font-weight: 600; font-variant-numeric: tabular-nums; user-select: none; }
 /* A heading's section folded (heading-fold.ts): the arrow left of each of the article's own headings, pointed at
