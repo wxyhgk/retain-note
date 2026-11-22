@@ -23,6 +23,8 @@ import { goalSaid } from './goal.mjs';
  * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
  *   (note.tell): each its title, and its value as JSON
  * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
+ * @property {string[]} [rules] how the host asks this one thing said to be answered, in its words (a scheduled task's
+ *   run: begin with [quiet] when there is nothing new, quiet.mjs)
  * @property {{ folder: string, conversation?: string | null, index: string, preferences: string, cut?: boolean, key?: string }} [memory]
  *   what the agents remember across conversations, as the host keeps it: its folder (from the agent's), this
  *   conversation's id, the index and preferences told each conversation; `key` the same while they are (an agent that
@@ -56,7 +58,7 @@ const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.mat
  * @param {PromptContext} [where]
  * @param {'all' | 'standing' | 'message'} [part]
  */
-function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal } = {}, part = 'all') {
+function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [] } = {}, part = 'all') {
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
@@ -70,6 +72,7 @@ function plainContext({ article, selection, mentions = [], files = [], history, 
 	}
 	if (message) for (const mention of mentions) lines.push(`提到的文件：${mention.path}`); // i18n-ignore: for the AI
 	if (message && files.length) lines.push('附上的文件：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
+	if (message) lines.push(...rules);
 	return lines.length ? `<context>\n${lines.join('\n')}\n</context>` : '';
 }
 

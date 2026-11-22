@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
+import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { saidWhole } from '@blog/agents/telling.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
@@ -538,7 +539,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				if (before?.state === 'running' && event.session.state !== 'running') {
 					runningSince = null;
 					host.turnOver?.();
-					if (event.session.state === 'idle' || event.session.state === 'saved') host.attention?.({ kind: 'done', title: event.session.title || t('AI 做完了') });
+					// A scheduled task's run that found nothing ([quiet]): not called for.
+					const answer = get().items.findLast((item) => item.kind === 'message');
+					const quiet = answer?.kind === 'message' && splitQuiet(answer.text).quiet;
+					if ((event.session.state === 'idle' || event.session.state === 'saved') && !quiet) host.attention?.({ kind: 'done', title: event.session.title || t('AI 做完了') });
 					// Its turn over: what was said meanwhile, said now.
 					const [next, ...rest] = get().queued;
 					if (next && event.session.state === 'idle') {

@@ -359,6 +359,12 @@ const app = agent({ name: 'fake' })
 			}
 			return { stopReason: 'end_turn' };
 		}
+		// A scheduled task's run (told to begin with [quiet] when there is nothing new): nothing new, said so; not told
+		// how, it says it plainly.
+		if (said.startsWith('看看有没有新的')) {
+			await words('agent_message_chunk', said.includes('[quiet]') ? '[quiet] 查过了 ChemRxiv，没有新的。' : '没有新的。');
+			return { stopReason: 'end_turn' };
+		}
 		// What it was told, as it came (with what the Studio adds of where the author is; what was quoted, before).
 		if (said.startsWith('上下文') || said.startsWith('> ')) {
 			await words('agent_message_chunk', `收到的是：\n\n~~~~~~text\n${said}\n~~~~~~`);
