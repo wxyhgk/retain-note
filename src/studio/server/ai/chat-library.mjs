@@ -34,6 +34,17 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {'you' | 'ai'} [by] who put it in its folder (or archived it)
  * @property {{ folder: string | null, archived: boolean } | null} [was] where it was before the AI moved it (撤销)
  * @property {number} [at] when it was placed
+ * @property {Suggestion | null} [suggest] where the AI that files them would put it, waiting for the author (先问我)
+ * @property {number} [tidied] when that AI last went over it (titled, filed or not): 现在整理 passes it by
+ * @property {boolean} [declined] its suggestion said no to (不用): none offered for it again
+ */
+
+/**
+ * @typedef {object} Suggestion
+ * @property {string} [folder] a folder's id, there now
+ * @property {{ name: string, parent: string | null }} [newFolder] or one to make (under `parent`; null: at the top)
+ * @property {string} why the AI's reason, a sentence
+ * @property {number} at
  */
 
 /** The deepest folders may go (a folder at the top is 1). */
@@ -194,6 +205,8 @@ export class ChatLibrary {
 				if (typeof change.pinned === 'boolean') next.pinned = change.pinned;
 				if (typeof change.archived === 'boolean') next.archived = change.archived;
 				if (moves) {
+					// Placed: what was suggested for it no longer waits.
+					delete next.suggest;
 					next.by = by;
 					next.at = this.now();
 					next.was = by === 'ai' ? { folder: placed.folder ?? null, archived: placed.archived === true } : null;
@@ -212,6 +225,23 @@ export class ChatLibrary {
 			if (!placed || placed.by !== 'ai' || !placed.was) throw Object.assign(new Error(t('这个对话不是 AI 放的')), { statusCode: 409 });
 			kept.chats[id] = { ...placed, folder: placed.was.folder, archived: placed.was.archived, by: 'you', was: null, at: this.now() };
 			return kept.chats[id];
+		});
+	}
+
+	/**
+	 * What the AI that files them noted of a conversation, beside its place (`suggest`, `tidied`, `declined`; null:
+	 * taken out); its place itself is changed only by place().
+	 */
+	async note(id, fields) {
+		return this.#change((kept) => {
+			const next = { ...(kept.chats[id] ?? {}) };
+			for (const [key, value] of Object.entries(fields)) {
+				if (!['suggest', 'tidied', 'declined'].includes(key)) continue;
+				if (value === null || value === undefined) delete next[key];
+				else next[key] = value;
+			}
+			kept.chats[id] = next;
+			return next;
 		});
 	}
 

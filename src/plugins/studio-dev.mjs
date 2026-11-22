@@ -26,6 +26,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
 import { ChatLibrary, libraryFileOf } from '../studio/server/ai/chat-library.mjs';
 import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
+import { ChatFiling } from '../studio/server/ai/chat-filing.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
 import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
@@ -239,6 +240,18 @@ export default function studioDev({ site, builds } = {}) {
 				...(driveRoot ? { STUDIO_DRIVE_DIR: driveRoot, STUDIO_DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 			});
 			const panelModels = new PanelModels(settingsFile);
+			// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
+			// The browser tests' asks only a stand-in on this machine, and archives nothing on its own.
+			const chatFiling = new ChatFiling({
+				settingsFile,
+				file: resolve(chatsRootOf(blogRoot), 'chat-filing.json'),
+				library: chatLibrary,
+				conversations,
+				articleTitle: async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null,
+				localOnly: Boolean(testBlogRoot),
+			});
+			settled.on((session) => chatFiling.settled(session));
+			if (!testBlogRoot) server.httpServer?.once('listening', () => chatFiling.start());
 			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
 			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
@@ -324,6 +337,7 @@ export default function studioDev({ site, builds } = {}) {
 				interestFinder.stop();
 				notifier.stop();
 				settled.stop();
+				chatFiling.stop();
 				qq.stop();
 				sessionNotices.stop();
 				conversations.closeAll();
@@ -430,6 +444,7 @@ export default function studioDev({ site, builds } = {}) {
 				memory,
 				memoryDream,
 				chatLibrary,
+				chatFiling,
 				settled,
 				memorySuggest,
 				plugins,

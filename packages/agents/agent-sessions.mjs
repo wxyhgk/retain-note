@@ -311,14 +311,18 @@ export class AgentSessions {
 			.map(({ entry }) => entry);
 	}
 
-	/** A conversation named by the author: kept so (the agent's own title no longer put over it), its page's title too. */
-	async rename(id, title) {
+	/**
+	 * A conversation named by the author (`by: 'you'`): kept so (the agent's own title no longer put over it), its page's
+	 * title too. Or titled by the host's AI that tidies conversations (`by: 'ai'`): never over the author's name (null
+	 * then), nor the agent's own put over it; the author may still name it.
+	 */
+	async rename(id, title, { by = 'you' } = {}) {
 		const name = String(title ?? '').trim();
 		if (!name) throw Object.assign(new Error(t('名字不能为空')), { statusCode: 400 });
 		const session = this.#sessions.get(id);
 		if (session) {
-			session.title = name;
-			session.named = true;
+			if (by === 'ai' && session.named) return null;
+			session.retitle(name, by);
 			if (this.store && spokenTo(session)) {
 				// Named, not spoken in: when it was last spoken in stays as it was.
 				const updated = session.updated;
@@ -327,8 +331,9 @@ export class AgentSessions {
 				await this.store.save(record);
 			}
 		} else if (this.store) {
-			const record = await this.store.read(id);
-			await this.store.save({ ...record, title: name, named: true });
+			const { aiTitled, ...record } = await this.store.read(id);
+			if (by === 'ai' && record.named) return null;
+			await this.store.save(by === 'ai' ? { ...record, title: name, aiTitled: true } : { ...record, title: name, named: true });
 		}
 		await this.store?.retitle(id, name);
 		return { id, title: name };
@@ -515,6 +520,8 @@ class AgentSession {
 	title = '';
 	/** Named by the author (renamed): the agent's own title is no longer put over it. */
 	named = false;
+	/** Titled by the host's AI that tidies conversations (AgentSessions.rename by 'ai'): nor is the agent's put over it. */
+	aiTitled = false;
 	error = '';
 	/** @type {Array<Record<string, any>>} */
 	items = [];
@@ -617,6 +624,7 @@ class AgentSession {
 		session.state = 'saved';
 		session.title = record.named ? (record.title ?? '') : titleFrom(record.title ?? '');
 		session.named = record.named === true;
+		session.aiTitled = !session.named && record.aiTitled === true;
 		session.created = record.created;
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
@@ -641,11 +649,11 @@ class AgentSession {
 
 	/** What the list says of a conversation of chats/ not read back. */
 	static summaryOf(record) {
-		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record) };
+		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record) };
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal };
+		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), ...titledBy(this), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal };
 	}
 
 	/**
@@ -671,6 +679,14 @@ class AgentSession {
 		this.#tell({ type: 'session', session: this.summary() });
 	}
 
+	/** Named by the author (`you`), or titled by the host's AI (`ai`): followers told. */
+	retitle(title, by = 'you') {
+		this.title = title;
+		this.named = by !== 'ai';
+		this.aiTitled = by === 'ai';
+		this.#tell({ type: 'session', session: this.summary() });
+	}
+
 	/** The title its agent gave it, or (Codex gives none) the start of what the author said first. */
 	#title() {
 		if (this.title) return this.title;
@@ -681,7 +697,7 @@ class AgentSession {
 	record() {
 		this.updated = new Date().toISOString();
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 	}
 
 	/**
@@ -1436,7 +1452,7 @@ class AgentSession {
 				return this.#put({ ...before, summary: before.summary + (update.content?.text ?? '') }, this.#byId.has(id));
 			}
 			case 'session_info_update':
-				if (typeof update.title === 'string' && !this.named) this.title = titleFrom(withoutContext(update.title, this.items.find((item) => item.kind === 'user')?.text ?? '', this.tell));
+				if (typeof update.title === 'string' && !this.named && !this.aiTitled) this.title = titleFrom(withoutContext(update.title, this.items.find((item) => item.kind === 'user')?.text ?? '', this.tell));
 				break;
 			case 'config_option_update':
 				this.configOptions = update.configOptions ?? this.configOptions;
@@ -1651,6 +1667,9 @@ const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.ac
 
 /** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
 const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
+
+/** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither. */
+const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});
 
 /** The goal kept with a conversation of chats/ (one kept wrong: none). */
 function goalOf(record) {

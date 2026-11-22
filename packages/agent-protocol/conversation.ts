@@ -21,6 +21,8 @@ export type Conversation = {
 	slug: string | null;
 	cwd: string;
 	title: string;
+	/** Who titled it: the author (renamed), the AI that tidies conversations; none: its agent, or what was said first. */
+	titledBy?: 'you' | 'ai';
 	/** `saved`: kept in chats/, its agent not running; spoken to, it goes on (its agent's session loaded again). */
 	state: 'starting' | 'idle' | 'running' | 'closed' | 'failed' | 'saved';
 	error: string;
