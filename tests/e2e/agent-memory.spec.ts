@@ -38,9 +38,12 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 	const first = pane(page).locator('.ai-message').last();
 	await expect(first).toContainText('是你跨对话的记忆文件夹');
 	await expect(first).toContainText('HF 推导做到第三章');
+	await expect(first).toContainText('</studio-context>');
 	// Not again while it is the same.
 	await say(page, '上下文 二');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
+	// Its answer whole (what is said while it works is taken in between).
+	await expect(pane(page).locator('.ai-message').last()).toContainText('</studio-context>');
 	await expect(pane(page).locator('.ai-message').last()).not.toContainText('记忆文件夹');
 
 	// The AI remembers something: 记下了, the line it added.
@@ -52,6 +55,12 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 	await expect(card.locator('.ai-remembered-files')).toHaveText('MEMORY.md');
 	await expect(card.locator('.ai-remembered-line.is-added')).toHaveText('- 2026-11-22 xtb 预优化后再上 DFT 才收敛（待确认）');
 	expect(readFileSync(index(), 'utf8')).toContain('xtb 预优化');
+
+	// 查看记忆: the 记忆 window, on the file it wrote.
+	await card.getByRole('button', { name: '查看记忆' }).click();
+	await expect(page.locator('#memory-dialog textarea')).toHaveValue(/xtb 预优化后再上 DFT/u);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#memory-dialog')).toBeHidden();
 
 	// Changed, so told again with the next thing said.
 	await say(page, '上下文 三');
@@ -70,6 +79,7 @@ test('nothing remembered yet: told the memory is empty; the first thing remember
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await say(page, '上下文');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('MEMORY.md：还没有。');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('</studio-context>');
 	await say(page, '记一条 回复一律用中文');
 	const card = pane(page).locator('.ai-remembered');
 	await expect(card.locator('.ai-remembered-path')).toHaveText('新建 MEMORY.md');

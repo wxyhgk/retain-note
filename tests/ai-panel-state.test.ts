@@ -99,6 +99,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		scheduledTasks: record('scheduledTasks', () => {}),
 		importChats: record('importChats', () => {}),
 		openModels: record('openModels', () => {}),
+		openMemory: record('openMemory', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
 		storage: { get: (key) => kept.get(key) ?? null, set: (key, value) => void (value === null ? kept.delete(key) : kept.set(key, value)) },

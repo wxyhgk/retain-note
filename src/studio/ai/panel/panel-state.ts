@@ -88,6 +88,8 @@ export type PanelServices = {
 	importChats(done: (ids: string[], failed: string[]) => void): void;
 	/** ⚙: 设置 › AI › 模型和账号. */
 	openModels(): void;
+	/** 记忆 (shell/dialogs/ask.ts openMemory): the AIs' memory, `path` the file of it shown first. */
+	openMemory(path?: string): void;
 	/** A menu under `anchor` (common/context-menu.ts). */
 	showMenu(items: readonly MenuItem[], anchor: HTMLElement): void;
 	/** Asked yes or no (window.confirm: a dialog of the system's in the Mac app). */
@@ -957,6 +959,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		say,
 		/** ⚙: 设置 › AI › 模型和账号. */
 		openModels: () => services.openModels(),
+		openMemory: (path?: string) => services.openMemory(path),
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),
 		/** The model picker opened (⌘/), or opened to try the last turn again by the model chosen (换个模型重试). */

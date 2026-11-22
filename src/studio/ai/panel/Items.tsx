@@ -720,8 +720,8 @@ function Remembered({ item }: { item: Extract<ConversationItem, { kind: 'remembe
 				</div>
 			))}
 			{item.kept?.length ? <p className="ai-remembered-more">{t('{files} 没有撤销：之后又改过，或者太大', { files: item.kept.join('、') })}</p> : null}
-			{item.undone ? null : (
-				<div className="ai-memory-actions">
+			<div className="ai-memory-actions">
+				{item.undone ? null : (
 					<button
 						type="button"
 						disabled={sent}
@@ -732,8 +732,11 @@ function Remembered({ item }: { item: Extract<ConversationItem, { kind: 'remembe
 					>
 						{t('撤销')}
 					</button>
-				</div>
-			)}
+				)}
+				<button type="button" onClick={() => actions.openMemory(item.changes.find((change) => change.after !== null)?.path)}>
+					{t('查看记忆')}
+				</button>
+			</div>
 		</details>
 	);
 }
