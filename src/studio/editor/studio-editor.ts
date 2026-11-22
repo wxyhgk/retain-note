@@ -52,6 +52,7 @@ import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
+import { annotationPlugins, buildToolbarAnnotate } from '../reading/annotations/index.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
 import { foldAt, headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -107,6 +108,8 @@ export type StudioEditorHost = {
 	 * article's files it names; whether it was made.
 	 */
 	subPage: { plan(): string | null; make(slug: string, title: string, body: string, files: string[]): Promise<boolean> };
+	/** The main editor's reading plugins (书签 in the margin, 专注模式: wiring/reading.ts); none in another editor. */
+	reading?: readonly unknown[];
 } & ArticleLinkHost &
 	CitationHost;
 
@@ -708,6 +711,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					buildToolbar: (builder) => {
 						buildToolbarTurn(builder);
 						buildToolbarMarks(builder);
+						buildToolbarAnnotate(builder);
 						buildToolbarClear(builder);
 						buildToolbarAsk(builder, () => host.askAI());
 					},
@@ -763,6 +767,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input
 		// reads them too (@blog/editor-kit/syntax.ts).
 		crepe.editor.use(syntaxPlugins);
+		// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
+		crepe.editor.use(annotationPlugins);
 		crepe.editor.use(tableCellBreaks);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
@@ -781,6 +787,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(pasteFilesPlugin(host.files));
 		crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));
 		crepe.editor.use(fileDrop.plugin);
+		// 书签, 专注模式 (its Esc before the blocks'): the main editor's.
+		if (host.reading) crepe.editor.use(host.reading as never);
 		// Last, so Esc and the other keys go to what is open first.
 		crepe.editor.use(blockKeyPlugins(host));
 		// A line in a table's cell (↩ or ⇧↩ there), written `<br>` and read back so (remark-table-breaks.mjs): its reading

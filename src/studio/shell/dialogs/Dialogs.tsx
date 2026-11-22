@@ -2,6 +2,7 @@ import { createStore, useStore } from '../store';
 import { CiteDialog, type CiteAsk } from './CiteDialog';
 import { DeletePageDialog, PublishCheckDialog, RewindDialog, type DeletePageAsk, type PublishCheckAsk, type RewindAsk } from './AskDialogs';
 import { AutomationsDialog, type AutomationsAsk } from './AutomationsDialog';
+import { BookmarksDialog, type BookmarksAsk } from './BookmarksDialog';
 import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { ImportChatsDialog, type ImportChatsAsk } from './ImportChatsDialog';
@@ -30,6 +31,7 @@ type Asks = {
 	organize: OrganizeAsk;
 	automations: AutomationsAsk;
 	importChats: ImportChatsAsk;
+	bookmarks: BookmarksAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -64,6 +66,7 @@ export function Dialogs() {
 			{asks.organize && <OrganizeDialog {...asks.organize} onClose={closer('organize')} />}
 			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
 			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
+			{asks.bookmarks && <BookmarksDialog key={asks.bookmarks.round} ask={asks.bookmarks} onClose={closer('bookmarks')} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
 		</>
 	);

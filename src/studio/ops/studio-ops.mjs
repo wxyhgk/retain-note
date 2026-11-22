@@ -19,6 +19,7 @@ import { checkWidgets } from '../server/articles/widget-check.mjs';
 import { ArticleGit } from '../server/articles/article-git.mjs';
 import { ArticleHistory } from '../server/articles/article-history.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
+import { ReadingBookmarks } from '../server/articles/reading-bookmarks.mjs';
 import { Databases } from '../server/articles/databases.mjs';
 import { MiniApps } from '../server/apps/mini-apps.mjs';
 import { Repositories } from '../server/repos/repositories.mjs';
@@ -89,10 +90,12 @@ export function createStudioOps({ root, site } = {}) {
 	const blogRoot = testBlog ?? studioBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
 	// One command and done: links follow a new title at once.
-	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change') });
+	const settingsFile = testBlog ? resolve(testBlog, '.studio-settings.json') : resolve(notes, '.studio-settings.json');
+	// An article renamed: its 书签 in the margin follow it (reading-bookmarks.mjs).
+	const readingBookmarks = new ReadingBookmarks(settingsFile);
+	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), renamed: (from, to) => readingBookmarks.renamed(from, to) });
 	const manager = new ArticleFileManager(blogRoot, { trashRoot: testBlog ? resolve(testBlog, TRASH_FOLDER) : resolve(notes, TRASH_FOLDER) });
 	const git = new ArticleGit(blogRoot);
-	const settingsFile = testBlog ? resolve(testBlog, '.studio-settings.json') : resolve(notes, '.studio-settings.json');
 	// 代码仓库: as the Studio has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
 	const drive = new Drive({ settingsFile, fixedRoot: process.env.STUDIO_DRIVE_DIR ? resolve(process.env.STUDIO_DRIVE_DIR) : null, forbidden: [projectRoot, notes, blogRoot] });
