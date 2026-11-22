@@ -48,7 +48,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上。'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-search', label: t('按意思搜'), icon: ScanSearch, title: t('按意思搜'), description: t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。'), words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
 				{ id: 'ai-usage', label: t('用量'), icon: ChartColumnBig, title: t('用量'), description: t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。'), words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
-				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp') },
+				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp 记忆 整理 偏好 memory') },
 			],
 		},
 		{
