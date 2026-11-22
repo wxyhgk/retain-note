@@ -78,6 +78,11 @@ export function scheduledTasks(ask: AutomationsAsk): void {
 	openDialog('automations', ask);
 }
 
+/** 导入其他 AI 的对话 (shell/dialogs/ImportChatsDialog.tsx): `done` given the conversations imported, why the others were not. */
+export function importChats(done: (ids: string[], failed: string[]) => void): void {
+	openDialog('importChats', { done });
+}
+
 /** The finder asked last (one at a time): given up when another is asked for. */
 let round = 0;
 let givenUp: (() => void) | null = null;

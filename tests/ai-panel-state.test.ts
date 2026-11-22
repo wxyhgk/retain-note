@@ -97,6 +97,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		askOrganize: record('askOrganize', async () => organize),
 		searchChats: record('searchChats', () => {}),
 		scheduledTasks: record('scheduledTasks', () => {}),
+		importChats: record('importChats', () => {}),
 		openModels: record('openModels', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
@@ -341,7 +342,7 @@ test('the connection lost is said until it is back', async () => {
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });
 
-test('⚙, 搜索对话, 定时任务 and 对话记录 open through the shell given', async () => {
+test('⚙, 搜索对话, 定时任务 and 对话记录 open through the shell given; 导入其他 AI 的对话 too, the first imported shown', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.actions.openModels();
 	panel.actions.search();
@@ -350,12 +351,18 @@ test('⚙, 搜索对话, 定时任务 and 对话记录 open through the shell gi
 	assert.equal(panel.named('openModels').length, 1);
 	assert.equal(panel.named('searchChats').length, 1);
 	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string; action(): void } | 'separator'>]>;
-	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', '定时任务…', 'separator', '还没有别的对话', '删除这个对话']);
+	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', '定时任务…', '导入其他 AI 的对话…', 'separator', '还没有别的对话', '删除这个对话']);
 	// 定时任务: a new task's AI the panel's, the AIs it can talk to.
 	(items[1] as { action(): void }).action();
 	const [[, asked]] = panel.named('scheduledTasks') as Array<[string, { chosen: unknown; agents: unknown; models: unknown }]>;
 	assert.deepEqual(asked.chosen, { agent: 'pi', options: {} });
 	assert.deepEqual(asked.agents, [{ id: 'pi', name: 'pi' }, { id: 'claude', name: 'Claude Code' }]);
+	(items[2] as { action(): void }).action();
+	const [[, done]] = panel.named('importChats') as Array<[string, (ids: string[], failed: string[]) => void]>;
+	done(['c1', 'c2'], ['坏了']);
+	await settled();
+	assert.deepEqual(panel.toasts, ['导入了 2 个对话，1 个没能导入：坏了']);
+	assert.equal(panel.state().conversation?.id, 'c1');
 });
 
 test('a service saved in 设置 for the AI chosen: a conversation begun afresh with it', async () => {

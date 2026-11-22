@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { showContextMenu } from '../common/context-menu';
-import { askOrganize, askRewind, openSettings, scheduledTasks, searchChats } from '../shell/dialogs/ask';
+import { askOrganize, askRewind, importChats, openSettings, scheduledTasks, searchChats } from '../shell/dialogs/ask';
 import { AiPanel } from './panel/AiPanel';
 import { serverConversations } from './panel/conversation-api';
 import { createPanelState, keptChoices, type AiPanelHost, type PanelServices } from './panel/panel-state';
@@ -17,6 +17,7 @@ const studioServices: PanelServices = {
 	askOrganize,
 	searchChats,
 	scheduledTasks,
+	importChats,
 	openModels: () => openSettings('ai-models'),
 	showMenu: (items, anchor) => showContextMenu(items, anchor),
 	confirm: (message) => window.confirm(message),

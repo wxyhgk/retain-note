@@ -107,3 +107,10 @@ export type ConversationEvent =
 export type FormField = { type: string; title?: string; description?: string; oneOf?: Array<{ const: string; title?: string; description?: string }>; items?: { anyOf?: Array<{ const: string; title?: string; description?: string }> } };
 
 export type FormSchema = { type: 'object'; properties: Record<string, FormField>; required?: string[] };
+
+/**
+ * A session another coding agent kept on this machine, to import (@blog/agents/session-import.mjs): where it came from,
+ * its title, the folder it was had in, its model, how many entries (null: too large to count), when; `imported`, the
+ * conversation it was imported as.
+ */
+export type ImportableSession = { source: 'claude-code' | 'codex' | 'pi' | 'opencode'; externalId: string; title: string; projectPath: string | null; model: string | null; messageCount: number | null; createdAt: string; updatedAt: string; imported: string | null };

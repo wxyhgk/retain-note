@@ -4,6 +4,7 @@ import { DeletePageDialog, PublishCheckDialog, RewindDialog, type DeletePageAsk,
 import { AutomationsDialog, type AutomationsAsk } from './AutomationsDialog';
 import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
+import { ImportChatsDialog, type ImportChatsAsk } from './ImportChatsDialog';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
 import { NotionDialog, type NotionAsk } from './NotionDialog';
 import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
@@ -28,6 +29,7 @@ type Asks = {
 	chatSearch: ChatSearchAsk;
 	organize: OrganizeAsk;
 	automations: AutomationsAsk;
+	importChats: ImportChatsAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -61,6 +63,7 @@ export function Dialogs() {
 			{asks.chatSearch && <ChatSearchDialog {...asks.chatSearch} onClose={closer('chatSearch')} />}
 			{asks.organize && <OrganizeDialog {...asks.organize} onClose={closer('organize')} />}
 			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
+			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
 		</>
 	);
 }

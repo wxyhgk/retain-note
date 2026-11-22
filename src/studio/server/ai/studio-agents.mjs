@@ -122,5 +122,11 @@ export function turnMarkdown(items) {
 	return blocks.join('\n\n');
 }
 
+/**
+ * Sessions the Studio's own AI kept that are not conversations (问问 beside one, the AI in the editor: begun with what
+ * @blog/agents' asidePrompt and studioTell.editing say first): not listed to import (session-import.mjs).
+ */
+export const studioSideSession = ({ title }) => /^(?:作者在读一段对话|你在帮作者改一篇 Markdown 笔记)/u.test(title); // i18n-ignore: matched, as said to the AI
+
 /** @type {import('@blog/agents/chat-store.mjs').ChatPage} */
 export const studioChatPage = { front: chatFront, said: turnMarkdown };
