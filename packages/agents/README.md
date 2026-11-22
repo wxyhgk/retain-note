@@ -18,6 +18,7 @@
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
 | `memory-gate.mjs` | `skipReason`：一轮说完，值不值得问模型「作者有没有说以后都要这样的话」（太短、闲聊、同一句问过、离上次太近、正有一个在问，都不问）；改编自 ReinAgent 的 `gating.ts`（MIT） |
+| `quiet.mjs` | `QUIET_MARKER`、`splitQuiet`：后台做的事（定时任务）没什么要告诉作者时，回答以 `[quiet]` 开头；改编自 OpenMuse 的 `prompts.py`（MIT） |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
 | `session-importers.mjs` | 读别的 AI 在这台电脑上留下的会话：Claude Code（`~/.claude/projects`）、Codex（`~/.codex/sessions`，大文件只读头尾）、pi（`~/.pi/agent/sessions`，只取会话现在所在的分支）、OpenCode（老的文件夹和 SQLite）。改编自 ReinAgent（MIT），文件开头有出处 |
 | `session-import.mjs` | 「导入其他 AI 的对话」：`sessionRoots`（各家会话在哪）、`scanSessions`、`chatItemsOf`（读出的会话变成对话的条目：说的话、回答、工具调用作为步骤）、`importedChatId`（由来源算出的 id，再导一次还是同一个）、`SessionImport`（列出、导入进 `ChatStore`；pi、Claude Code、Codex 的接上它们自己的会话，在原来的文件夹里接着说，接不上就交接要点） |
@@ -39,6 +40,7 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 // 宿主可以用 session.addItem / putItem / removeItem 在对话里放自己的条目（不告诉 AI），比如 Studio 的「记住这条？」（memory 条目）
 // beforeTurn：(session) => 要多告诉 AI 的（PromptContext 的字段，比如 memory），每一轮开头问一次；turnOver：(session) => void，每一轮结束（不管怎么结束）告诉宿主。
 // Studio 用这两个做「记忆」（src/studio/server/ai/agent-memory.mjs）：开头把记忆的目录带给 AI（自己留着会话的 AI 只说一次，变了再说），结束时看这一轮往记忆里写了什么（remembered 条目，能撤销）
+// changed：(session, event) => void，面板里的对话每一个变化（和跟随它的页面收到的一样，第一个 all 除外）告诉宿主；Studio 用它在作者不在电脑前时说 AI 在等他（src/studio/server/notify/session-notices.mjs）
 ```
 
 - `inProcess`：Studio 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 Studio：它给 pi 的工具是 Studio 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
