@@ -1,10 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, retainmolFrame, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openStudio, removeArticle, resetFixture, retainmolFrame, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
 
 // A calculation in the page, as in a notebook: a ```job block's molecule is
 // built (in RetainMol), the job set up, run from the page, followed as it
@@ -195,6 +195,68 @@ test('a long run followed in its card and its sheet, and stopped from the card',
 	await job.locator('.job-run').click();
 	await expect(job.locator('.job-state')).toHaveText('已停止');
 	await expect(job.locator('.job-run')).toHaveText('运行');
+});
+
+test('a calculation that ends with the Studio behind another app’s window: said in the Mac’s Notification Center (Studio.app); not while it is in front on its page', async ({ page }) => {
+	// As in Studio.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+	await page.addInitScript(() => {
+		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
+		kept.__TAURI_INTERNALS__ = {};
+		kept.notices = [];
+		new MutationObserver((changes) => {
+			for (const change of changes) for (const node of change.addedNodes) if (node instanceof HTMLIFrameElement && 'notice' in node.dataset) kept.notices.push(node.src);
+		}).observe(document, { childList: true, subtree: true });
+	});
+	const notices = () => page.evaluate(() => (window as unknown as { notices: string[] }).notices.map((src) => Object.fromEntries(new URL(src).searchParams)));
+	appendToFixture(`\n\`\`\`job id=water-opt program=xtb args="--opt" host=local title=水的优化\n${WATER}\n\`\`\`\n`);
+	await openStudio(page, { autosaveDelay: 300 });
+	const job = block(page);
+	// In front, on its page: its card says it, nothing more.
+	await page.evaluate(() => {
+		document.hasFocus = () => true;
+	});
+	await job.hover();
+	await job.locator('.job-run').click();
+	await expect(job.locator('.job-state')).toHaveText('完成');
+	await page.waitForTimeout(2500);
+	expect(await notices()).toEqual([]);
+	await expect(page.locator('.studio-toast')).toHaveCount(0);
+	// Behind another app's window: the Mac's notice, its name, molecule and page.
+	await page.evaluate(() => {
+		document.hasFocus = () => false;
+	});
+	await page.waitForTimeout(1100);
+	await job.hover();
+	await job.locator('.job-run').click();
+	await expect.poll(() => runs('water-opt').length).toBe(2);
+	await expect.poll(notices, { timeout: 20_000 }).toEqual([{ title: '计算完成', body: '水的优化 · H2O · 《Studio 测试夹具》' }]);
+});
+
+test('a calculation on another page that ends with the Studio in front: a message, and 去看看 opens that page at its block', async ({ page }) => {
+	const other = 'job-elsewhere';
+	writeArticle(other, `---\ntitle: 别处的计算\npubDate: 2026-11-01\ndraft: true\n---\n\n一段。\n\n\`\`\`job id=far-opt program=xtb args="--opt" host=local title=远处的优化\n${WATER}\n\`\`\`\n`);
+	try {
+		await openStudio(page);
+		await page.evaluate(() => {
+			document.hasFocus = () => true;
+		});
+		// Its run as the server writes it while it follows one on another machine: going, then over.
+		const run = '20261122-100000';
+		const folder = join(process.env.STUDIO_BLOG_DIR as string, other, 'assets/jobs/far-opt', run);
+		mkdirSync(folder, { recursive: true });
+		const record = { format: 1, id: 'far-opt', run, title: '远处的优化', molecule: 'H2O', program: 'xtb', args: '--opt', command: 'xtb input.xyz --opt', host: 'local', scheduler: 'slurm', threads: 2, input: 'input.xyz', output: 'xtb.out', state: 'running', created: new Date().toISOString(), started: new Date().toISOString(), finished: null, exitCode: null, error: null, files: ['input.xyz'] };
+		writeFileSync(join(folder, 'run.json'), JSON.stringify(record));
+		await page.waitForTimeout(1000);
+		writeFileSync(join(folder, 'run.json'), JSON.stringify({ ...record, state: 'failed', exitCode: 1, finished: new Date().toISOString() }));
+		const toast = page.locator('.studio-toast');
+		await expect(toast).toContainText('计算失败：远处的优化 · H2O · 《别处的计算》');
+		await page.locator('.studio-toast-action', { hasText: '去看看' }).click();
+		await expect(page.locator('#breadcrumb-title')).toHaveText('别处的计算');
+		await expect(block(page)).toHaveClass(/ProseMirror-selectednode/u);
+		await expect(block(page)).toBeInViewport();
+	} finally {
+		removeArticle(other);
+	}
 });
 
 test('a block made from the slash menu opens on 搭建; its form; and the machines it can run on', async ({ page }) => {

@@ -5,6 +5,7 @@ import { studioFileUrl } from '../api/file-url.mjs';
 import { listMiniApps, listPlugins, pluginApi, trashArticleFile, uploadArticleFile } from '../api/client';
 import { appBlockFrame } from '../panels/mini-apps';
 import { showToast } from '../common/toast';
+import { systemNotice } from '../common/system-notice';
 import { setFileBlocks } from '../files/article-files';
 import { showPluginUi } from '../plugin-ui';
 import type { SafeMode } from '../safe-mode';
@@ -12,9 +13,12 @@ import { blockForFile, fileHeadWanted, startStudioPlugins, studioPlugins } from 
 import type { ArticlePayload } from '../types';
 import type { Studio } from './studio';
 
-/** `shown`: the article the editor shows, or is about to (the plugins' `ctx.studio.shown()`). */
-export function startPlugins(studio: Studio, { shown, safe, askAI }: { shown(): ArticlePayload | null; safe: SafeMode; askAI(text: string): void }): void {
-	const { shell, session, editor, sidePanel } = studio;
+/**
+ * `shown`: the article the editor shows, or is about to (the plugins' `ctx.studio.shown()`); `open`: a page opened in the
+ * editor (`ctx.studio.pages.open`).
+ */
+export function startPlugins(studio: Studio, { shown, safe, askAI, open }: { shown(): ArticlePayload | null; safe: SafeMode; askAI(text: string): void; open(slug: string): Promise<void> }): void {
+	const { shell, session, editor, sidePanel, articleList } = studio;
 
 	// Those turned off (插件) are left out; if the list cannot be read, all are put in.
 	void listPlugins()
@@ -44,7 +48,9 @@ export function startPlugins(studio: Studio, { shown, safe, askAI }: { shown(): 
 			},
 			upload: (slug, folder, file, options) => uploadArticleFile(slug, folder, file, options),
 			trash: async (slug, path) => void (await trashArticleFile(slug, path)),
-			toast: (message, error = false) => showToast(message, error),
+			toast: (message, options = false) => showToast(message, options),
+			notice: (title, body = '') => systemNotice(title, body),
+			pages: { title: (slug) => articleList.articles().find((article) => article.slug === slug)?.title ?? null, open },
 			showPanel: (key) => sidePanel.show(key),
 			askAI,
 			shown: () => shown()?.slug ?? null,

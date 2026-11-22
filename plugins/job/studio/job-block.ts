@@ -44,7 +44,7 @@ export type JobHost = {
 	slug(): string | null;
 	hosts(): Promise<ComputeHostChoice[]>;
 	runs(id: string): Promise<RunRecord[]>;
-	start(id: string, job: { program: string; args: string; host: string; threads: number; body: string }): Promise<RunRecord>;
+	start(id: string, job: { program: string; args: string; host: string; threads: number; body: string; title?: string; molecule?: string }): Promise<RunRecord>;
 	cancel(id: string, run: string): Promise<RunRecord>;
 	/** Opens the list of machines to change it; resolves once it is closed. */
 	manageHosts(): Promise<void>;
@@ -107,6 +107,32 @@ export function jobFilesChanged(slug: string, paths: string[]): void {
 		const match = /^assets\/jobs\/([^/]+)(?:\/|$)/u.exec(path);
 		if (match) for (const refresh of blocks.get(match[1]) ?? []) refresh();
 	}
+}
+
+/**
+ * The block of the job `id` in the article the editor shows, selected and scrolled to the middle (去看看 of a calculation
+ * that ended); whether it is there.
+ */
+export function revealJob(view: EditorView | null, id: string): boolean {
+	if (!view) return false;
+	let found = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (found >= 0) return false;
+		if (node.type.name === JOB_FENCE_TYPE && parseJobFence(String(node.attrs.meta ?? ''), '').id === id) found = pos;
+		return undefined;
+	});
+	if (found < 0) return false;
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found)).scrollIntoView());
+	(view.nodeDOM(found) as HTMLElement | null)?.scrollIntoView({ block: 'center' });
+	return true;
+}
+
+/** Its molecule, said short: the formula of a structure written in it, the name of a file it reads. */
+function moleculeOf(structure: ReturnType<typeof parseJobFence>['structure']): string {
+	if (structure.kind === 'file') return structure.written.split('/').pop() ?? '';
+	if (structure.kind !== 'inline' || structure.format !== 'xyz') return '';
+	const [first] = parseXyzFrames(structure.text);
+	return first ? formulaOf(first.atoms) : '';
 }
 
 /** The programs changed (a program's plugin loaded again, turned off or on): every block looks again. */
@@ -531,7 +557,7 @@ export const jobBlockView = $view(jobBlockSchema.schema.node, (ctx) => {
 			busy = true;
 			paintCard();
 			try {
-				const started = await jobHost.start(fence.id, { program: fence.program, args: fence.args, host: fence.host, threads: fence.threads, body: node.textContent });
+				const started = await jobHost.start(fence.id, { program: fence.program, args: fence.args, host: fence.host, threads: fence.threads, body: node.textContent, title: fence.title, molecule: moleculeOf(fence.structure) });
 				record = started;
 				runs = [started, ...runs];
 				forgetSummary();
