@@ -24,6 +24,8 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
+import { ChatLibrary, libraryFileOf } from '../studio/server/ai/chat-library.mjs';
+import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
 import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
@@ -175,6 +177,10 @@ export default function studioDev({ site, builds } = {}) {
 			// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
 			// the browser tests' beside their copy of blog/.
 			const chats = new ChatStore(chatsRootOf(blogRoot), { page: studioChatPage });
+			// 对话的整理: folders of the conversations and how each is placed, beside them (chats/library.json, out of git).
+			const chatLibrary = new ChatLibrary({ file: libraryFileOf(chatsRootOf(blogRoot)) });
+			// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
+			const settled = new ChatSettled();
 			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
 			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
 			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
@@ -217,6 +223,7 @@ export default function studioDev({ site, builds } = {}) {
 				turnOver: (session) => {
 					void memory.turnOver(session);
 					sessionNotices.turnOver(session);
+					settled.turnOver(session);
 				},
 				changed: (session, event) => sessionNotices.changed(session, event),
 			});
@@ -316,6 +323,7 @@ export default function studioDev({ site, builds } = {}) {
 				dailyBrief.stop();
 				interestFinder.stop();
 				notifier.stop();
+				settled.stop();
 				qq.stop();
 				sessionNotices.stop();
 				conversations.closeAll();
@@ -421,6 +429,8 @@ export default function studioDev({ site, builds } = {}) {
 				interestFinder,
 				memory,
 				memoryDream,
+				chatLibrary,
+				settled,
 				memorySuggest,
 				plugins,
 				notesIndex,
