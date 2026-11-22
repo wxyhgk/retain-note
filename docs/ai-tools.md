@@ -108,6 +108,9 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `list_history` | `studio list-history` | `slug` | 一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。 |
 | `read_history` | `studio read-history` | `slug`、`name` | 读一个历史版本的完整 Markdown。 |
 | `search_drive` | `studio search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
+| `clip_url` | `studio clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
+| `web_fetch` | `studio web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
+| `web_search` | `studio web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 在网上搜索（DuckDuckGo，不要密钥）：标题、网址、摘要；可以只要或不要某些网站的结果。 |
 
 ## 规矩
 
@@ -116,6 +119,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 - 删除是移到回收站，30 天内能恢复。
 - 发布前一定做检查，有会让博客构建失败的问题就不发布。
 - 可以提交到 git，但**不会推送**；推送由作者做。
+- 读网页（`clip_url`、`web_fetch`、`web_search`）不读本机和内网的地址（localhost、私有 IP、带用户名密码的网址，以及域名解析到这些地址的），读过的网页 15 分钟内不重新下载。
 - AI 在 `blog/` 里写作的其他约定见笔记文件夹里的 `blog/AGENTS.md`，写法细节在那里 `.agents/skills/` 的技能里。
 
 ## 加一个新操作

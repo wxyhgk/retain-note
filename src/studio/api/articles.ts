@@ -30,6 +30,14 @@ export function getArticle(slug: string): Promise<ArticlePayload> {
 	}));
 }
 
+/**
+ * 剪藏网页 (server/routes/web.mjs): the article at `url` read and made a draft page (under `parent`, linked from it), its
+ * properties saying where it is from; what went wrong said as the author is told it.
+ */
+export function clipWebPage(url: string, parent = ''): Promise<{ slug: string; title: string; source: string; site: string; chars: number; truncated: boolean; rendered: boolean }> {
+	return request('/api/studio/clip', jsonOptions('POST', { url, parent }));
+}
+
 /** A new page; `link`: the page it is under links to it at its end (as Notion's page block). */
 export function createArticle(slug: string, title: string, parent = '', made: { body?: string; files?: string[]; link?: boolean } = {}): Promise<{ slug: string }> {
 	return request('/api/studio/articles', jsonOptions('POST', { slug, title, parent, ...made }));

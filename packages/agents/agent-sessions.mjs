@@ -805,20 +805,48 @@ class AgentSession {
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
 		// with what is said (the lines selected, the articles named, the files given) goes with it, as for the others:
 		// its system prompt is changed only where it differs, so the same lines selected again would be told it once.
+		// What the host does first and tells with it (the page a link said alone is to, read): the program's, not left
+		// to the agent, which may not do it and say what it thinks the page says (telling.mjs `before`).
+		const before = command ? null : (this.tell.before?.(text) ?? null);
 		this.#follow(
-			this.#kept(asked, () =>
-				this.#here
-					? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(where, 'standing') } })
-					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, where, 'all', this.tell) }, ...images] }),
+			this.#kept(
+				asked,
+				(found) => {
+					const told = { ...where, ...found };
+					return this.#here
+						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(told, 'standing') } })
+						: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
+				},
+				before,
 			),
 		);
 	}
 
 	/**
-	 * A turn begun once the notes are kept as they are (its user item, if any, keeps the snapshot: it can be gone
-	 * back to): `send` tells the agent. Stopped meanwhile, the agent is not told.
+	 * The host's step before the agent is told (`before`), shown as a step of the turn while it goes, done or failed:
+	 * what it found, for the agent to be told with what was said. Stopped meanwhile: nothing.
+	 * @param {NonNullable<ReturnType<NonNullable<import('./telling.mjs').Tell['before']>>>} step
 	 */
-	async #kept(asked, send) {
+	async #before(step) {
+		const item = { kind: 'tool', id: randomUUID(), title: step.title, toolKind: step.kind ?? 'fetch', status: 'in_progress', content: [], locations: [], rawInput: step.input ?? null, output: '', exitCode: null, startedAt: Date.now() };
+		this.#add(item);
+		let done;
+		try {
+			done = await step.run();
+		} catch (error) {
+			done = { failed: true, output: this.#why(error), context: {} };
+		}
+		if (this.#stoppedEarly) return {};
+		this.#put({ ...item, status: done.failed ? 'failed' : 'completed', output: done.output ?? '', endedAt: Date.now() }, true);
+		return done.context ?? {};
+	}
+
+	/**
+	 * A turn begun once the notes are kept as they are (its user item, if any, keeps the snapshot: it can be gone
+	 * back to), and the host's step before it done (`before`): `send` tells the agent, with what that step found. Stopped
+	 * meanwhile, the agent is not told.
+	 */
+	async #kept(asked, send, before = null) {
 		this.#stoppedEarly = false;
 		let told = () => {};
 		this.#told = new Promise((resolve) => {
@@ -828,7 +856,9 @@ class AgentSession {
 			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
 			if (this.#turnFrom && asked && this.#byId.has(asked.id)) this.#put({ ...this.#byId.get(asked.id), checkpoint: this.#turnFrom }, true);
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
-			return send();
+			const found = before ? await this.#before(before) : {};
+			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
+			return send(found);
 		} finally {
 			told();
 		}

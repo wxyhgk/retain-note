@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Blocks, ChevronDown, FolderUp, Upload, FileText, Globe, House, Library, MessageCircle, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { Blocks, ChevronDown, FolderUp, Newspaper, Upload, FileText, Globe, House, Library, MessageCircle, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -129,6 +129,10 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 				<DropdownMenuItem id="import-notion" className={item} onSelect={act.importNotion}>
 					<Upload aria-hidden />
 					{t('从 Notion 导入…')}
+				</DropdownMenuItem>
+				<DropdownMenuItem id="clip-web" className={item} onSelect={act.clipWeb}>
+					<Newspaper aria-hidden />
+					{t('剪藏网页…')}
 				</DropdownMenuItem>
 				<DropdownMenuItem id="open-trash" className={item} onSelect={act.openTrash}>
 					<Trash2 aria-hidden />

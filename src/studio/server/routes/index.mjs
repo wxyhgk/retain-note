@@ -9,6 +9,7 @@ import { pluginRoutes } from './plugins.mjs';
 import { repoRoutes } from './repos.mjs';
 import { settingRoutes } from './settings.mjs';
 import { taskRoutes } from './tasks.mjs';
+import { webRoutes } from './web.mjs';
 
 /**
  * What the Studio's server is made of, as the routes use it (put together in
@@ -64,5 +65,6 @@ export function studioApi(studio) {
 	settingRoutes(api, studio);
 	repoRoutes(api, studio);
 	notionRoutes(api, studio);
+	webRoutes(api, studio);
 	return api;
 }
