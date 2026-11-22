@@ -87,7 +87,7 @@ import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { confirmPublish, createQuickFind, openSettings, providePlugins, searchChats } from './shell/dialogs/ask';
+import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePlugins, searchChats } from './shell/dialogs/ask';
 import { answerWindows } from './windows/studio-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
@@ -103,6 +103,7 @@ import type { Studio } from './wiring/studio';
 import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
 import { createAiChat } from './wiring/ai-chat';
+import { watchMemoryDream } from './wiring/memory-notice';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -321,6 +322,14 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 });
 // The AI tab and AI 问答 (wiring/ai-chat.ts), before the right column, which asks at once whether its tab is shown.
 const chat = createAiChat(studio, { withArticlePictures: (markdown) => drive.withArticlePictures(markdown) });
+// 记忆: a conversation it names shown in the AI panel, where it is; 整理记忆's proposals told of once a run.
+provideMemory({
+	openChat(id) {
+		chat.showAi();
+		void chat.aiPanel.open(id).then(() => chat.aiPanel.focus());
+	},
+	seen: watchMemoryDream().seen,
+});
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
 chat.restoreLayout();
@@ -923,7 +932,8 @@ const quickFind = createQuickFind({
 		const spacing = { key: 'studio:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
 		const pictures = { key: 'studio:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'studio:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
-		return [...fromTemplates, finding, ...(session.slug ? [pictures, spacing] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
+		const memory = { key: 'studio:memory', label: t('记忆'), icon: '◎', hint: t('AI 跨对话记住的东西，和夜里整理的建议'), run: () => openMemory() };
+		return [...fromTemplates, finding, memory, ...(session.slug ? [pictures, spacing] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
 	},
 });
 

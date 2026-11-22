@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import type { AiSettingsShown } from '../../api/client';
+import type { DreamRun } from '../../api/memory';
 import type { ArticleIssue } from '../../types';
 import type { AutomationsAsk } from './AutomationsDialog';
 import type { CiteHost } from './CiteDialog';
@@ -81,6 +82,24 @@ export function scheduledTasks(ask: AutomationsAsk): void {
 /** 导入其他 AI 的对话 (shell/dialogs/ImportChatsDialog.tsx): `done` given the conversations imported, why the others were not. */
 export function importChats(done: (ids: string[], failed: string[]) => void): void {
 	openDialog('importChats', { done });
+}
+
+/** How the 记忆 window opens a conversation it names in the AI panel (main.ts gives it; none in a window of its own). */
+let memoryChat: ((id: string) => void) | null = null;
+/** The last run of 整理记忆 the author has seen the proposals of (wiring/memory-notice.ts). */
+let memorySeen: ((run: DreamRun | null) => void) | undefined;
+let memoryRound = 0;
+export function provideMemory(host: { openChat(id: string): void; seen?(run: DreamRun | null): void }): void {
+	memoryChat = host.openChat;
+	memorySeen = host.seen;
+}
+
+/**
+ * 记忆 (shell/dialogs/MemoryDialog.tsx): the AIs' memory, its files to see and change; `tab: 'tidy'` the changes
+ * 整理记忆 proposed; `path`, the file shown first (MEMORY.md, preferences.md…).
+ */
+export function openMemory({ tab, path }: { tab?: 'files' | 'tidy'; path?: string } = {}): void {
+	openDialog('memory', { round: ++memoryRound, tab, path, openChat: memoryChat, seen: memorySeen });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

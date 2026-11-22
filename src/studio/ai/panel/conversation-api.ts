@@ -22,6 +22,7 @@ import {
 	switchConversation,
 	tellConversation,
 	undoConversationChanges,
+	undoRemembered,
 } from '../../api/conversations.ts';
 import { listArticles } from '../../api/articles.ts';
 
@@ -54,6 +55,7 @@ export type ConversationApi = {
 	switchConversation: typeof switchConversation;
 	tellConversation: typeof tellConversation;
 	undoConversationChanges: typeof undoConversationChanges;
+	undoRemembered: typeof undoRemembered;
 };
 
 /** The server's, as the Studio uses it. */
@@ -82,4 +84,5 @@ export const serverConversations: ConversationApi = {
 	switchConversation,
 	tellConversation,
 	undoConversationChanges,
+	undoRemembered,
 };

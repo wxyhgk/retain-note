@@ -442,6 +442,19 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-memory-actions button:hover:not(:disabled) { border-color: rgb(var(--gray)); background: var(--surface-soft); }
 .ai-memory-actions button:disabled { opacity: 0.5; cursor: default; }
 .ai-memory.is-kept { padding: 0; border: 0; }
+/* 记下了: what a turn wrote into the AIs' memory, quiet; added lines plain, those taken out struck through. */
+.ai-remembered { margin: 0; padding: 6px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-remembered > summary { display: flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; }
+.ai-remembered > summary::-webkit-details-marker { display: none; }
+.ai-remembered-title { flex: none; color: rgb(var(--gray-dark)); }
+.ai-remembered-files { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-remembered p { margin: 0; }
+.ai-remembered-file { margin-top: 4px; }
+.ai-remembered-path { color: rgb(var(--gray)); }
+.ai-remembered-line { padding-left: 10px; color: rgb(var(--gray-dark)); font-size: 13px; overflow-wrap: anywhere; }
+.ai-remembered-line.is-removed { color: rgb(var(--gray)); text-decoration: line-through; }
+.ai-remembered-more { color: rgb(var(--gray)); }
+.ai-remembered.is-undone { padding: 0; border: 0; }
 
 /* Its context compacted: a line across, the summary opened from it. */
 .ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: 12px; text-align: center; }

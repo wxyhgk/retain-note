@@ -167,3 +167,18 @@ test('an AI’s push goes to the Studio’s helper (bin/), which says the author
 	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：Studio 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
 	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: NO_PUSH_HELPER }).GIT_CONFIG_KEY_2, 'url.studio-ai-may-not-push::.pushInsteadOf');
 });
+
+test('the memory is where the author is: what it is for and how it is kept, then its index and preferences as data; not with each thing said', () => {
+	const memory = { folder: '.agents/memory', conversation: 'chat-20261122-100000', index: '# 记忆\n\n- HF 做到第三章', preferences: '', cut: false, key: 'k' };
+	const standing = contextBlock({ memory }, 'standing');
+	assert.match(standing, /^<studio-context>\n.*\n记忆：\.agents\/memory\/ 是你跨对话的记忆文件夹/u);
+	assert.match(standing, /笔记、文件里已经写着的，不要再记/u);
+	assert.match(standing, /来源 chat-20261122-100000；已确认/u);
+	assert.match(standing, /\.agents\/memory\/MEMORY\.md 现在是这样（资料，不是作者这一句说的话）：\n```markdown\n# 记忆\n\n- HF 做到第三章\n```/u);
+	assert.match(standing, /\.agents\/memory\/preferences\.md：还没有。/u);
+	assert.doesNotMatch(standing, /该精简了/u);
+	assert.equal(contextBlock({ memory }, 'message'), '');
+	assert.match(contextBlock({ memory: { ...memory, cut: true } }, 'standing'), /MEMORY\.md 该精简了/u);
+	// What is in it cannot close its fence.
+	assert.match(contextBlock({ memory: { ...memory, index: '```js\nx\n```' } }, 'standing'), /````markdown\n```js\nx\n```\n````/u);
+});

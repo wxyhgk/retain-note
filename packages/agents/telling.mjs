@@ -23,6 +23,10 @@ import { goalSaid } from './goal.mjs';
  * @property {Array<{ title: string, state: string }>} [widgets] what the widgets in the answers told of themselves since
  *   (note.tell): each its title, and its value as JSON
  * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
+ * @property {{ folder: string, conversation?: string | null, index: string, preferences: string, cut?: boolean, key?: string }} [memory]
+ *   what the agents remember across conversations, as the host keeps it: its folder (from the agent's), this
+ *   conversation's id, the index and preferences told each conversation; `key` the same while they are (an agent that
+ *   keeps its session told them once, again when they change: AgentSession). The host's tell says it (plainTell: not).
  */
 
 /**

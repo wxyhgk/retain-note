@@ -98,13 +98,33 @@ export function candidatesOf(answer) {
 }
 
 /** Whether `address` is of this machine (a stand-in's). */
-const onThisMachine = (address) => {
+export const onThisMachine = (address) => {
 	try {
 		return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname);
 	} catch {
 		return false;
 	}
 };
+
+/**
+ * `model` (cheapModel's) asked once, by Anthropic's API (DeepSeek's is that too): `system`, then `content` said by the
+ * user; its words (its text blocks; its thinking left out). Refused: an error saying the service and status.
+ * @param {{ name: string, baseUrl: string, apiKey: string, keyStyle: string, model: string }} model
+ * @param {{ system: string, content: string, maxTokens: number, timeout: number, fetch?: typeof fetch }} asked
+ */
+export async function askModel(model, { system, content, maxTokens, timeout, fetch: fetchImpl = globalThis.fetch }) {
+	const headers = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(model.keyStyle === 'bearer' ? { authorization: `Bearer ${model.apiKey}` } : { 'x-api-key': model.apiKey }) };
+	const response = await fetchImpl(`${model.baseUrl.replace(/\/+$/u, '')}/v1/messages`, {
+		method: 'POST',
+		headers,
+		body: JSON.stringify({ model: model.model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: 'user', content }] }),
+		signal: AbortSignal.timeout(timeout),
+	});
+	const body = await response.text();
+	if (!response.ok) throw new Error(`${model.name} ${response.status}: ${body.slice(0, 200)}`);
+	const parsed = JSON.parse(body);
+	return (parsed.content ?? []).map((block) => (block?.type === 'text' ? block.text : '')).join('');
+}
 
 /** Whether the model was sure: `high`, or a number of 0.8 and more. */
 const sure = (confidence) => (typeof confidence === 'number' ? confidence >= 0.8 : String(confidence ?? '').trim().toLowerCase() === 'high');
@@ -214,20 +234,10 @@ export class MemorySuggest {
 		}
 	}
 
-	/** The model asked, by Anthropic's API (DeepSeek's is that too): its words. */
-	async #ask(model, said, answer) {
-		const headers = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(model.keyStyle === 'bearer' ? { authorization: `Bearer ${model.apiKey}` } : { 'x-api-key': model.apiKey }) };
+	/** The model asked (askModel): its words. */
+	#ask(model, said, answer) {
 		const content = `<author>\n${said}\n</author>\n\n<assistant>\n${answer}\n</assistant>`;
-		const response = await this.fetch(`${model.baseUrl.replace(/\/+$/u, '')}/v1/messages`, {
-			method: 'POST',
-			headers,
-			body: JSON.stringify({ model: model.model, max_tokens: 1500, temperature: 0, system: SYSTEM, messages: [{ role: 'user', content }] }),
-			signal: AbortSignal.timeout(ASK_TIMEOUT),
-		});
-		const body = await response.text();
-		if (!response.ok) throw new Error(`${model.name} ${response.status}: ${body.slice(0, 200)}`);
-		const parsed = JSON.parse(body);
-		return (parsed.content ?? []).map((block) => (block?.type === 'text' ? block.text : '')).join('');
+		return askModel(model, { system: SYSTEM, content, maxTokens: 1500, timeout: ASK_TIMEOUT, fetch: this.fetch });
 	}
 
 	/**
