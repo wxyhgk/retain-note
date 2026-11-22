@@ -63,8 +63,11 @@ const app = agent({ name: 'fake' })
 		const said = params.prompt.map((block) => block.text ?? '').join('');
 		const pictures = params.prompt.filter((block) => block.type === 'image');
 		const update = (value) => client.notify('session/update', { sessionId, update: value });
+		// Said a few characters at a time, as a model streams; a long text (what it was told, said back) in larger pieces,
+		// so that it takes no longer than a short one would.
 		const words = async (kind, text) => {
-			for (const piece of text.match(/.{1,4}/gsu) ?? []) {
+			const size = Math.max(4, Math.ceil(text.length / 100));
+			for (const piece of text.match(new RegExp(`.{1,${size}}`, 'gsu')) ?? []) {
 				await update({ sessionUpdate: kind, content: { type: 'text', text: piece }, messageId: `${kind}-${said.length}` });
 				await pause(5);
 			}
