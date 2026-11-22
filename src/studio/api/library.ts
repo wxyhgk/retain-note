@@ -9,7 +9,16 @@ import { jsonOptions, request } from './http.ts';
 export type ChatFolder = { id: string; name: string; parent: string | null; pinned?: boolean; archived?: boolean; created: number; order?: number };
 
 /** Where a conversation is: `by`, who put it in its folder (or archived it); `was`, where it was before the AI moved it. */
-export type ChatPlaced = { folder?: string | null; pinned?: boolean; archived?: boolean; by?: 'you' | 'ai'; was?: { folder: string | null; archived: boolean } | null; at?: number };
+export type ChatPlaced = {
+	folder?: string | null;
+	pinned?: boolean;
+	archived?: boolean;
+	by?: 'you' | 'ai';
+	was?: { folder: string | null; archived: boolean } | null;
+	at?: number;
+	/** 先问我 (设置 › AI › 对话整理): where the AI would put it, waiting for 放进 or 不用 (server/ai/chat-filing.mjs). */
+	suggest?: { folder?: string; newFolder?: { name: string; parent: string | null }; why: string; at: number };
+};
 
 export type ChatLibraryShown = { folders: ChatFolder[]; chats: Record<string, ChatPlaced> };
 

@@ -10,6 +10,7 @@ import { keep, kept } from '../common/kept';
 import { ChatFolderPicker } from './ChatFolderPicker';
 import { RECENT_DAYS, filterShelf, foldersAbove, isBusy, shelve, splitEarlier, type FolderNode } from './chat-shelf';
 import { useActions } from './shell-state';
+import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
 
 /** When a conversation was last spoken in: the time today, else the day. */
 export function when(iso: string | undefined, now = new Date()): string {
@@ -162,7 +163,9 @@ function ChatRow({ chat, depth = 0, path }: { chat: Conversation; depth?: number
 	const placed = list.library?.chats[chat.id];
 	const chosen = list.chosen.has(chat.id);
 	const byAi = placed?.by === 'ai' && Boolean(placed.was);
-	return (
+	const suggest = placed?.suggest && !placed.archived ? placed.suggest : null;
+	const suggested = suggest ? (suggest.folder ? (list.library?.folders.find((folder) => folder.id === suggest.folder)?.name ?? null) : suggest.newFolder ? t('新文件夹「{name}」', { name: suggest.newFolder.name }) : null) : null;
+	const row = (
 		<button
 			type="button"
 			data-chat={chat.id}
@@ -206,6 +209,24 @@ function ChatRow({ chat, depth = 0, path }: { chat: Conversation; depth?: number
 				<span className="chat-row-when flex-none text-xs text-muted-foreground tabular-nums">{isBusy(chat) ? t('进行中') : when(chat.updated)}</span>
 			)}
 		</button>
+	);
+	if (!suggest || !suggested) return row;
+	// 先问我: where the AI would put it, under it, quietly: 放进, or 不用 (not asked again).
+	const answer = (accept: boolean) =>
+		void (accept ? acceptSuggestion(chat.id) : dismissSuggestion(chat.id)).catch((error: unknown) => window.alert(error instanceof Error ? error.message : t('没能办到')));
+	return (
+		<>
+			{row}
+			<div className="chat-row-suggest flex items-center gap-1.5 pr-2 pb-1 text-xs text-muted-foreground" style={{ paddingLeft: 8 + depth * STEP + 4 }} title={suggest.why}>
+				<span className="min-w-0 flex-1 truncate">{t('放进 {folder}？', { folder: suggested })}</span>
+				<button type="button" className="chat-suggest-accept flex-none rounded px-1 text-foreground hover:bg-[var(--studio-fill-2)]" onClick={() => answer(true)}>
+					{t('放进')}
+				</button>
+				<button type="button" className="chat-suggest-dismiss flex-none rounded px-1 hover:bg-[var(--studio-fill-2)]" onClick={() => answer(false)}>
+					{t('不用')}
+				</button>
+			</div>
+		</>
 	);
 }
 

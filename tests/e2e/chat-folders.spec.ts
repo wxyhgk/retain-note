@@ -312,6 +312,26 @@ test('a conversation the AI filed: marked 「AI 放的」; 撤销 AI 的归类 p
 	await expect(chatIn(page, 'recent', 'AI 归好的对话').locator('.chat-row-ai')).toHaveCount(1);
 });
 
+test('先问我: where the AI would put a conversation, under it; 放进 puts it there (a new folder made), 不用 takes the question away', async ({ page }) => {
+	const one = seedChat(1, '要放进去的', 1);
+	const two = seedChat(2, '不想放的', 1);
+	seedLibrary({
+		folders: [{ id: 'f-hf', name: 'HF 推导' }],
+		chats: { [one]: { suggest: { newFolder: { name: 'OCR 调研', parent: null }, why: '讲的是 OCR 模型', at: Date.now() } }, [two]: { suggest: { folder: 'f-hf', why: '讲 HF', at: Date.now() } } },
+	});
+	await openChats(page);
+	// The question under a conversation's line (the line after it).
+	const asked = (title: string) => part(page, 'recent').locator(`xpath=.//button[contains(@class,"chat-row")][.//span[text()="${title}"]]/following-sibling::div[contains(@class,"chat-row-suggest")][1]`);
+	await expect(asked('要放进去的')).toContainText('放进 新文件夹「OCR 调研」？');
+	await expect(asked('不想放的')).toContainText('放进 HF 推导？');
+	await asked('要放进去的').locator('.chat-suggest-accept').click();
+	await expect.poll(() => folderNamed('OCR 调研')?.id ?? null).not.toBeNull();
+	await expect.poll(() => kept().chats[one]?.folder).toBe(folderNamed('OCR 调研')!.id);
+	await asked('不想放的').locator('.chat-suggest-dismiss').click();
+	await expect(part(page, 'recent').locator('.chat-row-suggest')).toHaveCount(0);
+	expect(kept().chats[two]?.folder ?? null).toBeNull();
+});
+
 test('＋ on a folder: a new conversation, in it once something is said', async ({ page }) => {
 	seedLibrary({ folders: [{ id: 'f-new', name: '课题' }] });
 	await openChats(page);
