@@ -1,4 +1,5 @@
 import { comparePages } from '../../../articles/page-order.mjs';
+import { fuzzyFilter } from '../../common/fuzzy-find.ts';
 import type { ArticleSummary } from '../../types.ts';
 
 export type PageTree = {
@@ -42,11 +43,24 @@ export function isFolded(page: ArticleSummary, folded: ReadonlySet<string>, open
 	return page.type === 'database' ? !opened.has(page.slug) : folded.has(page.slug);
 }
 
-/** Articles whose title or folder holds the query, ignoring case. */
+/**
+ * Articles that match the query, best first (fuzzy-find.ts): by the title's letters or pinyin (`zb` → 周报), a word
+ * allowed in the titles of the pages it is under (`ke zb` → 周报 under 课题); last, those whose folder holds it as typed.
+ */
 export function filterArticles(articles: ArticleSummary[], query: string): ArticleSummary[] {
-	const needle = query.trim().toLocaleLowerCase('zh-CN');
-	if (!needle) return articles;
-	return articles.filter((article) => `${article.title}\n${article.slug}`.toLocaleLowerCase('zh-CN').includes(needle));
+	if (!query.trim()) return articles;
+	const bySlug = new Map(articles.map((article) => [article.slug, article]));
+	/** The titles of the pages it is under, top first. */
+	const above = (article: ArticleSummary) => {
+		const titles: string[] = [];
+		const seen = new Set<string>();
+		for (let at = article.parent; at && bySlug.has(at) && !seen.has(at); at = bySlug.get(at)!.parent) {
+			seen.add(at);
+			titles.unshift(bySlug.get(at)!.title);
+		}
+		return titles.join(' / ');
+	};
+	return fuzzyFilter(articles, query, { title: (article) => article.title, hint: above, also: (article) => article.slug });
 }
 
 /** The pages as the list shows them, top to bottom (the pages of folded ones left out, and the rows of databases not opened). */

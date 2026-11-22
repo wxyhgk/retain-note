@@ -45,7 +45,8 @@ export type SearchResult = {
 	icon: string;
 	/** The title (or folder name) holds it. */
 	inTitle: boolean;
-	matches: Array<{ line: number; text: string }>;
+	/** Lines it is on, the one with most of the words first: the line (cut round them when long) and where they are in it. */
+	matches: Array<{ line: number; text: string; ranges?: Array<[number, number]> }>;
 };
 
 /** Something in the trash: a whole article, or a file or folder of one. */

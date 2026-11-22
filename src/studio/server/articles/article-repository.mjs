@@ -12,6 +12,7 @@ import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
 import { ArticleValidationError, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ArticleTextIndex } from './text-index.mjs';
 
 /** What the editor must have read for a change to apply: the article's text and its saved views. */
 function bundleRevision(source, viewsSource) {
@@ -51,16 +52,6 @@ export function withoutPageBlock(source, slug) {
 	return lines.join('\n');
 }
 
-/** A line's words as the page shows them: no stars round bold, no link's address, no picture's size (`{width=…}`). */
-function asRead(line) {
-	return line
-		.replace(/!\[([^\]]*)\]\([^)]*\)(?:\{[^{}]*\})?/gu, '$1')
-		.replace(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
-		.replace(/(\*\*|__|~~)(?=\S)([\s\S]*?\S)\1/gu, '$2')
-		.replace(/(^|[^*\w])\*(?=\S)([^*]*?\S)\*(?![*\w])/gu, '$1$2')
-		.replace(/`([^`]+)`/gu, '$1');
-}
-
 export class ArticleRepository {
 	/** Per article, the end of its queue of writes. */
 	#writes = new Map();
@@ -74,19 +65,25 @@ export class ArticleRepository {
 	 * with what was clicked next waiting behind it.
 	 */
 	#links = new Map();
+	/** The pages' words, for search (made when first searched). */
+	#textIndex = null;
 
 	/**
 	 * @param {string} blogRoot
-	 * @param {{ keep?: (slug: string, source: string) => unknown, retitleAfter?: number }} [options]
+	 * @param {{ keep?: (slug: string, source: string) => unknown, retitleAfter?: number, searchCache?: string | null, searchSaveAfter?: number }} [options]
 	 * `keep`: keeps a page's text as a version before the Studio rewrites it for another page's change
 	 * (the links to a page renamed, retitled, merged). `retitleAfter`: how long a title stays as typed
 	 * before the links that were its title follow it (ms; 0: at once), so a title typed one letter at a
-	 * time is followed once, from what it was to what it became.
+	 * time is followed once, from what it was to what it became. `searchCache`: where the pages' words are kept for
+	 * search between runs (text-index.mjs; none: not kept); `searchSaveAfter`: how long after a change they are written
+	 * (ms; 0: before the search answers, for a command run once).
 	 */
-	constructor(blogRoot, { keep = null, retitleAfter = 0 } = {}) {
+	constructor(blogRoot, { keep = null, retitleAfter = 0, searchCache = null, searchSaveAfter = undefined } = {}) {
 		this.blogRoot = resolve(blogRoot);
 		this.keep = keep;
 		this.retitleAfter = retitleAfter;
+		this.searchCache = searchCache;
+		this.searchSaveAfter = searchSaveAfter;
 	}
 
 	/**
@@ -178,38 +175,19 @@ export class ArticleRepository {
 	}
 
 	/**
-	 * The articles whose title or text holds `query`, ignoring case: titles
-	 * first, then by how often the text holds it, each with a few of the
-	 * lines it is in (`line` counts in the whole file).
+	 * The articles that hold every word of `query` (apart by spaces), ignoring case: those whose title holds them all
+	 * first, then by where and how often their text does, each with a few of the lines they are on (`line` counts in the
+	 * whole file) and where they are in each (`ranges`). Looked up in the pages' words kept by `textIndex`
+	 * (text-index.mjs): only pages changed since are read again.
 	 */
-	async search(query, { limit = 30, perArticle = 3 } = {}) {
-		const needle = typeof query === 'string' ? query.trim().toLocaleLowerCase('zh-CN') : '';
-		if (!needle) return [];
-		const results = [];
-		for (const { slug, title, icon } of await this.list()) {
-			let source;
-			try {
-				source = await readFile(articleBundlePaths(this.blogRoot, slug).markdown, 'utf8');
-			} catch {
-				continue;
-			}
-			// The properties are not the text: blank lines in their place keep the count.
-			const body = source.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, (block) => block.replace(/[^\n]/gu, ''));
-			const lines = body.split('\n');
-			const matches = [];
-			let count = 0;
-			lines.forEach((text, index) => {
-				if (!text.toLocaleLowerCase('zh-CN').includes(needle)) return;
-				count += 1;
-				// The line as read: without the marks that make it a heading, quote or list item.
-				const shown = asRead(text.trim().replace(/^(?:#{1,6}|>|[-*+]|\d+[.)])\s+/u, '').replace(/^\[[ xX]\]\s+/u, ''));
-				if (matches.length < perArticle) matches.push({ line: index + 1, text: shown.slice(0, 240) });
-			});
-			const inTitle = title.toLocaleLowerCase('zh-CN').includes(needle) || slug.includes(needle);
-			if (inTitle || count) results.push({ slug, title, icon, inTitle, count, matches });
-		}
-		results.sort((left, right) => Number(right.inTitle) - Number(left.inTitle) || right.count - left.count);
-		return results.slice(0, limit).map(({ count, ...result }) => result);
+	search(query, { limit = 30, perArticle = 3 } = {}) {
+		return this.textIndex.search(query, { limit, perArticle });
+	}
+
+	/** The pages' words, for search: kept in `searchCache` between runs when given. */
+	get textIndex() {
+		this.#textIndex ??= new ArticleTextIndex(this.blogRoot, { cacheFile: this.searchCache, ...(this.searchSaveAfter === undefined ? {} : { saveAfter: this.searchSaveAfter }) });
+		return this.#textIndex;
 	}
 
 	/**

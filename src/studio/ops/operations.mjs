@@ -54,9 +54,23 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'search_pages',
-		description: '找标题或正文里有这些字的页面，每篇带上出现的几行。', // i18n-ignore: for the AI
+		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行（几个词在一起的那行在前）。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几篇，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchPages(args),
+	},
+	{
+		name: 'search_passages',
+		description: '按词找段落：把问题拆成词（中文按两个字一组），在页面里找最能回答它的几段（每段是标题下的一块），少见的词、几个词在一起的段落排在前面；不要向量模型，也不要求原样的字。每段给出页面、所在的标题、第几行到第几行和开头几行。scope 给一个页面的文件夹名时只找它和它下面的页面。要原样的字用 search_pages，按意思找用 semantic_search。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的内容：一个问题或几个词'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几段，默认 10' }, // i18n-ignore: for the AI
+				scope: text('只找这个页面（文件夹名）和它下面的页面'), // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.searchPassages(args),
 	},
 	{
 		name: 'semantic_search',

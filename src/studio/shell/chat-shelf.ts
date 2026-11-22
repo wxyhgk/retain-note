@@ -1,5 +1,6 @@
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, ChatPlaced } from '../api/library.ts';
+import { fuzzyScore, fuzzyScoreWithHint } from '../common/fuzzy-find.ts';
 
 /**
  * The left column's 对话 arranged (ChatList.tsx draws it): what is pinned, the folders (nested, the busiest first; those
@@ -146,32 +147,35 @@ export function splitEarlier(chats: Conversation[], now = Date.now()): { recent:
 }
 
 /**
- * What the filter at the top finds: the folders whose name or path has the words, and the conversations whose title,
- * or their folder's path, has them (newest first, those archived last), each with its folder's path.
+ * What the filter at the top finds: the folders whose path has the words, and the conversations whose title, or their
+ * folder's path, has them (those archived last, then the best matched, then the newest), each with its folder's path.
+ * The words by their letters or pinyin, as ⌘K (fuzzy-find.ts): `zb` finds 周报.
  */
 export function filterShelf(chats: Conversation[], library: ChatLibraryShown | null, query: string): { folders: Array<{ folder: ChatFolder; path: string }>; chats: Array<{ chat: Conversation; path: string; archived: boolean }> } {
 	const words = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
 	if (!words.length) return { folders: [], chats: [] };
 	const folders = library?.folders ?? [];
 	const byId = new Map(folders.map((folder) => [folder.id, folder]));
-	const has = (text: string) => {
-		const lower = text.toLowerCase();
-		return words.every((word) => lower.includes(word));
-	};
 	const found = chats
 		.map((chat) => {
 			const placed = library?.chats[chat.id];
 			const folder = folderOf(byId, placed);
-			return { chat, path: folderPath(folders, folder), archived: Boolean(placed?.archived) || archivedWithin(byId, folder) };
+			const path = folderPath(folders, folder);
+			return { chat, path, archived: Boolean(placed?.archived) || archivedWithin(byId, folder), score: fuzzyScoreWithHint(query, chat.title ?? '', path) };
 		})
-		.filter(({ chat, path }) => has(`${chat.title} ${path}`))
-		.sort((a, b) => Number(a.archived) - Number(b.archived) || newestFirst(a.chat, b.chat));
+		.filter((each) => each.score !== null)
+		.sort((a, b) => Number(a.archived) - Number(b.archived) || b.score! - a.score! || newestFirst(a.chat, b.chat))
+		.map(({ score: _score, ...each }) => each);
 	return {
 		folders: folders
 			.filter((folder) => !archivedWithin(byId, folder.id))
-			.map((folder) => ({ folder, path: folderPath(folders, folder.id) }))
-			.filter(({ path }) => has(path))
-			.sort((a, b) => a.path.localeCompare(b.path)),
+			.map((folder) => {
+				const path = folderPath(folders, folder.id);
+				return { folder, path, score: fuzzyScore(query, path) };
+			})
+			.filter((each) => each.score !== null)
+			.sort((a, b) => b.score! - a.score! || a.path.localeCompare(b.path))
+			.map(({ score: _score, ...each }) => each),
 		chats: found,
 	};
 }
@@ -195,7 +199,7 @@ export function folderChoices(library: ChatLibraryShown | null, query = '', { ex
 			const path = folderPath(folders, folder.id);
 			return { id: folder.id, path, depth: path.split(' / ').length - 1 };
 		})
-		.filter(({ path }) => words.every((word) => path.toLowerCase().includes(word)))
+		.filter(({ path }) => !words.length || fuzzyScore(query, path) !== null)
 		.sort((a, b) => a.path.localeCompare(b.path));
 }
 
