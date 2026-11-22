@@ -43,6 +43,11 @@ export type JobProgram<O = any> = {
 	scratch: string[];
 	/** Other programs next to which it is looked for on a machine (xtb beside CREST). */
 	beside?: string[];
+	/**
+	 * A few facts of a run that ended, from (the end of) its output, for a notice of it (the server's 主动告诉你): its
+	 * energy, whether it converged, why it failed. None: the notice says how it ended only.
+	 */
+	told?(output: string, record: { state: string }): Promise<string[]>;
 };
 
 export declare class JobPrograms extends Service {

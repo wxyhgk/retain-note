@@ -6,6 +6,7 @@ import { MIN_INTERVAL, skipReason } from '@blog/agents/memory-gate.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
+import { holds, plain } from './memory-compare.mjs';
 import presets from './model-presets.json' with { type: 'json' };
 
 /**
@@ -48,8 +49,8 @@ const QUOTE_MIN = 4;
 const DECLINED_MAX = 300;
 const ASK_TIMEOUT = 45_000;
 
-/** For comparing: case, spaces, punctuation and symbols left out (「以后，Python 都用四格缩进！」 is 「以后python都用四格缩进」). */
-export const plain = (text) => String(text ?? '').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+/** For comparing (memory-compare.mjs): case, spaces, punctuation aside, numbers and basis sets as they are. */
+export { plain };
 
 /** Today as the preferences file dates its lines (2026-11-22), in this machine's time. */
 const today = (now) => {
@@ -221,9 +222,9 @@ export class MemorySuggest {
 				const textPlain = plain(text);
 				const quotePlain = plain(quote);
 				// The author's words, really (never the AI's): the quote is in what they said.
-				if (!sure(candidate.confidence) || !textPlain || text.length > TEXT_MAX || Array.from(quote).length < QUOTE_MIN || !quotePlain || !saidPlain.includes(quotePlain)) continue;
+				if (!sure(candidate.confidence) || !textPlain || text.length > TEXT_MAX || Array.from(quote).length < QUOTE_MIN || !quotePlain || !holds(saidPlain, quotePlain)) continue;
 				// Not one 不用 was said to, not one already there, not one offered already.
-				if (refused.has(textPlain) || refused.has(quotePlain) || kept.includes(textPlain) || offered.has(textPlain)) continue;
+				if (refused.has(textPlain) || refused.has(quotePlain) || holds(kept, textPlain) || offered.has(textPlain)) continue;
 				offered.add(textPlain);
 				const item = { kind: 'memory', id: randomUUID(), text, quote };
 				// After the turn: after its last item, though the author may have said something since.
@@ -257,7 +258,7 @@ export class MemorySuggest {
 				throw error;
 			});
 			// Already there (remembered twice, or written by an agent meanwhile): not again.
-			if (before !== null && plain(before).includes(plain(item.text))) return;
+			if (before !== null && holds(plain(before), plain(item.text))) return;
 			await mkdir(dirname(this.preferencesFile), { recursive: true });
 			const head = before === null || !before.trim() ? '# 作者的偏好\n\n' : before.endsWith('\n') ? before : `${before}\n`; // i18n-ignore: the file's title, as the agents read it
 			const after = `${head}${line}\n`;

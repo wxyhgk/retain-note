@@ -31,7 +31,7 @@ import {
 	type MemoryChange,
 	type MemoryChangeBy,
 } from '../../api/memory';
-import { blocksOf, CHAT_ID, entryHas, entryLine, type MemoryBlock, type MemoryEntry } from '../../common/memory-entries';
+import { blocksOf, CHAT_ID, entryHas, entryLine, NOTE_ID, type MemoryBlock, type MemoryEntry } from '../../common/memory-entries';
 import { memoryHost } from './ask';
 import { errorText, Status } from './Frame';
 
@@ -72,11 +72,11 @@ function lastRunText(run: DreamRun): string {
 		case 'running':
 			return t('上次整理：{when}，没做完（Studio 关了）', { when });
 		case 'proposed':
-			return t('上次整理：{when}，读了 {read} 个对话，提了 {count} 条建议', { when, read: run.read, count: run.proposed });
+			return run.notes ? t('上次整理：{when}，读了 {read} 个对话、{notes} 篇笔记，提了 {count} 条建议', { when, read: run.read, notes: run.notes, count: run.proposed }) : t('上次整理：{when}，读了 {read} 个对话，提了 {count} 条建议', { when, read: run.read, count: run.proposed });
 		case 'nothing-new':
-			return t('上次整理：{when}，那之前没有新的对话，没有问模型', { when });
+			return t('上次整理：{when}，那之前没有新的对话，也没有改过的笔记，没有问模型', { when });
 		case 'nothing-found':
-			return t('上次整理：{when}，读了 {read} 个对话，没有要改的', { when, read: run.read });
+			return run.notes ? t('上次整理：{when}，读了 {read} 个对话、{notes} 篇笔记，没有要改的', { when, read: run.read, notes: run.notes }) : t('上次整理：{when}，读了 {read} 个对话，没有要改的', { when, read: run.read });
 		default:
 			return t('上次整理：{when}，没成功：{error}', { when, error: run.error });
 	}
@@ -95,10 +95,10 @@ function fileName(path: string): string {
 /**
  * 设置 › AI › 记忆: all of the AIs' memory in one place (server/ai/agent-memory.mjs, memory-dream.mjs, memory-suggest.mjs).
  * Above, whether the AIs remember at all, 记住这条？, and the nightly 整理 with how its last run went; then the changes
- * 整理 proposed, each with the words of the conversation that show it, 同意 or 不要. Then the memory itself, entry by
- * entry, each file a group (the index first, how full it is): each entry its day, whether it is confirmed, the
- * conversation it was learnt in (opened); 确认, 改, 归档, 删 each; a file written whole as text (原文); 改动记录, every change
- * whoever made it, each undone; 已归档, entries set aside, put back.
+ * 整理 proposed, each with the words of the conversation or the note that show it, 同意 or 不要. Then the memory itself,
+ * entry by entry, each file a group (the index first, how full it is): each entry its day, whether it is confirmed, the
+ * conversation it was learnt in (opened in the AI panel) or the note (opened in the Studio); 确认, 改, 归档, 删 each; a
+ * file written whole as text (原文); 改动记录, every change whoever made it, each undone; 已归档, entries set aside, put back.
  */
 export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClose(): void }) {
 	const [on, setOn] = useState<boolean | null>(null);
@@ -115,7 +115,7 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 	const [naming, setNaming] = useState<string | null>(null);
 	const page = useRef<HTMLDivElement>(null);
 	const focused = useRef(false);
-	const { openChat, seen } = memoryHost();
+	const { openChat, openArticle, articleTitle, seen } = memoryHost();
 
 	const said = (text: string, error = false) => setStatus({ text, error });
 	const failed = (error: unknown, fallback: string) => said(errorText(error, fallback), true);
@@ -188,7 +188,20 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 		}
 	}
 
-	const chat = (id: string | null) => (id && CHAT_ID.test(id) && openChat ? () => (onClose(), openChat(id)) : null);
+	// What an entry, a proposal or a change is from, opened where it is (this closed first): a conversation in the AI
+	// panel, a note in the Studio; a note called by its title (null: no such note).
+	const sources: Sources = {
+		open(id) {
+			if (!id) return null;
+			if (CHAT_ID.test(id)) return openChat ? () => (onClose(), openChat(id)) : null;
+			const slug = NOTE_ID.exec(id)?.[1];
+			return slug && openArticle && articleTitle(slug) !== null ? () => (onClose(), openArticle(slug)) : null;
+		},
+		title(id) {
+			const slug = NOTE_ID.exec(id)?.[1];
+			return slug ? articleTitle(slug) : null;
+		},
+	};
 	const unconfirmed = (files ?? []).flatMap((file) => blocksOf(file.text)).filter((block) => block.kind === 'entry' && block.status === 'unconfirmed').length;
 
 	return (
@@ -216,7 +229,7 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 					<Row
 						id="memory-dream"
 						title={t('每天夜里整理记忆')}
-						about={dream.model ? t('夜里 3 点左右拿当天的对话把记忆过一遍：错的、过时的、重复的、该记的，提成建议，每条附上对话里的原话；你同意了才改。用 {service} 的 {model}，很便宜。', { service: dream.model.service, model: dream.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不整理。')}
+						about={dream.model ? t('夜里 3 点左右拿当天的对话和最近改过的笔记把记忆过一遍：错的、过时的、重复的、该记的，还有从笔记里看出的你在做什么、怎么做，提成建议，每条附上对话或笔记里的原话；你同意了才改。用 {service} 的 {model}，很便宜。', { service: dream.model.service, model: dream.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不整理。')}
 						more={
 							<span className="mt-1 flex flex-wrap items-center gap-2">
 								<span id="memory-last-run" className={cn('text-xs text-muted-foreground', dream.lastRun?.status === 'failed' && !dream.running && 'text-destructive')}>
@@ -233,7 +246,7 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 				)}
 			</div>
 
-			{dream && dream.proposals.length > 0 && <Proposals dream={dream} flashed={flashed === 'proposals'} chat={chat} answered={load} said={said} failed={failed} />}
+			{dream && dream.proposals.length > 0 && <Proposals dream={dream} flashed={flashed === 'proposals'} sources={sources} answered={load} said={said} failed={failed} />}
 
 			<div className="grid gap-3">
 				<div className="flex items-center gap-1 border-b border-border" role="tablist" aria-label={t('记忆')}>
@@ -282,11 +295,11 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 								{t('还没有记忆。AI 在对话里学到以后用得上、笔记里又没写的东西（你的偏好、项目做到哪、试出来的经验），会记在这里。')}
 							</p>
 						) : (
-							files.map((file) => <MemoryFileCard key={file.path} file={file} query={query} unconfirmedOnly={unconfirmedOnly} flashed={flashed} chat={chat} doing={doing} said={said} reload={load} />)
+							files.map((file) => <MemoryFileCard key={file.path} file={file} query={query} unconfirmedOnly={unconfirmedOnly} flashed={flashed} sources={sources} doing={doing} said={said} reload={load} />)
 						)}
 					</div>
 				)}
-				{view === 'history' && <History changes={history} chat={chat} doing={doing} />}
+				{view === 'history' && <History changes={history} sources={sources} doing={doing} />}
 				{view === 'archived' && <Archived entries={archived} doing={doing} />}
 			</div>
 			<Status id="memory-status" {...status} />
@@ -316,9 +329,25 @@ function Tab({ id, shown, onClick, children }: { id: string; shown: boolean; onC
 	);
 }
 
-/** A conversation an entry or a change names: opened in the AI panel (when it can be), else its id. */
-function ChatLink({ id, chat }: { id: string; chat(id: string | null): (() => void) | null }) {
-	const open = chat(id);
+/** How 记忆 opens what its entries, proposals and changes are from (MemorySettings' `sources`). */
+type Sources = { open(id: string | null): (() => void) | null; title(id: string): string | null };
+
+/**
+ * What an entry, a proposal or a change is from: a conversation (opened in the AI panel, when it can be), a note (by
+ * its title, opened in the Studio), else as it is written.
+ */
+function SourceLink({ id, sources }: { id: string; sources: Sources }) {
+	const open = sources.open(id);
+	const note = NOTE_ID.exec(id)?.[1];
+	if (note) {
+		const label = t('笔记「{title}」', { title: sources.title(id) ?? note });
+		if (!open) return <span className="memory-note">{label}</span>;
+		return (
+			<button type="button" className="memory-note underline-offset-2 hover:text-foreground hover:underline" data-slug={note} title={t('在 Studio 里打开这篇笔记')} onClick={open}>
+				{label}
+			</button>
+		);
+	}
 	if (!open) return <span className="font-mono">{id}</span>;
 	return (
 		<button type="button" className="memory-chat font-mono underline-offset-2 hover:text-foreground hover:underline" title={t('在 AI 面板里打开这个对话')} onClick={open}>
@@ -337,7 +366,7 @@ function RowAction({ label, onClick, children, className }: { label: string; onC
 }
 
 /** The changes 整理 proposed: each what it changes (taken out, put in), why, the words that show it; 同意, 不要, 全部同意. */
-function Proposals({ dream, flashed, chat, answered, said, failed }: { dream: DreamShown; flashed: boolean; chat(id: string | null): (() => void) | null; answered(): Promise<void>; said(text: string): void; failed(error: unknown, fallback: string): void }) {
+function Proposals({ dream, flashed, sources, answered, said, failed }: { dream: DreamShown; flashed: boolean; sources: Sources; answered(): Promise<void>; said(text: string): void; failed(error: unknown, fallback: string): void }) {
 	const [busy, setBusy] = useState(false);
 	async function answer(proposals: DreamProposal[], accept: boolean): Promise<void> {
 		setBusy(true);
@@ -379,7 +408,7 @@ function Proposals({ dream, flashed, chat, answered, said, failed }: { dream: Dr
 						<Lines removed={proposal.old ? proposal.old.split('\n') : []} added={proposal.new ? proposal.new.split('\n') : []} />
 						<p className="memory-proposal-evidence text-xs leading-relaxed text-muted-foreground">
 							{t('依据：「{words}」', { words: proposal.evidence })}
-							<span className="ml-1">{proposal.source === 'memory' ? t('（记忆里原有的）') : <ChatLink id={proposal.source} chat={chat} />}</span>
+							<span className="ml-1">{proposal.source === 'memory' ? t('（记忆里原有的）') : <SourceLink id={proposal.source} sources={sources} />}</span>
 						</p>
 					</li>
 				))}
@@ -413,7 +442,7 @@ function Lines({ removed, added }: { removed: string[]; added: string[] }) {
  * A file of the memory: its name, what it is (the index and the preferences told each conversation, the others read
  * when wanted), how full the index is; its entries (or, 原文, its whole text to change); 加一条, 删除文件.
  */
-function MemoryFileCard({ file, query, unconfirmedOnly, flashed, chat, doing, said, reload }: { file: Shown; query: string; unconfirmedOnly: boolean; flashed: string | null; chat(id: string | null): (() => void) | null; doing: Doing; said(text: string, error?: boolean): void; reload(): Promise<void> }) {
+function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing, said, reload }: { file: Shown; query: string; unconfirmedOnly: boolean; flashed: string | null; sources: Sources; doing: Doing; said(text: string, error?: boolean): void; reload(): Promise<void> }) {
 	const [raw, setRaw] = useState<string | null>(null);
 	const [adding, setAdding] = useState(false);
 	const blocks = blocksOf(file.text);
@@ -495,7 +524,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, chat, doing, sa
 			) : (
 				<ul className="grid">
 					{shown.map((block, index) => (
-						<BlockRow key={`${index}:${block.line}`} path={file.path} block={block} flashed={flashed === block.line} chat={chat} doing={doing} />
+						<BlockRow key={`${index}:${block.line}`} path={file.path} block={block} flashed={flashed === block.line} sources={sources} doing={doing} />
 					))}
 					{!blocks.some((block) => block.kind === 'entry') && !filtering && <li className="px-2 py-1 text-xs text-muted-foreground">{t('还没有一条。')}</li>}
 					{adding && (
@@ -518,7 +547,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, chat, doing, sa
 }
 
 /** A line of a file: a heading, an entry (its words, day, whether confirmed, source; 确认, 改, 归档, 删), or other text. */
-function BlockRow({ path, block, flashed, chat, doing }: { path: string; block: MemoryBlock; flashed: boolean; chat(id: string | null): (() => void) | null; doing: Doing }) {
+function BlockRow({ path, block, flashed, sources, doing }: { path: string; block: MemoryBlock; flashed: boolean; sources: Sources; doing: Doing }) {
 	const [editing, setEditing] = useState(false);
 	if (block.kind === 'heading') return block.level === 1 ? null : <li className="px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">{block.text}</li>;
 	if (block.kind === 'text') return <li className="px-2 py-0.5 text-xs leading-relaxed text-muted-foreground">{block.line.trim()}</li>;
@@ -544,7 +573,7 @@ function BlockRow({ path, block, flashed, chat, doing }: { path: string; block: 
 				<span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
 					{entry.date && <span>{entry.date}</span>}
 					{entry.status && <span className={cn('memory-entry-status rounded px-1 py-px', entry.status === 'unconfirmed' ? 'border border-dashed border-border' : 'bg-muted')}>{entry.status === 'confirmed' ? t('已确认') : t('待确认')}</span>}
-					{entry.source && <ChatLink id={entry.source} chat={chat} />}
+					{entry.source && <SourceLink id={entry.source} sources={sources} />}
 					{entry.notes.map((note) => (
 						<span key={note}>{note}</span>
 					))}
@@ -610,7 +639,7 @@ function NewFile({ onDone, onCancel }: { onDone(path: string): Promise<void>; on
 }
 
 /** 改动记录: every change, the latest first, who made it, when, the lines; 撤销 (one changed since: 还是撤销, asked first). */
-function History({ changes, chat, doing }: { changes: MemoryChange[]; chat(id: string | null): (() => void) | null; doing: Doing }) {
+function History({ changes, sources, doing }: { changes: MemoryChange[]; sources: Sources; doing: Doing }) {
 	if (!changes.length) return <p className="text-[13px] text-muted-foreground">{t('还没有改动。AI 记的、整理改的、你改的，都会列在这里，每一次都能撤销。')}</p>;
 	return (
 		<ul id="memory-history" className="grid gap-2">
@@ -620,7 +649,7 @@ function History({ changes, chat, doing }: { changes: MemoryChange[]; chat(id: s
 						<span className="rounded bg-muted px-1.5 py-0.5 text-foreground">{BY[change.by]()}</span>
 						<span>{at(change.at)}</span>
 						<span>{fileName(change.path)}</span>
-						{change.conversation && <ChatLink id={change.conversation} chat={chat} />}
+						{change.conversation && <SourceLink id={change.conversation} sources={sources} />}
 						<span className="ml-auto flex-none">
 							{change.undone ? (
 								<span>{t('已撤销')}</span>

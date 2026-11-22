@@ -12,7 +12,7 @@ export type MemoryEntry = {
 	line: string;
 	date: string;
 	text: string;
-	/** The conversation it was learnt in (chat-…), or what else it says it is from; null: not said. */
+	/** The conversation it was learnt in (chat-…), the note (note:<slug>), or what else it says it is from; null: not said. */
 	source: string | null;
 	status: MemoryStatus | null;
 	/** What else is said in its brackets, kept as it is. */
@@ -31,6 +31,8 @@ const UNCONFIRMED = '待确认'; // i18n-ignore: written into the file
 
 /** A conversation as the memory names it (chat-20261122-101500). */
 export const CHAT_ID = /^chat-\d{8}-\d{6}(?:-\d+)?$/u;
+/** A note as the memory names it (note:hf-start, a note's folder): its slug the first group. */
+export const NOTE_ID = /^note:([a-z0-9]+(?:-[a-z0-9]+)*)$/u;
 
 /** One line of a memory file, as an entry (null: it is not one, not at the top of a list). */
 export function entryOf(line: string): MemoryEntry | null {

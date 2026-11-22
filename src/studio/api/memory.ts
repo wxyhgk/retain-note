@@ -33,7 +33,7 @@ export type DreamProposal = {
 	old: string;
 	new: string;
 	why: string;
-	/** The conversation its evidence is from (`memory`: the memory itself, for a tidy-up). */
+	/** The conversation (`chat-…`) or the note (`note:<slug>`) its evidence is from (`memory`: the memory itself, for a tidy-up). */
 	source: string;
 	evidence: string;
 	created: number;
@@ -46,6 +46,8 @@ export type DreamRun = {
 	status: 'running' | 'proposed' | 'nothing-new' | 'nothing-found' | 'failed';
 	/** The conversations read. */
 	read: number;
+	/** The notes read (changed since the run before; runs before notes were read have none). */
+	notes?: number;
 	proposed: number;
 	error: string;
 };

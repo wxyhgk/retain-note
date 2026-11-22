@@ -64,3 +64,29 @@ test('a task made and run now: the AI told its prompt; the run in its history; i
 	await task.locator('.automation-delete').click();
 	await expect(dialog(page).locator('#automations-list')).toContainText('还没有定时任务');
 });
+
+test('a run that found nothing new ([quiet]): its answer one gray line with when it ended, opened to what it said', async ({ page }) => {
+	await openStudio(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: '定时任务…' }).click();
+	await page.locator('#automation-new').click();
+	await page.locator('#automation-name').fill('看新论文');
+	// The stand-in, told how to say there is nothing new, begins its answer with [quiet].
+	await page.locator('#automation-prompt').fill('看看有没有新的论文');
+	await page.locator('#automation-save').click();
+	const task = dialog(page).locator('.automation', { hasText: '看新论文' });
+	await task.locator('.automation-run').click();
+	await task.locator('.automation-name').click();
+	const run = task.locator('.automation-run-entry').first();
+	await expect(run).toHaveAttribute('data-status', 'succeeded', { timeout: 15_000 });
+	await run.locator('.automation-open-chat').click();
+
+	const quiet = pane(page).locator('.ai-quiet-line');
+	await expect(quiet).toHaveText(/^查过了，没有新东西 · \d\d:\d\d$/u);
+	await expect(pane(page).locator('.ai-quiet .ai-message')).toHaveCount(0);
+	await expect(pane(page)).not.toContainText('[quiet]');
+	await quiet.click();
+	await expect(pane(page).locator('.ai-quiet .ai-message')).toHaveText('查过了 ChemRxiv，没有新的。');
+});

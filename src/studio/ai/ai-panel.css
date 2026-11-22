@@ -161,6 +161,10 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 .ai-notice { color: rgb(var(--gray)); font-size: 12px; }
 .ai-stop { color: rgb(var(--gray)); font-size: 12px; text-align: center; }
+/* A scheduled task's answer with nothing new ([quiet]): one gray line, opened to what it said. */
+.ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-quiet-line:hover { color: rgb(var(--gray-dark)); }
+.ai-quiet .ai-message { margin-top: 4px; color: rgb(var(--gray-dark)); }
 .ai-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 /* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 模型和账号). */
 .ai-failed { padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }

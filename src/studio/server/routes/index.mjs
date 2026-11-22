@@ -6,8 +6,11 @@ import { automationRoutes } from './automations.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { driveRoutes } from './drive.mjs';
 import { memoryRoutes } from './memory.mjs';
+import { notifyRoutes } from './notify.mjs';
 import { notionRoutes } from './notion.mjs';
+import { reachRoutes } from './reach.mjs';
 import { pluginRoutes } from './plugins.mjs';
+import { qqRoutes } from './qq.mjs';
 import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
@@ -51,8 +54,12 @@ import { webRoutes } from './web.mjs';
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
+ * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the Studio tells the author of itself, where they are
+ * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: the notices' channel, and the AI talked to from the phone
  * @property {import('../ai/agent-memory.mjs').AgentMemory} memory 记忆: the folder the AIs remember in across conversations
  * @property {import('../ai/memory-dream.mjs').MemoryDream} memoryDream 整理记忆: the memory gone over each night, changes proposed to the author
+ * @property {import('../notify/daily-brief.mjs').DailyBrief} dailyBrief 每天简报: a short brief each morning, kept in chats/briefs/, sent when away
+ * @property {import('../notify/interest-finder.mjs').InterestFinder} interestFinder 找你可能感兴趣的: new papers near the author's interests, kept in chats/found/
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {Promise<any>} plugins the plugins' kernel on this server
@@ -72,6 +79,9 @@ export function studioApi(studio) {
 	taskRoutes(api, studio);
 	conversationRoutes(api, studio);
 	memoryRoutes(api, studio);
+	notifyRoutes(api, studio);
+	qqRoutes(api, studio);
+	reachRoutes(api, studio);
 	automationRoutes(api, studio);
 	pluginRoutes(api, studio);
 	settingRoutes(api, studio);

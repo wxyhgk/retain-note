@@ -5,11 +5,12 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
 
 // 设置 › AI › 记忆: the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
 // its day, whether it is confirmed, its source; 确认, 改, 归档 (put back), 删; a file whole as text; 改动记录, each undone;
-// 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file.
+// 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file; one learnt from a
+// note, called by the note's title and opening it.
 
 const memoryFolder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
 const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
@@ -148,15 +149,15 @@ test('记忆 in 设置: a file whole as text (an AI wrote it meanwhile: not writ
 	await expect(page$(page).locator('.memory-entry')).toHaveText([/回复一律用中文/u]);
 });
 
-/** DeepSeek's stand-in: one proposal that holds and one that does not (its lines not in the file); what it is asked kept. */
-async function fakeModel() {
+/** DeepSeek's stand-in: one proposal that holds and one that does not (its lines not in the file), or `proposals`; what it is asked kept. */
+async function fakeModel(given?: object[]) {
 	const asked: string[] = [];
 	const server = createServer((request, response) => {
 		let body = '';
 		request.on('data', (chunk) => (body += chunk));
 		request.on('end', () => {
 			asked.push(String(JSON.parse(body).messages?.[0]?.content ?? ''));
-			const proposals = [
+			const proposals = given ?? [
 				{ file: 'MEMORY.md', action: 'replace', old: OLD, new: NEW, why: '作者说改用 6.7 了', source: CHAT, evidence: '现在改用 xtb 6.7 了' },
 				{ file: 'MEMORY.md', action: 'delete', old: '- 不在文件里的一行', why: '…', source: CHAT, evidence: '现在改用 xtb 6.7 了' },
 			];
@@ -211,5 +212,52 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
 		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
 		await model.close();
+	}
+});
+
+const NOTE_SLUG = 'memory-solvation-note';
+const NOTE_LINE = `- 2026-11-22 在算有机小分子的溶剂化自由能，用 SMD + B3LYP-D3/6-31G**（来源 note:${NOTE_SLUG}；已确认）`;
+
+test('整理 from a note: the notes changed lately read; its source called by the note’s title, opening it; 同意 writes it 待确认', async ({ page }) => {
+	writeArticle(NOTE_SLUG, '---\ntitle: "溶剂化自由能"\ntags: [计算]\n---\n\n这个月在算有机小分子的溶剂化自由能，全部用 SMD 模型和 B3LYP-D3/6-31G** 基组。\n');
+	const fromNote = { file: 'about-me.md', action: 'add', new: NOTE_LINE, why: '笔记里写着在做什么', source: `note:${NOTE_SLUG}`, evidence: '全部用 SMD 模型和 B3LYP-D3/6-31G** 基组' };
+	// Evidence the note does not have: dropped.
+	const model = await fakeModel([fromNote, { ...fromNote, file: 'projects/solvation.md', evidence: '已经全部算完了，下周写论文' }]);
+	try {
+		await openStudio(page);
+		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		await openMemory(page);
+		await expect(page.locator('#memory-dream')).toContainText('最近改过的笔记');
+		await page.locator('#memory-dream-run').click();
+
+		const proposal = page.locator('#memory-proposals .memory-proposal');
+		await expect(proposal).toHaveCount(1, { timeout: 15_000 });
+		expect(model.asked[0]).toContain(`<note slug="${NOTE_SLUG}" title="溶剂化自由能"`);
+		await expect(page.locator('#memory-last-run')).toContainText('篇笔记，提了 1 条建议');
+		await expect(proposal.locator('.memory-line-added')).toContainText('待确认');
+		await expect(proposal.locator('.memory-proposal-evidence .memory-note')).toHaveText('笔记「溶剂化自由能」');
+
+		// Its source clicked: 设置 closed, the note opened.
+		await proposal.locator('.memory-note').click();
+		await expect(page$(page)).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`article=${NOTE_SLUG}`, 'u'));
+		await expect(page.locator('#article-title-input')).toHaveValue('溶剂化自由能');
+
+		// 同意: in about-me.md, to be confirmed, its source the same link.
+		await openMemory(page);
+		await page.locator('#memory-proposals .memory-accept').click();
+		await expect(page.locator('#memory-status')).toHaveText('已改好');
+		expect(readFileSync(join(memoryFolder(), 'about-me.md'), 'utf8')).toBe(`${NOTE_LINE.replace('已确认', '待确认')}\n`);
+		const learnt = entry(page, 'SMD');
+		await expect(learnt.locator('.memory-entry-status')).toHaveText('待确认');
+		await expect(learnt.locator('.memory-note')).toHaveText('笔记「溶剂化自由能」');
+		await page.locator('#memory-tab-history').click();
+		await expect(page.locator('#memory-history .memory-change').first().locator('.memory-note')).toHaveText('笔记「溶剂化自由能」');
+	} finally {
+		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await model.close();
+		removeArticle(NOTE_SLUG);
 	}
 });

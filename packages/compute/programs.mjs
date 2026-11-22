@@ -15,7 +15,9 @@ import { Service } from '@blog/kernel/index.mjs';
  *   it runs, the files it leaves that are no result, where else to look for
  *   it on a machine;
  * - in the browser also `summarize` (a card's line) and `draw` (its
- *   results), from browser/job-view.ts' pieces.
+ *   results), from browser/job-view.ts' pieces;
+ * - `told`, if it has it: a few facts of a run that ended, from its output,
+ *   for the server's notice of it (主动告诉你).
  */
 export class JobPrograms extends Service {
 	/** @param {import('@blog/kernel/index.mjs').Context} ctx */
