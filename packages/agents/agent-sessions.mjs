@@ -8,6 +8,7 @@ import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
 import { commandWords, endWithServer, loginShell } from '@blog/process/tasks.mjs';
+import { goalAfter } from './goal.mjs';
 import { handoffOf } from './handoff.mjs';
 import { refusedByService } from './refused.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
@@ -333,7 +334,7 @@ export class AgentSessions {
 		const summary = source.summary();
 		const kept = new Set(items.map((entry) => entry.id));
 		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
-		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}) };
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		return (await this.find(record.id)).summary();
@@ -476,6 +477,11 @@ class AgentSession {
 	 * @type {Array<{ id: string, item: string, selected: string, created: string, turns: Array<{ question: string, answer: string, failed?: string }> }>}
 	 */
 	asides = [];
+	/**
+	 * Its goal (/goal: goal.mjs), told its agent with each thing said while it is there; null for none.
+	 * @type {import('./goal.mjs').Goal | null}
+	 */
+	goal = null;
 	/** @type {Map<string, Record<string, any>>} */
 	#byId = new Map();
 	/** @type {Set<(event: Record<string, any>) => void>} */
@@ -558,6 +564,7 @@ class AgentSession {
 		for (const item of session.items) session.#byId.set(item.id, item);
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
+		session.goal = goalOf(record);
 		session.page = page;
 		session.madePage = true;
 		// Kept before pages were added to turn by turn: all of it was written on it.
@@ -567,11 +574,11 @@ class AgentSession {
 
 	/** What the list says of a conversation of chats/ not read back. */
 	static summaryOf(record) {
-		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true };
+		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record) };
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures };
+		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal };
 	}
 
 	/**
@@ -607,7 +614,17 @@ class AgentSession {
 	record() {
 		this.updated = new Date().toISOString();
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
+	}
+
+	/**
+	 * Its goal set, paused, gone on with or cleared (/goal: goal.mjs goalAfter); told its agent from the next thing said.
+	 * @param {import('./goal.mjs').GoalCommand} command
+	 */
+	setGoal(command) {
+		this.goal = goalAfter(this.goal, command);
+		this.#tell({ type: 'session', session: this.summary() });
+		return this.summary();
 	}
 
 	/**
@@ -799,7 +816,7 @@ class AgentSession {
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
 		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) };
 		this.#add(asked);
-		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}) };
+		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 		if (!command) this.#forgot = false;
 		const images = shown.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
@@ -911,7 +928,7 @@ class AgentSession {
 		if (this.#forgot) {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
-			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), handoff ? { handoff } : {}, 'all', this.tell);
+			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
 			this.#forgot = false;
 			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
@@ -1454,6 +1471,12 @@ const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.ac
 
 /** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
 const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
+
+/** The goal kept with a conversation of chats/ (one kept wrong: none). */
+function goalOf(record) {
+	const goal = record?.goal;
+	return goal && typeof goal.objective === 'string' && goal.objective.trim() && (goal.status === 'active' || goal.status === 'paused') ? { objective: goal.objective, status: goal.status, updated: String(goal.updated ?? '') } : null;
+}
 
 /** A select option's choices, its groups flattened. */
 function modelChoices(option) {

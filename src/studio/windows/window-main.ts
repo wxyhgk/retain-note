@@ -204,7 +204,7 @@ function aiWindow(): void {
 		openArticle: (slug) => void line.call('ai.openArticle', slug).catch(said),
 		hasSelection: () => state.hasSelection,
 		selection: () => line.call('ai.selection'),
-		toast: (message) => showToast(message),
+		toast: (message, action) => showToast(message, action ? { action } : false),
 		runInTerminal: (command) => void line.call('ai.runInTerminal', command).catch(said),
 		insert(markdown) {
 			if (!state.article) return false;

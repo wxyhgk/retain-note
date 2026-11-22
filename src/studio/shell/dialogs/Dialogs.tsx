@@ -5,6 +5,7 @@ import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
 import { NotionDialog, type NotionAsk } from './NotionDialog';
+import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
 import { QuickFindDialog, type QuickFindAsk } from './QuickFindDialog';
 import { ReplaceDialog, type ReplaceAsk } from './ReplaceDialog';
 import { SettingsDialog, type SettingsAsk } from './SettingsDialog';
@@ -24,6 +25,7 @@ type Asks = {
 	notion: NotionAsk;
 	rewind: RewindAsk;
 	chatSearch: ChatSearchAsk;
+	organize: OrganizeAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -55,6 +57,7 @@ export function Dialogs() {
 			{asks.notion && <NotionDialog {...asks.notion} onClose={closer('notion')} />}
 			{asks.rewind && <RewindDialog {...asks.rewind} onClose={closer('rewind')} />}
 			{asks.chatSearch && <ChatSearchDialog {...asks.chatSearch} onClose={closer('chatSearch')} />}
+			{asks.organize && <OrganizeDialog {...asks.organize} onClose={closer('organize')} />}
 		</>
 	);
 }

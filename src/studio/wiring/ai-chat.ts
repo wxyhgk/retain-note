@@ -64,7 +64,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		},
 		hasSelection,
 		selection,
-		toast: (message) => showToast(message),
+		toast: (message, action) => showToast(message, action ? { action } : false),
 		runInTerminal,
 		insert,
 		// ⤢ / ⤡: the panel whole in the middle (AI 问答), or back where it was (in the side, or floating).

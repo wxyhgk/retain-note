@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 
+import { goalSaid } from '@blog/agents/goal.mjs';
 import { saidWhole, withContext as toldWith } from '@blog/agents/telling.mjs';
 import { readLinkFirst } from '../web/web-clip.mjs';
 
@@ -33,11 +34,13 @@ function briefOf({ brief }) {
  * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web } = {}, part = 'all') {
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
+	// The conversation's goal (/goal), first: pi has it in its system prompt each run, another agent after each thing said.
+	if (standing && goal) lines.push(goalSaid(goal));
 	if (standing && handoff) lines.push(handoff);
 	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
 	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI

@@ -118,6 +118,11 @@ export function switchConversation(id: string, to: { agent?: string; provider?: 
 	return request(conversationApi(id, 'switch'), jsonOptions('POST', to));
 }
 
+/** Its goal (/goal) set, paused, gone on with or cleared: the conversation as it is then. */
+export function setConversationGoal(id: string, command: { action: 'set'; objective: string } | { action: 'pause' | 'resume' | 'clear' }): Promise<Conversation> {
+	return request(conversationApi(id, 'goal'), jsonOptions('POST', command));
+}
+
 export function setConversationOption(id: string, configId: string, value: string | boolean): Promise<Conversation> {
 	return request(conversationApi(id, 'options'), jsonOptions('POST', { configId, value }));
 }

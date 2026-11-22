@@ -93,6 +93,50 @@ test('a conversation given the Studio’s tell is told where the author is so, m
 	assert.equal(studioTell.untold(withContext('上下文', where)), '上下文\n\n');
 });
 
+test('the goal is where the author is: for pi, in its system prompt each run, not again with what is said', () => {
+	const goal = { objective: '把 HF 推导写完整', status: 'active', updated: '' };
+	assert.match(contextBlock({ goal }, 'standing'), /^<studio-context>\n.*\n这段对话的目标/u);
+	assert.equal(contextBlock({ goal }, 'message'), '');
+	assert.match(withContext('你好', { goal }), /^你好\n\n<studio-context>[\s\S]*<goal>\n把 HF 推导写完整\n<\/goal>/u);
+});
+
+test('a conversation’s goal (/goal): told with each thing said, paused told so, cleared not; kept in chats/ and read back', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'studio-agents-'));
+	const store = new ChatStore(join(cwd, 'chats'), { page: studioChatPage });
+	let sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: studioTell });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const answered = (session) =>
+		new Promise((resolve) => {
+			const before = session.items.length;
+			const stop = session.subscribe(() => session.state === 'idle' && session.items.length > before + 1 && (queueMicrotask(() => stop()), resolve(session.items.at(-1).text)));
+		});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	assert.equal(session.setGoal({ action: 'set', objective: '把 HF 推导写完整' }).goal.objective, '把 HF 推导写完整');
+	let heard = answered(session);
+	session.prompt('上下文', {});
+	assert.match(await heard, /<studio-context>[\s\S]*这段对话的目标（作者用 \/goal 定的，以这里为准）：进行中\n<goal>\n把 HF 推导写完整\n<\/goal>/u);
+	session.setGoal({ action: 'pause' });
+	heard = answered(session);
+	session.prompt('上下文', {});
+	assert.match(await heard, /：已暂停\n[\s\S]*不要接着做它/u);
+	// What the author said is shown as they said it.
+	assert.equal(session.items.filter((item) => item.kind === 'user').at(-1).text, '上下文');
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	// Kept with the conversation: read back after a restart, paused as it was.
+	sessions.closeAll();
+	sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: studioTell });
+	const kept = await sessions.find(session.id);
+	assert.deepEqual({ objective: kept.goal.objective, status: kept.goal.status }, { objective: '把 HF 推导写完整', status: 'paused' });
+	assert.equal(kept.summary().goal.status, 'paused');
+	assert.equal((await sessions.list()).find((entry) => entry.id === session.id)?.goal?.status, 'paused');
+	kept.setGoal({ action: 'clear' });
+	assert.equal(kept.summary().goal, null);
+	assert.throws(() => kept.setGoal({ action: 'resume' }), { statusCode: 409 });
+});
+
 test('the AI in the editor is told it helps change a note of 计算化学手记, written as blog/AGENTS.md says', () => {
 	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, studioTell);
 	assert.match(told, /^你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog\/AGENTS\.md）：《方法》，文件 method\/index\.md。\n\n/u);
