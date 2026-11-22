@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -144,13 +144,21 @@ test('debounced: edits close together make one pass', async (t) => {
 });
 
 test('no model set: nothing indexed, nothing searched, and it says so', async (t) => {
-	const { index, service } = await setUp(t, { configured: false });
+	const { index, service, root } = await setUp(t, { configured: false });
 	await index.refresh();
 	assert.equal(service.inputs.length, 0);
 	const described = await index.describe();
 	assert.equal(described.configured, false);
 	assert.equal(described.state, 'off');
 	assert.deepEqual(await index.search('过渡态'), { configured: false, indexing: false, done: 0, total: 0, results: [] });
+	// Nothing made in the notes' folder either: a notes folder in git that does not leave .studio-cache/ out would show it.
+	assert.equal(existsSync(join(root, '.studio-cache')), false);
+});
+
+test('the index’s folder, once made, keeps itself out of git', async (t) => {
+	const { index, root } = await setUp(t);
+	await index.refresh();
+	assert.equal(readFileSync(join(root, '.studio-cache', '.gitignore'), 'utf8'), '*\n');
 });
 
 test('the service away: the pass stops at once and says why; another model: indexed again from the start', async (t) => {

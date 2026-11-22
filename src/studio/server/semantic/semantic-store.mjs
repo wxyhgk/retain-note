@@ -1,7 +1,7 @@
 // The schema, the vectors' storage and the cosine search follow ReinAgent's knowledge index (src-tauri/src/knowledge_index.rs,
 // https://github.com/web3claw/ReinAgent), rewritten for Node. Adapted from ReinAgent, MIT License, Copyright (c) 2026 ReinAgent Contributors.
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /**
  * Where 按意思搜 keeps its passages and their vectors: one SQLite file (node:sqlite) in the notes' `.studio-cache/`, out
@@ -81,6 +81,9 @@ export class SemanticStore {
 	/** @param {string} file the SQLite file; made with its folder when not there */
 	constructor(file, { DatabaseSync }) {
 		mkdirSync(dirname(file), { recursive: true });
+		// The notes' .studio-cache/ out of git even where the notes' own .gitignore does not say so.
+		const ignore = join(dirname(file), '.gitignore');
+		if (!existsSync(ignore)) writeFileSync(ignore, '*\n');
 		this.db = new DatabaseSync(file);
 		this.db.exec(SCHEMA);
 		/** The vectors as last read, and the file's version then (PRAGMA data_version: another connection's writes). */

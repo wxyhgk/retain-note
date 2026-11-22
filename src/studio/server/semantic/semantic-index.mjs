@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 
@@ -267,6 +268,8 @@ export class SemanticIndex {
 	async describe() {
 		const config = await this.settings.config();
 		const base = { configured: config.configured, model: config.model, ...this.progress, state: config.configured ? this.progress.state : 'off' };
+		// No model and no index yet: none made only to say it is empty (it would be a folder in the notes for nothing).
+		if (!this.store && !config.configured && !existsSync(this.file)) return { ...base, available: true, sources: 0, chunks: 0, failed: 0, firstError: null };
 		try {
 			return { ...base, available: true, ...(await this.#open()).counts() };
 		} catch (error) {
