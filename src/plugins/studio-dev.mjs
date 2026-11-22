@@ -23,6 +23,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
+import { Notifier } from '../studio/server/notify/notifier.mjs';
 import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
@@ -178,6 +179,9 @@ export default function studioDev({ site, builds } = {}) {
 			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
 			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
 			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
+			// 主动告诉你: what the Studio tells the author of itself, at the Mac by the page, away by their channels (QQ);
+			// what was sent kept (its keys) in the Studio's cache, so a restart does not say it again.
+			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.studio-cache', 'notify-sent.json') });
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
 			// conversations (chats/memory-history.json: out of git).
@@ -266,6 +270,7 @@ export default function studioDev({ site, builds } = {}) {
 				terminals.close();
 				automations.stop();
 				memoryDream.stop();
+				notifier.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -363,6 +368,7 @@ export default function studioDev({ site, builds } = {}) {
 				panelModels,
 				panel,
 				automations,
+				notifier,
 				memory,
 				memoryDream,
 				memorySuggest,

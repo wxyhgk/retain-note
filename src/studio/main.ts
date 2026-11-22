@@ -104,6 +104,7 @@ import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
 import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
+import { watchPresence } from './wiring/presence';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -330,6 +331,8 @@ provideMemory({
 	},
 	seen: watchMemoryDream().seen,
 });
+// 主动告诉你: the server told the author is here (so what it has to say goes to their phone only when they are away).
+watchPresence();
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
 chat.restoreLayout();
