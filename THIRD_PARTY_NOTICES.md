@@ -19,6 +19,11 @@
 | `src/studio/server/web/web-article.mjs` | `src-tauri/src/web_clip.rs` |
 | `src/studio/server/web/web-fetch.mjs` | `src-tauri/src/web_tools.rs` |
 | `src/studio/server/web/web-search.mjs` | `src-tauri/src/web_tools.rs` |
+| `packages/agents/session-importers.mjs` | `src/lib/import/importers.ts`、`types.ts`、`fsApi.ts`（ReinAgent 注明移植自 PI-Desktop） |
+| `packages/agents/test/session-import.test.mjs` | `src/lib/import/import.test.mjs`、`importFixtures.test.mjs` |
+| `src/studio/shell/dialogs/import-groups.ts` | `src/lib/import/importGroups.ts` |
+| `tests/import-groups.test.ts` | `src/lib/import/import.test.mjs` |
+| `packages/agents/test/fixtures/session-home/` | `src/lib/import/fixtures/home/`：编出来的会话样本；ReinAgent 注明来自 Wake 仓库的 `crates/wake-core/tests/fixtures` |
 
 ```
 MIT License
