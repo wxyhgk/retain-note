@@ -259,8 +259,3 @@ export async function deleteConversation(id: string): Promise<void> {
 export async function renameConversation(id: string, title: string): Promise<void> {
 	await request(conversationApi(id, 'title'), jsonOptions('POST', { title }));
 }
-
-/** The conversations in the order dragged into (the left column's 对话). */
-export async function orderConversations(ids: string[]): Promise<void> {
-	await request('/api/studio/conversations/order', jsonOptions('PUT', { ids }));
-}

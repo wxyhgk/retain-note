@@ -14,14 +14,19 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic }) {
+export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
-	// (`data: {"state":"indexing","done":3,"total":40}`): one line for the page, which may keep only a few open.
+	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
+	// files them), `event: chat-library`: one line for the page, which may keep only a few open.
 	api.get('/events', ({ request, response }) =>
 		sendEvents(request, response, (send) => {
 			const stops = [watcher.subscribe(send), appChanges.subscribe((id) => send({ id }, 'app-changed'))];
 			if (semantic) stops.push(semantic.subscribe((progress) => send(progress, 'semantic-index')));
+			// A conversation's 要点 begun or made (ai/chat-digest.mjs), `event: chat-digest` (`data: {"id":"…"}`).
+			if (chatDigest) stops.push(chatDigest.subscribe((id) => send({ id }, 'chat-digest')));
+			// The conversations' folders changed (ai/chat-library.mjs), `event: chat-library`: the sidebar lists them anew.
+			if (chatLibrary) stops.push(chatLibrary.subscribe(() => send({}, 'chat-library')));
 			return () => stops.forEach((stop) => stop());
 		}), { streams: true });
 

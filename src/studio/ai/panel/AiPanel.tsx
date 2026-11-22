@@ -21,6 +21,7 @@ import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEdi
 import { commandOf, Item, itemProps, ItemsContext, Markdown, PageChip, PanelContext, picturesOf, relativeTo, SettingsFix, type ToolItem } from './Items';
 import { PagePeek } from './PagePeek';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
+import { DigestCard } from './DigestCard';
 import { exitedOnly } from './tool-words';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
@@ -383,10 +384,19 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
 		setTimeout(() => {
 			const found = root.current?.querySelector(selector);
-			found?.classList.remove('is-flashed');
+			// Shown alone: what was shown before not marked still.
+			for (const before of root.current?.querySelectorAll('.is-flashed') ?? []) before.classList.remove('is-flashed');
 			void (found as HTMLElement | undefined)?.offsetWidth;
 			found?.classList.add('is-flashed');
 		}, 400);
+	}
+	/** A line of the 要点 clicked: the item it is from scrolled to and shown (a step of work: its row). */
+	function goToItem(id: string): void {
+		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id : row.work.some((item) => item.id === id)));
+		if (index < 0) return;
+		const row = rows[index]!;
+		const item = 'item' in row ? row.item : null;
+		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
@@ -465,6 +475,9 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 					</div>
 				</div>
 			) : (
+				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => actions.copy(markdown, t('已复制要点'))} />
+			)}
+			{items.length > 0 && (
 				/*
 				 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
 				 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the

@@ -28,7 +28,7 @@ const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function conversationRoutes(api, { blogRoot, conversations, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -239,6 +239,8 @@ export function conversationRoutes(api, { blogRoot, conversations, memory, memor
 	// A conversation gone: its folder of chats/ too.
 	api.post('/conversations/:id/delete', async ({ params }) => {
 		await conversations.remove(params.id);
+		// Its place among the folders, and its 要点, forgotten with it.
+		await chatLibrary?.forget(params.id).catch(() => {});
 		return { id: params.id };
 	});
 	// Which service Claude Code talks to, its key and models; whether the accounts are logged in; the service tried.

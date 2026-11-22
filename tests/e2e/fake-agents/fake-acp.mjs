@@ -163,6 +163,13 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '好的，以后照这样做。');
 			return { stopReason: 'end_turn' };
 		}
+		// A calculation talked over: a method and basis set, energies, a command, an error put right (要点's tests).
+		if (said.startsWith('算一下')) {
+			await words('agent_message_chunk', said.includes('频率')
+				? '频率算完了。一开始 SCF 不收敛，加上 SCF=XQC 才过；没有虚频，ZPE 是 0.0213 Hartree。溶剂校正还没做。'
+				: '用 B3LYP/6-31G* 优化，收敛标准 Opt=Tight，优化后能量 -76.408 Hartree。\n\n```bash\ng16 < water.gjf > water.log\n```');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('你好')) {
 			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };

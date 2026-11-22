@@ -24,6 +24,10 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
+import { ChatLibrary, libraryFileOf } from '../studio/server/ai/chat-library.mjs';
+import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
+import { ChatFiling } from '../studio/server/ai/chat-filing.mjs';
+import { ChatDigest } from '../studio/server/ai/chat-digest.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
 import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
@@ -175,6 +179,10 @@ export default function studioDev({ site, builds } = {}) {
 			// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
 			// the browser tests' beside their copy of blog/.
 			const chats = new ChatStore(chatsRootOf(blogRoot), { page: studioChatPage });
+			// 对话的整理: folders of the conversations and how each is placed, beside them (chats/library.json, out of git).
+			const chatLibrary = new ChatLibrary({ file: libraryFileOf(chatsRootOf(blogRoot)) });
+			// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
+			const settled = new ChatSettled();
 			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
 			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
 			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
@@ -217,9 +225,19 @@ export default function studioDev({ site, builds } = {}) {
 				turnOver: (session) => {
 					void memory.turnOver(session);
 					sessionNotices.turnOver(session);
+					settled.turnOver(session);
+					// Spoken in again: an archived conversation is in use, so out of the archive (kept as whoever archived it).
+					void chatLibrary
+						.placed(session.id)
+						.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
+						.catch(() => {});
 				},
 				changed: (session, event) => sessionNotices.changed(session, event),
 			});
+			// 要点: what a conversation came to, made by the cheap model once it settles (chat-digest.mjs); the browser tests'
+			// asks only a stand-in on this machine.
+			const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: Boolean(testBlogRoot) });
+			settled.on((session) => chatDigest.settled(session));
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -232,6 +250,18 @@ export default function studioDev({ site, builds } = {}) {
 				...(driveRoot ? { STUDIO_DRIVE_DIR: driveRoot, STUDIO_DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 			});
 			const panelModels = new PanelModels(settingsFile);
+			// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
+			// The browser tests' asks only a stand-in on this machine, and archives nothing on its own.
+			const chatFiling = new ChatFiling({
+				settingsFile,
+				file: resolve(chatsRootOf(blogRoot), 'chat-filing.json'),
+				library: chatLibrary,
+				conversations,
+				articleTitle: async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null,
+				localOnly: Boolean(testBlogRoot),
+			});
+			settled.on((session) => chatFiling.settled(session));
+			if (!testBlogRoot) server.httpServer?.once('listening', () => chatFiling.start());
 			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
 			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
@@ -316,6 +346,8 @@ export default function studioDev({ site, builds } = {}) {
 				dailyBrief.stop();
 				interestFinder.stop();
 				notifier.stop();
+				settled.stop();
+				chatFiling.stop();
 				qq.stop();
 				sessionNotices.stop();
 				conversations.closeAll();
@@ -421,6 +453,10 @@ export default function studioDev({ site, builds } = {}) {
 				interestFinder,
 				memory,
 				memoryDream,
+				chatLibrary,
+				chatFiling,
+				chatDigest,
+				settled,
 				memorySuggest,
 				plugins,
 				notesIndex,

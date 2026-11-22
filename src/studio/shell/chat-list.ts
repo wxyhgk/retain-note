@@ -1,10 +1,9 @@
-import { PencilLine, Trash2 } from 'lucide-react';
-
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { deleteConversation, listConversations, orderConversations, renameConversation } from '../api/conversations';
+import { deleteConversation, listConversations, renameConversation } from '../api/conversations';
+import { addChatFolder, changeChatFolder, placeChats, readChatLibrary, removeChatFolder, undoAiPlace, type ChatFolder, type PlaceChange } from '../api/library';
+import { spokenAt } from './chat-shelf';
 import { shell } from './shell-state';
-import { showContextMenu } from '../common/context-menu';
 
 /** What the left column's 对话 needs of the Studio around it. */
 export type ChatListHost = {
@@ -16,10 +15,13 @@ export type ChatListHost = {
 };
 
 /**
- * The left column's 对话 (AI 问答): the conversations kept in chats/ (spoken to, or begun here), the latest first,
- * read for the shell to list (shell/ChatList.tsx); one's menu deletes it.
+ * The left column's 对话 (AI 问答): the conversations kept in chats/ (spoken to, or begun here), and their folders
+ * (对话的整理, chats/library.json), read for the shell to list (shell/ChatList.tsx); a conversation renamed or deleted,
+ * folders made, changed and taken out, conversations put in them, pinned, archived. Each read anew after.
  */
 export function createChatList(host: ChatListHost) {
+	const said = (error: unknown, fallback: string) => host.toast(error instanceof Error ? error.message : fallback);
+
 	async function remove(entry: Conversation): Promise<void> {
 		if (!window.confirm(t('删除对话「{title}」？\n它在 chats/ 里的记录会删掉，不能恢复。', { title: entry.title || t('新对话') }))) return;
 		try {
@@ -27,7 +29,7 @@ export function createChatList(host: ChatListHost) {
 			host.removed(entry.id);
 			await refresh();
 		} catch (error) {
-			host.toast(error instanceof Error ? error.message : t('没能删除'));
+			said(error, t('没能删除'));
 		}
 	}
 
@@ -41,52 +43,89 @@ export function createChatList(host: ChatListHost) {
 			host.renamed?.(entry.id, title);
 			await refresh();
 		} catch (error) {
-			host.toast(error instanceof Error ? error.message : t('没能改名'));
+			said(error, t('没能改名'));
 		}
 	}
 
 	async function refresh(): Promise<void> {
 		try {
-			shell.set({ chats: (await listConversations()).conversations.filter((entry) => entry.onPage) });
+			const [listed, library] = await Promise.all([listConversations(), readChatLibrary().catch(() => shell.get().chatLibrary)]);
+			shell.set({ chats: listed.conversations.filter((entry) => entry.onPage), chatLibrary: library });
 		} catch {
 			// Shown as it was.
 		}
 	}
 
+	/** The folders read again (changed here, or told by the server): one read at a time, one more after if asked meanwhile. */
+	let reading: Promise<void> | null = null;
+	let again = false;
+	function refreshLibrary(): Promise<void> {
+		if (reading) {
+			again = true;
+			return reading;
+		}
+		reading = (async () => {
+			do {
+				again = false;
+				try {
+					shell.set({ chatLibrary: await readChatLibrary() });
+				} catch {
+					// Shown as it was.
+				}
+			} while (again);
+			reading = null;
+		})();
+		return reading;
+	}
+
+	/** `change` asked of the server, then the folders read again; refused: said. Whether it was done. */
+	async function changing(change: () => Promise<unknown>, fallback: string): Promise<boolean> {
+		try {
+			await change();
+			return true;
+		} catch (error) {
+			said(error, fallback);
+			return false;
+		} finally {
+			await refreshLibrary();
+		}
+	}
+
 	return {
 		refresh,
+		refreshLibrary,
 		/** The conversation spoken in last (read anew); null when there is none. */
 		async latest(): Promise<string | null> {
 			await refresh();
-			return shell.get().chats?.[0]?.id ?? null;
+			const chats = shell.get().chats ?? [];
+			return chats.reduce<Conversation | null>((last, entry) => (!last || spokenAt(entry) > spokenAt(last) ? entry : last), null)?.id ?? null;
 		},
 		/** The conversation shown (null: none), marked. */
 		select(id: string | null): void {
 			shell.set({ chat: id });
 		},
-		/** A conversation's menu, at its row. */
-		menu(entry: Conversation, row: HTMLElement): void {
-			showContextMenu([
-				{ label: t('重命名'), icon: PencilLine, action: () => void rename(entry) },
-				'separator',
-				{ label: t('删除这个对话'), danger: true, icon: Trash2, action: () => void remove(entry) },
-			], row);
-		},
 		rename: (entry: Conversation) => void rename(entry),
-		/** `id` dragged to before `before` (to the end with none): the order kept (chats/order.json). */
-		async move(id: string, before: string | null): Promise<void> {
-			const ids = (shell.get().chats ?? []).map((entry) => entry.id).filter((other) => other !== id);
-			const at = before ? ids.indexOf(before) : -1;
-			ids.splice(at < 0 ? ids.length : at, 0, id);
-			const byId = new Map((shell.get().chats ?? []).map((entry) => [entry.id, entry]));
-			// Shown in its place at once; kept, then read again.
-			shell.set({ chats: ids.flatMap((other) => (byId.has(other) ? [byId.get(other)!] : [])) });
-			try {
-				await orderConversations(ids);
-			} catch (error) {
-				host.toast(error instanceof Error ? error.message : t('没能保存顺序'));
-			}
-			await refresh();
+		remove: (entry: Conversation) => void remove(entry),
+		async addFolder(name: string, parent: string | null): Promise<ChatFolder | null> {
+			let made: ChatFolder | null = null;
+			await changing(async () => {
+				made = await addChatFolder(name, parent);
+			}, t('没能新建文件夹'));
+			return made;
+		},
+		async changeFolder(id: string, change: Parameters<typeof changeChatFolder>[1]): Promise<void> {
+			await changing(() => changeChatFolder(id, change), t('没能改文件夹'));
+		},
+		/** A folder taken out, asked first: what is in it goes up to where it was, nothing deleted. */
+		async removeFolder(folder: ChatFolder): Promise<void> {
+			if (!window.confirm(t('删除文件夹「{name}」？\n里面的对话和文件夹会移到上一层，不会删掉任何对话。', { name: folder.name }))) return;
+			await changing(() => removeChatFolder(folder.id), t('没能删除文件夹'));
+		},
+		async place(ids: string[], change: PlaceChange): Promise<void> {
+			await changing(() => placeChats(ids, change), t('没能移动对话'));
+		},
+		async undoAi(id: string): Promise<void> {
+			await changing(() => undoAiPlace(id), t('没能撤销'));
 		},
 	};
 }

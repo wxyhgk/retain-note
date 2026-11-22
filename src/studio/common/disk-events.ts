@@ -55,3 +55,24 @@ export function watchSemanticIndex(onProgress: (progress: SemanticProgress) => v
 	news().addEventListener('semantic-index', heard as EventListener);
 	return () => news().removeEventListener('semantic-index', heard as EventListener);
 }
+
+/** Listens for a conversation's 要点 begun or made (`chat-digest`), by the conversation's id. */
+export function watchDigests(onChange: (id: string) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			const { id } = JSON.parse(event.data) as { id?: unknown };
+			if (typeof id === 'string') onChange(id);
+		} catch {
+			// Not news of a 要点.
+		}
+	};
+	news().addEventListener('chat-digest', heard as EventListener);
+	return () => news().removeEventListener('chat-digest', heard as EventListener);
+}
+
+/** Listens for the conversations' folders changed (对话的整理: by the author here or elsewhere, or by the AI). */
+export function watchChatLibrary(onChange: () => void): () => void {
+	const heard = () => onChange();
+	news().addEventListener('chat-library', heard);
+	return () => news().removeEventListener('chat-library', heard);
+}
