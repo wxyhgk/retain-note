@@ -79,7 +79,16 @@ export type ConversationItem =
 	 * A preference the author said in the turn before, offered to be remembered (the host's, never told the AI): `text`
 	 * the entry, `quote` the author's own words it is from; `kept` once remembered (不用: taken out).
 	 */
-	| { kind: 'memory'; id: string; text: string; quote: string; kept?: true };
+	| { kind: 'memory'; id: string; text: string; quote: string; kept?: true }
+	/**
+	 * What the turn before wrote into the AIs' memory (the host's, src/studio/server/ai/agent-memory.mjs): each file of
+	 * it added to, changed or taken out (its path in the memory folder, its text before and after: null for none, the
+	 * lines added and taken out, `more` those not listed); `undone` once put back (撤销), `kept` those changed since, left.
+	 */
+	| { kind: 'remembered'; id: string; changes: RememberedFile[]; undone?: true; kept?: string[] };
+
+/** A file of the memory a turn wrote (the `remembered` item). */
+export type RememberedFile = { path: string; before: string | null; after: string | null; added: string[]; removed: string[]; more?: number };
 
 /** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
 export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };

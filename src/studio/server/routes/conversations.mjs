@@ -28,7 +28,7 @@ const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function conversationRoutes(api, { blogRoot, conversations, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
+export function conversationRoutes(api, { blogRoot, conversations, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -229,6 +229,8 @@ export function conversationRoutes(api, { blogRoot, conversations, memorySuggest
 		const session = await conversations.find(params.id);
 		return keep ? memorySuggest.remember(session, params.item) : memorySuggest.decline(session, params.item);
 	});
+	// 记下了 after a turn (what the AI wrote into its memory): 撤销, each file put back as it was (agent-memory.mjs).
+	api.post('/conversations/:id/remembered/:item/undo', async ({ params }) => memory.undo(await conversations.find(params.id), params.item));
 	api.get('/memory-suggest', () => memorySuggest.shown());
 	api.put('/memory-suggest', async ({ json }) => memorySuggest.set(await json()));
 	// Named by the author; the order they dragged them into.

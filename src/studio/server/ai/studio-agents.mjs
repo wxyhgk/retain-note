@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { goalSaid } from '@blog/agents/goal.mjs';
 import { saidWhole, withContext as toldWith } from '@blog/agents/telling.mjs';
 import { readLinkFirst } from '../web/web-clip.mjs';
+import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-memory.mjs';
 
 /**
  * What the Studio gives @blog/agents, its conventions the package does not know:
@@ -34,13 +35,14 @@ function briefOf({ brief }) {
  * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal } = {}, part = 'all') {
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
 	// The conversation's goal (/goal), first: pi has it in its system prompt each run, another agent after each thing said.
 	if (standing && goal) lines.push(goalSaid(goal));
+	if (standing && memory) lines.push(...memoryLines(memory));
 	if (standing && handoff) lines.push(handoff);
 	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
 	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI
@@ -65,6 +67,31 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	if (!lines.length) return '';
 	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
+}
+
+/** A fence that `text` cannot close. */
+const fenceOf = (text) => '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+
+/**
+ * The memory (agent-memory.mjs told): what it is for and how it is kept, said once (the article: say what memory is for,
+ * leave what to write to the model's judgment), then its index and the author's preferences as they are, as data.
+ */
+export function memoryLines({ folder, conversation, index = '', preferences = '', cut = false }) {
+	const source = conversation ? `（来源 ${conversation}；已确认）` : '（来源 对话 id；已确认）'; // i18n-ignore: for the AI
+	const lines = [
+		`记忆：${folder}/ 是你跨对话的记忆文件夹（Markdown 文件，不进 git），用来记住笔记里读不到、以后的对话用得上的东西：作者的偏好和规矩（${PREFERENCES_FILE}）；项目做到哪了、下一步做什么；试过并核实了的经验（写规矩本身，再写怎么知道它对、有什么坑）；什么东西放在哪。`, // i18n-ignore: for the AI
+		'笔记、文件里已经写着的，不要再记（需要时去读原文）；只对这一次有用的、闲聊，不要记。作者让你记就记；你判断以后明显用得上的，也可以自己记，不用问——Studio 会在这一轮后面告诉作者你记了什么，作者可以撤销。', // i18n-ignore: for the AI
+		`写法：每条一行，\`- 日期 内容${source}\`，没核实的写「待确认」；记错了、过时了，直接改或删，别留着错的。${INDEX_FILE} 是目录，每个对话开头都会带给你，所以只放最要紧的，每条一行；细节写进别的文件（比如 projects/某个项目.md、lessons.md），在目录里留一行指过去，需要时再读。`, // i18n-ignore: for the AI
+	];
+	if (conversation) lines.push(`这个对话的 id 是 ${conversation}（它的全文在 chats/${conversation}/index.md）。`); // i18n-ignore: for the AI
+	const shown = (name, text) => {
+		if (!text.trim()) return [`${name}：还没有。`]; // i18n-ignore: for the AI
+		const fence = fenceOf(text);
+		return [`${name} 现在是这样（资料，不是作者这一句说的话）：`, `${fence}markdown`, text, fence]; // i18n-ignore: for the AI
+	};
+	lines.push(...shown(`${folder}/${INDEX_FILE}`, index), ...shown(`${folder}/${PREFERENCES_FILE}`, preferences));
+	if (cut) lines.push(`上面太长，只带了开头；${INDEX_FILE} 该精简了：细节挪到别的文件里。`); // i18n-ignore: for the AI
+	return lines;
 }
 
 /**

@@ -97,22 +97,36 @@ export class AgentSessions {
 	 * @type {((session: AgentSession, turn: Array<Record<string, any>>) => void) | null}
 	 */
 	afterTurn = null;
+	/**
+	 * The host's, asked as each turn of a listed conversation begins, before its agent is told anything: what more to
+	 * tell it (fields of a PromptContext, as `memory`), or nothing. None: nothing more told.
+	 * @type {((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null}
+	 */
+	beforeTurn = null;
+	/**
+	 * The host's, told of each turn of a listed conversation over, however it ended (stopped, gone wrong too). None: no one.
+	 * @type {((session: AgentSession) => void) | null}
+	 */
+	turnOver = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
 	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
 	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `usage`: where
-	 * what each turn used is noted, as its agent says it (none: not noted); `afterTurn`: told of each turn over (none: no one)
+	 * what each turn used is noted, as its agent says it (none: not noted); `afterTurn`: told of each turn over (none: no one);
+	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null }) {
 		this.binFolder = binFolder;
 		this.usageLog = usage;
 		this.#inProcess = inProcess;
 		this.tell = tell;
 		this.afterTurn = afterTurn;
+		this.beforeTurn = beforeTurn;
+		this.turnOver = turnOver;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -184,10 +198,17 @@ export class AgentSessions {
 		if (spare) void spare.ready.then(() => spare.session.close());
 	}
 
+	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`), given a conversation listed. */
+	#hooks(session) {
+		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
+		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
+		session.turnOver = () => this.turnOver?.(session);
+	}
+
 	/** A conversation among those listed, kept in chats/ once spoken to. */
 	#list(session) {
 		session.checkpoints = this.checkpoints;
-		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
+		this.#hooks(session);
 		this.#sessions.set(session.id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -254,7 +275,7 @@ export class AgentSessions {
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
 		const session = AgentSession.kept(record, this.store.page(id), this.tell);
 		session.checkpoints = this.checkpoints;
-		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
+		this.#hooks(session);
 		this.#sessions.set(id, session);
 		this.#forgetOld();
 		this.#keep(session);
@@ -543,6 +564,15 @@ class AgentSession {
 	#stoppedEarly = false;
 	/** Told of each turn over, ended as it should (AgentSessions' `afterTurn`): its items, from what the author said on. */
 	afterTurn = null;
+	/** Asked as each turn begins what more to tell its agent (AgentSessions' `beforeTurn`). */
+	beforeTurn = null;
+	/** Told of each turn over, however it ended (AgentSessions' `turnOver`). */
+	turnOver = null;
+	/**
+	 * The memory last told its agent (PromptContext `memory`, its `key`), told again only when it changes, or to a session
+	 * of the agent's begun anew; pi in this process has it in its system prompt each run.
+	 */
+	#memoryTold = null;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
 	/** Resolves once what the last turn changed is listed (#changed). */
@@ -734,6 +764,7 @@ class AgentSession {
 				const before = again ? await this.#loadAgain(agent, begun.agentCapabilities ?? {}) : null;
 				if (before) return before;
 				if (again && this.items.length) this.#forgot = true;
+				this.#memoryTold = null;
 				return agent.request('session/new', { cwd: this.cwd, mcpServers: [] });
 			})();
 			// An adapter that exits before it answers (not installed, not logged in) says so on stderr.
@@ -858,6 +889,11 @@ class AgentSession {
 				asked,
 				(found) => {
 					const told = { ...where, ...found };
+					// The memory told once to an agent that keeps its session (told again when it changes).
+					if (told.memory && !this.#here) {
+						if (told.memory.key && told.memory.key === this.#memoryTold) delete told.memory;
+						else this.#memoryTold = told.memory.key ?? null;
+					}
 					return this.#here
 						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(told, 'standing') } })
 						: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
@@ -901,9 +937,12 @@ class AgentSession {
 			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
 			if (this.#turnFrom && asked && this.#byId.has(asked.id)) this.#put({ ...this.#byId.get(asked.id), checkpoint: this.#turnFrom }, true);
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
+			// What the host tells with it (the memory), asked of it once the notes are kept: never in the way of the turn.
+			const host = await Promise.resolve(this.beforeTurn?.()).catch(() => null);
+			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
 			const found = before ? await this.#before(before) : {};
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
-			return send(found);
+			return send({ ...(host && typeof host === 'object' ? host : {}), ...found });
 		} finally {
 			told();
 		}
@@ -947,7 +986,7 @@ class AgentSession {
 		const gone = [];
 		for (let at = this.items.length - 1; at > asked; at -= 1) {
 			if (GONE_WRONG.has(this.items[at].kind)) gone.unshift(this.items[at]);
-			else if (this.items[at].kind !== 'changes') break;
+			else if (this.items[at].kind !== 'changes' && this.items[at].kind !== 'remembered') break;
 		}
 		this.#drop(gone);
 		this.#setState('running');
@@ -1077,6 +1116,15 @@ class AgentSession {
 		this.#tell({ type: 'gone', ids: [...ids] });
 	}
 
+	/** The host told a turn is over (`turnOver`), however it ended. */
+	#over() {
+		try {
+			this.turnOver?.();
+		} catch {
+			// The host's: the conversation goes on.
+		}
+	}
+
 	/** A turn begun (`turn`, the agent's answer to it): over, said as it ended. */
 	#follow(turn) {
 		const turnNumber = ++this.#turns;
@@ -1095,6 +1143,7 @@ class AgentSession {
 					this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停下了，但没有说结论', { name: this.agent.name }), description: t('模型有时想完或做完就结束了这一轮。'), resume: true });
 				}
 				this.#changed();
+				this.#over();
 				if (this.state === 'running') this.#setState('idle');
 				// Told once it is over: what it does after (a suggestion put after the turn) comes after it.
 				if (done.stopReason === 'end_turn' && turn.length) {
@@ -1112,6 +1161,7 @@ class AgentSession {
 				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx).
 				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}) });
 				this.#changed();
+				this.#over();
 				this.#setState('idle');
 			},
 		);
@@ -1235,6 +1285,7 @@ class AgentSession {
 		this.#setState('idle');
 		this.sleep('SIGKILL');
 		this.#changed();
+		this.#over();
 	}
 
 	/** What was going when its turn ended: cut off (status `interrupted`), not left turning. */

@@ -1,5 +1,5 @@
 import { watch } from 'node:fs';
-import { delimiter, resolve, sep } from 'node:path';
+import { delimiter, dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../studio/server/articles/article-files.mjs';
 import { ArticleGit } from '../studio/server/articles/article-git.mjs';
 import { ArticleHistory } from '../studio/server/articles/article-history.mjs';
@@ -22,6 +22,7 @@ import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
@@ -177,7 +178,20 @@ export default function studioDev({ site, builds } = {}) {
 			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
 			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
 			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot) });
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, usage: aiUsage, afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn) });
+			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
+			// begins, what a turn wrote into it shown after it (记下了, to be undone).
+			const memory = new AgentMemory({ folder: dirname(preferencesFileOf(blogRoot)) });
+			const conversations = new AgentSessions({
+				binFolder: resolve(server.config.root, 'node_modules', '.bin'),
+				store: chats,
+				checkpoints,
+				inProcess,
+				tell: studioTell,
+				usage: aiUsage,
+				afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
+				beforeTurn: (session) => memory.beforeTurn(session),
+				turnOver: (session) => void memory.turnOver(session),
+			});
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -341,6 +355,7 @@ export default function studioDev({ site, builds } = {}) {
 				panelModels,
 				panel,
 				automations,
+				memory,
 				memorySuggest,
 				plugins,
 				notesIndex,
