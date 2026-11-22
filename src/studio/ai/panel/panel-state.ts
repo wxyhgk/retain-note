@@ -1102,6 +1102,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (!shown) return;
 			api.answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
 		},
+		/** 记住这条？ answered: 记住 (`keep`) or 不用. */
+		answerMemory(item: string, keep: boolean): void {
+			const shown = get().conversation;
+			if (!shown) return;
+			api.answerMemory(shown.id, item, keep).then(
+				() => keep && host.toast(t('已记进偏好（.agents/memory/preferences.md）')),
+				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能记住')),
+			);
+		},
 		answer(item: string, option: string): void {
 			const shown = get().conversation;
 			if (!shown) return;

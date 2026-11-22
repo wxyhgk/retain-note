@@ -28,6 +28,15 @@ export function chatsRootOf(blogRoot) {
 	return basename(root) === 'blog' ? resolve(dirname(root), 'chats') : `${root}-chats`;
 }
 
+/**
+ * The author's preferences the agents read first (`.agents/memory/preferences.md` at the notes' root, beside `blog/`;
+ * out of git): for another folder of articles, as the browser tests' copy, the folder of that name with `-agents`.
+ */
+export function preferencesFileOf(blogRoot) {
+	const root = resolve(blogRoot);
+	return basename(root) === 'blog' ? resolve(dirname(root), '.agents', 'memory', 'preferences.md') : resolve(`${root}-agents`, 'memory', 'preferences.md');
+}
+
 /** The Studio's own code repositories (代码仓库): `repos/` beside blog/, out of its git as chats/ is. */
 export function reposRootOf(blogRoot) {
 	const root = resolve(blogRoot);

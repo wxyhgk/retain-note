@@ -153,6 +153,11 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '没找到。');
 			return { stopReason: 'end_turn' };
 		}
+		// A preference said (以后……): taken, in a word (memory-suggest's tests).
+		if (said.startsWith('以后')) {
+			await words('agent_message_chunk', '好的，以后照这样做。');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('你好')) {
 			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };

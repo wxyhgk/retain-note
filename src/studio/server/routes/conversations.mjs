@@ -25,7 +25,7 @@ const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function conversationRoutes(api, { blogRoot, conversations, agentSettings, panelModels, panel, articles, articleFolder }) {
+export function conversationRoutes(api, { blogRoot, conversations, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -218,6 +218,16 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		if (!['set', 'pause', 'resume', 'clear'].includes(action)) throw refuse(400, t('不认识的 /goal 命令'));
 		return (await conversations.find(params.id)).setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
 	});
+	// 记住这条？ after a turn: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not
+	// offered again (memory-suggest.mjs). Whether it is offered at all (设置 › AI › 高级), and the model it asks.
+	api.post('/conversations/:id/memory/:item', async ({ params, json }) => {
+		const { keep } = await json();
+		if (typeof keep !== 'boolean') throw refuse(400, t('要说记住还是不用'));
+		const session = await conversations.find(params.id);
+		return keep ? memorySuggest.remember(session, params.item) : memorySuggest.decline(session, params.item);
+	});
+	api.get('/memory-suggest', () => memorySuggest.shown());
+	api.put('/memory-suggest', async ({ json }) => memorySuggest.set(await json()));
 	// Named by the author; the order they dragged them into.
 	api.post('/conversations/:id/title', async ({ params, json }) => conversations.rename(params.id, (await json()).title));
 	api.put('/conversations/order', async ({ json }) => conversations.reorder((await json()).ids));

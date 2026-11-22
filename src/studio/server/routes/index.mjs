@@ -50,6 +50,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
+ * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered

@@ -415,6 +415,18 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-permission-detail { max-height: 280px; margin-top: 6px; overflow: auto; }
 .ai-permission-detail .ai-diff { margin: 0; }
 
+/* 记住这条？ after a turn: quiet, gray, small; the author's words under the entry. */
+.ai-memory { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-memory p { margin: 0; }
+.ai-memory-text { color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-memory-quote { overflow-wrap: anywhere; }
+.ai-memory-actions { display: flex; gap: 6px; margin-top: 6px; }
+.ai-memory-actions button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-memory-actions button.is-keep { border-color: rgb(var(--gray-dark)); }
+.ai-memory-actions button:hover:not(:disabled) { border-color: rgb(var(--gray)); background: var(--surface-soft); }
+.ai-memory-actions button:disabled { opacity: 0.5; cursor: default; }
+.ai-memory.is-kept { padding: 0; border: 0; }
+
 /* Its context compacted: a line across, the summary opened from it. */
 .ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: 12px; text-align: center; }
 .ai-compaction > summary, div.ai-compaction { display: flex; align-items: center; gap: 8px; cursor: default; list-style: none; }

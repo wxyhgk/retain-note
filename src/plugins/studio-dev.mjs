@@ -14,7 +14,7 @@ import { DiskBackups } from '../studio/server/articles/disk-backups.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../studio/server/drive/drive-text.mjs';
-import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
+import { articleBundlePaths, chatsRootOf, preferencesFileOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../studio/server/files/file-manager.mjs';
 import { FileRepository } from '../studio/server/files/file-repository.mjs';
 import { TerminalHost } from '../studio/server/system/terminal-host.mjs';
@@ -22,6 +22,7 @@ import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
 import { panelConversations } from '../studio/server/ai/panel-conversations.mjs';
@@ -173,7 +174,10 @@ export default function studioDev({ site, builds } = {}) {
 			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
 			// What each of their turns used, as the agent says it (设置 › AI › 用量), in the Studio's cache (out of git).
 			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
-			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, usage: aiUsage });
+			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
+			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
+			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot) });
+			const conversations = new AgentSessions({ binFolder: resolve(server.config.root, 'node_modules', '.bin'), store: chats, checkpoints, inProcess, tell: studioTell, usage: aiUsage, afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn) });
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -337,6 +341,7 @@ export default function studioDev({ site, builds } = {}) {
 				panelModels,
 				panel,
 				automations,
+				memorySuggest,
 				plugins,
 				notesIndex,
 				repositories,
