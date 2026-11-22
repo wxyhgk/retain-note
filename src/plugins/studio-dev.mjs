@@ -26,6 +26,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
 import { ChatLibrary, libraryFileOf } from '../studio/server/ai/chat-library.mjs';
 import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
+import { ChatDigest } from '../studio/server/ai/chat-digest.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
 import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
@@ -227,6 +228,10 @@ export default function studioDev({ site, builds } = {}) {
 				},
 				changed: (session, event) => sessionNotices.changed(session, event),
 			});
+			// 要点: what a conversation came to, made by the cheap model once it settles (chat-digest.mjs); the browser tests'
+			// asks only a stand-in on this machine.
+			const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: Boolean(testBlogRoot) });
+			settled.on((session) => chatDigest.settled(session));
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
@@ -430,6 +435,7 @@ export default function studioDev({ site, builds } = {}) {
 				memory,
 				memoryDream,
 				chatLibrary,
+				chatDigest,
 				settled,
 				memorySuggest,
 				plugins,
