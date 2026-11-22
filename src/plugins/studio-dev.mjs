@@ -24,6 +24,7 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
+import { QQLink } from '../studio/server/notify/qq-link.mjs';
 import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
 import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
@@ -221,6 +222,10 @@ export default function studioDev({ site, builds } = {}) {
 			// public repository's git, as chats/ is), not in .studio-cache (the code's, thrown away with it). Looked for
 			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
 			const automations = new Automations({ file: resolve(chatsRootOf(blogRoot), 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
+			// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
+			// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
+			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, localOnly: Boolean(testBlogRoot) });
+			server.httpServer?.once('listening', () => void qq.start().catch((error) => server.config.logger.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`)));
 			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			}
@@ -271,6 +276,7 @@ export default function studioDev({ site, builds } = {}) {
 				automations.stop();
 				memoryDream.stop();
 				notifier.stop();
+				qq.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -369,6 +375,7 @@ export default function studioDev({ site, builds } = {}) {
 				panel,
 				automations,
 				notifier,
+				qq,
 				memory,
 				memoryDream,
 				memorySuggest,

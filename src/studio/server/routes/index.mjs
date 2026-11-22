@@ -9,6 +9,7 @@ import { memoryRoutes } from './memory.mjs';
 import { notifyRoutes } from './notify.mjs';
 import { notionRoutes } from './notion.mjs';
 import { pluginRoutes } from './plugins.mjs';
+import { qqRoutes } from './qq.mjs';
 import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
@@ -53,6 +54,7 @@ import { webRoutes } from './web.mjs';
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the Studio tells the author of itself, where they are
+ * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: the notices' channel, and the AI talked to from the phone
  * @property {import('../ai/agent-memory.mjs').AgentMemory} memory 记忆: the folder the AIs remember in across conversations
  * @property {import('../ai/memory-dream.mjs').MemoryDream} memoryDream 整理记忆: the memory gone over each night, changes proposed to the author
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
@@ -75,6 +77,7 @@ export function studioApi(studio) {
 	conversationRoutes(api, studio);
 	memoryRoutes(api, studio);
 	notifyRoutes(api, studio);
+	qqRoutes(api, studio);
 	automationRoutes(api, studio);
 	pluginRoutes(api, studio);
 	settingRoutes(api, studio);
