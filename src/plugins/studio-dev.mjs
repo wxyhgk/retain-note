@@ -192,7 +192,9 @@ export default function studioDev({ site, builds } = {}) {
 			// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
 			// conversations a scheduled task's run goes on in are told of by the task.
 			const automating = new Set();
-			const sessionNotices = new SessionNotices({ notifier, automating });
+			// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
+			const fromQQ = new Set();
+			const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
 			// conversations (chats/memory-history.json: out of git).
@@ -246,7 +248,7 @@ export default function studioDev({ site, builds } = {}) {
 			});
 			// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
 			// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
-			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, localOnly: Boolean(testBlogRoot) });
+			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, asking: fromQQ, localOnly: Boolean(testBlogRoot) });
 			server.httpServer?.once('listening', () => void qq.start().catch((error) => server.config.logger.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`)));
 			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));

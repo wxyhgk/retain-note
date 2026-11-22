@@ -61,10 +61,12 @@ export class SessionNotices {
 	#waiting = new Map();
 
 	/**
-	 * @param {{ notifier: { send(notice: object): Promise<unknown> }, automating?: Set<string>, waitBefore?: number }} options
-	 * `automating`: the conversations a scheduled task's run is going on in (automation-dispatch.mjs `running`)
+	 * @param {{ notifier: { send(notice: object): Promise<unknown> }, automating?: Set<string>, fromQQ?: Set<string>, waitBefore?: number }} options
+	 * `automating`: the conversations a scheduled task's run is going on in (automation-dispatch.mjs `running`);
+	 * `fromQQ`: those whose turn was asked from QQ, its end (answer or failure) told there by qq-link.mjs itself
 	 */
-	constructor({ notifier, automating = new Set(), waitBefore = WAIT_BEFORE }) {
+	constructor({ notifier, automating = new Set(), fromQQ = new Set(), waitBefore = WAIT_BEFORE }) {
+		this.fromQQ = fromQQ;
 		this.notifier = notifier;
 		this.automating = automating;
 		this.waitBefore = waitBefore;
@@ -72,7 +74,7 @@ export class SessionNotices {
 
 	/** A turn of a listed conversation over, however it ended (AgentSessions' `turnOver`). */
 	turnOver(session) {
-		if (this.automating.has(session.id)) return;
+		if (this.automating.has(session.id) || this.fromQQ.has(session.id)) return;
 		const notice = turnNotice(session);
 		if (notice) void this.notifier.send(notice);
 	}

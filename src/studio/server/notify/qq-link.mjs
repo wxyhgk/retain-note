@@ -54,12 +54,14 @@ export class QQLink {
 	 *   agentSettings: import('../ai/agent-settings.mjs').AgentSettings, localOnly?: boolean,
 	 *   fetch?: typeof fetch, WebSocket?: typeof WebSocket, now?: () => number, backoff?: number[], pollEvery?: number }} options
 	 */
-	constructor({ settingsFile, notifier, conversations, panel, agentSettings, localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
+	constructor({ settingsFile, notifier, conversations, panel, agentSettings, asking = new Set(), localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
 		this.settingsFile = settingsFile;
 		this.notifier = notifier;
 		this.conversations = conversations;
 		this.panel = panel;
 		this.agentSettings = agentSettings;
+		/** The conversations a turn asked from QQ is going on in: their end told here, not again by session-notices.mjs. */
+		this.asking = asking;
 		this.localOnly = localOnly;
 		this.fetch = fetchImpl;
 		this.Socket = Socket;
@@ -337,7 +339,14 @@ export class QQLink {
 		this.#about = { id: session.id, at: this.now() };
 		const key = `ai-done:${session.id}:${user.id}`;
 		this.#asked.set(key, { item: user.id });
-		const ended = await turnOver(session);
+		this.asking.add(session.id);
+		let ended;
+		try {
+			ended = await turnOver(session);
+		} finally {
+			// Taken out after the hooks that run at the turn's end (the notices of session-notices.mjs) have seen it.
+			setTimeout(() => this.asking.delete(session.id), 0);
+		}
 		this.#about = { id: session.id, at: this.now() };
 		const answer = answerOfTurn(session.items, user.id);
 		const title = ended.error ? t('AI 没做完：{why}', { why: ended.error }) : t('AI 回答了');
