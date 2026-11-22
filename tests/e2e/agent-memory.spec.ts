@@ -58,9 +58,9 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 
 	// 查看记忆: the 记忆 window, on the file it wrote.
 	await card.getByRole('button', { name: '查看记忆' }).click();
-	await expect(page.locator('#memory-dialog textarea')).toHaveValue(/xtb 预优化后再上 DFT/u);
+	await expect(page.locator('#memory-settings [data-memory-file="MEMORY.md"] .memory-entry', { hasText: 'xtb 预优化后再上 DFT' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page.locator('#memory-dialog')).toBeHidden();
+	await expect(page.locator('#settings-dialog')).toBeHidden();
 
 	// Changed, so told again with the next thing said.
 	await say(page, '上下文 三');

@@ -5,6 +5,7 @@ import type { ArticleIssue } from '../../types';
 import type { AutomationsAsk } from './AutomationsDialog';
 import type { CiteHost } from './CiteDialog';
 import { openDialog } from './Dialogs';
+import type { MemoryFocus } from './MemorySettings';
 import type { ModelsHost } from './ModelsSettings';
 import type { OrganizeAsk } from './OrganizeDialog';
 import type { OrganizeStyle } from '../../ai/panel/panel-state';
@@ -84,22 +85,26 @@ export function importChats(done: (ids: string[], failed: string[]) => void): vo
 	openDialog('importChats', { done });
 }
 
-/** How the 记忆 window opens a conversation it names in the AI panel (main.ts gives it; none in a window of its own). */
+/** How 设置 › AI › 记忆 opens a conversation it names in the AI panel (main.ts gives it; none in a window of its own). */
 let memoryChat: ((id: string) => void) | null = null;
 /** The last run of 整理记忆 the author has seen the proposals of (wiring/memory-notice.ts). */
 let memorySeen: ((run: DreamRun | null) => void) | undefined;
-let memoryRound = 0;
 export function provideMemory(host: { openChat(id: string): void; seen?(run: DreamRun | null): void }): void {
 	memoryChat = host.openChat;
 	memorySeen = host.seen;
 }
 
+/** What 记忆 (MemorySettings.tsx) is given of the Studio around it: how a conversation is opened, the proposals seen. */
+export function memoryHost(): { openChat: ((id: string) => void) | null; seen?(run: DreamRun | null): void } {
+	return { openChat: memoryChat, seen: memorySeen };
+}
+
 /**
- * 记忆 (shell/dialogs/MemoryDialog.tsx): the AIs' memory, its files to see and change; `tab: 'tidy'` the changes
- * 整理记忆 proposed; `path`, the file shown first (MEMORY.md, preferences.md…).
+ * 设置 › AI › 记忆 (shell/dialogs/MemorySettings.tsx): the AIs' memory, all of it; opened at the changes 整理 proposed
+ * (`tab: 'tidy'`), 改动记录 or 已归档, or at a file (`path`) and an entry of it (`line`, as it is in the file), lit up.
  */
-export function openMemory({ tab, path }: { tab?: 'files' | 'tidy'; path?: string } = {}): void {
-	openDialog('memory', { round: ++memoryRound, tab, path, openChat: memoryChat, seen: memorySeen });
+export function openMemory(focus: MemoryFocus = {}): void {
+	openDialog('settings', { section: 'ai-memory', plugins, models, memory: focus });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

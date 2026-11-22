@@ -19,7 +19,7 @@ const studioServices: PanelServices = {
 	scheduledTasks,
 	importChats,
 	openModels: () => openSettings('ai-models'),
-	openMemory: (path) => openMemory(path ? { path } : {}),
+	openMemory: (path, line) => openMemory({ ...(path ? { path } : {}), ...(line ? { line } : {}) }),
 	showMenu: (items, anchor) => showContextMenu(items, anchor),
 	confirm: (message) => window.confirm(message),
 	storage: keptChoices,

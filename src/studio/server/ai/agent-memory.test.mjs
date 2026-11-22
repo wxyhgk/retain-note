@@ -166,3 +166,91 @@ test('a file too large to keep with the conversation: listed, not undone', async
 	assert.deepEqual(undone.kept, ['lessons.md']);
 	assert.equal(await readFile(file('lessons.md'), 'utf8'), big);
 });
+
+/** A memory with its 改动记录 and its switch, in a folder of its own. */
+async function kept(t) {
+	const root = await mkdtemp(join(tmpdir(), 'agent-memory-'));
+	const settingsFile = join(root, 'settings.json');
+	const memory = new AgentMemory({ folder: join(root, 'memory'), settingsFile, historyFile: join(root, 'chats', 'memory-history.json'), now: () => Date.parse('2026-11-22T10:00:00') });
+	t.after(async () => {
+		memory.stop();
+		await rm(root, { recursive: true, force: true });
+	});
+	return { root, memory, file: (path) => join(root, 'memory', path) };
+}
+
+test('one entry changed, taken out; changed meanwhile, refused', async (t) => {
+	const { memory } = await kept(t);
+	await memory.write('MEMORY.md', '# 记忆\n\n- 2026-11-20 一（来源 chat-1；待确认）\n- 2026-11-21 二\n');
+	await memory.entry('MEMORY.md', '- 2026-11-20 一（来源 chat-1；待确认）', '- 2026-11-20 一（来源 chat-1；已确认）');
+	await memory.entry('MEMORY.md', '- 2026-11-21 二', null);
+	assert.equal(await memory.read('MEMORY.md'), '# 记忆\n\n- 2026-11-20 一（来源 chat-1；已确认）\n');
+	await assert.rejects(memory.entry('MEMORY.md', '- 2026-11-21 二', null), { statusCode: 409 });
+	await assert.rejects(memory.entry('MEMORY.md', '- 2026-11-20 一（来源 chat-1；已确认）', '两\n行'), { statusCode: 400 });
+});
+
+test('归档: an entry set aside, out of its file and of what is listed; put back at the end of where it was', async (t) => {
+	const { memory, file } = await kept(t);
+	await memory.write('projects/hf.md', '# HF\n\n- 2026-11-20 第三章\n- 2026-11-21 第四章\n');
+	await memory.archive('projects/hf.md', '- 2026-11-20 第三章');
+	assert.equal(await memory.read('projects/hf.md'), '# HF\n\n- 2026-11-21 第四章\n');
+	assert.deepEqual((await memory.files()).map((each) => each.path), ['projects/hf.md']);
+	const archived = await memory.archived();
+	assert.deepEqual(archived.map(({ line, from, day }) => ({ line, from, day })), [{ line: '- 2026-11-20 第三章', from: 'projects/hf.md', day: '2026-11-22' }]);
+	assert.match(await readFile(file('.archived.md'), 'utf8'), /^- 2026-11-20 第三章 <!-- 归档自 projects\/hf\.md 2026-11-22 -->\n$/u);
+	await memory.restore(archived[0].raw);
+	assert.equal(await memory.read('projects/hf.md'), '# HF\n\n- 2026-11-21 第四章\n- 2026-11-20 第三章\n');
+	assert.deepEqual(await memory.archived(), []);
+	await assert.rejects(memory.restore(archived[0].raw), { statusCode: 409 });
+});
+
+test('改动记录: every change kept, whoever made it, the latest first; one undone while its file is as it left it, else only by force', async (t) => {
+	const { root, memory, file } = await kept(t);
+	await memory.write('MEMORY.md', '- 一\n');
+	// The AI, in a turn.
+	const chat = conversation(root, 'chat-20261122-100000');
+	await memory.beforeTurn(chat);
+	await writeFile(file('MEMORY.md'), '- 一\n- 二\n');
+	await memory.turnOver(chat);
+	// 整理.
+	await memory.write('MEMORY.md', '- 一\n- 二（已确认）\n', { by: 'tidy', conversation: 'chat-20261122-100000' });
+	let history = await memory.history();
+	assert.deepEqual(
+		history.map(({ by, conversation, added, removed, canUndo }) => ({ by, conversation, added, removed, canUndo })),
+		[
+			{ by: 'tidy', conversation: 'chat-20261122-100000', added: ['- 二（已确认）'], removed: ['- 二'], canUndo: true },
+			{ by: 'ai', conversation: 'chat-20261122-100000', added: ['- 二'], removed: [], canUndo: false },
+			{ by: 'you', conversation: null, added: ['- 一'], removed: [], canUndo: false },
+		],
+	);
+	// The AI's: changed since, refused; by force, put back as it was before it.
+	await assert.rejects(memory.revert(history[1].id), { statusCode: 409 });
+	await memory.revert(history[0].id);
+	assert.equal(await memory.read('MEMORY.md'), '- 一\n- 二\n');
+	history = await memory.history();
+	assert.equal(history[0].by, 'undo');
+	assert.equal(history[1].undone, true);
+	assert.equal(history[2].canUndo, true);
+	await memory.revert(history[2].id);
+	assert.equal(await memory.read('MEMORY.md'), '- 一\n');
+	// A file it began, undone: taken out.
+	await memory.write('new.md', '- 新\n');
+	await memory.revert((await memory.history())[0].id);
+	assert.equal(await memory.read('new.md'), null);
+	await assert.rejects(memory.revert('none'), { statusCode: 404 });
+});
+
+test('turned off: the AIs not told of it, what they write not listed', async (t) => {
+	const { root, memory, file } = await kept(t);
+	assert.equal(await memory.on(), true);
+	await memory.set({ on: false });
+	assert.equal(await memory.on(), false);
+	const chat = conversation(root);
+	assert.deepEqual(await memory.beforeTurn(chat), {});
+	await mkdir(file(''), { recursive: true });
+	await writeFile(file('MEMORY.md'), '- 一\n');
+	assert.equal(await memory.turnOver(chat), null);
+	await memory.set({ on: true });
+	assert.ok((await memory.beforeTurn(chat)).memory);
+	await assert.rejects(memory.set({}), { statusCode: 400 });
+});

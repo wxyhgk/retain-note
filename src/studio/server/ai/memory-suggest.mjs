@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 
 import { MIN_INTERVAL, skipReason } from '@blog/agents/memory-gate.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
@@ -143,8 +143,10 @@ export class MemorySuggest {
 	 * at an address of this machine (the browser tests' server: a key a test typed is never tried on the real service);
 	 * `fetch`, `now`: for tests
 	 */
-	constructor({ settingsFile, preferencesFile, localOnly = false, fetch: fetchImpl = globalThis.fetch, now = Date.now, minInterval = MIN_INTERVAL }) {
+	constructor({ settingsFile, preferencesFile, localOnly = false, fetch: fetchImpl = globalThis.fetch, now = Date.now, minInterval = MIN_INTERVAL, memory = null }) {
 		this.settingsFile = settingsFile;
+		/** The AIs' memory (agent-memory.mjs), told of each line added, for 改动记录; none: not told. */
+		this.memory = memory;
 		this.preferencesFile = preferencesFile;
 		this.localOnly = localOnly;
 		this.fetch = fetchImpl;
@@ -247,7 +249,8 @@ export class MemorySuggest {
 	async remember(session, id) {
 		const item = this.#suggestion(session, id);
 		if (item.kept) return item;
-		const line = `- ${today(this.now())} ${item.text}`;
+		// Said by the author, so known: where it is from, and confirmed (agent-memory.mjs's entries say so).
+		const line = `- ${today(this.now())} ${item.text}（来源 ${session.id}；已确认）`; // i18n-ignore: written into the file
 		const write = this.#writing.then(async () => {
 			const before = await readFile(this.preferencesFile, 'utf8').catch((error) => {
 				if (error?.code === 'ENOENT') return null;
@@ -257,7 +260,9 @@ export class MemorySuggest {
 			if (before !== null && plain(before).includes(plain(item.text))) return;
 			await mkdir(dirname(this.preferencesFile), { recursive: true });
 			const head = before === null || !before.trim() ? '# 作者的偏好\n\n' : before.endsWith('\n') ? before : `${before}\n`; // i18n-ignore: the file's title, as the agents read it
-			await atomicWriteText(this.preferencesFile, `${head}${line}\n`);
+			const after = `${head}${line}\n`;
+			await atomicWriteText(this.preferencesFile, after);
+			await this.memory?.noted([{ path: basename(this.preferencesFile), before, after }], { by: 'remember', conversation: session.id }).catch(() => {});
 		});
 		this.#writing = write.catch(() => {});
 		await write;

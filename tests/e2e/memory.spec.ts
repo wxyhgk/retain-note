@@ -7,24 +7,28 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openStudio, resetFixture } from './studio.ts';
 
-// 记忆: the AIs' memory (the tests' copy: <blog>-agents/memory), seen and changed in its window (⌘K › 记忆); 整理记忆's
-// proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file.
+// 设置 › AI › 记忆: the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
+// its day, whether it is confirmed, its source; 确认, 改, 归档 (put back), 删; a file whole as text; 改动记录, each undone;
+// 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file.
 
 const memoryFolder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
 const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
 const CHAT = 'chat-20261122-101500';
 const OLD = '- 2026-11-01 计算用 xtb 6.6（来源 chat-20261101-090000；已确认）';
 const NEW = '- 2026-11-22 计算用 xtb 6.7（来源 chat-20261122-101500；已确认）';
-const INDEX = `# 记忆\n\n${OLD}\n`;
-const dialog = (page: Page) => page.locator('#memory-dialog');
-const text = (page: Page) => page.locator('#memory-text');
+const GUESS = '- 2026-11-21 大体系先用 GFN-FF 预优化（来源 chat-20261121-080000；待确认）';
+const INDEX = `# 记忆\n\n${OLD}\n${GUESS}\n`;
+const index = () => readFileSync(join(memoryFolder(), 'MEMORY.md'), 'utf8');
+const page$ = (page: Page) => page.locator('#memory-settings');
+const fileCard = (page: Page, path: string) => page$(page).locator(`[data-memory-file="${path}"]`);
+const entry = (page: Page, text: string) => page$(page).locator('.memory-entry', { hasText: text });
 
 function seed(): void {
 	rmSync(memoryFolder(), { recursive: true, force: true });
 	mkdirSync(memoryFolder(), { recursive: true });
 	writeFileSync(join(memoryFolder(), 'MEMORY.md'), INDEX);
 	writeFileSync(join(memoryFolder(), 'preferences.md'), '# 作者的偏好\n\n- 2026-10-24 回复一律用中文。\n');
-	rmSync(join(chats(), 'memory-dream.json'), { force: true });
+	for (const name of ['memory-dream.json', 'memory-history.json']) rmSync(join(chats(), name), { force: true });
 	rmSync(join(chats(), CHAT), { recursive: true, force: true });
 }
 
@@ -32,7 +36,7 @@ async function openMemory(page: Page): Promise<void> {
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.locator('#quick-find-input').fill('>记忆');
 	await page.locator('#quick-find-dialog .quick-find-item', { hasText: '记忆' }).first().click();
-	await expect(dialog(page)).toBeVisible();
+	await expect(page$(page)).toBeVisible();
 }
 
 test.beforeEach(() => {
@@ -42,42 +46,106 @@ test.beforeEach(() => {
 
 test.afterAll(() => {
 	rmSync(memoryFolder(), { recursive: true, force: true });
-	rmSync(join(chats(), 'memory-dream.json'), { force: true });
+	for (const name of ['memory-dream.json', 'memory-history.json']) rmSync(join(chats(), name), { force: true });
 	rmSync(join(chats(), CHAT), { recursive: true, force: true });
 });
 
-test('记忆 window: its files (the index first), one changed and saved; changed by an AI meanwhile: said, loaded again; a new file, one deleted', async ({ page }) => {
+test('记忆 in 设置: entry by entry, each confirmed, changed, set aside and put back, deleted; 改动记录 undoes it', async ({ page }) => {
 	await openStudio(page);
 	await openMemory(page);
-	await expect(page.locator('#memory-files .memory-file')).toHaveText(['MEMORY.md', 'preferences.md']);
-	await expect(text(page)).toHaveValue(INDEX);
-	await expect(page.locator('#memory-chats')).toContainText('chat-20261101-090000');
+	await expect(page.locator('#settings-dialog [data-section="ai-memory"]')).toHaveAttribute('aria-current', 'page');
+	// The index first, how full it is; the preferences; what each is.
+	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好']);
+	await expect(fileCard(page, 'MEMORY.md').locator('header')).toContainText('每个对话都带上');
+	await expect(fileCard(page, 'MEMORY.md').locator('header')).toContainText('/ 200 行');
+	await expect(entry(page, 'xtb 6.6').locator('.memory-entry-status')).toHaveText('已确认');
+	await expect(entry(page, 'xtb 6.6')).toContainText('2026-11-01');
+	await expect(entry(page, 'xtb 6.6').locator('.memory-chat')).toHaveText('chat-20261101-090000');
 
-	await text(page).fill(`${INDEX}- 2026-11-22 图都放在 assets/\n`);
-	await page.locator('#memory-save').click();
-	await expect(page.locator('#memory-status')).toHaveText('已保存');
-	expect(readFileSync(join(memoryFolder(), 'MEMORY.md'), 'utf8')).toBe(`${INDEX}- 2026-11-22 图都放在 assets/\n`);
+	// Only those to confirm; 确认.
+	await page.locator('#memory-unconfirmed').click();
+	await expect(page$(page).locator('.memory-entry')).toHaveCount(1);
+	await entry(page, 'GFN-FF').hover();
+	await entry(page, 'GFN-FF').locator('.memory-confirm').click();
+	await expect(page.locator('#memory-status')).toHaveText('标成已确认了');
+	expect(index()).toContain('- 2026-11-21 大体系先用 GFN-FF 预优化（来源 chat-20261121-080000；已确认）');
+	await page.locator('#memory-unconfirmed').click();
 
-	// An AI writes it meanwhile: not written over.
-	writeFileSync(join(memoryFolder(), 'MEMORY.md'), `${INDEX}- AI 写的\n`);
-	await text(page).fill('# 我的');
-	await page.locator('#memory-save').click();
-	await expect(page.locator('#memory-status')).toHaveText('这个文件刚被 AI 改过');
-	expect(readFileSync(join(memoryFolder(), 'MEMORY.md'), 'utf8')).toBe(`${INDEX}- AI 写的\n`);
-	await page.locator('#memory-reload').click();
-	await expect(text(page)).toHaveValue(`${INDEX}- AI 写的\n`);
+	// 改: its words only, the rest kept.
+	await entry(page, 'xtb 6.6').hover();
+	await entry(page, 'xtb 6.6').locator('.memory-edit').click();
+	await page$(page).locator('.memory-line-input').fill('计算用 xtb 6.6，CREST 3.0');
+	await page$(page).locator('.memory-line-input').press('Enter');
+	await expect(entry(page, 'CREST 3.0')).toBeVisible();
+	expect(index()).toContain('- 2026-11-01 计算用 xtb 6.6，CREST 3.0（来源 chat-20261101-090000；已确认）');
 
-	// A new file, asked its name; then deleted (asked first).
-	page.once('dialog', (asked) => void asked.accept('projects/xtb'));
-	await page.locator('#memory-new').click();
-	await text(page).fill('# xtb\n');
-	await page.locator('#memory-save').click();
-	await expect(page.locator('#memory-files .memory-file')).toHaveText(['MEMORY.md', 'preferences.md', 'projects/xtb.md']);
-	expect(readFileSync(join(memoryFolder(), 'projects', 'xtb.md'), 'utf8')).toBe('# xtb\n');
+	// 归档: out of the file, in 已归档; put back.
+	await entry(page, 'GFN-FF').hover();
+	await entry(page, 'GFN-FF').locator('.memory-archive').click();
+	await expect(entry(page, 'GFN-FF')).toHaveCount(0);
+	expect(index()).not.toContain('GFN-FF');
+	await page.locator('#memory-tab-archived').click();
+	await expect(page.locator('#memory-tab-archived')).toHaveText('已归档（1）');
+	await expect(page.locator('.memory-archived-entry')).toContainText('从「目录」归档');
+	await page.locator('.memory-archived-entry .memory-restore').click();
+	await expect(page.locator('#memory-status')).toHaveText('放回「目录」了');
+	expect(index()).toContain('GFN-FF');
+	await page.locator('#memory-tab-memory').click();
+
+	// 删 (asked first); 改动记录: undone.
+	await entry(page, 'CREST 3.0').hover();
 	page.once('dialog', (asked) => void asked.accept());
-	await page.locator('#memory-delete').click();
-	await expect(page.locator('#memory-files .memory-file')).toHaveText(['MEMORY.md', 'preferences.md']);
+	await entry(page, 'CREST 3.0').locator('.memory-delete').click();
+	await expect(entry(page, 'CREST 3.0')).toHaveCount(0);
+	await page.locator('#memory-tab-history').click();
+	const latest = page.locator('#memory-history .memory-change').first();
+	await expect(latest).toHaveAttribute('data-by', 'you');
+	await expect(latest.locator('.memory-line-removed')).toContainText('CREST 3.0');
+	await latest.locator('.memory-undo').click();
+	await expect(page.locator('#memory-status')).toHaveText('撤销了');
+	expect(index()).toContain('CREST 3.0');
+	await expect(page.locator('#memory-history .memory-change').first()).toHaveAttribute('data-by', 'undo');
+});
+
+test('记忆 in 设置: a file whole as text (an AI wrote it meanwhile: not written over); 加一条; a new file; one deleted', async ({ page }) => {
+	await openStudio(page);
+	await openMemory(page);
+	const card = fileCard(page, 'MEMORY.md');
+	await card.hover();
+	await card.locator('.memory-raw').click();
+	await expect(card.locator('.memory-raw-text')).toHaveValue(INDEX);
+	writeFileSync(join(memoryFolder(), 'MEMORY.md'), `${INDEX}- AI 写的\n`);
+	await card.locator('.memory-raw-text').fill('# 我的');
+	await card.locator('.memory-raw-save').click();
+	await expect(page.locator('#memory-status')).toContainText('刚被 AI 改过');
+	expect(index()).toBe(`${INDEX}- AI 写的\n`);
+	await card.getByRole('button', { name: '取消' }).click();
+	await expect(entry(page, 'AI 写的')).toBeVisible();
+
+	// 加一条: dated, confirmed (the author said it).
+	await card.hover();
+	await card.locator('.memory-add').click();
+	await card.locator('.memory-line-input').fill('图都放在 assets/');
+	await card.locator('.memory-line-input').press('Enter');
+	await expect(entry(page, '图都放在 assets/').locator('.memory-entry-status')).toHaveText('已确认');
+	expect(index()).toMatch(/\n- \d{4}-\d\d-\d\d 图都放在 assets\/（已确认）\n$/u);
+
+	// A new file, named in place; then deleted (asked first).
+	await page.locator('#memory-new-file').click();
+	await page$(page).locator('.memory-line-input').fill('projects/xtb');
+	await page$(page).locator('.memory-line-input').press('Enter');
+	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好', 'projects/xtb']);
+	expect(existsSync(join(memoryFolder(), 'projects', 'xtb.md'))).toBe(true);
+	const xtb = fileCard(page, 'projects/xtb.md');
+	await xtb.hover();
+	page.once('dialog', (asked) => void asked.accept());
+	await xtb.getByRole('button', { name: '删除这个文件' }).click();
+	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好']);
 	expect(existsSync(join(memoryFolder(), 'projects', 'xtb.md'))).toBe(false);
+
+	// Found by its words.
+	await page.locator('#memory-search').fill('中文');
+	await expect(page$(page).locator('.memory-entry')).toHaveText([/回复一律用中文/u]);
 });
 
 /** DeepSeek's stand-in: one proposal that holds and one that does not (its lines not in the file); what it is asked kept. */
@@ -113,27 +181,32 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
 		await openMemory(page);
-		await page.locator('#memory-tab-tidy').click();
-		await expect(page.locator('#memory-proposals')).toContainText('没有等你看的建议');
+		await expect(page.locator('#memory-proposals')).toHaveCount(0);
+		await expect(page.locator('#memory-last-run')).toHaveText('还没有整理过。');
 		await page.locator('#memory-dream-run').click();
 
 		const proposal = page.locator('#memory-proposals .memory-proposal');
 		await expect(proposal).toHaveCount(1, { timeout: 15_000 });
 		await expect(proposal.locator('.memory-proposal-why')).toHaveText('作者说改用 6.7 了');
 		await expect(proposal.locator('.memory-proposal-evidence')).toContainText('「现在改用 xtb 6.7 了」');
+		await expect(proposal.locator('.memory-line-removed')).toContainText('xtb 6.6');
+		await expect(proposal.locator('.memory-line-added')).toContainText('xtb 6.7');
 		// (Other tests' conversations, on the same test server, read too.)
 		await expect(page.locator('#memory-last-run')).toContainText('提了 1 条建议');
-		await expect(page.locator('#memory-tab-tidy')).toHaveText('整理（1）');
 		expect(model.asked).toHaveLength(1);
 		expect(model.asked[0]).toContain('<conversation id="chat-20261122-101500">');
-		expect(readFileSync(join(memoryFolder(), 'MEMORY.md'), 'utf8')).toBe(INDEX);
+		expect(index()).toBe(INDEX);
 
 		await proposal.locator('.memory-accept').click();
-		await expect(proposal).toHaveCount(0);
-		await expect(page.locator('#memory-tidy-status')).toHaveText('已改好');
-		expect(readFileSync(join(memoryFolder(), 'MEMORY.md'), 'utf8')).toBe(`# 记忆\n\n${NEW}\n`);
-		await page.locator('#memory-tab-files').click();
-		await expect(text(page)).toHaveValue(`# 记忆\n\n${NEW}\n`);
+		await expect(page.locator('#memory-proposals')).toHaveCount(0);
+		await expect(page.locator('#memory-status')).toHaveText('已改好');
+		expect(index()).toBe(`# 记忆\n\n${NEW}\n${GUESS}\n`);
+		await expect(entry(page, 'xtb 6.7')).toBeVisible();
+		// In 改动记录, 整理's, from that conversation.
+		await page.locator('#memory-tab-history').click();
+		const latest = page.locator('#memory-history .memory-change').first();
+		await expect(latest).toHaveAttribute('data-by', 'tidy');
+		await expect(latest.locator('.memory-chat')).toHaveText(CHAT);
 	} finally {
 		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
 		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});

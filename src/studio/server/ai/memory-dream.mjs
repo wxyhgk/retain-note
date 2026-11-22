@@ -432,7 +432,7 @@ export class MemoryDream {
 			await drop(false);
 			throw Object.assign(new Error(t('要改的那几行已经不在 {file} 里了（可能刚被改过），这条建议已去掉', { file: proposal.file })), { statusCode: 409 });
 		}
-		if (after !== before) await this.memory.write(proposal.file, after, { base: before });
+		if (after !== before) await this.memory.write(proposal.file, after, { base: before, by: 'tidy', ...(proposal.source !== 'memory' ? { conversation: proposal.source } : {}) });
 		await drop(false);
 		return { id, accepted: true, file: proposal.file };
 	}

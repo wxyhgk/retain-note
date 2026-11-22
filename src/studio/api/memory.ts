@@ -69,3 +69,48 @@ export function runMemoryDream(): Promise<DreamShown> {
 export function answerProposal(id: string, accept: boolean): Promise<{ id: string; accepted: boolean; file?: string }> {
 	return request(`/api/studio/memory/dream/proposals/${encodeURIComponent(id)}`, jsonOptions('POST', { accept }));
 }
+
+/** Whether the AIs are told of the memory and what they write into it is listed (设置 › AI › 记忆). */
+export function memoryState(): Promise<{ on: boolean }> {
+	return request('/api/studio/memory/state');
+}
+
+export function saveMemoryState(on: boolean): Promise<{ on: boolean }> {
+	return request('/api/studio/memory/state', jsonOptions('PUT', { on }));
+}
+
+/** One entry (its line as it is now) changed into `to`, or taken out (null); changed meanwhile, refused (409). */
+export function changeMemoryEntry(path: string, line: string, to: string | null): Promise<{ path: string; text: string }> {
+	return request('/api/studio/memory/entry', jsonOptions('POST', { path, line, to }));
+}
+
+/** An entry set aside (归档): out of its file, not told the AIs, kept to be put back. */
+export function archiveMemoryEntry(path: string, line: string): Promise<{ path: string; line: string }> {
+	return request('/api/studio/memory/entry/archive', jsonOptions('POST', { path, line }));
+}
+
+export type ArchivedEntry = { raw: string; line: string; from: string; day: string };
+
+export function archivedMemory(): Promise<{ entries: ArchivedEntry[] }> {
+	return request('/api/studio/memory/archived');
+}
+
+/** An entry set aside, put back at the end of the file it was in. */
+export function restoreMemoryEntry(raw: string): Promise<{ path: string; line: string }> {
+	return request('/api/studio/memory/archived/restore', jsonOptions('POST', { raw }));
+}
+
+/** Who made a change: the AI in a conversation, 整理, 记住这条？, the author, 撤销 of another. */
+export type MemoryChangeBy = 'ai' | 'tidy' | 'remember' | 'you' | 'undo';
+
+export type MemoryChange = { id: string; at: number; by: MemoryChangeBy; conversation: string | null; path: string; added: string[]; removed: string[]; undone: boolean; undoes?: string; canUndo: boolean };
+
+/** 改动记录, the latest first. */
+export function memoryHistory(): Promise<{ changes: MemoryChange[] }> {
+	return request('/api/studio/memory/history');
+}
+
+/** A change undone; its file changed since: refused (409), unless `force`. */
+export function undoMemoryChange(id: string, force = false): Promise<{ id: string; path: string }> {
+	return request(`/api/studio/memory/history/${encodeURIComponent(id)}/undo`, jsonOptions('POST', { force }));
+}

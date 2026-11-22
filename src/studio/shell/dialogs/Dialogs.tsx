@@ -5,7 +5,6 @@ import { AutomationsDialog, type AutomationsAsk } from './AutomationsDialog';
 import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { ImportChatsDialog, type ImportChatsAsk } from './ImportChatsDialog';
-import { MemoryDialog, type MemoryAsk } from './MemoryDialog';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
 import { NotionDialog, type NotionAsk } from './NotionDialog';
 import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
@@ -31,7 +30,6 @@ type Asks = {
 	organize: OrganizeAsk;
 	automations: AutomationsAsk;
 	importChats: ImportChatsAsk;
-	memory: MemoryAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -67,7 +65,6 @@ export function Dialogs() {
 			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
 			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
-			{asks.memory && <MemoryDialog key={asks.memory.round} {...asks.memory} onClose={closer('memory')} />}
 		</>
 	);
 }

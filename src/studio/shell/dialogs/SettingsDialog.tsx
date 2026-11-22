@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChartColumnBig, FileCode, KeyRound, Languages, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
+import { Brain, ChartColumnBig, FileCode, KeyRound, Languages, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -9,6 +9,7 @@ import { AgentsSettings } from './AgentsSettings';
 import { AiSettings } from './AiSettings';
 import { ModelsSettings, type ModelsHost } from './ModelsSettings';
 import { FileOpenSettings } from './FileOpenSettings';
+import { MemorySettings, type MemoryFocus } from './MemorySettings';
 import { RemoteSettings } from './RemoteSettings';
 import { SemanticSettings } from './SemanticSettings';
 import { ThemeSettings } from './ThemeSettings';
@@ -17,14 +18,14 @@ import { NotionSettings } from './NotionSettings';
 import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { UsageSettings } from './UsageSettings';
 
-export type SettingsSection = 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-usage' | 'ai-advanced' | 'plugins';
+export type SettingsSection = 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-usage' | 'ai-advanced' | 'plugins';
 
 /**
  * 设置 opened at `section`. For want of an AI setting (识别图片): `why` said above it, and `done` told what was saved
  * once it closes (null when nothing was); saved then, it closes by itself, the work asked for going on. `models`: the AI
  * panel, told of a service saved in 模型和账号 (and asked to run a login in the terminal).
  */
-export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void };
+export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; memory?: MemoryFocus };
 
 type Entry = { id: SettingsSection; label: string; icon: LucideIcon; title: string; description: string; words: string };
 
@@ -47,8 +48,9 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板（pi，和「高级」里打开的 Claude Code、Codex）用哪家的模型、key 和账号。key 只存在这台电脑上。'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板') },
 				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上。'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-search', label: t('按意思搜'), icon: ScanSearch, title: t('按意思搜'), description: t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。'), words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
+				{ id: 'ai-memory', label: t('记忆'), icon: Brain, title: t('记忆'), description: t('AI 跨对话记住的东西（笔记仓库的 .agents/memory，只在这台电脑上）：你的偏好、项目做到哪、试出来的经验。在这里看、改、归档、撤销；夜里整理的建议也在这里等你点头。'), words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 preferences') },
 				{ id: 'ai-usage', label: t('用量'), icon: ChartColumnBig, title: t('用量'), description: t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。'), words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
-				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp 记忆 整理 偏好 memory') },
+				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp') },
 			],
 		},
 		{
@@ -64,9 +66,9 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 
 /**
  * 设置, as Notion's: the parts in a column on the left (a search above them), the one chosen on the right — 语言, 外观,
- * 打开文件, …, AI (模型和账号, 识别图片, 用量, 高级), 插件. Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
+ * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 用量, 高级), 插件. Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
  */
-export function SettingsDialog({ section, plugins, models = null, why = '', done, onClose }: SettingsAsk & { onClose(): void }) {
+export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, onClose }: SettingsAsk & { onClose(): void }) {
 	const [shown, setShown] = useState(section);
 	const [query, setQuery] = useState('');
 	const saved = useRef<AiSettingsShown | null>(null);
@@ -143,6 +145,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							{shown === 'notion' && <NotionSettings />}
 							{shown === 'ai-models' && <ModelsSettings host={models} />}
 							{shown === 'ai-search' && <SemanticSettings />}
+							{shown === 'ai-memory' && <MemorySettings focus={section === 'ai-memory' ? memory : undefined} onClose={close} />}
 							{shown === 'ai-advanced' && <AgentsSettings />}
 							{shown === 'ai-usage' && <UsageSettings />}
 							{shown === 'ai-vision' && (
