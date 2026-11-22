@@ -207,7 +207,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 @keyframes ai-breathe { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-thought.is-going summary, .ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent-doing, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
-	.ai-user.is-flashed .ai-bubble { animation: none; }
+	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 
 /* 模型和账号 (shell/dialogs/ModelsSettings.tsx): its form, in 设置 › AI. */
@@ -393,8 +393,24 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 /* Away from the end: ↓ back to it, a dot when something came meanwhile. */
 /* Back to the latest: at the log's right corner, not over the middle of what is being read. */
-.ai-latest { position: absolute; right: 18px; bottom: 10px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
-.ai-latest svg { width: 15px; height: 15px; }
+/* At the bottom right of the conversation: back to the latest, and what was asked in it (AiPanel.tsx AskedList). */
+.ai-corner { position: absolute; right: 18px; bottom: 10px; z-index: 3; display: flex; gap: 8px; align-items: center; }
+.ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-latest svg, .ai-asked-button svg { width: 15px; height: 15px; }
+.ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); border-color: rgb(var(--gray)); }
+.ai-asked { position: absolute; right: 12px; bottom: 48px; z-index: 4; display: flex; flex-direction: column; width: min(340px, calc(100% - 24px)); max-height: min(420px, 70%); border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.ai-asked-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid rgb(var(--gray-light)); }
+.ai-asked-tab { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px 7px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--studio-fs-caption); cursor: pointer; }
+.ai-asked-tab:hover { color: rgb(var(--gray-dark)); }
+.ai-asked-tab.is-on { border-bottom-color: rgb(var(--black)); color: rgb(var(--black)); }
+.ai-asked-count { color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+.ai-asked-rows { flex: 1; min-height: 0; margin: 0; padding: 4px; overflow: auto; list-style: none; }
+.ai-asked-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; text-align: left; cursor: pointer; }
+.ai-asked-row:hover, .ai-asked-row:focus-visible { background: rgba(var(--black), 0.05); }
+.ai-asked-text { overflow: hidden; font-size: var(--studio-fs-body); text-overflow: ellipsis; white-space: nowrap; }
+.ai-asked-detail { overflow: hidden; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-asked-none { margin: 0; padding: 14px 12px; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); }
+.ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
 .ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
 /* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
 .ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; width: 14px; pointer-events: none; }

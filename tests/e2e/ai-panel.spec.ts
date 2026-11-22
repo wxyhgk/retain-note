@@ -1359,3 +1359,75 @@ test('a long conversation’s rail: a mark for each thing said, its words as the
 	await marks.first().click();
 	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toHaveText(/第一句/u);
 });
+
+test('what was asked, in one place at the bottom right: what the author said, the 问问 beside it, what the AI asked them; each gone to', async ({ page }) => {
+	await openAi(page);
+	const send = pane(page).locator('.ai-send');
+	await tell(page, '几块');
+	const answer = pane(page).locator('.ai-message').last();
+	await expect(answer.locator('.ai-block')).toHaveCount(4);
+	await expect(send).toHaveAttribute('aria-label', '发送');
+	// A 问问 of a word in the answer, asked and shut.
+	await answer.evaluate((node) => {
+		const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+		let text = walker.nextNode();
+		while (text && !text.textContent!.includes('质量')) text = walker.nextNode();
+		const at = text!.textContent!.indexOf('质量');
+		const range = document.createRange();
+		range.setStart(text!, at);
+		range.setEnd(text!, at + 2);
+		document.getSelection()!.removeAllRanges();
+		document.getSelection()!.addRange(range);
+		node.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+	});
+	await page.locator('.ai-selection-bar').getByRole('button', { name: '问问' }).click();
+	const card = page.locator('.ai-aside');
+	await card.locator('textarea').press('Enter');
+	await expect(card.locator('.ai-aside-answer')).toHaveCount(1);
+	await card.locator('textarea').press('Escape');
+	await expect(card).toHaveCount(0);
+	// A question the AI asks, answered.
+	await tell(page, '问我');
+	const question = pane(page).locator('.ai-question');
+	await question.getByRole('button', { name: /def2-TZVP/u }).click();
+	await question.getByRole('button', { name: '回答' }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('就用 def2-TZVP');
+	await expect(send).toHaveAttribute('aria-label', '发送');
+
+	const button = pane(page).getByRole('button', { name: '这段对话里的提问' });
+	const list = page.getByRole('dialog', { name: '这段对话里的提问' });
+	const tab = (name: RegExp) => list.getByRole('tab', { name });
+	await button.click();
+	await expect(list.getByRole('tab')).toHaveText(['我问的2', '问问1', 'AI 问我的1']);
+	await expect(list.locator('.ai-asked-text')).toHaveText(['几块', '问我']);
+	// What was said: gone to, shown a moment.
+	await list.locator('.ai-asked-row').first().click();
+	await expect(list).toHaveCount(0);
+	await expect(pane(page).locator('.ai-user').first()).toHaveClass(/is-flashed/u);
+
+	// A 问问: opened again, what was asked in it there.
+	await button.click();
+	await tab(/^问问/u).click();
+	await expect(list.locator('.ai-asked-text')).toHaveText(['解释一下这个']);
+	await expect(list.locator('.ai-asked-detail')).toHaveText(['问的是「质量」']);
+	await list.locator('.ai-asked-row').click();
+	await expect(card.locator('.ai-aside-question')).toHaveText(['解释一下这个']);
+	await card.locator('textarea').press('Escape');
+
+	// What the AI asked, and the answer given: gone to, shown a moment.
+	await button.click();
+	await tab(/^AI 问我的/u).click();
+	await expect(list.locator('.ai-asked-text')).toHaveText(['用哪个基组？']);
+	await expect(list.locator('.ai-asked-detail')).toHaveText(['你答：def2-TZVP']);
+	await list.locator('.ai-asked-row').click();
+	await expect(question).toHaveClass(/is-flashed/u);
+
+	// Esc shuts it; so does a click elsewhere.
+	await button.click();
+	await expect(list).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(list).toHaveCount(0);
+	await button.click();
+	await pane(page).locator('.ai-message').first().click();
+	await expect(list).toHaveCount(0);
+});

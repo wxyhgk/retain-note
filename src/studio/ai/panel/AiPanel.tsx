@@ -2,7 +2,7 @@ import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from 'react-dom';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
-import { ArrowDown, BookOpenCheck, Calculator, ClipboardList, Goal, Paperclip, History, Maximize2, MessageCircleQuestion, NotebookPen, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
+import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, ClipboardList, Goal, Paperclip, History, Maximize2, MessageCircleQuestion, NotebookPen, PanelRight, PictureInPicture2, ScanSearch, Settings2, SquarePen, TextQuote, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -20,6 +20,7 @@ import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { commandOf, Item, itemProps, ItemsContext, Markdown, PageChip, PanelContext, picturesOf, relativeTo, SettingsFix, type ToolItem } from './Items';
 import { PagePeek } from './PagePeek';
+import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { exitedOnly } from './tool-words';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
@@ -273,6 +274,74 @@ function SaidRail({ marks, at, onGo }: { marks: Array<{ index: number; id: strin
 	);
 }
 
+type AskedTab = keyof AskedLists;
+const ASKED_TABS: Array<{ id: AskedTab; label: string; none: string }> = [
+	{ id: 'said', label: t('我问的'), none: t('还没问过什么') },
+	{ id: 'asides', label: t('问问'), none: t('还没有问问：选中 AI 回答里的一段文字，点「问问」') },
+	{ id: 'questions', label: t('AI 问我的'), none: t('AI 还没问过你') },
+];
+
+/**
+ * What was asked in the conversation, in one place (its button at the bottom right): what the author said, the 问问
+ * asked beside it, what the AI asked them and how they answered. One clicked is gone to, shown a moment; a 问问 opened
+ * again. Shut by Esc or a click elsewhere.
+ */
+function AskedList({ lists, onGo, onAside, onClose }: { lists: AskedLists; onGo: (tab: AskedTab, asked: Asked) => void; onAside: (aside: AskedLists['asides'][number], rect: DOMRect) => void; onClose: () => void }) {
+	const [tab, setTab] = useState<AskedTab>(() => (lists.said.length ? 'said' : lists.asides.length ? 'asides' : 'questions'));
+	const box = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const away = (event: PointerEvent) => {
+			const target = event.target as Element | null;
+			if (!box.current?.contains(target) && !target?.closest?.('.ai-asked-button')) onClose();
+		};
+		const key = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape') return;
+			// Esc shuts the list, not what else it does in the panel (stopping the AI).
+			event.stopPropagation();
+			event.preventDefault();
+			onClose();
+		};
+		document.addEventListener('pointerdown', away, true);
+		document.addEventListener('keydown', key, true);
+		return () => {
+			document.removeEventListener('pointerdown', away, true);
+			document.removeEventListener('keydown', key, true);
+		};
+	}, [onClose]);
+	const shown: Asked[] = lists[tab];
+	return (
+		<div ref={box} className="ai-asked" role="dialog" aria-label={t('这段对话里的提问')}>
+			<div className="ai-asked-tabs" role="tablist">
+				{ASKED_TABS.map(({ id, label }) => (
+					<button key={id} type="button" role="tab" aria-selected={tab === id} className={cn('ai-asked-tab', tab === id && 'is-on')} onClick={() => setTab(id)}>
+						{label}
+						<span className="ai-asked-count">{lists[id].length}</span>
+					</button>
+				))}
+			</div>
+			{shown.length ? (
+				<ol className="ai-asked-rows">
+					{shown.map((asked) => (
+						<li key={asked.id}>
+							<button
+								type="button"
+								className="ai-asked-row"
+								title={asked.text}
+								onClick={(event) => (tab === 'asides' ? onAside(asked as AskedLists['asides'][number], event.currentTarget.getBoundingClientRect()) : onGo(tab, asked))}
+							>
+								<span className="ai-asked-text">{firstLine(asked.text)}</span>
+								{asked.detail && <span className="ai-asked-detail">{asked.detail}</span>}
+							</button>
+						</li>
+					))}
+				</ol>
+			) : (
+				<p className="ai-asked-none">{ASKED_TABS.find(({ id }) => id === tab)!.none}</p>
+			)}
+		</div>
+	);
+}
+
 function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, items } = state;
 	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
@@ -304,6 +373,21 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 	);
 	/** The first row on the screen: the mark of what was said last above it, marked as where one is. */
 	const [topRow, setTopRow] = useState(0);
+	/** What was asked in it, three ways (the list at the bottom right), and whether that list is open. */
+	const asked = useMemo(() => askedLists(rows, state.asides), [rows, state.asides]);
+	const [askedOpen, setAskedOpen] = useState(false);
+	useEffect(() => setAskedOpen(false), [conversation?.id]);
+
+	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
+	function goTo(index: number, selector: string): void {
+		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
+		setTimeout(() => {
+			const found = root.current?.querySelector(selector);
+			found?.classList.remove('is-flashed');
+			void (found as HTMLElement | undefined)?.offsetWidth;
+			found?.classList.add('is-flashed');
+		}, 400);
+	}
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
 	useEffect(() => {
@@ -419,31 +503,50 @@ function Transcript({ state, actions }: { state: PanelState; actions: PanelActio
 					}}
 				/>
 			)}
-			{far && (
-				<button
-					type="button"
-					className={cn('ai-latest', fresh && 'is-fresh')}
-					aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-					title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-					onClick={() => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' })}
-				>
-					<ArrowDown aria-hidden />
-				</button>
+			<div className="ai-corner">
+				{far && (
+					<button
+						type="button"
+						className={cn('ai-latest', fresh && 'is-fresh')}
+						aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
+						title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
+						onClick={() => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' })}
+					>
+						<ArrowDown aria-hidden />
+					</button>
+				)}
+				{(asked.said.length > 0 || asked.asides.length > 0 || asked.questions.length > 0) && (
+					<button
+						type="button"
+						className={cn('ai-asked-button', askedOpen && 'is-open')}
+						aria-label={t('这段对话里的提问')}
+						aria-expanded={askedOpen}
+						title={t('这段对话里的提问')}
+						onClick={() => setAskedOpen((open) => !open)}
+					>
+						<MessagesSquare aria-hidden />
+					</button>
+				)}
+			</div>
+			{askedOpen && (
+				<AskedList
+					lists={asked}
+					onClose={() => setAskedOpen(false)}
+					onGo={(tab, entry) => {
+						setAskedOpen(false);
+						goTo(entry.index, tab === 'said' ? `.ai-user[data-said="${CSS.escape(entry.id)}"]` : `[data-asked="${CSS.escape(entry.id)}"]`);
+					}}
+					onAside={(entry, rect) => {
+						setAskedOpen(false);
+						actions.openAside({ item: entry.aside.item, selected: entry.aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: entry.aside });
+					}}
+				/>
 			)}
 			{marks.length >= RAIL_LEAST && (
 				<SaidRail
 					marks={marks}
 					at={marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]!.id}
-					onGo={(mark) => {
-						virtuoso.current?.scrollToIndex({ index: mark.index, align: 'start', behavior: 'smooth' });
-						// Shown where it is, a moment (once it is on the page).
-						setTimeout(() => {
-							const bubble = root.current?.querySelector(`.ai-user[data-said="${CSS.escape(mark.id)}"]`);
-							bubble?.classList.remove('is-flashed');
-							void (bubble as HTMLElement | undefined)?.offsetWidth;
-							bubble?.classList.add('is-flashed');
-						}, 400);
-					}}
+					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}
 				/>
 			)}
 			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
