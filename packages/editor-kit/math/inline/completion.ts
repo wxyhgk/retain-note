@@ -4,7 +4,7 @@ import type { EditorView } from '@milkdown/prose/view';
 
 import { applyCompletion, completionQuery, deleteBracePair, nextSlot, type LatexCommand } from '../latex-assist.ts';
 import { LatexCompletionMenu } from '../latex-completion-menu.ts';
-import { applyFormulaEdit } from './edits.ts';
+import { applyFormulaEdit, finishLiveMath, leaveLiveMath } from './edits.ts';
 import { formulaSourceAt } from './source.ts';
 import { idleMath, liveMathKey } from './state.ts';
 
@@ -75,8 +75,13 @@ export function latexCompletion(): LatexCompletion {
 			applyFormulaEdit(view, source, edit);
 			return true;
 		}
-		const slot = nextSlot(source.text, source.caret) ?? source.text.length;
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, source.start + slot)));
+		const slot = nextSlot(source.text, source.caret);
+		const live = liveRange(view.state);
+		// No place left to go to in a formula being written: out of it, after it (ArcMD's capsule).
+		if (slot === null && live && view.state.selection.from > live.from && view.state.selection.from < live.to) {
+			return finishLiveMath(view, live) || leaveLiveMath(view, live);
+		}
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, source.start + (slot ?? source.text.length))));
 		return true;
 	}
 

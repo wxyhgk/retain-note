@@ -7,6 +7,7 @@ import type { Decoration, EditorView, NodeView, NodeViewConstructor } from '@mil
 import { breakIntoLines } from '@blog/math/line-breaks.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { equationLabels, equationNumbers, numberedSource, referencesKey } from './equation-numbers.ts';
+import { doubleEnterExit, fenceExit, forgetPromotion, freshPromotion, rollBackPromotion } from './display-fence.ts';
 import { isFormulaBlock } from './formula-block.ts';
 import { renderWhileTyping } from './formula-typing.ts';
 import { drawNow, drawWhenNear, drawsLater, isWaiting } from '../near-screen.ts';
@@ -199,16 +200,21 @@ class DisplayMathView implements NodeView {
 		// The formula stays where it is and follows the typing, so the text around it does not move.
 		this.dom.classList.add('is-open');
 		openBlocks.add(this);
+		// One card with the formula (after ArcMD): the drawing on top, the TeX under it, as wide as the formula's place.
 		this.popup = new SourcePopup({
 			label: t('行间公式'),
 			placeholder: t('输入 LaTeX'),
 			value: this.node.textContent,
 			rows: 2,
 			variant: 'is-formula',
+			caption: '$$',
+			hint: '↵↵ · ⇥',
+			hintTitle: t('回车两次、Tab 或打 $$ 离开公式'),
 			placement: 'below',
+			gap: 0,
 			owner: this.dom,
 			anchor: () => this.formula.getBoundingClientRect(),
-			width: () => 440,
+			width: (anchor) => Math.max(320, anchor.width),
 			maxInputHeight: () => 160,
 			preview: (host, value) => paintError(host, value, this.popup?.input.selectionStart ?? value.length, this.view),
 			latex: true,
@@ -217,6 +223,8 @@ class DisplayMathView implements NodeView {
 			onRemove: () => this.removeBlock(),
 			onDismiss: () => this.teardown(),
 			onExit: (side) => this.exit(side),
+			onTabOut: () => this.leave(null, 'next'),
+			onKey: (event) => this.key(event),
 		});
 		// The caret moved in the source (an arrow, a click): moved in the drawing too.
 		for (const name of ['keyup', 'click', 'select']) this.popup.input.addEventListener(name, this.onCaretMoved);
@@ -277,6 +285,64 @@ class DisplayMathView implements NodeView {
 			cursor = after + 1;
 		}
 		this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, cursor)).scrollIntoView());
+		this.view.focus();
+	}
+
+	/**
+	 * Behaviour after ArcMD (https://github.com/Ciao1019/ArcMD), internal/document/mathinput.go `enterMath` and
+	 * internal/editor/livecompile.go, MIT License. The keys that leave a formula being written: Enter at the end of
+	 * its source when its last line is empty (that line goes), `$` typed after a `$` at its end (the closing `$$`
+	 * goes); and right after a paragraph became this formula, Enter at its end goes on in a new paragraph under it,
+	 * Backspace or Esc give the paragraph back as it was written. Whether the key was taken.
+	 */
+	private key(event: KeyboardEvent): boolean {
+		const input = this.popup?.input;
+		if (!input || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+		const { value, selectionStart: start, selectionEnd: end } = input;
+		const pos = this.getPos();
+		const fresh = pos !== undefined && start === end && end === value.length && freshPromotion(this.view, pos);
+		if (fresh && (event.key === 'Backspace' || event.key === 'Escape')) {
+			this.teardown();
+			return rollBackPromotion(this.view);
+		}
+		if (event.key === 'Enter') {
+			const rest = fresh && value.trim() ? value : doubleEnterExit(value, start, end);
+			if (rest === null) return false;
+			this.leave(rest, 'below');
+			return true;
+		}
+		if (event.key === '$') {
+			const rest = fenceExit(value, start, end);
+			if (rest === null) return false;
+			this.leave(rest, 'below');
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Out of the formula, its source now `value` (null: as it is): into a new paragraph under it (`below`), or into the
+	 * block after it (`next`; a new paragraph when that is not text).
+	 */
+	private leave(value: string | null, where: 'below' | 'next'): void {
+		forgetPromotion(this.view);
+		if (value !== null) {
+			this.popup?.setValue(value);
+			this.writeSource(value);
+		}
+		const pos = this.getPos();
+		const node = pos === undefined ? null : this.view.state.doc.nodeAt(pos);
+		this.teardown();
+		const paragraph = this.view.state.schema.nodes.paragraph;
+		if (pos === undefined || !node || !paragraph) {
+			this.view.focus();
+			return;
+		}
+		const after = pos + node.nodeSize;
+		const next = this.view.state.doc.resolve(after).nodeAfter;
+		let tr = this.view.state.tr;
+		if (where === 'below' || !next?.isTextblock || next.type.spec.code) tr = tr.insert(after, paragraph.create());
+		this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
 		this.view.focus();
 	}
 

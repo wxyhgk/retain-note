@@ -104,6 +104,7 @@ SOFTWARE.
 | `src/studio/reading/annotations/looks.ts`、`annotation-layer.ts`、`annotation-menu.ts` | `internal/editor/annotate.go`（`annotationLooks`、`annotationBox`、`paintAnnotation`、`roughOffset`、`flattenSVG`、`revealProgress`、`annotationPanel`） |
 | `src/studio/reading/annotations/remark-annotations.ts` | `internal/editor/mdstyle.go`（`spanTagAndAttrs`） |
 | `packages/editor-kit/typing/smart-input.ts`、`smart-typing.ts`、`pipe-table.ts`，`src/studio/editor/mention-dates.ts` | `internal/editor/livecompile.go`（`trySmartInput`、`tryLiveInlineMarkdown`、`findInlineOpener/Closer`、`rollbackSmartInput`、`paintTabOutBadge`）、`autopair.go`、`autospace.go`、`complete.go`（`mentionDates`），`internal/document/mathinput.go`（`enterPipeTable`、`splitPipeCellRanges`、`isPipeRuleCell`）：打字时的转换和 ⌫ 撤回、括号引号配对、管道行变表格、`@` 日期 |
+| `packages/editor-kit/math/inline/capsule.ts`、`inline/typing.ts`（`planDollarPair`）、`inline/keys.ts`、`display-fence.ts`、`display-math.ts`（离开公式的键） | `internal/editor/inline.go`（行内公式的胶囊：`inlineTokens`、`watchInline`、`buildEditingInlineMath`、`paintInlineMathPopover`）、`internal/editor/autopair.go`、`internal/editor/livecompile.go`（`promoteParagraphToMath`、`mathFenceRollback`、`consumeMathFenceEnter`）、`internal/editor/math.go`（`exitDisplayMath`）、`internal/document/mathinput.go`（`enterMath`、`SingleLineDisplayMath`） |
 
 ```
 MIT License

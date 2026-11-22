@@ -50,6 +50,15 @@ export function finishLiveMath(view: EditorView, live: LiveRange): boolean {
 	return true;
 }
 
+/** The caret just past an open formula's closing `$`, its source left as text. */
+export function leaveLiveMath(view: EditorView, live: LiveRange): boolean {
+	let tr = view.state.tr;
+	const pending = view.state.schema.marks[mathPendingMarkName];
+	if (pending) tr = tr.removeMark(live.from, live.to, pending);
+	view.dispatch(tr.setSelection(TextSelection.create(tr.doc, live.to)).setMeta(liveMathKey, null).scrollIntoView());
+	return true;
+}
+
 /**
  * Types the closing `$`, then turns `$…$` into the formula as a step of its
  * own, so that undo first gives back the text as typed. `armNext`: the `$`

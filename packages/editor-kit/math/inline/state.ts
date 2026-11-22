@@ -11,7 +11,8 @@ export const literalDollarMarkName = 'literal_dollar';
 /** Source of a formula the caret is still inside. Serializes as inline math. */
 export const mathPendingMarkName = 'math_pending';
 
-export type LiveRange = { from: number; to: number };
+/** `paired`: its closing `$` was put there with the opening one (typing `$`); Esc takes it away again. */
+export type LiveRange = { from: number; to: number; paired?: boolean };
 
 export type InlineMathState = {
 	live: LiveRange | null;
@@ -40,5 +41,5 @@ export function mapLive(tr: Transaction, live: LiveRange): LiveRange | null {
 	const from = tr.mapping.map(live.from, -1);
 	const to = tr.mapping.map(live.to, -1);
 	if (from >= to) return null;
-	return { from, to };
+	return live.paired ? { from, to, paired: true } : { from, to };
 }

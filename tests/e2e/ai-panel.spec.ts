@@ -1099,16 +1099,17 @@ test('the input is written as articles are: a formula typed is drawn there, and 
 	await input(page).pressSequentially('上下文 质能 $E=mc^2$ 是什么');
 	await expect(pane(page).locator('.ai-input .katex')).toHaveCount(1);
 	await expect(placeholder(page)).toHaveCount(0);
-	// Back in it: its source where it is, drawn over it (as in articles), not after it.
+	// Back in it: drawn where it is, its source in a bar under it (as in articles).
 	await pane(page).locator('.ai-input .pm-inline-math').click();
-	const preview = pane(page).locator('.ai-input .pm-math-preview-body');
-	await expect(preview).toBeVisible();
-	await expect(pane(page).locator('.ai-input .pm-math-source')).toBeVisible();
-	const source = (await pane(page).locator('.ai-input .pm-math-source').first().boundingBox())!;
-	expect((await preview.boundingBox())!.y + (await preview.boundingBox())!.height).toBeLessThanOrEqual(source.y + 1);
+	const drawn = pane(page).locator('.ai-input .pm-math-capsule');
+	const bar = pane(page).locator('.ai-input .pm-math-bar');
+	await expect(drawn).toBeVisible();
+	await expect(bar).toBeVisible();
+	await expect(bar.locator('.pm-math-bar-source')).toHaveText('$E=mc^2$');
+	expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual((await drawn.boundingBox())!.y + (await drawn.boundingBox())!.height);
 	// Enter there is the formula's (done with it, as in articles); out of it, it sends.
 	await input(page).press('Enter');
-	await expect(preview).toHaveCount(0);
+	await expect(bar).toHaveCount(0);
 	await expect(pane(page).locator('.ai-message')).toHaveCount(0);
 	await input(page).press('End');
 	await input(page).press('Enter');
