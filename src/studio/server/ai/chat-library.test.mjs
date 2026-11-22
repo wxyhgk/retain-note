@@ -77,3 +77,15 @@ test('settled: told once its last turn has been over a while; spoken to again me
 	assert.deepEqual(told, ['chat-1']);
 	settled.stop();
 });
+
+test('changed on disk by another hand: read anew', async (t) => {
+	const { library, file } = await made(t);
+	await library.addFolder({ name: '课题' });
+	const { writeFile, utimes } = await import('node:fs/promises');
+	await writeFile(file, JSON.stringify({ folders: [{ id: 'f-x', name: '手改的', parent: null, created: 1 }], chats: { a: { folder: 'f-x', by: 'ai' } } }));
+	// Another time than written at (the same millisecond would look unchanged).
+	await utimes(file, new Date(), new Date(Date.now() + 5000));
+	const shown = await library.shown();
+	assert.deepEqual(shown.folders.map((folder) => folder.name), ['手改的']);
+	assert.equal(shown.chats.a.by, 'ai');
+});

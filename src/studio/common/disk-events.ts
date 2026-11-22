@@ -55,3 +55,10 @@ export function watchSemanticIndex(onProgress: (progress: SemanticProgress) => v
 	news().addEventListener('semantic-index', heard as EventListener);
 	return () => news().removeEventListener('semantic-index', heard as EventListener);
 }
+
+/** Listens for the conversations' folders changed (对话的整理: by the author here or elsewhere, or by the AI). */
+export function watchChatLibrary(onChange: () => void): () => void {
+	const heard = () => onChange();
+	news().addEventListener('chat-library', heard);
+	return () => news().removeEventListener('chat-library', heard);
+}

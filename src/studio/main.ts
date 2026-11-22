@@ -126,9 +126,14 @@ mountShell(shell, {
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	searchChats: () => searchChats((id) => chat.openChat(id)),
-	chatMenu: (entry, row) => chat.chatList.menu(entry, row),
-	moveChat: (id, before) => void chat.chatList.move(id, before),
 	renameChat: (entry) => chat.chatList.rename(entry),
+	deleteChat: (entry) => chat.chatList.remove(entry),
+	newChatIn: (folder) => void chat.newChatIn(folder),
+	addChatFolder: (name, parent) => chat.chatList.addFolder(name, parent),
+	changeChatFolder: (id, change) => chat.chatList.changeFolder(id, change),
+	removeChatFolder: (folder) => chat.chatList.removeFolder(folder),
+	placeChats: (ids, change) => chat.chatList.place(ids, change),
+	undoChatPlace: (id) => chat.chatList.undoAi(id),
 	openTrash: () =>
 		openDialog('trash', {
 			host: {

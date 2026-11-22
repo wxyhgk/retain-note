@@ -79,7 +79,7 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await page.getByRole('menuitem', { name: '删除这个对话' }).click();
 	await expect(page.locator(`#chat-list [data-chat="${id}"]`)).toHaveCount(0);
 	await expect(view(page).locator('.ai-user .ai-bubble', { hasText: '能量图' })).toHaveCount(0);
-	expect(existsSync(join(chats(), id))).toBe(false);
+	await expect.poll(() => existsSync(join(chats(), id))).toBe(false);
 });
 
 test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the side, as it was', async ({ page }) => {
@@ -111,7 +111,7 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(page.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
 });
 
-test('a conversation is renamed from its menu (its page’s title too), and dragged into place; kept so once reloaded', async ({ page }) => {
+test('a conversation is renamed from its menu (its page’s title too); the newest listed first, kept so once reloaded', async ({ page }) => {
 	await openStudio(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(view(page)).toBeVisible();
@@ -130,7 +130,8 @@ test('a conversation is renamed from its menu (its page’s title too), and drag
 	await expect(row('乙问题')).toHaveCount(1);
 	const titles = () => page.locator('#chat-list .chat-row .chat-row-title').allTextContents();
 	const place = async (title: string) => (await titles()).findIndex((shown) => shown.includes(title));
-	expect(await place('乙问题')).toBeLessThan(await place('甲问题'));
+	// The one spoken in last first (once its turn is over, as each is when its last answer came).
+	await expect.poll(async () => (await place('乙问题')) < (await place('甲问题'))).toBe(true);
 
 	// Renamed: listed so, its page titled so; the AI's own title no longer put over it.
 	page.once('dialog', (dialog) => void dialog.accept('第一个对话'));
@@ -139,13 +140,12 @@ test('a conversation is renamed from its menu (its page’s title too), and drag
 	await expect(row('第一个对话')).toHaveCount(1);
 	await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain('title: "第一个对话"');
 
-	// Dragged above 乙问题, and so once read again.
-	await row('第一个对话').dragTo(row('乙问题'), { targetPosition: { x: 20, y: 4 } });
-	await expect.poll(async () => (await place('第一个对话')) < (await place('乙问题'))).toBe(true);
+	// Named, not spoken in: where it was (the order is when they were last spoken in), and so once read again.
+	expect(await place('乙问题')).toBeLessThan(await place('第一个对话'));
 	await page.reload();
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(row('第一个对话')).toHaveCount(1);
-	expect(await place('第一个对话')).toBeLessThan(await place('乙问题'));
+	expect(await place('乙问题')).toBeLessThan(await place('第一个对话'));
 });
 
 test('显示方式 › 悬浮: the AI panel floats over the Studio, moved by its bar, sized from an edge, kept so after a reload; back in the side', async ({ page }) => {

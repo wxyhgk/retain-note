@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -64,8 +64,13 @@ export class ChatLibrary {
 		return () => this.#listeners.delete(listener);
 	}
 
+	/** When the file was last written, as read (changed by another hand since: read again). */
+	#readAt = -1;
+
 	async #read() {
-		if (this.#kept) return this.#kept;
+		const at = await stat(this.file).then((info) => info.mtimeMs, () => 0);
+		if (this.#kept && at === this.#readAt) return this.#kept;
+		this.#readAt = at;
 		try {
 			const kept = JSON.parse(await readFile(this.file, 'utf8'));
 			this.#kept = { folders: Array.isArray(kept.folders) ? kept.folders : [], chats: kept.chats && typeof kept.chats === 'object' ? kept.chats : {}, digests: kept.digests && typeof kept.digests === 'object' ? kept.digests : {} };
@@ -83,6 +88,7 @@ export class ChatLibrary {
 			await mkdir(dirname(this.file), { recursive: true });
 			await atomicWriteText(this.file, `${JSON.stringify(kept, null, '\t')}\n`);
 			this.#kept = kept;
+			this.#readAt = await stat(this.file).then((info) => info.mtimeMs, () => 0);
 			return result;
 		});
 		this.#writing = done.catch(() => {});
