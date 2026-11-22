@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import type { AiSettingsShown } from '../../api/client';
 import type { ArticleIssue } from '../../types';
+import type { AutomationsAsk } from './AutomationsDialog';
 import type { CiteHost } from './CiteDialog';
 import { openDialog } from './Dialogs';
 import type { ModelsHost } from './ModelsSettings';
@@ -70,6 +71,11 @@ export function askOrganize(ask: Omit<OrganizeAsk, 'done'>): Promise<{ style: Or
 /** 搜索对话 (shell/dialogs/ChatSearchDialog.tsx): the one chosen shown by `open`. */
 export function searchChats(open: (id: string) => void): void {
 	openDialog('chatSearch', { open });
+}
+
+/** 定时任务 (shell/dialogs/AutomationsDialog.tsx): the tasks, made and changed; a run's conversation shown by `open`. */
+export function scheduledTasks(ask: AutomationsAsk): void {
+	openDialog('automations', ask);
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

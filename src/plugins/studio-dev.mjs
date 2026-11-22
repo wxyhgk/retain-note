@@ -24,6 +24,9 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
 import { PanelModels } from '../studio/server/ai/panel-models.mjs';
+import { panelConversations } from '../studio/server/ai/panel-conversations.mjs';
+import { Automations } from '../studio/server/ai/automations.mjs';
+import { agentDispatch } from '../studio/server/ai/automation-dispatch.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../studio/server/apps/app-checkpoints.mjs';
@@ -179,6 +182,16 @@ export default function studioDev({ site, builds } = {}) {
 				...(slug ? { STUDIO_ARTICLE: slug, STUDIO_ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, STUDIO_ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
 				...(driveRoot ? { STUDIO_DRIVE_DIR: driveRoot, STUDIO_DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 			});
+			const panelModels = new PanelModels(settingsFile);
+			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
+			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
+			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
+			// public repository's git, as chats/ is), not in .studio-cache (the code's, thrown away with it). Looked for
+			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
+			const automations = new Automations({ file: resolve(chatsRootOf(blogRoot), 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
+			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
+				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
+			}
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -223,6 +236,7 @@ export default function studioDev({ site, builds } = {}) {
 				projectApps.closeAll();
 				watcher.close();
 				terminals.close();
+				automations.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -316,7 +330,9 @@ export default function studioDev({ site, builds } = {}) {
 				aiSettings,
 				agentSettings,
 				conversations,
-				panelModels: new PanelModels(settingsFile),
+				panelModels,
+				panel,
+				automations,
 				plugins,
 				notesIndex,
 				repositories,

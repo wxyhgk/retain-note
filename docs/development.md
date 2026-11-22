@@ -26,7 +26,7 @@ src/
     server/           Studio 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
       articles/       文章：读写、文件、发布前检查、git、历史版本、文献库、磁盘监视
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
-      ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 Studio 约定（studio-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图；对话本身在 packages/agents
+      ai/             Studio 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 Studio 约定（studio-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents
       tasks/ apps/    后台任务和 PDF 识别；小程序
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .studio-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；测试用 fake-embeddings.mjs，不调真的服务
