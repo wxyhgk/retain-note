@@ -97,6 +97,12 @@ SOFTWARE.
 | `src/studio/server/articles/passage-search.test.mjs` | `internal/spacefs/spacefs_test.go` |
 | `packages/document/three-way-merge.ts`、`packages/document/text-diff.ts`、`packages/document/test/three-way-merge.test.ts` | `internal/merge/threeway.go`、`internal/merge/merge_test.go`（三方合并）；`internal/history/history.go`（逐行和逐字的差异，中文、emoji、韩文按字算） |
 | `src/studio/ai/note-citations.ts`（AI 回答里的出处 `[文件夹名#L12-L18]`：找出来、说出那几行和所在的标题）、`src/studio/server/ai/studio-agents.mjs` 的 `CITE_RULE`、`packages/document/source-lines.ts` 的 `shownBlocksOf`、`src/studio/ai/panel/CitePeek.tsx`（出处的小标签、悬停卡片、点了跳到那几行） | `internal/agent/space.go`（`Prompt` 里要求每句后面注 `[path#L12-L18]`、`Citations`）、`internal/spacefs/spacefs.go`（`Locate`、`SectionAt`、`Describe`）、`internal/app/qacitations.go`（ArcMD 注明这些出处的样子移植自 [Kokonut UI](https://github.com/kokonut-labs/kokonutui) 的 ai-citations，MIT License，Copyright (c) 2025 kokonutUI） |
+| `src/studio/reading/bookmarks.ts`、`src/studio/reading/bookmark-model.ts`、`src/studio/reading/bookmark-list.ts` | `internal/editor/bookmarks.go`（`bookmarkMarks`、`bookmarkSection`、`RevealBlock`、`paintFlash`、`BlockExcerpt`） |
+| `src/studio/server/articles/reading-bookmarks.mjs`、`src/studio/shell/dialogs/BookmarksDialog.tsx` | `internal/space/bookmark.go`、`internal/app/bookmarks.go`（`marksOf`、`syncExcerpts`、`bookmarkResults`） |
+| `src/studio/reading/focus-mode.ts` | `internal/editor/focus.go`（`paintDim`）、`internal/editor/motion.go`（dimGlow）、`internal/editor/view.go`（打字机） |
+| `src/studio/reading/glide.ts` | `internal/editor/scrollmotion.go` |
+| `src/studio/reading/annotations/looks.ts`、`annotation-layer.ts`、`annotation-menu.ts` | `internal/editor/annotate.go`（`annotationLooks`、`annotationBox`、`paintAnnotation`、`roughOffset`、`flattenSVG`、`revealProgress`、`annotationPanel`） |
+| `src/studio/reading/annotations/remark-annotations.ts` | `internal/editor/mdstyle.go`（`spanTagAndAttrs`） |
 
 ```
 MIT License
@@ -113,6 +119,29 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+| `src/studio/reading/annotations/looks.ts` | AnnotatedText（`annotationLooks` 里的路径和位置） |
+## Opensource UI
+<https://github.com/bidyut10/opensourceui>，MIT License。手绘标注的十二种样子（SVG 路径、位置）来自它的 AnnotatedText（经 ArcMD 的移植）：
+```
+MIT License
+Copyright (c) 2026 Bidyut Kundu
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

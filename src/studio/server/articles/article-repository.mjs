@@ -70,20 +70,22 @@ export class ArticleRepository {
 
 	/**
 	 * @param {string} blogRoot
-	 * @param {{ keep?: (slug: string, source: string) => unknown, retitleAfter?: number, searchCache?: string | null, searchSaveAfter?: number }} [options]
+	 * @param {{ keep?: (slug: string, source: string) => unknown, retitleAfter?: number, searchCache?: string | null, searchSaveAfter?: number, renamed?: (from: string, to: string) => unknown }} [options]
 	 * `keep`: keeps a page's text as a version before the Studio rewrites it for another page's change
 	 * (the links to a page renamed, retitled, merged). `retitleAfter`: how long a title stays as typed
 	 * before the links that were its title follow it (ms; 0: at once), so a title typed one letter at a
 	 * time is followed once, from what it was to what it became. `searchCache`: where the pages' words are kept for
 	 * search between runs (text-index.mjs; none: not kept); `searchSaveAfter`: how long after a change they are written
-	 * (ms; 0: before the search answers, for a command run once).
+	 * (ms; 0: before the search answers, for a command run once). `renamed`: told of an article given another folder
+	 * name (what is kept of it outside it, its 书签 in the margin, follows it).
 	 */
-	constructor(blogRoot, { keep = null, retitleAfter = 0, searchCache = null, searchSaveAfter = undefined } = {}) {
+	constructor(blogRoot, { keep = null, retitleAfter = 0, searchCache = null, searchSaveAfter = undefined, renamed = null } = {}) {
 		this.blogRoot = resolve(blogRoot);
 		this.keep = keep;
 		this.retitleAfter = retitleAfter;
 		this.searchCache = searchCache;
 		this.searchSaveAfter = searchSaveAfter;
+		this.renamed = renamed;
 	}
 
 	/**
@@ -268,6 +270,8 @@ export class ArticleRepository {
 			return true;
 		});
 		if (!moved) return { slug, relinked: 0 };
+		// Kept outside it, and not worth undoing the rename for.
+		await Promise.resolve(this.renamed?.(slug, to)).catch((error) => console.warn(`[studio] ${error instanceof Error ? error.message : error}`));
 		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent: to }));
 		// The links to it in the articles (its own too) follow it to its new address.
 		let relinked = 0;
