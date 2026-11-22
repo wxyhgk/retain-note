@@ -323,12 +323,15 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 });
 // The AI tab and AI 问答 (wiring/ai-chat.ts), before the right column, which asks at once whether its tab is shown.
 const chat = createAiChat(studio, { withArticlePictures: (markdown) => drive.withArticlePictures(markdown) });
-// 记忆: a conversation it names shown in the AI panel, where it is; 整理记忆's proposals told of once a run.
+// 记忆: a conversation it names shown in the AI panel, where it is; a note it names opened (called by its title);
+// 整理记忆's proposals told of once a run.
 provideMemory({
 	openChat(id) {
 		chat.showAi();
 		void chat.aiPanel.open(id).then(() => chat.aiPanel.focus());
 	},
+	openArticle: (slug) => void session.open(slug),
+	articleTitle: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 	seen: watchMemoryDream().seen,
 });
 // 主动告诉你: the server told the author is here (so what it has to say goes to their phone only when they are away).

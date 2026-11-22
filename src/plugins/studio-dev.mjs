@@ -190,7 +190,7 @@ export default function studioDev({ site, builds } = {}) {
 			// 整理记忆: each night the memory gone over with the day's conversations, changes proposed (memory-dream.mjs),
 			// kept beside the conversations (chats/memory-dream.json). Not on its own in the browser tests (by hand only,
 			// of a stand-in on this machine).
-			const memoryDream = new MemoryDream({ settingsFile, memory, chatsRoot: chatsRootOf(blogRoot), file: resolve(chatsRootOf(blogRoot), 'memory-dream.json'), localOnly: Boolean(testBlogRoot) });
+			const memoryDream = new MemoryDream({ settingsFile, memory, chatsRoot: chatsRootOf(blogRoot), notesRoot: blogRoot, file: resolve(chatsRootOf(blogRoot), 'memory-dream.json'), localOnly: Boolean(testBlogRoot) });
 			if (!testBlogRoot) server.httpServer?.once('listening', () => memoryDream.start());
 			const conversations = new AgentSessions({
 				binFolder: resolve(server.config.root, 'node_modules', '.bin'),
