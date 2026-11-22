@@ -1,0 +1,36 @@
+/*
+ * The Studio's small touches of motion after ArcMD (MIT; editor-touches.ts, figure-block.ts). Grey, as the rest;
+ * nothing moves under prefers-reduced-motion (the card stays upright).
+ */
+/* A copy button clicked: 160 ms, 1 + 0.08·sin(πu). */
+:is(.copy-button, .ai-copy, .code-file-copy, .link-copy-button).is-popping { animation: copy-pop 160ms linear; }
+@keyframes copy-pop {
+	0% { transform: scale(1); }
+	25% { transform: scale(1.057); }
+	50% { transform: scale(1.08); }
+	75% { transform: scale(1.057); }
+	100% { transform: scale(1); }
+}
+/* Files dragged over the article: the slot where they go, and a card tilted beside the pointer. */
+.file-drop-slot { position: fixed; z-index: 70; top: 0; left: 0; box-sizing: border-box; display: flex; height: 28px; align-items: center; justify-content: center; overflow: hidden; border: 1.25px dashed rgba(var(--gray), 0.65); border-radius: 7px; background: color-mix(in srgb, rgb(var(--gray-dark)) 6%, var(--surface)); color: rgba(var(--gray-dark), 0.85); font: 500 12px/1 var(--font-text, system-ui); white-space: nowrap; pointer-events: none; }
+.file-drop-card { position: fixed; z-index: 71; box-sizing: border-box; width: 96px; height: 78px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 14%); transform: rotate(-4.5deg); pointer-events: none; }
+.file-drop-card-photo { position: absolute; top: 7px; left: 7px; right: 7px; height: 47px; display: grid; place-items: center; border-radius: 4px; background: rgba(var(--gray-dark), 0.11); color: rgb(var(--gray-dark)); }
+.file-drop-card-bar { position: absolute; left: 20px; right: 20px; bottom: 7px; height: 4px; border-radius: 2px; background: rgba(var(--gray), 0.45); }
+/* The crepe's line between blocks, while the slot says where files go. */
+.milkdown.files-over .crepe-drop-cursor { display: none !important; }
+/* A picture just put in springs to its size from a tilted card (220 ms, ease-out cubic: 0.82 → 1, −4° → 0). Only
+   drawn so: its room in the article is its own from the start. */
+.crepe-host .pm-figure.is-arriving .pm-figure-frame { animation: figure-arrive 220ms cubic-bezier(0.33, 1, 0.68, 1); }
+/* The file dropped, under the picture till it is loaded (figure-block.ts' previews). */
+.crepe-host .pm-figure .pm-figure-frame[style*='background-image'] { border-radius: 8px; background-size: 100% 100%; }
+/* Its caption, empty, is shown to be written (hidden otherwise till the picture is pointed at: studio-page.css). */
+.crepe-host .pm-figure.is-arriving:not(:hover):not(.is-selected) .pm-figure-caption:placeholder-shown:not(:focus) { visibility: visible; }
+@keyframes figure-arrive {
+	from { transform: rotate(-4deg) scale(0.82); }
+	to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	:is(.copy-button, .ai-copy, .code-file-copy, .link-copy-button).is-popping,
+	.crepe-host .pm-figure.is-arriving .pm-figure-frame { animation: none; }
+	.file-drop-card { transform: none; }
+}

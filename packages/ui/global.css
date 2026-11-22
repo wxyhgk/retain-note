@@ -139,8 +139,17 @@ img {
 }
 code {
 	padding: 2px 5px;
-	background-color: rgb(var(--gray-light));
-	border-radius: 2px;
+	background-color: rgba(var(--gray-dark), 0.06);
+	border-radius: 4px;
+}
+/* A key in an article, as a keycap: its face over its edge 1.5px below, outlined (as the Studio's editor draws it). */
+.prose kbd {
+	padding: 1px 3.5px;
+	border: 1px solid rgba(var(--gray), 0.28);
+	border-radius: 4.5px;
+	background: var(--surface);
+	box-shadow: 0 1.5px 0 rgba(var(--gray), 0.28);
+	font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 pre {
 	padding: 1.5em;

@@ -65,6 +65,8 @@ import type { MarkdownBlockSlice } from '@blog/document/types.ts';
 import { SELECTION_END, SELECTION_START } from '@blog/document/source-lines.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
+import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
+import { popCopyButtons } from './editor-touches';
 import { sourcePlugins } from './retainpdf-source';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
@@ -654,6 +656,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				math: { label: t('公式') },
 			},
 		};
+		// Copy buttons pop when clicked, here and in the rest of the Studio (editor-touches.ts; once for the window).
+		popCopyButtons();
 		crepe = new Crepe({
 			root,
 			defaultValue: opening,
@@ -772,6 +776,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(officeCardPlugins(host.fileUrl));
 		crepe.editor.use(togglePlugins());
 		crepe.editor.use(columnsPlugins());
+		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
+		crepe.editor.use(touchPlugins());
 		crepe.editor.use(articleLinkPlugins(host));
 		// ```database: the pages under this one as a table or a board (database/).
 		crepe.editor.use(databasePlugins);

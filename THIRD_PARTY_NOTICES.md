@@ -81,3 +81,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ArcMD
+
+<https://github.com/Ciao1019/ArcMD>，MIT License。下面这些文件照它的做法和数值重写（Go 写成网页的；每个文件开头也写着出处）：
+
+| Studio 里的文件 | ArcMD 里的来源 |
+|---|---|
+| `packages/editor-kit/blocks/touches.ts`、`packages/editor-kit/blocks/blocks.css`（待办勾上的弹一下、分隔线吸到等宽和 `50% · 50%` 小标签）、`packages/editor-kit/blocks/columns-block.ts`（分栏拖中缝吸到等宽，每栏至少 48px）、`src/studio/editor/editor-touches.ts`、`editor-touches.css`（复制按钮弹一下、拖文件进来的虚线槽和斜着的小卡片、新图片弹开）、`src/studio/editor/figure-block.ts`（`welcomeFigures`：新图片的图注接着写）、`src/studio/page/studio-page.css`、`packages/ui/global.css`（按键画成键帽、行内代码的浅底） | `internal/editor/view.go`（任务框、复制按钮、`paintKeycaps`）、`internal/editor/table.go`（`clampedResizeDelta`、`paintColumnResizePreview`）、`internal/editor/columns.go`、`internal/editor/images.go`（`paintFileDropPreview`、`FocusInsertedImage`）、`internal/app/theme.go`（颜色） |
+
+```
+MIT License
+
+Copyright (c) 2026 ArcMD contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -69,3 +69,35 @@
 .pm-block-dragging .ProseMirror { user-select: none; }
 /* Selecting blocks by dragging in the margin: no handle jumping from block to block under the pointer meanwhile. */
 .pm-block-dragging .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
+/* Touches after ArcMD (MIT; touches.ts). A task just checked (`is-checking`, 200 ms): its box springs,
+   1 + 0.14·sin(πu)·e^(−1.6u), and its tick is drawn in from the left (a cover over it, in the box's colour, cut away
+   left to right by u ≈ 0.69). */
+.milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked { position: relative; animation: task-check-spring 200ms linear; }
+.milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked::after { content: ''; position: absolute; top: 10.5px; left: 5px; width: 14px; height: 11px; background: var(--crepe-color-outline, currentColor); animation: task-check-reveal 200ms linear forwards; }
+@keyframes task-check-spring {
+	0% { transform: scale(1); }
+	10% { transform: scale(1.037); }
+	20% { transform: scale(1.06); }
+	30% { transform: scale(1.07); }
+	40% { transform: scale(1.07); }
+	50% { transform: scale(1.063); }
+	60% { transform: scale(1.051); }
+	70% { transform: scale(1.037); }
+	80% { transform: scale(1.023); }
+	90% { transform: scale(1.01); }
+	100% { transform: scale(1); }
+}
+@keyframes task-check-reveal {
+	0% { clip-path: inset(0 0 0 0); }
+	69%, 100% { clip-path: inset(0 0 0 100%); }
+}
+/* A divider dragged near equal widths snaps there (columns-block.ts, touches.ts): its line darker, and the pill over
+   it saying how the two share the width. */
+.block-editor .milkdown .ProseMirror .columns-block.is-snapped > .columns-resize-line { opacity: 0.9; }
+.milkdown .milkdown-table-block .column-width-handle[data-snapped]::after { background: rgb(var(--gray-dark)); opacity: 1; }
+.split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: 6px; background: rgb(var(--gray-dark)); color: var(--surface); font: 600 12px/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--studio-shadow-sm); }
+.split-pill[data-snapped] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2px rgb(var(--gray-dark)); }
+@media (prefers-reduced-motion: reduce) {
+	.milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked { animation: none; }
+	.milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked::after { display: none; animation: none; }
+}

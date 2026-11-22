@@ -112,7 +112,10 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .ProseMirror mark { padding: 0 2px; border-radius: 3px; background: rgba(var(--gray), 0.22); color: inherit; }
 .crepe-host .milkdown .ProseMirror u { text-decoration: underline; text-underline-offset: 3px; }
 .crepe-host .milkdown .ProseMirror sup, .crepe-host .milkdown .ProseMirror sub { font-size: 0.75em; line-height: 0; }
-.crepe-host .milkdown .ProseMirror kbd { padding: 1px 5px; border: 1px solid rgba(var(--gray), 0.45); border-bottom-width: 2px; border-radius: 4px; background: var(--surface-soft); font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* A key, as a keycap (ArcMD's, MIT): its face over its edge 1.5px below, outlined; inline code on a faint fill. The blog
+   draws both so too (@blog/ui/global.css). */
+.crepe-host .milkdown .ProseMirror kbd { padding: 1px 3.5px; border: 1px solid rgba(var(--gray), 0.28); border-radius: 4.5px; background: var(--surface); box-shadow: 0 1.5px 0 rgba(var(--gray), 0.28); font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; }
+.crepe-host .milkdown .ProseMirror :not(pre) > code { background: rgba(var(--gray-dark), 0.06); }
 /* A widget put first in the article (a drop cursor, a gap cursor): the heading after it is still the first, or the
    article jumps. */
 .crepe-host .milkdown .ProseMirror h1:first-child,
