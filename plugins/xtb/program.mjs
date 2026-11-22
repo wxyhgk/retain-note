@@ -1,4 +1,5 @@
 import { describeXtbCommon, joinArgs, readXtbCommon, splitArgs, writeXtbCommon, XTB_COMMON_FIELDS } from '@blog/compute/job-options.mjs';
+import { signed } from '@blog/compute/numbers.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -134,4 +135,22 @@ export const xtb = Object.freeze({
 	live: ['xtb.out', 'xtbopt.log'],
 	scratch: ['xtbrestart', 'gfnff_topo', 'gfnff_charges', 'gfnff_adjacency', '*.mdrestart'],
 	beside: ['crest'],
+	// What a notice of a run that ended says of it (the server's 主动告诉你): its energies, whether the optimization
+	// converged, the imaginary frequencies, or why it failed. The parser loaded only when asked (it is the browser's too).
+	async told(output, record) {
+		const { parseXtbOutput } = await import('@blog/compute/parsers/xtb.ts');
+		const out = parseXtbOutput(output);
+		const facts = [];
+		if (record.state === 'failed') {
+			const why = out.errors.find((line) => /^-1-/u.test(line))?.replace(/^-1-\s*/u, '') ?? out.errors[0];
+			if (why) facts.push(why.trim());
+		}
+		if (out.energy !== null) facts.push(`E ${signed(out.energy, 6)} Eh`);
+		if (out.freeEnergy !== null) facts.push(`G ${signed(out.freeEnergy, 6)} Eh`);
+		if (out.optimization?.converged === true) facts.push(out.optimization.cycles ? t('结构优化收敛（{steps} 步）', { steps: out.optimization.cycles }) : t('结构优化收敛'));
+		if (out.optimization?.converged === false) facts.push(t('结构优化没有收敛'));
+		if (out.imaginary !== null) facts.push(out.imaginary ? t('{count} 个虚频', { count: out.imaginary }) : t('无虚频'));
+		if (out.gap !== null) facts.push(t('能隙 {gap} eV', { gap: out.gap.toFixed(2) }));
+		return facts;
+	},
 });

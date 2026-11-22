@@ -59,7 +59,8 @@ export type Subagent = { id: string; name: string; task: string; status: 'waitin
 export type ConversationItem =
 	/** `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). */
 	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
-	| { kind: 'message'; id: string; text: string }
+	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
+	| { kind: 'message'; id: string; text: string; quiet?: number }
 	| { kind: 'thought'; id: string; text: string }
 	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
 	| { kind: 'plan'; id: string; entries: Array<{ content: string; priority: string; status: 'pending' | 'in_progress' | 'completed' }> }

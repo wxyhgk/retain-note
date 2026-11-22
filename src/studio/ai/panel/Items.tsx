@@ -3,6 +3,7 @@ import { createContext, memo, useContext, useEffect, useRef, useState } from 're
 import { Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { AsideRecord, ChangedFile, Conversation, ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
@@ -188,8 +189,28 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 }
 
 /** What the AI said, block by block as in an article; under it, all of it put in, or copied as Markdown. */
+/**
+ * A scheduled task's answer that found nothing worth telling (begun with [quiet]: @blog/agents/quiet.mjs): one gray
+ * line, when it ended; opened, what it said (the marker left out).
+ */
+function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: 'message' }>; text: string }) {
+	const [open, setOpen] = useState(false);
+	const at = typeof item.quiet === 'number' ? new Date(item.quiet) : null;
+	const time = at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
+	return (
+		<div className="ai-answer ai-quiet" data-item={item.id}>
+			<button type="button" className="ai-quiet-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+				{time ? t('查过了，没有新东西 · {time}', { time }) : t('查过了，没有新东西')}
+			</button>
+			{open && text.trim() && <Markdown className="ai-message" text={text} blocks />}
+		</div>
+	);
+}
+
 function Message({ item, last, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; asides?: AsideRecord[] }) {
 	const { actions, conversation } = useItems();
+	const quiet = splitQuiet(item.text);
+	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
 	return (

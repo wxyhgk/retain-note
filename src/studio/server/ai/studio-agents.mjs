@@ -35,7 +35,7 @@ function briefOf({ brief }) {
  * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory } = {}, part = 'all') {
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [] } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
@@ -64,6 +64,8 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 		for (const widget of widgets) lines.push(`- 「${widget.title || '交互模块'}」：${widget.state}`); // i18n-ignore: for the AI
 	}
 	if (message && web) lines.push(...webLines(web));
+	// How this one thing said is to be answered (a scheduled task's run: [quiet] when there is nothing new).
+	if (message) lines.push(...rules);
 	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	if (!lines.length) return '';
 	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI

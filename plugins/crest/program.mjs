@@ -1,4 +1,5 @@
 import { describeXtbCommon, joinArgs, readXtbCommon, splitArgs, writeXtbCommon, XTB_COMMON_FIELDS } from '@blog/compute/job-options.mjs';
+import { signed } from '@blog/compute/numbers.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -85,4 +86,15 @@ export const crest = Object.freeze({
 	output: 'crest.out',
 	live: ['crest.out'],
 	scratch: ['crest.restart', 'cre_members', 'xtbrestart', 'gfnff_topo', 'gfnff_charges', 'gfnff_adjacency', '*.mdrestart'],
+	// What a notice of a run that ended says of it (the server's 主动告诉你): the conformers found, the lowest energy, or
+	// why it failed. The parser loaded only when asked (it is the browser's too).
+	async told(output, record) {
+		const { parseCrestOutput } = await import('@blog/compute/parsers/crest.ts');
+		const out = parseCrestOutput(output);
+		const facts = [];
+		if (record.state === 'failed' && out.errors[0]) facts.push(out.errors[0]);
+		if (out.conformers !== null) facts.push(t('{count} 个构象', { count: out.conformers }));
+		if (out.lowest !== null) facts.push(t('最低 E {energy} Eh', { energy: signed(out.lowest, 6) }));
+		return facts;
+	},
 });

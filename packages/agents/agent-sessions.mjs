@@ -108,18 +108,25 @@ export class AgentSessions {
 	 * @type {((session: AgentSession) => void) | null}
 	 */
 	turnOver = null;
+	/**
+	 * The host's, told each change of a listed conversation as its followers are (`item`, `append`, `session`…; not the
+	 * first `all`): what it asks the author as it asks it (leave, a question), for one. None: no one.
+	 * @type {((session: AgentSession, event: Record<string, any>) => void) | null}
+	 */
+	changed = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Record<string, any>) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
 	 * served in this process when an agent's command is `pi-acp` (none: pi-acp started as any adapter is); `tell`:
 	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `usage`: where
 	 * what each turn used is noted, as its agent says it (none: not noted); `afterTurn`: told of each turn over (none: no one);
-	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended
+	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
+	 * `changed`: told each change of a listed conversation
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null }) {
 		this.binFolder = binFolder;
 		this.usageLog = usage;
 		this.#inProcess = inProcess;
@@ -127,6 +134,7 @@ export class AgentSessions {
 		this.afterTurn = afterTurn;
 		this.beforeTurn = beforeTurn;
 		this.turnOver = turnOver;
+		this.changed = changed;
 		this.shell = shell;
 		this.env = env;
 		this.store = store;
@@ -198,11 +206,14 @@ export class AgentSessions {
 		if (spare) void spare.ready.then(() => spare.session.close());
 	}
 
-	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`), given a conversation listed. */
+	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`) and of each change (`changed`), given a conversation listed. */
 	#hooks(session) {
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);
+		session.subscribe((event) => {
+			if (event.type !== 'all') this.changed?.(session, event);
+		});
 	}
 
 	/** A conversation among those listed, kept in chats/ once spoken to. */

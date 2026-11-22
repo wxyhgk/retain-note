@@ -48,7 +48,7 @@ export function apply(ctx) { … }             // 在这里注册
 | Studio | 事件 `studio/files-changed (slug, paths)`、`studio/ready`、`studio/plugins-changed (names)` | 磁盘上打开的文章的文件变了；Studio 打开并稳定下来了；有插件装上或撤下了 |
 | Studio | 事件 `studio/disk-changed (changes)` | 磁盘上任何一篇文章的文件变了（不只打开的那篇）：`[{ slug, paths }]`，比如计算块听它知道别的页面上的计算跑完了 |
 | 服务器 | `ctx.routes.get/post/put('/<插件>/…', handler)` | 接口，挂在 `/api/studio/plugins/` 下；`handler({ params, query, json() })` 的返回值就是 JSON 回答，`created(值)` 回 201；错误的 `statusCode` 和信息会变成回答 |
-| 服务器 | `ctx.server` | `projectRoot`、`blogRoot`、`settingsFile`、`privateFile(名字)`、`testing`、`files`（`articleFolder(slug)`、`inside(…)`、`writeText(…)`）、`logger` |
+| 服务器 | `ctx.server` | `projectRoot`、`blogRoot`、`settingsFile`、`privateFile(名字)`、`testing`、`files`（`articleFolder(slug)`、`inside(…)`、`writeText(…)`）、`logger`；可能有 `notify(通知)`（主动告诉作者，比如计算算完了：只在作者不在电脑前时发到他设的渠道，同一个 `key` 只发一次）、`articleTitle(slug)` |
 
 开发服务器先做了检查（只许本机、只许本机页面；改动必须是 JSON），插件的路由不用自己再查。
 

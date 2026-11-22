@@ -21,8 +21,9 @@ const PROMPT_MAX = 20_000;
 /**
  * @typedef {'running' | 'succeeded' | 'failed' | 'stopped' | 'skipped'} RunStatus
  * @typedef {{ id: string, name: string, prompt: string, agent: string, options: Record<string, string>, rule: import('./schedule.mjs').ScheduleRule, reuse: boolean, enabled: boolean, conversationId: string | null, created: number, updated: number, nextRunAt: number | null, lastRunAt: number | null }} Automation
- * @typedef {{ id: string, task: string, trigger: 'schedule' | 'manual', due: number | null, missed: boolean, started: number, ended: number | null, status: RunStatus, error: string, conversationId: string | null, owner: string, pid: number }} AutomationRun
- * @typedef {{ status: RunStatus, error?: string }} RunOutcome
+ * @typedef {{ id: string, task: string, trigger: 'schedule' | 'manual', due: number | null, missed: boolean, started: number, ended: number | null, status: RunStatus, error: string, conversationId: string | null, owner: string, pid: number, quiet?: boolean }} AutomationRun
+ * @typedef {{ status: RunStatus, error?: string, answer?: string, quiet?: boolean }} RunOutcome what the AI answered, and
+ *   whether that said there was nothing worth telling ([quiet]: automation-dispatch.mjs)
  * @typedef {(task: Automation, run: AutomationRun, started: (conversationId: string) => Promise<void>) => Promise<RunOutcome>} Dispatch
  *   tells the AI the task's prompt (in its conversation, or a new one), saying which conversation it is (`started`)
  *   once it is begun; resolves when the AI's turn is over, with how it went
@@ -51,12 +52,14 @@ export class Automations {
 	#queue = Promise.resolve();
 
 	/**
-	 * @param {{ file: string, dispatch: Dispatch, now?: () => number, pollEvery?: number, alive?: (pid: number) => boolean }} options
-	 * `now`: the clock (tests give theirs); `alive`: whether the process `pid` still runs (its runs are not stopped then)
+	 * @param {{ file: string, dispatch: Dispatch, now?: () => number, pollEvery?: number, alive?: (pid: number) => boolean, ended?: ((task: Automation, run: AutomationRun, outcome: RunOutcome) => void) | null }} options
+	 * `now`: the clock (tests give theirs); `alive`: whether the process `pid` still runs (its runs are not stopped then);
+	 * `ended`: told of each run dispatched once it is over and written down (主动告诉你: automation-notices.mjs)
 	 */
-	constructor({ file, dispatch, now = Date.now, pollEvery = POLL_EVERY, alive = processAlive }) {
+	constructor({ file, dispatch, now = Date.now, pollEvery = POLL_EVERY, alive = processAlive, ended = null }) {
 		this.file = file;
 		this.dispatch = dispatch;
+		this.ended = ended;
 		this.now = now;
 		this.pollEvery = pollEvery;
 		this.alive = alive;
@@ -225,11 +228,17 @@ export class Automations {
 			} catch (error) {
 				outcome = { status: 'failed', error: error instanceof Error ? error.message : String(error) };
 			}
-			await this.#change((data) => {
+			const over = await this.#change((data) => {
 				const kept = data.runs.find((entry) => entry.id === run.id);
 				// Stopped meanwhile (another server started, thinking it left behind): as it ended after all.
-				if (kept) Object.assign(kept, { status: outcome.status, error: outcome.error ?? '', ended: this.now() });
+				if (kept) Object.assign(kept, { status: outcome.status, error: outcome.error ?? '', ended: this.now(), ...(outcome.quiet ? { quiet: true } : {}) });
+				return { ...run, ...kept };
 			});
+			try {
+				this.ended?.(task, over, outcome);
+			} catch (error) {
+				console.warn(`[studio] ${t('定时任务')}: ${error instanceof Error ? error.message : error}`);
+			}
 		})().catch((error) => console.warn(`[studio] ${t('定时任务')}: ${error instanceof Error ? error.message : error}`));
 		this.#going.add(going);
 		void going.finally(() => this.#going.delete(going));
