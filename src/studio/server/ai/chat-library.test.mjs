@@ -60,20 +60,22 @@ test('placed by the author or the AI: the AI never moves what the author placed,
 });
 
 test('settled: told once its last turn has been over a while; spoken to again meanwhile, waited on anew', async () => {
-	const settled = new ChatSettled({ quiet: 30 });
+	const settled = new ChatSettled({ quiet: 200 });
 	const told = [];
 	settled.on((session) => told.push(session.id));
 	const session = { id: 'chat-1', state: 'idle' };
+	const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	settled.turnOver(session);
-	await new Promise((resolve) => setTimeout(resolve, 15));
+	await pause(100);
 	settled.turnOver(session);
-	await new Promise((resolve) => setTimeout(resolve, 20));
+	await pause(150);
+	// 250 since the first, 150 since the last: not yet.
 	assert.deepEqual(told, []);
-	await new Promise((resolve) => setTimeout(resolve, 30));
+	await pause(250);
 	assert.deepEqual(told, ['chat-1']);
 	session.state = 'running';
 	settled.turnOver(session);
-	await new Promise((resolve) => setTimeout(resolve, 50));
+	await pause(400);
 	assert.deepEqual(told, ['chat-1']);
 	settled.stop();
 });
