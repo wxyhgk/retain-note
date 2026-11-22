@@ -35,6 +35,8 @@ const TOLD_CHARS = 16_000;
 const FILE_MAX = 256 * 1024;
 /** The most files listed or kept in a snapshot. */
 const FILES_MAX = 300;
+/** The most of a file's texts a 记下了 keeps (before and after, for 撤销): one larger is listed, not undone. */
+const KEPT_MAX = 64 * 1024;
 /** The most lines a 记下了 shows of a file added to or taken from. */
 const SHOWN_LINES = 40;
 
@@ -171,7 +173,9 @@ export class AgentMemory {
 		const read = async (name) => (await readFile(join(this.folder, name), 'utf8').catch(() => '')).trim();
 		const index = cut(await read(INDEX), TOLD_LINES, TOLD_CHARS);
 		const preferences = cut(await read(PREFERENCES), TOLD_LINES, TOLD_CHARS);
-		const folder = relative(cwd, this.folder).split(sep).join('/') || '.';
+		// From the agent's folder when near it (../.agents/memory), else whole.
+		const near = relative(cwd, this.folder).split(sep).join('/') || '.';
+		const folder = /^(?:\.\.\/){3}/u.test(`${near}/`) ? this.folder : near;
 		const key = createHash('sha256').update(`${folder}\n${index.text}\n${preferences.text}`).digest('hex').slice(0, 16);
 		return { folder, conversation, index: index.text, preferences: preferences.text, cut: index.cut || preferences.cut, key };
 	}
@@ -206,7 +210,9 @@ export class AgentMemory {
 				const now = after.get(path) ?? null;
 				if (was === now) continue;
 				const { added, removed } = lineChanges(was, now);
-				changes.push({ path, before: was, after: now, added: added.slice(0, SHOWN_LINES), removed: removed.slice(0, SHOWN_LINES), more: Math.max(0, added.length + removed.length - 2 * SHOWN_LINES) });
+				const shown = { path, added: added.slice(0, SHOWN_LINES), removed: removed.slice(0, SHOWN_LINES), more: Math.max(0, added.length + removed.length - 2 * SHOWN_LINES) };
+				// Its texts kept with the conversation, for 撤销, while they are small (a memory is); else only listed.
+				changes.push((was?.length ?? 0) + (now?.length ?? 0) > KEPT_MAX ? { ...shown, before: null, after: null, large: true } : { ...shown, before: was, after: now });
 			}
 			if (!changes.length) return null;
 			// What it wrote, taken by the other turns going on as it is: theirs to list only what they write.
@@ -229,6 +235,10 @@ export class AgentMemory {
 		if (item.undone) return item;
 		const kept = [];
 		for (const change of item.changes) {
+			if (change.large) {
+				kept.push(change.path);
+				continue;
+			}
 			const full = inside(this.folder, change.path);
 			const now = await readFile(full, 'utf8').catch(() => null);
 			if (now !== change.after) {

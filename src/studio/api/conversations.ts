@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
 import { follow } from './events.ts';
 import { jsonOptions, request } from './http.ts';
 
@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
  * models, the AI in the editor, 问问. What a conversation is made of is @blog/agent-protocol's, shared with the server.
  */
-export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
+export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, RememberedFile, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
 /** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
 export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
@@ -74,6 +74,11 @@ export async function answerQuestion(id: string, question: string, answer: { act
 /** 记住这条？ answered: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not offered again. */
 export async function answerMemory(id: string, item: string, keep: boolean): Promise<void> {
 	await request(`${conversationApi(id, 'memory')}/${encodeURIComponent(item)}`, jsonOptions('POST', { keep }));
+}
+
+/** 记下了 undone (撤销): what the turn wrote into the AIs' memory put back as it was; the item as it is then. */
+export async function undoRemembered(id: string, item: string): Promise<Extract<ConversationItem, { kind: 'remembered' }>> {
+	return request(`${conversationApi(id, 'remembered')}/${encodeURIComponent(item)}/undo`, jsonOptions('POST', {}));
 }
 
 /** Whether preferences said in the AI panel are offered to be remembered (设置 › AI › 高级), and the model asked (null: none). */

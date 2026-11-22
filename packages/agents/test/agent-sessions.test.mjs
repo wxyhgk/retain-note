@@ -565,3 +565,32 @@ test('what each turn used, as its agent says it, noted for 用量: its tokens wi
 	await idle();
 	assert.deepEqual(noted, []);
 });
+
+test('the host’s before and after each turn: what it tells with it (the memory told once to an agent that keeps its session, again when it changes), told of each turn over however it ended', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	let key = 'k1';
+	const over = [];
+	const tell = {
+		context: (context) => (context.memory ? `[memory ${context.memory.key}]` : ''),
+		untold: (text) => text.split('[')[0],
+		editing: (article) => `edit ${article.path}`,
+	};
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell, beforeTurn: async () => ({ memory: { folder: '.agents/memory', index: '', preferences: '', key } }), turnOver: (session) => over.push(session.items.at(-1).kind) });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const said = async (text) => {
+		session.prompt(text);
+		await until(session, (s) => s.state === 'idle');
+		return session.items.at(-1).text;
+	};
+	assert.match(await said('上下文 一'), /\[memory k1\]/u);
+	assert.doesNotMatch(await said('上下文 二'), /\[memory/u);
+	key = 'k2';
+	assert.match(await said('上下文 三'), /\[memory k2\]/u);
+	// Gone wrong too.
+	session.prompt('出错');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(over.length, 4);
+	assert.equal(over.at(-1), 'error');
+});

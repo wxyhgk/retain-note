@@ -685,6 +685,59 @@ function Memory({ item }: { item: Extract<ConversationItem, { kind: 'memory' }> 
 	);
 }
 
+/**
+ * 记下了: what the turn before wrote into the AIs' memory (.agents/memory), told the author, not hidden from them: each
+ * file, the lines added and taken out; 撤销 puts it back as it was. Quiet as 记住这条？ is (a gray card).
+ */
+function Remembered({ item }: { item: Extract<ConversationItem, { kind: 'remembered' }> }) {
+	const { actions } = useItems();
+	const [sent, setSent] = useState(false);
+	const lines = item.changes.reduce((sum, change) => sum + change.added.length + change.removed.length, 0);
+	return (
+		<details className={`ai-remembered${item.undone ? ' is-undone' : ''}`} open={!item.undone && lines <= 6}>
+			<summary>
+				<span className="ai-remembered-title">{item.undone ? t('撤销了记忆的改动') : t('记下了')}</span>
+				<span className="ai-remembered-files">{item.changes.map((change) => change.path).join('、')}</span>
+			</summary>
+			{item.changes.map((change) => (
+				<div key={change.path} className="ai-remembered-file">
+					{item.changes.length > 1 || change.large || change.before === null || change.after === null ? (
+						<p className="ai-remembered-path">{change.large ? change.path : change.before === null ? t('新建 {path}', { path: change.path }) : change.after === null ? t('删掉了 {path}', { path: change.path }) : change.path}</p>
+					) : null}
+					{change.after === null && !change.large
+						? null
+						: change.added.map((line, at) => (
+								<p key={`+${at}`} className="ai-remembered-line is-added">
+									{line}
+								</p>
+							))}
+					{change.removed.map((line, at) => (
+						<p key={`-${at}`} className="ai-remembered-line is-removed" title={t('去掉的')}>
+							{line}
+						</p>
+					))}
+					{change.more ? <p className="ai-remembered-more">{t('还有 {count} 行没列出', { count: change.more })}</p> : null}
+				</div>
+			))}
+			{item.kept?.length ? <p className="ai-remembered-more">{t('{files} 没有撤销：之后又改过，或者太大', { files: item.kept.join('、') })}</p> : null}
+			{item.undone ? null : (
+				<div className="ai-memory-actions">
+					<button
+						type="button"
+						disabled={sent}
+						onClick={() => {
+							setSent(true);
+							actions.undoRemembered(item.id);
+						}}
+					>
+						{t('撤销')}
+					</button>
+				</div>
+			)}
+		</details>
+	);
+}
+
 /** Its context compacted: a line across; the summary it keeps of what was said before, opened from it. */
 function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compaction' }> }) {
 	const said = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') }[item.status];
@@ -748,8 +801,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
 	const before = item.kind === 'error' ? items[at - 1] : undefined;
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
-	// What a turn changed, listed after it, is not what it ended with (its error's buttons, 继续 after a stop, stay).
-	const end = items.findLast((entry) => entry.kind !== 'changes');
+	// What a turn changed (of the notes, of the memory), listed after it, is not what it ended with (its error's buttons,
+	// 继续 after a stop, stay).
+	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered');
 	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
 	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
@@ -863,5 +917,7 @@ export const Item = memo(function Item({ item, last, tool, tried, inCard, asides
 			return <Changes item={item} />;
 		case 'memory':
 			return <Memory item={item} />;
+		case 'remembered':
+			return <Remembered item={item} />;
 	}
 });

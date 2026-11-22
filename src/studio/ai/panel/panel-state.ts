@@ -1125,6 +1125,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能记住')),
 			);
 		},
+		/** 记下了 undone: what the turn wrote into the memory put back (some changed since: left, and said). */
+		undoRemembered(item: string): void {
+			const shown = get().conversation;
+			if (!shown) return;
+			api.undoRemembered(shown.id, item).then(
+				(undone) => host.toast(undone.kept?.length ? t('撤销了；{files} 没有动：之后又改过，或者太大', { files: undone.kept.join('、') }) : t('撤销了，记忆恢复成这一轮之前的样子')),
+				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能撤销')),
+			);
+		},
 		answer(item: string, option: string): void {
 			const shown = get().conversation;
 			if (!shown) return;

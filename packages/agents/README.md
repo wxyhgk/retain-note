@@ -37,6 +37,8 @@ const inline = new InlineAi({ sessions, cwd, start }); // 可选 tell，不给�
 noPushEnv(env, { helper });                              // helper 可选：推送去的 remote helper 的名字
 // AgentSessions 还可以给 afterTurn：(session, turn) => void，面板里的对话每一轮正常说完时告诉宿主（turn 是这一轮的条目，从作者的话起）；
 // 宿主可以用 session.addItem / putItem / removeItem 在对话里放自己的条目（不告诉 AI），比如 Studio 的「记住这条？」（memory 条目）
+// beforeTurn：(session) => 要多告诉 AI 的（PromptContext 的字段，比如 memory），每一轮开头问一次；turnOver：(session) => void，每一轮结束（不管怎么结束）告诉宿主。
+// Studio 用这两个做「记忆」（src/studio/server/ai/agent-memory.mjs）：开头把记忆的目录带给 AI（自己留着会话的 AI 只说一次，变了再说），结束时看这一轮往记忆里写了什么（remembered 条目，能撤销）
 ```
 
 - `inProcess`：Studio 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 Studio：它给 pi 的工具是 Studio 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。

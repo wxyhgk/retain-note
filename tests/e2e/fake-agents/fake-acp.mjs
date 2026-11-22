@@ -4,9 +4,9 @@
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
@@ -71,6 +71,8 @@ const app = agent({ name: 'fake' })
 		};
 		state.cancelled = false;
 		state.turns += 1;
+		// Where its memory is, as it was told (told once a session: remembered, as a real agent's context keeps it).
+		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
 		if (said.includes('退出')) process.exit(3);
 		// 整理成笔记: the note made where it works (blog/), under the page it was told (as create_page would), the
@@ -183,6 +185,19 @@ const app = agent({ name: 'fake' })
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
 			if (name) writeFileSync(join(process.cwd(), name), `${text}\n`);
 			await words('agent_message_chunk', `写好了 ${name}`);
+			return { stopReason: 'end_turn' };
+		}
+		// Something remembered (「记一条 words」), as an agent told of its memory would: a line added to the index of the
+		// folder the Studio told it (from where it works), the folder and the index begun if there are none.
+		if (said.startsWith('记一条')) {
+			const folder = state.memory;
+			const text = said.split('\n')[0].replace(/^记一条\s*/u, '');
+			if (folder) {
+				const index = resolve(process.cwd(), folder, 'MEMORY.md');
+				mkdirSync(dirname(index), { recursive: true });
+				appendFileSync(index, `${existsSync(index) ? '' : '# 记忆\n\n'}- ${text}\n`);
+			}
+			await words('agent_message_chunk', folder ? `记下了：${text}` : '没告诉我记忆在哪');
 			return { stopReason: 'end_turn' };
 		}
 		// Leave asked to change a file: the change in the asking.
