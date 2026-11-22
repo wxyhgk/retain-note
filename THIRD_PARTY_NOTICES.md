@@ -89,6 +89,12 @@ SOFTWARE.
 | Studio 里的文件 | ArcMD 里的来源 |
 |---|---|
 | `packages/editor-kit/blocks/touches.ts`、`packages/editor-kit/blocks/blocks.css`（待办勾上的弹一下、分隔线吸到等宽和 `50% · 50%` 小标签）、`packages/editor-kit/blocks/columns-block.ts`（分栏拖中缝吸到等宽，每栏至少 48px）、`src/studio/editor/editor-touches.ts`、`editor-touches.css`（复制按钮弹一下、拖文件进来的虚线槽和斜着的小卡片、新图片弹开）、`src/studio/editor/figure-block.ts`（`welcomeFigures`：新图片的图注接着写）、`src/studio/page/studio-page.css`、`packages/ui/global.css`（按键画成键帽、行内代码的浅底） | `internal/editor/view.go`（任务框、复制按钮、`paintKeycaps`）、`internal/editor/table.go`（`clampedResizeDelta`、`paintColumnResizePreview`）、`internal/editor/columns.go`、`internal/editor/images.go`（`paintFileDropPreview`、`FocusInsertedImage`）、`internal/app/theme.go`（颜色） |
+| `src/studio/common/fuzzy-find.ts` | `internal/pinyin/pinyin.go`（`ScoreToken`）、`internal/fuzzy/fuzzy.go`（`Score`、`ScoreWithHint`）；字的读音改用 pinyin-pro |
+| `tests/fuzzy-find.test.ts` | `internal/pinyin/pinyin_test.go`、`internal/fuzzy/fuzzy_test.go` |
+| `src/studio/server/articles/text-index.mjs` | `internal/search/search.go`、`internal/search/cache.go` |
+| `src/studio/server/articles/text-index.test.mjs` | `internal/search/search_test.go` |
+| `src/studio/server/articles/passage-search.mjs` | `internal/spacefs/tools.go`（`Search`、`searchTokens`、`splitQueryTerms`、`tokenWeight`） |
+| `src/studio/server/articles/passage-search.test.mjs` | `internal/spacefs/spacefs_test.go` |
 
 ```
 MIT License

@@ -247,7 +247,7 @@ test('search finds titles first, then the text, with the lines it is on', async 
 
 	const found = await repository.search('dft');
 	assert.deepEqual(found.map((result) => [result.slug, result.inTitle]), [['dft-basics', true], ['hf-notes', false]]);
-	assert.deepEqual(found[1].matches, [{ line: 6, text: '和 dft 比较。' }, { line: 8, text: '再说一次 DFT' }]);
+	assert.deepEqual(found[1].matches, [{ line: 6, text: '和 dft 比较。', ranges: [[2, 5]] }, { line: 8, text: '再说一次 DFT', ranges: [[5, 8]] }]);
 	assert.deepEqual(await repository.search('  '), []);
 });
 

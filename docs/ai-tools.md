@@ -81,7 +81,8 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `list_pages` | `studio list-pages` | — | 列出所有页面：文件夹名、标题、上级（parent）、顺序（order）、是不是草稿、类型、标签、网址。 |
 | `page_tree` | `studio page-tree` | — | 页面树：每个页面和它下面的页面，按 Studio 侧边栏的顺序。 |
 | `read_page` | `studio read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
-| `search_pages` | `studio search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面，每篇带上出现的几行。 |
+| `search_pages` | `studio search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 Studio 存下的各页文字（笔记文件夹的 `.studio-cache/text-index.json`），只重读改过的页面。 |
+| `search_passages` | `studio search-passages` | `query`、`limit`?、`scope`? | 按词找段落：问题拆成词（中文两个字一组），按 BM25 给每页标题下的每一块打分，少见的词、几个词在一起的在前；不要向量模型。每段带上页面、标题、行号和开头几行；`scope` 只找某页和它下面的页面。 |
 | `semantic_search` | `studio semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：页面、资料库文件的文字和 AI 对话里和 query 意思相近的段落（不要求字面一样），每段带上在哪（页面和它的标题、资料库路径、对话的页面）。要在 Studio 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 Studio 在后台建，这个命令只搜。 |
 | `backlinks` | `studio backlinks` | `slug` | 哪些页面链接到这一页，每处带上前后的话。 |
 | `create_page` | `studio create-page` | `title`、`parent`?、`body`?、`slug`?、`props`?、`database`? | 新建一个草稿页面。给了 parent 就放在那个页面下面；给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）；上级页面有数据库时，`props` 是这一行的值（命令行写 JSON），它就成了那个数据库的一行（属性里写上 `database: <id>`）；上级有几个数据库时用 `database` 说是哪个。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。 |
