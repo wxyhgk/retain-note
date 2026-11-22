@@ -73,6 +73,8 @@ export type PanelServices = {
 	askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null>;
 	/** 搜索对话 (shell/dialogs/ask.ts searchChats): the one chosen shown by `open`. */
 	searchChats(open: (id: string) => void): void;
+	/** 导入其他 AI 的对话 (shell/dialogs/ask.ts importChats): `done` given the conversations imported, why the others were not. */
+	importChats(done: (ids: string[], failed: string[]) => void): void;
 	/** ⚙: 设置 › AI › 模型和账号. */
 	openModels(): void;
 	/** A menu under `anchor` (common/context-menu.ts). */
@@ -717,6 +719,18 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		});
 	}
 
+	/** 导入其他 AI 的对话: the first of those imported shown (listed on the left too, as one followed is). */
+	function importOthers(): void {
+		services.importChats((ids, failed) => {
+			const said = failed.length ? t('，{count} 个没能导入：{why}', { count: failed.length, why: failed[0] }) : '';
+			void api.listConversations().then((known) => {
+				const first = known.conversations.find((entry) => entry.id === ids[0]);
+				if (first) follow(first);
+				host.toast(t('导入了 {count} 个对话', { count: ids.length }) + said);
+			});
+		});
+	}
+
 	async function steer(id: string, text: string): Promise<void> {
 		set({ draft: '' });
 		try {
@@ -948,7 +962,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
-				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, 'separator'];
+				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, { label: t('导入其他 AI 的对话…'), action: importOthers }, 'separator'];
 				const menu: MenuItem[] = entries.length
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),

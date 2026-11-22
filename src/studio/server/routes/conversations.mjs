@@ -3,9 +3,11 @@ import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Asides } from '@blog/agents/ai-aside.mjs';
 import { InlineAi } from '@blog/agents/inline-ai.mjs';
+import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { accountsLoggedIn, PiModels } from '../ai/panel-models.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
-import { NO_PUSH_HELPER } from '../ai/studio-agents.mjs';
+import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
+import { NO_PUSH_HELPER, studioSideSession } from '../ai/studio-agents.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -308,6 +310,27 @@ export function conversationRoutes(api, { blogRoot, conversations, agentSettings
 		asides.close(params.id);
 		return { id: params.id };
 	});
+
+	// 导入其他 AI 的对话 (@blog/agents/session-import.mjs): the sessions of Claude Code, Codex, pi and OpenCode on this
+	// machine (the tests': STUDIO_SESSIONS_HOME's), listed; those picked kept as conversations. Those of the AIs of the
+	// panel go on with their session, where they were had; OpenCode's with pi, told the gist.
+	const preset = (id, own = true) => {
+		const { name } = AGENT_PRESETS.find((agent) => agent.id === id) ?? { name: id };
+		return { id, name, own };
+	};
+	const sessionImport = new SessionImport({
+		store: conversations.store,
+		roots: process.env.STUDIO_SESSIONS_HOME ? sessionRoots({ home: process.env.STUDIO_SESSIONS_HOME, own: false }) : sessionRoots(),
+		agents: { 'claude-code': preset('claude'), codex: preset('codex'), pi: preset('pi'), opencode: preset('pi', false) },
+		cwd: blogRoot,
+		leftOut: studioSideSession,
+	});
+	const kept = () => {
+		if (!conversations.store) throw refuse(500, t('对话没有地方存'));
+		return sessionImport;
+	};
+	api.get('/conversations/importable', () => kept().list());
+	api.post('/conversations/import', async ({ json }) => kept().import((await json()).sessions));
 
 	api.post('/conversations/:id/close', ({ params }) => {
 		conversations.close(params.id);

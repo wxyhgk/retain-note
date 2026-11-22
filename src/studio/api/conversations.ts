@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationOption, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
 import { follow } from './events.ts';
 import { jsonOptions, request } from './http.ts';
 
@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
  * models, the AI in the editor, 问问. What a conversation is made of is @blog/agent-protocol's, shared with the server.
  */
-export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
+export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
 /** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
 export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
@@ -102,6 +102,19 @@ export function undoConversationChanges(id: string, item: string, paths: string[
 /** The conversations with all these words in them (搜索对话), the latest first. */
 export async function searchConversations(query: string): Promise<FoundConversation[]> {
 	return (await request<{ results: FoundConversation[] }>(`/api/studio/conversations/search?q=${encodeURIComponent(query)}`)).results;
+}
+
+/** 导入其他 AI 的对话: the sessions of Claude Code, Codex, pi and OpenCode on this machine, the latest first. */
+export function listImportableSessions(): Promise<{ sessions: ImportableSession[]; truncated: Record<string, number> }> {
+	return request('/api/studio/conversations/importable');
+}
+
+/**
+ * Those picked kept as conversations (those imported before as they are): each conversation's id, title, whether it is
+ * new; those that could not be, and why.
+ */
+export function importSessions(sessions: Array<Pick<ImportableSession, 'source' | 'externalId'>>): Promise<{ conversations: Array<{ id: string; title: string; imported: boolean }>; failed: Array<{ key: string; why: string }> }> {
+	return request('/api/studio/conversations/import', jsonOptions('POST', { sessions }));
 }
 
 export async function stopConversation(id: string): Promise<void> {

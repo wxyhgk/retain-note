@@ -17,6 +17,8 @@
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
+| `session-importers.mjs` | 读别的 AI 在这台电脑上留下的会话：Claude Code（`~/.claude/projects`）、Codex（`~/.codex/sessions`，大文件只读头尾）、pi（`~/.pi/agent/sessions`，只取会话现在所在的分支）、OpenCode（老的文件夹和 SQLite）。改编自 ReinAgent（MIT），文件开头有出处 |
+| `session-import.mjs` | 「导入其他 AI 的对话」：`sessionRoots`（各家会话在哪）、`scanSessions`、`chatItemsOf`（读出的会话变成对话的条目：说的话、回答、工具调用作为步骤）、`importedChatId`（由来源算出的 id，再导一次还是同一个）、`SessionImport`（列出、导入进 `ChatStore`；pi、Claude Code、Codex 的接上它们自己的会话，在原来的文件夹里接着说，接不上就交接要点） |
 
 ## 怎么组装
 
@@ -62,3 +64,5 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 ## 测试
 
 `test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`STUDIO_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 Studio 那边（`src/studio/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。包里的测试用假的 `tell`、`page` 和默认的；Studio 那一份的文字（给 AI 的话、页面格式、推送 helper）在 `src/studio/server/ai/studio-agents.test.mjs` 里测。
+
+导入其他 AI 的对话的测试用 `test/fixtures/session-home`（编出来的会话，来自 ReinAgent 的测试）当作家目录；浏览器测试的服务器也用它（`tests/e2e/server.mjs` 设 `STUDIO_SESSIONS_HOME`），测试不读真的 `~/.claude` 这些。pi 的会话导入后接着说（pi 自己载入原来的会话）在 Studio 那边测（`src/studio/server/ai/session-import.test.mjs`）。

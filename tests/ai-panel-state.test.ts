@@ -86,6 +86,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 	const services: PanelServices = {
 		askRewind: record('askRewind', async () => rewind),
 		searchChats: record('searchChats', () => {}),
+		importChats: record('importChats', () => {}),
 		openModels: record('openModels', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
@@ -330,7 +331,7 @@ test('the connection lost is said until it is back', async () => {
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });
 
-test('⚙, 搜索对话 and 对话记录 open through the shell given', async () => {
+test('⚙, 搜索对话 and 对话记录 open through the shell given; 导入其他 AI 的对话 too, the first imported shown', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.actions.openModels();
 	panel.actions.search();
@@ -338,8 +339,14 @@ test('⚙, 搜索对话 and 对话记录 open through the shell given', async ()
 	await settled();
 	assert.equal(panel.named('openModels').length, 1);
 	assert.equal(panel.named('searchChats').length, 1);
-	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string } | 'separator'>]>;
-	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', 'separator', '还没有别的对话', '删除这个对话']);
+	const [[, items]] = panel.named('showMenu') as Array<[string, Array<{ label: string; action(): void } | 'separator'>]>;
+	assert.deepEqual(items.map((item) => (item === 'separator' ? item : item.label)), ['搜索对话…', '导入其他 AI 的对话…', 'separator', '还没有别的对话', '删除这个对话']);
+	(items[1] as { action(): void }).action();
+	const [[, done]] = panel.named('importChats') as Array<[string, (ids: string[], failed: string[]) => void]>;
+	done(['c1', 'c2'], ['坏了']);
+	await settled();
+	assert.deepEqual(panel.toasts, ['导入了 2 个对话，1 个没能导入：坏了']);
+	assert.equal(panel.state().conversation?.id, 'c1');
 });
 
 test('a service saved in 设置 for the AI chosen: a conversation begun afresh with it', async () => {
