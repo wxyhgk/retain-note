@@ -101,6 +101,8 @@ test('kept on disk: a new run starts from it, reading only what changed; a broke
 	await page(blog, 'two', '二', '萘环。');
 	await index(blog, { cacheFile, saveAfter: 0 }).search('环');
 	assert.equal((await stat(cacheFile)).mode & 0o777, 0o600);
+	// Out of the notes' git, whatever their own .gitignore says.
+	assert.equal(await readFile(join(root, '.studio-cache', '.gitignore'), 'utf8'), '*\n');
 
 	// What it kept is used: a change not seen by size and time is not read.
 	await changeUnseen(join(blog, 'two', 'index.md'), '萘环', '蒽环');

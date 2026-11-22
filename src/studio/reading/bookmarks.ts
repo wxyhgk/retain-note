@@ -284,7 +284,9 @@ export function createBookmarks(options: BookmarksOptions) {
 			const padding = parseFloat(getComputedStyle(editorView.dom).paddingRight) || 0;
 			const lineHeight = Math.min(box.height, 28);
 			shown = { pos, element, top: box.top, bottom: box.bottom };
-			ghost.style.transform = `translate(${Math.round(Math.max(box.right, column.right - padding) - from.left + 10)}px, ${Math.round(box.top - from.top + (lineHeight - 22) / 2)}px)`;
+			// A block with its own button at its top right (the columns' ＋): the mark below it, not over it.
+			const below = element.querySelector(':scope > .columns-add') ? 28 : 0;
+			ghost.style.transform = `translate(${Math.round(Math.max(box.right, column.right - padding) - from.left + 10)}px, ${Math.round(box.top - from.top + (lineHeight - 22) / 2 + below)}px)`;
 			ghost.hidden = false;
 			label();
 		};

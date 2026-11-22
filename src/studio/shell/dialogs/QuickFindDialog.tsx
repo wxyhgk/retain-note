@@ -122,7 +122,12 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		if (ask.mode === 'find' && byMeaning && !query.startsWith(COMMANDS)) return [];
 		if (ask.mode === 'find' && query.startsWith(COMMANDS)) {
 			const wanted = query.slice(COMMANDS.length).trim();
-			return fuzzyFilter(commands.current, wanted, { title: (command) => command.label }).map((command) => ({
+			// What has the words as typed, in the order the commands are given (an app opened before what it offers); then
+			// what only its pinyin or initials find, best first.
+			const words = wanted.toLocaleLowerCase('zh-CN').split(/\s+/u).filter(Boolean);
+			const typed = commands.current.filter((command) => words.every((word) => command.label.toLocaleLowerCase('zh-CN').includes(word)));
+			const byPinyin = fuzzyFilter(commands.current, wanted, { title: (command) => command.label }).filter((command) => !typed.includes(command));
+			return [...typed, ...byPinyin].map((command) => ({
 				key: `c:${command.key}`,
 				slug: '',
 				title: command.label,

@@ -274,6 +274,9 @@ export class ArticleTextIndex {
 			if (!this.cacheFile) return;
 			const pages = [...this.#entries.values()].map(({ slug, size, mtime, title, icon, body }) => ({ slug, size, mtime, title, icon, body }));
 			await mkdir(dirname(this.cacheFile), { recursive: true });
+			// The notes' .studio-cache/ out of git even where the notes' own .gitignore does not say so (as the semantic index's).
+			const ignore = join(dirname(this.cacheFile), '.gitignore');
+			await writeFile(ignore, '*\n', { flag: 'wx' }).catch(() => {});
 			const aside = `${this.cacheFile}.${randomUUID()}.tmp`;
 			try {
 				await writeFile(aside, JSON.stringify({ version: VERSION, pages }), { encoding: 'utf8', mode: 0o600 });
