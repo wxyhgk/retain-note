@@ -8,7 +8,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
 import { withoutCitations } from '../../ai/note-citations.ts';
-import presets from './model-presets.json' with { type: 'json' };
+import { askModel, cheapModel } from './cheap-model.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * 记住这条？: after a turn of the AI panel, a cheap model asked whether the author said a preference meant to last
@@ -50,37 +51,11 @@ const QUOTE_MIN = 4;
 const DECLINED_MAX = 300;
 const ASK_TIMEOUT = 45_000;
 
-/** For comparing (memory-compare.mjs): case, spaces, punctuation aside, numbers and basis sets as they are. */
-export { plain };
-
 /** Today as the preferences file dates its lines (2026-11-22), in this machine's time. */
 const today = (now) => {
 	const date = new Date(now);
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
-
-/**
- * The cheap model of the services the author has a key for: DeepSeek's fast one, by Anthropic's API (as Claude Code
- * asks it, panel-models.mjs), with the key saved for Claude Code's DeepSeek, else pi's. None: null.
- * @param {Record<string, any>} settings the Studio's settings
- * @returns {{ name: string, baseUrl: string, apiKey: string, keyStyle: string, model: string } | null}
- */
-export function cheapModel(settings) {
-	const preset = presets.claudeCode.find((entry) => entry.id === 'deepseek');
-	if (!preset) return null;
-	const text = (value) => (typeof value === 'string' ? value.trim() : '');
-	const panel = settings?.panelModels && typeof settings.panelModels === 'object' ? settings.panelModels : {};
-	const own = panel.services?.deepseek ?? {};
-	const apiKey = text(own.apiKey) || text(panel.pi?.keys?.deepseek);
-	if (!apiKey) return null;
-	// pi's key is used at the preset's address and model (pi has its own; the service is the same).
-	const fromClaude = Boolean(text(own.apiKey));
-	const model = (fromClaude && text(own.fast)) || preset.fast;
-	const baseUrl = (fromClaude && text(own.baseUrl)) || preset.baseUrl;
-	// Never Kimi (dear), whatever was typed for the fast model.
-	if (!model || /kimi/iu.test(model)) return null;
-	return { name: preset.name, baseUrl, apiKey, keyStyle: preset.keyStyle, model };
-}
 
 /**
  * What the model answered, as candidates; what is not JSON of that form, none.
@@ -97,35 +72,6 @@ export function candidatesOf(answer) {
 	} catch {
 		return [];
 	}
-}
-
-/** Whether `address` is of this machine (a stand-in's). */
-export const onThisMachine = (address) => {
-	try {
-		return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname);
-	} catch {
-		return false;
-	}
-};
-
-/**
- * `model` (cheapModel's) asked once, by Anthropic's API (DeepSeek's is that too): `system`, then `content` said by the
- * user; its words (its text blocks; its thinking left out). Refused: an error saying the service and status.
- * @param {{ name: string, baseUrl: string, apiKey: string, keyStyle: string, model: string }} model
- * @param {{ system: string, content: string, maxTokens: number, timeout: number, fetch?: typeof fetch }} asked
- */
-export async function askModel(model, { system, content, maxTokens, timeout, fetch: fetchImpl = globalThis.fetch }) {
-	const headers = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(model.keyStyle === 'bearer' ? { authorization: `Bearer ${model.apiKey}` } : { 'x-api-key': model.apiKey }) };
-	const response = await fetchImpl(`${model.baseUrl.replace(/\/+$/u, '')}/v1/messages`, {
-		method: 'POST',
-		headers,
-		body: JSON.stringify({ model: model.model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: 'user', content }] }),
-		signal: AbortSignal.timeout(timeout),
-	});
-	const body = await response.text();
-	if (!response.ok) throw new Error(`${model.name} ${response.status}: ${body.slice(0, 200)}`);
-	const parsed = JSON.parse(body);
-	return (parsed.content ?? []).map((block) => (block?.type === 'text' ? block.text : '')).join('');
 }
 
 /** Whether the model was sure: `high`, or a number of 0.8 and more. */

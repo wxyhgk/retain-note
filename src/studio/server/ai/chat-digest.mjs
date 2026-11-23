@@ -1,7 +1,8 @@
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
+import { askModel, cheapModel } from './cheap-model.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 import { withoutCitations } from '../../ai/note-citations.ts';
 
 /**
@@ -9,7 +10,7 @@ import { withoutCitations } from '../../ai/note-citations.ts';
  * numbers and parameters that matter (energies, basis sets, convergence settings…), the commands and code used, what
  * went wrong and how it was put right, what is still open. Shown in a card at the top of the conversation.
  *
- * Made by the cheap model (memory-suggest.mjs cheapModel: DeepSeek's fast one, never Kimi; no key, none made) once a
+ * Made by the cheap model (cheap-model.mjs cheapModel: DeepSeek's fast one, never Kimi; no key, none made) once a
  * conversation has settled (chat-settled.mjs: its last turn over half an hour), again only if it grew since; or at
  * once, asked (现在整理, 更新要点). Only for conversations with something in them: two turns or more that are not one
  * line asked and one answered, nor a scheduled task's run that found nothing ([quiet]).

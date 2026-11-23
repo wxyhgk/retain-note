@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { onThisMachine } from '../ai/memory-suggest.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * QQ 机器人 (QQ's official bot platform, bot.q.qq.com): how the Studio talks to the author on their phone. The bot is

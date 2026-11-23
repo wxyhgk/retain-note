@@ -1,7 +1,7 @@
 import { createDecipheriv, randomBytes } from 'node:crypto';
 
 import { t } from '@blog/i18n/index.mjs';
-import { onThisMachine } from '../ai/memory-suggest.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * 扫码登录: a QQ bot made (or chosen) by scanning a code with phone QQ, no developer account, no AppID or AppSecret

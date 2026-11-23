@@ -5,7 +5,8 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { DEPTH_MAX } from './chat-library.mjs';
-import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
+import { askModel, cheapModel } from './cheap-model.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * 对话整理: the AI panel's conversations kept in order by a cheap model, so the author need not.
@@ -22,7 +23,7 @@ import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
  *   each asked with what is read of it capped; stopped and begun again, it goes on where it was (each conversation done
  *   is marked: titled by the AI, `tidied`).
  *
- * Asked only of DeepSeek's fast model when a DeepSeek key is set (memory-suggest.mjs cheapModel: never another
+ * Asked only of DeepSeek's fast model when a DeepSeek key is set (cheap-model.mjs cheapModel: never another
  * service, never Kimi); none: nothing is done, and 设置 › AI › 对话整理 says why. The browser tests' server asks only a
  * stand-in on this machine (`localOnly`). Settings in `chatTidy` of the Studio's settings; how it went (the last run,
  * the last error, today's new folders, the last day it archived) beside the conversations (chats/chat-filing.json).

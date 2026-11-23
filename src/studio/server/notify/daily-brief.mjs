@@ -6,7 +6,7 @@ import { updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { askModel } from '../ai/memory-suggest.mjs';
+import { askModel } from '../ai/cheap-model.mjs';
 import { cut, dayOf, ScheduledRun, timeOf } from './scheduled-run.mjs';
 
 /**

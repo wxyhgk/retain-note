@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
-import { candidatesOf, cheapModel, MemorySuggest } from './memory-suggest.mjs';
+import { candidatesOf, MemorySuggest } from './memory-suggest.mjs';
 
 const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
@@ -154,14 +154,6 @@ test('no DeepSeek key, or turned off: it says nothing and asks no one', async (t
 	assert.deepEqual(await off.memory.set({ on: false }), { on: false, model: { service: 'DeepSeek', model: 'deepseek-flash' } });
 	assert.deepEqual((await off.say(RULE)).added, []);
 	assert.equal(model.asked.length, 0);
-});
-
-test('the cheap model: DeepSeek’s fast one, by Claude Code’s key or pi’s; never Kimi', () => {
-	assert.equal(cheapModel({}), null);
-	assert.deepEqual(cheapModel({ panelModels: { pi: { keys: { deepseek: 'pk' } } } }), { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic', apiKey: 'pk', keyStyle: 'x-api-key', model: 'deepseek-flash' });
-	assert.equal(cheapModel({ panelModels: { services: { deepseek: { apiKey: 'ck', fast: 'deepseek-mini' } } } }).model, 'deepseek-mini');
-	assert.equal(cheapModel({ panelModels: { services: { deepseek: { apiKey: 'ck', fast: 'kimi-k3' } } } }), null);
-	assert.equal(cheapModel({ panelModels: { services: { kimi: { apiKey: 'k' } } } }), null);
 });
 
 test('what the model answers read as candidates: JSON in a fence or words around it; anything else, none', () => {
