@@ -39,11 +39,11 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 		{
 			name: t('偏好'),
 			entries: [
-				{ id: 'locale', label: t('语言'), icon: Languages, title: t('语言'), description: t('Studio 界面和提示用的语言。'), words: t('language locale 界面 中文 english') },
+				{ id: 'locale', label: t('语言'), icon: Languages, title: t('语言'), description: t('RetainNote 界面和提示用的语言。'), words: t('language locale 界面 中文 english') },
 				{ id: 'theme', label: t('外观'), icon: Palette, title: t('外观'), description: t('亮色、暗色，或者跟着系统变（博客的页面也一样），和正文字号。存在这个浏览器里，马上生效'), words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
 				{ id: 'editing', label: t('编辑'), icon: PenLine, title: t('编辑'), description: t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效'), words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
-				{ id: 'files', label: t('打开文件'), icon: FileCode, title: t('打开文件'), description: t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 Studio 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效'), words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
-				{ id: 'remote', label: t('其他设备访问'), icon: Tablet, title: t('其他设备访问'), description: t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 Studio：页面、AI、终端都在 Mac 上跑。默认关着'), words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
+				{ id: 'files', label: t('打开文件'), icon: FileCode, title: t('打开文件'), description: t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 RetainNote 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效'), words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
+				{ id: 'remote', label: t('其他设备访问'), icon: Tablet, title: t('其他设备访问'), description: t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 RetainNote：页面、AI、终端都在 Mac 上跑。默认关着'), words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
 			],
 		},
 		{
@@ -64,12 +64,12 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			name: t('连接'),
 			entries: [
 				{ id: 'notion', label: 'Notion', icon: Plug, title: 'Notion', description: t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上。'), words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
-				{ id: 'reach', label: t('QQ 和主动消息'), icon: BellRing, title: t('QQ 和主动消息'), description: t('离开电脑时，计算跑完、AI 做完或在等你，Studio 发到你的 QQ；在 QQ 里也能回它、和 AI 说话。'), words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
+				{ id: 'reach', label: t('QQ 和主动消息'), icon: BellRing, title: t('QQ 和主动消息'), description: t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ；在 QQ 里也能回它、和 AI 说话。'), words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
 			],
 		},
 		{
 			name: t('扩展'),
-			entries: [{ id: 'plugins', label: t('插件'), icon: Puzzle, title: t('插件'), description: t('plugins/ 里的每个文件夹。关掉只影响 Studio 和开发服务器，马上生效；博客构建和发布的页面照常用全部插件'), words: t('plugins 插件 块 计算 分子 扩展') }],
+			entries: [{ id: 'plugins', label: t('插件'), icon: Puzzle, title: t('插件'), description: t('plugins/ 里的每个文件夹。关掉只影响 RetainNote 和开发服务器，马上生效；博客构建和发布的页面照常用全部插件'), words: t('plugins 插件 块 计算 分子 扩展') }],
 		},
 	];
 }

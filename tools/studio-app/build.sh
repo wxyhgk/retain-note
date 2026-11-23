@@ -10,7 +10,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 blog=$(cd "${1:-$here/../..}" && pwd)
 into=${STUDIO_APP_DIR:-/Applications}
-[ -f "$blog/src/studio/serve.mjs" ] || { echo "$blog 不是 Studio 的文件夹（没有 src/studio/serve.mjs）" >&2; exit 1; }
+[ -f "$blog/src/studio/serve.mjs" ] || { echo "$blog 不是 RetainNote 的文件夹（没有 src/studio/serve.mjs）" >&2; exit 1; }
 
 STUDIO_REPO="$blog" cargo build --release --manifest-path "$here/Cargo.toml"
 
@@ -56,4 +56,4 @@ for old in "$into/RetainNote.app" "$into/Studio.app" "$into/RetainPDF.app"; do
 	[ -e "$old" ] && mv "$old" "$HOME/.Trash/$(basename "$old" .app) $(date +%Y%m%d-%H%M%S).app"
 done
 mv "$app" "$into/"
-echo "已生成 $into/RetainNote.app（运行的 Studio：${blog}）"
+echo "已生成 $into/RetainNote.app（运行的 RetainNote：${blog}）"

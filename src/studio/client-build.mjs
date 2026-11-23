@@ -275,7 +275,7 @@ export class ClientBuilds {
 			child.once('exit', (code) => {
 				this.building = null;
 				if (code === 0) this.built = this.#read();
-				else this.warn(`[studio] 给其他设备的 Studio 没能构建（${code}）：${said.trim().split('\n').slice(-5).join(' ')}`); // i18n-ignore: developer log
+				else this.warn(`[studio] 给其他设备的 RetainNote 没能构建（${code}）：${said.trim().split('\n').slice(-5).join(' ')}`); // i18n-ignore: developer log
 				if (code === 0 && process.env.STUDIO_CLIENT_LOG) this.warn(`[studio] built for other devices in ${Date.now() - started} ms`); // i18n-ignore: developer log
 				if (this.again) {
 					this.again = false;

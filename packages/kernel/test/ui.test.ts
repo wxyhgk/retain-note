@@ -77,8 +77,8 @@ test('a command is refused for a taken id or shortcut, the Studio’s keys, or a
 	ctx.commands.register({ id: 'a.one', label: '一', keys: 'Mod-Shift-d', run });
 	assert.throws(() => ctx.commands.register({ id: 'a.one', label: '一', run }), /已经有叫 a.one 的命令/u);
 	assert.throws(() => ctx.commands.register({ id: 'b.two', label: '二', keys: 'shift-mod-D', run }), /已经给了命令 a.one/u);
-	assert.throws(() => ctx.commands.register({ id: 'b.save', label: '存', keys: 'Mod-s', run }), /Studio 或浏览器自己的/u);
-	assert.throws(() => ctx.commands.register({ id: 'b.copy', label: '复制', keys: 'Mod-C', run }), /Studio 或浏览器自己的/u);
+	assert.throws(() => ctx.commands.register({ id: 'b.save', label: '存', keys: 'Mod-s', run }), /RetainNote 或浏览器自己的/u);
+	assert.throws(() => ctx.commands.register({ id: 'b.copy', label: '复制', keys: 'Mod-C', run }), /RetainNote 或浏览器自己的/u);
 	assert.throws(() => ctx.commands.register({ id: 'b.three', label: '三', places: ['toolbar'], run }), /没有 toolbar 这个地方/u);
 	assert.throws(() => ctx.commands.register({ id: 'B three', label: '三', run }), /id 要用小写字母开头/u);
 	assert.throws(() => ctx.commands.register({ id: 'b.four', label: ' ', run }), /要有 label/u);
@@ -109,7 +109,7 @@ test('a panel is refused for a taken key, the Studio’s own tabs, or no way to 
 	const draw = () => {};
 	ctx.panels.register({ key: 'chat', label: '对话', draw });
 	assert.throws(() => ctx.panels.register({ key: 'chat', label: '对话', draw }), /已经有叫 chat 的面板/u);
-	assert.throws(() => ctx.panels.register({ key: 'terminal', label: '终端', draw }), /Studio 自己的/u);
+	assert.throws(() => ctx.panels.register({ key: 'terminal', label: '终端', draw }), /RetainNote 自己的/u);
 	assert.throws(() => ctx.panels.register({ key: 'Chat', label: '对话', draw }), /小写字母开头/u);
 	assert.throws(() => ctx.panels.register({ key: 'notes', label: '', draw }), /要有 label/u);
 	assert.throws(() => ctx.panels.register({ key: 'notes', label: '便签' }), /draw\(pane\)/u);

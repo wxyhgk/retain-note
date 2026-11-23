@@ -56,7 +56,7 @@ test('设置 › Notion: a key Notion does not take, said so; one it does, whom 
 	await expect(shown.locator('#notion-settings-status')).toHaveClass(/is-error/u);
 	await shown.locator('#notion-token').fill(notion.token);
 	await shown.locator('#notion-settings-save').click();
-	await expect(shown.locator('#notion-settings-status')).toHaveText('已连上 Notion：我的工作区（集成「Studio」）');
+	await expect(shown.locator('#notion-settings-status')).toHaveText('已连上 Notion：我的工作区（集成「RetainNote」）');
 	await expect(shown.locator('#notion-token')).toHaveValue('');
 	await expect(shown.locator('#notion-token')).toHaveAttribute('placeholder', '已保存（不改就空着）');
 	expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).notion.token).toBe(notion.token);
@@ -90,7 +90,7 @@ test('从 Notion 导入: without a key, sent to 设置; with one, a page shared 
 	// Found again: here already.
 	await workspaceMenu(page, 'import-notion');
 	await dialog.locator('#notion-search').fill('组会');
-	await expect(dialog.locator('.notion-result', { hasText: '组会记录' })).toContainText('已在 Studio');
+	await expect(dialog.locator('.notion-result', { hasText: '组会记录' })).toContainText('已在 RetainNote');
 });
 
 test('⋯ › 发送到 Notion: the first time under a page chosen; again, that page changed; changed there since, asked first', async ({ page }) => {

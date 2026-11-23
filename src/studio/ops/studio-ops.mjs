@@ -248,7 +248,7 @@ export function createStudioOps({ root, site } = {}) {
 			} catch (error) {
 				throw new StudioOpsError(error instanceof Error ? error.message : String(error));
 			}
-			if (!found.configured) throw new StudioOpsError(t('还没有设置按意思搜：在 Studio 的「设置 › AI › 按意思搜」里填向量模型（OpenAI 兼容的 /embeddings），或者用 search_pages 按字找'));
+			if (!found.configured) throw new StudioOpsError(t('还没有设置按意思搜：在 RetainNote 的「设置 › AI › 按意思搜」里填向量模型（OpenAI 兼容的 /embeddings），或者用 search_pages 按字找'));
 			const driveRoot = found.results.some((hit) => hit.kind === 'drive') ? await drive.root() : null;
 			const chats = chatsRootOf(blogRoot);
 			const results = found.results.map(({ kind, slug, path, chat, title, heading, passage, score }) => ({
@@ -259,8 +259,8 @@ export function createStudioOps({ root, site } = {}) {
 				score,
 			}));
 			const said = found.indexing && found.total
-				? t('Studio 正在建立索引（{done}/{total}），结果可能不全', { done: found.done, total: found.total })
-				: results.length ? undefined : t('没有找到：索引可能还没建好（Studio 开着时会在后台建立），或者用 search_pages 按字找');
+				? t('RetainNote 正在建立索引（{done}/{total}），结果可能不全', { done: found.done, total: found.total })
+				: results.length ? undefined : t('没有找到：索引可能还没建好（RetainNote 开着时会在后台建立），或者用 search_pages 按字找');
 			return { ...(driveRoot ? { driveRoot } : {}), results, ...(said ? { note: said } : {}) };
 		},
 
@@ -539,7 +539,7 @@ export function createStudioOps({ root, site } = {}) {
 		/** @param {{ query: string, limit?: number }} args */
 		async searchDrive({ query, limit }) {
 			const root = await drive.root();
-			if (!root) throw new StudioOpsError(t('还没有选资料库的文件夹（在 Studio 的「资料库」里选）'));
+			if (!root) throw new StudioOpsError(t('还没有选资料库的文件夹（在 RetainNote 的「资料库」里选）'));
 			const found = await new DriveText(drive).search(query, { limit });
 			return { root, ...found };
 		},
@@ -586,9 +586,9 @@ export function createStudioOps({ root, site } = {}) {
 		/** How an app is now, asked of the Studio running (its server's state and output, its pages' errors). */
 		async appStatus({ id }) {
 			const url = await studioUrl();
-			if (!url) throw new StudioOpsError(t('Studio 没有开着：小程序的状态要在 Studio 开着时才看得到'));
+			if (!url) throw new StudioOpsError(t('RetainNote 没有开着：小程序的状态要在 RetainNote 开着时才看得到'));
 			const answer = await fetch(new URL(`/api/studio/apps/${encodeURIComponent(String(id ?? ''))}/status`, url)).catch(() => null);
-			if (!answer) throw new StudioOpsError(t('连不上 Studio（{url}）', { url }));
+			if (!answer) throw new StudioOpsError(t('连不上 RetainNote（{url}）', { url }));
 			const status = await answer.json();
 			if (!answer.ok) throw new StudioOpsError(status.error ?? t('没有这个小程序'));
 			return { id, state: status.state, error: status.error, errors: status.errors, log: String(status.log ?? '').split('\n').slice(-60).join('\n') };

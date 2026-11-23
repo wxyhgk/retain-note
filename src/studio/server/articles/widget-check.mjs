@@ -49,7 +49,7 @@ async function launchBrowser() {
 	try {
 		({ chromium } = await import('playwright-core'));
 	} catch {
-		throw new WidgetCheckError(t('检查交互模块要用 Playwright：在 Studio 的文件夹里运行 npm install'));
+		throw new WidgetCheckError(t('检查交互模块要用 Playwright：在 RetainNote 的文件夹里运行 npm install'));
 	}
 	try {
 		return await chromium.launch();
@@ -57,7 +57,7 @@ async function launchBrowser() {
 		try {
 			return await chromium.launch({ channel: 'chrome' });
 		} catch {
-			throw new WidgetCheckError(t('找不到能用的浏览器：装 Chrome，或者在 Studio 的文件夹里运行 npx playwright install chromium'));
+			throw new WidgetCheckError(t('找不到能用的浏览器：装 Chrome，或者在 RetainNote 的文件夹里运行 npx playwright install chromium'));
 		}
 	}
 }

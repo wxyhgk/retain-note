@@ -229,7 +229,7 @@ test('the author’s apps for an AI: listed from their folders; how one is now, 
 	await assert.rejects(ops.appStatus({ id: 'nothing' }), /没有这个小程序/u);
 });
 
-test('代码仓库 for an AI: one of this machine found and added, one made, listed as the Studio lists them, one taken off', async (t) => {
+test('代码仓库 for an AI: one of this machine found and added, one made, listed as the RetainNote lists them, one taken off', async (t) => {
 	const blog = temporaryBlog(t);
 	const { mkdirSync, writeFileSync } = await import('node:fs');
 	const home = `${blog}-home`;

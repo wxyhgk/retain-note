@@ -58,7 +58,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	await expect(shown.locator('#qq-status')).toHaveText('已发出，看看手机 QQ');
 	await expect.poll(() => qq.state.sent.length).toBe(2);
 	expect(qq.state.sent[1]).toMatchObject({ openid: 'the-author', msg_type: 2 });
-	expect(qq.state.sent[1].text).toContain('Studio 测试消息');
+	expect(qq.state.sent[1].text).toContain('RetainNote 测试消息');
 
 	// 主动告诉你: always, 免打扰, a kind off — kept.
 	await shown.locator('[role="radio"][data-always="true"]').click();

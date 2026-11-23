@@ -28,14 +28,14 @@ test('what is said is told where the author is, marked as the Studio’s; with n
 		'总结一下',
 		'',
 		'<studio-context>',
-		'（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）',
+		'（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）',
 		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
 		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
 		'````markdown',
 		'```py\nx = 1\n```',
 		'````',
 		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
-		'回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接',
+		'回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接',
 		'</studio-context>',
 	].join('\n'));
 });
@@ -174,7 +174,7 @@ test('an AI’s push goes to the Studio’s helper (bin/), which says the author
 	git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']);
 	git(['remote', 'add', 'origin', join(root, 'remote.git')]);
 	const env = { ...process.env, ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), PATH: `${resolve('bin')}:${process.env.PATH}` };
-	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：Studio 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
+	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：RetainNote 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
 	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: NO_PUSH_HELPER }).GIT_CONFIG_KEY_2, 'url.studio-ai-may-not-push::.pushInsteadOf');
 });
 

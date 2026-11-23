@@ -85,7 +85,7 @@ function sayWhyItEnds() {
 	};
 	// Listened to only where listening changes nothing: a listener for a signal, or for a rejection, would change how
 	// the process ends (Node's own way, and tasks.mjs's, which looks at how many listen).
-	process.stdin.prependListener?.('end', () => say('stdin 关了（Studio.app 退出了？）')); // i18n-ignore: developer log
+	process.stdin.prependListener?.('end', () => say('stdin 关了（RetainNote.app 退出了？）')); // i18n-ignore: developer log
 	process.on('uncaughtExceptionMonitor', (error) => say(`没接住的错误：${error?.stack ?? error}`)); // i18n-ignore: developer log
 	process.once('exit', (code) => say(`退出码 ${code}`)); // i18n-ignore: developer log
 }
@@ -483,7 +483,7 @@ export default function studioDev({ site, builds } = {}) {
 					// Only to the Studio's own pages (its frames, the app's own files) and to the author typing the address:
 					// not sandboxed, an app opened by another site would act as the Studio.
 					const site = request.headers['sec-fetch-site'];
-					if (site && site !== 'same-origin' && site !== 'none') return sendJson(response, 403, { error: t('小程序只能在 Studio 里打开') });
+					if (site && site !== 'same-origin' && site !== 'none') return sendJson(response, 403, { error: t('小程序只能在 RetainNote 里打开') });
 					const id = decodePathComponent(appFileMatch[1]);
 					// A project app: what its own development server answers, once it runs (its window starts it).
 					const port = projectApps.port(id);

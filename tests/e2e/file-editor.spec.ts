@@ -85,7 +85,7 @@ test('closed with changes, they are kept', async ({ page }) => {
 	await expect.poll(() => onDisk('assets/data.csv')).toBe('x,y\n1,2\n3,4\n');
 });
 
-test('a text file in the 文件 tab opens in the Studio to edit, not in a browser tab', async ({ page }) => {
+test('a text file in the 文件 tab opens in the RetainNote to edit, not in a browser tab', async ({ page }) => {
 	writeFixtureFile('assets/run.sh', 'xtb mol.xyz --opt\n');
 	await openStudio(page);
 	const row = page.locator('#file-tree .file-row[data-path="assets/run.sh"]');

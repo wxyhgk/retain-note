@@ -42,7 +42,7 @@ import { t } from '@blog/i18n/index.mjs';
  * Codex and pi alike) names them as the `studio` command; once its context was compacted (the calls it had made gone
  * into a summary), pi ran `studio check-page` in its shell instead of check_page, and kept on (11-21).
  */
-const STUDIO_TOOLS_SAID = `Studio 的页面操作你都有现成的工具，直接调用：${[...OPERATIONS.map((operation) => operation.name), 'show_picture'].join('、')}。AGENTS.md 和技能里写的 \`studio 某某-某某\` 命令就是这些工具（连字符换成下划线，参数同名），那是给没有这些工具的 AI 用的；你不要在 bash 里跑 studio 命令。`; // i18n-ignore: prompt
+const STUDIO_TOOLS_SAID = `RetainNote 的页面操作你都有现成的工具，直接调用：${[...OPERATIONS.map((operation) => operation.name), 'show_picture'].join('、')}。AGENTS.md 和技能里写的 \`studio 某某-某某\` 命令就是这些工具（连字符换成下划线，参数同名），那是给没有这些工具的 AI 用的；你不要在 bash 里跑 studio 命令。`; // i18n-ignore: prompt
 
 /** Said in its system prompt each run: models think in English unless asked, and the author reads its thinking. */
 const THINK_IN_CHINESE = '你的思考过程（thinking / reasoning）也一律用简体中文写，和回答一样；代码、命令、文件名、公式照原样。'; // i18n-ignore: prompt
@@ -95,7 +95,7 @@ function studioTools(cwd) {
 	const operations = OPERATIONS.map((operation) => ({
 		name: operation.name,
 		label: names[operation.name] ?? operation.name,
-		description: `${operation.description}（Studio 的操作，直接用这个工具，不用通过 studio 命令）`, // i18n-ignore: for the AI
+		description: `${operation.description}（RetainNote 的操作，直接用这个工具，不用通过 studio 命令）`, // i18n-ignore: for the AI
 		parameters: operation.input,
 		async execute(_id, params) {
 			ops ??= createStudioOps({ root });

@@ -21,7 +21,7 @@ const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mj
 function stateOf(plugin: PluginEntry, studio: PluginStatus | null): { text: string; error: boolean } {
 	if (!plugin.enabled) return { text: t('已关闭'), error: false };
 	const places = [
-		{ status: studio, failed: (error: string) => t('Studio 里没能启动：{error}', { error }), waiting: () => t('Studio 里在等它需要的服务（inject），没有启动') },
+		{ status: studio, failed: (error: string) => t('RetainNote 里没能启动：{error}', { error }), waiting: () => t('RetainNote 里在等它需要的服务（inject），没有启动') },
 		{ status: plugin.server, failed: (error: string) => t('开发服务器上没能启动：{error}', { error }), waiting: () => t('开发服务器上在等它需要的服务（inject），没有启动') },
 	];
 	for (const { status, failed, waiting } of places) {
@@ -53,7 +53,7 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 			const listed = await setPluginEnabled(plugin.id, enabled);
 			await host.setEnabled(plugin.id, enabled);
 			setPlugins(listed);
-			say(enabled ? t('已打开 {id}', { id: plugin.id }) : t('已关闭 {id}；它在 Studio 里注册的东西都撤掉了', { id: plugin.id }));
+			say(enabled ? t('已打开 {id}', { id: plugin.id }) : t('已关闭 {id}；它在 RetainNote 里注册的东西都撤掉了', { id: plugin.id }));
 		} catch (error) {
 			say(errorText(error, t('没能改成')), true);
 		} finally {

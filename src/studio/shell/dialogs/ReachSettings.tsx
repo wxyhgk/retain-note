@@ -103,7 +103,7 @@ function QQSettings() {
 			<Heading>QQ</Heading>
 			<label className="flex items-center justify-between gap-4">
 				<span className="grid gap-0.5">
-					<span className="text-[13px] text-foreground">{t('在 QQ 上收 Studio 的消息、和 AI 说话')}</span>
+					<span className="text-[13px] text-foreground">{t('在 QQ 上收 RetainNote 的消息、和 AI 说话')}</span>
 					<span className="text-xs text-muted-foreground">{t('用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}</span>
 				</span>
 				<Switch id="qq-on" checked={shown.on && set} disabled={!set} onCheckedChange={(on) => void saveQQ({ on }).then(show, failed(t('没能保存')))} />
@@ -222,7 +222,7 @@ function NotifySettings() {
 		<section className="grid gap-4 border-t border-border pt-5">
 			<div className="grid gap-1">
 				<Heading>{t('主动告诉你')}</Heading>
-				<p className="text-xs text-muted-foreground">{t('在电脑前时 Studio 自己提醒你；离开了，发到上面连好的 QQ。')}</p>
+				<p className="text-xs text-muted-foreground">{t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}</p>
 			</div>
 			<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('什么时候发')}>
 				{modes.map((mode) => (

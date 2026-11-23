@@ -52,6 +52,6 @@ export function blockPicture(block, node, file) {
 	const article = file.path ? dirname(file.path) : null;
 	const found = article ? picturePaths(block.fence, node.value).find((path) => existsSync(join(article, ...path.split('/')))) : null;
 	if (found) return { type: 'paragraph', children: [{ type: 'image', url: `./${found}`, alt: block.title }] };
-	file.message(t('「{title}」块在博客上还没有图：在 Studio 里打开这篇，等它画好会自己存一张', { title: block.title }), { place: node.position, source: name, ruleId: 'app-block-picture' });
+	file.message(t('「{title}」块在博客上还没有图：在 RetainNote 里打开这篇，等它画好会自己存一张', { title: block.title }), { place: node.position, source: name, ruleId: 'app-block-picture' });
 	return { type: 'html', value: '' };
 }

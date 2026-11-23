@@ -70,7 +70,7 @@ function lastRunText(run: DreamRun): string {
 	const when = at(run.started);
 	switch (run.status) {
 		case 'running':
-			return t('上次整理：{when}，没做完（Studio 关了）', { when });
+			return t('上次整理：{when}，没做完（RetainNote 关了）', { when });
 		case 'proposed':
 			return run.notes ? t('上次整理：{when}，读了 {read} 个对话、{notes} 篇笔记，提了 {count} 条建议', { when, read: run.read, notes: run.notes, count: run.proposed }) : t('上次整理：{when}，读了 {read} 个对话，提了 {count} 条建议', { when, read: run.read, count: run.proposed });
 		case 'nothing-new':
@@ -343,7 +343,7 @@ function SourceLink({ id, sources }: { id: string; sources: Sources }) {
 		const label = t('笔记「{title}」', { title: sources.title(id) ?? note });
 		if (!open) return <span className="memory-note">{label}</span>;
 		return (
-			<button type="button" className="memory-note underline-offset-2 hover:text-foreground hover:underline" data-slug={note} title={t('在 Studio 里打开这篇笔记')} onClick={open}>
+			<button type="button" className="memory-note underline-offset-2 hover:text-foreground hover:underline" data-slug={note} title={t('在 RetainNote 里打开这篇笔记')} onClick={open}>
 				{label}
 			</button>
 		);
