@@ -386,3 +386,17 @@ test('plugins are listed, and one turned off in the Studio leaves the server unt
 	assert.equal((await call(middleware, { url: '/api/studio/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: 'no' }) })).status, 400);
 	assert.equal((await call(middleware, { url: '/api/studio/plugins', method: 'PUT', body: '{}' })).status, 415);
 });
+
+test('今天 is asked of the server: what there is today, and only the status line’s part with ?light=1', async (t) => {
+	const middleware = await apiFixture(t);
+	const whole = await get(middleware, '/api/studio/today');
+	assert.equal(whole.response.statusCode, 200);
+	const shown = JSON.parse(whole.response.body.toString('utf8'));
+	assert.deepEqual(shown.waiting, []);
+	assert.deepEqual(shown.running, []);
+	assert.deepEqual(shown.jobs, { running: [], done: [], failed: [] });
+	assert.deepEqual(shown.recent.map((entry) => entry.slug), ['api-note']);
+	assert.equal(shown.brief, null);
+	const light = JSON.parse((await get(middleware, '/api/studio/today?light=1')).response.body.toString('utf8'));
+	assert.deepEqual(Object.keys(light).sort(), ['date', 'jobs', 'now', 'qq', 'running', 'waiting']);
+});

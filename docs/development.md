@@ -15,6 +15,7 @@ src/
       dialogs/        弹窗和 ⌘K 搜索框；ask.ts 是别处打开它们用的
     ui/ lib/          shadcn/ui 的组件和 cn()，外壳用
     windows/          独立窗口（显示方式 › 新窗口）：页面 /studio/window 和它与 Studio 主窗口之间的 BroadcastChannel
+    today/            「今天」（TodayDashboard：在等你的对话、正在跑的 AI 和计算、今天的简报、找到的论文、记忆整理的建议、最近在写、今天的定时任务）和它下面的状态行（StatusBar）；数据来自 /api/studio/today，有变化时 /api/studio/events 发 `today`
     editor/           编辑器（Milkdown）和它的块
     pages/            页面：页面树、页面操作、全部文章、页头属性、反链、目录、审阅条、合并冲突（磁盘上改了同一块时选哪一版）、页面快照
     ai/               AI 面板、AI 回答的显示、模型选择、编辑器里的 AI
@@ -31,6 +32,7 @@ src/
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .studio-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；测试用 fake-embeddings.mjs，不调真的服务
       system/         终端、在 Finder 中显示、选文件夹
+      today/          「今天」的数据（today.mjs）：从已有的对话、计算记录、简报、论文、记忆整理、页面、定时任务、QQ 里汇总，不问模型，留几秒
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   studio/serve.mjs         Studio 自己的服务器（Vite）：页面在 studio/page/（render.tsx 画出 /studio、/studio/window）
   plugins/studio-dev.mjs   组装后端（一个 Vite 插件），接口在 studio/server/routes/

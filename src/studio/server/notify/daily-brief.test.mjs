@@ -212,21 +212,17 @@ test('settings: time and what to do when there is nothing, checked', async (t) =
 	await assert.rejects(brief.set({ whenNothing: 'loud' }), { statusCode: 400 });
 });
 
-test('the conversations waiting on the author: a permission not chosen, a question not answered', async () => {
-	const sessions = new Map([
-		['a', { items: [{ kind: 'permission', title: '写文件', chosen: null }] }],
-		['b', { items: [{ kind: 'permission', title: '旧的', chosen: 'allow' }] }],
-		['c', { items: [{ kind: 'question', message: '用哪个基组？', answer: null }] }],
-	]);
+test('the conversations waiting on the author: a permission not chosen, a question not answered; the latest begun first', async () => {
+	const session = (id, title, items) => ({ id, items, summary: () => ({ title }) });
 	const conversations = {
-		list: async () => [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }, { id: 'kept', title: 'K' }],
-		get: (id) => {
-			if (!sessions.has(id)) throw new Error('none');
-			return sessions.get(id);
-		},
+		live: () => [
+			session('a', 'A', [{ kind: 'permission', id: 'p1', title: '写文件', chosen: null }]),
+			session('b', 'B', [{ kind: 'permission', id: 'p2', title: '旧的', chosen: 'allow' }]),
+			session('c', 'C', [{ kind: 'question', id: 'q1', message: '用哪个基组？', answer: null }]),
+		],
 	};
 	assert.deepEqual(await waitingIn(/** @type {any} */ (conversations)), [
-		{ id: 'a', title: 'A', what: ['写文件'] },
-		{ id: 'c', title: 'C', what: ['用哪个基组？'] },
+		{ id: 'c', title: 'C', what: ['用哪个基组？'], asks: [{ id: 'q1', kind: 'question' }] },
+		{ id: 'a', title: 'A', what: ['写文件'], asks: [{ id: 'p1', kind: 'permission' }] },
 	]);
 });

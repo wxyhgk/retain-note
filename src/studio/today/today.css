@@ -1,0 +1,23 @@
+/*
+ * 今天 (TodayDashboard.tsx) and the status line (StatusBar.tsx): what Tailwind's classes do not say. A thing at work
+ * has a thin line at its foot that runs while it does (how far it is, no one knows): a short gray stretch going across;
+ * still, for those who asked for less motion. The AI's dot breathes while it works.
+ */
+/* Under the words of its row (past the icon: 14px in, 32px, 12px apart), clear of the line between rows. */
+.today-progress { position: absolute; right: 14px; bottom: 5px; left: 58px; height: 2px; overflow: hidden; border-radius: 2px; background: var(--studio-fill); pointer-events: none; }
+.today-progress::after { position: absolute; top: 0; bottom: 0; left: 0; width: 24%; border-radius: 2px; background: rgba(var(--gray), 0.5); content: ''; animation: today-run 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes today-run {
+	from { transform: translateX(-100%); }
+	to { transform: translateX(420%); }
+}
+.today-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: rgb(var(--gray)); }
+.today-dot[data-tone='busy'] { animation: today-breathe 1.6s ease-in-out infinite; }
+.today-dot[data-tone='waiting'] { background: rgb(var(--gray-dark)); box-shadow: 0 0 0 2px rgba(var(--gray), 0.22); }
+.today-dot[data-tone='off'] { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(var(--gray), 0.7); }
+@keyframes today-breathe {
+	50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.today-progress::after { width: 100%; opacity: 0.35; animation: none; }
+	.today-dot[data-tone='busy'] { animation: none; }
+}
