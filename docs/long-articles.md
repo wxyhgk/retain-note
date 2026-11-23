@@ -17,7 +17,7 @@ Mac 应用（WebKit）里，先打开另一篇文章，再从列表点这篇：
 
 ## 第一轮：每次改动的工作量跟着改动走
 
-最初每停手一次，Studio 都把整篇写成两遍 Markdown，再和原文整篇对比。文章越长越慢，跟改了多少无关。
+最初每停手一次，RetainNote 都把整篇写成两遍 Markdown，再和原文整篇对比。文章越长越慢，跟改了多少无关。
 
 - **按块写 Markdown**（`src/studio/editor/blockwise-markdown.ts`）。ProseMirror 改动时，没动过的节点还是原来那个对象，所以每块写出的 Markdown 按节点对象记住，下次只写改过的一两块。
   - 相邻的两个列表要一起写，否则写出来会连成一个列表。
@@ -78,7 +78,7 @@ Mac 应用（WebKit）里，先打开另一篇文章，再从列表点这篇：
 
 这一轮查出来几个跟编辑器无关、但同样拖慢打开的地方：
 - 文件面板要知道文章引用了哪些文件，原来在文章显示之前就整篇解析一次（0.34 秒），现在放到显示之后。
-- Studio 页面原来要等文章全部打开才露出来，现在第一段画出来就露出来。
+- RetainNote 页面原来要等文章全部打开才露出来，现在第一段画出来就露出来。
 - 合并时增量切块的起点如果是别的文章的上次编辑结果，跟这篇几乎没有共同部分，等于整篇重切（收尾卡 0.4 秒）。现在只用同一篇原文的结果。
 - 同一份正文只切一次块：分段时顺便切出的块会记住，合并和文件面板直接用。
 
@@ -144,5 +144,5 @@ Mac 应用（WebKit）里，先打开另一篇文章，再从列表点这篇：
 - WebKit 里点目录、来回滚动：`tests/e2e/long-article-webkit.spec.ts`。要先装 WebKit：`npx playwright install webkit`。
 - 分段显示的正确性：`tests/e2e/long-article-parts.spec.ts`。在页面上设 `window.STUDIO_PARTS = { from, first, rest }`，就能让短文章也按很小的段打开，每种块都会落在段的边界上。
 - 切块：`tests/incremental-sync.test.ts`。它在全部文章上随机改几千次，并按各种长度分段，结果都要和整篇切的一样。
-- 测试页：「Studio 功能测试」下的「超长文章：500 页 OCR」，在 Studio 里直接打开试。
+- 测试页：「Studio 功能测试」下的「超长文章：500 页 OCR」，在 RetainNote 里直接打开试。
 - 书的窗口：`tests/book-window.test.ts`（窗口前后的原文拼回去和原文一样）、`tests/e2e/book-window.spec.ts`（滚到底再滚回来、远处的修改存在原处、目录、读到哪）。

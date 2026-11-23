@@ -1,6 +1,6 @@
 # @blog/process
 
-Studio 替作者运行的程序：后台任务、在作者的登录 shell 里跑的命令、跟着服务器一起结束的进程组。
+RetainNote 替作者运行的程序：后台任务、在作者的登录 shell 里跑的命令、跟着服务器一起结束的进程组。
 
 | 导出（`tasks.mjs`） | 内容 |
 |---|---|
@@ -11,6 +11,6 @@ Studio 替作者运行的程序：后台任务、在作者的登录 shell 里跑
 | `loginShell(shell)` | 能用 `exec "$@"` 的登录 shell（fish 这类换成 `/bin/sh`） |
 | `commandWords(line)` | 一行命令拆成参数（引号里的算一个） |
 
-规矩：只引用 `node:*` 和 `@blog/i18n`。插件要在服务器上起进程，也用这里的 `endWithServer`，不要只 `spawn` 不登记（Studio 停下时会留下孤儿进程）。
+规矩：只引用 `node:*` 和 `@blog/i18n`。插件要在服务器上起进程，也用这里的 `endWithServer`，不要只 `spawn` 不登记（RetainNote 停下时会留下孤儿进程）。
 
 测试：`test/`，`npm run test:server` 会跑。

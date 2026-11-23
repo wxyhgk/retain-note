@@ -1,6 +1,6 @@
 # @blog/i18n
 
-Studio 的多语言。代码里写中文原文，交给 `t()`：
+RetainNote 的多语言。代码里写中文原文，交给 `t()`：
 
 ```ts
 import { t } from '@blog/i18n/index.mjs';

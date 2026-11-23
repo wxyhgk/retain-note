@@ -1,6 +1,6 @@
 # @blog/office
 
-在网页里看 Word、PowerPoint、Excel：博客和 Studio 都用这一份。文件只在浏览器里读，不上传到别处。
+在网页里看 Word、PowerPoint、Excel：博客和 RetainNote 都用这一份。文件只在浏览器里读，不上传到别处。
 
 | 文件 | 内容 |
 |---|---|

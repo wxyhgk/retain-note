@@ -1,6 +1,6 @@
 # @blog/compute
 
-笔记里的计算：一个 ```` ```job ```` 块就是一个 xtb 或 CREST 计算，页面上只是一张两行的卡片，双击打开详情窗口：结果、设置、输出、历史。在窗口里点「运行」（⌘↩），每次运行都留在文章里。博客和 Studio 都用这一份。
+笔记里的计算：一个 ```` ```job ```` 块就是一个 xtb 或 CREST 计算，页面上只是一张两行的卡片，双击打开详情窗口：结果、设置、输出、历史。在窗口里点「运行」（⌘↩），每次运行都留在文章里。博客和 RetainNote 都用这一份。
 
 ````markdown
 ```job id=water-opt program=xtb args="--opt tight --alpb water" host=local title="水的结构优化" run=20261019-153012
@@ -33,11 +33,11 @@ H   0.000000  -0.757200  -0.469200
 | `programs.mjs` | 计算程序接缝 `ctx.jobs`（`JobPrograms`）和程序的类型（`programs.d.mts`）。程序本身是插件：`plugins/xtb`、`plugins/crest` |
 | `numbers.mjs` | 数值的写法：`signed(value, digits)` 定小数位、负号用 `−` 不用连字符；`minus(text)`。卡片和详情窗口（含博客构建时画的 qc 卡片）都用它 |
 
-这里只是库。把它接进博客和 Studio 的是插件 `plugins/job/`（见 `plugins/README.md`），程序是 `plugins/xtb/`、`plugins/crest/`：
+这里只是库。把它接进博客和 RetainNote 的是插件 `plugins/job/`（见 `plugins/README.md`），程序是 `plugins/xtb/`、`plugins/crest/`：
 
 - `build.mjs`：构建时把 ```job 变成页面上的 figure，读 `run.json`。
 - `page.ts`：博客页面上的卡片和详情窗口，读其余文件。
 - `studio.ts` 和 `studio/`：编辑器里的块、斜杠菜单、计算机器窗口。
-- `server.mjs` 和 `server/`：Studio 开发服务器上真正去跑计算的部分（`job-runs.mjs` 开始、跟进、停止、取回结果；`compute-hosts.mjs` 管计算机器：本机、SSH、Slurm）。
+- `server.mjs` 和 `server/`：RetainNote 开发服务器上真正去跑计算的部分（`job-runs.mjs` 开始、跟进、停止、取回结果；`compute-hosts.mjs` 管计算机器：本机、SSH、Slurm）。
 
 测试：`node --experimental-strip-types --test packages/compute/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。`test/fixtures/` 里是 xtb 6.7.1 和 CREST 3.0.2 的真实输出。

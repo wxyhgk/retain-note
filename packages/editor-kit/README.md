@@ -1,6 +1,6 @@
 # @blog/editor-kit
 
-Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不调后端、不碰打开的文章、不引用 `src/studio`。文章编辑器和 AI 面板的输入框都用这一份，所以公式在两处一样好打，同样的 Markdown 在两处读出来一样。
+RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些**：不调后端、不碰打开的文章、不引用 `src/studio`。文章编辑器和 AI 面板的输入框都用这一份，所以公式在两处一样好打，同样的 Markdown 在两处读出来一样。
 
 | 文件 | 内容 |
 |---|---|
@@ -25,7 +25,7 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 | `near-screen.ts` | 长文章只画屏幕附近的公式、引用这类块 |
 | `changed-range.ts` | 一次编辑改了文档的哪一段，块只在改动附近重画 |
 | `blocks/block-range.ts` | 整块选中（`BlockRangeSelection`）：从页边、空白处、块柄选的块；指着的是哪一块（`selectableBlock`，列表项和引用整个算）；整块选中时的按键（`blockRangeKey`：Esc、回车回到文字里） |
-| `blocks/block-keys.ts` | 块的键盘操作（按键绑定在 Studio 的 `block-key-plugins.ts`）：上下移动、复制一份、⇧↑ 扩到整块、⌘A、`[ ]` 变待办、`[文字](地址)` 变链接、列表开头 ⌫ 出列表、点最后一块下面接着写 |
+| `blocks/block-keys.ts` | 块的键盘操作（按键绑定在 RetainNote 的 `block-key-plugins.ts`）：上下移动、复制一份、⇧↑ 扩到整块、⌘A、`[ ]` 变待办、`[文字](地址)` 变链接、列表开头 ⌫ 出列表、点最后一块下面接着写 |
 | `blocks/paragraph-breaks.ts` | 段落里的换行字符拆成段落（`softBreakTransaction`、`paragraphBreakPlugin`），只看改动附近 |
 | `blocks/table-actions.ts` | 表格块菜单里对整张表的操作：行列互换、列宽平均分 |
 | `blocks/cjk-spacing.ts` | 中英文之间加空格（`spaceOutCjk`），代码和公式不动 |
@@ -41,9 +41,9 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 | `blocks/heading-numbers.ts` | 标题编号（只显示，不写进文章）：`showHeadingNumbers(view, on)` |
 | `blocks/touches.ts` | 一点小动作（照 ArcMD 的做法和数值）：待办勾上时框弹一下、勾从左画出来（`taskCheckSpring`，动画在 `blocks.css`）；拖表格的列边、分栏的中缝到两边差不多一样宽时吸过去，上面一个 `50% · 50%` 小标签（`snapSplit`、`snapWidth`、`tableColumnSnap`）；每栏至少 48px。`prefers-reduced-motion` 时不动 |
 | `blocks/table-breaks.ts` | 表格单元格里 ↩、⇧↩ 是换行（`tableCellBreaks`） |
-| `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 Studio 的选中色、编辑器尺寸（`--studio-select`、`--studio-select-edge`、`--studio-editor-width`、`--studio-editor-padding`、`--studio-fs-caption`、`--studio-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
+| `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 RetainNote 的选中色、编辑器尺寸（`--studio-select`、`--studio-select-edge`、`--studio-editor-width`、`--studio-editor-padding`、`--studio-fs-caption`、`--studio-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
 
-块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 Studio 里（`src/studio/editor/`）：它们接着 Studio 的 AI、子页面、插件的块、文件这些。
+块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 RetainNote 里（`src/studio/editor/`）：它们接着 RetainNote 的 AI、子页面、插件的块、文件这些。
 
 用法：
 

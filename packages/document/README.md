@@ -1,6 +1,6 @@
 # @blog/document
 
-文章的 Markdown 在 Studio 里怎么拆、怎么写回：开头的属性（frontmatter）和正文分开，正文切成一块块，每块记着在文件里的位置；编辑器交回来的正文只替换改过的块，没改的地方原样保留。编辑器、文章的打开和保存、Studio 的后端、给 AI 用的工具都用这一份。
+文章的 Markdown 在 RetainNote 里怎么拆、怎么写回：开头的属性（frontmatter）和正文分开，正文切成一块块，每块记着在文件里的位置；编辑器交回来的正文只替换改过的块，没改的地方原样保留。编辑器、文章的打开和保存、RetainNote 的后端、给 AI 用的工具都用这一份。
 
 | 文件 | 内容 |
 |---|---|
@@ -15,4 +15,4 @@
 | `empty-lines.ts` | 文末空行的处理 |
 | `types.ts` | 类型；`ArticleProperties` 是页头的属性 |
 
-测试在 `test/`：`node --experimental-strip-types --test packages/document/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。仓库根目录的 `tests/incremental-sync.test.ts` 也测它（用 `tests/fixtures/articles` 的示例文章，还对照 Studio 的 `referenced-files.ts`），`tests/article-store.test.ts` 测 Studio 怎么拿着打开的文章。
+测试在 `test/`：`node --experimental-strip-types --test packages/document/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。仓库根目录的 `tests/incremental-sync.test.ts` 也测它（用 `tests/fixtures/articles` 的示例文章，还对照 RetainNote 的 `referenced-files.ts`），`tests/article-store.test.ts` 测 RetainNote 怎么拿着打开的文章。
