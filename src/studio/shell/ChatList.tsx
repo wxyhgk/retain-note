@@ -542,6 +542,12 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 					) : (
 						<span className="chat-row-title min-w-0 flex-1 truncate">{chat.title || t('新对话')}</span>
 					)}
+					{/* The conversation words from the author's phone go to (server/notify/qq-link.mjs). */}
+					{placed?.channel === 'qq' && !naming && (
+						<span className="chat-row-qq flex-none rounded-[4px] border border-border px-1 text-xs leading-4 font-medium text-muted-foreground" title={t('在手机 QQ 上和机器人说的话都发到这个对话')}>
+							QQ
+						</span>
+					)}
 					{byAi && !naming && (
 						<span className="chat-row-ai flex-none rounded-[4px] bg-[var(--studio-fill-2)] px-1 text-xs leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
 							{t('AI 放的')}

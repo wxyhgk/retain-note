@@ -275,7 +275,7 @@ test('代码仓库 for an AI: one of this machine found and added, one made, lis
 
 test('a database made and its rows changed through the operations: create_database, create_page and update_page with props', async (t) => {
 	const blog = temporaryBlog(t);
-	const ops = createStudioOps(root);
+	const ops = createStudioOps({ root });
 	const { slug: project } = await ops.createPage({ title: '项目' });
 	// A database of its own, shown at the end of the page it is under.
 	const { slug: table, columns } = await ops.createDatabase({ title: '计算记录', parent: project, columns: [{ name: '方法', type: 'select' }, { name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }] });
@@ -320,7 +320,7 @@ test('a page’s link put in the page above: at its end, at the end of a heading
 
 test('a page made under another is linked from it (where asked); a database’s row is not; edit_page changes a passage of the text only', async (t) => {
 	const blog = temporaryBlog(t);
-	const ops = createStudioOps(root);
+	const ops = createStudioOps({ root });
 	const page = (slug: string) => readFileSync(join(blog, slug, 'index.md'), 'utf8');
 	const { slug: project } = await ops.createPage({ title: '项目', body: '## 方法\n\n用 B3LYP。\n\n## 结果\n\n能量 -76.4。' });
 	const { slug: basis, linked } = await ops.createPage({ title: '基组的选择', parent: project, link_after: '方法' });
@@ -399,4 +399,78 @@ test('search_pages (every word, from the words kept) and search_passages (the bl
 	assert.deepEqual(under.passages.map((passage) => passage.slug), [ts.slug]);
 	assert.match(String(((await ops.searchPassages({ query: '没有的东西' })) as { note?: string }).note), /search_pages/u);
 	await assert.rejects(ops.searchPassages({ query: '虚频', scope: 'no-such-page' }), /no-such-page/u);
+});
+
+test('tell_author: what the AI tells the author, given to the Studio running (its conversation by default); `retainnote tell "标题"`; read_conversation', async (t) => {
+	const blog = temporaryBlog(t);
+	t.after(() => {
+		delete process.env.RETAINNOTE_URL;
+		delete process.env.RETAINNOTE_CONVERSATION;
+	});
+	// No Studio running: said so.
+	process.env.RETAINNOTE_URL = '';
+	const lone = createStudioOps({ root: blog });
+	await assert.rejects(lone.tellAuthor({ title: '算完了' }), /RetainNote 没有开着/u);
+
+	// The Studio's answer (a stand-in here): what it was asked, kept.
+	const { createServer } = await import('node:http');
+	const asked: Array<{ url: string; type: string; body: Record<string, unknown> }> = [];
+	const studio = createServer((request, response) => {
+		let text = '';
+		request.on('data', (chunk) => (text += chunk));
+		request.on('end', () => {
+			const body = JSON.parse(text || '{}');
+			asked.push({ url: request.url ?? '', type: String(request.headers['content-type']), body });
+			response.setHeader('content-type', 'application/json');
+			if (body.title === '太多') return response.writeHead(429).end(JSON.stringify({ error: '发得太勤了，这条没有发出去' }));
+			response.end(JSON.stringify({ result: 'sent', said: '已告诉作者' }));
+		});
+	});
+	await new Promise<void>((resolve) => studio.listen(0, '127.0.0.1', resolve));
+	t.after(() => studio.close());
+	const url = `http://127.0.0.1:${(studio.address() as { port: number }).port}`;
+	process.env.RETAINNOTE_URL = url;
+	process.env.RETAINNOTE_CONVERSATION = 'chat-20261123-090000';
+	const ops = createStudioOps({ root });
+	assert.deepEqual(await ops.tellAuthor({ title: '优化跑完了', body: '能垒 12.3', urgent: true }), { result: 'sent', said: '已告诉作者', conversation: 'chat-20261123-090000' });
+	assert.deepEqual(asked[0], { url: '/api/retainnote/notify/tell', type: 'application/json', body: { title: '优化跑完了', body: '能垒 12.3', urgent: true, conversation: 'chat-20261123-090000' } });
+	// Another conversation named; pi's, given as its own (pi-agent.mjs): that one.
+	await ops.tellAuthor({ title: '别的', conversation: 'chat-other' });
+	assert.equal(asked[1]!.body.conversation, 'chat-other');
+	const pi = createStudioOps({ root, conversation: 'chat-pi', url });
+	await pi.tellAuthor({ title: 'pi 的' });
+	assert.equal(asked[2]!.body.conversation, 'chat-pi');
+	await assert.rejects(ops.tellAuthor({ title: '太多' }), /发得太勤了/u);
+
+	// On the command line: `retainnote tell "标题" --body …`, as `tell-author --title`.
+	const said = await new Promise<string>((resolve, reject) => {
+		execFile(join(root, 'bin', 'retainnote'), ['tell', '命令行告诉你', '--body', '细节'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+	});
+	assert.equal(JSON.parse(said).result, 'sent');
+	assert.deepEqual(asked.at(-1)!.body, { title: '命令行告诉你', body: '细节', urgent: false, conversation: 'chat-20261123-090000' });
+
+	// read_conversation: the last turns of one kept in chats/ (beside blog/).
+	const { mkdirSync, writeFileSync } = await import('node:fs');
+	// The conversations beside the folder of articles (bundle-paths.mjs chatsRootOf: `<blog>-chats` for one not named blog).
+	const chat = join(`${blog}-chats`, 'chat-20261123-090000', 'ai');
+	mkdirSync(chat, { recursive: true });
+	t.after(() => rmSync(`${blog}-chats`, { recursive: true, force: true }));
+	const items = [
+		{ kind: 'user', id: 'u1', text: '先算 opt' },
+		{ kind: 'message', id: 'm1', text: '好，开始。' },
+		{ kind: 'tool', id: 't1', title: 'xtb' },
+		{ kind: 'message', id: 'm2', text: '能量 -76.4' },
+		{ kind: 'notified', id: 'n1', notice: 'job', title: '计算完成：opt', body: '用时 2 分', at: Date.parse('2026-11-23T09:05:00Z'), page: 'hf' },
+		{ kind: 'user', id: 'u2', text: '再算频率' },
+		{ kind: 'error', id: 'e1', message: 'xtb 没找到\n细节' },
+	];
+	writeFileSync(join(chat, 'conversation.json'), JSON.stringify({ id: 'chat-20261123-090000', title: '算能垒', agent: { id: 'pi', name: 'pi' }, created: '2026-11-23T09:00:00Z', updated: '2026-11-23T09:10:00Z', items }));
+	const read = (await createStudioOps({ root }).readConversation({ id: 'chat-20261123-090000', turns: 5 })) as { title: string; total: number; turns: Array<Record<string, unknown>> };
+	assert.equal(read.title, '算能垒');
+	assert.equal(read.total, 2);
+	assert.deepEqual(read.turns, [
+		{ said: '先算 opt', answer: '能量 -76.4', tools: 1, notices: [{ title: '计算完成：opt', body: '用时 2 分', at: '2026-11-23T09:05:00.000Z', page: 'hf' }] },
+		{ said: '再算频率', tools: 0, ended: 'xtb 没找到' },
+	]);
+	await assert.rejects(createStudioOps({ root }).readConversation({ id: 'chat-20990101-000000' }), /没有这个对话/u);
 });

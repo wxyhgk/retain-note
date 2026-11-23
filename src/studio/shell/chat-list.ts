@@ -58,6 +58,8 @@ export function createChatList(host: ChatListHost) {
 	/** The folders read again (changed here, or told by the server): one read at a time, one more after if asked meanwhile. */
 	let reading: Promise<void> | null = null;
 	let again = false;
+	/** Conversations placed and not listed, the list read anew for once each (one deleted, or never spoken in, stays so). */
+	const lookedFor = new Set<string>();
 	function refreshLibrary(): Promise<void> {
 		if (reading) {
 			again = true;
@@ -67,7 +69,15 @@ export function createChatList(host: ChatListHost) {
 			do {
 				again = false;
 				try {
-					shell.set({ chatLibrary: await readChatLibrary() });
+					const library = await readChatLibrary();
+					shell.set({ chatLibrary: library });
+					// A conversation placed that the list has not got (QQ's, made from the phone): the list read anew, once for it.
+					const known = new Set((shell.get().chats ?? []).map((entry) => entry.id));
+					const unknown = Object.keys(library.chats).filter((id) => !known.has(id) && !lookedFor.has(id));
+					if (unknown.length) {
+						for (const id of unknown) lookedFor.add(id);
+						await refresh();
+					}
 				} catch {
 					// Shown as it was.
 				}

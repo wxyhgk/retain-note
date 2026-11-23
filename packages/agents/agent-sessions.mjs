@@ -47,6 +47,11 @@ const ASLEEP = new Set(['saved', 'closed', 'failed']);
 /** The pictures the author may give with what they say, by extension. */
 /** What says a turn went wrong or was stopped: taken away when it is gone on with (again). */
 const GONE_WRONG = new Set(['error', 'notice', 'stop']);
+/**
+ * What is put after a turn by the host, not by its agent (what it changed of the notes, of the memory; a notice the
+ * author was sent, `notified`): not what the turn ended with.
+ */
+const AFTER_TURN = new Set(['changes', 'remembered', 'notified']);
 
 /** Told an agent other than pi in this process when a turn that failed or was stopped is gone on with (重试, 继续). */
 const AGAIN = '[上一次回答中途出错或被停下了，没有完成。请从中断的地方接着完成我上面的请求；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
@@ -116,9 +121,15 @@ export class AgentSessions {
 	 * @type {((session: AgentSession, event: Record<string, any>) => void) | null}
 	 */
 	changed = null;
+	/**
+	 * The host's: what more goes in the environment of a conversation's agent (and of the programs it runs), as it
+	 * is started: which conversation it is, for one. None: nothing more.
+	 * @type {((session: AgentSession) => Record<string, string>) | null}
+	 */
+	envOf = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Record<string, any>) => void) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: InProcess | null, tell?: import('./telling.mjs').Tell, usage?: UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Record<string, any>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -126,9 +137,10 @@ export class AgentSessions {
 	 * how the agents are told where the author is (telling.mjs; none: `plainTell`, no host's conventions); `usage`: where
 	 * what each turn used is noted, as its agent says it (none: not noted); `afterTurn`: told of each turn over (none: no one);
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
-	 * `changed`: told each change of a listed conversation
+	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null }) {
+		this.envOf = envOf;
 		this.binFolder = binFolder;
 		this.usageLog = usage;
 		this.#inProcess = inProcess;
@@ -265,7 +277,7 @@ export class AgentSessions {
 	async #open(session, agent, env, again) {
 		session.usageLog = this.usageLog;
 		const path = `${this.binFolder}${delimiter}${env.PATH ?? (await this.#loginPath())}`;
-		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again, inProcess: this.#inProcess });
+		await session.open(commandWords(agent.acp), { ...this.env, ...env, ...(this.envOf?.(session) ?? {}), PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
 			session.close();
 			throw Object.assign(new Error(t('RetainNote 正在停下')), { statusCode: 503 });
@@ -1049,7 +1061,7 @@ class AgentSession {
 		const gone = [];
 		for (let at = this.items.length - 1; at > asked; at -= 1) {
 			if (GONE_WRONG.has(this.items[at].kind)) gone.unshift(this.items[at]);
-			else if (this.items[at].kind !== 'changes' && this.items[at].kind !== 'remembered') break;
+			else if (!AFTER_TURN.has(this.items[at].kind)) break;
 		}
 		this.#drop(gone);
 		this.#setState('running');

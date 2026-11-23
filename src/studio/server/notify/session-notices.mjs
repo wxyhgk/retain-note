@@ -127,7 +127,7 @@ export function turnNotice(session) {
 	const title = conversationTitle(session);
 	const conversation = session.id;
 	// What the turn ended with (what it changed, listed after it, is not).
-	const end = turn.findLast((item) => item.kind !== 'changes' && item.kind !== 'remembered' && item.kind !== 'memory');
+	const end = turn.findLast((item) => item.kind !== 'changes' && item.kind !== 'remembered' && item.kind !== 'memory' && item.kind !== 'notified');
 	if (end?.kind === 'error') {
 		return { kind: 'ai-done', title: t('AI 出错了：{title}', { title }), body: cut(String(end.message ?? '').split('\n')[0], 300), key: `ai-failed:${conversation}:${end.id}`, conversation };
 	}

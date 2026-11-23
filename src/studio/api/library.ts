@@ -18,6 +18,8 @@ export type ChatPlaced = {
 	at?: number;
 	/** 先问我 (设置 › AI › 对话整理): where the AI would put it, waiting for 放进 or 不用 (server/ai/chat-filing.mjs). */
 	suggest?: { folder?: string; newFolder?: { name: string; parent: string | null }; why: string; at: number };
+	/** The conversation words from the author's phone go to (QQ: server/notify/qq-link.mjs): marked so in the list. */
+	channel?: 'qq';
 };
 
 export type ChatLibraryShown = { folders: ChatFolder[]; chats: Record<string, ChatPlaced> };

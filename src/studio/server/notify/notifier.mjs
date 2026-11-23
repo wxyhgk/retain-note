@@ -17,11 +17,16 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * - Sent once: a message with a `key` (job:<id>:<run>, automation:<task>:<run>…) is not sent again (kept on disk, the
  *   latest), so a restart, or the same thing noticed twice, says it once.
  *
+ * - 消息: each one, whatever became of it (but a kind turned off, or one sent before), kept in the inbox the author
+ *   reads in the Studio (notice-inbox.mjs); the page shows it as it comes. What the page says by itself at the Mac (a
+ *   calculation over, the AI done or waiting) is kept there as read.
+ *
  * Kinds: `job` (a calculation over), `ai-done`, `ai-waiting` (a question or a permission), `automation` (a scheduled
- * task's result worth telling), `brief` (每天简报), `found` (what was found for the author), `test`.
+ * task's result worth telling), `brief` (每天简报), `found` (what was found for the author), `ai-message` (what an AI
+ * wrote to the author itself: tell_author, ai-messages.mjs), `test`.
  */
 
-/** @typedef {'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found' | 'test'} NoticeKind */
+/** @typedef {'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found' | 'ai-message' | 'test'} NoticeKind */
 
 /**
  * @typedef {object} Notice
@@ -30,14 +35,22 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {string} [body] Markdown, short (a channel may cut it)
  * @property {string | null} [key] the same key is sent once
  * @property {string | null} [conversation] the AI panel's conversation it is about (a reply from the channel goes to it)
+ * @property {string | null} [page] the page (an article's folder) it is about: opened from the inbox
  * @property {boolean} [urgent] said in 免打扰 hours too (the AI waiting on a permission the author set it to ask)
  * @property {boolean} [force] sent whatever the settings (away or not, the kind off, 免打扰): an answer to what the
  *   author asked from the channel itself (QQ), which they are waiting for there; still once per key
+ * @property {boolean} [recorded] in the inbox already (one held for 免打扰, sent when they end)
  */
 
 /** @typedef {{ name: string, ready(): boolean, send(notice: Notice): Promise<void> }} Channel */
 
-export const KINDS = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found'];
+export const KINDS = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
+/**
+ * Kinds the page says by itself as they happen, to an author at the Mac (a calculation over: plugins/job; the AI done
+ * or waiting: the AI panel's dot, its message, the Mac's notification): kept in the inbox as read then, so that one
+ * thing is not called for twice, and the count is of what the author has not been told.
+ */
+const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
 /** Minutes without a sign of the author before they are away. */
 const AWAY_AFTER = 10;
 /** Keys of what was sent, the latest kept. */
@@ -77,12 +90,14 @@ export class Notifier {
 	#writing = Promise.resolve();
 
 	/**
-	 * @param {{ settingsFile: string, sentFile?: string | null, now?: () => number }} options `sentFile`: the keys sent
-	 * (none: kept in memory only); `now`: for tests
+	 * @param {{ settingsFile: string, sentFile?: string | null, inbox?: import('./notice-inbox.mjs').NoticeInbox | null, now?: () => number }} options
+	 * `sentFile`: the keys sent (none: kept in memory only); `inbox`: where each is kept for the author to read in the
+	 * Studio (none: not kept); `now`: for tests
 	 */
-	constructor({ settingsFile, sentFile = null, now = Date.now }) {
+	constructor({ settingsFile, sentFile = null, inbox = null, now = Date.now }) {
 		this.settingsFile = settingsFile;
 		this.sentFile = sentFile;
+		this.inbox = inbox;
 		this.now = now;
 		this.#lastSeen = now();
 	}
@@ -138,8 +153,9 @@ export class Notifier {
 	}
 
 	/**
-	 * A notice for the author: sent to the ready channels when they are away (or `always`), the kind on, not in 免打扰
-	 * hours (held till they end, unless `urgent`), and its key not sent before. Never throws.
+	 * A notice for the author: kept in the inbox (but a kind turned off, or one sent before); sent to the ready channels
+	 * when they are away (or `always`), the kind on, not in 免打扰 hours (held till they end, unless `urgent`), and its
+	 * key not sent before. Never throws.
 	 * @param {Notice} notice
 	 * @returns {Promise<'sent' | 'here' | 'off' | 'held' | 'again' | 'nowhere'>} what became of it (for tests and logs)
 	 */
@@ -148,21 +164,36 @@ export class Notifier {
 			const settings = await this.settings();
 			const asked = notice.kind === 'test' || notice.force === true;
 			if (!asked && !settings.kinds[notice.kind]) return 'off';
-			if (!asked && !settings.always && !(await this.away())) return 'here';
-			const channels = [...this.#channels.values()].filter((channel) => channel.ready());
-			if (!channels.length) return 'nowhere';
-			if (notice.key && (await this.#sent()).includes(notice.key)) return 'again';
-			const until = notice.urgent || asked ? null : inQuiet(quietWindow(settings.quiet), this.now());
-			if (until) {
-				this.#hold(notice, until);
-				return 'held';
+			let outcome = 'sent';
+			let channels = [];
+			let until = null;
+			if (!asked && !settings.always && !(await this.away())) outcome = 'here';
+			else {
+				channels = [...this.#channels.values()].filter((channel) => channel.ready());
+				until = notice.urgent || asked ? null : inQuiet(quietWindow(settings.quiet), this.now());
+				if (!channels.length) outcome = 'nowhere';
+				else if (notice.key && (await this.#sent()).includes(notice.key)) outcome = 'again';
+				else if (until) outcome = 'held';
 			}
+			if (outcome !== 'again' && !notice.recorded) await this.#record(notice, outcome);
+			if (outcome === 'held') this.#hold(notice, until);
+			if (outcome !== 'sent') return outcome;
 			if (notice.key) await this.#mark(notice.key);
 			await Promise.all(channels.map((channel) => channel.send(notice).catch((error) => console.warn(`[studio] ${channel.name}: ${error instanceof Error ? error.message : error}`))));
 			return 'sent';
 		} catch (error) {
 			console.warn(`[studio] notice: ${error instanceof Error ? error.message : error}`);
 			return 'nowhere';
+		}
+	}
+
+	/** Kept in the inbox, if there is one; never in the way of sending it. */
+	async #record(notice, outcome) {
+		if (!this.inbox) return;
+		try {
+			await this.inbox.add(notice, outcome, { read: outcome === 'here' && SAID_BY_THE_PAGE.has(notice.kind) });
+		} catch (error) {
+			console.warn(`[studio] inbox: ${error instanceof Error ? error.message : error}`);
 		}
 	}
 
@@ -173,8 +204,9 @@ export class Notifier {
 		this.#holdTimer = setTimeout(() => {
 			this.#holdTimer = null;
 			const held = this.#held.splice(0);
-			if (held.length === 1) void this.send({ ...held[0], urgent: true });
-			else if (held.length) void this.send({ kind: held[0].kind, title: t('免打扰时攒下的 {count} 件事', { count: held.length }), body: held.map((each) => `- ${each.title}`).join('\n'), urgent: true });
+			// Each in the inbox already, as it came.
+			if (held.length === 1) void this.send({ ...held[0], urgent: true, recorded: true });
+			else if (held.length) void this.send({ kind: held[0].kind, title: t('免打扰时攒下的 {count} 件事', { count: held.length }), body: held.map((each) => `- ${each.title}`).join('\n'), urgent: true, recorded: true });
 		}, Math.max(1000, until - this.now()));
 		this.#holdTimer.unref?.();
 	}

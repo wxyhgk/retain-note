@@ -1,4 +1,5 @@
 import type { SemanticProgress } from '../api/semantic.ts';
+import type { InboxEvent } from '../api/notices.ts';
 
 /** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
 export type DiskChange = { slug: string; paths: string[] };
@@ -75,4 +76,17 @@ export function watchChatLibrary(onChange: () => void): () => void {
 	const heard = () => onChange();
 	news().addEventListener('chat-library', heard);
 	return () => news().removeEventListener('chat-library', heard);
+}
+
+/** Listens for 消息: a notice added to the inbox, or some read (`notice`: server/notify/notice-inbox.mjs). */
+export function watchNotices(onEvent: (event: InboxEvent) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			onEvent(JSON.parse(event.data) as InboxEvent);
+		} catch {
+			// Not news of the inbox.
+		}
+	};
+	news().addEventListener('notice', heard as EventListener);
+	return () => news().removeEventListener('notice', heard as EventListener);
 }

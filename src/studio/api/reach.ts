@@ -5,7 +5,7 @@ export type NotifyShown = {
 	awayAfter: number;
 	always: boolean;
 	quiet: string;
-	kinds: Record<'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found', boolean>;
+	kinds: Record<'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found' | 'ai-message', boolean>;
 	channels: Array<{ name: string; ready: boolean }>;
 	away: boolean;
 };

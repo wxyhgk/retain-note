@@ -1,11 +1,12 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
 
-import { Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
+import { BellRing, Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { AsideRecord, ChangedFile, Conversation, ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
+import { noticeKindName } from '../../common/inbox';
 import { isPicture, pictureUrl, renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { answerWords } from './asked-list';
 import { PageIcon } from './PagePeek';
@@ -781,6 +782,32 @@ function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compact
 	);
 }
 
+/**
+ * A notice the Studio sent the author's phone, put in 「QQ 上的对话」 as it came (server/notify/qq-link.mjs): the
+ * Studio's, a quiet card apart from what was said, so that what the author says after it is read as about it.
+ */
+function Notified({ item }: { item: Extract<ConversationItem, { kind: 'notified' }> }) {
+	const { actions } = useItems();
+	const at = new Date(item.at);
+	const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+	return (
+		<div className="ai-notified" data-notice={item.notice}>
+			<p className="ai-notified-head">
+				<BellRing aria-hidden />
+				<span className="ai-notified-kind">{t('发到 QQ 的通知 · {kind}', { kind: noticeKindName(item.notice) })}</span>
+				<time dateTime={at.toISOString()}>{time}</time>
+			</p>
+			<p className="ai-notified-title">{item.title}</p>
+			{item.body ? <Markdown text={item.body} className="ai-notified-body" /> : null}
+			{item.page ? (
+				<button type="button" className="ai-status-fix ai-notified-open" onClick={() => actions.openArticle(item.page!)}>
+					{t('打开页面')}
+				</button>
+			) : null}
+		</div>
+	);
+}
+
 /** The fix for what most often fails, a login or a key: where to set them, right there. */
 export function SettingsFix() {
 	const { actions } = useItems();
@@ -834,7 +861,7 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
 	// What a turn changed (of the notes, of the memory), listed after it, is not what it ended with (its error's buttons,
 	// 继续 after a stop, stay).
-	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered');
+	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered' && entry.kind !== 'notified');
 	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
 	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
@@ -950,5 +977,7 @@ export const Item = memo(function Item({ item, last, tool, tried, inCard, asides
 			return <Memory item={item} />;
 		case 'remembered':
 			return <Remembered item={item} />;
+		case 'notified':
+			return <Notified item={item} />;
 	}
 });

@@ -88,7 +88,13 @@ export type ConversationItem =
 	 * it added to, changed or taken out (its path in the memory folder, its text before and after: null for none, the
 	 * lines added and taken out, `more` those not listed; `large`: too large to keep, not undone); `undone` once put back (撤销), `kept` those changed since, left.
 	 */
-	| { kind: 'remembered'; id: string; changes: RememberedFile[]; undone?: true; kept?: string[] };
+	| { kind: 'remembered'; id: string; changes: RememberedFile[]; undone?: true; kept?: string[] }
+	/**
+	 * A notice the Studio sent the author (to their phone: src/studio/server/notify/qq-link.mjs), put in 「QQ 上的对话」
+	 * as it came (the host's, not the author's words): `notice` its kind (job, ai-done…), what it is about (another
+	 * conversation, a page); `told` once its AI has been told of it (with what was said next).
+	 */
+	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; told?: boolean };
 
 /** A file of the memory a turn wrote (the `remembered` item). */
 export type RememberedFile = { path: string; before: string | null; after: string | null; added: string[]; removed: string[]; more?: number; large?: true };

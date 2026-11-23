@@ -25,6 +25,8 @@ import { goalSaid } from './goal.mjs';
  * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
  * @property {boolean} [cite] the host asks each answer to say where in the notes what it says comes from (its words
  *   for it, if any: the Studio's, `[slug#L12-L18]`; plainTell: none)
+ * @property {Array<{ title: string, body?: string, at: number, conversation?: string | null, page?: string | null }>} [notices]
+ *   what the host told the author (a phone's notice) since the conversation last spoke, put in it as it came: told once
  * @property {string[]} [rules] how the host asks this one thing said to be answered, in its words (a scheduled task's
  *   run: begin with [quiet] when there is nothing new, quiet.mjs)
  * @property {{ folder: string, conversation?: string | null, index: string, preferences: string, cut?: boolean, key?: string }} [memory]
@@ -60,7 +62,7 @@ const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.mat
  * @param {PromptContext} [where]
  * @param {'all' | 'standing' | 'message'} [part]
  */
-function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [] } = {}, part = 'all') {
+function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [], notices = [] } = {}, part = 'all') {
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
@@ -74,6 +76,7 @@ function plainContext({ article, selection, mentions = [], files = [], history, 
 	}
 	if (message) for (const mention of mentions) lines.push(`提到的文件：${mention.path}`); // i18n-ignore: for the AI
 	if (message && files.length) lines.push('附上的文件：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
+	if (message && notices.length) lines.push('上次说话以后告诉作者的事：', ...notices.map((notice) => `- ${notice.title}`)); // i18n-ignore: for the AI
 	if (message) lines.push(...rules);
 	return lines.length ? `<context>\n${lines.join('\n')}\n</context>` : '';
 }

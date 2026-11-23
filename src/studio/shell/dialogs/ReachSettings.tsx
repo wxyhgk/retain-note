@@ -18,6 +18,7 @@ const kinds = (): Array<{ id: keyof NotifyShown['kinds']; label: string }> => [
 	{ id: 'automation', label: t('定时任务有新东西') },
 	{ id: 'brief', label: t('每天简报') },
 	{ id: 'found', label: t('找到你可能感兴趣的') },
+	{ id: 'ai-message', label: t('AI 发来的消息（AI 主动告诉你的事）') },
 ];
 
 /** How the connection is, in words. */
@@ -196,10 +197,11 @@ function NotifySettings() {
 	const [away, setAway] = useState('');
 	const [quiet, setQuiet] = useState('');
 	const [status, setStatus] = useState({ text: '', error: false });
-	const take = (next: NotifyShown) => {
+	/** What the server says now; the fields typed in taken from it only when they were what changed (or at first). */
+	const take = (next: NotifyShown, changed?: Parameters<typeof saveNotify>[0]) => {
 		setShown(next);
-		setAway(String(next.awayAfter));
-		setQuiet(next.quiet);
+		if (!changed || changed.awayAfter !== undefined) setAway(String(next.awayAfter));
+		if (!changed || changed.quiet !== undefined) setQuiet(next.quiet);
 	};
 	useEffect(() => {
 		notifyShown().then(take, (error: unknown) => setStatus({ text: errorText(error, t('读不到设置')), error: true }));
@@ -207,7 +209,8 @@ function NotifySettings() {
 	const change = (what: Parameters<typeof saveNotify>[0]) =>
 		void saveNotify(what).then(
 			(next) => {
-				take(next);
+				// Another field being typed in meanwhile (免打扰 as 总是发 is saved) is left as it is.
+				take(next, what);
 				setStatus({ text: t('已保存'), error: false });
 			},
 			(error: unknown) => setStatus({ text: errorText(error, t('没能保存')), error: true }),

@@ -10,6 +10,8 @@ const text = (description) => ({ type: 'string', description });
 /**
  * @typedef {object} Operation
  * @property {string} name
+ * @property {string} [alias] another name on the command line (`retainnote tell` for tell_author)
+ * @property {string} [positional] the parameter a word without --name gives on the command line (`retainnote tell "标题"`)
  * @property {string} description
  * @property {{ type: 'object', properties: Record<string, any>, required?: string[] }} input
  * @property {(ops: ReturnType<typeof import('./studio-ops.mjs').createStudioOps>, args: any) => Promise<unknown>} run
@@ -307,6 +309,36 @@ export const OPERATIONS = [
 		description: '在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几个，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchDrive(args),
+	},
+	{
+		name: 'read_conversation',
+		description: '读 RetainNote 里的一个 AI 对话（chats/<id>/）最近几轮：作者说的话、AI 的回答（每轮最后说的那段），还有对话里记下的通知。QQ 上的对话里通知说「关于对话 chat-…」时，用它看那个对话做了什么。只读。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				id: text('对话的 id，比如 chat-20261123-101500'), // i18n-ignore: for the AI
+				turns: { type: 'number', description: '最近几轮，默认 3，最多 20' }, // i18n-ignore: for the AI
+			},
+			required: ['id'],
+		},
+		run: (ops, args) => ops.readConversation(args),
+	},
+	{
+		name: 'tell_author',
+		alias: 'tell',
+		positional: 'title',
+		description: '主动告诉作者一件事：放进 RetainNote 的「消息」；作者不在电脑前时也发到作者的 QQ。只在这些时候用：作者让你做完或有结果时告诉他；一个长任务做完了、出错了或卡住要作者来定。普通的回答不要用（作者在看着对话）。有频率限制：同一个对话每分钟最多一条，一天一共最多 20 条。要 RetainNote 开着。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				title: text('一句话：什么事（手机上先看到的就是它）'), // i18n-ignore: for the AI
+				body: text('细节，Markdown，短一点（几行）'), // i18n-ignore: for the AI
+				urgent: { type: 'boolean', description: 'true：作者的免打扰时间也马上发。只给真急的事' }, // i18n-ignore: for the AI
+				conversation: text('关于哪个对话（id）；不写就是你所在的这个对话'), // i18n-ignore: for the AI
+			},
+			required: ['title'],
+		},
+		run: (ops, args) => ops.tellAuthor(args),
 	},
 	{
 		name: 'list_apps',
