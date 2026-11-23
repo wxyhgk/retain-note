@@ -300,11 +300,14 @@ export class AgentSessions {
 	 * author has dragged them (`order.json`), in that order, those new since (not in it) first.
 	 */
 	async list() {
+		// Read from chats/ first, what is in memory looked at after: one read back meanwhile (opened as this was
+		// read) is then listed as it is in memory, not left out of both.
+		const records = this.store ? await this.store.list() : [];
+		const rank = new Map(((await this.store?.order()) ?? []).map((id, index) => [id, index]));
 		const live = [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).reverse();
 		// Kept ones never spoken to (begun as pages, left empty) are not listed.
-		const kept = this.store ? (await this.store.list()).filter((record) => !this.#sessions.has(record.id) && record.items?.some((item) => item.kind === 'user')).map(AgentSession.summaryOf) : [];
+		const kept = records.filter((record) => !this.#sessions.has(record.id) && record.items?.some((item) => item.kind === 'user')).map(AgentSession.summaryOf);
 		const all = [...live.map((session) => session.summary()), ...kept];
-		const rank = new Map(((await this.store?.order()) ?? []).map((id, index) => [id, index]));
 		if (!rank.size) return all;
 		const placed = (entry) => rank.get(entry.id) ?? -1;
 		return all
@@ -564,6 +567,8 @@ class AgentSession {
 	usageLog = null;
 	/** What its agent last said the conversation has cost (in this adapter: a new one starts again from nothing). */
 	#costSaid = null;
+	/** What was said, as of when `updated` was last set (saidKey): a save with nothing new said keeps `updated`. */
+	#said = '';
 	/**
 	 * The model its agent last said it used (Claude Code, with what the conversation cost: `_meta['_claude/model']`), for
 	 * the turn's tokens said just after, so that both are one model's.
@@ -616,7 +621,9 @@ class AgentSession {
 		this.slug = slug;
 		this.models = models;
 		this.created = new Date().toISOString();
+		/** When it was last spoken in (said to, or said something): the list's order. Opened, woken, its model chosen: not. */
 		this.updated = this.created;
+		this.#said = saidKey(this);
 		/** Where it is kept as a page (chats/…/index.md), if it is. */
 		this.page = null;
 		/** The last item put on that page (null: none yet). */
@@ -653,6 +660,7 @@ class AgentSession {
 		session.madePage = true;
 		// Kept before pages were added to turn by turn: all of it was written on it.
 		session.pageThrough = record.pageThrough === undefined ? session.items.at(-1)?.id ?? null : record.pageThrough;
+		session.#said = saidKey(session);
 		return session;
 	}
 
@@ -712,7 +720,12 @@ class AgentSession {
 
 	/** It as kept in chats/ (chat-store.mjs): leave still asked, refused, as it will be once it is read back. */
 	record() {
-		this.updated = new Date().toISOString();
+		// Only when something new was said: opening it, waking it, choosing its model must not move it in the list.
+		const said = saidKey(this);
+		if (said !== this.#said) {
+			this.#said = said;
+			this.updated = new Date().toISOString();
+		}
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
 		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 	}
@@ -1690,6 +1703,12 @@ const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.ac
 
 /** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
 const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
+
+/** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides. */
+function saidKey(session) {
+	const last = session.items.at(-1);
+	return `${session.items.length}|${last?.id ?? ''}|${last ? JSON.stringify(last).length : 0}|${session.asides?.length ?? 0}`;
+}
 
 /** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither. */
 const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});

@@ -54,7 +54,8 @@ function clean(): void {
 const list = (page: Page) => page.locator('#chat-list');
 const part = (page: Page, id: string) => list(page).locator(`[data-part="${id}"]`);
 const folderRow = (page: Page, name: string) => list(page).locator('.chat-folder-row', { has: page.locator('.chat-folder-title', { hasText: new RegExp(`^${name}$`, 'u') }) });
-const chatIn = (page: Page, where: string, title: string) => list(page).locator(`.chat-row[data-section="${where}"]`, { hasText: title });
+/** A conversation in a part, by its whole title (another file's 「代码 乙问题」 is not 「乙」). */
+const chatIn = (page: Page, where: string, title: string) => list(page).locator(`.chat-row[data-section="${where}"]`, { has: page.locator('.chat-row-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
 const inFolder = (page: Page, id: string) => list(page).locator(`.chat-row[data-in="${id}"]`);
 const chosen = (page: Page) => list(page).locator(`.chat-row.is-chosen[data-chat^="${SEEDED}"]`);
 /** The made-up conversations in a part (others the tests' server may hold from other files left out). */
@@ -160,7 +161,7 @@ test('folders made from ＋ and a folder’s menu (inside it), renamed in place;
 	await picker.getByRole('textbox').fill('OCR 调研');
 	await picker.getByRole('option', { name: '新建文件夹「OCR 调研」' }).click();
 	await expect(folderRow(page, 'OCR 调研').locator('.chat-folder-count')).toHaveText('1');
-	await expect(part(page, 'loose')).toHaveCount(0);
+	await expect(seededIn(page, 'loose')).toHaveCount(0);
 	await folderRow(page, 'OCR 调研').click();
 	await inFolder(page, folderNamed('OCR 调研')!.id).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '移到…' }).click();
@@ -329,7 +330,9 @@ test('the old folded away: folders left alone two weeks under 其他文件夹, c
 
 	// 未归类: this week's; older ones under 更早.
 	await expect(seededIn(page, 'loose').locator('.chat-row-title')).toHaveText(['没归类的']);
-	await expect(part(page, 'loose').locator('.chat-part-title')).toHaveText('未归类（3）');
+	// Counted all of them, 更早 too (others the tests' server holds from other files besides).
+	const loose = Number((await part(page, 'loose').locator('.chat-part-title').textContent())?.match(/^未归类（(\d+)）$/u)?.[1]);
+	expect(loose).toBeGreaterThanOrEqual(3);
 	await list(page).locator('.chat-earlier[data-section="loose"]').click();
 	await expect(seededIn(page, 'loose').locator('.chat-row-title')).toHaveText(['没归类的', '上个月没归类的', '很久没归类的']);
 
@@ -502,4 +505,22 @@ test('＋ on a folder: a new conversation, in it once something is said', async 
 	await page.reload();
 	await expect(list(page).locator('.chat-row', { hasText: '文件夹里的' })).toHaveCount(0);
 	expect(existsSync(join(chats(), id))).toBe(false);
+});
+
+test('opened, the others stay where they are: a conversation clicked does not go up the list (nor once the page is loaded again)', async ({ page }) => {
+	seedChat(1, '前天的', 2);
+	seedChat(2, '大前天的', 3);
+	seedChat(3, '四天前的', 4);
+	await openChats(page);
+	const order = () => seededIn(page, 'loose').locator('.chat-row-title');
+	await expect(order()).toHaveText(['前天的', '大前天的', '四天前的']);
+	await chatIn(page, 'loose', '四天前的').click();
+	await expect(chatIn(page, 'loose', '四天前的')).toHaveClass(/\bactive\b/u);
+	// Its agent woken, its model chosen again, saved: none of it is speaking in it.
+	await page.waitForTimeout(1500);
+	await expect(order()).toHaveText(['前天的', '大前天的', '四天前的']);
+	await chatIn(page, 'loose', '大前天的').click();
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(order()).toHaveText(['前天的', '大前天的', '四天前的']);
 });
