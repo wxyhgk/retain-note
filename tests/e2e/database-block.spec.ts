@@ -817,7 +817,7 @@ test('a page of only a database: opened, not framed as chosen (the editor chose 
 		await expect(block(p)).toHaveClass(/\bis-selected\b/u);
 		expect(await framed()).toBe('none');
 		// The editor used (focused, the block still chosen): framed.
-		await editor(p).evaluate((element) => (element.closest('.ProseMirror') ?? element.querySelector('.ProseMirror') ?? element as HTMLElement).focus());
+		await editor(p).evaluate((element) => ((element.closest('.ProseMirror') ?? element.querySelector('.ProseMirror') ?? element) as HTMLElement).focus());
 		await expect(block(p)).toHaveClass(/\bis-selected\b/u);
 		await expect.poll(framed).not.toBe('none');
 	} finally {
