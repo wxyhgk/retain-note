@@ -238,7 +238,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 				return true;
 			}
 			default:
-				throw new Error(t('Studio 不认识 {method}', { method }));
+				throw new Error(t('RetainNote 不认识 {method}', { method }));
 		}
 	}
 

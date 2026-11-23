@@ -232,7 +232,7 @@ test('a calculation that ends with the Studio behind another app’s window: sai
 	await expect.poll(notices, { timeout: 20_000 }).toEqual([{ title: '计算完成', body: '水的优化 · H2O · 《Studio 测试夹具》' }]);
 });
 
-test('a calculation on another page that ends with the Studio in front: a message, and 去看看 opens that page at its block', async ({ page }) => {
+test('a calculation on another page that ends with the RetainNote in front: a message, and 去看看 opens that page at its block', async ({ page }) => {
 	const other = 'job-elsewhere';
 	writeArticle(other, `---\ntitle: 别处的计算\npubDate: 2026-11-01\ndraft: true\n---\n\n一段。\n\n\`\`\`job id=far-opt program=xtb args="--opt" host=local title=远处的优化\n${WATER}\n\`\`\`\n`);
 	try {

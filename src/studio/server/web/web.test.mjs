@@ -223,7 +223,7 @@ test('a link said alone in the AI panel is read first and told with what was sai
 	assert.equal(done.failed, undefined);
 	assert.match(done.output, /读到「DFT 入门：从 Hohenberg–Kohn 定理说起」，\d+ 个字/u);
 	const told = contextBlock(done.context, 'message');
-	assert.match(told, /用户发来的链接，Studio 已经替你读好了/u);
+	assert.match(told, /用户发来的链接，RetainNote 已经替你读好了/u);
 	assert.match(told, /<web-page>\n[\s\S]*## 能量泛函[\s\S]*\n<\/web-page>/u);
 	assert.match(told, /回答只依据上面读到的内容/u);
 	// Not in pi's system prompt: it goes with what was said.
@@ -257,7 +257,7 @@ test('in a conversation, a link said alone is read before the agent is told it, 
 	assert.equal(step.status, 'completed');
 	assert.match(step.output, /读到「DFT 入门：从 Hohenberg–Kohn 定理说起」/u);
 	const told = session.items.findLast((item) => item.kind === 'message').text;
-	assert.match(told, /\/article\n\n<studio-context>[\s\S]*Studio 已经替你读好了[\s\S]*## 能量泛函[\s\S]*<\/web-page>/u);
+	assert.match(told, /\/article\n\n<studio-context>[\s\S]*RetainNote 已经替你读好了[\s\S]*## 能量泛函[\s\S]*<\/web-page>/u);
 	// The page not read: the step failed, the agent told why, not to make it up.
 	session.prompt(`上下文 ${web.base}/missing`);
 	await answered(2);

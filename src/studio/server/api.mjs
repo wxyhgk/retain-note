@@ -72,12 +72,12 @@ export class StudioApi {
 		const remoteAddress = request.socket.remoteAddress ?? '';
 		const isLoopback = remoteAddress === '::1' || remoteAddress === '127.0.0.1' || remoteAddress.startsWith('::ffff:127.');
 		try {
-			if (!isLoopback) throw refuse(403, t('Studio 只允许本机访问'));
-			if (!fromStudio(request)) throw refuse(403, t('只有 Studio 自己的页面能访问 Studio 的接口'));
+			if (!isLoopback) throw refuse(403, t('RetainNote 只允许本机访问'));
+			if (!fromStudio(request)) throw refuse(403, t('只有 RetainNote 自己的页面能访问 RetainNote 的接口'));
 			const path = raw.slice('/api/studio'.length);
 			const method = request.method ?? 'GET';
 			const found = this.#match(method, path);
-			if (!found) throw refuse(404, t('Studio API 不存在'));
+			if (!found) throw refuse(404, t('RetainNote API 不存在'));
 			const { route, params } = found;
 			if (method === 'POST' || method === 'PUT') assertContentType(request, route.body);
 			const answer = await route.handler({
@@ -92,7 +92,7 @@ export class StudioApi {
 			const { status, value } = readReply(answer);
 			sendJson(response, status, value);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : t('Studio 操作失败');
+			const message = error instanceof Error ? error.message : t('RetainNote 操作失败');
 			const status = Number.isInteger(error?.statusCode) ? error.statusCode : 500;
 			// What it was, for the page to tell one refusal from another (`changed`, `parent`): a word of the Studio's own, not Node's (`ENOENT`).
 			const code = typeof error?.code === 'string' && /^[a-z][a-z-]{0,30}$/u.test(error.code) ? error.code : undefined;

@@ -266,7 +266,7 @@ export class AgentSessions {
 		await session.open(commandWords(agent.acp), { ...this.env, ...env, PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
 			session.close();
-			throw Object.assign(new Error(t('Studio 正在停下')), { statusCode: 503 });
+			throw Object.assign(new Error(t('RetainNote 正在停下')), { statusCode: 503 });
 		}
 	}
 

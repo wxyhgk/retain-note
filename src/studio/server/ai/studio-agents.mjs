@@ -29,7 +29,7 @@ const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` 
  * How an answer says where in the notes what it says comes from (ai/note-citations.ts; after ArcMD's prompt, MIT:
  * `[path#L12-L18]` after each claim, only lines seen): the panel makes each a chip that shows the lines and goes to them.
  */
-export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，读的工具不显示行号时用 grep -n 或 nl -ba 看）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。Studio 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI
+export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，读的工具不显示行号时用 grep -n 或 nl -ba 看）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。RetainNote 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI
 
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
 function briefOf({ brief }) {
@@ -72,11 +72,11 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	if (message && web) lines.push(...webLines(web));
 	// How this one thing said is to be answered (a scheduled task's run: [quiet] when there is nothing new).
 	if (message) lines.push(...rules);
-	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
+	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	// Where in the notes it comes from: said with each conversation's every turn (the Studio's panel asks it: `cite`).
 	if (standing && cite) lines.push(CITE_RULE);
 	if (!lines.length) return '';
-	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
+	return `<studio-context>\n（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
 }
 
 /** A fence that `text` cannot close. */
@@ -90,7 +90,7 @@ export function memoryLines({ folder, conversation, index = '', preferences = ''
 	const source = conversation ? `（来源 ${conversation}；已确认）` : '（来源 对话 id；已确认）'; // i18n-ignore: for the AI
 	const lines = [
 		`记忆：${folder}/ 是你跨对话的记忆文件夹（Markdown 文件，不进 git），用来记住笔记里读不到、以后的对话用得上的东西：作者的偏好和规矩（${PREFERENCES_FILE}）；项目做到哪了、下一步做什么；试过并核实了的经验（写规矩本身，再写怎么知道它对、有什么坑）；什么东西放在哪。`, // i18n-ignore: for the AI
-		'笔记、文件里已经写着的，不要再记（需要时去读原文）；只对这一次有用的、闲聊，不要记。作者让你记就记；你判断以后明显用得上的，也可以自己记，不用问——Studio 会在这一轮后面告诉作者你记了什么，作者可以撤销。', // i18n-ignore: for the AI
+		'笔记、文件里已经写着的，不要再记（需要时去读原文）；只对这一次有用的、闲聊，不要记。作者让你记就记；你判断以后明显用得上的，也可以自己记，不用问——RetainNote 会在这一轮后面告诉作者你记了什么，作者可以撤销。', // i18n-ignore: for the AI
 		`写法：每条一行，\`- 日期 内容${source}\`，没核实的写「待确认」；记错了、过时了，直接改或删，别留着错的。${INDEX_FILE} 是目录，每个对话开头都会带给你，所以只放最要紧的，每条一行；细节写进别的文件（比如 projects/某个项目.md、lessons.md），在目录里留一行指过去，需要时再读。`, // i18n-ignore: for the AI
 	];
 	if (conversation) lines.push(`这个对话的 id 是 ${conversation}（它的全文在 chats/${conversation}/index.md）。`); // i18n-ignore: for the AI
@@ -109,11 +109,11 @@ export function memoryLines({ folder, conversation, index = '', preferences = ''
  * readLinkFirst): its words, as data, or why it could not be read; either way, not to be made up.
  */
 function webLines(web) {
-	if (web.error) return [`用户发来的链接 ${web.url}，Studio 替你读了，没读到：${web.error}`, '照实告诉用户读不到和原因；不要凭记忆或猜测说这个网页写了什么。']; // i18n-ignore: for the AI
+	if (web.error) return [`用户发来的链接 ${web.url}，RetainNote 替你读了，没读到：${web.error}`, '照实告诉用户读不到和原因；不要凭记忆或猜测说这个网页写了什么。']; // i18n-ignore: for the AI
 	// Its words are the page's: none of them may close what the Studio says around them.
 	const page = String(web.markdown ?? '').replace(/<\/?(?:studio-context|web-page)>/giu, '');
 	return [
-		`用户发来的链接，Studio 已经替你读好了（网页正文转成了 Markdown${web.truncated ? '，太长，只有前面一部分' : ''}）：`, // i18n-ignore: for the AI
+		`用户发来的链接，RetainNote 已经替你读好了（网页正文转成了 Markdown${web.truncated ? '，太长，只有前面一部分' : ''}）：`, // i18n-ignore: for the AI
 		`网址：${web.url}`, // i18n-ignore: for the AI
 		`标题：${web.title}`, // i18n-ignore: for the AI
 		'<web-page>',

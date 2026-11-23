@@ -13,7 +13,7 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
 		// Given up by the page itself (a search typed on): as it is.
 		if (error instanceof DOMException && error.name === 'AbortError') throw error;
 		// The connection itself gone ("Load failed", "Failed to fetch"): the server, not what was asked.
-		throw new StudioApiError(t('连不上 Studio 的服务器：它可能正在重启，过一会儿再试'), 0);
+		throw new StudioApiError(t('连不上 RetainNote 的服务器：它可能正在重启，过一会儿再试'), 0);
 	}
 	let data: T & { error?: string };
 	try {
@@ -72,7 +72,7 @@ export function sendFile(url: string, file: File, options: UploadOptions): Promi
 			if (xhr.status >= 200 && xhr.status < 300) resolve(data as { path: string; size: number });
 			else reject(new StudioApiError(data.error || t('上传 {name} 失败', { name: file.name }), xhr.status));
 		});
-		xhr.addEventListener('error', () => reject(new StudioApiError(t('上传 {name} 失败：连不上本地 Studio', { name: file.name }), 0)));
+		xhr.addEventListener('error', () => reject(new StudioApiError(t('上传 {name} 失败：连不上本地 RetainNote', { name: file.name }), 0)));
 		xhr.send(file);
 	});
 }

@@ -209,7 +209,7 @@ test('an output grown too big: its end is kept, saying so; the whole of it stays
 	const done = await until(() => record(article, 'noisy', started.run), (value) => value.state === 'done');
 	assert.ok(done.files.includes('xtb.out'));
 	const kept = await readFile(join(article, 'assets/jobs/noisy', started.run, 'xtb.out'), 'utf8');
-	assert.match(kept, /^\[Studio\] xtb\.out 有 0\.1 MB，这里只有最后 0\.0 MB；完整的文件留在计算机器的运行目录里。\n/u);
+	assert.match(kept, /^\[RetainNote\] xtb\.out 有 0\.1 MB，这里只有最后 0\.0 MB；完整的文件留在计算机器的运行目录里。\n/u);
 	assert.ok(kept.length < 4_200);
 	assert.match(kept, /normal termination of xtb\n$/u);
 	const whole = await readFile(join(project, 'work-far/note/noisy', started.run, 'xtb.out'), 'utf8');

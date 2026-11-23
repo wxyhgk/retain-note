@@ -57,7 +57,7 @@ export function NotionSettings() {
 			<ol className="grid list-decimal gap-1.5 pl-5 text-[13px] leading-relaxed text-muted-foreground">
 				<li>{t('在 Notion 的「设置 › 连接 › 开发或管理集成」（notion.so/profile/integrations）新建一个「内部」集成，复制它的密钥（ntn_ 开头）。')}</li>
 				<li>{t('填到下面，保存。')}</li>
-				<li>{t('在 Notion 里打开要给 Studio 用的页面，右上角 ⋯ ›「连接」› 选这个集成。它下面的子页面、数据库也一起能用。')}</li>
+				<li>{t('在 Notion 里打开要给 RetainNote 用的页面，右上角 ⋯ ›「连接」› 选这个集成。它下面的子页面、数据库也一起能用。')}</li>
 			</ol>
 			<Field label={t('集成的密钥')}>
 				<Input id="notion-token" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={saved ? t('已保存（不改就空着）') : 'ntn_…'} onChange={(event) => setKey(event.target.value)} />

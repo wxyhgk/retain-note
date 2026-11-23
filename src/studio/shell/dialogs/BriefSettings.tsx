@@ -53,7 +53,7 @@ function briefLine(run: ReachRun | null, running: boolean): string {
 		case 'nothing':
 			return t('上次：{when}，没有新的对话、计算和要注意的事，没有生成', { when: at });
 		case 'running':
-			return t('上次：{when}，没做完（Studio 关了）', { when: at });
+			return t('上次：{when}，没做完（RetainNote 关了）', { when: at });
 		default:
 			return t('上次：{when}，没成功：{error}', { when: at, error: run.error });
 	}
@@ -74,7 +74,7 @@ function foundLine(run: ReachRun | null, running: boolean): string {
 		case 'no-interests':
 			return t('上次：{when}，还不知道你关心什么（记忆和最近的笔记里都没有），在下面加几个方向吧', { when: at });
 		case 'running':
-			return t('上次：{when}，没做完（Studio 关了）', { when: at });
+			return t('上次：{when}，没做完（RetainNote 关了）', { when: at });
 		default:
 			return t('上次：{when}，没成功：{error}', { when: at, error: run.error });
 	}

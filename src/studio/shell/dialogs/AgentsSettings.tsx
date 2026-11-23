@@ -26,7 +26,7 @@ export function AgentsSettings() {
 		const wanted = shown.agents.filter((agent) => (agent.id === id ? on : agent.on)).map((agent) => agent.id);
 		try {
 			setShown(await saveAgents(wanted));
-			setStatus({ text: t('已保存；AI 面板下一次读 AI 列表时就是这样（重新打开 Studio 也行）。'), error: false });
+			setStatus({ text: t('已保存；AI 面板下一次读 AI 列表时就是这样（重新打开 RetainNote 也行）。'), error: false });
 		} catch (error) {
 			setStatus({ text: errorText(error, t('没能保存')), error: true });
 		}

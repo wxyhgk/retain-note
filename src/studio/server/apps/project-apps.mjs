@@ -80,7 +80,7 @@ export class ProjectApps {
 	 * @returns {Promise<number>}
 	 */
 	start(id, dev) {
-		if (this.#closed) return Promise.reject(new Error(t('Studio 正在关闭')));
+		if (this.#closed) return Promise.reject(new Error(t('RetainNote 正在关闭')));
 		const known = this.#apps.get(id);
 		if (known?.ready && (known.state === 'starting' || known.state === 'running')) return known.ready;
 		const base = `/studio-apps/${encodeURIComponent(id)}/`;

@@ -38,7 +38,7 @@ const SAY = {
 	article: (text, slug, found) => `「${text}」→ ${slug}${found}`, // i18n-ignore: for the AI
 	titled: (title) => `（标题「${title}」）`, // i18n-ignore: for the AI
 	published: '，已发布', // i18n-ignore: for the AI
-	draft: '，是草稿（Studio 里能打开，博客上发布前打不开）', // i18n-ignore: for the AI
+	draft: '，是草稿（RetainNote 里能打开，博客上发布前打不开）', // i18n-ignore: for the AI
 	missing: '，没有这篇文章（显示成链接，点了打不开）', // i18n-ignore: for the AI
 	links: (count) => `外部链接 ${count} 个`, // i18n-ignore: for the AI
 	formulas: (count) => `行内公式 ${count} 个`, // i18n-ignore: for the AI

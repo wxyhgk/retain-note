@@ -26,7 +26,7 @@ export function setFileOpenWay(click: FileClick, way: FileOpenWay): void {
 }
 
 export function fileOpenWayLabel(way: FileOpenWay): string {
-	if (way === 'studio') return t('在 Studio 里打开');
+	if (way === 'studio') return t('在 RetainNote 里打开');
 	if (way === 'app') return t('用默认程序打开');
 	return /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示');
 }

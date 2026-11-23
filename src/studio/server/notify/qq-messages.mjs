@@ -12,7 +12,7 @@ export const MESSAGE_MAX = 1500;
 export function cut(text, max = MESSAGE_MAX) {
 	const whole = String(text ?? '').trim();
 	if (whole.length <= max) return whole;
-	return `${whole.slice(0, max).trimEnd()}…\n\n${t('（全文在 Studio 里）')}`;
+	return `${whole.slice(0, max).trimEnd()}…\n\n${t('（全文在 RetainNote 里）')}`;
 }
 
 /** What the conversation `session` waits for the author on: a permission, or a question (a form); null for none. */
@@ -51,7 +51,7 @@ const NO = /^(2|拒绝|不|不行|不要|否|no|n)[。！!.]?$/iu; // i18n-ignor
 export function howToAnswer(waiting) {
 	if (waiting.kind === 'permission') return t('回复 1 允许 / 2 拒绝');
 	const form = waiting.form;
-	if (!form) return t('这个问题要在 Studio 里回答');
+	if (!form) return t('这个问题要在 RetainNote 里回答');
 	if (form.kind === 'choice') return [...form.choices.map((choice, index) => `${index + 1}. ${choice.label}`), t('回复序号或者选项的名字')].join('\n');
 	if (form.kind === 'boolean') return t('回复 1 是 / 2 否');
 	return t('直接回复你的回答');
@@ -105,7 +105,7 @@ export function commandOf(text) {
 /** What the bot can be told, for 帮助. */
 export function helpText() {
 	return [
-		`**${t('在 QQ 里用 Studio')}**`,
+		`**${t('在 QQ 里用 RetainNote')}**`,
 		t('直接发一句话：交给 AI（接着最近提醒你的那个对话，或者「QQ 上的对话」），做完把回答发回来'),
 		t('新对话 <要说的话>：开一个新对话'),
 		t('停：停下最近提醒你的那个对话'),

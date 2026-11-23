@@ -232,7 +232,7 @@ export class QQLink {
 			const waiting = about ? waitingOf(this.#live(about)) : null;
 			if (waiting) {
 				const answer = answerOf(content, waiting);
-				if (answer?.studio) return await this.#say(openid, t('这个问题要在 Studio 里回答。'));
+				if (answer?.studio) return await this.#say(openid, t('这个问题要在 RetainNote 里回答。'));
 				if (answer) return await this.#answer(openid, about, waiting, answer);
 			}
 			return await this.#ask(openid, content);
@@ -245,16 +245,16 @@ export class QQLink {
 	async #stranger(openid, command) {
 		const pairing = this.#pairing;
 		if (command?.name === 'bind') {
-			if (!pairing || pairing.expires <= this.now() || pairing.code !== command.code) return this.#say(openid, t('绑定码不对或者过期了：在 Studio 的 设置 › 连接 › QQ 和主动消息 里重新拿一个。'));
+			if (!pairing || pairing.expires <= this.now() || pairing.code !== command.code) return this.#say(openid, t('绑定码不对或者过期了：在 RetainNote 的 设置 › 连接 › QQ 和主动消息 里重新拿一个。'));
 			this.#pairing = null;
 			await this.#save({ owner: openid });
 			this.owner = openid;
-			return this.#say(openid, [t('绑定好了。Studio 有事会在这里告诉你，你也可以在这里和 AI 说话。'), '', helpText()].join('\n'));
+			return this.#say(openid, [t('绑定好了。RetainNote 有事会在这里告诉你，你也可以在这里和 AI 说话。'), '', helpText()].join('\n'));
 		}
 		const last = this.#strangers.get(openid) ?? 0;
 		if (this.now() - last < STRANGER_EVERY) return;
 		this.#strangers.set(openid, this.now());
-		return this.#say(openid, this.owner ? t('这个机器人只为主人服务。') : t('还没有绑定：在 Studio 的 设置 › 连接 › QQ 和主动消息 里拿绑定码，发「绑定 123456」。'));
+		return this.#say(openid, this.owner ? t('这个机器人只为主人服务。') : t('还没有绑定：在 RetainNote 的 设置 › 连接 › QQ 和主动消息 里拿绑定码，发「绑定 123456」。'));
 	}
 
 	/** The conversation last told of, if lately. */

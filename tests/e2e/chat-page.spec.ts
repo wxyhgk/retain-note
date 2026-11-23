@@ -148,7 +148,7 @@ test('a conversation is renamed from its menu (its page’s title too); the newe
 	expect(await place('乙问题')).toBeLessThan(await place('第一个对话'));
 });
 
-test('显示方式 › 悬浮: the AI panel floats over the Studio, moved by its bar, sized from an edge, kept so after a reload; back in the side', async ({ page }) => {
+test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by its bar, sized from an edge, kept so after a reload; back in the side', async ({ page }) => {
 	await page.addInitScript(() => {
 		if (!sessionStorage.getItem('float-test')) {
 			sessionStorage.setItem('float-test', '1');
@@ -239,7 +239,7 @@ test('显示方式 › 新窗口: the AI in a window of its own, told of the art
 	await expect(side.locator('.ai-message').last()).toHaveText('结论是这样的。');
 });
 
-test('the AI in a window of its own at work on the article open: its changes held in the Studio, looked over once its turn is over; 显示方式 there puts it back', async ({ page }) => {
+test('the AI in a window of its own at work on the article open: its changes held in the RetainNote, looked over once its turn is over; 显示方式 there puts it back', async ({ page }) => {
 	await openStudio(page);
 	await page.locator('#side-tab-ai').click();
 	const popup = page.waitForEvent('popup');

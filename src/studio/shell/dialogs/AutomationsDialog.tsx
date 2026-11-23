@@ -48,7 +48,7 @@ const STATUS: Record<AutomationRun['status'], () => string> = {
 
 function runWhy(run: AutomationRun): string {
 	if (run.trigger === 'manual') return t('手动');
-	if (run.missed) return t('补跑（{time} 时 Studio 关着）', { time: at(run.due) });
+	if (run.missed) return t('补跑（{time} 时 RetainNote 关着）', { time: at(run.due) });
 	return t('定时');
 }
 
@@ -91,7 +91,7 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 
 	if (editing) {
 		return (
-			<Frame id="automations-dialog" title={editing.id ? t('改定时任务') : t('新建定时任务')} description={t('到时间，Studio 把这段话发给 AI，就像你在 AI 面板里说的一样。')} className="sm:max-w-[560px]" onClose={() => setEditing(null)}>
+			<Frame id="automations-dialog" title={editing.id ? t('改定时任务') : t('新建定时任务')} description={t('到时间，RetainNote 把这段话发给 AI，就像你在 AI 面板里说的一样。')} className="sm:max-w-[560px]" onClose={() => setEditing(null)}>
 				<TaskForm
 					asked={editing.asked}
 					agents={agents}
@@ -118,7 +118,7 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 		<Frame
 			id="automations-dialog"
 			title={t('定时任务')}
-			description={t('到时间就让 AI 做一件事，比如每天早上看看 ChemRxiv、arXiv 上的新论文。Studio 关着时错过的，下次打开时补跑一次，不会每错过一次就跑一次。')}
+			description={t('到时间就让 AI 做一件事，比如每天早上看看 ChemRxiv、arXiv 上的新论文。RetainNote 关着时错过的，下次打开时补跑一次，不会每错过一次就跑一次。')}
 			className="sm:max-w-[640px]"
 			onClose={onClose}
 		>

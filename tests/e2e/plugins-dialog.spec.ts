@@ -27,7 +27,7 @@ test('the plugins are listed, with what each is and how it is doing', async ({ p
 	await openStudio(page);
 	await openPlugins(page);
 	await expect(row(page, 'job')).toContainText('计算块');
-	await expect(row(page, 'job')).toContainText('构建 · 博客页面 · Studio · 开发服务器');
+	await expect(row(page, 'job')).toContainText('构建 · 博客页面 · RetainNote · 开发服务器');
 	await expect(row(page, 'job').locator('.plugin-state')).toHaveText('运行中');
 	await expect(row(page, 'retainmol')).toContainText('RetainMol 分子编辑器');
 	await expect(toggle(page, 'job')).toBeChecked();

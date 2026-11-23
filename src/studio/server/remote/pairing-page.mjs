@@ -46,7 +46,7 @@ export function pairingPage({ mac }) {
 </style>
 <form id="pair" autocomplete="off">
 	<h1>Studio</h1>
-	<p>${escape(t('这个浏览器还没有配对。在 Mac（{mac}）上的 Studio 里打开「设置 › 其他设备访问」，点「配对一台设备」，把显示的 8 位配对码输进来。', { mac }))}</p>
+	<p>${escape(t('这个浏览器还没有配对。在 Mac（{mac}）上的 RetainNote 里打开「设置 › 其他设备访问」，点「配对一台设备」，把显示的 8 位配对码输进来。', { mac }))}</p>
 	<label>${escape(t('配对码'))}<input id="code" name="code" required maxlength="12" autocapitalize="characters" spellcheck="false" autofocus></label>
 	<label>${escape(t('这台设备叫'))}<input id="name" name="name" maxlength="60"></label>
 	<button id="go" type="submit">${escape(t('配对'))}</button>

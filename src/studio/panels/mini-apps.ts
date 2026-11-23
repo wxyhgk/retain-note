@@ -940,7 +940,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		try {
 			const app = await createApp(name, template);
 			show(app);
-			const kind = template === 'react' ? '一个 Vite + React + TypeScript 项目（Studio 用它自己的开发服务器跑，改了热更新）' : '一页网页（app.html，改了保存窗口自己重新加载）'; // i18n-ignore: said to the AI
+			const kind = template === 'react' ? '一个 Vite + React + TypeScript 项目（RetainNote 用它自己的开发服务器跑，改了热更新）' : '一页网页（app.html，改了保存窗口自己重新加载）'; // i18n-ignore: said to the AI
 			host.askAI(`做小程序「${app.name}」：已经从模板建好了，在 ${app.folder}/，是${kind}。照技能 studio-mini-apps 写。我想要：`); // i18n-ignore: said to the AI
 		} catch (error) {
 			host.toast(error instanceof Error ? error.message : String(error));

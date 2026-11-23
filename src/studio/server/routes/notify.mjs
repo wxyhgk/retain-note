@@ -13,5 +13,5 @@ export function notifyRoutes(api, { notifier }) {
 	});
 	api.get('/notify', () => notifier.shown());
 	api.put('/notify', async ({ json }) => notifier.set(await json()));
-	api.post('/notify/test', async () => ({ result: await notifier.send({ kind: 'test', title: t('Studio 测试消息'), body: t('收到这条，说明 Studio 能主动找到你了。') }) }));
+	api.post('/notify/test', async () => ({ result: await notifier.send({ kind: 'test', title: t('RetainNote 测试消息'), body: t('收到这条，说明 RetainNote 能主动找到你了。') }) }));
 }

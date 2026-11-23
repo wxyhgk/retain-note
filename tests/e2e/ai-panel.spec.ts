@@ -207,7 +207,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await openAi(page);
 	await page.route('**/api/studio/conversations/*/prompt', (route) => route.abort('failed'));
 	await tell(page, '环境');
-	await expect(pane(page).locator('.ai-status')).toContainText('连不上 Studio 的服务器');
+	await expect(pane(page).locator('.ai-status')).toContainText('连不上 RetainNote 的服务器');
 	await expect(input(page)).toHaveText('环境');
 	await page.unroute('**/api/studio/conversations/*/prompt');
 	await pane(page).locator('.ai-status').getByRole('button', { name: '重试' }).click();
@@ -218,7 +218,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 	await page.route('**/api/studio/conversations/*/cancel', (route) => route.abort('failed'));
 	await pane(page).locator('.ai-send').click();
-	await expect(page.locator('.studio-toast')).toContainText('连不上 Studio 的服务器');
+	await expect(page.locator('.studio-toast')).toContainText('连不上 RetainNote 的服务器');
 	await page.unroute('**/api/studio/conversations/*/cancel');
 	await pane(page).locator('.ai-send').click();
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');

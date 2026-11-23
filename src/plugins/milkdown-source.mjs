@@ -78,7 +78,7 @@ export default function milkdownSource({ root = process.cwd(), bundled = process
 			return { resolve: { alias }, server: { watch: { ignored } }, ...(bundled ? { optimizeDeps: { include: ENTRIES, rolldownOptions: { plugins: [bundling()] } } } : {}) };
 		},
 		configResolved(config) {
-			if (!packages.size) config.logger.warn('[milkdown-source] third_party/milkdown 没有拉取，Studio 的编辑器需要它：npm run milkdown:setup'); // i18n-ignore: developer log
+			if (!packages.size) config.logger.warn('[milkdown-source] third_party/milkdown 没有拉取，RetainNote 的编辑器需要它：npm run milkdown:setup'); // i18n-ignore: developer log
 		},
 		resolveId(id, importer, options) {
 			return toSource(this, id, importer, options);

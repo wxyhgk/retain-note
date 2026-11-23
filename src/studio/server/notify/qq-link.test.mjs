@@ -318,6 +318,6 @@ test('words: notices for the phone, answers to what is asked, commands, cutting'
 	assert.deepEqual(answerOf('def2-SVP', waiting).response, { action: 'accept', content: { basis: 'svp' } });
 	assert.match(noticeText({ kind: 'ai-waiting', title: 'AI 在问你' }, { conversationTitle: '算能垒', waiting }), /\*\*AI 在问你\*\*\n对话：算能垒[\s\S]*1\. def2-SVP\n2\. def2-TZVP/u);
 	assert.deepEqual(answerOf('随便', { kind: 'question', item: {}, form: null }), { studio: true });
-	assert.match(cut('字'.repeat(2000)), /（全文在 Studio 里）$/u);
+	assert.match(cut('字'.repeat(2000)), /（全文在 RetainNote 里）$/u);
 	assert.equal(noticeText({ kind: 'job', title: '计算跑完了', body: 'xtb opt' }), '**计算跑完了**\n\nxtb opt');
 });

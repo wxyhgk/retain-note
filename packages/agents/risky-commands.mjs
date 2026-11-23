@@ -98,7 +98,7 @@ export function riskOf(command, cwd) {
 				else if (!rest[index].startsWith('-')) verbs.push(rest[index]);
 			}
 			const [verb, ...more] = verbs;
-			if (verb === 'push') return { refuse: true, why: t('推送由作者自己做，Studio 里的 AI 不推送') };
+			if (verb === 'push') return { refuse: true, why: t('推送由作者自己做，RetainNote 里的 AI 不推送') };
 			if (verb === 'reset' && /--hard\b/u.test(flags)) return { refuse: false, why: t('会丢掉没提交的改动') };
 			if (verb === 'clean' && /-\w*f/u.test(flags)) return { refuse: false, why: t('会删掉没进 git 的文件（笔记大多不在 git 里）') };
 			if ((verb === 'checkout' || verb === 'restore') && (more.includes('.') || rest.includes('--'))) return { refuse: false, why: t('会丢掉没提交的改动') };
@@ -108,10 +108,10 @@ export function riskOf(command, cwd) {
 		if (program === 'rm' && /(^|\s)(-\w*[rR]\w*|--recursive)\b/u.test(flags) && args.some((path) => !temporary(path, cwd))) {
 			return { refuse: false, why: t('会删掉文件夹（删页面请用回收站）') };
 		}
-		if (['kill', 'pkill', 'killall'].includes(program)) return { refuse: false, why: t('可能停掉 Studio 的服务器') };
+		if (['kill', 'pkill', 'killall'].includes(program)) return { refuse: false, why: t('可能停掉 RetainNote 的服务器') };
 		const run = words.join(' ');
 		if (/^(npm|pnpm|yarn|bun) (run )?(dev|start|studio:serve)\b|^(npx )?astro dev\b|serve\.mjs\b/u.test(run)) {
-			return { refuse: false, why: t('会再开一个开发服务器（Studio 已经有一个，不要再开）') };
+			return { refuse: false, why: t('会再开一个开发服务器（RetainNote 已经有一个，不要再开）') };
 		}
 	}
 	return null;

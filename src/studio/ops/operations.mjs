@@ -32,7 +32,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'page_tree',
-		description: '页面树：每个页面和它下面的页面，按 Studio 侧边栏的顺序。', // i18n-ignore: for the AI
+		description: '页面树：每个页面和它下面的页面，按 RetainNote 侧边栏的顺序。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: {} },
 		run: (ops) => ops.pageTree(),
 	},
@@ -74,7 +74,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'semantic_search',
-		description: '按意思找：在页面、资料库的文件（PDF 等的文字）和 AI 对话里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出在哪（页面的文件夹名和标题、资料库里的路径、对话的页面）和那一段的文字，最相近的在前。要作者在 Studio 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
+		description: '按意思找：在页面、资料库的文件（PDF 等的文字）和 AI 对话里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出在哪（页面的文件夹名和标题、资料库里的路径、对话的页面）和那一段的文字，最相近的在前。要作者在 RetainNote 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -156,7 +156,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_page',
-		description: '改一篇正文里的一段：old 是正文里的原文（一字不差，要只出现一次，不够就多带几句前后文），new 是改成的样子（空字符串就是删掉）；all: true 把每一处都改。只改属性之后的正文，属性用 update_page 改。改之前的版本存进历史；Studio 里开着这篇时作者会逐处接受或拒绝。返回改在第几行和改完后页面的问题。在命令行里、或手边没有编辑工具时改正文用它；有编辑工具的，直接编辑 index.md 的正文也行（属性不能这样改）。', // i18n-ignore: for the AI
+		description: '改一篇正文里的一段：old 是正文里的原文（一字不差，要只出现一次，不够就多带几句前后文），new 是改成的样子（空字符串就是删掉）；all: true 把每一处都改。只改属性之后的正文，属性用 update_page 改。改之前的版本存进历史；RetainNote 里开着这篇时作者会逐处接受或拒绝。返回改在第几行和改完后页面的问题。在命令行里、或手边没有编辑工具时改正文用它；有编辑工具的，直接编辑 index.md 的正文也行（属性不能这样改）。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -186,7 +186,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'update_page',
-		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；Studio 里开着这篇时，作者会看到改动并逐处接受或拒绝。', // i18n-ignore: for the AI
+		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -262,7 +262,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'check_widgets',
-		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 Studio、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。', // i18n-ignore: for the AI
+		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, widget: { type: 'integer', description: '第几个交互模块（从 1 数），不填就全部' } }, required: ['slug'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.checkWidgets(args),
 	},
@@ -316,13 +316,13 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'app_status',
-		description: '一个小程序现在怎么样：项目型的开发服务器是否在跑、它最近的输出，以及它的页面（窗口里、文章的块里）最近出的错。改完小程序用它看错误清掉没有。要 Studio 开着。', // i18n-ignore: for the AI
+		description: '一个小程序现在怎么样：项目型的开发服务器是否在跑、它最近的输出，以及它的页面（窗口里、文章的块里）最近出的错。改完小程序用它看错误清掉没有。要 RetainNote 开着。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { id: text('小程序的文件夹名（apps/<文件夹名>）') }, required: ['id'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.appStatus(args),
 	},
 	{
 		name: 'list_repos',
-		description: '列出「代码仓库」里的仓库（作者的 git 仓库：Studio 自己的在 repos/，加上作者添加的本机仓库）：id、名字、路径、说明、分支、最近一次提交、没提交的改动数、语言。要在某个仓库里干活，cd 到它的路径（路径里的 ~ 是家目录）。', // i18n-ignore: for the AI
+		description: '列出「代码仓库」里的仓库（作者的 git 仓库：RetainNote 自己的在 repos/，加上作者添加的本机仓库）：id、名字、路径、说明、分支、最近一次提交、没提交的改动数、语言。要在某个仓库里干活，cd 到它的路径（路径里的 ~ 是家目录）。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: {} },
 		run: (ops) => ops.listRepos(),
 	},
@@ -334,13 +334,13 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'create_repo',
-		description: '在「代码仓库」里新建一个 Studio 自己的仓库：repos/<name>/，带 git、README（写上 description）和第一次提交。之后把代码写进它的路径（list_repos 给出），而不是写进笔记。', // i18n-ignore: for the AI
+		description: '在「代码仓库」里新建一个 RetainNote 自己的仓库：repos/<name>/，带 git、README（写上 description）和第一次提交。之后把代码写进它的路径（list_repos 给出），而不是写进笔记。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { name: text('仓库名：文字、数字和 . _ -'), description: text('一句话说明它是做什么的') }, required: ['name'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.createRepo(args),
 	},
 	{
 		name: 'remove_repo',
-		description: '把一个加进来的本机仓库从「代码仓库」的列表里拿掉（文件夹不动，不删任何东西）。Studio 自己的仓库不能这样删。', // i18n-ignore: for the AI
+		description: '把一个加进来的本机仓库从「代码仓库」的列表里拿掉（文件夹不动，不删任何东西）。RetainNote 自己的仓库不能这样删。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { id: text('list_repos 给出的 id') }, required: ['id'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.removeRepo(args),
 	},

@@ -135,7 +135,7 @@ export function UsageSettings() {
 						</div>
 					</section>
 					<p className="text-xs leading-relaxed text-muted-foreground">
-						{t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 Studio 的缓存里（.studio-cache/ai-usage.jsonl），不进 git。')}
+						{t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 RetainNote 的缓存里（.studio-cache/ai-usage.jsonl），不进 git。')}
 					</p>
 				</>
 			)}

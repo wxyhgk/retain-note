@@ -150,7 +150,7 @@ export class Automations {
 		await this.#change((data) => {
 			for (const run of data.runs) {
 				if (run.status !== 'running' || !this.#leftBehind(run)) continue;
-				Object.assign(run, { status: 'stopped', ended: this.now(), error: t('Studio 关掉时它还在运行，没有做完') });
+				Object.assign(run, { status: 'stopped', ended: this.now(), error: t('RetainNote 关掉时它还在运行，没有做完') });
 			}
 		});
 		if (this.#stopped) return;

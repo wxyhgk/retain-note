@@ -579,7 +579,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			ticking();
 			ticking = null;
 		}
-		if (lost) return say(t('和 Studio 服务器断开了，正在重新连上…'), true);
+		if (lost) return say(t('和 RetainNote 服务器断开了，正在重新连上…'), true);
 		if (conversation?.state === 'starting' && items.length) say(t('正在接上之前的对话（启动 {name}）…', { name: conversation.agent.name }));
 		else if (conversation?.state === 'starting' || (!conversation && starting)) {
 			// Said by begin().

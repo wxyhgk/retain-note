@@ -462,7 +462,7 @@ export class JobRuns {
 				const result = await shell.exec(`cd ${shellPath(entry.folder)} && tail -c ${this.limits.tail} ${shellWord(name)}`, { timeout: 60_000 });
 				if (result.code !== 0) continue;
 				const text = result.stdout.toString('utf8');
-				const note = `[Studio] ${name} 有 ${(size / 1024 / 1024).toFixed(1)} MB，这里只有最后 ${(this.limits.tail / 1024 / 1024).toFixed(1)} MB；完整的文件留在计算机器的运行目录里。\n`; // i18n-ignore: written into the output file
+				const note = `[RetainNote] ${name} 有 ${(size / 1024 / 1024).toFixed(1)} MB，这里只有最后 ${(this.limits.tail / 1024 / 1024).toFixed(1)} MB；完整的文件留在计算机器的运行目录里。\n`; // i18n-ignore: written into the output file
 				await writeFile(local, note + text.slice(text.indexOf('\n') + 1));
 				entry.cut[name] = size;
 				continue;

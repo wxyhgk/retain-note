@@ -93,7 +93,7 @@ export function NotionDialog({ mode, pick, onClose }: NotionAsk & { onClose(): v
 									<span className="min-w-0 flex-1 truncate">{each.title || t('无标题')}</span>
 									{each.kind === 'database' && <span className="flex-none text-xs text-muted-foreground">{t('数据库')}</span>}
 									{each.row && <span className="flex-none text-xs text-muted-foreground">{t('数据库的一行')}</span>}
-									{each.here && <span className="flex-none text-xs text-muted-foreground">{t('已在 Studio')}</span>}
+									{each.here && <span className="flex-none text-xs text-muted-foreground">{t('已在 RetainNote')}</span>}
 								</button>
 							</li>
 						))}

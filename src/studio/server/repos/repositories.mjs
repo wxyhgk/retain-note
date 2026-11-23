@@ -271,7 +271,7 @@ export class Repositories {
 	/** One added taken off the list (its folder left as it is). The Studio's own are not removed here. */
 	async remove(id) {
 		const repository = await this.#one(id);
-		if (repository.own) throw said(t('Studio 自己的仓库在 repos/ 里，不在这里删'), 400);
+		if (repository.own) throw said(t('RetainNote 自己的仓库在 repos/ 里，不在这里删'), 400);
 		await updateSettings(this.settingsFile, (settings) => ({ ...settings, repos: { ...settings.repos, added: (settings.repos?.added ?? []).filter((path) => path !== repository.path) } }));
 		return true;
 	}

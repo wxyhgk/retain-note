@@ -493,7 +493,7 @@ const windows = answerWindows(async (method, args) => {
 		return true;
 	}
 	if (method.startsWith('ai.')) return chat.answerWindow(method, args);
-	throw new Error(t('Studio 不认识 {method}', { method }));
+	throw new Error(t('RetainNote 不认识 {method}', { method }));
 });
 /** Whether a window showing `kind` says it is open within a few seconds. */
 function windowOpened(kind: string): Promise<boolean> {
@@ -1047,7 +1047,7 @@ const opening = pages.openFromList().then(
 		articleActions.offerPendingUndo();
 		refreshGit();
 	},
-	(error) => topBar.error(error instanceof Error ? error.message : t('无法连接本地 Studio')),
+	(error) => topBar.error(error instanceof Error ? error.message : t('无法连接本地 RetainNote')),
 );
 // The page takes over from its picture once it looks the same: the article shown (a long one's first part; the rest
 // comes in after), its files and backlinks listed, its outline drawn.

@@ -75,7 +75,7 @@ export function studioLine(kind: string) {
 				const id = ++asked;
 				const timer = window.setTimeout(() => {
 					waiting.delete(id);
-					reject(new Error(t('Studio 没有开着：这个窗口要 Studio 开着才能用')));
+					reject(new Error(t('RetainNote 没有开着：这个窗口要 RetainNote 开着才能用')));
 				}, PATIENCE);
 				waiting.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
 				channel.postMessage({ type: 'call', from: me, id, method, args } satisfies Message);

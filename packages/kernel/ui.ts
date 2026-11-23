@@ -68,7 +68,7 @@ export class Panels extends Service {
 	/** Adds this tab until the plugin goes; a wrong or taken key throws at once. */
 	register(panel: StudioPanel): () => Promise<void> {
 		if (!KEY_NAME.test(panel?.key ?? '')) throw new UiError(t('面板的 key 要用小写字母开头，只含字母、数字、- 和 _：{key}', { key: panel?.key }));
-		if ((STUDIO_PANELS as readonly string[]).includes(panel.key)) throw new UiError(t('面板 {key} 是 Studio 自己的', { key: panel.key }));
+		if ((STUDIO_PANELS as readonly string[]).includes(panel.key)) throw new UiError(t('面板 {key} 是 RetainNote 自己的', { key: panel.key }));
 		if (this.panels.some((entry) => entry.key === panel.key)) throw new UiError(t('已经有叫 {key} 的面板了', { key: panel.key }));
 		if (typeof panel.label !== 'string' || !panel.label.trim()) throw new UiError(t('面板 {key} 要有 label', { key: panel.key }));
 		if (typeof panel.draw !== 'function') throw new UiError(t('面板 {key} 要有 draw(pane)', { key: panel.key }));
@@ -206,7 +206,7 @@ export class Commands extends Service {
 		const shortcut = command.keys === undefined ? null : parseShortcut(command.keys);
 		if (shortcut) {
 			const name = shortcutName(shortcut);
-			if (RESERVED.has(name)) throw new UiError(t('快捷键 {keys} 是 Studio 或浏览器自己的', { keys: command.keys }));
+			if (RESERVED.has(name)) throw new UiError(t('快捷键 {keys} 是 RetainNote 或浏览器自己的', { keys: command.keys }));
 			const taken = this.commands.find((entry) => entry.shortcut && shortcutName(entry.shortcut) === name);
 			if (taken) throw new UiError(t('快捷键 {keys} 已经给了命令 {id}', { keys: command.keys, id: taken.command.id }));
 		}

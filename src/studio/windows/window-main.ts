@@ -52,7 +52,7 @@ function shutWindow(): void {
 	// The Mac app's window (Tauri's): WebKit takes window.close() as done (window.closed turns true) without the window
 	// shutting, so it is not asked so; Studio.app shuts it seeing this title (or, failing that, going to studio-action://close).
 	if ('__TAURI_INTERNALS__' in window) {
-		tell('关窗：改标题请 Studio.app 关'); // i18n-ignore: developer log
+		tell('关窗：改标题请 RetainNote.app 关'); // i18n-ignore: developer log
 		document.title = 'studio:close';
 		window.setTimeout(() => {
 			tell('关窗：标题没关掉，跳到 studio-action://close'); // i18n-ignore: developer log
@@ -76,11 +76,11 @@ function dockMenu(anchor: HTMLElement, back: (where: Exclude<Layout, 'window'>) 
 		tell(`显示方式：选了 ${where}`); // i18n-ignore: developer log
 		void back(where).then(
 			() => {
-				tell(`显示方式：Studio 已经放回 ${where}`); // i18n-ignore: developer log
+				tell(`显示方式：RetainNote 已经放回 ${where}`); // i18n-ignore: developer log
 				shutWindow();
 			},
 			(error: unknown) => {
-				tell(`显示方式：Studio 没能放回：${error instanceof Error ? error.message : String(error)}`); // i18n-ignore: developer log
+				tell(`显示方式：RetainNote 没能放回：${error instanceof Error ? error.message : String(error)}`); // i18n-ignore: developer log
 				showToast(error instanceof Error ? error.message : String(error), true);
 			},
 		);
@@ -125,7 +125,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 		frame.src = `${home}?${Date.now()}`;
 	});
 	// 显示方式, as in the Studio: back into it, shown there as chosen, at the page it is at here.
-	const layout = barButton('⧉', t('显示方式：放回 Studio 的侧栏、悬浮、全屏'), () =>
+	const layout = barButton('⧉', t('显示方式：放回 RetainNote 的侧栏、悬浮、全屏'), () =>
 		dockMenu(layout, (where) => {
 			let here = '';
 			try {

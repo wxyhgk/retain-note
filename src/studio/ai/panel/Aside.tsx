@@ -115,7 +115,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 				setRunning(event.session.state === 'running');
 			} else if (event.type === 'lost') {
 				setRunning(false);
-				setError(t('和 Studio 的连接断了，关掉再问一次'));
+				setError(t('和 RetainNote 的连接断了，关掉再问一次'));
 			}
 		};
 		return followAside(following, receive);

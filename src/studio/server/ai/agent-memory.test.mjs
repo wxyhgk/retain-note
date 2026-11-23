@@ -80,7 +80,7 @@ test('told each conversation: its folder from the agent’s, the index and the p
 	assert.equal(long.index.split('\n').length, 200);
 });
 
-test('what a turn wrote into it, put after the turn (记下了); the Studio’s own writes meanwhile are not the AI’s; nothing written, nothing put', async (t) => {
+test('what a turn wrote into it, put after the turn (记下了); the RetainNote’s own writes meanwhile are not the AI’s; nothing written, nothing put', async (t) => {
 	const { root, memory, file } = await folder(t);
 	await memory.write('MEMORY.md', '# 记忆\n\n- 旧的一条\n');
 	const chat = conversation(root);

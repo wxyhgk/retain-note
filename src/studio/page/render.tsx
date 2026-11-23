@@ -222,7 +222,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 
 export async function renderStudioWindow({ root, acceptLanguage }: { root: string; acceptLanguage: string | null }): Promise<DrawnPage> {
 	const spoken = await speak(root, acceptLanguage);
-	const title = t('Studio 的窗口');
+	const title = t('RetainNote 的窗口');
 	const { styles } = PAGES.window;
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-studio-locale="${escape(spoken)}">

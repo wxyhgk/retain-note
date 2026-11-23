@@ -229,7 +229,7 @@ export class RemoteAccess {
 			return send(response, 401, { error: t('这台设备还没有配对') });
 		}
 		const port = this.target();
-		if (!port) return send(response, 503, { error: t('Studio 还没有启动完') });
+		if (!port) return send(response, 503, { error: t('RetainNote 还没有启动完') });
 		// `localhost`, not 127.0.0.1: the Studio's server listens on `localhost`, which may be ::1 only (as on macOS); Node tries both.
 		const upstream = httpRequest({ host: 'localhost', port, autoSelectFamily: true, method: request.method, path: request.url, headers: passedOn(request.headers, port) }, (answer) => {
 			const headers = { ...answer.headers };
@@ -252,7 +252,7 @@ export class RemoteAccess {
 			pipeline(answer, squeeze, response, () => {});
 		});
 		upstream.on('error', () => {
-			if (!response.headersSent) send(response, 502, { error: t('连不上 Studio') });
+			if (!response.headersSent) send(response, 502, { error: t('连不上 RetainNote') });
 			else response.destroy();
 		});
 		request.pipe(upstream);

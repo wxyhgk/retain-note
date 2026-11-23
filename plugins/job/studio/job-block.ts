@@ -79,7 +79,7 @@ export function askOfRun(slug: string, title: string, record: RunRecord, number:
 	const question = record.state === 'failed' || record.state === 'lost' ? t('它为什么没成功？该怎么改？') : record.state === 'done' ? t('帮我读一下结果，看看有没有问题。') : record.state === 'cancelled' ? t('它停下时跑到哪一步了？') : t('现在跑到哪一步了？');
 	return [
 		t('看一下计算「{title}」的第 {number} 次运行（{program}，{state}{exit}）：它的文件在 {folder}，输入 {input}，输出 {output}。', { title: title || t('未命名计算'), number, program: record.program, state, exit, folder, input: record.input, output: record.output }),
-		...(problem ? [t('Studio 记下的问题：{problem}', { problem })] : []),
+		...(problem ? [t('RetainNote 记下的问题：{problem}', { problem })] : []),
 		question,
 	].join('\n');
 }

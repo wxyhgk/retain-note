@@ -92,7 +92,7 @@ test('on the blog a video of the article is its cover: the video itself is never
 test('what would be wrong once published is reported: no cover, a cover not there, an address that is no video', async () => {
 	const path = article({ 'assets/run.mp4': 'video' });
 	const none = await render('```video\n./assets/run.mp4\n```\n', path);
-	assert.deepEqual(none.messages, ['video-cover: 视频只在本机，博客上显示它的封面：在 Studio 里点开这个视频做一张封面']);
+	assert.deepEqual(none.messages, ['video-cover: 视频只在本机，博客上显示它的封面：在 RetainNote 里点开这个视频做一张封面']);
 	assert.match(none.html, /<div class="note-video-missing">视频（还没有封面）<\/div>/u);
 	const gone = await render('```video\n./assets/run.mp4\ncover: ./img/gone.jpg\n```\n', path);
 	assert.deepEqual(gone.messages, ['video-cover: 找不到视频的封面 ./img/gone.jpg']);

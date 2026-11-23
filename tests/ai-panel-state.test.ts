@@ -338,7 +338,7 @@ test('words streaming in are drawn once a frame', async () => {
 test('the connection lost is said until it is back', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.tell({ type: 'lost' });
-	assert.deepEqual(panel.state().status, { text: '和 Studio 服务器断开了，正在重新连上…', error: true });
+	assert.deepEqual(panel.state().status, { text: '和 RetainNote 服务器断开了，正在重新连上…', error: true });
 	panel.tell({ type: 'all', session: conversation(), items: [said('u1', '你好')] });
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });

@@ -344,7 +344,7 @@ export class NotionConnector {
 	/** How far a sending (`startSending`) has come: the file going up and how much of it, the files sent; at the end what came of it. */
 	sending(id) {
 		const state = this.#sends.get(id);
-		if (!state) throw new NotionError(t('没有这次发送（Studio 重新打开过？）'), 404, 'no-sending');
+		if (!state) throw new NotionError(t('没有这次发送（RetainNote 重新打开过？）'), 404, 'no-sending');
 		const { at, ...shown } = state;
 		void at;
 		return shown;

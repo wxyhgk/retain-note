@@ -33,7 +33,7 @@ export function pluginRoutes(api, { projectRoot, plugins, pluginSettings }) {
 	for (const method of ['GET', 'POST', 'PUT']) {
 		api.route(method, '/plugins/*rest', async ({ path, query, request, json }) => {
 			const found = (await plugins).routes.match(method, path.slice('/plugins'.length));
-			if (!found) throw refuse(404, t('Studio API 不存在'));
+			if (!found) throw refuse(404, t('RetainNote API 不存在'));
 			const answer = readAnswer(await found.handler({ params: found.params, query, json, request }));
 			return reply(answer.status, answer.value);
 		});
