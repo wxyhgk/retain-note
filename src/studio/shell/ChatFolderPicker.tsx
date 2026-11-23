@@ -13,9 +13,10 @@ type Choice = { kind: 'out' } | { kind: 'folder'; id: string; path: string } | {
 
 /**
  * 移到…: where conversations go, as a small finder at their row: the words typed find folders by their path
- * (「课题 / HF 推导」); 移出文件夹; 新建文件夹 with the words typed as its name, the conversations put in it.
+ * (「课题 / HF 推导」); 移出文件夹; 新建文件夹 with the words typed as its name, the conversations put in it. `onPicked`:
+ * once one is chosen (those chosen in the list let go of).
  */
-export function ChatFolderPicker({ ids, at, library, onClose }: { ids: string[]; at: { x: number; y: number }; library: ChatLibraryShown | null; onClose(): void }) {
+export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids: string[]; at: { x: number; y: number }; library: ChatLibraryShown | null; onClose(): void; onPicked?(): void }) {
 	const act = useActions();
 	const [query, setQuery] = useState('');
 	const [index, setIndex] = useState(0);
@@ -34,6 +35,7 @@ export function ChatFolderPicker({ ids, at, library, onClose }: { ids: string[];
 	async function pick(choice: Choice | undefined): Promise<void> {
 		if (!choice) return;
 		onClose();
+		onPicked?.();
 		if (choice.kind === 'out') return act.placeChats(ids, { folder: null });
 		if (choice.kind === 'folder') return act.placeChats(ids, { folder: choice.id });
 		const made = await act.addChatFolder(choice.name, null);

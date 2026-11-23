@@ -65,8 +65,8 @@ export type ShellActions = {
 	openChat(id: string): void;
 	/** 搜索对话: the conversations found by their words, the one chosen shown. */
 	searchChats(): void;
-	/** A conversation named anew (double-click, its menu), deleted (asked first). */
-	renameChat(chat: Conversation): void;
+	/** A conversation named anew (typed in place in the list: double-click, F2, its menu), deleted (asked first). */
+	renameChat(chat: Conversation, title: string): void;
 	deleteChat(chat: Conversation): void;
 	/** A new conversation, put in `folder`. */
 	newChatIn(folder: string): void;

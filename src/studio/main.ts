@@ -128,7 +128,7 @@ mountShell(shell, {
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	searchChats: () => searchChats((id) => chat.openChat(id)),
-	renameChat: (entry) => chat.chatList.rename(entry),
+	renameChat: (entry, title) => chat.chatList.rename(entry, title),
 	deleteChat: (entry) => chat.chatList.remove(entry),
 	newChatIn: (folder) => void chat.newChatIn(folder),
 	addChatFolder: (name, parent) => chat.chatList.addFolder(name, parent),
