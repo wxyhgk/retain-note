@@ -16,7 +16,7 @@ import { describeLines } from '../../ai/note-citations.ts';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary }) {
+export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, today }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -29,6 +29,9 @@ export function articleRoutes(api, { site, blogRoot, articles, history, manager,
 			if (chatDigest) stops.push(chatDigest.subscribe((id) => send({ id }, 'chat-digest')));
 			// The conversations' folders changed (ai/chat-library.mjs), `event: chat-library`: the sidebar lists them anew.
 			if (chatLibrary) stops.push(chatLibrary.subscribe(() => send({}, 'chat-library')));
+			// What there is today changed (today/today.mjs), `event: today` (`data: {"parts":["ai","jobs"]}`): the 今天 page
+			// and the status line ask again.
+			if (today) stops.push(today.subscribe((parts) => send({ parts }, 'today')));
 			return () => stops.forEach((stop) => stop());
 		}), { streams: true });
 

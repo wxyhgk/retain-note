@@ -8,6 +8,7 @@ import { articleSummary } from '../../../articles/schemas.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { askModel } from '../ai/memory-suggest.mjs';
 import { cut, dayOf, ScheduledRun, timeOf } from './scheduled-run.mjs';
+import { asking } from './session-notices.mjs';
 
 /**
  * 每天简报: each morning (08:00, or at the first chance after it), a short brief for the author, on their phone when
@@ -108,20 +109,15 @@ export function datesSoon(files, now) {
 
 /**
  * The conversations of the AI panel waiting on the author: a permission not chosen, a question not answered. Only
- * those going on (kept ones have nothing waiting).
+ * those going on (kept ones have nothing waiting), the latest begun first; each what it asks (`what`), and those items
+ * (`asks`: their ids and kinds).
  * @param {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations
  */
 export async function waitingIn(conversations) {
 	const found = [];
-	for (const summary of await conversations.list().catch(() => [])) {
-		let session;
-		try {
-			session = conversations.get(summary.id);
-		} catch {
-			continue;
-		}
-		const open = (session.items ?? []).filter((item) => (item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && (item.answer === null || item.answer === undefined)));
-		if (open.length) found.push({ id: summary.id, title: summary.title ?? '', what: open.map((item) => cut(item.kind === 'permission' ? item.title : item.message, 200)) });
+	for (const session of [...conversations.live()].reverse()) {
+		const open = (session.items ?? []).filter(asking);
+		if (open.length) found.push({ id: session.id, title: session.summary().title ?? '', what: open.map((item) => cut(item.kind === 'permission' ? item.title : item.message, 200)), asks: open.map((item) => ({ id: item.id, kind: item.kind })) });
 		if (found.length >= WAITING_MOST) break;
 	}
 	return found;
@@ -138,14 +134,15 @@ export async function scheduledToday(automations, now) {
 	return tasks
 		.filter((task) => task.enabled && Number.isFinite(task.nextRunAt) && task.nextRunAt >= now && task.nextRunAt < end.getTime())
 		.sort((a, b) => a.nextRunAt - b.nextRunAt)
-		.map((task) => ({ name: task.name, at: task.nextRunAt }));
+		.map((task) => ({ id: task.id, name: task.name, at: task.nextRunAt }));
 }
 
 /**
- * The calculations (```job runs, blog/<slug>/assets/jobs/<id>/<run>/run.json) that finished, failed or were stopped
- * after `since`, the latest first.
+ * Every run of the calculations (```job blocks) kept in the notes, blog/<slug>/assets/jobs/<id>/<run>/run.json: its
+ * article's folder, the job, the run and its record as it is now.
+ * @returns {Promise<Array<{ slug: string, id: string, run: string, record: Record<string, any> }>>}
  */
-export async function jobsSince(blogRoot, since) {
+export async function jobRecords(blogRoot) {
 	const found = [];
 	const folders = await readdir(blogRoot, { withFileTypes: true }).catch(() => []);
 	for (const folder of folders) {
@@ -154,12 +151,30 @@ export async function jobsSince(blogRoot, since) {
 		for (const id of await readdir(jobs).catch(() => [])) {
 			for (const run of await readdir(join(jobs, id)).catch(() => [])) {
 				const record = await readFile(join(jobs, id, run, 'run.json'), 'utf8').then(JSON.parse, () => null);
-				const finished = Date.parse(record?.finished ?? '');
-				if (!record || !Number.isFinite(finished) || finished <= since) continue;
-				const title = await readFile(join(blogRoot, folder.name, 'index.md'), 'utf8').then((text) => articleSummary(text, folder.name).title, () => folder.name);
-				found.push({ article: title, job: record.title || id, program: record.program ?? '', host: record.hostLabel || record.host || '', state: record.state, error: record.error ? cut(record.error, 200) : '', finished });
+				if (record && typeof record === 'object') found.push({ slug: folder.name, id, run, record });
 			}
 		}
+	}
+	return found;
+}
+
+/** The title of the article in the folder `slug` (the folder's name when it has none, or it cannot be read). */
+export function articleTitleIn(blogRoot, slug) {
+	return readFile(join(blogRoot, slug, 'index.md'), 'utf8').then((text) => articleSummary(text, slug).title, () => slug);
+}
+
+/**
+ * The calculations (```job runs, blog/<slug>/assets/jobs/<id>/<run>/run.json) that finished, failed or were stopped
+ * after `since`, the latest first.
+ */
+export async function jobsSince(blogRoot, since) {
+	const found = [];
+	const titles = new Map();
+	for (const { slug, id, record } of await jobRecords(blogRoot)) {
+		const finished = Date.parse(record.finished ?? '');
+		if (!Number.isFinite(finished) || finished <= since) continue;
+		if (!titles.has(slug)) titles.set(slug, await articleTitleIn(blogRoot, slug));
+		found.push({ article: titles.get(slug), job: record.title || id, program: record.program ?? '', host: record.hostLabel || record.host || '', state: record.state, error: record.error ? cut(record.error, 200) : '', finished });
 	}
 	return found.sort((a, b) => b.finished - a.finished).slice(0, JOBS_MOST);
 }
@@ -183,7 +198,7 @@ export function briefContent({ now, chats, jobs, index, soon, waiting, scheduled
 		parts.push(`<conversations>\n${each.join('\n')}\n</conversations>`);
 	}
 	if (jobs.length) {
-		const state = { succeeded: '完成', failed: '失败', cancelled: '被停止' }; // i18n-ignore: for the AI
+		const state = { done: '完成', succeeded: '完成', failed: '失败', cancelled: '被停止', lost: '失败' }; // i18n-ignore: for the AI
 		parts.push(`<jobs>\n${jobs.map((job) => `- 《${job.article}》里的计算 ${job.job}（${job.program}${job.host ? `，在 ${job.host}` : ''}）：${state[job.state] ?? job.state}${job.error ? `：${job.error}` : ''}`).join('\n')}\n</jobs>`); // i18n-ignore: for the AI
 	}
 	if (index.trim()) parts.push(`<memory>\n${cut(index, INDEX_CHARS)}\n</memory>`);

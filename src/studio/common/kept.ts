@@ -18,6 +18,8 @@ export const STORED = {
 	theme: 'theme',
 	/** The right column: open, its tab and width (JSON). panels/side-panel.ts. */
 	sidePanel: 'studio.side-panel',
+	/** The left column folded away by ⌘\ (JSON: true or false). shell/sidebar-fold.ts. */
+	sidebarHidden: 'studio.sidebar-hidden',
 	/** The article open last (plain words: its folder name). wiring/pages.ts. */
 	lastArticle: 'studio.lastArticle',
 	/** The page as it was left (JSON). pages/page-snapshot.ts. */

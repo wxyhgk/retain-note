@@ -91,6 +91,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 		allArticles: t('全部页面'),
 		apps: t('小程序'),
 		chats: t('AI 问答'),
+		today: t('今天'),
 		sidePanel: t('AI、文件与终端'),
 		resize: t('调整面板宽度'),
 		resizeHint: t('拖动调整宽度，双击恢复'),
@@ -118,6 +119,8 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 			<section class="workspace-main">
 				<header class="studio-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
 
+				<!-- The card on the chrome: the page, or the view shown in its place. -->
+				<div class="studio-card">
 				<section class="editor-panel" aria-label="${say.editor}">
 					<div class="panel-label">
 						<span id="editor-path">${say.chooseArticle}</span>
@@ -146,6 +149,11 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 				<section id="apps-view" class="apps-page" aria-label="${say.apps}" hidden></section>
 				<!-- AI 问答: the AI tab's panel, moved here whole (main.ts showChat). -->
 				<section id="chat-view" class="chat-view" aria-label="${say.chats}" hidden></section>
+				<!-- 今天 (shell/TodayView.tsx, drawn by mount.tsx). -->
+				<section id="today-view" class="today-page" aria-label="${say.today}" data-ui hidden></section>
+				</div>
+				<!-- The status line under the card (shell/StatusLine.tsx, drawn by mount.tsx). -->
+				<footer class="studio-status" data-ui></footer>
 			</section>
 
 			<aside id="side-panel" class="side-panel" aria-label="${say.sidePanel}">
@@ -187,6 +195,8 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 					const shell = document.querySelector('.studio-shell');
 					const layout = JSON.parse(localStorage.getItem(${stored('sidePanel')}) ?? 'null');
 					if (layout?.open === false) shell.classList.add('panel-collapsed');
+					// The left column as it was left (shell/sidebar-fold.ts): folded by ⌘\\, or by a narrow window.
+					if (JSON.parse(localStorage.getItem(${stored('sidebarHidden')}) ?? 'false') === true || window.innerWidth < 900) shell.classList.add('sidebar-collapsed');
 					if (typeof layout?.width === 'number') shell.style.setProperty('--panel-width', \`\${Math.min(720, Math.max(260, Math.round(layout.width)))}px\`);
 					// The article main.ts opens (wiring/pages.ts): the address's, the one open last, or the first.
 					const address = new URLSearchParams(window.location.search);
@@ -198,6 +208,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 						template.innerHTML = kept.html;
 						const picture = template.content.firstElementChild;
 						picture.classList.add('studio-snapshot');
+						picture.classList.toggle('sidebar-collapsed', shell.classList.contains('sidebar-collapsed'));
 						picture.inert = true;
 						picture.setAttribute('aria-hidden', 'true');
 						shell.after(picture);

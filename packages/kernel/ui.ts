@@ -124,8 +124,8 @@ export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean
 
 /** The Studio's and the editor's own shortcuts, and the browser's everyone knows: no plugin gets them. */
 export const RESERVED_KEYS: readonly string[] = [
-	// The Studio: find, find, save, save, ask AI.
-	'Mod-k', 'Mod-p', 'Mod-s', 'Mod-Enter', 'Mod-j',
+	// The Studio: find, find, save, save, ask AI; the left column folded, the right one.
+	'Mod-k', 'Mod-p', 'Mod-s', 'Mod-Enter', 'Mod-j', 'Mod-\\', 'Mod-Shift-j',
 	// The editor: bold, italic, inline code, strikethrough, undo, redo, select all; a block copied, moved;
 	// Milkdown's headings, lists, code block, quote, indent.
 	'Mod-b', 'Mod-i', 'Mod-e', 'Mod-Shift-s', 'Mod-Alt-x', 'Mod-z', 'Mod-Shift-z', 'Mod-y', 'Mod-a',

@@ -76,3 +76,17 @@ export function watchChatLibrary(onChange: () => void): () => void {
 	news().addEventListener('chat-library', heard);
 	return () => news().removeEventListener('chat-library', heard);
 }
+
+/** Listens for what there is today changed (`today`: the conversations, the calculations, the pages, as `parts`). */
+export function watchToday(onChange: (parts: string[]) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			const { parts } = JSON.parse(event.data) as { parts?: unknown };
+			onChange(Array.isArray(parts) ? parts.filter((part): part is string => typeof part === 'string') : []);
+		} catch {
+			// Not news of today.
+		}
+	};
+	news().addEventListener('today', heard as EventListener);
+	return () => news().removeEventListener('today', heard as EventListener);
+}
