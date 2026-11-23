@@ -594,3 +594,23 @@ test('the host’s before and after each turn: what it tells with it (the memory
 	assert.equal(over.length, 4);
 	assert.equal(over.at(-1), 'error');
 });
+
+test('how to cite the notes is told once to an agent that keeps its session, not with each thing said', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const tell = {
+		context: (context) => (context.cite ? '[cite]' : ''),
+		untold: (text) => text.split('[')[0],
+		editing: (article) => `edit ${article.path}`,
+	};
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const said = async (text) => {
+		session.prompt(text, { cite: true });
+		await until(session, (s) => s.state === 'idle');
+		return session.items.at(-1).text;
+	};
+	assert.match(await said('上下文 一'), /\[cite\]/u);
+	assert.doesNotMatch(await said('上下文 二'), /\[cite\]/u);
+});

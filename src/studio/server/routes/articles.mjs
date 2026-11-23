@@ -6,6 +6,8 @@ import { ArticleImport } from '../articles/article-import.mjs';
 import { Databases } from '../articles/databases.mjs';
 import { FindReplace } from '../articles/find-replace.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { articleProperties } from '../../../articles/schemas.mjs';
+import { describeLines } from '../../ai/note-citations.ts';
 
 /**
  * The articles: the list and search, one read, saved, deleted and put back,
@@ -174,6 +176,16 @@ export function articleRoutes(api, { site, blogRoot, articles, history, manager,
 		if (typeof source !== 'string') throw refuse(400, t('页面内容必须是文本'));
 		await manager.locate(slug, '');
 		return { issues: await checkArticle(blogRoot, slug, source) };
+	});
+	// Lines of its file, as an AI's citation of them (`[slug#L12-L18]`) shows them: the lines, the heading they are
+	// under, how many it has; `lines: null` for lines it does not have. Only the article's own index.md is read.
+	api.get('/articles/:slug/lines', async ({ params: { slug }, query }) => {
+		const from = Number(query.get('from'));
+		const to = Number(query.get('to') ?? from);
+		if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < 1) throw refuse(400, t('行号要是正整数'));
+		const { source } = await articles.snapshot(slug);
+		const lines = describeLines(source, from, to);
+		return { slug, title: articleProperties(source, slug).title, total: (lines ?? describeLines(source, 1))?.total ?? 0, lines };
 	});
 	// The articles that link to this one.
 	api.get('/articles/:slug/backlinks', async ({ params }) => ({ backlinks: await articles.backlinks(params.slug, { site }) }));

@@ -5,8 +5,10 @@ import { searchArticles, searchDrive } from '../../api/client';
 import { searchMeaning, type SemanticHit } from '../../api/semantic';
 import type { ArticleSummary } from '../../types';
 import { filterArticles } from '../../pages/tree/page-tree';
+import { fuzzyFilter, fuzzyMarks, prepareFuzzy } from '../../common/fuzzy-find';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { Finder, type FinderRow } from './Finder';
+import { mentionDates } from '../../editor/mention-dates';
 
 /** What the quick find needs from the Studio around it. */
 export type QuickFindHost = {
@@ -30,8 +32,8 @@ export type QuickCommand = { key: string; label: string; icon?: string; hint?: s
 /** What was picked when an article was asked for: one there is, or a new page under the open one, of this title. */
 export type Picked = { slug: string } | { create: string };
 
-/** What `@` puts in (`mention`): a page, a file of the open article, a file of the drive (copied into it). */
-export type Mentioned = { slug: string } | { file: string } | { drive: string };
+/** What `@` puts in (`mention`): a page, a file of the open article, a file of the drive (copied into it), a date. */
+export type Mentioned = { slug: string } | { file: string } | { drive: string } | { date: string };
 
 /**
  * ⌘K, as Notion's search (`find`); or asked which article (`pick`: to link, a new one made by its title), or where pages
@@ -49,19 +51,20 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string };
 
 /** What is typed to find commands, as in VS Code: `>` and their words. */
 const COMMANDS = '>';
 
-/** The part of a long line around what was found. */
-function around(text: string, needle: string): string {
-	const found = text.toLocaleLowerCase('zh-CN').indexOf(needle.toLocaleLowerCase('zh-CN'));
-	if (found < 40) return text;
-	return `…${text.slice(found - 30)}`;
+/** A line the server found the words on (cut round them), what it marks in it, and the first of them, to show where it is. */
+function foundLine(line: { text: string; ranges?: Array<[number, number]> } | undefined, wanted: string): Pick<Row, 'snippet' | 'snippetMarks' | 'text'> {
+	if (!line) return {};
+	const first = line.ranges?.[0];
+	return { snippet: line.text, snippetMarks: line.ranges, text: first ? line.text.slice(first[0], first[1]) : wanted };
 }
 
-const article = (entry: { slug: string; title: string; icon?: string }): Row => ({ key: `a:${entry.slug}`, slug: entry.slug, title: entry.title, icon: entry.icon ?? '' });
+/** An article's row; with what was typed, where it is in the title (its pinyin's characters too). */
+const article = (entry: { slug: string; title: string; icon?: string }, query = ''): Row => ({ key: `a:${entry.slug}`, slug: entry.slug, title: entry.title, icon: entry.icon ?? '', ...(query.trim() ? { marks: fuzzyMarks(query, entry.title) } : {}) });
 
 /** A passage's words on a line: Markdown's marks taken out, spaces made one. */
 const passageLine = (passage: string) =>
@@ -118,24 +121,36 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		// By meaning: nothing until the server answers (a title holding the words typed is not what was asked).
 		if (ask.mode === 'find' && byMeaning && !query.startsWith(COMMANDS)) return [];
 		if (ask.mode === 'find' && query.startsWith(COMMANDS)) {
-			const wanted = query.slice(COMMANDS.length).trim().toLocaleLowerCase('zh-CN');
-			return commands.current
-				.filter((command) => !wanted || command.label.toLocaleLowerCase('zh-CN').includes(wanted))
-				.map((command) => ({ key: `c:${command.key}`, slug: '', title: command.label, icon: command.icon ?? '›', snippet: command.hint, command: command.key }));
+			const wanted = query.slice(COMMANDS.length).trim();
+			// What has the words as typed, in the order the commands are given (an app opened before what it offers); then
+			// what only its pinyin or initials find, best first.
+			const words = wanted.toLocaleLowerCase('zh-CN').split(/\s+/u).filter(Boolean);
+			const typed = commands.current.filter((command) => words.every((word) => command.label.toLocaleLowerCase('zh-CN').includes(word)));
+			const byPinyin = fuzzyFilter(commands.current, wanted, { title: (command) => command.label }).filter((command) => !typed.includes(command));
+			return [...typed, ...byPinyin].map((command) => ({
+				key: `c:${command.key}`,
+				slug: '',
+				title: command.label,
+				icon: command.icon ?? '›',
+				snippet: command.hint,
+				command: command.key,
+				...(wanted ? { marks: fuzzyMarks(wanted, command.label) } : {}),
+			}));
 		}
 		if (ask.mode === 'place') {
 			const top: Row[] = query ? [] : [{ key: 'p:', slug: '', title: t('最上层'), icon: '⇱', place: '', snippet: t('不放在任何页面下面') }];
 			const pages = filterArticles(host.articles(), query).filter((entry) => !ask.excluded.has(entry.slug));
-			return [...top, ...pages.map((entry) => ({ ...article(entry), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
+			return [...top, ...pages.map((entry) => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
 		}
-		const found = filterArticles(host.articles(), query).map(article);
+		const found = filterArticles(host.articles(), query).map((entry) => article(entry, query));
 		// `@`: the open article's files first (those named so, typed), then the pages.
 		if (ask.mode === 'mention') {
-			const wanted = query.toLocaleLowerCase('zh-CN');
-			const files = ask.files
-				.filter((entry) => !wanted || entry.path.toLocaleLowerCase('zh-CN').includes(wanted))
-				.map((entry): Row => ({ key: `f:${entry.path}`, slug: '', file: entry.path, title: entry.path.split('/').pop() ?? entry.path, icon: '▢', snippet: entry.size === undefined ? t('这篇的文件') : t('这篇的文件 · {size}', { size: fileSize(entry.size) }) }));
-			return [...files, ...found];
+			const name = (path: string) => path.split('/').pop() ?? path;
+			const files = fuzzyFilter(ask.files, query, { title: (entry) => name(entry.path), hint: (entry) => entry.path })
+				.map((entry): Row => ({ key: `f:${entry.path}`, slug: '', file: entry.path, title: name(entry.path), ...(query ? { marks: fuzzyMarks(query, name(entry.path)) } : {}), icon: '▢', snippet: entry.size === undefined ? t('这篇的文件') : t('这篇的文件 · {size}', { size: fileSize(entry.size) }) }));
+			// 今天, 明天, 昨天 (`@jt`, `@today`): first, once typed.
+			const dates = mentionDates(new Date(), query).map((day): Row => ({ key: `t:${day.date}`, slug: '', date: day.date, title: day.label, icon: '▦', snippet: day.date }));
+			return [...dates, ...files, ...found];
 		}
 		if (ask.mode !== 'pick' || !query || found.some((row) => row.title === query)) return found;
 		return [...found, { key: 'c:', slug: '', title: t('新建子页面「{query}」', { query }), icon: '＋', create: query }];
@@ -144,6 +159,12 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	const [query, setQuery] = useState('');
 	const [rows, setRows] = useState(() => atOnce(''));
 	const [selected, setSelected] = useState(rows[0]?.key ?? '');
+
+	// The titles' pinyin worked out as it opens, not at the first key typed (kept for the next time).
+	useEffect(() => {
+		const timer = window.setTimeout(() => prepareFuzzy(host.articles().map((entry) => entry.title)));
+		return () => window.clearTimeout(timer);
+	}, []);
 
 	// The commands, asked for as ⌘K opens: offered once `>` is typed.
 	useEffect(() => {
@@ -236,10 +257,10 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					for (const result of results) {
 						const line = result.matches[0];
 						const existing = listed.find((row) => row.slug === result.slug);
-						if (existing && line && !existing.snippet) Object.assign(existing, { snippet: around(line.text, wanted), text: wanted });
+						if (existing && line && !existing.snippet) Object.assign(existing, foundLine(line, wanted));
 						if (seen.has(result.slug)) continue;
 						seen.add(result.slug);
-						listed.push({ ...article(result), snippet: line ? around(line.text, wanted) : undefined, text: line ? wanted : undefined });
+						listed.push({ ...article(result, wanted), ...foundLine(line, wanted) });
 					}
 					return [...listed, ...create];
 				});
@@ -262,12 +283,12 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 
 	function choose(key: string): void {
 		const row = rows.find((entry) => entry.key === key);
-		if (!row || (!row.slug && !row.drivePath && !row.file && !row.create && !row.command && !row.chat && !row.settings && row.place === undefined)) return;
+		if (!row || (!row.slug && !row.drivePath && !row.file && !row.date && !row.create && !row.command && !row.chat && !row.settings && row.place === undefined)) return;
 		onClose();
 		if (row.settings) return host.openSearchSettings();
 		if (row.chat) return host.openChat(row.chat);
 		if (row.command) return commands.current.find((command) => command.key === row.command)?.run();
-		if (ask.mode === 'mention') ask.done(row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
+		if (ask.mode === 'mention') ask.done(row.date ? { date: row.date } : row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
 		else if (ask.mode === 'place') ask.done(row.place ?? row.slug);
 		else if (ask.mode === 'pick') ask.done(row.create ? { create: row.create } : { slug: row.slug });
 		else if (row.drivePath) host.openDriveFile(row.drivePath);

@@ -6,6 +6,7 @@ import { diffComponent, diffComponentConfig } from '@milkdown/kit/component/diff
 import {
 	acceptAllDiffsCmd,
 	clearDiffReviewCmd,
+	computeDocDiff,
 	diff,
 	diffConfig,
 	diffPluginKey,
@@ -19,6 +20,7 @@ import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose, callCommand, insert } from '@milkdown/utils';
+import { closeHistory } from '@milkdown/prose/history';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
 import '@milkdown/crepe/theme/common/style.css';
@@ -52,6 +54,7 @@ import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
+import { annotationPlugins, buildToolbarAnnotate } from '../reading/annotations/index.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
 import { foldAt, headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -62,9 +65,12 @@ import { bodyParts } from '@blog/document/parse.ts';
 import { BookText, bookHeadings, CHUNK, formulaCount, isBook, type BookHeading } from './book-window.ts';
 import { ANCHORED, type Anchored } from '../pages/scroll-anchor.ts';
 import type { MarkdownBlockSlice } from '@blog/document/types.ts';
-import { SELECTION_END, SELECTION_START } from '@blog/document/source-lines.ts';
+import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/source-lines.ts';
+import { parseStudioDocument } from '@blog/document/parse.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
+import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
+import { popCopyButtons } from './editor-touches';
 import { sourcePlugins } from './retainpdf-source';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
@@ -107,6 +113,8 @@ export type StudioEditorHost = {
 	 * article's files it names; whether it was made.
 	 */
 	subPage: { plan(): string | null; make(slug: string, title: string, body: string, files: string[]): Promise<boolean> };
+	/** The main editor's reading plugins (书签 in the margin, 专注模式: wiring/reading.ts); none in another editor. */
+	reading?: readonly unknown[];
 } & ArticleLinkHost &
 	CitationHost;
 
@@ -135,6 +143,12 @@ export type StudioEditor = {
 	 * reject; resolves with the Markdown shown once every one is decided.
 	 */
 	review(body: string): Promise<string>;
+	/**
+	 * Puts `body` in place of the body shown, as one edit: only what differs is replaced, the caret and the place read
+	 * stay where they were, and ⌘Z takes it back in one step (unless `undoable` is false: a step of a review, not an
+	 * edit). A review open is over. Resolves with the Markdown the editor then holds (all of it, a book's too).
+	 */
+	apply(body: string, options?: { undoable?: boolean }): Promise<string>;
 	acceptAll(): void;
 	rejectAll(): void;
 	/**
@@ -142,6 +156,12 @@ export type StudioEditor = {
 	 * (source-lines.ts): which lines of the file they are. Null with nothing shown.
 	 */
 	markSelection(): string | null;
+	/**
+	 * The top-level blocks (their elements) that show lines `from`–`to` of `source`, the article's file as on disk (an
+	 * AI's citation of them gone to, source-lines.ts shownBlocksOf): a book's window opened there first. Empty when
+	 * they cannot be told.
+	 */
+	blocksAtLines(source: string, from: number, to: number): Promise<HTMLElement[]>;
 	/** Whether something is selected in the article (not a caret alone). */
 	hasSelection(): boolean;
 	/** The words selected (as text, a line for each block); empty for none, or for a block selected whole (a picture, a formula). */
@@ -654,6 +674,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 				math: { label: t('公式') },
 			},
 		};
+		// Copy buttons pop when clicked, here and in the rest of the Studio (editor-touches.ts; once for the window).
+		popCopyButtons();
 		crepe = new Crepe({
 			root,
 			defaultValue: opening,
@@ -708,6 +730,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 					buildToolbar: (builder) => {
 						buildToolbarTurn(builder);
 						buildToolbarMarks(builder);
+						buildToolbarAnnotate(builder);
 						buildToolbarClear(builder);
 						buildToolbarAsk(builder, () => host.askAI());
 					},
@@ -763,6 +786,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input
 		// reads them too (@blog/editor-kit/syntax.ts).
 		crepe.editor.use(syntaxPlugins);
+		// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
+		crepe.editor.use(annotationPlugins);
 		crepe.editor.use(tableCellBreaks);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
 		crepe.editor.use(calloutPlugins());
@@ -772,6 +797,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(officeCardPlugins(host.fileUrl));
 		crepe.editor.use(togglePlugins());
 		crepe.editor.use(columnsPlugins());
+		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
+		crepe.editor.use(touchPlugins());
 		crepe.editor.use(articleLinkPlugins(host));
 		// ```database: the pages under this one as a table or a board (database/).
 		crepe.editor.use(databasePlugins);
@@ -781,6 +808,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(pasteFilesPlugin(host.files));
 		crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));
 		crepe.editor.use(fileDrop.plugin);
+		// 书签, 专注模式 (its Esc before the blocks'): the main editor's.
+		if (host.reading) crepe.editor.use(host.reading as never);
 		// Last, so Esc and the other keys go to what is open first.
 		crepe.editor.use(blockKeyPlugins(host));
 		// A line in a table's cell (↩ or ⇧↩ there), written `<br>` and read back so (remark-table-breaks.mjs): its reading
@@ -1129,6 +1158,60 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		});
 	}
 
+	async function apply(body: string, { undoable = true }: { undoable?: boolean } = {}): Promise<string> {
+		if (!crepe) return body;
+		// A long article still coming in: all of it first. A book's window: shown anew, where it was.
+		await loaded;
+		if (!crepe) return body;
+		if (book) {
+			await mount(body, true);
+			return wholeNow();
+		}
+		const editor = crepe;
+		endReview();
+		editor.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			if (diffPluginKey.getState(view.state)?.active) view.dispatch(view.state.tr.setMeta(diffPluginKey, { type: 'clear' }));
+			const next = readDocument(editor, body);
+			const { doc } = view.state;
+			if (doc.eq(next)) return;
+			// What differs, put in from the last to the first (the places before stay where they are): the caret in a
+			// paragraph not changed is mapped along, as it is through any edit.
+			const ignoreAttrs = { heading: ['id'] };
+			// The same but for the ids the editor gives headings (given again as it is edited).
+			const reached = (made: ProseNode) => made.eq(next) || computeDocDiff(made, next, { ignoreAttrs }).length === 0;
+			let tr = view.state.tr;
+			try {
+				const changes = computeDocDiff(doc, next, { ignoreAttrs });
+				if (!changes.length) return;
+				for (let index = changes.length - 1; index >= 0; index -= 1) {
+					const change = changes[index]!;
+					tr.replace(change.fromA, change.toA, next.slice(change.fromB, change.toB));
+				}
+			} catch {
+				// Not one the differences can be put in by: tried as a whole, below.
+			}
+			if (!reached(tr.doc)) {
+				// The one stretch from the first difference to the last, at least.
+				tr = view.state.tr;
+				const start = doc.content.findDiffStart(next.content);
+				const end = doc.content.findDiffEnd(next.content);
+				if (start !== null && end) {
+					const overlap = Math.max(0, start - Math.min(end.a, end.b));
+					tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
+				}
+				if (!reached(tr.doc)) tr = view.state.tr.replaceWith(0, doc.content.size, next.content);
+			}
+			// A step of its own to undo, not joined to what was typed just before.
+			if (undoable) closeHistory(tr);
+			else tr.setMeta('addToHistory', false);
+			stayingPut(view, () => view.dispatch(tr));
+			// Told by the caller, who gave it: not an edit to report again.
+			reported = view.state.doc;
+		});
+		return markdownOf(editor);
+	}
+
 	/** Markdown put in as blocks (insertMarkdown, without what is done after). */
 	function putMarkdown(markdown: string, where: 'caret' | 'end' | { after: number }): HTMLElement | null {
 		return (
@@ -1167,19 +1250,68 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		);
 	}
 
+	/** Blocks written one by one to line them up with the file's: around the lines, in a long article (each takes a while). */
+	const LINED_UP_MOST = 800;
+
+	/** A book's window opened at `at` (an offset in its body). */
+	async function revealBook(at: number): Promise<void> {
+		if (!book || !crepe || mounting || loading || review) return;
+		// Typed and not reported: reported first, the window's place left after.
+		report();
+		await mount(wholeNow(), false, { from: at });
+	}
+
+	async function blocksAtLines(source: string, from: number, to: number): Promise<HTMLElement[]> {
+		if (!crepe || mounting) return [];
+		const lines = source.split('\n');
+		if (from < 1 || from > lines.length) return [];
+		// A book: its window opened at the lines first.
+		if (book) {
+			const at = lines.slice(0, from - 1).reduce((sum, line) => sum + line.length + 1, 0) - parseStudioDocument(source).body.start;
+			await revealBook(Math.max(0, at));
+			if (!crepe || mounting) return [];
+		}
+		return crepe.editor.action((ctx) => {
+			const view = ctx.get(editorViewCtx);
+			const serialize = ctx.get(serializerCtx);
+			const { doc } = view.state;
+			const count = doc.childCount;
+			if (!count) return [];
+			// In a long article, the blocks about as far through it as the lines are through the file.
+			let first = 0;
+			let last = count - 1;
+			if (count > LINED_UP_MOST) {
+				const middle = Math.round((from / lines.length) * count);
+				first = Math.max(0, Math.min(count - LINED_UP_MOST, middle - LINED_UP_MOST / 2));
+				last = first + LINED_UP_MOST - 1;
+			}
+			const shown: string[] = [];
+			const starts: number[] = [];
+			doc.forEach((node, offset, index) => {
+				if (index < first || index > last) return;
+				starts.push(offset);
+				shown.push(serialize(doc.type.create(doc.attrs, [node])));
+			});
+			const found = shownBlocksOf(source, from, to, shown);
+			if (!found) return [];
+			const elements: HTMLElement[] = [];
+			for (let index = found.first; index <= found.last; index += 1) {
+				const dom = view.nodeDOM(starts[index]!);
+				if (dom instanceof HTMLElement) elements.push(dom);
+			}
+			return elements;
+		});
+	}
+
 	/** The whole body as the editor holds it now, a book's window and all. */
 	const wholeNow = (): string => (crepe ? whole(markdownOf(crepe)) : '');
 
 	return {
 		bookStart: () => book?.start ?? null,
 		bookHeadings: () => (book ? bookHeadings(wholeNow()) : null),
-		async revealBook(at) {
-			if (!book || !crepe || mounting || loading || review) return;
-			// Typed and not reported: reported first, the window's place left after.
-			report();
-			await mount(wholeNow(), false, { from: at });
-		},
+		revealBook,
 		markSelection,
+		blocksAtLines,
 		hasSelection: () => crepe?.editor.action((ctx) => !ctx.get(editorViewCtx).state.selection.empty) ?? false,
 		selectedWords: () =>
 			crepe?.editor.action((ctx) => {
@@ -1228,6 +1360,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			if (book && crepe) await mount(book.full(markdownOf(crepe)), false, { windowed: false });
 			return loaded.then(() => startReview(body));
 		},
+		apply,
 		acceptAll: () => crepe?.editor.action(callCommand(acceptAllDiffsCmd.key)),
 		rejectAll: () => crepe?.editor.action(callCommand(clearDiffReviewCmd.key)),
 	};

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SELECTION_END, SELECTION_START, sourceLinesOf } from '@blog/document/source-lines.ts';
+import { SELECTION_END, SELECTION_START, shownBlocksOf, sourceLinesOf } from '@blog/document/source-lines.ts';
 
 const SOURCE = [
 	'---',
@@ -53,4 +53,25 @@ test('a toggle, one block in the editor and several in the file, maps to all its
 
 test('without the marks, nothing is told', () => {
 	assert.equal(sourceLinesOf(SOURCE, `${EDITOR.join('\n\n')}\n`), null);
+});
+
+test('the other way: lines of the file to the editor’s blocks showing them (a citation gone to)', () => {
+	assert.deepEqual(shownBlocksOf(SOURCE, 5, 5, EDITOR), { first: 0, last: 0 });
+	// Inside the formula, and from the list into it.
+	assert.deepEqual(shownBlocksOf(SOURCE, 11, 11, EDITOR), { first: 2, last: 2 });
+	assert.deepEqual(shownBlocksOf(SOURCE, 8, 11, EDITOR), { first: 1, last: 2 });
+	// A line inside the toggle: the toggle, one block in the editor.
+	assert.deepEqual(shownBlocksOf(SOURCE, 17, 17, EDITOR), { first: 3, last: 3 });
+	// A blank line between blocks is the next one's.
+	assert.deepEqual(shownBlocksOf(SOURCE, 20, 20, EDITOR), { first: 4, last: 4 });
+	// Its properties, or past its end: none.
+	assert.equal(shownBlocksOf(SOURCE, 2, 3, EDITOR), null);
+	assert.equal(shownBlocksOf(SOURCE, 40, 41, EDITOR), null);
+});
+
+test('lines of a block changed in the editor since: the block between its kept neighbours', () => {
+	const edited = ['第一段。', '* 甲\n* 乙\n* 丙', '$$\nE = mc^2\n$$', '<details>\n<summary>推导</summary>\n\n藏起来的。\n\n</details>', '最后一段。'];
+	assert.deepEqual(shownBlocksOf(SOURCE, 7, 7, edited), { first: 1, last: 1 });
+	// A block put in before it: still found by what it says.
+	assert.deepEqual(shownBlocksOf(SOURCE, 21, 21, ['新的一段。', ...EDITOR]), { first: 5, last: 5 });
 });

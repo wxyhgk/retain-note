@@ -4,6 +4,7 @@ import test from 'node:test';
 import { articleFileUrl } from '../src/studio/api/client.ts';
 import { ArticleSession, changedProperties, type SaveState, type SessionApi, type SessionHost } from '../src/studio/state/article-session.ts';
 import type { ArticlePayload, ArticleProperties } from '../src/studio/types.ts';
+import type { Choice, Conflict as MergeConflict } from '../packages/document/three-way-merge.ts';
 import { filterArticles } from '../src/studio/pages/tree/page-tree.ts';
 import { autoSlug, cleanSlug, freeSlug, isAutoSlug, readableSlug } from '../src/studio/pages/page-names.ts';
 import { parseTags } from '../src/studio/pages/header/tags.ts';
@@ -65,13 +66,21 @@ function fakeApi(source = SOURCE) {
 }
 
 /** The page: an editor that echoes the body, and a record of what was shown. */
-function fakeHost(answers: boolean[] = [], decide: (body: string, shown: string) => string = (body) => body) {
+function fakeHost(
+	answers: boolean[] = [],
+	decide: (body: string, shown: string) => string = (body) => body,
+	choose: (conflicts: MergeConflict[]) => Promise<Choice[]> | Choice[] = (conflicts) => conflicts.map(() => 'mine'),
+) {
 	const states: string[] = [];
 	const asked: string[] = [];
 	const toasts: string[] = [];
 	const mounted: string[] = [];
 	const reviews: string[] = [];
 	const saved: ArticleProperties[] = [];
+	/** Bodies put in the editor in place of what it showed (a merge, the body without what came in). */
+	const applied: string[] = [];
+	const conflicts: MergeConflict[][] = [];
+	let stopped: (() => void) | null = null;
 	let roundtrip: boolean | null = null;
 	let title = '';
 	/** What the editor holds and has not reported yet. */
@@ -86,6 +95,23 @@ function fakeHost(answers: boolean[] = [], decide: (body: string, shown: string)
 			const shown = decide(body, mounted.at(-1)!);
 			mounted.push(shown);
 			return shown;
+		},
+		apply: async (body) => {
+			applied.push(body);
+			mounted.push(body);
+			return body;
+		},
+		resolve: (_article, shown) => {
+			conflicts.push(shown);
+			return new Promise((resolve) => {
+				stopped = () => resolve(shown.map(() => 'both'));
+				void Promise.resolve(choose(shown)).then(resolve);
+			});
+		},
+		stopResolving: () => {
+			const stop = stopped;
+			stopped = null;
+			stop?.();
 		},
 		settle: () => {
 			const report = unreported;
@@ -104,7 +130,7 @@ function fakeHost(answers: boolean[] = [], decide: (body: string, shown: string)
 		saved: (_slug, properties) => { saved.push(properties); },
 	};
 	return {
-		host, states, asked, toasts, mounted, reviews, saved,
+		host, states, asked, toasts, mounted, reviews, saved, applied, conflicts,
 		roundtrip: () => roundtrip,
 		title: () => title,
 		/** The editor holds an edit it reports later, or when asked to settle. */
@@ -114,6 +140,10 @@ function fakeHost(answers: boolean[] = [], decide: (body: string, shown: string)
 
 const QUICK = { delay: 5, maxWait: 5, retryDelay: 5 };
 const settle = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits (a few seconds at most, on a busy machine) until `done` says so. */
+async function eventually(done: () => boolean): Promise<void> {
+	for (let waited = 0; !done() && waited < 5000; waited += 20) await settle(20);
+}
 const body = (source: string) => source.slice(source.indexOf('---\n', 4) + 4);
 
 async function opened(api = fakeApi(), page = fakeHost()) {
@@ -186,49 +216,59 @@ test('a failed save is tried again', async () => {
 	assert.equal(page.states.at(-1), '已保存');
 });
 
-test('a save that meets a change on disk asks nothing: both versions are kept, and rejecting the change keeps the edits', async () => {
-	// The author rejects every change: the editor keeps what it held, their edits.
+test('a save that meets a change on disk elsewhere asks nothing: both are merged, both versions kept in the history', async () => {
 	const mine = `${body(SOURCE)}\n我的改动\n`;
-	const { session, api, page } = await opened(fakeApi(), fakeHost([], () => mine));
+	const { session, api, page } = await opened();
 	const release = api.holdSaves();
 	session.editBody(mine);
 	await settle(10);
 	api.write(SOURCE.replace('第二段。', '终端改的。'));
 	release();
-	await settle(80);
+	await eventually(() => api.disk.source.includes('我的改动'));
 	assert.equal(page.asked.length, 0);
 	// What was saved before the change on disk, and the edits not yet saved.
 	assert.deepEqual(api.kept.map(([, reason]) => reason), ['before-change', 'unsaved']);
 	assert.equal(api.kept[0][0], SOURCE);
 	assert.match(api.kept[1][0], /我的改动/u);
-	assert.equal(page.reviews.length, 1);
-	assert.ok(page.toasts.includes('你没保存的版本已存进「历史版本」'));
-	assert.match(api.disk.source, /我的改动/u);
-	assert.doesNotMatch(api.disk.source, /终端改的/u);
+	assert.equal(page.reviews.length, 0);
+	assert.equal(page.conflicts.length, 0);
+	assert.ok(page.toasts.includes('已合并磁盘上的改动（1 处）'));
+	assert.match(api.disk.source, /终端改的。\n\n我的改动\n$/u);
 	assert.equal(page.states.at(-1), '已保存');
 });
 
-test('a change on disk is reviewed when nothing is unsaved; accepted, it stays as it is', async () => {
+test('a change on disk with nothing unsaved comes into the editor where it is, as one edit; 查看 reviews what came in', async () => {
 	const { session, api, page } = await opened();
 	api.write(SOURCE.replace('第二段。', '终端改的。'));
 	session.changedOnDisk(['img/plot.png']);
 	await settle();
-	assert.equal(page.reviews.length, 0, 'other files do not count');
+	assert.equal(page.applied.length, 0, 'other files do not count');
 	session.changedOnDisk(['index.md']);
 	await settle();
-	assert.equal(page.reviews.length, 1);
-	assert.match(page.reviews[0], /终端改的/u);
-	assert.equal(page.mounted.length, 2, 'reviewed where it is, not opened anew');
-	assert.ok(page.states.includes('改动待审阅'));
+	assert.deepEqual(page.applied, [body(api.disk.source)]);
+	assert.equal(page.mounted.length, 2, 'put in where it is, not opened anew');
+	assert.equal(page.reviews.length, 0);
 	assert.equal(page.states.at(-1), '已保存');
 	assert.equal(api.saves.length, 0);
 	assert.equal(session.current.source, api.disk.source);
 	assert.equal(session.current.dirty, false);
+	assert.deepEqual(page.toasts, ['已合并磁盘上的改动（1 处）']);
 	// What was there before the change is kept, to go back to.
 	assert.deepEqual(api.kept, [[SOURCE, 'before-change']]);
+
+	// 查看: the body without what came in shown, reviewed towards what is there now; accepted, nothing changes.
+	await session.reviewIncoming();
+	assert.equal(page.applied.at(-1), body(SOURCE));
+	assert.deepEqual(page.reviews, [body(api.disk.source)]);
+	assert.ok(page.states.includes('改动待审阅'));
+	await settle();
+	assert.equal(api.saves.length, 0);
+	assert.equal(session.current.dirty, false);
+	await session.reviewIncoming();
+	assert.equal(page.reviews.length, 1, 'looked at once');
 });
 
-test('a change on disk while one is under review is reviewed at once, taking over: the latest is what is decided', async () => {
+test('what the AI changed in its turn is looked over at once; changes on disk one after another are all in what is looked over', async () => {
 	const page = fakeHost();
 	// The author takes their time: a review is decided only when asked.
 	const open: Array<(markdown: string) => void> = [];
@@ -240,12 +280,14 @@ test('a change on disk while one is under review is reviewed at once, taking ove
 	api.write(SOURCE.replace('第二段。', 'AI 改的第一处。'));
 	session.changedOnDisk(['index.md']);
 	await settle();
-	assert.equal(page.reviews.length, 1);
+	assert.equal(page.reviews.length, 0, 'not an AI turn: offered (查看), not shown');
 	api.write(api.disk.source.replace('第一段', 'AI 改的第二处'));
-	session.changedOnDisk(['index.md']);
+	session.changedOnDisk(['index.md'], { lookOver: true });
 	await settle();
-	assert.equal(page.reviews.length, 2, 'not held back till the first is decided');
-	assert.match(page.reviews[1], /AI 改的第二处[\s\S]*AI 改的第一处/u);
+	assert.equal(page.reviews.length, 1);
+	assert.equal(page.reviews[0], body(api.disk.source));
+	// Without both: the body as the author had it before either came in.
+	assert.equal(page.applied.at(-1), body(SOURCE));
 	// Each version the AI wrote is kept, to go back to.
 	assert.deepEqual(api.kept.map(([, reason]) => reason), ['before-change', 'before-change']);
 	open.at(-1)!('');
@@ -257,8 +299,8 @@ test('what is rejected in review is saved back over the change on disk', async (
 	// The author rejects every change: the editor keeps what it showed.
 	const { session, api } = await opened(fakeApi(), fakeHost([], (_body, shown) => shown));
 	api.write(SOURCE.replace('第二段。', '终端改的。'));
-	session.changedOnDisk(['index.md']);
-	await settle();
+	session.changedOnDisk(['index.md'], { lookOver: true });
+	await eventually(() => api.saves.length > 0);
 	assert.equal(api.saves.length, 1);
 	assert.equal(api.disk.source, SOURCE);
 	assert.equal(session.current.dirty, false);
@@ -281,20 +323,44 @@ test('a change to the properties alone is taken without review, naming what chan
 	assert.deepEqual(api.kept, [[SOURCE, 'before-change']]);
 });
 
-test('accepting every change on disk takes it, unsaved edits and all; they are in the history', async () => {
-	const { session, api, page } = await opened();
-	const release = api.holdSaves();
-	session.editBody(`${body(SOURCE)}\n我的改动\n`);
-	api.write(SOURCE.replace('第二段。', '终端改的。'));
+test('the same paragraph changed on both sides: chosen on; the disk’s taken, the author’s unsaved one is in the history', async () => {
+	const { session, api, page } = await opened(fakeApi(), fakeHost([], undefined, (conflicts) => conflicts.map(() => 'theirs')));
+	session.editBody(body(SOURCE).replace('第二段。', '第二段，我的。'));
+	api.write(SOURCE.replace('第二段。', '第二段，终端的。').replace('第一段', '第一段（终端）'));
 	session.changedOnDisk(['index.md']);
-	await settle(10);
-	release();
-	await settle(80);
+	await eventually(() => page.toasts.some((toast) => toast.includes('历史版本')));
+	assert.deepEqual(page.conflicts, [[{ base: '第二段。', mine: '第二段，我的。', theirs: '第二段，终端的。' }]]);
 	assert.equal(page.asked.length, 0);
-	assert.match(session.current.source, /终端改的/u);
-	assert.doesNotMatch(session.current.source, /我的改动/u);
+	assert.equal(session.current.source, api.disk.source);
+	assert.ok(api.kept.some(([source, reason]) => reason === 'unsaved' && source.includes('第二段，我的。')));
+	assert.ok(page.toasts.some((toast) => toast.includes('你没保存的版本已存进「历史版本」')));
+	// Meanwhile the other change came in, the author's side of the conflict shown till chosen.
+	assert.match(page.applied[0]!, /第一段（终端）[\s\S]*第二段，我的。/u);
+});
+
+test('while conflicts are chosen on nothing is saved; leaving keeps both and saves', async () => {
+	let choose!: (choices: Choice[]) => void;
+	const { session, api, page } = await opened(fakeApi(), fakeHost([], undefined, () => new Promise((resolve) => { choose = resolve; })));
+	session.editBody(body(SOURCE).replace('第二段。', '第二段，我的。'));
+	api.write(SOURCE.replace('第二段。', '第二段，终端的。'));
+	session.changedOnDisk(['index.md']);
+	await eventually(() => page.conflicts.length > 0);
+	assert.equal(page.conflicts.length, 1);
+	assert.equal(api.saves.length, 0);
+	assert.equal(await session.saveBeforeLeaving(), true);
+	assert.match(api.disk.source, /第二段，我的。\n\n第二段，终端的。/u);
+	assert.equal(typeof choose, 'function');
+});
+
+test('the author’s side of a conflict chosen: their text saved over the disk’s', async () => {
+	const { session, api } = await opened();
+	session.editBody(body(SOURCE).replace('第二段。', '第二段，我的。'));
+	api.write(SOURCE.replace('第二段。', '第二段，终端的。'));
+	session.changedOnDisk(['index.md']);
+	await eventually(() => api.disk.source.includes('第二段，我的。'));
+	assert.match(api.disk.source, /第二段，我的。/u);
+	assert.doesNotMatch(api.disk.source, /终端的/u);
 	assert.equal(session.current.dirty, false);
-	assert.ok(api.kept.some(([source, reason]) => reason === 'unsaved' && source.includes('我的改动')));
 });
 
 test('an earlier version is brought back through review; what was there is kept first', async () => {

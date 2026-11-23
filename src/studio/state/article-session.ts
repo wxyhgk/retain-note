@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { mergeMarkdownBody, parseStudioDocument, replaceStudioDocumentBody, updateStudioFrontmatter } from '@blog/document/index.ts';
+import { mergeMarkdown, mergeSources, type Choice, type Conflict } from '@blog/document/three-way-merge.ts';
 import { rewriteMovedReferences } from '@blog/markdown/articles/article-references.mjs';
 import type { ArticlePayload, ArticleProperties, HistoryReason } from '../types.ts';
 import { ArticleStore, type ArticleSnapshot } from './article-store.ts';
@@ -57,6 +58,18 @@ export type SessionHost = {
 	 */
 	review(article: ArticlePayload, body: string, from: 'disk' | 'history' | 'ai'): Promise<string>;
 	/**
+	 * Puts this body in the editor in place of the one shown, as one edit (⌘Z takes it back in one step; not when
+	 * `undoable` is false), the caret and the place read kept; resolves with the Markdown the editor then holds.
+	 */
+	apply(body: string, options?: { undoable?: boolean }): Promise<string>;
+	/**
+	 * The places both the author's unsaved edits and the change on disk changed, each to choose on (the author's, the
+	 * disk's, or both); resolves with the choices, in order, once every one is made, or once stopResolving() is called.
+	 */
+	resolve(article: ArticlePayload, conflicts: Conflict[]): Promise<Choice[]>;
+	/** The choosing under way is over: what is not chosen yet keeps both. */
+	stopResolving(): void;
+	/**
 	 * Reports, through `editBody`, the edits the editor holds but has not
 	 * reported yet: it reports them a moment after the typing, and a save
 	 * or the page closing can come sooner.
@@ -64,7 +77,8 @@ export type SessionHost = {
 	settle(): void;
 	/** A yes/no question the author answers before anything is lost. */
 	confirm(message: string): boolean;
-	toast(message: string): void;
+	/** A short message; `action`, a button in it (查看). */
+	toast(message: string, action?: { label: string; run: () => void }): void;
 	/** The article in the editor and its properties, once it is there. */
 	opened(opened: OpenedArticle): void;
 	saveState(state: SaveState): void;
@@ -129,6 +143,13 @@ export class ArticleSession {
 	#properties: ArticleProperties | null = null;
 	#propertiesValid = true;
 	#state: SaveState['kind'] = 'loading';
+	/**
+	 * The last change on disk merged in: the body as it then was in the editor, and that body without what came in
+	 * (as the author had it, with the conflicts as chosen); for reviewIncoming() to show what came in.
+	 */
+	#incoming: { body: string; without: string; count: number } | null = null;
+	/** The conflicts of a change on disk being chosen on, and what is done once they are: saving waits for it. */
+	#deciding: Promise<void> | null = null;
 
 	constructor(api: SessionApi, host: SessionHost, autosave: Omit<AutosaveOptions, 'save'> = {}) {
 		this.#api = api;
@@ -251,6 +272,11 @@ export class ArticleSession {
 
 	/** Before the author leaves this article: saves it, or asks to let the edits go if it cannot. */
 	async saveBeforeLeaving(): Promise<boolean> {
+		// Conflicts not chosen on yet: both kept, saved as any edit.
+		if (this.#deciding) {
+			this.#host.stopResolving();
+			await this.#deciding;
+		}
 		if (!this.hasUnsavedEdits() || (await this.#autosave.flush())) return true;
 		return this.#host.confirm(t('当前页面没能保存，切换后未保存的改动会丢失。确定吗？'));
 	}
@@ -328,11 +354,45 @@ export class ArticleSession {
 		this.editBody(markdown);
 	}
 
-	/** These files of the open article changed on disk (paths in its folder). */
-	changedOnDisk(paths: string[]): void {
+	/**
+	 * These files of the open article changed on disk (paths in its folder). `lookOver`: what the AI changed in its turn,
+	 * just over: what came in is shown for review at once, not only offered (查看).
+	 */
+	changedOnDisk(paths: string[], { lookOver = false } = {}): void {
 		const slug = this.slug;
 		if (!slug || !paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) return;
-		this.#checkDisk(slug);
+		this.#checkDisk(slug, undefined, lookOver);
+	}
+
+	/**
+	 * What the last change on disk brought in (merged into the editor already), reviewed: the editor shows the body
+	 * without it, each change to accept (keep) or reject (take out). What was typed since stays as typed.
+	 */
+	async reviewIncoming(): Promise<void> {
+		this.#host.settle();
+		const incoming = this.#incoming;
+		const { article, source } = this.#store.current;
+		// Conflicts being chosen on first: what came in is looked at after.
+		if (!incoming || !article || this.#deciding) return;
+		const now = parseStudioDocument(source).body.raw;
+		// Typed since: what came in taken out of what is there now; where the author changed what came in, theirs stays.
+		const without = now === incoming.body ? incoming.without : mergeMarkdown(incoming.body, now, incoming.without).result();
+		if (without === now) {
+			this.#incoming = null;
+			this.#host.toast(t('没有要查看的改动了'));
+			return;
+		}
+		const sequence = ++this.#sequence;
+		this.#autosave.cancel();
+		this.#setState({ kind: 'reviewing' });
+		await this.#host.apply(without, { undoable: false });
+		if (sequence !== this.#sequence) return;
+		const markdown = await this.#host.review(article, now, 'disk');
+		if (sequence !== this.#sequence) return;
+		this.#incoming = null;
+		this.#setState({ kind: this.#store.current.dirty ? 'dirty' : 'saved' });
+		// What was rejected is an edit, saved over the version on disk.
+		this.editBody(markdown);
 	}
 
 	/**
@@ -347,6 +407,9 @@ export class ArticleSession {
 	): Promise<void> {
 		const source = edited?.source ?? article.source;
 		const properties = edited?.properties ?? article.properties;
+		// Conflicts of the article shown before, still to choose on: over (it is not shown any more).
+		this.#host.stopResolving();
+		this.#incoming = null;
 		this.#store.load(article);
 		this.#store.updateSource(source);
 		this.#properties = properties;
@@ -373,6 +436,8 @@ export class ArticleSession {
 
 	/** After an edit: unsaved text is saved shortly, by itself. */
 	#noteEdit(): void {
+		// Conflicts being chosen on: under review till they are, saved after.
+		if (this.#deciding) return;
 		if (this.#store.current.dirty) {
 			if (this.#state !== 'saving') this.#setState({ kind: 'dirty' });
 			this.#autosave.changed();
@@ -385,7 +450,8 @@ export class ArticleSession {
 	async #save(): Promise<SaveOutcome> {
 		const { article, source, revision, dirty } = this.#store.current;
 		if (!article || !dirty) return 'saved';
-		if (!this.#propertiesValid) return 'held';
+		// Conflicts with the disk being chosen on: saved once they are.
+		if (!this.#propertiesValid || this.#deciding) return 'held';
 		const properties = this.#properties ?? article.properties;
 		this.#setState({ kind: 'saving' });
 		try {
@@ -412,9 +478,9 @@ export class ArticleSession {
 		}
 	}
 
-	#checkDisk(slug: string, then?: () => void): void {
+	#checkDisk(slug: string, then?: () => void, lookOver = false): void {
 		this.#diskCheck = this.#diskCheck
-			.then(() => this.#compareWithDisk(slug))
+			.then(() => this.#compareWithDisk(slug, lookOver))
 			.catch(() => {})
 			.then(() => then?.());
 	}
@@ -436,14 +502,13 @@ export class ArticleSession {
 	}
 
 	/**
-	 * The article may have changed on disk (the terminal, an AI, another
-	 * editor). The version on disk becomes the saved one, and the author
-	 * reviews how the body differs from what the editor shows, unsaved edits
-	 * and all: whatever they reject is saved back over it. Nothing is lost
-	 * whatever they decide: what was saved before, and edits not yet saved,
-	 * are kept in the history first.
+	 * The article may have changed on disk (the terminal, an AI, another editor). The version on disk becomes the
+	 * saved one, and it is merged with what the editor shows (three ways, from the version last loaded or saved): what
+	 * only the disk changed comes into the editor, the author's unsaved edits stay; where both changed the same block
+	 * differently, the author chooses. Nothing is lost whatever they choose: what was saved before, and edits not yet
+	 * saved, are kept in the history first.
 	 */
-	async #compareWithDisk(slug: string): Promise<void> {
+	async #compareWithDisk(slug: string, lookOver: boolean): Promise<void> {
 		// The Studio's own writes are not someone else's changes.
 		await writesSettled();
 		if (this.slug !== slug) return;
@@ -457,42 +522,93 @@ export class ArticleSession {
 		if (current.dirty) kept.push([current.source, 'unsaved']);
 		await this.#keep(slug, kept, article.source);
 		if (sequence !== this.#sequence || this.slug !== slug) return;
-		// Not waited for: the author decides when they will, and a later change on disk (an AI writing on) is compared
-		// meanwhile, its review taking over this one.
-		void this.#review(article, current.source, ++this.#sequence, {
-			unsaved: current.dirty && current.source !== article.source,
+		// Not waited for: the author chooses when they will, and a later change on disk (an AI writing on) is merged
+		// meanwhile, taking over this one.
+		void this.#merge(article, current.article.source, this.#store.current.source, ++this.#sequence, {
+			lookOver,
 			// Against what was saved: properties typed and not yet saved are the author's, not the disk's.
 			properties: changedProperties(current.article.properties, article.properties),
 		});
 	}
 
 	/**
-	 * The version on disk becomes the saved one; the editor shows how its
-	 * body differs from `shown`. The author is told which properties changed
-	 * on disk, and that unsaved edits were kept in the history.
+	 * The version on disk becomes the saved one, merged with `mine` (what the editor shows) from `base` (what was last
+	 * loaded or saved); the merge is put in the editor, an edit saved as any other. The author is told what came in
+	 * (查看: what it was), which properties changed on disk, and, when something of theirs was not kept, that it is in
+	 * the history.
 	 */
-	async #review(article: ArticlePayload, shown: string, sequence: number, told: { unsaved: boolean; properties: string[] }): Promise<void> {
+	async #merge(article: ArticlePayload, base: string, mine: string, sequence: number, told: { lookOver: boolean; properties: string[] }): Promise<void> {
+		const merge = mergeSources(base, mine, article.source);
+		// Conflicts of a change before, still to choose on: this one takes over (the author's side of them is in `mine`).
+		this.#host.stopResolving();
+		const typed = this.#properties;
 		this.#store.load(article);
-		this.#properties = article.properties;
+		// The merged article (the properties of the side that changed them) is what is edited from now on.
+		this.#store.updateSource(merge.source());
+		// The author's properties typed and not saved stay theirs, unless the disk changed them too.
+		const properties = merge.properties === 'mine' && typed ? typed : article.properties;
+		this.#properties = properties;
 		this.#propertiesValid = true;
 		this.#autosave.cancel();
-		this.#host.opened({ article, properties: article.properties });
+		this.#host.opened({ article, properties });
+		const shown = parseStudioDocument(mine).body.raw;
+		const bodyNow = () => parseStudioDocument(this.#store.current.source).body.raw;
+		let choices: Choice[] = [];
+		if (merge.conflicts.length) {
+			let done!: () => void;
+			const deciding = new Promise<void>((resolve) => { done = resolve; });
+			this.#deciding = deciding;
+			try {
+				// What only one side changed, in place at once; the author's where both did, till they choose.
+				this.#setState({ kind: 'reviewing' });
+				const merged = merge.result();
+				if (merged !== shown) this.editBody(await this.#host.apply(merged));
+				if (sequence !== this.#sequence) return;
+				const applied = bodyNow();
+				choices = await this.#host.resolve(article, merge.conflicts);
+				if (sequence !== this.#sequence) return;
+				this.#host.settle();
+				const now = bodyNow();
+				const chosen = merge.result(choices);
+				// Typed meanwhile: kept, the choices put round it; where both are in one block, both stay.
+				const again = now === applied ? null : mergeMarkdown(applied, now, chosen);
+				this.editBody(await this.#host.apply(again ? again.result(again.conflicts.map(() => 'both')) : chosen));
+			} finally {
+				if (this.#deciding === deciding) this.#deciding = null;
+				done();
+			}
+			if (sequence !== this.#sequence) return;
+		} else {
+			const merged = merge.result();
+			if (merged !== shown) {
+				this.editBody(await this.#host.apply(merged));
+				if (sequence !== this.#sequence) return;
+			}
+		}
+		this.#setState({ kind: this.#store.current.dirty ? 'dirty' : 'saved' });
+		this.#noteEdit();
+		// What came in, with what came in before and was not looked at yet (an AI writing on, bit by bit): together.
+		const before = this.#incoming;
+		if (merge.incoming) {
+			const without = merge.withoutIncoming(choices);
+			this.#incoming = {
+				body: bodyNow(),
+				without: before ? mergeMarkdown(before.body, without, before.without).result() : without,
+				count: (before?.count ?? 0) + merge.incoming,
+			};
+		}
+		const lost = merge.properties === 'theirs-over-mine' || choices.includes('theirs');
 		const notes = [
 			...(told.properties.length ? [t('磁盘上改了{properties}', { properties: told.properties.join('、') })] : []),
-			...(told.unsaved ? [t('你没保存的版本已存进「历史版本」')] : []),
+			...(lost ? [t('你没保存的版本已存进「历史版本」')] : []),
 		];
-		if (notes.length) this.#host.toast(notes.join('；'));
-		const body = parseStudioDocument(article.source).body.raw;
-		if (body === parseStudioDocument(shown).body.raw) {
-			this.#setState({ kind: 'loaded' });
-			return;
-		}
-		this.#setState({ kind: 'reviewing' });
-		const markdown = await this.#host.review(article, body, 'disk');
-		if (sequence !== this.#sequence) return;
-		this.#setState({ kind: 'saved' });
-		// What was rejected is an edit, saved over the version on disk.
-		this.editBody(markdown);
+		if (merge.incoming && told.lookOver) {
+			if (notes.length) this.#host.toast(notes.join('；'));
+			await this.reviewIncoming();
+		} else if (merge.incoming) {
+			const count = this.#incoming!.count;
+			this.#host.toast([t('已合并磁盘上的改动（{count} 处）', { count }), ...notes].join('；'), { label: t('查看'), run: () => void this.reviewIncoming() });
+		} else if (notes.length) this.#host.toast(notes.join('；'));
 	}
 
 	#setState(state: SaveState): void {

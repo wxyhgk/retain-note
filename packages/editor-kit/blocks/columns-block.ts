@@ -6,6 +6,7 @@ import { $nodeSchema, $prose, $remark, $view } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 
 import { registerContainer } from './containers.ts';
+import { hideSplitPill, NARROWEST_COLUMN_PX, showSplitPill, snapSplit } from './touches.ts';
 
 /**
  * Columns, as Notion has them, written as HTML around Markdown (as toggles
@@ -549,8 +550,8 @@ const columnsDrop = $prose(() => {
 /** How wide the strip of a gap that resizes is (from the column on its left). */
 const RESIZE_STRIP_PX = 8;
 
-/** The narrowest a column is made by dragging the gap beside it. */
-const NARROWEST_PX = 80;
+/** The narrowest a column is made by dragging the gap beside it (ArcMD's 48, touches.ts). */
+const NARROWEST_PX = NARROWEST_COLUMN_PX;
 
 /**
  * Columns in the editor: drawn as a grid of their shares; ＋ at the right
@@ -692,13 +693,18 @@ class ColumnsView implements NodeView {
 		this.overGap(true);
 		const move = (moving: MouseEvent) => {
 			const least = Math.min(NARROWEST_PX, (a + b) / 3);
-			const left = Math.min(Math.max(a + moving.clientX - startX, least), a + b - least);
+			// Near where both are as wide, there (ArcMD's magnetic split, touches.ts): written equal, as one each.
+			const { delta, snapped } = snapSplit(a, b, moving.clientX - startX, Math.abs(moving.clientX - startX) > 4, least);
+			const left = a + delta;
 			const widths = [...start];
-			widths[index] = (pair * left) / (a + b);
+			widths[index] = snapped ? pair / 2 : (pair * left) / (a + b);
 			widths[index + 1] = pair - widths[index]!;
 			this.resizing = { index, widths };
 			this.draw(widths);
 			this.placeLine(index);
+			this.dom.classList.toggle('is-snapped', snapped);
+			const line = this.line.getBoundingClientRect();
+			showSplitPill(line.left + line.width / 2, this.dom.getBoundingClientRect().top, left, a + b - left, snapped);
 		};
 		const up = () => {
 			const done = this.resizing;
@@ -722,8 +728,9 @@ class ColumnsView implements NodeView {
 	private endResize(): void {
 		this.stopResizing?.();
 		this.stopResizing = null;
+		if (this.resizing) hideSplitPill();
 		this.resizing = null;
-		this.dom.classList.remove('is-resizing');
+		this.dom.classList.remove('is-resizing', 'is-snapped');
 		this.overGap(false);
 		this.draw();
 	}

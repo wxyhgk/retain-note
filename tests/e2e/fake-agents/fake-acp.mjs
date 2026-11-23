@@ -302,6 +302,12 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '参见《另一篇笔记》，还有[这篇夹具](studio-fixture/index.md)和 `other-note/index.md`；《没有这篇》不是。');
 			return { stopReason: 'end_turn' };
 		}
+		// Where in the notes what it says comes from (ai-cite.spec.ts writes cite-note): lines, a range in a formula, one far
+		// down; an article there is not, lines it has not, and one in code (not a citation).
+		if (said.startsWith('出处')) {
+			await words('agent_message_chunk', 'HF 用平均场近似 [cite-note#L9]。收敛判据是能量变化够小 [cite-note#L13-L15]，最后迭代到自洽 [cite-note#L80]。\n\n没有的笔记 [no-such-note#L3]，没有的行 [cite-note#L999]，代码里的 `[cite-note#L9]` 照原样。');
+			return { stopReason: 'end_turn' };
+		}
 		// Code, and formulas in a line and on their own, to copy.
 		if (said.startsWith('代码')) {
 			await words('agent_message_chunk', '```python\nprint(1)\n```\n\n行内 $a+b$ 和\n\n$$\nE = mc^2\n$$');

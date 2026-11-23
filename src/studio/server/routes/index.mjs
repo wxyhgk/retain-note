@@ -3,6 +3,7 @@ import { aiRoutes } from './ai.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
 import { automationRoutes } from './automations.mjs';
+import { bookmarkRoutes } from './bookmarks.mjs';
 import { chatTidyRoutes } from './chat-tidy.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { digestRoutes } from './digest.mjs';
@@ -51,6 +52,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../apps/app-checkpoints.mjs').AppCheckpoints} appCheckpoints the apps' code as it was before an AI changed it
  * @property {import('../plugin-settings.mjs').PluginSettings} pluginSettings
  * @property {import('../locale-settings.mjs').LocaleSettings} localeSettings the language the Studio speaks
+ * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
  * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
@@ -99,5 +101,6 @@ export function studioApi(studio) {
 	notionRoutes(api, studio);
 	webRoutes(api, studio);
 	semanticRoutes(api, studio);
+	bookmarkRoutes(api, studio);
 	return api;
 }

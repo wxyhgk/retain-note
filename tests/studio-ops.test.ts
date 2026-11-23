@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -368,4 +368,27 @@ test('semantic_search: what the Studio indexed, searched by meaning; with no mod
 
 	const found = (await ops.semanticSearch({ query: '确认过渡态 虚频', limit: 1 })) as { results: Array<Record<string, unknown>> };
 	assert.deepEqual(found.results.map(({ kind, slug, heading, title, passage }) => ({ kind, slug, heading, title, passage })), [{ kind: 'page', slug: page.slug, heading: '验证', title: '过渡态', passage: '确认过渡态：只有一个虚频。' }]);
+});
+
+test('search_pages (every word, from the words kept) and search_passages (the blocks that best answer, by words), under a page when asked', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createStudioOps({ root });
+	const project = await ops.createPage({ title: '课题', body: '上面的页面。' });
+	const ts = await ops.createPage({ title: '过渡态', parent: project.slug, body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
+	await ops.createPage({ title: '杂记', body: '虚频是负的频率，过渡态要另说。\n\n```sh\n# 过渡态\n```' });
+
+	const pages = (await ops.searchPages({ query: '虚频 过渡态' })) as Array<{ slug: string; matches: Array<{ text: string; ranges: Array<[number, number]> }> }>;
+	assert.deepEqual(pages.map((page) => page.slug).sort(), [ts.slug, pages.find((page) => page.slug !== ts.slug)!.slug].sort());
+	assert.equal(pages.find((page) => page.slug === ts.slug)!.matches[0]!.text, '确认过渡态：只有一个虚频。');
+	// Kept for the next command: the notes' .studio-cache/.
+	assert.ok(existsSync(join(blog, '.studio-cache', 'text-index.json')));
+
+	const { passages } = (await ops.searchPassages({ query: '怎么确认过渡态' })) as { passages: Array<{ slug: string; heading?: string; from: number; text: string }> };
+	// Its lines as counted in the whole file.
+	const line = readFileSync(join(blog, ts.slug, 'index.md'), 'utf8').split('\n').indexOf('确认过渡态：只有一个虚频。') + 1;
+	assert.deepEqual({ ...passages[0], score: undefined }, { slug: ts.slug, title: '过渡态', heading: '验证', from: line, to: line, text: '确认过渡态：只有一个虚频。', score: undefined });
+	const under = (await ops.searchPassages({ query: '虚频', scope: project.slug })) as { passages: Array<{ slug: string }> };
+	assert.deepEqual(under.passages.map((passage) => passage.slug), [ts.slug]);
+	assert.match(String(((await ops.searchPassages({ query: '没有的东西' })) as { note?: string }).note), /search_pages/u);
+	await assert.rejects(ops.searchPassages({ query: '虚频', scope: 'no-such-page' }), /no-such-page/u);
 });

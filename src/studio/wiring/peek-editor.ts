@@ -42,6 +42,13 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 		{
 			mount: (_article, body) => made().mount(body),
 			review: (_article, body) => made().review(body),
+			apply: (body, options) => made().apply(body, options),
+			// No room in a peek to choose: both kept, for the whole page to sort out.
+			resolve: async (_article, conflicts) => {
+				toast(t('这一行在磁盘上也改了同一处：两版都留下了'));
+				return conflicts.map(() => 'both' as const);
+			},
+			stopResolving() {},
 			settle: () => editor?.settle(),
 			confirm: (message) => window.confirm(message),
 			toast: (message) => toast(message),

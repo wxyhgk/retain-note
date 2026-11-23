@@ -79,6 +79,7 @@ import { createBacklinks } from './pages/backlinks';
 import { createArticleTable } from './pages/article-table';
 import { createPageHeader } from './pages/page-header';
 import { createReviewBar } from './pages/review-bar';
+import { createMergeReview } from './pages/merge-review';
 import { createSidePanel } from './panels/side-panel';
 import { createTerminalPane } from './panels/terminal';
 import { createMiniApps } from './panels/mini-apps';
@@ -109,6 +110,7 @@ import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
 import { bindPageKeys } from './wiring/keys';
+import { createReading } from './wiring/reading';
 import { createReadingPlace } from './pages/reading-place';
 import { createFindBar } from './editor/find-in-article';
 
@@ -188,6 +190,19 @@ const outline = createOutline(editorScroll, shell.querySelector<HTMLElement>('#e
 	headings: () => madeEditor?.bookHeadings() ?? null,
 	start: () => madeEditor?.bookStart() ?? null,
 	reveal: async (at) => madeEditor?.revealBook(at),
+});
+// 书签 in the margin (listed in the outline, ⌘K's 搜索书签), 专注模式, 打字机模式 (wiring/reading.ts).
+const reading = createReading({
+	panel: editorPanel,
+	scroller: editorScroll,
+	rail: shell.querySelector<HTMLElement>('#editor-outline')!,
+	outline,
+	showing: () => (shell.dataset.view ?? 'editor') === 'editor',
+	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
+	open(slug) {
+		showView('editor');
+		void session.open(slug);
+	},
 });
 // Display formulas wider than the page: in lines, or smaller, not scrolled (fit-formulas.ts).
 keepFormulasFitted(editorScroll);
@@ -621,7 +636,7 @@ filePanel.listed(() => editor.filesListed());
  * What an editor of a page asks of the Studio, for the page `slugOf()` names: the open article's (the editor in the
  * middle), or a database row's (the one in its side peek, wiring/peek-editor.ts). `own`: what differs between them.
  */
-type OwnEditorHost = Pick<StudioEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown'>;
+type OwnEditorHost = Pick<StudioEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading'>;
 function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEditorHost {
 	// The 文件 panel lists the open article's files: the peek's row has its own, not listed there.
 	const listed = () => (slugOf() !== null && slugOf() === session.slug ? filePanel.entries() : []);
@@ -678,6 +693,7 @@ function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEdit
 			const files = listed().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
 			const picked = await quickFind.mention(files);
 			if (!picked) return null;
+			if ('date' in picked) return { text: picked.date };
 			if ('slug' in picked) {
 				const article = articleList.articles().find((entry) => entry.slug === picked.slug);
 				return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
@@ -702,6 +718,7 @@ const editor = createStudioEditor(
 			make: (slug, title, body, files) => pages.subPage.make(slug, title, body, files),
 		},
 		editFile: (path) => editArticleFile(path),
+		reading: reading.plugins,
 		openFile: (path, click) => openArticleFile(path, click),
 		fileMenu: (path, anchor) => fileMenu(path, anchor),
 		changed: (markdown) => {
@@ -735,6 +752,7 @@ const reviewBar = createReviewBar(shell, {
 	},
 });
 bindTitleFocus(() => properties.focusTitle());
+const mergeReview = createMergeReview(shell);
 
 const session = new ArticleSession(
 	{
@@ -756,10 +774,13 @@ const session = new ArticleSession(
 			}
 			headingFolds.leave();
 			headingFolds.enter(article.slug);
+			reading.leave();
 			// Shown again (changed on disk): all at once, to be where it was.
 			// By its slug: an article shown before, unchanged since, comes back with its ⌘Z (keptStates).
 			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug });
 			headingFolds.show();
+			// Its 书签 found again, once all of it is there.
+			void reading.opened(article.slug, editor.bookStart() === null);
 			// Its headings numbered as the page says (its properties may be shown before or after it: both see to it).
 			showHeadingNumbers(editor.view(), properties.isNumbered());
 			if (again) editorScroll.scrollTop = scrollTop;
@@ -775,9 +796,15 @@ const session = new ArticleSession(
 			reviewBar.reviewing(from);
 			return editor.review(body);
 		},
+		apply: (body, options) => editor.apply(body, options),
+		resolve(article, conflicts) {
+			useArticleContext(article);
+			return mergeReview.resolve(conflicts);
+		},
+		stopResolving: () => mergeReview.stop(),
 		settle: () => editor.settle(),
 		confirm: (message) => window.confirm(message),
-		toast: (message) => showToast(message),
+		toast: (message, action) => showToast(message, action ? { action } : false),
 		opened({ article, properties: shown }) {
 			openTitle = shown.title || t('无标题');
 			studioPlugins.emit('studio/article-opened', article.slug);
@@ -944,7 +971,7 @@ const quickFind = createQuickFind({
 		const pictures = { key: 'studio:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'studio:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
 		const memory = { key: 'studio:memory', label: t('记忆'), icon: '◎', hint: t('AI 跨对话记住的东西，和夜里整理的建议'), run: () => openMemory() };
-		return [...fromTemplates, finding, memory, ...(session.slug ? [pictures, spacing] : []), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
+		return [...fromTemplates, finding, memory, ...(session.slug ? [pictures, spacing] : []), ...reading.commands(Boolean(session.slug)), theme, ...imports, ...plugin, ...fromApps, { key: 'studio:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
 	},
 });
 

@@ -19,10 +19,12 @@ import { EffortMenu, ModelMenu } from './ModelMenu';
 import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { commandOf, Item, itemProps, ItemsContext, Markdown, PageChip, PanelContext, picturesOf, relativeTo, SettingsFix, type ToolItem } from './Items';
+import { CitePeek } from './CitePeek';
 import { PagePeek } from './PagePeek';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { exitedOnly } from './tool-words';
+import { fuzzyFilter } from '../../common/fuzzy-find';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** What each kind of tool call did, counted in a stretch of work: 读了 3 个文件. */
@@ -783,20 +785,24 @@ function Composer({ state, actions }: { state: PanelState; actions: PanelActions
 	const asked = mentionsClosed ? null : naming(caret.before, caret.before.length);
 	// Those named already (links in what is written): not offered again.
 	const named = asked ? mentionsIn(draft, pages) : [];
-	const needle = asked?.query.toLocaleLowerCase('zh-CN') ?? '';
+	const needle = asked?.query.trim() ?? '';
 	// The pages opened last first (the one open is told already, as its chip), then those changed last, as Notion's 最近.
 	const recent = asked ? recentPages().filter((slug) => slug !== article?.slug) : [];
 	const recency = (entry: PageInfo) => {
 		const at = recent.indexOf(entry.slug);
 		return at < 0 ? recent.length : at;
 	};
+	// Something typed: those it matches best (by their letters or pinyin, fuzzy-find.ts) first, as found.
+	const unnamed = asked ? actions.articles().filter((entry) => !named.some((other) => other.slug === entry.slug)) : [];
 	const choices = asked
-		? actions
-				.articles()
-				.filter((entry) => !named.some((other) => other.slug === entry.slug))
-				.filter((entry) => !needle || entry.title.toLocaleLowerCase('zh-CN').includes(needle) || entry.slug.includes(needle))
-				.sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0))
-				.slice(0, 8)
+		? (needle
+				? fuzzyFilter(
+						[...unnamed].sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0)),
+						needle,
+						{ title: (entry) => entry.title, also: (entry) => entry.slug },
+					)
+				: unnamed.sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0))
+			).slice(0, 8)
 		: [];
 	// A slash command its agent offers (/compact), typed at the start: chosen from a list as an article is with @.
 	const slash = mentionsClosed || !caret.first ? null : /^\/(\S*)$/u.exec(caret.before);
@@ -1083,6 +1089,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
 				<PagePeek root={pane} pages={actions.articles} open={actions.openArticle} />
+				<CitePeek open={actions.openLines} />
 				<Toolbar state={state} actions={actions} />
 				<Transcript state={state} actions={actions} />
 				<Composer state={state} actions={actions} />

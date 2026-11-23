@@ -25,6 +25,8 @@ export type AiPanelHost = {
 	articles(): PageInfo[];
 	/** Opens one of the articles (from AI 问答, back in the editor). */
 	openArticle(slug: string): void;
+	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
+	openLines?(slug: string, from: number, to: number): void;
 	/** Whether something is selected in the article open. */
 	hasSelection(): boolean;
 	/** The lines of the article selected (the article saved first, so they are the file's), and the words selected of them; null when none. */
@@ -1166,6 +1168,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		leaveOutSelection: () => set({ selectionLeftOut: true }),
 		articles: () => host.articles(),
 		openArticle: (slug: string) => host.openArticle(slug),
+		openLines: (slug: string, from: number, to: number) => (host.openLines ? host.openLines(slug, from, to) : host.openArticle(slug)),
 		/** ⤢: the panel whole, in the middle; the conversation listed there (in chats/) though nothing was said yet. ⤡: back. */
 		toggleWhole(): void {
 			if (get().full) return host.closeWhole?.();

@@ -10,6 +10,7 @@ import { showToast } from '../common/toast';
 import { systemNotice } from '../common/system-notice';
 import { watchChatLibrary } from '../common/disk-events';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
+import { goToLines } from './go-to-lines';
 import { createChatList } from '../shell/chat-list';
 import { provideModels } from '../shell/dialogs/ask';
 import { wroteJustNow } from '../state/writes';
@@ -62,6 +63,9 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		openArticle(slug) {
 			studio.showView('editor');
 			void studio.session.open(slug);
+		},
+		openLines(slug, from, to) {
+			void goToLines(studio, slug, from, to);
 		},
 		hasSelection,
 		selection,
@@ -131,7 +135,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 	function lookOverHeld(): void {
 		const held = heldChanges;
 		heldChanges = null;
-		if (held && held.slug === studio.session.slug) studio.session.changedOnDisk([...held.paths]);
+		if (held && held.slug === studio.session.slug) studio.session.changedOnDisk([...held.paths], { lookOver: true });
 	}
 	const aiPaneHome = { parent: aiPane.parentElement!, next: aiPane.nextSibling };
 

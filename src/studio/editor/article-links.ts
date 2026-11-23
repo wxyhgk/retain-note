@@ -38,8 +38,8 @@ export type ArticleLinkHost = {
 	enterPage(slug: string): void;
 	/** How large a file of the article is (its card says so); null while not known. */
 	fileSize?(path: string): number | null;
-	/** `@`: a page, or a file (the article's, or the drive's copied into it), as a link's words and address; null when given up. */
-	pickMention?(): Promise<{ title: string; href: string } | null>;
+	/** `@`: a page, or a file (the article's, or the drive's copied into it), as a link's words and address; a date as its words; null when given up. */
+	pickMention?(): Promise<{ title: string; href: string } | { text: string } | null>;
 };
 
 /**
@@ -188,7 +188,10 @@ async function mentionAt(view: EditorView, host: ArticleLinkHost, at: number): P
 	const pos = Math.min(at, state.doc.content.size);
 	const link = state.schema.marks.link;
 	let tr = state.tr;
-	if (chosen && link) {
+	if (chosen && 'text' in chosen) {
+		// A date (`@今天`): its words, as typed.
+		tr = tr.insertText(chosen.text, pos).setSelection(TextSelection.create(tr.doc, pos + chosen.text.length));
+	} else if (chosen && link) {
 		tr = tr.insert(pos, state.schema.text(chosen.title, [link.create({ href: chosen.href, title: null })]));
 		tr = tr.setSelection(TextSelection.create(tr.doc, pos + chosen.title.length)).removeStoredMark(link);
 	} else {

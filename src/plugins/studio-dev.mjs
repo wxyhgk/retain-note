@@ -7,10 +7,12 @@ import { ArticleHistory } from '../studio/server/articles/article-history.mjs';
 import { ArticleTemplates } from '../studio/server/articles/templates.mjs';
 import { ArticleLibrary } from '../studio/server/articles/article-library.mjs';
 import { ArticleRepository } from '../studio/server/articles/article-repository.mjs';
+import { ReadingBookmarks } from '../studio/server/articles/reading-bookmarks.mjs';
 import { NotesIndex } from '../studio/server/articles/notes-index.mjs';
 import { Repositories } from '../studio/server/repos/repositories.mjs';
 import { RemoteAccess } from '../studio/server/remote/remote-access.mjs';
 import { BlogWatcher } from '../studio/server/articles/blog-watcher.mjs';
+import { textIndexFile } from '../studio/server/articles/text-index.mjs';
 import { DiskBackups } from '../studio/server/articles/disk-backups.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
@@ -115,7 +117,10 @@ export default function studioDev({ site, builds } = {}) {
 			const history = new ArticleHistory(blogRoot);
 			// What the Studio rewrites in other pages (links that follow a page) is kept as a version first; links
 			// follow a title once it has stayed a few seconds as typed.
-			const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), retitleAfter: 3000 });
+			// 书签 in the margin (reading-bookmarks.mjs): kept in the settings, following an article renamed.
+			const readingBookmarks = new ReadingBookmarks(studioSettingsFile(server.config.root));
+			// Search looks in the pages' words kept in the notes' .studio-cache/ (the browser tests': beside their blog/).
+			const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), retitleAfter: 3000, searchCache: textIndexFile(testBlogRoot ?? notes), renamed: (from, to) => readingBookmarks.renamed(from, to) });
 			const files = new FileRepository(blogRoot);
 			const codeFiles = new CodeFilePreviews(files);
 			// Removed files wait here, outside blog/ and ignored by git, until someone empties it.
@@ -128,6 +133,9 @@ export default function studioDev({ site, builds } = {}) {
 			const articleGit = new ArticleGit(blogRoot);
 			const library = new ArticleLibrary(blogRoot, articles);
 			const watcher = new BlogWatcher(blogRoot);
+			// Only the pages changed are read again for the next search; ready (from what was kept) before the first.
+			const unwatchText = articles.textIndex.watch(watcher);
+			void articles.textIndex.refresh().catch((error) => console.warn(`[studio] ${error instanceof Error ? error.message : error}`));
 			// A page put under another by someone else (an AI editing its file): a page block for it there, as when it is
 			// moved in the Studio.
 			let stopped = false;
@@ -139,6 +147,7 @@ export default function studioDev({ site, builds } = {}) {
 			server.httpServer?.on('close', () => {
 				stopped = true;
 				unfollow();
+				unwatchText();
 				backups.stop();
 			});
 			void articles.followParents().then(() => {
@@ -440,6 +449,7 @@ export default function studioDev({ site, builds } = {}) {
 				appCheckpoints,
 				pluginSettings,
 				localeSettings: new LocaleSettings(settingsFile),
+				readingBookmarks,
 				aiSettings,
 				aiUsage,
 				agentSettings,

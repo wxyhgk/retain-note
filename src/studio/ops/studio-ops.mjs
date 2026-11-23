@@ -19,6 +19,9 @@ import { checkWidgets } from '../server/articles/widget-check.mjs';
 import { ArticleGit } from '../server/articles/article-git.mjs';
 import { ArticleHistory } from '../server/articles/article-history.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
+import { textIndexFile } from '../server/articles/text-index.mjs';
+import { searchPassages } from '../server/articles/passage-search.mjs';
+import { ReadingBookmarks } from '../server/articles/reading-bookmarks.mjs';
 import { Databases } from '../server/articles/databases.mjs';
 import { MiniApps } from '../server/apps/mini-apps.mjs';
 import { Repositories } from '../server/repos/repositories.mjs';
@@ -89,10 +92,13 @@ export function createStudioOps({ root, site } = {}) {
 	const blogRoot = testBlog ?? studioBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
 	// One command and done: links follow a new title at once.
-	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change') });
+	const settingsFile = testBlog ? resolve(testBlog, '.studio-settings.json') : resolve(notes, '.studio-settings.json');
+	// An article renamed: its 书签 in the margin follow it (reading-bookmarks.mjs).
+	const readingBookmarks = new ReadingBookmarks(settingsFile);
+	// Search reads only the pages changed since the words were kept (text-index.mjs), and keeps them before answering.
+	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), searchCache: textIndexFile(testBlog ?? notes), searchSaveAfter: 0, renamed: (from, to) => readingBookmarks.renamed(from, to) });
 	const manager = new ArticleFileManager(blogRoot, { trashRoot: testBlog ? resolve(testBlog, TRASH_FOLDER) : resolve(notes, TRASH_FOLDER) });
 	const git = new ArticleGit(blogRoot);
-	const settingsFile = testBlog ? resolve(testBlog, '.studio-settings.json') : resolve(notes, '.studio-settings.json');
 	// 代码仓库: as the Studio has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
 	const drive = new Drive({ settingsFile, fixedRoot: process.env.STUDIO_DRIVE_DIR ? resolve(process.env.STUDIO_DRIVE_DIR) : null, forbidden: [projectRoot, notes, blogRoot] });
@@ -199,10 +205,32 @@ export function createStudioOps({ root, site } = {}) {
 			};
 		},
 
-		/** The pages whose title or text holds `query`, with the lines it is on. */
+		/** The pages whose title or text holds every word of `query`, with the lines they are on. */
 		/** @param {{ query: string, limit?: number }} args */
 		searchPages({ query, limit }) {
 			return articles.search(query, { limit });
+		},
+
+		/**
+		 * The passages (blocks under their headings) of the pages that best answer `query` by its words, rare ones and
+		 * those together worth more (BM25, Chinese in pairs of characters; passage-search.mjs); under `scope` (a page and
+		 * those under it) when given.
+		 */
+		/** @param {{ query: string, limit?: number, scope?: string }} args */
+		async searchPassages({ query, limit = 10, scope = '' }) {
+			if (!String(query ?? '').trim()) throw new StudioOpsError(t('要给出要找的内容（query）'));
+			let pages = await articles.textIndex.pages();
+			if (scope) {
+				const parents = new Map((await articles.list()).map((article) => [article.slug, article.parent]));
+				if (!parents.has(scope)) throw new StudioOpsError(t('没有文件夹名为 {slug} 的页面', { slug: scope }));
+				const within = (slug) => {
+					for (let at = slug, steps = 0; at && steps <= parents.size; at = parents.get(at), steps += 1) if (at === scope) return true;
+					return false;
+				};
+				pages = pages.filter((page) => within(page.slug));
+			}
+			const passages = searchPassages(pages, String(query), { limit: Math.min(Math.max(1, Number(limit) || 10), 50) });
+			return { passages, ...(passages.length ? {} : { note: t('没有找到相关的段落：换几个词，或者用 search_pages 找原样的字') }) };
 		},
 
 		/**

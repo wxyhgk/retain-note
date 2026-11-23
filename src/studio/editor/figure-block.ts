@@ -150,6 +150,28 @@ export function usePictureSizes(sizes: Record<string, [number, number]> | undefi
 	pictureSizes = sizes ?? {};
 }
 
+/** Pictures just put in, shown from the file dropped (a `blob:` address) till they come from the article's folder. */
+const previews = new Map<string, string>();
+
+/**
+ * A picture just put in the article (uploaded): its size, known before it is loaded, its room kept from the start;
+ * and `preview`, the file it was made from, shown under it meanwhile (so that it is there as it springs in).
+ */
+export function rememberPictureSize(src: string, size: [number, number], preview?: string): void {
+	pictureSizes = { ...pictureSizes, [src]: size };
+	if (preview) previews.set(src, preview);
+}
+
+/**
+ * Pictures just put in (dropped, pasted, chosen; at `positions`): each springs to its size from a tilted card, and
+ * (`caption`: dropped or chosen, not pasted — the author pasting goes on typing where they were) the last one's
+ * caption takes the caret, what it says selected, so that typing writes it (ArcMD's
+ * `FocusInsertedImage`, MIT, Copyright (c) 2026 ArcMD contributors; the spring is figure-arrive in editor-touches.css).
+ */
+export function welcomeFigures(view: EditorView, positions: readonly number[], caption = true): void {
+	positions.forEach((pos, index) => figureViews.get(view.nodeDOM(pos) as Node)?.arrive(caption && index === positions.length - 1));
+}
+
 /** lucide's (ISC) icons for the picture's tools, drawn in the text's colour. */
 const ICON = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICONS = {
@@ -201,6 +223,7 @@ class FigureView implements NodeView {
 	private readonly getPos: () => number | undefined;
 	private readonly host: FigureHost;
 	private readonly image: HTMLImageElement;
+	private readonly frame: HTMLElement;
 	private readonly label: HTMLElement;
 	private readonly caption: HTMLInputElement;
 	private readonly badge: HTMLElement;
@@ -220,7 +243,9 @@ class FigureView implements NodeView {
 
 		const frame = document.createElement('div');
 		frame.className = 'pm-figure-frame';
+		this.frame = frame;
 		this.image = document.createElement('img');
+		this.image.addEventListener('load', () => this.loadedPreview());
 		this.image.draggable = false;
 		this.image.decoding = 'async';
 		// Its width dragged at either edge, as Notion's (the edge away from where it sits, when it sits to a side).
@@ -330,6 +355,17 @@ class FigureView implements NodeView {
 		this.caption.setSelectionRange(end, end);
 	}
 
+	/** Just put in: springs to its size (editor-touches.css); `focus`, its caption takes the caret, all of it selected. */
+	arrive(focus: boolean): void {
+		this.dom.classList.remove('is-arriving');
+		void this.dom.offsetWidth;
+		this.dom.classList.add('is-arriving');
+		window.setTimeout(() => this.dom.classList.remove('is-arriving'), 300);
+		if (!focus) return;
+		this.caption.focus();
+		this.caption.select();
+	}
+
 	update(node: ProseNode, decorations: readonly Decoration[]): boolean {
 		if (node.type !== this.node.type) return false;
 		this.node = node;
@@ -372,6 +408,9 @@ class FigureView implements NodeView {
 		// As wide as the picture is, when no width is written (its frame is as wide as what it holds, nothing yet).
 		if (size) this.dom.style.setProperty('--figure-natural', `${size[0]}px`);
 		else this.dom.style.removeProperty('--figure-natural');
+		// The file it was made from, under it till it is loaded from the article's folder.
+		const preview = previews.get(src);
+		if (preview && !(this.image.complete && this.image.naturalWidth)) this.frame.style.backgroundImage = `url("${preview}")`;
 		if (this.loaded) {
 			const url = this.host.fileUrl(src);
 			if (this.image.getAttribute('src') !== url) this.image.src = url;
@@ -391,6 +430,17 @@ class FigureView implements NodeView {
 		const number = decorations.map((decoration) => (decoration.spec as { figureNumber?: number }).figureNumber).find(Boolean);
 		this.label.textContent = number ? figureLabel(number) : '';
 		this.label.hidden = !number;
+	}
+
+	/** Loaded from the article's folder: the file it was made from no longer needed. */
+	private loadedPreview(): void {
+		if (!this.frame.style.backgroundImage) return;
+		this.frame.style.removeProperty('background-image');
+		const src = this.node.attrs.src as string;
+		const preview = previews.get(src);
+		if (!preview) return;
+		previews.delete(src);
+		URL.revokeObjectURL(preview);
 	}
 
 	private setAttrs(attrs: Record<string, unknown>): void {

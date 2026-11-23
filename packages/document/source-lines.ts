@@ -1,5 +1,6 @@
 import { alignBodyBlocks } from './merge.ts';
 import { parseMarkdownBodyBlocks, parseStudioDocument } from './parse.ts';
+import type { MarkdownBlockSlice } from './types.ts';
 
 /**
  * Which lines of an article's file the editor's selection is, for telling
@@ -49,4 +50,53 @@ export function sourceLinesOf(source: string, marked: string): SourceLines | nul
 	while (startOffset < endOffset && /\s/u.test(source[startOffset]!)) startOffset += 1;
 	while (endOffset > startOffset && /\s/u.test(source[endOffset - 1]!)) endOffset -= 1;
 	return { start: lineAt(source, startOffset), end: lineAt(source, endOffset), text: source.slice(startOffset, endOffset) };
+}
+
+/**
+ * The other way (a citation of an article's lines gone to, ai/note-citations.ts): which of the editor's top-level
+ * blocks show lines `from`–`to` of `source`, the file, by lining the file's blocks up with the editor's as a save does.
+ * `shown` is each top-level block's Markdown, as the editor writes it by itself; the indexes of those that hold the
+ * lines, first to last; null when none can be told (the lines are its properties, or past its end).
+ *
+ * A blank line between blocks is the next block's (as ArcMD's `Locate`, MIT). A block of the file the editor has
+ * changed matches none of its blocks: those between the kept neighbours stand for it.
+ */
+export function shownBlocksOf(source: string, from: number, to: number, shown: readonly string[]): { first: number; last: number } | null {
+	const document = parseStudioDocument(source);
+	const blocks = document.body.blocks.filter((block) => block.kind !== 'whitespace');
+	if (!blocks.length || !shown.length) return null;
+	const lineOf = (offset: number) => lineAt(source, offset);
+	const spans = blocks.map((block) => {
+		let end = block.end;
+		while (end > block.start && /\s/u.test(source[end - 1]!)) end -= 1;
+		let start = block.start;
+		while (start < end && /\s/u.test(source[start]!)) start += 1;
+		return { from: lineOf(start), to: lineOf(end) };
+	});
+	// Its properties: no block shows them.
+	if (to < lineOf(document.body.start)) return null;
+	const wantedFirst = spans.findIndex((span) => span.to >= from);
+	if (wantedFirst < 0) return null;
+	let wantedLast = spans.findLastIndex((span) => span.from <= to);
+	if (wantedLast < wantedFirst) wantedLast = wantedFirst;
+	// Each block the editor shows, as blocks of Markdown (one, nearly always), and whose they are.
+	const edited: MarkdownBlockSlice[] = [];
+	const owner: number[] = [];
+	shown.forEach((markdown, index) => {
+		for (const block of parseMarkdownBodyBlocks(markdown)) {
+			if (block.kind === 'whitespace') continue;
+			edited.push(block);
+			owner.push(index);
+		}
+	});
+	const aligned = alignBodyBlocks(blocks, edited);
+	const holding = aligned.flatMap((original, at) => (original !== null && original >= wantedFirst && original <= wantedLast ? [owner[at]!] : []));
+	if (holding.length) return { first: Math.min(...holding), last: Math.max(...holding) };
+	// Changed since: the editor's blocks between the last kept before and the first kept after.
+	const before = aligned.findLastIndex((original) => original !== null && original < wantedFirst);
+	const after = aligned.findIndex((original) => original !== null && original > wantedLast);
+	const first = before < 0 ? 0 : owner[before]! + 1;
+	const last = after < 0 ? shown.length - 1 : owner[after]! - 1;
+	if (first > last) return { first: Math.min(first, shown.length - 1), last: Math.min(first, shown.length - 1) };
+	return { first, last };
 }

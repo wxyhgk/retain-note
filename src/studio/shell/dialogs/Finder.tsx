@@ -6,18 +6,29 @@ import { cn } from '@studio/lib/utils';
 import { Command, CommandItem, CommandList } from '@studio/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
 
-/** A line of a finder: an icon, a title, a line under it; what was typed marked in both. */
-export type FinderRow = { key: string; icon: string; title: string; snippet?: string; drive?: boolean; long?: boolean };
+/**
+ * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
+ * `snippetMarks` say ([start, end) in the title, the line under it: a title found by its pinyin, `zb` in 周报).
+ */
+export type FinderRow = { key: string; icon: string; title: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]> };
 
-/** `text` with each `needle` in it marked. */
-function Marked({ text, needle }: { text: string; needle: string }) {
-	const parts: ReactNode[] = [];
+/** `text` with each word of `needle` in it marked, or the ranges given. */
+function Marked({ text, needle, ranges }: { text: string; needle: string; ranges?: Array<[number, number]> }) {
 	const lower = text.toLocaleLowerCase('zh-CN');
-	const wanted = needle.toLocaleLowerCase('zh-CN');
+	let found = ranges;
+	if (!found) {
+		found = [];
+		// Lower case kept the length (it does but for a few letters): the words are where they are found in it.
+		const words = lower.length === text.length ? needle.toLocaleLowerCase('zh-CN').split(/\s+/u).filter(Boolean) : [];
+		for (const word of words) for (let at = lower.indexOf(word); at !== -1; at = lower.indexOf(word, at + word.length)) found.push([at, at + word.length]);
+		found.sort((a, b) => a[0] - b[0]);
+	}
+	const parts: ReactNode[] = [];
 	let at = 0;
-	for (let found = lower.indexOf(wanted); wanted && found !== -1; found = lower.indexOf(wanted, at)) {
-		parts.push(text.slice(at, found), <mark key={found}>{text.slice(found, found + wanted.length)}</mark>);
-		at = found + wanted.length;
+	for (const [start, end] of found) {
+		if (start < at || end > text.length || end <= start) continue;
+		parts.push(text.slice(at, start), <mark key={start}>{text.slice(start, end)}</mark>);
+		at = end;
 	}
 	parts.push(text.slice(at));
 	return <>{parts}</>;
@@ -117,11 +128,11 @@ export function Finder({
 								</span>
 								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-accent-foreground">
 									<span className="quick-find-title truncate text-sm">
-										<Marked text={row.title} needle={marked} />
+										<Marked text={row.title} needle={marked} ranges={marked ? row.marks : undefined} />
 									</span>
 									{row.snippet && (
 										<span className={cn('quick-find-snippet text-xs text-muted-foreground', row.long ? 'line-clamp-2 leading-normal' : 'truncate')}>
-											<Marked text={row.snippet} needle={marked} />
+											<Marked text={row.snippet} needle={marked} ranges={marked ? row.snippetMarks : undefined} />
 										</span>
 									)}
 								</span>

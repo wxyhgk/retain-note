@@ -25,6 +25,12 @@ export const NO_PUSH_HELPER = 'studio-ai-may-not-push';
 
 const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
 
+/**
+ * How an answer says where in the notes what it says comes from (ai/note-citations.ts; after ArcMD's prompt, MIT:
+ * `[path#L12-L18]` after each claim, only lines seen): the panel makes each a chip that shows the lines and goes to them.
+ */
+export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，读的工具不显示行号时用 grep -n 或 nl -ba 看）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。Studio 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI
+
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
 function briefOf({ brief }) {
 	if (brief === undefined) return '';
@@ -35,7 +41,7 @@ function briefOf({ brief }) {
  * Where the author is, as the Studio tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [] } = {}, part = 'all') {
+export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [], cite = false } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
@@ -67,6 +73,8 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	// How this one thing said is to be answered (a scheduled task's run: [quiet] when there is nothing new).
 	if (message) lines.push(...rules);
 	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：Studio 会把它变成能点开的链接'); // i18n-ignore: for the AI
+	// Where in the notes it comes from: said with each conversation's every turn (the Studio's panel asks it: `cite`).
+	if (standing && cite) lines.push(CITE_RULE);
 	if (!lines.length) return '';
 	return `<studio-context>\n（Studio 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
 }

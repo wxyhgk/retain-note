@@ -2,6 +2,7 @@ import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
+import { withoutCitations } from '../../ai/note-citations.ts';
 
 /**
  * 要点: what a conversation of the AI panel came to, kept so the author need not read it again — its conclusions, the
@@ -133,7 +134,8 @@ function outputOf(item) {
 /** All the words of an item a line of the 要点 may be from (what is checked against). */
 export function wordsOf(item) {
 	if (item.kind === 'user') return [item.text ?? '', ...(Array.isArray(item.pastes) ? item.pastes : [])].join('\n');
-	if (item.kind === 'message') return item.text ?? '';
+	// Its citations of the notes' lines (`[slug#L12-L18]`) are not words of it: not given the model, nor checked against.
+	if (item.kind === 'message') return withoutCitations(item.text ?? '');
 	if (item.kind === 'tool') return [item.title ?? '', commandOf(item), outputOf(item)].join('\n');
 	return '';
 }
@@ -202,7 +204,8 @@ export function transcriptOf(items, { title = '', max = INPUT_MAX } = {}) {
 				if (said) lines.push(`[${numbered(item, 'u')}] ${SAID_BY.user}${item.steer ? '（插话）' : ''}：${said}`); // i18n-ignore: for the AI
 			} else if (item.kind === 'message') {
 				if (quietAnswer(item)) continue;
-				const said = cut(item.text, ANSWER_HEAD, ANSWER_TAIL);
+				// Without its citations (`[hf#L12]`): not taken for the transcript's own marks ([a4]), nor copied into the 要点.
+				const said = cut(withoutCitations(item.text ?? ''), ANSWER_HEAD, ANSWER_TAIL);
 				if (said) lines.push(`[${numbered(item, 'a')}] ${SAID_BY.message}：${said}`);
 			} else if (item.kind === 'tool') {
 				// Commands, changes to files; what was read and searched for is the way, not what was found.

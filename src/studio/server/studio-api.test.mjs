@@ -116,6 +116,19 @@ test('a code block\'s @file comes drawn as the blog draws it, only the lines sho
 	assert.equal((await call(middleware, { url: `${base}?path=../other/index.md&language=output`, method: 'GET' })).status, 400);
 });
 
+test('lines of an article, as an AI\'s citation shows them: the lines and their heading; none past its end; only its own file', async (t) => {
+	const middleware = await apiFixture(t);
+	await writeFile(middleware.paths.markdown, "---\ntitle: 'API note'\n---\n\n## 方法\n\n第一行。\n第二行。\n");
+	const ask = (slug, query) => call(middleware, { url: `/api/studio/articles/${slug}/lines?${query}`, method: 'GET' });
+	const found = await ask('api-note', 'from=7&to=8');
+	assert.equal(found.status, 200);
+	assert.deepEqual(found.data, { slug: 'api-note', title: 'API note', total: 8, lines: { total: 8, from: 7, to: 8, section: '方法', text: '第一行。\n第二行。', shown: '第一行。\n第二行。' } });
+	assert.deepEqual((await ask('api-note', 'from=9')).data.lines, null);
+	assert.equal((await ask('api-note', 'from=x')).status, 400);
+	assert.equal((await ask('no-such-note', 'from=1')).status, 404);
+	assert.equal((await ask('..%2Fapi-note', 'from=1')).status, 400);
+});
+
 test('GET resource API rejects AI files and traversal before URL normalization', async (t) => {
 	const middleware = await apiFixture(t);
 	const ai = await get(middleware, '/api/studio/articles/api-note/files/ai/private.md');

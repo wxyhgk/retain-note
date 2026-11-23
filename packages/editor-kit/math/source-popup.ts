@@ -25,10 +25,11 @@ export function placeSourcePopup(
 	size: { width: number; height: number },
 	viewport: { width: number; height: number },
 	placement: SourcePopupPlacement,
+	gap = GAP,
 ): { left: number; top: number } {
 	const left = Math.max(MARGIN, Math.min(anchor.left + anchor.width / 2 - size.width / 2, viewport.width - size.width - MARGIN));
-	const below = placement === 'over' ? anchor.top : anchor.bottom + GAP;
-	const above = placement === 'over' ? anchor.top - size.height : anchor.top - size.height - GAP;
+	const below = placement === 'over' ? anchor.top : anchor.bottom + gap;
+	const above = placement === 'over' ? anchor.top - size.height : anchor.top - size.height - gap;
 	const overflows = below + size.height > viewport.height - MARGIN;
 	if (overflows && above > MARGIN) return { left, top: above };
 	if (placement === 'over' || !overflows) return { left, top: Math.max(MARGIN, below) };
@@ -48,6 +49,11 @@ export type SourcePopupOptions = {
 	caption?: string;
 	/** Buttons beside the caption, e.g. 画结构. */
 	actions?: SourcePopupAction[];
+	/** A small hint at the end of the caption's line (the keys that leave it); `hintTitle` says it in words. */
+	hint?: string;
+	hintTitle?: string;
+	/** Between the anchor and the popup (6px); 0 joins them into one card. */
+	gap?: number;
 	placement: SourcePopupPlacement;
 	/** The block the popup belongs to. Clicks inside it do not dismiss. */
 	owner: HTMLElement;
@@ -66,6 +72,10 @@ export type SourcePopupOptions = {
 	onDismiss: () => void;
 	/** An arrow key at the source's edge (↑ on its first line, ← at its start; ↓, → at its end): out, before (-1) or after (1) the block. */
 	onExit?: (side: -1 | 1) => void;
+	/** Tab where there is no next `{}` to go to (with `latex`). */
+	onTabOut?: () => void;
+	/** A key before the popup's own (Esc, Backspace, the arrows), after the LaTeX help's: whether it was taken. */
+	onKey?: (event: KeyboardEvent) => boolean;
 };
 
 export class SourcePopup {
@@ -85,7 +95,7 @@ export class SourcePopup {
 		if (options.variant) root.classList.add(options.variant);
 		root.setAttribute('role', 'dialog');
 		root.setAttribute('aria-label', options.label);
-		if (options.caption || options.actions?.length) {
+		if (options.caption || options.actions?.length || options.hint) {
 			const bar = document.createElement('div');
 			bar.className = 'pm-source-popup-bar';
 			const caption = document.createElement('span');
@@ -100,6 +110,13 @@ export class SourcePopup {
 				if (action.title) button.title = action.title;
 				button.addEventListener('click', () => action.run());
 				bar.append(button);
+			}
+			if (options.hint) {
+				const hint = document.createElement('span');
+				hint.className = 'pm-source-popup-hint';
+				hint.textContent = options.hint;
+				if (options.hintTitle) hint.title = options.hintTitle;
+				bar.append(hint);
 			}
 			root.append(bar);
 		}
@@ -161,6 +178,7 @@ export class SourcePopup {
 	}
 
 	destroy(): void {
+		this.options.owner.classList.remove('has-popup-above');
 		document.removeEventListener('pointerdown', this.onPointerDown, true);
 		this.scrollParent?.removeEventListener('scroll', this.onPlace);
 		window.removeEventListener('resize', this.onPlace);
@@ -177,7 +195,12 @@ export class SourcePopup {
 			{ width, height: this.root.offsetHeight },
 			{ width: window.innerWidth, height: window.innerHeight },
 			this.options.placement,
+			this.options.gap,
 		);
+		// Joined to its block (gap 0), unless it had to go above it.
+		const above = top < anchor.top;
+		this.root.classList.toggle('is-above', above);
+		this.options.owner.classList.toggle('has-popup-above', above);
 		this.root.style.left = `${left}px`;
 		this.root.style.top = `${top}px`;
 	}
@@ -279,8 +302,12 @@ export class SourcePopup {
 		if (event.key === '{' || event.key === '}') edit = typeBrace(value, start, end, event.key);
 		else if (event.key === 'Backspace') edit = deleteBracePair(value, start, end);
 		else if (event.key === 'Tab' && !event.shiftKey) {
-			const slot = nextSlot(value, end) ?? value.length;
-			input.setSelectionRange(slot, slot);
+			const slot = nextSlot(value, end);
+			if (slot === null && this.options.onTabOut) {
+				this.options.onTabOut();
+				return true;
+			}
+			input.setSelectionRange(slot ?? value.length, slot ?? value.length);
 			return true;
 		}
 		if (!edit) return false;
@@ -289,7 +316,7 @@ export class SourcePopup {
 	}
 
 	private onKeyDown = (event: KeyboardEvent): void => {
-		if (this.latexKey(event)) {
+		if (this.latexKey(event) || (!event.isComposing && this.options.onKey?.(event))) {
 			event.preventDefault();
 			event.stopPropagation();
 			return;

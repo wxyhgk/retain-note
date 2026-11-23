@@ -4,11 +4,12 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 
 | 文件 | 内容 |
 |---|---|
-| `math/inline-math.ts` | 行内公式：`$…$` 在原处显示源码、上面浮着渲染结果，离开就画成公式；`formulaTakesEnter` 说回车该不该归公式。这个文件只把下面 `math/inline/` 的几块接进编辑器，别的文件要用的名字都从这里导出 |
+| `math/inline-math.ts` | 行内公式：光标在 `$…$` 里时公式照样画在行里，源码在它下面浮着的一条里写（胶囊，照 ArcMD），离开就画成公式；打 `$` 自带收尾的 `$`；`formulaTakesEnter` 说回车该不该归公式。这个文件只把下面 `math/inline/` 的几块接进编辑器，别的文件要用的名字都从这里导出 |
 
-| `math/inline/` | 行内公式的各块：`state.ts`（插件状态、两种 mark 的名字）、`schema.ts`（两种 mark）、`source.ts`（从文字里读出公式：哪些 `$` 算数、光标所在的公式）、`typing.ts`（打字时怎么办，只算计划不碰视图）、`keys.ts`（输入和按键）、`paste.ts`（粘贴的文字里的公式）、`edits.ts`（画成公式、展开成源码这些步骤）、`preview.ts`（展开时的源码样式和浮着的预览）、`view.ts`（画好的公式）、`completion.ts`（命令补全的接线） |
+| `math/inline/` | 行内公式的各块：`state.ts`（插件状态、两种 mark 的名字）、`schema.ts`（两种 mark）、`source.ts`（从文字里读出公式：哪些 `$` 算数、光标所在的公式）、`typing.ts`（打字时怎么办，只算计划不碰视图）、`keys.ts`（输入和按键）、`paste.ts`（粘贴的文字里的公式）、`edits.ts`（画成公式、展开成源码这些步骤）、`capsule.ts`（胶囊：行里的公式、下面写源码的那条，行高和基线不动）、`view.ts`（画好的公式）、`completion.ts`（命令补全的接线） |
 | `math/backslashes.ts` | `backslashesBefore`：某处前面有几个反斜杠（奇数个就是转义）。公式代码里数反斜杠都用它 |
-| `math/display-math.ts` | 行间公式：画在原处，点开在弹窗里改 |
+| `math/display-math.ts` | 行间公式：画在原处，点开和下面的源码连成一张卡片改；回车两次、Tab、打 `$$` 离开 |
+| `math/display-fence.ts` | `$$` 行变成行间公式（`$$` 回车、打完 `$$ x $$`、`$$ x $$` 回车），刚变完时 ⌫ 或 Esc 还原成那一行；离开公式的几个键 |
 | `math/formula-typing.ts` | 边打边画：画不出来时留着上一次画好的，停手一秒才报错 |
 | `math/formula-marks.ts` | 正在写的公式像 MathLive 那样画：光标画在公式里、光标所在的一层有浅底、空位是虚线方框（只给画用的 LaTeX 加 `\htmlClass{pm-math-…}`，源码不动） |
 | `math/latex-assist.ts`、`math/latex-completion-menu.ts` | 命令补全（`\fr` → `\frac{}{}`）和括号自动配对 |
@@ -18,6 +19,7 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 | `math/source-popup.ts` | 行间公式的源码弹窗 |
 | `math/math.css` | 上面这些的样式。在编辑器外面那个元素上加 `math-editor` 类才生效；用网站的颜色变量 |
 | `syntax.ts` | 文章的 Markdown 语法给编辑器用（和 `@blog/markdown/syntax.mjs` 一致）：`syntaxPlugins`（`\(…\)` 公式、中文标点旁的 `**粗体**`、`<sub>` `<mark>` 这类行内标记）、`tableBreaksRemark`（表格单元格里的 `<br>`，最后加）、`setArticleSyntax(ctx)`（GFM 选项）。每个编辑器都用它，不要自己再拼一份 |
+| `typing/smart-typing.ts` | 打字时的帮手（照 ArcMD）：`**粗**` `*斜*` `***都***` `~~删~~` `` `码` `` 打完收尾就变，`--` 变 —（贴着英文字母、数字的不变，`--gfn` 变回来），`...` 变 …，单独一行 `---` 分割线；括号、引号（中文的也算）自动配对，光标所在的一对画成浅色胶囊、右上角 ⇥，Tab 跳出；刚变完（含别的输入规则 `# ` `- `）按 ⌫ 变回原来打的字。规则在 `typing/smart-input.ts`（只算字符串），管道行回车变表格在 `typing/pipe-table.ts`。样式在 `blocks/blocks.css` |
 | `inline-marks.ts` | 高亮、下划线、上标、下标、按键：写成 HTML 标签的行内标记，它们的快捷键和选中文字工具栏上的按钮（`buildToolbarMarks`） |
 | `key-hint.ts` | `keyHint`：快捷键写成菜单里显示的样子（Mac 上 `⇧⌘↑`，别处 `Ctrl+Shift+↑`） |
 | `near-screen.ts` | 长文章只画屏幕附近的公式、引用这类块 |
@@ -37,6 +39,7 @@ Studio 里 Milkdown 编辑器的部件里，**不认识 Studio 的那些**：不
 | `blocks/columns-block.ts` | 分栏（`<div class="columns">`）：拖到块的左右边放在旁边、拖中缝改宽度、＋ 加一栏；`insertColumns` |
 | `blocks/heading-fold.ts` | 标题折叠和「只看这一节」（只是看的方式，不写进文章）；`foldedHeadings`、`foldHeadings` 让外面记住哪些折着 |
 | `blocks/heading-numbers.ts` | 标题编号（只显示，不写进文章）：`showHeadingNumbers(view, on)` |
+| `blocks/touches.ts` | 一点小动作（照 ArcMD 的做法和数值）：待办勾上时框弹一下、勾从左画出来（`taskCheckSpring`，动画在 `blocks.css`）；拖表格的列边、分栏的中缝到两边差不多一样宽时吸过去，上面一个 `50% · 50%` 小标签（`snapSplit`、`snapWidth`、`tableColumnSnap`）；每栏至少 48px。`prefers-reduced-motion` 时不动 |
 | `blocks/table-breaks.ts` | 表格单元格里 ↩、⇧↩ 是换行（`tableCellBreaks`） |
 | `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 Studio 的选中色、编辑器尺寸（`--studio-select`、`--studio-select-edge`、`--studio-editor-width`、`--studio-editor-padding`、`--studio-fs-caption`、`--studio-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
 

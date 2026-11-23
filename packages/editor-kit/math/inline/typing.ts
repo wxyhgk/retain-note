@@ -63,6 +63,47 @@ export function planDollarMath(doc: ProseMirrorNode, from: number, to: number): 
 }
 
 /**
+ * Whether the text of a run before the caret leaves a formula open there: none, an inline `$…`, or a `$$…` written
+ * in the line. `dollar(index)` says which `$` count (not after a backslash, not typed as `\$`).
+ */
+export function dollarState(text: string, dollar: (index: number) => boolean = (index) => text[index] === '$'): 'none' | 'inline' | 'display' {
+	let state: 'none' | 'inline' | 'display' = 'none';
+	for (let index = 0; index < text.length; index += 1) {
+		if (!dollar(index)) continue;
+		const double = dollar(index + 1);
+		if (state === 'none') state = double ? 'display' : 'inline';
+		else if (state === 'inline') state = 'none';
+		else if (double) state = 'none';
+		else continue;
+		if (double && state !== 'inline') index += 1;
+	}
+	return state;
+}
+
+/**
+ * Behaviour after ArcMD (https://github.com/Ciao1019/ArcMD), internal/editor/autopair.go, MIT License.
+ * A `$` typed where it opens a formula comes with its closing `$`, the caret between them (the formula's capsule
+ * opens): not after a backslash or a `$`, not before a digit or a `$`, not where a formula is already open, not in
+ * code and not over a selection. Where it opens one, `at` is where the pair goes.
+ */
+export function planDollarPair(doc: ProseMirrorNode, from: number, to: number): { at: number } | null {
+	if (from !== to || from < 0 || from > doc.content.size) return null;
+	const $from = doc.resolve(from);
+	if (!$from.parent.isTextblock || $from.parent.type.spec.code) return null;
+	if ($from.marks().some((mark) => mark.type.spec.code || mark.type.name === 'code')) return null;
+	const offset = $from.parentOffset;
+	if (escapingBackslash($from.parent, offset) != null) return null;
+	const before = textBeforeCaret($from.parent, offset);
+	const previous = before.text[before.text.length - 1];
+	if (previous === '$' || previous === '\\') return null;
+	const next = offset < $from.parent.content.size ? $from.parent.textBetween(offset, offset + 1, '', '\ufffc') : '';
+	if (next === '$' || (next >= '0' && next <= '9')) return null;
+	const state = dollarState(before.text, (index) => dollarIndex($from.parent, before.fromOffset, before.text, index));
+	if (state !== 'none') return null;
+	return { at: from };
+}
+
+/**
  * A caret placed between an empty `$$` pair. Typing there writes an inline formula.
  * A dollar typed with `\$`, or a `$` inside code, does not open one.
  */

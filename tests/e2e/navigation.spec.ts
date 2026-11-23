@@ -44,6 +44,37 @@ test('⌘K finds an article by its text, and opening it shows where', async ({ p
 	await expect(dialog).toBeHidden();
 });
 
+test('⌘K finds a page by its pinyin, whole, by initials or cut short, a word allowed in the page above; the text by every word', async ({ page }) => {
+	writeArticle('pinyin-parent', '---\ntitle: 课题\npubDate: 2026-10-01\ndraft: true\n---\n\n上面的页面。\n');
+	writeArticle('pinyin-weekly', '---\ntitle: 周报\nparent: pinyin-parent\npubDate: 2026-10-01\ndraft: true\n---\n\n这周算了过渡态，\n\n虚频只有一个的才是过渡态。\n');
+	writeArticle('pinyin-hf', '---\ntitle: HF 推导\npubDate: 2026-10-01\ndraft: true\n---\n\n自洽场。\n');
+	try {
+		await openStudio(page);
+		await page.keyboard.press('ControlOrMeta+k');
+		const dialog = page.locator('#quick-find-dialog');
+		const first = dialog.locator('.quick-find-item').first();
+		for (const typed of ['zhoubao', 'zb', 'zhoub', 'ke zb']) {
+			await page.locator('#quick-find-input').fill(typed);
+			await expect(first.locator('.quick-find-title')).toHaveText('周报');
+		}
+		// Where the pinyin matched, marked.
+		await page.locator('#quick-find-input').fill('zb');
+		await expect(first.locator('.quick-find-title mark')).toHaveText('周报');
+		await page.locator('#quick-find-input').fill('hf tui');
+		await expect(first.locator('.quick-find-title')).toHaveText('HF 推导');
+		await expect(first.locator('.quick-find-title mark')).toHaveText(['HF', '推']);
+
+		// The text: every word, the line where they are together, both marked.
+		await page.locator('#quick-find-input').fill('虚频 过渡态');
+		const found = dialog.locator('.quick-find-item', { hasText: '周报' });
+		await expect(found.locator('.quick-find-snippet')).toHaveText('虚频只有一个的才是过渡态。');
+		await expect(found.locator('.quick-find-snippet mark')).toHaveText(['虚频', '过渡态']);
+		await page.keyboard.press('Escape');
+	} finally {
+		for (const folder of ['pinyin-parent', 'pinyin-weekly', 'pinyin-hf']) removeArticle(folder);
+	}
+});
+
 test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 	await openStudio(page);
 	const item = row(page, TITLE);

@@ -79,7 +79,8 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		const listed = all ?? found.map((heading) => ({ level: Number(heading.tagName[1]), text: heading.textContent!.trim(), at: -1 }));
 		// The body's highest heading is the outline's first level.
 		const top = Math.min(...listed.map((heading) => heading.level));
-		rail.hidden = listed.length < 2;
+		// Shown for its 书签 too (reading/bookmark-list.ts), headings or not.
+		rail.hidden = listed.length < 2 && !rail.hasAttribute('data-bookmarks');
 		// The same headings (a word typed in a paragraph, another part of a long article come in): only which is current.
 		const listing = JSON.stringify(listed.map((heading) => [heading.level, heading.text]));
 		if (listing === drawn) {
