@@ -57,4 +57,4 @@
 /* In the Studio's editor: the card is a block, selected as one. */
 .office-card-block { margin: 0.5em 0; }
 .office-card-block .office-card { margin: 0; }
-.office-card-block.is-selected .office-card { outline: 2px solid rgb(var(--gray-dark)); outline-offset: 1px; }
+.ProseMirror-focused .office-card-block.is-selected .office-card { outline: 2px solid rgb(var(--gray-dark)); outline-offset: 1px; }

@@ -183,7 +183,7 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .pm-figure { position: relative; }
 .crepe-host .pm-figure .pm-figure-frame { position: relative; width: var(--figure-width, var(--figure-natural, fit-content)); max-width: 100%; margin: 0 auto; }
 .crepe-host .pm-figure .pm-figure-frame img { width: 100%; margin: 0; border-radius: 8px; }
-.crepe-host .pm-figure.is-selected .pm-figure-frame img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crepe-host .ProseMirror-focused .pm-figure.is-selected .pm-figure-frame img { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Its width dragged at either edge (as Notion's): a bar on the picture, light on dark, seen when pointed at. */
 .crepe-host .pm-figure-handle { position: absolute; top: 50%; width: 6px; height: 48px; max-height: 50%; border: 1px solid rgb(255 255 255 / 85%); border-radius: 4px; background: rgb(0 0 0 / 55%); opacity: 0; transform: translateY(-50%); cursor: ew-resize; transition: opacity 120ms; }
 .crepe-host .pm-figure-handle.is-left { left: 8px; }
