@@ -8,6 +8,7 @@ import { Kbd } from '@studio/ui/kbd';
 import { showContextMenu } from '../common/context-menu';
 import { ChatList } from './ChatList';
 import { ChromeButton } from './ChromeButton';
+import { TreePeek } from './TreePeek';
 import { useActions, useShell } from './shell-state';
 
 /*
@@ -160,6 +161,9 @@ function Conversations({ children }: { children: ReactNode }) {
 	);
 }
 
+/** The page tree's element (article-list.ts draws in it), for the cards on hover. */
+const pageTree = () => document.getElementById('article-list');
+
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const { view, chats, chat, chatLibrary, count, indexing } = useShell();
 	const act = useActions();
@@ -224,6 +228,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			{/* The pages, as a tree (article-list.ts draws it), and a new page at their end; kept while AI 问答 lists the conversations. */}
 			<div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto" hidden={chatting}>
 				<nav id="article-list" aria-label={t('页面列表')} data-host />
+				<TreePeek root={pageTree} />
 				<div className="flex-none px-2 pt-1 pb-6">
 					<button
 						id="new-article"

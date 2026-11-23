@@ -230,6 +230,23 @@ test.describe('the window, as ArcMD’s', () => {
 		await expect(page.locator('.address-field')).toBeVisible();
 	});
 
+	test('a page of the tree pointed at for a moment: a card of it beside the row; gone once the pointer leaves', async ({ page }) => {
+		writeArticle('layout-peek', `---\ntitle: 悬停的页面\ndescription: 一句简介。\n---\n\n正文。\n`);
+		try {
+			await openStudio(page);
+			await page.locator('#article-list .page-item[data-slug="layout-peek"] .page-row').hover();
+			const peek = page.locator('.tree-peek');
+			await expect(peek).toBeVisible();
+			await expect(peek).toContainText('悬停的页面');
+			await expect(peek).toContainText('一句简介。');
+			expect((await peek.boundingBox())!.x).toBeGreaterThan((await sidebar(page).boundingBox())!.x + 200);
+			await page.mouse.move(700, 400);
+			await expect(peek).toHaveCount(0);
+		} finally {
+			removeArticle('layout-peek');
+		}
+	});
+
 	test('dark: the chrome darker than the card', async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
 		await openStudio(page);

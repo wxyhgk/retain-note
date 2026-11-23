@@ -208,6 +208,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 						template.innerHTML = kept.html;
 						const picture = template.content.firstElementChild;
 						picture.classList.add('studio-snapshot');
+						picture.classList.toggle('sidebar-collapsed', shell.classList.contains('sidebar-collapsed'));
 						picture.inert = true;
 						picture.setAttribute('aria-hidden', 'true');
 						shell.after(picture);

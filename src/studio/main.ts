@@ -121,6 +121,22 @@ providePlugins({ info: studioPluginInfo, setEnabled: setStudioPluginEnabled });
 mountShell(shell, {
 	search: () => quickFind.open(),
 	leaveFocus: () => reading.focus.leave(),
+	pagePeek(slug) {
+		const all = articleList.articles();
+		const page = all.find((entry) => entry.slug === slug);
+		if (!page) return null;
+		const above: string[] = [];
+		const seen = new Set([slug]);
+		for (let parent = page.parent; parent && !seen.has(parent); ) {
+			seen.add(parent);
+			const found = all.find((entry) => entry.slug === parent);
+			if (!found) break;
+			above.unshift(found.title || t('无标题'));
+			parent = found.parent;
+		}
+		const children = all.filter((entry) => entry.parent === slug).length;
+		return { slug, title: page.title || t('无标题'), icon: page.icon || undefined, above, description: page.description || undefined, modified: page.modified, children, draft: page.draft };
+	},
 	showWords: () => {
 		// The 字数 tab, where the word-count plugin is on.
 		try {

@@ -56,6 +56,9 @@ export type ShellState = {
 	indexing: { done: number; total: number } | null;
 };
 
+/** A page of the left column as its card on hover says it (TreePeek.tsx): the pages above it, outermost first. */
+export type PagePeekInfo = { slug: string; title: string; icon?: string; above: string[]; description?: string; modified?: number; children: number; draft?: boolean };
+
 /** What the shell's buttons do: the rest of the Studio's (main.ts). */
 export type ShellActions = {
 	search(): void;
@@ -65,6 +68,8 @@ export type ShellActions = {
 	leaveFocus(): void;
 	/** The words counted: the 字数 tab, where the plugin is. */
 	showWords(): void;
+	/** A page of the tree, for its card on hover; null when there is none by this name. */
+	pagePeek(slug: string): PagePeekInfo | null;
 	showView(view: View): void;
 	newPage(): void;
 	/** 导入 Markdown: files (.md, .zip) or a folder, chosen in the system's dialog. */
@@ -156,6 +161,7 @@ export const ActionsContext = createContext<ShellActions>({
 	toggleSidebar: nothing,
 	leaveFocus: nothing,
 	showWords: nothing,
+	pagePeek: () => null,
 	showView: nothing,
 	newPage: nothing,
 	importMarkdown: nothing,
