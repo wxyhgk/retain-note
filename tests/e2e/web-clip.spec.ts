@@ -9,7 +9,7 @@ import { editor, openStudio, resetFixture, workspaceMenu } from './studio.ts';
 // properties; a page with nothing to read said so. The web is a stand-in on this machine (fixtures/fake-web.mjs).
 
 let web: Awaited<ReturnType<typeof startFakeWeb>>;
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 /** The pages clipped from the stand-in (their `source:` its address). */
 const clipped = () => readdirSync(blog()).filter((slug) => {
 	try {

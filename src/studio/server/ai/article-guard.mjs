@@ -17,7 +17,7 @@ import { t } from '@blog/i18n/index.mjs';
  *
  * One guard for each conversation (pi-agent.mjs) and each subagent (pi-child-guard.mjs): `before` a tool runs, `after`.
  * What it names is the tool (`tools`: pi in the Studio's process has the Studio's operations as its own; told the
- * `studio` command, it ran that in its shell instead) or, for a subagent, which has none, the `studio` command.
+ * `studio` command, it ran that in its shell instead) or, for a subagent, which has none, the `retainnote` command.
  */
 
 /** The article file a tool's input names (blog/<folder>/index.md), or null. */
@@ -54,10 +54,10 @@ export function articleGuard({ tools = false } = {}) {
 				broken: () => t('这次修改让文章开头的属性读不出来了，已经把文件恢复成改之前的样子。只改正文；属性用 update_page 工具改。'),
 			}
 		: {
-				write: (slug) => t('不要用写文件整个覆盖文章（会截断正文、丢掉属性）：改几处用编辑工具，换整篇正文用 studio update-page --slug {slug} --body @文件', { slug }),
-				create: () => t('新建文章用 studio create-page（会起文件夹名、写好属性、在上级页面放链接），不要自己写 index.md'),
-				properties: (slug) => t('这处在文章开头的属性里：属性用 studio update-page --slug {slug} 改（--title、--description、--tags、--icon、--props），编辑工具只改正文', { slug }),
-				broken: () => t('这次修改让文章开头的属性读不出来了，已经把文件恢复成改之前的样子。只改正文；属性用 studio update-page 改。'),
+				write: (slug) => t('不要用写文件整个覆盖文章（会截断正文、丢掉属性）：改几处用编辑工具，换整篇正文用 retainnote update-page --slug {slug} --body @文件', { slug }),
+				create: () => t('新建文章用 retainnote create-page（会起文件夹名、写好属性、在上级页面放链接），不要自己写 index.md'),
+				properties: (slug) => t('这处在文章开头的属性里：属性用 retainnote update-page --slug {slug} 改（--title、--description、--tags、--icon、--props），编辑工具只改正文', { slug }),
+				broken: () => t('这次修改让文章开头的属性读不出来了，已经把文件恢复成改之前的样子。只改正文；属性用 retainnote update-page 改。'),
 			};
 	/** By tool call: the article an edit changes, and its text before (put back when the edit broke it). */
 	const edited = new Map();

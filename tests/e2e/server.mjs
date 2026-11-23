@@ -1,5 +1,5 @@
 // The Studio for browser tests: a dev server of its own, on a copy of the
-// fixture articles (STUDIO_BLOG_DIR), so a test can save without touching blog/.
+// fixture articles (RETAINNOTE_BLOG_DIR), so a test can save without touching blog/.
 //
 // With E2E_ISOLATED=1 it also runs from a folder of its own (src/ and the
 // configuration copied, the rest linked): what the tests write there (a plugin,
@@ -12,11 +12,12 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStudio } from '../../src/studio/serve.mjs';
+import { ownEnv } from '../../src/studio/server/own-names.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
-const articles = process.env.STUDIO_BLOG_DIR ?? mkdtempSync(join(tmpdir(), 'studio-e2e-'));
+const articles = ownEnv('BLOG_DIR') || mkdtempSync(join(tmpdir(), 'studio-e2e-'));
 cpSync(fileURLToPath(new URL('./fixtures/blog', import.meta.url)), articles, { recursive: true });
-process.env.STUDIO_BLOG_DIR = articles;
+process.env.RETAINNOTE_BLOG_DIR = articles;
 
 /** A root of its own: what Astro reads as the project's own is copied, the rest linked to the repository. */
 function isolatedRoot() {
@@ -39,14 +40,14 @@ if (isolated) process.chdir(root);
 const port = Number(process.env.E2E_PORT ?? 4400);
 // The editor bundled as the other dependencies are (milkdown-source.mjs): a page loads in some 400 requests, not 1000.
 // E2E_MILKDOWN_SOURCE=1: as the author's own server has it (from its source), to measure that.
-if (process.env.E2E_MILKDOWN_SOURCE !== '1') process.env.STUDIO_MILKDOWN_BUNDLED = '1';
+if (process.env.E2E_MILKDOWN_SOURCE !== '1') process.env.RETAINNOTE_MILKDOWN_BUNDLED = '1';
 // The terminal's shell without the author's own startup files (ZDOTDIR, for zsh): a conda or a prompt theme there took
 // it ten seconds and more to start with other test servers beside it, and the tests are the same on every machine.
 process.env.ZDOTDIR = mkdtempSync(join(tmpdir(), 'studio-e2e-zsh-'));
 // 剪藏网页 and the AI's web tools read the tests' stand-in for the web (src/studio/server/web/fixtures/fake-web.mjs), on this machine.
-process.env.STUDIO_WEB_ALLOW_LOCAL = '1';
+process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 // 导入其他 AI 的对话 looks for sessions in the fixtures' made-up home (packages/agents/test/fixtures), not the author's.
-process.env.STUDIO_SESSIONS_HOME = fileURLToPath(new URL('../../packages/agents/test/fixtures/session-home', import.meta.url));
+process.env.RETAINNOTE_SESSIONS_HOME = fileURLToPath(new URL('../../packages/agents/test/fixtures/session-home', import.meta.url));
 /**
  * The editor's fork as it is: its commit and what is changed in it. Vite keys its bundle of the dependencies on the
  * lockfile, not on source linked in (the fork's), so a change to the fork was not in the tests till its cache was
@@ -73,8 +74,8 @@ for (const name of readdirSync(join(repository, 'node_modules'))) {
 }
 const vite = { cacheDir: join(repository, 'node_modules', cacheName), ...(isolated ? { server: { fs: { allow: [root, repository] } } } : {}) };
 // The Studio's own server (src/studio/serve.mjs), as Studio.app runs it.
-// The sources, as the tests change them; the built Studio when asked (STUDIO_CLIENT=built, docs/development.md).
-const server = await startStudio({ root, port, logLevel: 'warn', strictPort: true, client: process.env.STUDIO_CLIENT === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
+// The sources, as the tests change them; the built Studio when asked (RETAINNOTE_CLIENT=built, docs/development.md).
+const server = await startStudio({ root, port, logLevel: 'warn', strictPort: true, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
 console.log(`studio e2e server on http://localhost:${port}, articles in ${articles}${isolated ? `, root ${root}` : ''}`);
 
 const stop = async () => {

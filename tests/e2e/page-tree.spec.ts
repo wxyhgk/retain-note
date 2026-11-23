@@ -11,7 +11,7 @@ import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './s
 const TITLE = 'Studio 测试夹具';
 const PAGES = ['tree-method', 'tree-results', 'tree-ai', 'tree-made', 'tree-top', 'tree-under'];
 const item = (page: Page, title: string) => page.locator('.page-item', { has: page.locator('.page-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
-const source = (folder: string) => readFileSync(join(process.env.STUDIO_BLOG_DIR!, folder, 'index.md'), 'utf8');
+const source = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, 'index.md'), 'utf8');
 
 /**
  * Drags the page `from` onto `onto` (a page's title, or the list's room below the pages), as the browser does it:
@@ -67,14 +67,14 @@ test('the pages under a page show under it, folded and unfolded; one an AI write
 
 test('the ＋ beside a page makes a page under it at once: no dialog, no folder name, its title to type', async ({ page: tab }) => {
 	await openStudio(tab);
-	const before = new Set(readdirSync(process.env.STUDIO_BLOG_DIR!));
+	const before = new Set(readdirSync(process.env.RETAINNOTE_BLOG_DIR!));
 	await item(tab, TITLE).hover();
 	await item(tab, TITLE).locator('.page-add').click();
 	await expect(tab.locator('#article-title-input')).toBeFocused();
 	await tab.keyboard.type('新的子页面');
 	await tab.keyboard.press('Enter');
 	await expect(item(tab, '新的子页面')).toHaveCSS('--depth', '1');
-	const made = readdirSync(process.env.STUDIO_BLOG_DIR!).filter((folder) => !before.has(folder));
+	const made = readdirSync(process.env.RETAINNOTE_BLOG_DIR!).filter((folder) => !before.has(folder));
 	expect(made).toHaveLength(1);
 	expect(made[0]).toMatch(/^note-\d{8}-\d{6}$/u);
 	PAGES.push(made[0]!);
@@ -89,17 +89,17 @@ test('the ＋ beside a page makes a page under it at once: no dialog, no folder 
 
 test('published, a page made so gets its address from its title', async ({ page: tab }) => {
 	await openStudio(tab);
-	const before = new Set(readdirSync(process.env.STUDIO_BLOG_DIR!));
+	const before = new Set(readdirSync(process.env.RETAINNOTE_BLOG_DIR!));
 	await tab.locator('#new-article').click();
 	await expect(tab.locator('#article-title-input')).toBeFocused();
 	await tab.keyboard.type('基组的选择');
 	await tab.keyboard.press('Enter');
-	const made = readdirSync(process.env.STUDIO_BLOG_DIR!).filter((folder) => !before.has(folder))[0]!;
+	const made = readdirSync(process.env.RETAINNOTE_BLOG_DIR!).filter((folder) => !before.has(folder))[0]!;
 	PAGES.push(made, 'ji-zu-de-xuan-ze');
 	await tab.locator('#page-menu').click();
 	await tab.getByText('发布到博客…').click();
 	await expect(tab).toHaveURL(/article=ji-zu-de-xuan-ze/u);
-	expect(readdirSync(process.env.STUDIO_BLOG_DIR!)).not.toContain(made);
+	expect(readdirSync(process.env.RETAINNOTE_BLOG_DIR!)).not.toContain(made);
 	expect(source('ji-zu-de-xuan-ze')).toMatch(/draft: false/u);
 });
 

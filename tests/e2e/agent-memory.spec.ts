@@ -11,7 +11,7 @@ import { openStudio, resetFixture } from './studio.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
-const folder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
+const folder = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-agents`, 'memory');
 const index = () => join(folder(), 'MEMORY.md');
 
 async function say(page: Page, text: string) {

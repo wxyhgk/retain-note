@@ -10,6 +10,7 @@ import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
 import { studioSideSession } from '../ai/studio-agents.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /** How big a picture given with what is said may be. */
 const PICTURE_LIMIT = 20 * 1024 * 1024;
@@ -306,7 +307,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	});
 
 	// 导入其他 AI 的对话 (@blog/agents/session-import.mjs): the sessions of Claude Code, Codex, pi and OpenCode on this
-	// machine (the tests': STUDIO_SESSIONS_HOME's), listed; those picked kept as conversations. Those of the AIs of the
+	// machine (the tests': RETAINNOTE_SESSIONS_HOME's), listed; those picked kept as conversations. Those of the AIs of the
 	// panel go on with their session, where they were had; OpenCode's with pi, told the gist.
 	const preset = (id, own = true) => {
 		const { name } = AGENT_PRESETS.find((agent) => agent.id === id) ?? { name: id };
@@ -314,7 +315,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	};
 	const sessionImport = new SessionImport({
 		store: conversations.store,
-		roots: process.env.STUDIO_SESSIONS_HOME ? sessionRoots({ home: process.env.STUDIO_SESSIONS_HOME, own: false }) : sessionRoots(),
+		roots: ownEnv('SESSIONS_HOME') ? sessionRoots({ home: ownEnv('SESSIONS_HOME'), own: false }) : sessionRoots(),
 		agents: { 'claude-code': preset('claude'), codex: preset('codex'), pi: preset('pi'), opencode: preset('pi', false) },
 		cwd: blogRoot,
 		leftOut: studioSideSession,

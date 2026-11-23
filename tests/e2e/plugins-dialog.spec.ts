@@ -6,7 +6,7 @@ import { appendToFixture, editor, openSettings, openStudio, resetFixture } from 
 
 // 插件: each plugin turned on or off in the Studio, at once, and kept so.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 
 test.beforeEach(() => {
 	resetFixture();

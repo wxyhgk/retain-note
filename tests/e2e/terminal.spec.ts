@@ -39,9 +39,9 @@ test('in the article’s folder, what the shell writes shows up in the file pane
 	await running(page);
 	// A new shell: what is typed before it has started can be lost on a busy machine.
 	await page.waitForTimeout(1500);
-	await run(page, 'echo "article=$STUDIO_ARTICLE file=$(basename "$(dirname "$STUDIO_ARTICLE_FILE")")/$(basename "$STUDIO_ARTICLE_FILE")"; mkdir -p assets && echo 3 > assets/from-shell.xyz');
+	await run(page, 'echo "article=$RETAINNOTE_ARTICLE old=$STUDIO_ARTICLE file=$(basename "$(dirname "$RETAINNOTE_ARTICLE_FILE")")/$(basename "$RETAINNOTE_ARTICLE_FILE")"; mkdir -p assets && echo 3 > assets/from-shell.xyz');
 	// One line, however narrow the panel wraps it.
-	await expect.poll(async () => (await screen(page).innerText()).replace(/\n/gu, '')).toContain('article=studio-fixture file=studio-fixture/index.md');
+	await expect.poll(async () => (await screen(page).innerText()).replace(/\n/gu, '')).toContain('article=studio-fixture old=studio-fixture file=studio-fixture/index.md');
 	await page.locator('#side-tab-files').click();
 	await expect(page.locator('#file-tree .file-row[data-path="assets/from-shell.xyz"]')).toBeVisible();
 	expect(fixtureHas('assets/from-shell.xyz')).toBe(true);
@@ -77,8 +77,8 @@ test('⌘J, 在终端里问 AI: a question about the block’s lines typed into 
 	await expect(page.locator('#terminal-screen')).toHaveAttribute('data-state', 'running');
 });
 
-test('the terminal has `studio`, the pages’ operations for an AI, on its PATH', async ({ page }) => {
-	await run(page, 'echo "pages=$(studio list-pages | grep -c \'Studio 测试夹具\')"');
+test('the terminal has `retainnote` (and `studio`, its old name), the pages’ operations for an AI, on its PATH', async ({ page }) => {
+	await run(page, 'echo "pages=$(retainnote list-pages | grep -c \'RetainNote 测试夹具\') old=$(studio list-pages | grep -c \'RetainNote 测试夹具\')"');
 	// A Node process started and the articles read: slower with other test runs beside it.
-	await expect(screen(page)).toContainText('pages=1', { timeout: 30_000 });
+	await expect(screen(page)).toContainText('pages=1 old=1', { timeout: 30_000 });
 });

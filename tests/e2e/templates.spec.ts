@@ -7,7 +7,7 @@ import { editor, openStudio, removeArticle, resetFixture } from './studio.ts';
 // Page templates (templates/, here the tests' .studio-templates beside their blog/): a page from one, a page
 // kept as one, one put in a page (/模板).
 
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 const templates = () => join(blog(), '.studio-templates');
 const title = (page: Page) => page.locator('#breadcrumb-title');
 const two = (number: number) => String(number).padStart(2, '0');

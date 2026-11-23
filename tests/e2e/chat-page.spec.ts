@@ -10,7 +10,7 @@ import { editFixture, editor, openStudio, resetFixture } from './studio.ts';
 
 const view = (page: Page) => page.locator('#chat-view');
 const input = (page: Page) => view(page).locator('.ai-input .ProseMirror');
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 
 async function say(page: Page, text: string): Promise<void> {
 	await input(page).fill(text);

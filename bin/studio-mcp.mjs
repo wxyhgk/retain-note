@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Studio's operations as an MCP server (stdio): each one a tool, with what it takes as its input
+// RetainNote's operations as an MCP server (stdio): each one a tool, with what it takes as its input
 // schema (src/studio/ops/operations.mjs). Messages are JSON-RPC 2.0, one per line; stdout carries them
 // alone, anything else goes to stderr. Registered for Claude Code in the project's .mcp.json.
 import { createInterface } from 'node:readline';
@@ -30,7 +30,7 @@ async function handle(message) {
 			return reply(id, {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {} },
-				serverInfo: { name: 'studio', version: '1.0.0' },
+				serverInfo: { name: 'retainnote', version: '1.0.0' },
 				instructions: INSTRUCTIONS,
 			});
 		}

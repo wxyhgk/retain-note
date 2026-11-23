@@ -11,8 +11,8 @@ import { openSettings, openStudio, resetFixture, slug } from './studio.ts';
 // server asks no other) over conversations seeded in chats/: each titled, filed into a folder there or a new one, one
 // left where it was; what it did said, and seen in the library.
 
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const SCF = 'chat-20261101-090000';
 const MEETING = 'chat-20261101-091000';
 const IDLE = 'chat-20261101-092000';
@@ -22,7 +22,7 @@ const SEEDED = [SCF, MEETING, IDLE];
 function seed(id: string, asked: string, { article = null as string | null } = {}): void {
 	const at = '2026-11-01T09:00:00.000Z';
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
-	const record = { id, agent: { id: 'pi', name: 'pi' }, acpSessionId: null, cwd: process.env.STUDIO_BLOG_DIR, slug: article, title: '看看这篇文章', created: at, updated: at, service: null, configOptions: [], items: [{ kind: 'user', id: 'u1', text: asked }, { kind: 'message', id: 'm1', text: '好的，我看了。' }], pageThrough: 'm1' };
+	const record = { id, agent: { id: 'pi', name: 'pi' }, acpSessionId: null, cwd: process.env.RETAINNOTE_BLOG_DIR, slug: article, title: '看看这篇文章', created: at, updated: at, service: null, configOptions: [], items: [{ kind: 'user', id: 'u1', text: asked }, { kind: 'message', id: 'm1', text: '好的，我看了。' }], pageThrough: 'm1' };
 	writeFileSync(join(chats(), id, 'ai', 'conversation.json'), JSON.stringify(record));
 	writeFileSync(join(chats(), id, 'index.md'), `---\ntitle: "看看这篇文章"\n---\n\n\`\`\`ask\n${asked}\n\`\`\`\n\n好的，我看了。\n`);
 }

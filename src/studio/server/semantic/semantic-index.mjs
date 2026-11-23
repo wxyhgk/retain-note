@@ -19,7 +19,7 @@ import { SemanticStore } from './semantic-store.mjs';
  * reads only those changed, and asks the model only for passages whose words are new (index-plan.mjs): typing in one
  * paragraph costs one passage's vector. Those listening (`subscribe`) hear how far it has got.
  *
- * Nothing is indexed until a model is set, and a search then says so; the `studio` command searches what the Studio's
+ * Nothing is indexed until a model is set, and a search then says so; the `retainnote` command searches what the Studio's
  * server has indexed, and never indexes itself (two processes asking the model for the same passages).
  */
 
@@ -71,7 +71,7 @@ export class SemanticIndex {
 	 * @param {object} options
 	 * @param {string} options.file the SQLite file (semanticIndexFile)
 	 * @param {{ config(): Promise<{ baseUrl: string, model: string, apiKey: string, configured: boolean }> }} options.settings
-	 * @param {string | null} [options.blogRoot] the pages; none: not indexed (the `studio` command only searches)
+	 * @param {string | null} [options.blogRoot] the pages; none: not indexed (the `retainnote` command only searches)
 	 * @param {string | null} [options.chatsRoot] the conversations
 	 * @param {import('../drive/drive-text.mjs').DriveText | null} [options.driveText] the drive's words
 	 * @param {typeof fetch} [options.fetchImpl]

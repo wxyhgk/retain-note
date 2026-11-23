@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { editFixture, editor, openStudio, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile } from './studio.ts';
 
-const articleFile = (): string => join(process.env.STUDIO_BLOG_DIR!, slug, 'index.md');
+const articleFile = (): string => join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'index.md');
 const toast = (page: Page): Locator => page.locator('.studio-toast');
 
 /** Change the article on disk the way an AI in the terminal would. */
@@ -123,7 +123,7 @@ test('typing in one paragraph while the disk changes another: merged by itself, 
 	await page.keyboard.type('，接着写');
 	await expect(editor(page)).toContainText('结尾段落。我的改动，接着写');
 	// What was saved before, and the edits not yet saved, are in the article's history.
-	const kept = readdirSync(join(process.env.STUDIO_BLOG_DIR!, slug, 'ai', 'history')).sort();
+	const kept = readdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'ai', 'history')).sort();
 	expect(kept.map((name) => name.replace(/^.*\d-/u, ''))).toEqual(['before-change.md', 'unsaved.md']);
 
 	await page.keyboard.press('ControlOrMeta+s');
@@ -227,8 +227,8 @@ test('the Studio’s own saves are not taken for changes from outside', async ({
 
 test('an article made on disk joins the list', async ({ page }) => {
 	await openStudio(page);
-	const fixture = join(process.env.STUDIO_BLOG_DIR!, slug);
-	const copy = join(process.env.STUDIO_BLOG_DIR!, 'from-terminal');
+	const fixture = join(process.env.RETAINNOTE_BLOG_DIR!, slug);
+	const copy = join(process.env.RETAINNOTE_BLOG_DIR!, 'from-terminal');
 	cpSync(fixture, copy, { recursive: true });
 	writeFileSync(join(copy, 'index.md'), readFileSync(join(copy, 'index.md'), 'utf8').replace("title: 'Studio 测试夹具'", "title: '终端写的文章'"));
 	try {

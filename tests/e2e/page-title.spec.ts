@@ -8,7 +8,7 @@ import { editFixture, editor, openStudio, removeArticle, resetFixture, saveStatu
 // A page as Notion has it: it need not be named (无标题, in grey); Enter in its title starts a new block at the top of
 // it; the Studio opens again on the page open last.
 
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 const title = (page: import('@playwright/test').Page) => page.locator('#article-title-input');
 const made: string[] = [];
 

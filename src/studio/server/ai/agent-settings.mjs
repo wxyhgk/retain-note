@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { commandWords } from '@blog/process/tasks.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /**
  * The AIs the AI panel talks to, over the Agent Client Protocol (@blog/agents/agent-sessions.mjs), each by its adapter (`acp`, in
@@ -33,8 +34,8 @@ const ID = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 export class AgentSettings {
 	/**
 	 * @param {string} settingsFile the Studio's settings (.studio-settings.json)
-	 * @param {{ env?: NodeJS.ProcessEnv }} [options] `STUDIO_TERMINAL_AGENT_DIR`: the browser tests' stand-ins, by their full
-	 *   path; `STUDIO_AGENTS_ON`: the AIs of 高级 on when the settings say nothing, the first the default (the tests talk
+	 * @param {{ env?: NodeJS.ProcessEnv }} [options] `RETAINNOTE_TERMINAL_AGENT_DIR`: the browser tests' stand-ins, by their full
+	 *   path; `RETAINNOTE_AGENTS_ON`: the AIs of 高级 on when the settings say nothing, the first the default (the tests talk
 	 *   to the Claude stand-in first)
 	 */
 	constructor(settingsFile, { env = process.env } = {}) {
@@ -52,7 +53,7 @@ export class AgentSettings {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
 		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp }) => ({ id, name, acp }))]);
-		const testing = this.env.STUDIO_AGENTS_ON ? this.env.STUDIO_AGENTS_ON.split(',').map((id) => id.trim()) : null;
+		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
 		const on = (Array.isArray(saved.on) ? saved.on : (testing ?? (await used()))).filter((id) => ADVANCED.includes(id));
 		const listed = list.filter((agent) => !ADVANCED.includes(agent.id) || on.includes(agent.id));
 		const first = testing?.find((id) => listed.some((agent) => agent.id === id));
@@ -72,9 +73,9 @@ export class AgentSettings {
 		return this.shown(used);
 	}
 
-	/** Browser tests: the adapters of STUDIO_TERMINAL_AGENT_DIR (stand-ins), by their full path. */
+	/** Browser tests: the adapters of RETAINNOTE_TERMINAL_AGENT_DIR (stand-ins), by their full path. */
 	#standIns(list) {
-		const folder = this.env.STUDIO_TERMINAL_AGENT_DIR;
+		const folder = ownEnv('TERMINAL_AGENT_DIR', this.env);
 		if (!folder) return list;
 		return list.map((agent) => ({ ...agent, acp: agent.acp.replace(/^(\S+)/u, (word) => (word.startsWith(folder) ? word : join(folder, word))) }));
 	}

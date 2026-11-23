@@ -37,7 +37,7 @@ test('⋯ › 导出 Markdown: a page with files is a zip of its .md and its fil
 });
 
 /** The folders made by an import, taken away after. */
-const blogFolders = () => readdirSync(process.env.STUDIO_BLOG_DIR!).filter((name) => !name.startsWith('.'));
+const blogFolders = () => readdirSync(process.env.RETAINNOTE_BLOG_DIR!).filter((name) => !name.startsWith('.'));
 
 test('导入 Markdown 文件: .md files and the picture they show, made pages; the first opened, the picture there', async ({ page }) => {
 	const before = blogFolders();
@@ -77,9 +77,9 @@ test('导入 Markdown 到这页下面: a zip (a Notion export) made pages under 
 		await expect(page.locator('#breadcrumb-title')).toHaveText('一本书');
 		await expect(page.locator('.page-path-link')).toHaveText(['Studio 测试夹具']);
 		const made = blogFolders().filter((folder) => !before.includes(folder));
-		const chapter = made.find((folder) => readFileSync(`${process.env.STUDIO_BLOG_DIR}/${folder}/index.md`, 'utf8').includes("title: '第一章'"));
+		const chapter = made.find((folder) => readFileSync(`${process.env.RETAINNOTE_BLOG_DIR}/${folder}/index.md`, 'utf8').includes("title: '第一章'"));
 		const book = made.find((folder) => folder !== chapter)!;
-		expect(readFileSync(`${process.env.STUDIO_BLOG_DIR}/${chapter}/index.md`, 'utf8')).toContain(`parent: ${book}`);
+		expect(readFileSync(`${process.env.RETAINNOTE_BLOG_DIR}/${chapter}/index.md`, 'utf8')).toContain(`parent: ${book}`);
 	} finally {
 		for (const folder of blogFolders()) if (!before.includes(folder)) removeArticle(folder);
 	}

@@ -10,8 +10,8 @@ import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
 // 设置 › AI › 简报和推荐: 每天简报 and 找你可能感兴趣的, each turned on, run now against stand-ins on this machine (DeepSeek's
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
 
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const CHAT = 'chat-20261122-081500';
 const BRIEF = '**昨天做了什么**\n- 找到了苯加氢的过渡态。';
 

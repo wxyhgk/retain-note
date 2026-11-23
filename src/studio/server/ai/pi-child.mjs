@@ -11,8 +11,8 @@ import { PiModels } from './panel-models.mjs';
  * program; in the Studio's server that was the server itself (serve.mjs), and each subagent started a second Studio,
  * which fell over. So pi-agent.mjs names this one there, and this is pi, as the Studio's pi is:
  *
- * - the environment the Studio gives its AIs (`studio` on PATH, the notes, the drive, git that pushes nowhere: what
- *   pi-agent.mjs leaves in STUDIO_PI_CHILD_ENV), and the key of each service pi may use (.studio-settings.json, as
+ * - the environment the Studio gives its AIs (`retainnote` and `studio` on PATH, the notes, the drive, git that pushes nowhere: what
+ *   pi-agent.mjs leaves in RETAINNOTE_PI_CHILD_ENV), and the key of each service pi may use (.studio-settings.json, as
  *   panel-models.mjs reads it; never handed over in the environment, which every program the Studio starts sees);
  * - what may not be done refused (pi-child-guard.mjs): a subagent has no one to ask, so what the Studio's pi asks the
  *   author first (deleting folders, throwing changes away, stopping a server) it may not do at all;
@@ -26,7 +26,7 @@ const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'pi-child-guard.mjs'
 /** The environment the Studio's pi runs in, its keys left out (pi-agent.mjs `childEnv`). */
 function handedOver() {
 	try {
-		const env = JSON.parse(process.env.STUDIO_PI_CHILD_ENV ?? '{}');
+		const env = JSON.parse(process.env.RETAINNOTE_PI_CHILD_ENV ?? process.env.STUDIO_PI_CHILD_ENV ?? '{}');
 		return env && typeof env === 'object' && !Array.isArray(env) ? env : {};
 	} catch {
 		return {};
@@ -34,6 +34,7 @@ function handedOver() {
 }
 
 Object.assign(process.env, handedOver());
+delete process.env.RETAINNOTE_PI_CHILD_ENV;
 delete process.env.STUDIO_PI_CHILD_ENV;
 try {
 	Object.assign(process.env, await new PiModels(studioSettingsFile(ROOT), join(ROOT, 'node_modules', '.bin')).env());

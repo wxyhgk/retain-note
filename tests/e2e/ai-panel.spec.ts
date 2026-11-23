@@ -47,7 +47,7 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ⚙ 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: STUDIO_AGENTS_ON), then
+ * ⚙ 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: RETAINNOTE_AGENTS_ON), then
  * Codex's account.
  */
 async function openModels(page: Page) {
@@ -538,7 +538,7 @@ test('a conversation is kept in chats/ as a page: there again once the page is o
 	await tell(page, '几块 记下来');
 	await expect(pane(page).locator('.ai-message .ai-block')).toHaveCount(4);
 	// The tests' chats/ is beside their copy of blog/.
-	const chats = `${process.env.STUDIO_BLOG_DIR}-chats`;
+	const chats = `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 	const kept = () => (existsSync(chats) ? readdirSync(chats) : []).find((name) => existsSync(join(chats, name, 'index.md')) && readFileSync(join(chats, name, 'index.md'), 'utf8').includes('```ask\n几块 记下来\n```')) ?? null;
 	await expect.poll(kept).not.toBeNull();
 	const folder = join(chats, kept()!);
@@ -965,7 +965,7 @@ function keptConversation(turns: number): string {
 		items.push({ kind: 'message', id: `m${turn}`, text: `第 ${turn} 个回答：$E = mc^2$。\n\n\`\`\`python\nprint(${turn})\n\`\`\`\n\n${'说明这一步做了什么。'.repeat(8)}` });
 	}
 	const id = 'chat-20261117-120000';
-	const folder = join(`${process.env.STUDIO_BLOG_DIR}-chats`, id);
+	const folder = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id);
 	mkdirSync(join(folder, 'ai'), { recursive: true });
 	writeFileSync(join(folder, 'index.md'), "---\ntitle: '长对话'\npubDate: '2026-11-17'\ndraft: true\n---\n");
 	writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify({ id, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null, cwd: '/tmp', slug: null, title: '长对话', named: true, created: '2026-11-17T04:00:00.000Z', updated: '2026-11-17T04:00:00.000Z', service: null, configOptions: [], items }));
@@ -1168,7 +1168,7 @@ test('a formula with its $$ written against it (as answers write it) is drawn, a
 });
 
 test('what a turn changed listed under it, looked at, undone; gone back to before something said, its files too; another conversation from an answer; conversations searched', async ({ page }) => {
-	const blog = process.env.STUDIO_BLOG_DIR as string;
+	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
 	const made = (name: string) => join(blog, name);
 	await openAi(page);
 	await tell(page, '写文件 turn-a.md：第一版');

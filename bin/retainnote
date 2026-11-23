@@ -1,0 +1,4 @@
+#!/bin/sh
+# `retainnote …` in a terminal (RetainNote's own puts this folder on its PATH): bin/studio.mjs. `studio …` (bin/studio),
+# its name before 2026-11-23, is the same command.
+exec node "$(dirname "$0")/studio.mjs" "$@"

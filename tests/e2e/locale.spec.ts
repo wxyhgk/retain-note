@@ -7,7 +7,7 @@ import { openSettings, openStudio, resetFixture } from './studio.ts';
 
 // 语言: the Studio's, chosen in its settings (or the system's); the page and what the server says are in it.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const savedLocale = () => {
 	try {
 		return JSON.parse(readFileSync(settingsFile(), 'utf8')).locale;

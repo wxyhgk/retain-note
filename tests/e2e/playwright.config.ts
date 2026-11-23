@@ -55,9 +55,9 @@ if (!process.env.E2E_SLOTS_READY) {
 	const named = process.argv.findIndex((arg) => arg === '--browser' || arg.startsWith('--browser='));
 	process.env.E2E_BROWSER = named < 0 ? 'chromium' : process.argv[named].includes('=') ? process.argv[named].split('=')[1] : process.argv[named + 1];
 	for (let slot = 0; slot < workers; slot += 1) {
-		process.env[`STUDIO_BLOG_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-e2e-'));
+		process.env[`RETAINNOTE_BLOG_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-e2e-'));
 		// The drive (资料库) the Studio shows: a folder of its own, filled by the tests.
-		process.env[`STUDIO_DRIVE_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-drive-'));
+		process.env[`RETAINNOTE_DRIVE_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-drive-'));
 		// With E2E_ISOLATED=1, where the server's own root is made (server.mjs): the tests write plugins into its copy,
 		// never into the repository. The same place at every run (one per port), emptied first: Vite keys its cache of
 		// bundled dependencies on the root's path, so a new one each run bundled them all again.
@@ -74,8 +74,8 @@ if (!process.env.E2E_SLOTS_READY) {
 // In a worker, its slot's (Playwright numbers them from 0, and a worker started again after a failure keeps its
 // number): what the tests read (studio.ts, the specs) is that slot's.
 const slot = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
-process.env.STUDIO_BLOG_DIR = process.env[`STUDIO_BLOG_DIR_${slot}`];
-process.env.STUDIO_DRIVE_DIR = process.env[`STUDIO_DRIVE_DIR_${slot}`];
+process.env.RETAINNOTE_BLOG_DIR = process.env[`RETAINNOTE_BLOG_DIR_${slot}`];
+process.env.RETAINNOTE_DRIVE_DIR = process.env[`RETAINNOTE_DRIVE_DIR_${slot}`];
 if (process.env.E2E_ISOLATED === '1') process.env.E2E_ROOT_PARENT = process.env[`E2E_ROOT_PARENT_${slot}`];
 
 export default defineConfig({
@@ -104,19 +104,19 @@ export default defineConfig({
 			url: `http://localhost:${portOf(slot)}/studio`,
 			env: {
 				E2E_PORT: String(portOf(slot)),
-				STUDIO_BLOG_DIR: process.env[`STUDIO_BLOG_DIR_${slot}`] ?? '',
-				STUDIO_DRIVE_DIR: process.env[`STUDIO_DRIVE_DIR_${slot}`] ?? '',
+				RETAINNOTE_BLOG_DIR: process.env[`RETAINNOTE_BLOG_DIR_${slot}`] ?? '',
+				RETAINNOTE_DRIVE_DIR: process.env[`RETAINNOTE_DRIVE_DIR_${slot}`] ?? '',
 				E2E_ISOLATED: process.env.E2E_ISOLATED ?? '',
 				E2E_ROOT_PARENT: process.env[`E2E_ROOT_PARENT_${slot}`] ?? '',
 				// RetainMol is its stand-in, below (it keeps nothing: one serves them all).
-				STUDIO_RETAINMOL_URL: `http://127.0.0.1:${retainmolPort}`,
+				RETAINNOTE_RETAINMOL_URL: `http://127.0.0.1:${retainmolPort}`,
 				// The AI panel's adapters: stand-ins (fake-agents/: Claude Code's, pi's).
-				STUDIO_TERMINAL_AGENT_DIR: fileURLToPath(new URL('./fake-agents', import.meta.url)),
+				RETAINNOTE_TERMINAL_AGENT_DIR: fileURLToPath(new URL('./fake-agents', import.meta.url)),
 				// Claude Code and Codex on (设置 › AI › 高级) while the settings say nothing, Claude's stand-in the one talked to
 				// first: the tests were written so.
-				STUDIO_AGENTS_ON: 'claude,codex',
+				RETAINNOTE_AGENTS_ON: 'claude,codex',
 				// OCR 成子页面: a stand-in for `paddleocr api` (fake-agents/paddleocr).
-				STUDIO_OCR_COMMAND: fileURLToPath(new URL('./fake-agents/paddleocr', import.meta.url)),
+				RETAINNOTE_OCR_COMMAND: fileURLToPath(new URL('./fake-agents/paddleocr', import.meta.url)),
 			},
 			reuseExistingServer: false,
 			timeout: 120_000,

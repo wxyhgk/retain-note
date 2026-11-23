@@ -24,8 +24,8 @@ async function apiFixture(t, { plugins = false } = {}) {
 	await writeFile(join(paths.ai, 'private.md'), 'private');
 
 	let middleware;
-	process.env.STUDIO_BLOG_DIR = blogRoot;
-	t.after(() => { delete process.env.STUDIO_BLOG_DIR; });
+	process.env.RETAINNOTE_BLOG_DIR = blogRoot;
+	t.after(() => { delete process.env.RETAINNOTE_BLOG_DIR; });
 	studioDev().configureServer({
 		config: { root: projectRoot },
 		middlewares: { use(handler) { middleware = handler; } },

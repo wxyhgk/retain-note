@@ -4,6 +4,7 @@ import { OCR_COMMAND, startPdfOcr } from '../tasks/pdf-ocr.mjs';
 import { commandWords } from '@blog/process/tasks.mjs';
 import { refuse, reply } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /**
  * What an AI does in the Studio beside the AI panel (conversations.mjs): the
@@ -32,10 +33,10 @@ export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, m
 		return { ...(await terminals.open(folder, env)), cwd: folder };
 	});
 
-	// A PDF of the article read by PaddleOCR into a page under it, as a task (STUDIO_OCR_COMMAND: browser tests' stand-in).
+	// A PDF of the article read by PaddleOCR into a page under it, as a task (RETAINNOTE_OCR_COMMAND: browser tests' stand-in).
 	api.post('/articles/:slug/ocr', async ({ params: { slug }, json }) => {
 		const { path } = await json();
-		const command = process.env.STUDIO_OCR_COMMAND ? commandWords(process.env.STUDIO_OCR_COMMAND) : OCR_COMMAND;
+		const command = ownEnv('OCR_COMMAND') ? commandWords(ownEnv('OCR_COMMAND')) : OCR_COMMAND;
 		return reply(202, await startPdfOcr({ tasks, articles, blogRoot, slug, path, env: programEnv(slug, await drive.root()), command }));
 	});
 

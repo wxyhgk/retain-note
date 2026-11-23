@@ -12,8 +12,8 @@ import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.
 // 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file; one learnt from a
 // note, called by the note's title and opening it.
 
-const memoryFolder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
+const memoryFolder = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-agents`, 'memory');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const CHAT = 'chat-20261122-101500';
 const OLD = '- 2026-11-01 计算用 xtb 6.6（来源 chat-20261101-090000；已确认）';
 const NEW = '- 2026-11-22 计算用 xtb 6.7（来源 chat-20261122-101500；已确认）';

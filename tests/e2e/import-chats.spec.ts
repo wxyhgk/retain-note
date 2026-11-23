@@ -5,14 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openStudio, resetFixture } from './studio.ts';
 
-// 导入其他 AI 的对话: the sessions of Claude Code, Codex and pi in the fixtures' made-up home (STUDIO_SESSIONS_HOME,
+// 导入其他 AI 的对话: the sessions of Claude Code, Codex and pi in the fixtures' made-up home (RETAINNOTE_SESSIONS_HOME,
 // tests/e2e/server.mjs: packages/agents/test/fixtures/session-home), imported as conversations of the AI panel. The
 // AI that goes on with one is a stand-in (fake-agents/fake-acp.mjs).
 
 const pane = (page: Page) => page.locator('#side-ai');
 const dialog = (page: Page) => page.locator('#import-chats-dialog');
 const session = (page: Page, title: string) => dialog(page).locator('.import-chats-session', { hasText: title });
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 
 /** The conversations imported (those of chats/ with where they came from), taken away: the next test lists them anew. */
 function forgetImported(): void {

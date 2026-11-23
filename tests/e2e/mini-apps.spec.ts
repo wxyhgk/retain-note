@@ -87,7 +87,7 @@ test('Gaussian 输入生成 takes a structure of the article and saves an input 
 	await expect(frame.locator('#preview')).toContainText('O      0.000000     0.000000     0.117300');
 	await frame.getByRole('button', { name: '存成 assets/ 里的 .gjf' }).click();
 	await expect(page.locator('.studio-toast', { hasText: '已存成 assets/h2o.gjf' })).toBeVisible();
-	const saved = readFileSync(join(process.env.STUDIO_BLOG_DIR!, slug, 'assets', 'h2o.gjf'), 'utf8');
+	const saved = readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'assets', 'h2o.gjf'), 'utf8');
 	expect(saved).toMatch(/^%nprocshared=16\n%mem=32GB\n%chk=h2o\.chk\n#p B3LYP\/def2SVP opt freq em=GD3BJ\n\nh2o\n\n0 1\nO /u);
 });
 

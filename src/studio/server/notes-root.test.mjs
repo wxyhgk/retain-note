@@ -8,14 +8,14 @@ import { studioBlogRoot } from './articles/page-version.mjs';
 import { studioSettingsFile } from './locale-settings.mjs';
 import { LOCAL_FILE, notesRoot } from './notes-root.mjs';
 
-test('the notes are where STUDIO_NOTES_DIR says, else where .studio-local.json says, else with the code', (t) => {
+test('the notes are where RETAINNOTE_NOTES_DIR says, else where .studio-local.json says, else with the code', (t) => {
 	const code = realpathSync(mkdtempSync(join(tmpdir(), 'studio-code-')));
-	const saved = { notes: process.env.STUDIO_NOTES_DIR, blog: process.env.STUDIO_BLOG_DIR };
-	delete process.env.STUDIO_NOTES_DIR;
-	delete process.env.STUDIO_BLOG_DIR;
+	const saved = { notes: process.env.RETAINNOTE_NOTES_DIR, blog: process.env.RETAINNOTE_BLOG_DIR };
+	delete process.env.RETAINNOTE_NOTES_DIR;
+	delete process.env.RETAINNOTE_BLOG_DIR;
 	t.after(() => {
 		rmSync(code, { recursive: true, force: true });
-		for (const [name, value] of [['STUDIO_NOTES_DIR', saved.notes], ['STUDIO_BLOG_DIR', saved.blog]]) {
+		for (const [name, value] of [['RETAINNOTE_NOTES_DIR', saved.notes], ['RETAINNOTE_BLOG_DIR', saved.blog]]) {
 			if (value === undefined) delete process.env[name];
 			else process.env[name] = value;
 		}
@@ -39,11 +39,11 @@ test('the notes are where STUDIO_NOTES_DIR says, else where .studio-local.json s
 	assert.equal(notesRoot(code), '/elsewhere/notes');
 
 	// The environment before the file.
-	process.env.STUDIO_NOTES_DIR = '/from/env';
+	process.env.RETAINNOTE_NOTES_DIR = '/from/env';
 	assert.equal(notesRoot(code), '/from/env');
 
 	// A file that says nothing usable: with the code.
-	delete process.env.STUDIO_NOTES_DIR;
+	delete process.env.RETAINNOTE_NOTES_DIR;
 	writeFileSync(join(code, LOCAL_FILE), '{ not json');
 	assert.equal(notesRoot(code), code);
 });

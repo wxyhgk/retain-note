@@ -181,13 +181,13 @@ test('clip_url: the article made a draft page under its parent, linked from it, 
 	const web = await fakeWeb(t);
 	const blog = await mkdtemp(join(tmpdir(), 'studio-clip-'));
 	const notes = await mkdtemp(join(tmpdir(), 'studio-clip-notes-'));
-	process.env.STUDIO_BLOG_DIR = blog;
-	process.env.STUDIO_NOTES_DIR = notes;
-	process.env.STUDIO_WEB_ALLOW_LOCAL = '1';
+	process.env.RETAINNOTE_BLOG_DIR = blog;
+	process.env.RETAINNOTE_NOTES_DIR = notes;
+	process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 	t.after(async () => {
-		delete process.env.STUDIO_BLOG_DIR;
-		delete process.env.STUDIO_NOTES_DIR;
-		delete process.env.STUDIO_WEB_ALLOW_LOCAL;
+		delete process.env.RETAINNOTE_BLOG_DIR;
+		delete process.env.RETAINNOTE_NOTES_DIR;
+		delete process.env.RETAINNOTE_WEB_ALLOW_LOCAL;
 		await rm(blog, { recursive: true, force: true });
 		await rm(notes, { recursive: true, force: true });
 	});
@@ -236,10 +236,10 @@ test('a link said alone in the AI panel is read first and told with what was sai
 test('in a conversation, a link said alone is read before the agent is told it, shown as a step; any agent is told what was read', async (t) => {
 	const web = await fakeWeb(t);
 	const cwd = await mkdtemp(join(tmpdir(), 'studio-web-agent-'));
-	process.env.STUDIO_WEB_ALLOW_LOCAL = '1';
+	process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: studioTell });
 	t.after(async () => {
-		delete process.env.STUDIO_WEB_ALLOW_LOCAL;
+		delete process.env.RETAINNOTE_WEB_ALLOW_LOCAL;
 		sessions.closeAll();
 		await rm(cwd, { recursive: true, force: true });
 	});

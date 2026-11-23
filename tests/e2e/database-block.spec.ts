@@ -9,7 +9,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, saved
 // sorted, filtered, searched; columns renamed, of another kind, hidden, taken away (the rows with them); a board by a
 // choice; rows dragged, deleted.
 
-const page = (folder: string) => readFileSync(join(process.env.STUDIO_BLOG_DIR!, folder, 'index.md'), 'utf8');
+const page = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, 'index.md'), 'utf8');
 /** The database the tests' rows are of (its page, under the fixture). */
 const DB = 'db-table';
 /** A row of it; with `parent` null, a page under the fixture. */
@@ -24,7 +24,7 @@ const ROWS = ['db-row-a', 'db-row-b', 'db-row-c', DB];
 
 test.beforeEach(() => resetFixture());
 test.afterEach(() => {
-	for (const folder of readdirSync(process.env.STUDIO_BLOG_DIR!)) if (ROWS.includes(folder) || folder.startsWith('note-')) removeArticle(folder);
+	for (const folder of readdirSync(process.env.RETAINNOTE_BLOG_DIR!)) if (ROWS.includes(folder) || folder.startsWith('note-')) removeArticle(folder);
 });
 
 const block = (p: Page) => editor(p).locator('.database-block');

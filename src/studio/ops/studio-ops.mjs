@@ -37,6 +37,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '../pages/page-name
 import { filesNamed } from '../editor/split-section.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -53,7 +54,7 @@ export class StudioOpsError extends Error {
 }
 
 /**
- * The operations, on the project at `root` (its `blog/`, or `STUDIO_BLOG_DIR`
+ * The operations, on the project at `root` (its `blog/`, or `RETAINNOTE_BLOG_DIR`
  * as the Studio's server takes it). `site`: the blog's address, so links to
  * its pages written in full count as theirs.
  */
@@ -88,7 +89,7 @@ export function createStudioOps({ root, site } = {}) {
 	const projectRoot = resolve(root ?? process.cwd());
 	// The author's notes (blog/, apps/, settings…), where the code is not (notes-root.mjs).
 	const notes = notesRoot(projectRoot);
-	const testBlog = process.env.STUDIO_BLOG_DIR ? resolve(process.env.STUDIO_BLOG_DIR) : null;
+	const testBlog = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 	const blogRoot = testBlog ?? studioBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
 	// One command and done: links follow a new title at once.
@@ -101,12 +102,12 @@ export function createStudioOps({ root, site } = {}) {
 	const git = new ArticleGit(blogRoot);
 	// 代码仓库: as the Studio has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
-	const drive = new Drive({ settingsFile, fixedRoot: process.env.STUDIO_DRIVE_DIR ? resolve(process.env.STUDIO_DRIVE_DIR) : null, forbidden: [projectRoot, notes, blogRoot] });
+	const drive = new Drive({ settingsFile, fixedRoot: ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null, forbidden: [projectRoot, notes, blogRoot] });
 
 	/** Where the Studio running says it is: its own server's file, or (one run by astro dev, as before) Astro's. */
 	const studioUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return process.env.STUDIO_URL || (await said('.studio-cache/server.json')) || (await said('.astro/dev.json'));
+		return ownEnv('URL') || (await said('.studio-cache/server.json')) || (await said('.astro/dev.json'));
 	};
 
 	// 按意思搜: the index the Studio's server keeps (the notes' .studio-cache/, the tests' beside their blog/), searched, never

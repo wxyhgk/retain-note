@@ -7,7 +7,7 @@ import { appendToFixture, blockSheet, editor, openSettings, openStudio, resetFix
 // A text file of the article (a script, data) read and changed in the Studio (files/file-editor.ts): from its block in
 // the article (编辑, a double-click) and from the 文件 tab; saved back to the file, its preview drawn again.
 
-const onDisk = (path: string) => readFileSync(join(process.env.STUDIO_BLOG_DIR!, slug, path), 'utf8');
+const onDisk = (path: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, path), 'utf8');
 const code = (page: Page) => blockSheet(page).locator('.file-editor .cm-content');
 /** The Studio asked to open a file with its program (`open`), or to show it in Finder (`reveal`): what it named. */
 const asked = (page: Page, action: 'open' | 'reveal') =>

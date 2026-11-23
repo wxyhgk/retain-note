@@ -47,8 +47,8 @@ test('what is typed while a save is under way is saved next', async ({ page }) =
 });
 
 test('opening another article saves this one first, without asking', async ({ page }) => {
-	const other = join(process.env.STUDIO_BLOG_DIR!, 'another-article');
-	cpSync(join(process.env.STUDIO_BLOG_DIR!, slug), other, { recursive: true });
+	const other = join(process.env.RETAINNOTE_BLOG_DIR!, 'another-article');
+	cpSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug), other, { recursive: true });
 	try {
 		let dialogs = 0;
 		page.on('dialog', (dialog) => { dialogs += 1; void dialog.dismiss(); });
@@ -82,7 +82,7 @@ test('a save that meets a change on disk asks nothing: the change elsewhere is m
 	await page.keyboard.type('我的改动');
 	await expect(saveStatus(page)).toHaveText('正在保存…');
 
-	const file = join(process.env.STUDIO_BLOG_DIR!, slug, 'index.md');
+	const file = join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'index.md');
 	writeFileSync(file, readFileSync(file, 'utf8').replace('开头段落', '终端改过的开头'));
 	release();
 

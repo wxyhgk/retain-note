@@ -133,5 +133,5 @@ test('a video whose file is not on this machine says so where it would play', as
 });
 
 function fixturePath(path: string): string {
-	return `${process.env.STUDIO_BLOG_DIR}/studio-fixture/${path}`;
+	return `${process.env.RETAINNOTE_BLOG_DIR}/studio-fixture/${path}`;
 }

@@ -102,7 +102,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 
 		// The page made, under the page open; offered, and opened.
 		await expect.poll(() => blogHasArticle('organized-note')).toBe(true);
-		const made = readFileSync(join(process.env.STUDIO_BLOG_DIR!, 'organized-note', 'index.md'), 'utf8');
+		const made = readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'organized-note', 'index.md'), 'utf8');
 		expect(made).toContain(`parent: ${slug}`);
 		expect(made).toContain('整理了 1 句话');
 		const offer = page.locator('.studio-toast', { hasText: '整理好了：《HF 推导笔记》' });

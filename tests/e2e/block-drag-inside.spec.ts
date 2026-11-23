@@ -14,8 +14,8 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160"><r
 test.beforeEach(({ page }) => {
 	resetFixture();
 	writeArticle('drag-blocks', '---\ntitle: 拖选\ndescription: 测试\npubDate: 2026-10-27\ndraft: true\n---\n\n代码\n\n```text\n\n```\n\n![y = sin x 的图像](./img/plot.svg)\n\n公式\n\n$$\n\\sin x + \\int f(x)\\mathrm{d}x\n$$\n\n结尾\n');
-	mkdirSync(join(process.env.STUDIO_BLOG_DIR!, 'drag-blocks', 'img'), { recursive: true });
-	writeFileSync(join(process.env.STUDIO_BLOG_DIR!, 'drag-blocks', 'img', 'plot.svg'), svg);
+	mkdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'drag-blocks', 'img'), { recursive: true });
+	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'drag-blocks', 'img', 'plot.svg'), svg);
 	return page.setViewportSize({ width: 1400, height: 1300 });
 });
 test.afterEach(() => removeArticle('drag-blocks'));

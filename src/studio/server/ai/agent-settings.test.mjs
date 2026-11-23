@@ -44,7 +44,7 @@ test('saved before (the terminal’s and Alt+Enter’s command lines): an AI add
 
 test('the browser tests: the stand-in adapters by their path, Claude on and talked to first', async (t) => {
 	const file = join(await folder(t), 'settings.json');
-	const known = await new AgentSettings(file, { env: { STUDIO_TERMINAL_AGENT_DIR: '/fakes', STUDIO_AGENTS_ON: 'claude,codex' } }).config();
+	const known = await new AgentSettings(file, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: '/fakes', RETAINNOTE_AGENTS_ON: 'claude,codex' } }).config();
 	assert.equal(known.default, 'claude');
 	assert.deepEqual(known.listed.map((agent) => agent.acp), ['/fakes/pi-acp', '/fakes/claude-agent-acp', '/fakes/codex-acp']);
 });

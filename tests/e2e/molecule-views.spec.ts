@@ -6,7 +6,7 @@ import { appendToFixture, openStudio, resetFixture, scienceBlock, writeFixtureFi
 // A 3D molecule (fast-mol) turned, its view saved in the article (article.views.json) and shown so when it opens again;
 // a view 3Dmol saved before is kept in the file but not read.
 
-const VIEWS = () => `${process.env.STUDIO_BLOG_DIR}/studio-fixture/article.views.json`;
+const VIEWS = () => `${process.env.RETAINNOTE_BLOG_DIR}/studio-fixture/article.views.json`;
 const savedViews = () => JSON.parse(readFileSync(VIEWS(), 'utf8')).molecules as Record<string, { format: string; view: unknown; display?: Record<string, unknown> }>;
 
 test.beforeEach(() => resetFixture());

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { keepLastGood } from '../system/last-good.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /**
  * The Studio's own settings (not the AI's, not the plugins'): the language it speaks. And whether it has started: the
@@ -37,8 +38,8 @@ export function settingRoutes(api, { localeSettings, projectRoot, remote }) {
 	let started = null;
 	api.post('/started', async () => {
 		started ??= new Date().toISOString();
-		// A Studio opened from the last good version (STUDIO_RESCUE) keeps nothing: its code is that version.
-		const kept = process.env.STUDIO_RESCUE === '1' ? { commit: null, why: 'rescue' } : await keepLastGood(projectRoot);
+		// A Studio opened from the last good version (RETAINNOTE_RESCUE) keeps nothing: its code is that version.
+		const kept = ownEnv('RESCUE') === '1' ? { commit: null, why: 'rescue' } : await keepLastGood(projectRoot);
 		return { started, kept };
 	});
 	api.get('/started', () => ({ started }));

@@ -325,7 +325,7 @@ export function organizeAsk(style: OrganizeStyle, title: string, parent: Article
 	return [
 		`把下面这段对话「${title}」整理成一篇笔记，${ORGANIZE_STYLES[style].ask}`, // i18n-ignore: for the AI
 		'',
-		`- 用 create_page 新建一个页面（没有这个工具就用 \`studio create-page\` 命令），${parent ? `parent 是 ${parent.slug}（《${parent.title}》），放在它下面` : '不给 parent，放在最上层'}；标题你来起，说清内容，不要叫「对话整理」这类。`, // i18n-ignore: for the AI
+		`- 用 create_page 新建一个页面（没有这个工具就用 \`retainnote create-page\` 命令），${parent ? `parent 是 ${parent.slug}（《${parent.title}》），放在它下面` : '不给 parent，放在最上层'}；标题你来起，说清内容，不要叫「对话整理」这类。`, // i18n-ignore: for the AI
 		'- 正文照 blog/AGENTS.md 和技能里的笔记写法：分级标题；公式用 $…$ 和 $$…$$；对话里有分子结构、代码、计算的输入输出的，用对应的代码块放进去（见 notes-molecules、notes-calc-output 技能）。', // i18n-ignore: for the AI
 		'- 写成笔记本身：不写「在对话中」「AI 说」「作者问」这类话；对话里错了又改正的，只写对的。', // i18n-ignore: for the AI
 		'- 只新建这一个页面，别的页面不要动；写好后用 check_page 检查一遍，有问题就改。', // i18n-ignore: for the AI

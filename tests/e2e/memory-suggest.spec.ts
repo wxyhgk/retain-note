@@ -14,7 +14,7 @@ import { openStudio, resetFixture } from './studio.ts';
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 const RULE = '以后 Python 都用四格缩进';
-const preferences = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory', 'preferences.md');
+const preferences = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-agents`, 'memory', 'preferences.md');
 
 /** DeepSeek's stand-in: the preference of a turn that has one, none otherwise; what it is asked kept. */
 async function fakeModel() {

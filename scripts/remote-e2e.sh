@@ -3,8 +3,9 @@
 # rsync; those that need the Mac here, side by side. The whole run in about 6 minutes, against 20 or more on the Mac
 # alone; what fails is run again a few at a time, and only what fails then too is a failure. Results: test-results-remote/ (with e2e.log) from there; test-results/ and test-results-mac.log here.
 #
-#   STUDIO_TEST_HOST=<ssh host> scripts/remote-e2e.sh            the whole suite, split
-#   STUDIO_TEST_HOST=<ssh host> scripts/remote-e2e.sh <args…>    only there: spec files, --repeat-each, -g …
+#   RETAINNOTE_TEST_HOST=<ssh host> scripts/remote-e2e.sh            the whole suite, split
+#   RETAINNOTE_TEST_HOST=<ssh host> scripts/remote-e2e.sh <args…>    only there: spec files, --repeat-each, -g …
+#   (STUDIO_TEST_HOST, its name before, is read too)
 #
 #   E2E_WORKERS   Studios side by side there (default 24); 6 here, as the config says
 #
@@ -12,7 +13,8 @@
 # limits raised (fs.inotify.max_user_instances, max_user_watches): two dozen Studios each watch their folders.
 # WebKit stays on the Mac: Linux's WebKit is not the one Studio.app shows.
 set -uo pipefail
-host=${STUDIO_TEST_HOST:?set STUDIO_TEST_HOST to the ssh host to run on}
+host=${RETAINNOTE_TEST_HOST:-${STUDIO_TEST_HOST:-}}
+[[ -n $host ]] || { echo 'set RETAINNOTE_TEST_HOST to the ssh host to run on' >&2; exit 2; }
 workers=${E2E_WORKERS:-24}
 root=$(git rev-parse --show-toplevel)
 dir=notes-studio-test
@@ -28,7 +30,7 @@ mac_only=(
 
 remote() {
 	rsync -az --delete \
-		--exclude=node_modules --exclude=.studio-cache --exclude=.studio-local.json --exclude=.studio-settings.json \
+		--exclude=node_modules --exclude=.retainnote-cache --exclude=.studio-cache --exclude=.studio-local.json --exclude=.studio-settings.json \
 		--exclude=test-results --exclude=test-results-remote --exclude=playwright-report \
 		--exclude='tools/*/target' --exclude=tools/studio-app/gen --exclude=third_party/siyuan --exclude=.DS_Store \
 		--exclude=.deps-sum --exclude=e2e.log \

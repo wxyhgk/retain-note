@@ -7,7 +7,7 @@ import { appendToFixture, editFixture, editor, openStudio, resetFixture, savedMa
 // Reading (src/studio/reading/): 书签 in the margin, kept out of the article and found again after edits; 专注模式;
 // 手绘标注 written as spans and drawn over the text.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 
 /** The bookmarks kept (in the Studio's settings, not the article). */
 function keptBookmarks(): Array<{ slug: string; block: number; excerpt: string; label: string; created: string }> {

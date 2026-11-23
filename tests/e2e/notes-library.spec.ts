@@ -7,7 +7,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, write
 
 /** A file of another note than the fixture. */
 function writeFileOf(folder: string, path: string, content: Buffer): void {
-	writeFileSync(join(process.env.STUDIO_BLOG_DIR!, folder, path), content);
+	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, path), content);
 }
 
 // 代码库 and 图片库 (apps/code-library, apps/image-library): what is scattered in all the notes, gathered by the Studio
@@ -29,8 +29,8 @@ test.beforeEach(() => {
 test.afterEach(() => removeArticle('other-note'));
 
 /** The test server's own: where it looks for repositories on "this machine", and where it keeps its own. */
-const home = () => `${process.env.STUDIO_BLOG_DIR}-home`;
-const ownRepos = () => `${process.env.STUDIO_BLOG_DIR}-repos`;
+const home = () => `${process.env.RETAINNOTE_BLOG_DIR}-home`;
+const ownRepos = () => `${process.env.RETAINNOTE_BLOG_DIR}-repos`;
 
 /** A git repository at `path`, its files written and committed. */
 function repository(path: string, files: Record<string, string | Buffer>): void {

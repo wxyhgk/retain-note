@@ -14,6 +14,7 @@ import { PAGES } from './page/page-styles.mjs';
 import { notesRoot } from './server/notes-root.mjs';
 import studioDev from '../plugins/studio-dev.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from './server/own-names.mjs';
 
 /**
  * The Studio on a server of its own: Vite's, with the Studio's parts (studio-dev.mjs: its API, the files of articles
@@ -24,7 +25,7 @@ import { t } from '@blog/i18n/index.mjs';
  *     node src/studio/serve.mjs [--port 4321] [--host 127.0.0.1]
  *
  * While it runs it says where (its process and address) in `.studio-cache/server.json`, as `astro dev` did in
- * `.astro/dev.json`: Studio.app and the `studio` command find it there.
+ * `.astro/dev.json`: Studio.app and the `retainnote` command find it there.
  */
 
 /** Where a running Studio says where it is. */
@@ -176,8 +177,8 @@ function studioPages(root, builds, client) {
  * @returns {Promise<{ server: import('vite').ViteDevServer, url: string, close(): Promise<void> }>}
  */
 export async function startStudio({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {} } = {}) {
-	// The Studio built for other devices; the browser tests' built once before they start (STUDIO_CLIENT_DIR).
-	const builds = new ClientBuilds({ root, ...(process.env.STUDIO_CLIENT_DIR ? { folder: resolve(process.env.STUDIO_CLIENT_DIR), fixed: true } : {}) });
+	// The Studio built for other devices; the browser tests' built once before they start (RETAINNOTE_CLIENT_DIR).
+	const builds = new ClientBuilds({ root, ...(ownEnv('CLIENT_DIR') ? { folder: resolve(ownEnv('CLIENT_DIR')), fixed: true } : {}) });
 	// Served built here too: built now, out of the way (a process of its own, behind the author's), for the first page.
 	if (client === 'built') builds.want();
 	const server = await createServer(mergeConfig({
@@ -246,8 +247,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		const at = process.argv.indexOf(`--${name}`);
 		return at > 0 ? process.argv[at + 1] : undefined;
 	};
-	// The Studio built, unless asked for its sources (STUDIO_CLIENT=dev): the Mac app's, the one the author works in.
-	const { url } = await startStudio({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true, client: process.env.STUDIO_CLIENT === 'dev' ? 'dev' : 'built' });
+	// The Studio built, unless asked for its sources (RETAINNOTE_CLIENT=dev): the Mac app's, the one the author works in.
+	const { url } = await startStudio({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true, client: ownEnv('CLIENT') === 'dev' ? 'dev' : 'built' });
 	// Stopped by a signal (Ctrl-C), its file stays: it names a process that is gone, which is how it is read (no signal
 	// is listened for: that would change how the process ends, tasks.mjs's way). Studio.app's lifeline removes it.
 	console.log(`Studio: ${url}studio`);

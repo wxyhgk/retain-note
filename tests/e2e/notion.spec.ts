@@ -10,7 +10,7 @@ import { editor, openSettings, openStudio, resetFixture, workspaceMenu } from '.
 // 连接 Notion (server/notion/): its key in 设置 › Notion; a page of Notion's brought in; a page sent there and sent
 // again. Notion is a stand-in on this machine (fake-notion.mjs), its address in the Studio's settings.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 let server: Server;
 let notion: FakeNotion;
 

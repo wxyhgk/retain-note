@@ -10,7 +10,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, saved
 // the page's title (the server changes it as the page is retitled), and shows as a page that opens with a click.
 
 const made: string[] = [];
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 const source = (folder: string) => readFileSync(join(blog(), folder, 'index.md'), 'utf8');
 
 test.beforeEach(() => resetFixture());

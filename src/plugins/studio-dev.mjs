@@ -62,6 +62,7 @@ import { SemanticIndex, semanticIndexFile } from '../studio/server/semantic/sema
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
 import { studioApi } from '../studio/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { bothEnv, ownEnv } from '../studio/server/own-names.mjs';
 
 /**
  * The Studio on its server (src/studio/serve.mjs): its parts put together, the
@@ -110,7 +111,7 @@ export default function studioDev({ site, builds } = {}) {
 		configureServer(server) {
 			sayWhyItEnds();
 			// Browser tests point the Studio at a copy of their fixtures instead of blog/.
-			const testBlogRoot = process.env.STUDIO_BLOG_DIR ? resolve(process.env.STUDIO_BLOG_DIR) : null;
+			const testBlogRoot = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 			// The author's notes (blog/, apps/, chats/, templates/, settings…), the code being here (notes-root.mjs).
 			const notes = notesRoot(server.config.root);
 			const blogRoot = studioBlogRoot(server.config.root);
@@ -158,7 +159,7 @@ export default function studioDev({ site, builds } = {}) {
 				});
 			});
 			// The author's own folder of files (资料库), chosen once and kept outside git; the browser tests bring their own.
-			const testDriveRoot = process.env.STUDIO_DRIVE_DIR ? resolve(process.env.STUDIO_DRIVE_DIR) : null;
+			const testDriveRoot = ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null;
 			const settingsFile = studioSettingsFile(server.config.root);
 			const drive = new Drive({
 				settingsFile,
@@ -249,14 +250,17 @@ export default function studioDev({ site, builds } = {}) {
 			settled.on((session) => chatDigest.settled(session));
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
-			 * `studio …` on its PATH (the pages' operations), which article and where it is, the drive and its text
-			 * (blog/AGENTS.md names these).
+			 * `retainnote …` (and `studio …`, its old name) on its PATH (the pages' operations), which article and where
+			 * it is, the drive and its text, each as RETAINNOTE_… and as STUDIO_… (blog/AGENTS.md names these; older notes
+			 * the old names).
 			 */
 			const programEnv = (slug, driveRoot) => ({
 				PATH: `${resolve(server.config.root, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
-				STUDIO_NOTES_DIR: notes,
-				...(slug ? { STUDIO_ARTICLE: slug, STUDIO_ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, STUDIO_ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
-				...(driveRoot ? { STUDIO_DRIVE_DIR: driveRoot, STUDIO_DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
+				...bothEnv({
+					NOTES_DIR: notes,
+					...(slug ? { ARTICLE: slug, ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
+					...(driveRoot ? { DRIVE_DIR: driveRoot, DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
+				}),
 			});
 			const panelModels = new PanelModels(settingsFile);
 			// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
@@ -289,7 +293,7 @@ export default function studioDev({ site, builds } = {}) {
 			// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
 			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, asking: fromQQ, localOnly: Boolean(testBlogRoot) });
 			server.httpServer?.once('listening', () => void qq.start().catch((error) => server.config.logger.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`)));
-			if (!testBlogRoot || process.env.STUDIO_TERMINAL_AGENT_DIR) {
+			if (!testBlogRoot || ownEnv('TERMINAL_AGENT_DIR')) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			}
 			// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is

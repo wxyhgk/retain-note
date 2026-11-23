@@ -6,7 +6,7 @@ import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
 
 // 设置: 语言, the AI's (模型和账号, 识别图片, 用量, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 
 test.beforeEach(() => {
 	resetFixture();
@@ -67,7 +67,7 @@ test('设置 › AI › 高级: Claude Code and Codex beside pi in the AI panel,
 	await dialog.locator('nav [data-section="ai-advanced"]').click();
 	const rows = dialog.locator('#agents-list li');
 	await expect(rows.locator('strong')).toHaveText(['Claude', 'Codex']);
-	// Nothing saved: as the tests start (STUDIO_AGENTS_ON), both on.
+	// Nothing saved: as the tests start (RETAINNOTE_AGENTS_ON), both on.
 	const codex = dialog.getByRole('switch', { name: '在 AI 面板里用 Codex' });
 	await expect(codex).toBeChecked();
 	await codex.click();

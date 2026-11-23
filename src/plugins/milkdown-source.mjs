@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { transformWithOxc } from 'vite';
+import { ownEnv } from '../studio/server/own-names.mjs';
 
 /**
  * The editor's entries the Studio imports, bundled with the other dependencies when `bundled` (the browser tests'
- * server, STUDIO_MILKDOWN_BUNDLED=1): as source the editor is some 600 modules, each fetched by every page a test
+ * server, RETAINNOTE_MILKDOWN_BUNDLED=1): as source the editor is some 600 modules, each fetched by every page a test
  * opens. The author's own server keeps it as source, to be changed and seen at once.
  */
 const ENTRIES = [
@@ -49,7 +50,7 @@ const ENTRIES = [
  * @param {{ root?: string, bundled?: boolean, build?: boolean }} [options]
  * @returns {import('vite').Plugin}
  */
-export default function milkdownSource({ root = process.cwd(), bundled = process.env.STUDIO_MILKDOWN_BUNDLED === '1', build = false } = {}) {
+export default function milkdownSource({ root = process.cwd(), bundled = ownEnv('MILKDOWN_BUNDLED') === '1', build = false } = {}) {
 	// By its real name: Vite names the files it loads so, and third_party/ may be a link (a test server's own root).
 	const folder = resolve(root, 'third_party', 'milkdown');
 	const milkdown = existsSync(folder) ? realpathSync(folder) : folder;

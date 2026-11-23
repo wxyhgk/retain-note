@@ -71,7 +71,7 @@ test('deleting the last article leaves the workspace empty, still able to undo',
 });
 
 test.describe('with blog/ in a git repository', () => {
-	const blog = () => process.env.STUDIO_BLOG_DIR!;
+	const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 	const git = (...args: string[]) => execFileSync('git', args, { cwd: blog(), encoding: 'utf8' });
 
 	test.beforeAll(() => {

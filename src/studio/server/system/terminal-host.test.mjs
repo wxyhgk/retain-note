@@ -26,7 +26,7 @@ test('a ticket opens one shell in the folder it names', { skip, timeout: 15000 }
 	const spawnImpl = (command, args, options) => spawn(command, args, { ...options, env: { ...process.env, SHELL: '/bin/sh' } });
 	const host = new TerminalHost(crate, { cargo: 'true', spawnImpl });
 	t.after(() => host.close());
-	const { url } = await host.open(tmpdir(), { STUDIO_ARTICLE: 'note' });
+	const { url } = await host.open(tmpdir(), { RETAINNOTE_ARTICLE: 'note' });
 	assert.match(url, /^ws:\/\/127\.0\.0\.1:\d+\/pty\?ticket=[0-9a-f]{64}$/u);
 
 	const socket = await connect(url);
@@ -38,7 +38,7 @@ test('a ticket opens one shell in the folder it names', { skip, timeout: 15000 }
 			else output += decoder.decode(event.data, { stream: true });
 		};
 	});
-	socket.send(new TextEncoder().encode('echo "in=$(basename "$PWD") article=$STUDIO_ARTICLE"; exit 0\r'));
+	socket.send(new TextEncoder().encode('echo "in=$(basename "$PWD") article=$RETAINNOTE_ARTICLE"; exit 0\r'));
 	assert.deepEqual(await exited, { type: 'exit', code: 0 });
 	assert.match(output, /in=\S+ article=note/u);
 	await assert.rejects(connect(url), /refused/u, 'a ticket works once');

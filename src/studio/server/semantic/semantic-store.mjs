@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
  * of git, made again from the notes whenever it is lost. Vectors are float32 BLOBs; a search compares the question's
  * with every one (cosine, brute force): a few tens of thousands of passages take milliseconds, with no extension to
  * install. The vectors are kept in memory between searches, read again once the file has changed (this process's
- * writes, or another's: the `studio` command searches the same file the Studio's server writes).
+ * writes, or another's: the `retainnote` command searches the same file the Studio's server writes).
  *
  * A source is a page (`page:<folder>`), a file of the drive (`drive:<path>`) or a conversation (`chat:<id>`).
  */
