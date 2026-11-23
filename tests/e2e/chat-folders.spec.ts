@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import { openStudio, resetFixture } from './studio.ts';
 
@@ -17,7 +17,13 @@ const libraryFile = () => join(chats(), 'library.json');
 const SEEDED = 'chat-19990101-';
 const DAY = 24 * 60 * 60 * 1000;
 
-const seedId = (n: number) => `${SEEDED}${String(n).padStart(6, '0')}`;
+/**
+ * Each test's made-up conversations get ids of their own (`-<round>` after the time): the tests' server keeps the
+ * conversations it has read in memory, so a test run again (or another seeding the same number) must not meet the
+ * last one's, with its old title and place.
+ */
+let round = 0;
+const seedId = (n: number) => `${SEEDED}${String(n).padStart(6, '0')}-${round}`;
 
 /** A conversation of before, spoken in `days` ago: its id. */
 function seedChat(n: number, title: string, days: number): string {
@@ -72,11 +78,21 @@ async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
 	await page.mouse.up();
 }
 
-test.beforeEach(() => {
+/** The conversations the tests' server listed before a test: those made in it (seeded, or by ＋) are deleted after. */
+let before = new Set<string>();
+const listed = async (request: APIRequestContext): Promise<string[]> => ((await (await request.get('/api/retainnote/conversations')).json()) as { conversations: Array<{ id: string }> }).conversations.map((chat) => chat.id);
+
+test.beforeEach(async ({ request }) => {
 	resetFixture();
 	clean();
+	round = (Date.now() % 1_000_000) + Math.floor(Math.random() * 1000);
+	before = new Set(await listed(request));
 });
-test.afterEach(() => clean());
+test.afterEach(async ({ request }) => {
+	// Through the server, so it forgets them too (it keeps those it has read in memory), then off the disk.
+	for (const id of await listed(request)) if (!before.has(id)) await request.post(`/api/retainnote/conversations/${encodeURIComponent(id)}/delete`, { data: {} });
+	clean();
+});
 
 test('folders made from ＋ and a folder’s menu (inside it), renamed in place; conversations moved by 移到… (found by path, a new folder, out again), each listed once', async ({ page }) => {
 	const first = seedChat(1, '密度矩阵怎么收敛', 2);
@@ -481,4 +497,9 @@ test('＋ on a folder: a new conversation, in it once something is said', async 
 	await inside.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '删除这个对话' }).click();
 	await expect(inside).toHaveCount(0);
+	// Deleted while its answer was still coming: what it said as it stopped does not bring it back.
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(list(page).locator('.chat-row', { hasText: '文件夹里的' })).toHaveCount(0);
+	expect(existsSync(join(chats(), id))).toBe(false);
 });

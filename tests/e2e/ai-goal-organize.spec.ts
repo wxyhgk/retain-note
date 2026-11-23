@@ -41,6 +41,8 @@ test('/goal: shown over the input, not said; told the AI with what is said next;
 	await expect(answer).toContainText('这段对话的目标（作者用 /goal 定的，以这里为准）：进行中');
 	await expect(answer).toContainText('<goal>');
 	await expect(answer).toContainText('把 HF 推导写完整');
+	// Its answer whole (what is said while it works is taken in between).
+	await expect(answer).toContainText('</retainnote-context>');
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['上下文']);
 
 	// Paused from its line: told so next.
