@@ -56,11 +56,6 @@ export function questionBody(item) {
 	return lines.join('\n');
 }
 
-/** Whether `item` is the AI asking the author something not answered yet: leave (a permission not chosen), a question. */
-export function asking(item) {
-	return (item?.kind === 'permission' && !item.chosen) || (item?.kind === 'question' && (item.answer === null || item.answer === undefined));
-}
-
 export class SessionNotices {
 	/** Items asked, waiting to be said (their timers). */
 	#waiting = new Map();
@@ -88,11 +83,12 @@ export class SessionNotices {
 	changed(session, event) {
 		if (event.type !== 'item') return;
 		const { item } = event;
-		if (!asking(item) || this.#waiting.has(item.id)) return;
+		const asking = (item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && !item.answer);
+		if (!asking || this.#waiting.has(item.id)) return;
 		const timer = setTimeout(() => {
 			this.#waiting.delete(item.id);
 			const now = session.item(item.id);
-			if (!asking(now)) return;
+			if (!now || (now.kind === 'permission' ? now.chosen : now.answer)) return;
 			const title = conversationTitle(session);
 			const body = now.kind === 'permission' ? permissionBody(now, now.toolCallId ? session.item(now.toolCallId) : null) : questionBody(now);
 			void this.notifier.send({

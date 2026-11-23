@@ -9,7 +9,7 @@ const STORAGE_KEY = STORED.sidePanel;
 const MIN_WIDTH = 260;
 const MAX_WIDTH = 720;
 /** Closed until opened, as Notion's page is the page alone: what it has (AI, files, a terminal) is a click away (the bar's ◨). */
-const DEFAULT_LAYOUT: PanelLayout = { open: false, tab: 'files', width: 360 };
+const DEFAULT_LAYOUT: PanelLayout = { open: false, tab: 'files', width: 340 };
 /**
  * The layout's version: whether it was open is kept only from this one on. Before (1), it was open unless closed, and
  * nearly everyone's was; from 2 it starts closed once, then is as it is left.

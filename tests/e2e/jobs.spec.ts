@@ -147,15 +147,10 @@ test('another run shown: its card says it is reading, and shows it even when its
 	await expect(sheet(page).locator('.job-state')).toHaveText('完成');
 	// Another second, another run's folder.
 	await page.waitForTimeout(1100);
-	const begun = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/jobs/two/runs'));
 	await runButton.click();
-	await begun;
 	await expect.poll(() => runs('two').length).toBe(2);
-	const [first, second] = runs('two');
-	// The new run over and shown (not the first one's 完成 still), before its history is looked at.
-	await expect.poll(() => JSON.parse(readFileSync(join(process.env.STUDIO_BLOG_DIR as string, 'studio-fixture', 'assets/jobs/two', second, 'run.json'), 'utf8')).state).toBe('done');
-	await expect(job.locator('.job-card-line')).toContainText('无虚频');
 	await expect(sheet(page).locator('.job-state')).toHaveText('完成');
+	const [first] = runs('two');
 
 	// The first run's files held back until the block has loaded its runs again (a file of theirs changed on disk).
 	let release = () => {};

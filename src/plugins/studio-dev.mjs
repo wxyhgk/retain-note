@@ -61,7 +61,6 @@ import { EmbeddingSettings } from '../studio/server/semantic/embedding-settings.
 import { SemanticIndex, semanticIndexFile } from '../studio/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
 import { studioApi } from '../studio/server/routes/index.mjs';
-import { Today } from '../studio/server/today/today.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -213,8 +212,6 @@ export default function studioDev({ site, builds } = {}) {
 			// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
 			const fromQQ = new Set();
 			const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
-			/** 今天 (today/today.mjs): made once all it reads from is; told each change of a conversation till then too. */
-			let today = null;
 			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
 			// conversations (chats/memory-history.json: out of git).
@@ -244,10 +241,7 @@ export default function studioDev({ site, builds } = {}) {
 						.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
 						.catch(() => {});
 				},
-				changed: (session, event) => {
-					sessionNotices.changed(session, event);
-					today?.observe(session, event);
-				},
+				changed: (session, event) => sessionNotices.changed(session, event),
 			});
 			// 要点: what a conversation came to, made by the cheap model once it settles (chat-digest.mjs); the browser tests'
 			// asks only a stand-in on this machine.
@@ -309,7 +303,6 @@ export default function studioDev({ site, builds } = {}) {
 					interestFinder.start();
 				});
 			}
-			today = new Today({ conversations, blogRoot, dailyBrief, interestFinder, memoryDream, automations, qq, watcher });
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -366,7 +359,6 @@ export default function studioDev({ site, builds } = {}) {
 				chatFiling.stop();
 				qq.stop();
 				sessionNotices.stop();
-				today.stop();
 				conversations.closeAll();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
@@ -481,7 +473,6 @@ export default function studioDev({ site, builds } = {}) {
 				repositories,
 				remote,
 				semantic,
-				today,
 			});
 
 			server.middlewares.use(async (request, response, next) => {

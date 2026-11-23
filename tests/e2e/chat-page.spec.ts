@@ -64,8 +64,8 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图']);
 	await expect(page.getByRole('tab', { name: 'AI 问答' })).toHaveAttribute('aria-selected', 'true');
 
-	// ← back to the pages: the article, its list; AI 问答 again: this conversation.
-	await page.locator('#sidebar-pages').click();
+	// 页面: the article, its list; AI 问答 again: this conversation.
+	await page.getByRole('tab', { name: '页面' }).click();
 	await expect(view(page)).toBeHidden();
 	await expect(page.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
 	await expect(page.locator('#article-list')).toBeVisible();

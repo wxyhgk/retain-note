@@ -57,5 +57,5 @@ test('storage refused: the fallback, and nothing thrown', () => {
 });
 
 test('the keys the page reads before anything loads are the ones kept so far', () => {
-	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'studio.side-panel', sidebarHidden: 'studio.sidebar-hidden', lastArticle: 'studio.lastArticle', snapshot: 'studio.snapshot' });
+	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'studio.side-panel', lastArticle: 'studio.lastArticle', snapshot: 'studio.snapshot' });
 });

@@ -97,10 +97,9 @@ test('a long title wraps onto as many lines as it takes, none of it cut off; ↓
 	await expect(field).not.toBeFocused();
 	await expect(editor(page)).toBeFocused();
 
-	// Narrower (a panel beside it): more lines, still all of it. (Under 900px the left column folds away by itself, giving
-	// the page its room back: narrower than that.)
+	// Narrower (a panel beside it): more lines, still all of it.
 	const before = box.height;
-	await page.setViewportSize({ width: 600, height: 800 });
+	await page.setViewportSize({ width: 760, height: 800 });
 	await expect.poll(async () => (await field.boundingBox())!.height).toBeGreaterThan(before);
 	expect(await field.evaluate((node) => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
 });

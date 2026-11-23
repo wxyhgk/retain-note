@@ -32,25 +32,6 @@ html:root {
 	--studio-select-edge: rgba(35, 131, 226, 0.45);
 	/* The left column's ground. */
 	--studio-sidebar: #f6f6f7;
-	/*
-	 * On the chrome (the window's gray ground, tokens.css), after ArcMD's (theme.go; MIT, Copyright (c) 2026 ArcMD
-	 * contributors; its measures of Arc Cra's, MIT): a row hovered; what is chosen on glass; a tile at rest and hovered;
-	 * hairlines; the address field; the page's card, its edge and its shadow.
-	 */
-	--studio-chrome-hover: rgba(0, 0, 0, 0.045);
-	--studio-glass: rgba(255, 255, 255, 0.74);
-	--studio-glass-edge: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);
-	--studio-tile: rgba(0, 0, 0, 0.045);
-	--studio-tile-hover: rgba(0, 0, 0, 0.09);
-	--studio-chrome-line: rgba(0, 0, 0, 0.09);
-	--studio-chrome-dash: rgba(0, 0, 0, 0.16);
-	--studio-field: rgba(255, 255, 255, 0.45);
-	--studio-field-hover: rgba(255, 255, 255, 0.62);
-	--studio-card-edge: rgba(0, 0, 0, 0.07);
-	--studio-card-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
-	--studio-peek-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 10px 32px rgba(0, 0, 0, 0.28);
-	/* Slid in and out (a column folded, the left column at the window's edge), and what moves in a list. */
-	--studio-ease-slide: cubic-bezier(0.2, 0.9, 0.25, 1);
 
 	/* Raised a little (a card, a picture); popped up (a menu, a picker, a card on hover); a dialog, a drawer. */
 	--studio-shadow-sm: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.07);
@@ -105,18 +86,6 @@ html:root[data-theme='dark'] {
 	--studio-select: rgba(55, 148, 255, 0.24);
 	--studio-select-edge: rgba(55, 148, 255, 0.55);
 	--studio-sidebar: #18181a;
-	--studio-chrome-hover: rgba(255, 255, 255, 0.07);
-	--studio-glass: rgba(255, 255, 255, 0.13);
-	--studio-glass-edge: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
-	--studio-tile: rgba(255, 255, 255, 0.08);
-	--studio-tile-hover: rgba(255, 255, 255, 0.15);
-	--studio-chrome-line: rgba(255, 255, 255, 0.12);
-	--studio-chrome-dash: rgba(255, 255, 255, 0.18);
-	--studio-field: rgba(255, 255, 255, 0.08);
-	--studio-field-hover: rgba(255, 255, 255, 0.12);
-	--studio-card-edge: rgba(255, 255, 255, 0.07);
-	--studio-card-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-	--studio-peek-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 10px 32px rgba(0, 0, 0, 0.6);
 
 	--studio-shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.4);
 	--studio-shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 4px 10px -2px rgba(0, 0, 0, 0.4), 0 14px 38px -8px rgba(0, 0, 0, 0.65);

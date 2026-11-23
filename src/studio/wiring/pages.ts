@@ -1,5 +1,5 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, ExternalLink, FolderSearch, Globe, ImageDown, ListOrdered, Newspaper, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Newspaper, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
@@ -79,11 +79,7 @@ export function createPages(studio: Studio) {
 		const exists = (wanted: string | null | undefined) => (wanted && articles.some((article) => article.slug === wanted) ? wanted : undefined);
 		const initial = exists(slug) ?? exists(new URL(window.location.href).searchParams.get('article')) ?? exists(lastOpened()) ?? articles[0]?.slug;
 		if (initial) await session.open(initial, { discard });
-		else {
-			// No page: 今天 in the card.
-			studio.topBar.showEmpty();
-			studio.showView('today');
-		}
+		else studio.topBar.showEmpty();
 	}
 
 	/**
@@ -567,7 +563,6 @@ export function createPages(studio: Studio) {
 			...(plugins.length ? ['separator' as const, ...plugins] : []),
 			'separator',
 			publish,
-			{ label: t('在博客上打开'), icon: ExternalLink, action: () => void window.open(address, '_blank') },
 			blogLink,
 			'separator',
 			{ label: t('移到回收站'), danger: true, icon: Trash2, action: () => void articleActions.remove(article) },

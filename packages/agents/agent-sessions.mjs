@@ -277,14 +277,6 @@ export class AgentSessions {
 		return session;
 	}
 
-	/**
-	 * The conversations held here now (going on, or read back and not yet let go), the first begun first; nothing read
-	 * from chats/. Cheap: for what is asked often (今天, the status line), where `list` would read every one kept.
-	 */
-	live() {
-		return [...this.#sessions.values()];
-	}
-
 	/** A conversation going on, or one kept in chats/, read back (state `saved`). */
 	async find(id) {
 		const known = this.#sessions.get(id);

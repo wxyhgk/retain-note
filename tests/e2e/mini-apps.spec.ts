@@ -519,6 +519,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			await expect(page.locator('#side-panel .mini-app-window.is-side[data-app="probe"]')).toBeVisible();
 			await expect(page.locator('#side-tab-own-app-probe')).toHaveAttribute('aria-selected', 'true');
 			await expect(frame.locator('#out')).toHaveText('第二页');
+			await page.locator('#sidebar-pages').click();
 			await page.locator('#article-list').getByText('Studio 测试夹具').first().click();
 			await expect(page.locator('#side-panel .mini-app-window[data-app="probe"]')).toBeVisible();
 			// 全屏: the 小程序 page; the tab gone.

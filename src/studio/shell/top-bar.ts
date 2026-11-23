@@ -57,35 +57,3 @@ export function createTopBar(shellElement: HTMLElement) {
 		},
 	};
 }
-
-/**
- * How many words a page's Markdown has, as the bar says it (ArcMD's「284 字」): each 汉字 (and kana, hangul) one, each run
- * of Latin letters or digits one; its properties (the frontmatter) not counted, nor the marks of its Markdown.
- */
-export function countWords(source: string): number {
-	const body = source.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/u, '');
-	const cjk = body.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
-	const latin = body.match(/[\p{Script=Latin}\d][\p{Script=Latin}\d'’.-]*/gu)?.length ?? 0;
-	return cjk + latin;
-}
-
-/**
- * The count kept up to date: asked for again on each change (`schedule`), counted once the changes have stopped for a
- * moment and the browser is idle (a long book is a few milliseconds: not at each key).
- */
-export function wordCounter(source: () => string | null, counted: (words: number | null) => void): () => void {
-	let timer = 0;
-	let last: string | null | undefined;
-	// WebKit (Studio.app's) has no requestIdleCallback: a moment later there.
-	const idle = (run: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run, { timeout: 1000 }) : setTimeout(run, 0));
-	return () => {
-		window.clearTimeout(timer);
-		timer = window.setTimeout(() =>
-			idle(() => {
-				const now = source();
-				if (now === last) return;
-				last = now;
-				counted(now === null ? null : countWords(now));
-			}), 500);
-	};
-}

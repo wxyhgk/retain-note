@@ -46,8 +46,6 @@ export function showPluginUi(host: PluginUiHost): void {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.dataset.command = command.id;
-			// Its icon alone in the left column's foot: its name on hover.
-			button.title = command.label;
 			const icon = document.createElement('span');
 			icon.setAttribute('aria-hidden', 'true');
 			setIcon(icon, command.icon);

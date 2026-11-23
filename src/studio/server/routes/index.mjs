@@ -19,7 +19,6 @@ import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
 import { taskRoutes } from './tasks.mjs';
-import { todayRoutes } from './today.mjs';
 import { webRoutes } from './web.mjs';
 
 /**
@@ -77,7 +76,6 @@ import { webRoutes } from './web.mjs';
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by
  * @property {import('../repos/repositories.mjs').Repositories} repositories 代码仓库: the git repositories the author keeps code in
  * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
- * @property {import('../today/today.mjs').Today} today 今天: what there is for the author today, gathered (the 今天 page, the status line)
  */
 
 /** The Studio's API (/api/studio/…), every route of it. */
@@ -104,6 +102,5 @@ export function studioApi(studio) {
 	webRoutes(api, studio);
 	semanticRoutes(api, studio);
 	bookmarkRoutes(api, studio);
-	todayRoutes(api, studio);
 	return api;
 }

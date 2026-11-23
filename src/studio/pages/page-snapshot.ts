@@ -81,10 +81,8 @@ function picture(shell: HTMLElement): string {
 		else if (field.type === 'checkbox' || field.type === 'radio') twin.toggleAttribute('checked', field.checked);
 		else if (field.type !== 'file' && field.type !== 'password') twin.setAttribute('value', field.value);
 	});
-	// The left column as the page finds it (folded or not: render.tsx's script says, for the picture too), not slid out;
-	// not in 专注模式; frames, the terminal and menus are drawn by the page that runs them.
-	copy.classList.remove('sidebar-collapsed', 'sidebar-peek', 'sidebar-peek-leaving', 'is-focus', 'is-resizing');
-	copy.querySelector('.editor-panel')?.classList.remove('is-focus-mode');
+	// The sidebar comes back open; frames, the terminal and menus are drawn by the page that runs them.
+	copy.classList.remove('sidebar-collapsed', 'is-resizing');
 	const embedded = 'iframe, object, embed, video, audio';
 	const frames = copy.querySelectorAll<HTMLElement>(embedded);
 	shell.querySelectorAll<HTMLElement>(embedded).forEach((live, index) => {

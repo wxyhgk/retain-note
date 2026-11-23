@@ -15,7 +15,6 @@ src/
       dialogs/        弹窗和 ⌘K 搜索框；ask.ts 是别处打开它们用的
     ui/ lib/          shadcn/ui 的组件和 cn()，外壳用
     windows/          独立窗口（显示方式 › 新窗口）：页面 /studio/window 和它与 Studio 主窗口之间的 BroadcastChannel
-    today/            「今天」（TodayDashboard：在等你的对话、正在跑的 AI 和计算、今天的简报、找到的论文、记忆整理的建议、最近在写、今天的定时任务）和它下面的状态行（StatusBar）；数据来自 /api/studio/today，有变化时 /api/studio/events 发 `today`
     editor/           编辑器（Milkdown）和它的块
     pages/            页面：页面树、页面操作、全部文章、页头属性、反链、目录、审阅条、合并冲突（磁盘上改了同一块时选哪一版）、页面快照
     ai/               AI 面板、AI 回答的显示、模型选择、编辑器里的 AI
@@ -32,7 +31,6 @@ src/
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .studio-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；测试用 fake-embeddings.mjs，不调真的服务
       system/         终端、在 Finder 中显示、选文件夹
-      today/          「今天」的数据（today.mjs）：从已有的对话、计算记录、简报、论文、记忆整理、页面、定时任务、QQ 里汇总，不问模型，留几秒
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   studio/serve.mjs         Studio 自己的服务器（Vite）：页面在 studio/page/（render.tsx 画出 /studio、/studio/window）
   plugins/studio-dev.mjs   组装后端（一个 Vite 插件），接口在 studio/server/routes/
@@ -80,8 +78,6 @@ Studio 用到了只有 fork 里才有的扩展，`src/studio/editor/milkdown-for
 
 左栏、顶栏和右栏的标签是 React 19 画的，用 Tailwind 4 和 [shadcn/ui](https://ui.shadcn.com) 的组件，代码在 `src/studio/shell/`；弹窗、右键菜单、AI 面板、页头、页面树、文件面板和资料库也是。编辑器和终端还是原来的写法，直接操作 DOM。这三样只在 Studio 的服务器里加载（`src/studio/serve.mjs`），构建的博客里没有。
 
-- **窗口的样子**（照 ArcMD，数值多半来自 Cra，见 THIRD_PARTY_NOTICES.md）：整个窗口一层灰底（`--studio-chrome`），左栏、顶栏（46px，后退前进、地址栏、字数、⋯、右栏开关）、右栏的标签都在灰底上；页面和别的视图（今天、AI 问答、全部页面、资料库、小程序）放在中间那张白卡片 `.studio-card` 里，卡片下面 26px 是状态行 `footer.studio-status`；右栏的每个标签页也是一张卡片。⌘\ 收起左栏（`shell/sidebar-fold.ts`：窄于 900px 自动收起，宽过 1140px 再回来；收起时指针到左边缘滑出），⇧⌘J 开关右栏（⌘J 是编辑器里的 AI），专注模式（⌥⌘F）只留卡片。
-- **今天、状态行**：`shell/TodayView.tsx` 的 `TodayView()` 画在卡片里的 `#today-view`（`view: 'today'`：左栏的「今天」磁贴，没有页面可开时也是它，地址带 `?today`）；`shell/StatusLine.tsx` 的 `StatusLine()` 画在卡片下面的状态行里。两个都是 `mount.tsx` 单独的 React 根，能用 `useShell()`、`useActions()`。
 - **两边怎么说话**：外壳显示什么，看 `shell/shell-state.ts` 里的状态，别的部分用 `shell.set({...})` 改它（比如 `shell/top-bar.ts` 设保存状态）。外壳上的按钮调用 `main.ts` 交给 `mountShell` 的那些函数。
 - **外壳里的「宿主」元素**：React 画出元素，内容由原来的代码填，比如页面树 `#article-list`、插件命令 `#plugin-commands`。这种元素要加 `data-host`，React 从不往里面画。元素的 id 不变，原来的代码和测试照样能找到。
 - **样式只管外壳**：Tailwind 的工具类和重置样式只作用在 `[data-ui]` 里面，`[data-host]` 里面除外（`shell/shell.css` 用 `@scope`）；编辑器和文章的 CSS 不受影响。颜色用 `global.css` 的黑白灰，暗色跟着 `html[data-theme='dark']` 切换。

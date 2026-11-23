@@ -314,11 +314,6 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .page-peek-path { overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .page-peek-title { color: rgb(var(--black)); font-size: 14px; font-weight: 600; }
 .page-peek-description { display: -webkit-box; margin-top: 6px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-/* The left column's card of a page on hover (shell/TreePeek.tsx): in from a little smaller, out the same way. */
-.tree-peek { padding: 12px 14px; border-radius: var(--studio-card-radius, 10px); transform-origin: left top; animation: tree-peek-in 90ms ease-out; pointer-events: none; }
-.tree-peek[data-leaving] { opacity: 0; transform: scale(0.85); transition: opacity 80ms ease-in, transform 80ms ease-in; }
-@keyframes tree-peek-in { from { opacity: 0; transform: scale(0.85); } }
-@media (prefers-reduced-motion: reduce) { .tree-peek { animation: none; } .tree-peek[data-leaving] { transition: none; } }
 .page-peek-facts { margin-top: 8px; color: rgb(var(--gray)); font-size: 12px; }
 
 /* Where in the notes what the AI says comes from (`[slug#L12-L18]`, ai-markdown.ts, CitePeek.tsx): a small gray chip,
