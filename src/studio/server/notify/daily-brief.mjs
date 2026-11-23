@@ -198,7 +198,7 @@ export function briefContent({ now, chats, jobs, index, soon, waiting, scheduled
 		parts.push(`<conversations>\n${each.join('\n')}\n</conversations>`);
 	}
 	if (jobs.length) {
-		const state = { succeeded: '完成', failed: '失败', cancelled: '被停止' }; // i18n-ignore: for the AI
+		const state = { done: '完成', succeeded: '完成', failed: '失败', cancelled: '被停止', lost: '失败' }; // i18n-ignore: for the AI
 		parts.push(`<jobs>\n${jobs.map((job) => `- 《${job.article}》里的计算 ${job.job}（${job.program}${job.host ? `，在 ${job.host}` : ''}）：${state[job.state] ?? job.state}${job.error ? `：${job.error}` : ''}`).join('\n')}\n</jobs>`); // i18n-ignore: for the AI
 	}
 	if (index.trim()) parts.push(`<memory>\n${cut(index, INDEX_CHARS)}\n</memory>`);

@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openStudio, resetFixture, slug, writeFixtureFile } from './studio.ts';
 
-// 今天 and the status line (src/studio/today/), shown on main's layout by their temporary mounting (⌘K 「今天」, `?today`;
-// the status line at the foot of the middle): calculations, today's brief, papers found and the memory's proposals
+// 今天 and the status line (src/studio/today/): the 「今天」 view in the card (⌘K 「今天」, the tile, `?today`) and the line under
+// the card: calculations, today's brief, papers found and the memory's proposals
 // seeded as the Studio keeps them; a conversation of the fake agent (fake-agents/fake-acp.mjs) asking leave, or at work.
 
 const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
