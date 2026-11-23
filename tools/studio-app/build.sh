@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Studio as a Mac app and puts it in /Applications (or $STUDIO_APP_DIR).
+# Builds the Studio as a Mac app, RetainNote.app, and puts it in /Applications (or $STUDIO_APP_DIR).
 #
 #   tools/studio-app/build.sh [Studio folder]
 #
@@ -14,10 +14,10 @@ into=${STUDIO_APP_DIR:-/Applications}
 
 STUDIO_REPO="$blog" cargo build --release --manifest-path "$here/Cargo.toml"
 
-app="$here/target/Studio.app"
+app="$here/target/RetainNote.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$here/target/release/studio-app" "$app/Contents/MacOS/Studio"
+cp "$here/target/release/studio-app" "$app/Contents/MacOS/RetainNote"
 
 icons="$here/target/icon.iconset"
 rm -rf "$icons" && mkdir -p "$icons"
@@ -32,10 +32,10 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key><string>Studio</string>
-	<key>CFBundleDisplayName</key><string>Studio</string>
+	<key>CFBundleName</key><string>RetainNote</string>
+	<key>CFBundleDisplayName</key><string>RetainNote</string>
 	<key>CFBundleIdentifier</key><string>blog.studio.app</string>
-	<key>CFBundleExecutable</key><string>Studio</string>
+	<key>CFBundleExecutable</key><string>RetainNote</string>
 	<key>CFBundleIconFile</key><string>icon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.1.0</string>
@@ -50,10 +50,10 @@ PLIST
 
 codesign --force --sign - "$app"
 mkdir -p "$into"
-# What was there before goes to the Trash, not away: Studio.app, and RetainPDF.app (its name 2026-11-03 to 11-06; while
-# it still runs, it runs on till it is quit).
-for old in "$into/Studio.app" "$into/RetainPDF.app"; do
+# What was there before goes to the Trash, not away: RetainNote.app, and its earlier names Studio.app (till 2026-11-23)
+# and RetainPDF.app (2026-11-03 to 11-06); one still running runs on till it is quit.
+for old in "$into/RetainNote.app" "$into/Studio.app" "$into/RetainPDF.app"; do
 	[ -e "$old" ] && mv "$old" "$HOME/.Trash/$(basename "$old" .app) $(date +%Y%m%d-%H%M%S).app"
 done
 mv "$app" "$into/"
-echo "已生成 $into/Studio.app（运行的 Studio：${blog}）"
+echo "已生成 $into/RetainNote.app（运行的 Studio：${blog}）"
