@@ -14,7 +14,7 @@ const dialog = (page: Page) => page.locator('#automations-dialog');
 test.beforeEach(() => {
 	resetFixture();
 	// The tasks of a test before (beside the test blog's chats).
-	rmSync(`${process.env.STUDIO_BLOG_DIR}-chats/automations.json`, { force: true });
+	rmSync(`${process.env.RETAINNOTE_BLOG_DIR}-chats/automations.json`, { force: true });
 });
 
 test('a task made and run now: the AI told its prompt; the run in its history; its conversation opened in the panel; paused, deleted', async ({ page }) => {

@@ -3,7 +3,7 @@
 // shows what it was given (one frame is given molecule after molecule;
 // window.loads counts them); 改结构 sends back methanol as built (BUILT_XYZ,
 // BUILT_MOL in studio.ts); 保存 is ⌘S in its frame. The Studio is pointed at
-// it with STUDIO_RETAINMOL_URL.
+// it with RETAINNOTE_RETAINMOL_URL.
 import { createServer } from 'node:http';
 
 import { BUILT_MOL, BUILT_XYZ } from './built-molecule.mjs';

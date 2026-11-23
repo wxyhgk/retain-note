@@ -1,5 +1,5 @@
 ---
-title: 'Studio 测试夹具'
+title: 'RetainNote 测试夹具'
 description: '浏览器测试用的文章，测试前会恢复原样。'
 pubDate: '2026-10-13'
 tags: []

@@ -4,7 +4,7 @@
 
 计算化学的文章里，能量、结构、谱图本来是连在一起的。但现在它们是三张互不相干的图：PDF 和 Notion 都只能放静态图片，读者看不出「这个峰是哪个振动」「曲线上这一点的结构长什么样」。
 
-终端里的 AI 能生成文件，却给不了「拖一下、点一下就看到」的体验。我们要做的就是这个，而且在 Studio 里写的时候和博客上读的时候效果一样。具体是四件：
+终端里的 AI 能生成文件，却给不了「拖一下、点一下就看到」的体验。我们要做的就是这个，而且在 RetainNote 里写的时候和博客上读的时候效果一样。具体是四件：
 
 1. **路径播放**：IRC、柔性扫描、几何优化的输出，显示成一条能量曲线加一个 3D 结构。在曲线上拖动或悬停，结构跟着走；可以按「播放」。
 2. **谱图和振动联动**：频率计算的输出画出 IR 谱（可调展宽和校正因子），点一个峰，分子就按那个振动模式动起来。激发态计算画出 UV-Vis 谱。
@@ -16,11 +16,11 @@
 | 零件 | 位置 | 说明 |
 |---|---|---|
 | 量化输出解析 | `packages/compute/parsers/qc/`（`qc.mjs`、`gaussian.mjs`、`orca.mjs`，说明在 `README.md`） | 读 Gaussian `.log`、ORCA `.out`，得到 `QcOutput`：最终结构 `atoms`、每步能量 `steps`、振动 `vibrations`（频率、强度、每个原子的位移）、激发态 `excited`、热力学量等。单位见 `qc.mjs` 开头。**缺口：每一步的结构没有读，IRC 和扫描的反应坐标也没有读。** |
-| 计算结果块 | `plugins/qc/`（`qc-card.mjs`、`qc-block.ts`、`qc-sheet.ts`、`build.mjs`、`page.ts`） | ```qc 块用 `@file ./assets/x.log` 指向输出文件，显示成一张卡片，点开是详情。Studio 和博客用的是同一张卡。新功能最好长在这里：卡片或详情里多一个视图。 |
+| 计算结果块 | `plugins/qc/`（`qc-card.mjs`、`qc-block.ts`、`qc-sheet.ts`、`build.mjs`、`page.ts`） | ```qc 块用 `@file ./assets/x.log` 指向输出文件，显示成一张卡片，点开是详情。RetainNote 和博客用的是同一张卡。新功能最好长在这里：卡片或详情里多一个视图。 |
 | 能量图 | `plugins/energy/energy.mjs`（还有 `build.mjs`、`page.ts`、`studio.ts`） | ```energy 块：每行「名字 能量」，`# 名字` 开始另一条路径，画成 SVG，配色用页面的颜色。 |
 | 3D 分子 | `packages/science/browser/fast-mol.ts` | `createMoleculeViewer(root)` 建一个 fast-mol 视图，配色跟随页面主题；振动箭头已经改成页面的灰色。fast-mol 本身是只读的构建，放在 `packages/science/third-party/fast-mol/`（`VERSION.md` 写着用的哪个提交）。 |
 | 插件的写法 | `plugins/README.md` | 一个插件是 `plugins/<名字>/`，里面有 `build.mjs`（博客构建时把代码块变成 HTML）、`page.ts`（让博客页面上的东西动起来）、`studio.ts`（编辑器里的块和斜杠菜单）。 |
-| 组件块 | `plugins/widget/` | ```widget 块，可以当做参考：在 Studio 和博客上画同一个可交互的东西。 |
+| 组件块 | `plugins/widget/` | ```widget 块，可以当做参考：在 RetainNote 和博客上画同一个可交互的东西。 |
 
 ## 分几期
 
@@ -36,7 +36,7 @@
 
 - 在 ```qc 的卡片或详情里，输出有路径时多一个视图：左边能量曲线（SVG，横轴是反应坐标或步数，纵轴是相对能量，单位 kcal/mol），右边 3D 结构。
 - 在曲线上悬停或拖动，结构切到最近的那一点；有「播放」按钮；当前点在曲线上标出来。
-- Studio 和博客一样：`build.mjs` 把曲线画好、把路径数据写进页面；`page.ts` 和 Studio 里的块负责交互。
+- RetainNote 和博客一样：`build.mjs` 把曲线画好、把路径数据写进页面；`page.ts` 和 RetainNote 里的块负责交互。
 - 路径数据可能很大（几百个点乘几十个原子），坐标保留 4 位小数，只在用户打开这个视图时才建 3D 视图。
 - 完成标准：
   - 浏览器测试：在一篇有 IRC 输出的文章里打开这个视图，拖到曲线中间，结构变化（比较 fast-mol 拿到的坐标），播放结束停在最后一点。
@@ -73,8 +73,8 @@
 
 ## 必须遵守的约定
 
-- **纯 Markdown**：文章里只写代码块，以及 `@file` 指向文章 `assets/` 里的文件。不要引入要靠 Studio 才能读懂的格式。
-- **两边一样**：同一个块，在 Studio 里和发布的博客上看起来、用起来一样。
+- **纯 Markdown**：文章里只写代码块，以及 `@file` 指向文章 `assets/` 里的文件。不要引入要靠 RetainNote 才能读懂的格式。
+- **两边一样**：同一个块，在 RetainNote 里和发布的博客上看起来、用起来一样。
 - **配色**：只用黑、白、灰，跟随页面的亮暗主题（用页面的 CSS 变量，比如 `--surface`、`--gray-dark`）；红色只用于删除和出错。曲线、当前点、谱线都用灰阶，靠深浅和线型区分。
 - **fast-mol 不能直接改**：不要改 `../fast-mol`，也不要改 `packages/science/third-party/fast-mol/` 里的构建。需要 fast-mol 加新功能（比如半透明、叠加两个分子、按位移播放）时，把需求写进本文末尾的「问题」一节，由作者转给维护 fast-mol 的会话。能用现有接口凑出来的，就先用现有接口。
 - **性能**：页面上可能有很多块，3D 视图只在需要时建；不要在每次滚动、每次按键时遍历整篇文章（见 `docs/long-articles.md` 的「规矩」）。

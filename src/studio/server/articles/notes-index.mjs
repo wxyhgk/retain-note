@@ -41,7 +41,7 @@ const extension = (path) => extname(path).slice(1).toLowerCase();
  * Where the Studio serves a picture of a note to the 小程序 (`picture` below): any of its folder, ai/ too, unlike
  * the articles' files (only img/ and assets/, those published).
  */
-export const pictureUrl = (slug, path) => `/api/studio/notes/pictures/${encodeURIComponent(slug)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+export const pictureUrl = (slug, path) => `/api/retainnote/notes/pictures/${encodeURIComponent(slug)}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** A picture asked for that is not one, or not there. */
 export class PictureNotFoundError extends Error {

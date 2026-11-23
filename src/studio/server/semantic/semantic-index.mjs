@@ -8,6 +8,7 @@ import { chunkEmbeddingInput, chunkMarkdown, embeddingMarkdown } from './chunker
 import { embedInputs, embeddingsUrl, EmbeddingError } from './embedding-client.mjs';
 import { computeIndexPlan, diffChunks } from './index-plan.mjs';
 import { SemanticStore } from './semantic-store.mjs';
+import { cacheFolderNow } from '../own-names.mjs';
 
 /**
  * 按意思搜: the notes (blog/), the drive's files as text (drive-text.mjs) and the AI panel's conversations (chats/) cut
@@ -19,7 +20,7 @@ import { SemanticStore } from './semantic-store.mjs';
  * reads only those changed, and asks the model only for passages whose words are new (index-plan.mjs): typing in one
  * paragraph costs one passage's vector. Those listening (`subscribe`) hear how far it has got.
  *
- * Nothing is indexed until a model is set, and a search then says so; the `studio` command searches what the Studio's
+ * Nothing is indexed until a model is set, and a search then says so; the `retainnote` command searches what the Studio's
  * server has indexed, and never indexes itself (two processes asking the model for the same passages).
  */
 
@@ -33,8 +34,8 @@ const CHAT_ID = /^chat-\d{8}-\d{6}(-\d+)?$/u;
 /** Drive files whose words are Markdown, with headings (the others' `#` lines are a script's comments). */
 const MARKDOWN_TEXT = new Set(['.md', '.markdown', '.docx', '.pptx', '.xlsx', '.xlsm', '.xls', '.ods']);
 
-/** Where the index is kept: the notes' `.studio-cache/` (out of git), as the browser tests' beside their blog. */
-export const semanticIndexFile = (privateRoot) => resolve(privateRoot, '.studio-cache', 'semantic-index.sqlite');
+/** Where the index is kept: the notes' `.retainnote-cache/` (out of git), as the browser tests' beside their blog. */
+export const semanticIndexFile = (privateRoot) => cacheFolderNow(privateRoot, 'semantic-index.sqlite');
 
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 
@@ -71,7 +72,7 @@ export class SemanticIndex {
 	 * @param {object} options
 	 * @param {string} options.file the SQLite file (semanticIndexFile)
 	 * @param {{ config(): Promise<{ baseUrl: string, model: string, apiKey: string, configured: boolean }> }} options.settings
-	 * @param {string | null} [options.blogRoot] the pages; none: not indexed (the `studio` command only searches)
+	 * @param {string | null} [options.blogRoot] the pages; none: not indexed (the `retainnote` command only searches)
 	 * @param {string | null} [options.chatsRoot] the conversations
 	 * @param {import('../drive/drive-text.mjs').DriveText | null} [options.driveText] the drive's words
 	 * @param {typeof fetch} [options.fetchImpl]

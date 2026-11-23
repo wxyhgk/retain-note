@@ -42,14 +42,14 @@ export type Automation = {
 
 export type AutomationAsked = Pick<Automation, 'name' | 'prompt' | 'agent' | 'options' | 'rule' | 'reuse'>;
 
-const automationApi = (id: string, action = '') => `/api/studio/automations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
+const automationApi = (id: string, action = '') => `/api/retainnote/automations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 export function listAutomations(): Promise<{ tasks: Automation[] }> {
-	return request('/api/studio/automations');
+	return request('/api/retainnote/automations');
 }
 
 export function createAutomation(asked: AutomationAsked): Promise<Automation> {
-	return request('/api/studio/automations', jsonOptions('POST', asked));
+	return request('/api/retainnote/automations', jsonOptions('POST', asked));
 }
 
 export function updateAutomation(id: string, asked: Partial<AutomationAsked>): Promise<Automation> {

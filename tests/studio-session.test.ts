@@ -437,7 +437,7 @@ test('a moved file’s new name reaches unsaved edits as well as the disk', asyn
 });
 
 test('small helpers of the page', () => {
-	assert.equal(articleFileUrl('note', './img/水 1.png'), '/api/studio/articles/note/files/img/%E6%B0%B4%201.png');
+	assert.equal(articleFileUrl('note', './img/水 1.png'), '/api/retainnote/articles/note/files/img/%E6%B0%B4%201.png');
 	assert.equal(articleFileUrl('note', 'https://x.y/a.png'), 'https://x.y/a.png');
 	assert.equal(articleFileUrl('note', './ai/a.png'), './ai/a.png');
 	assert.deepEqual(parseTags('量子化学， Python,,  '), ['量子化学', 'Python']);

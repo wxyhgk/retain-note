@@ -23,11 +23,11 @@ import { t } from '@blog/i18n/index.mjs';
  * pi's sessions are kept where pi keeps them (~/.pi/agent/sessions, or PI_CODING_AGENT_DIR's), so a conversation
  * goes on with one begun by pi-acp or pi itself. The key of the service chosen (panel-models.mjs: DEEPSEEK_API_KEY…)
  * is given to pi as its own, for these conversations; the shell commands it runs get the environment the Studio gives
- * its AIs (`studio` on PATH, the drive).
+ * its AIs (`retainnote` and `studio` on PATH, the drive).
  *
  * In the Studio's process, pi gets more than an adapter can give it:
  * - the Studio's operations (ops/operations.mjs: read, search, make, move, publish pages…) as tools of its own, done
- *   here, not through the `studio` command; and show_picture, a picture put in the conversation for the author;
+ *   here, not through the `retainnote` command; and show_picture, a picture put in the conversation for the author;
  * - where the author is (the article open, the lines selected: `_meta.studioContext` of a prompt) in its system
  *   prompt for that run, not in what the author said (so it is not carried on, turn after turn);
  * - words of the author's while it works (`_studio/steer`), taken once its step is done;
@@ -39,10 +39,10 @@ import { t } from '@blog/i18n/index.mjs';
 
 /**
  * Said in its system prompt each run: the Studio's operations are its own tools. blog/AGENTS.md (read by Claude Code,
- * Codex and pi alike) names them as the `studio` command; once its context was compacted (the calls it had made gone
- * into a summary), pi ran `studio check-page` in its shell instead of check_page, and kept on (11-21).
+ * Codex and pi alike) names them as the `retainnote` command (`studio`, in older notes); once its context was compacted
+ * (the calls it had made gone into a summary), pi ran `studio check-page` in its shell instead of check_page, and kept on (11-21).
  */
-const STUDIO_TOOLS_SAID = `RetainNote 的页面操作你都有现成的工具，直接调用：${[...OPERATIONS.map((operation) => operation.name), 'show_picture'].join('、')}。AGENTS.md 和技能里写的 \`studio 某某-某某\` 命令就是这些工具（连字符换成下划线，参数同名），那是给没有这些工具的 AI 用的；你不要在 bash 里跑 studio 命令。`; // i18n-ignore: prompt
+const STUDIO_TOOLS_SAID = `RetainNote 的页面操作你都有现成的工具，直接调用：${[...OPERATIONS.map((operation) => operation.name), 'show_picture'].join('、')}。AGENTS.md 和技能里写的 \`retainnote 某某-某某\` 命令（旧笔记里写成 \`studio 某某-某某\`，是同一个命令）就是这些工具（连字符换成下划线，参数同名），那是给没有这些工具的 AI 用的；你不要在 bash 里跑 retainnote 或 studio 命令。`; // i18n-ignore: prompt
 
 /** Said in its system prompt each run: models think in English unless asked, and the author reads its thinking. */
 const THINK_IN_CHINESE = '你的思考过程（thinking / reasoning）也一律用简体中文写，和回答一样；代码、命令、文件名、公式照原样。'; // i18n-ignore: prompt
@@ -95,7 +95,7 @@ function studioTools(cwd) {
 	const operations = OPERATIONS.map((operation) => ({
 		name: operation.name,
 		label: names[operation.name] ?? operation.name,
-		description: `${operation.description}（RetainNote 的操作，直接用这个工具，不用通过 studio 命令）`, // i18n-ignore: for the AI
+		description: `${operation.description}（RetainNote 的操作，直接用这个工具，不用通过 retainnote 命令）`, // i18n-ignore: for the AI
 		parameters: operation.input,
 		async execute(_id, params) {
 			ops ??= createStudioOps({ root });
@@ -211,7 +211,7 @@ const PI_CHILD = fileURLToPath(new URL('./pi-child.mjs', import.meta.url));
 export function childPi(env) {
 	process.argv[1] = PI_CHILD;
 	const keys = new Set(PI_PROVIDERS.map((provider) => provider.env).filter(Boolean));
-	process.env.STUDIO_PI_CHILD_ENV = JSON.stringify(Object.fromEntries(Object.entries(env).filter(([name, value]) => !keys.has(name) && typeof value === 'string' && process.env[name] !== value)));
+	process.env.RETAINNOTE_PI_CHILD_ENV = JSON.stringify(Object.fromEntries(Object.entries(env).filter(([name, value]) => !keys.has(name) && typeof value === 'string' && process.env[name] !== value)));
 }
 
 /**

@@ -4,6 +4,7 @@ import { toText } from 'hast-util-to-text';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fetchPage, WebError } from './web-fetch.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /**
  * Searching the web for an AI (web_search): DuckDuckGo's page for browsers without JavaScript, which needs no key;
@@ -107,7 +108,7 @@ export function filterDomains(hits, allowed = [], blocked = []) {
  * @param {{ query: string, limit?: number, allowed_domains?: string[], blocked_domains?: string[] }} args
  * @param {{ endpoint?: string, fetchOptions?: Parameters<typeof fetchPage>[1] }} [options]
  */
-export async function webSearch({ query, limit = RESULTS, allowed_domains: allowed = [], blocked_domains: blocked = [] }, { endpoint = process.env.STUDIO_WEB_SEARCH_URL || DDG_ENDPOINT, fetchOptions = {} } = {}) {
+export async function webSearch({ query, limit = RESULTS, allowed_domains: allowed = [], blocked_domains: blocked = [] }, { endpoint = ownEnv('WEB_SEARCH_URL') || DDG_ENDPOINT, fetchOptions = {} } = {}) {
 	const words = String(query ?? '').trim();
 	if (!words) throw new WebError(t('要搜什么？'), 400);
 	const list = (value) => (Array.isArray(value) ? value : typeof value === 'string' && value ? value.split(',') : []).map((entry) => String(entry).trim()).filter(Boolean);

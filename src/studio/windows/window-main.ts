@@ -46,11 +46,11 @@ function note(text: string): HTMLElement {
 
 /**
  * This window shut (put back into the Studio). WebKit lets a page shut only a window it opened itself: in the Mac app,
- * whose window this is, the page asks Studio.app to (studio-action://close).
+ * whose window this is, the page asks RetainNote.app to (studio-action://close).
  */
 function shutWindow(): void {
 	// The Mac app's window (Tauri's): WebKit takes window.close() as done (window.closed turns true) without the window
-	// shutting, so it is not asked so; Studio.app shuts it seeing this title (or, failing that, going to studio-action://close).
+	// shutting, so it is not asked so; RetainNote.app shuts it seeing this title (or, failing that, going to studio-action://close).
 	if ('__TAURI_INTERNALS__' in window) {
 		tell('关窗：改标题请 RetainNote.app 关'); // i18n-ignore: developer log
 		document.title = 'studio:close';
@@ -64,7 +64,7 @@ function shutWindow(): void {
 	window.close();
 }
 
-/** What happened in this window, kept in the blog's .studio-cache/studio-notes.log (to find out why something did not work). */
+/** What happened in this window, kept in the blog's .retainnote-cache/studio-notes.log (to find out why something did not work). */
 function tell(what: string): void {
 	void keepNote(`[独立窗口 ${location.search}] ${what}（${navigator.userAgent}${'__TAURI_INTERNALS__' in window ? '，Tauri' : ''}）`).catch(() => {}); // i18n-ignore: developer log
 }

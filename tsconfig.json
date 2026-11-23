@@ -7,6 +7,7 @@
     "dist",
     "vendor/yiitap",
     "third_party",
+    ".retainnote-cache",
     ".studio-cache",
     "src/studio/server/apps/templates"
   ],

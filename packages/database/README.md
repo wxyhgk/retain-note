@@ -2,7 +2,7 @@
 
 像 Notion 那样的数据库，**只有数据，没有界面**：一个数据库页面的列、视图、筛选、排序、汇总（它的 ```database 块里写的设置），每一行的值怎么读、怎么显示，表格复制粘贴成文字，以及一篇文章里的 ```database 块怎么找、怎么写、怎么跟着页面改名。
 
-Studio 的数据库视图（`src/studio/editor/database/`，React）和服务器（`src/studio/server/articles/databases.mjs`）都用这一份，所以两边读出来的一样。
+RetainNote 的数据库视图（`src/studio/editor/database/`，React）和服务器（`src/studio/server/articles/databases.mjs`）都用这一份，所以两边读出来的一样。
 
 | 文件 | 内容 |
 |---|---|

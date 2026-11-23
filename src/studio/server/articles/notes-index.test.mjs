@@ -103,7 +103,7 @@ test('all the pictures: shown or only kept, the same picture once with each plac
 	const curve = items.find((item) => item.name === 'curve.png');
 	assert.equal(curve.referenced, true);
 	assert.equal(curve.alt, '能量曲线');
-	assert.equal(curve.url, '/api/studio/notes/pictures/note-a/img/curve.png');
+	assert.equal(curve.url, '/api/retainnote/notes/pictures/note-a/img/curve.png');
 	assert.deepEqual(
 		curve.places.map(({ path, referenced, line }) => ({ path, referenced, line })).sort((a, b) => a.path.localeCompare(b.path)),
 		[

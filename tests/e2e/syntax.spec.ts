@@ -18,7 +18,7 @@ import { saveStatus } from './studio.ts';
 const SLUG = 'studio-syntax';
 const MARK = 'Ж';
 const fixture = fileURLToPath(new URL('./fixtures/syntax', import.meta.url));
-const articleDir = (): string => join(process.env.STUDIO_BLOG_DIR!, SLUG);
+const articleDir = (): string => join(process.env.RETAINNOTE_BLOG_DIR!, SLUG);
 const original = readFileSync(join(fixture, 'index.md'), 'utf8');
 
 const parser = unified().use(remarkParse).use(remarkGfm, gfmOptions).use(remarkMath);

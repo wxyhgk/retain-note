@@ -39,7 +39,7 @@ test('the next article is shown in the same editor, without the undo or the scro
 	await expect(editor(page)).toContainText('另一篇的正文');
 
 	// And back: the fixture as saved, its molecules drawn again.
-	await open(page, 'Studio 测试夹具');
+	await open(page, 'RetainNote 测试夹具');
 	await expect(editor(page)).toContainText('第 80 段。夹具里打的字');
 	await expect(scienceBlock(page, 'SMILES').locator('.science-block-preview svg')).toBeVisible();
 	await expect(editor(page)).not.toContainText('另一篇的正文');

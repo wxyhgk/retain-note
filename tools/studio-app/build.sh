@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds the Studio as a Mac app, RetainNote.app, and puts it in /Applications (or $STUDIO_APP_DIR).
+# Builds RetainNote as a Mac app, RetainNote.app, and puts it in /Applications (or $RETAINNOTE_APP_DIR; $STUDIO_APP_DIR,
+# its name before, is read too).
 #
 #   tools/studio-app/build.sh [Studio folder]
 #
@@ -9,10 +10,10 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 blog=$(cd "${1:-$here/../..}" && pwd)
-into=${STUDIO_APP_DIR:-/Applications}
+into=${RETAINNOTE_APP_DIR:-${STUDIO_APP_DIR:-/Applications}}
 [ -f "$blog/src/studio/serve.mjs" ] || { echo "$blog 不是 RetainNote 的文件夹（没有 src/studio/serve.mjs）" >&2; exit 1; }
 
-STUDIO_REPO="$blog" cargo build --release --manifest-path "$here/Cargo.toml"
+RETAINNOTE_REPO="$blog" cargo build --release --manifest-path "$here/Cargo.toml"
 
 app="$here/target/RetainNote.app"
 rm -rf "$app"

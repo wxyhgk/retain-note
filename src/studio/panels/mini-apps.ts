@@ -315,7 +315,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	/**
 	 * 新窗口: a window of the computer's own (to another screen, beside other programs), at the page it was at; gone from
-	 * here once the window says it is open (in the Mac app, Studio.app opens it; in a browser, a popup).
+	 * here once the window says it is open (in the Mac app, RetainNote.app opens it; in a browser, a popup).
 	 */
 	async function popOut(shown: AppWindow): Promise<void> {
 		const width = Math.max(shown.app.width, ROOMY.width);

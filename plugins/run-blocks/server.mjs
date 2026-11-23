@@ -8,7 +8,7 @@ import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { runnerOf } from './run-blocks.mjs';
 
 /**
- * The Studio's dev server: a code block of an article run (run-blocks.mjs). Under /api/studio/plugins/run-blocks/:
+ * The Studio's dev server: a code block of an article run (run-blocks.mjs). Under /api/retainnote/plugins/run-blocks/:
  *
  *     POST articles/:slug/run   { language, code } → { output, exitCode, signal, seconds }
  *

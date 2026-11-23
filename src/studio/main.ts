@@ -1060,7 +1060,7 @@ void Promise.race([opening, shown]).then(() => {
 });
 // The plugins get ready what will be wanted (RetainMol, loaded in the background), once the page has settled.
 void opening.finally(() => studioPlugins.emit('studio/ready'));
-// Started: not counted against the next start (safe-mode.ts); Studio.app, waiting for it, told (and the code that
+// Started: not counted against the next start (safe-mode.ts); RetainNote.app, waiting for it, told (and the code that
 // started kept as the last good version).
 void opening.then(() => {
 	startFinished();

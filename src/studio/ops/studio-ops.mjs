@@ -37,6 +37,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '../pages/page-name
 import { filesNamed } from '../editor/split-section.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { CACHE_FOLDER, OLD_CACHE_FOLDER, ownEnv } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -53,7 +54,7 @@ export class StudioOpsError extends Error {
 }
 
 /**
- * The operations, on the project at `root` (its `blog/`, or `STUDIO_BLOG_DIR`
+ * The operations, on the project at `root` (its `blog/`, or `RETAINNOTE_BLOG_DIR`
  * as the Studio's server takes it). `site`: the blog's address, so links to
  * its pages written in full count as theirs.
  */
@@ -88,7 +89,7 @@ export function createStudioOps({ root, site } = {}) {
 	const projectRoot = resolve(root ?? process.cwd());
 	// The author's notes (blog/, apps/, settings…), where the code is not (notes-root.mjs).
 	const notes = notesRoot(projectRoot);
-	const testBlog = process.env.STUDIO_BLOG_DIR ? resolve(process.env.STUDIO_BLOG_DIR) : null;
+	const testBlog = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 	const blogRoot = testBlog ?? studioBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
 	// One command and done: links follow a new title at once.
@@ -101,15 +102,18 @@ export function createStudioOps({ root, site } = {}) {
 	const git = new ArticleGit(blogRoot);
 	// 代码仓库: as the Studio has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
-	const drive = new Drive({ settingsFile, fixedRoot: process.env.STUDIO_DRIVE_DIR ? resolve(process.env.STUDIO_DRIVE_DIR) : null, forbidden: [projectRoot, notes, blogRoot] });
+	const drive = new Drive({ settingsFile, fixedRoot: ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null, forbidden: [projectRoot, notes, blogRoot] });
 
-	/** Where the Studio running says it is: its own server's file, or (one run by astro dev, as before) Astro's. */
+	/**
+	 * Where the Studio running says it is: its own server's file (in .studio-cache/ by a server from before the
+	 * cache's new name, still running), or (one run by astro dev, as before) Astro's.
+	 */
 	const studioUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return process.env.STUDIO_URL || (await said('.studio-cache/server.json')) || (await said('.astro/dev.json'));
+		return ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${OLD_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
-	// 按意思搜: the index the Studio's server keeps (the notes' .studio-cache/, the tests' beside their blog/), searched, never
+	// 按意思搜: the index the Studio's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
 	// written from here (semantic-index.mjs).
 	let meaning = null;
 
@@ -587,6 +591,7 @@ export function createStudioOps({ root, site } = {}) {
 		async appStatus({ id }) {
 			const url = await studioUrl();
 			if (!url) throw new StudioOpsError(t('RetainNote 没有开着：小程序的状态要在 RetainNote 开着时才看得到'));
+			// By the API's address before 2026-11-23, which servers of before and after both answer: one of before may be running.
 			const answer = await fetch(new URL(`/api/studio/apps/${encodeURIComponent(String(id ?? ''))}/status`, url)).catch(() => null);
 			if (!answer) throw new StudioOpsError(t('连不上 RetainNote（{url}）', { url }));
 			const status = await answer.json();

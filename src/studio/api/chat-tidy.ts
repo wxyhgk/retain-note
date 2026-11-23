@@ -37,33 +37,33 @@ export type TidyShown = {
 
 /**
  * A folder suggested for a conversation (先问我), kept beside its place in the library (`chats[id].suggest` of
- * GET /api/studio/library): an existing folder's id, or a new folder to make on 放进.
+ * GET /api/retainnote/library): an existing folder's id, or a new folder to make on 放进.
  */
 export type TidySuggestion = { folder?: string; newFolder?: { name: string; parent: string | null }; why: string; at: number };
 
 export function tidyShown(): Promise<TidyShown> {
-	return request('/api/studio/chat-tidy');
+	return request('/api/retainnote/chat-tidy');
 }
 
 export function saveTidy(change: Partial<Pick<TidyShown, 'title' | 'file' | 'mode' | 'archive'>>): Promise<TidyShown> {
-	return request('/api/studio/chat-tidy', jsonOptions('PUT', change));
+	return request('/api/retainnote/chat-tidy', jsonOptions('PUT', change));
 }
 
 /** 现在整理所有对话: begun (asked again till it is over). */
 export function runTidy(): Promise<TidyShown> {
-	return request('/api/studio/chat-tidy/run', jsonOptions('POST', {}));
+	return request('/api/retainnote/chat-tidy/run', jsonOptions('POST', {}));
 }
 
 export function stopTidy(): Promise<TidyShown> {
-	return request('/api/studio/chat-tidy/stop', jsonOptions('POST', {}));
+	return request('/api/retainnote/chat-tidy/stop', jsonOptions('POST', {}));
 }
 
 /** 放进: the suggestion taken (the folder made if it is new); the conversation's place now. */
 export function acceptSuggestion(id: string): Promise<unknown> {
-	return request(`/api/studio/library/chats/${encodeURIComponent(id)}/suggestion/accept`, jsonOptions('POST', {}));
+	return request(`/api/retainnote/library/chats/${encodeURIComponent(id)}/suggestion/accept`, jsonOptions('POST', {}));
 }
 
 /** 不用: the suggestion taken out, none offered for this conversation again. */
 export function dismissSuggestion(id: string): Promise<unknown> {
-	return request(`/api/studio/library/chats/${encodeURIComponent(id)}/suggestion/dismiss`, jsonOptions('POST', {}));
+	return request(`/api/retainnote/library/chats/${encodeURIComponent(id)}/suggestion/dismiss`, jsonOptions('POST', {}));
 }

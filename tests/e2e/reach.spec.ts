@@ -9,7 +9,7 @@ import { openSettings, openStudio, resetFixture } from './studio.ts';
 // the author's QQ, a test message sent. QQ is a stand-in on this machine (qq-stand-in.mjs), its addresses in the
 // Studio's settings; the test server speaks to nothing else (localOnly).
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 let qq: Awaited<ReturnType<typeof qqStandIn>>;
 
 test.beforeEach(async () => {
@@ -21,8 +21,8 @@ test.beforeEach(async () => {
 
 /** The bot let go (the Studio's server keeps it while it runs), the settings as they were. */
 test.afterEach(async ({ page }) => {
-	await page.evaluate(() => fetch('/api/studio/qq', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }));
-	await page.evaluate(() => fetch('/api/studio/qq/login/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+	await page.evaluate(() => fetch('/api/retainnote/qq', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }));
+	await page.evaluate(() => fetch('/api/retainnote/qq/login/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
 	await qq.close();
 	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 	delete kept.qqBot;
@@ -44,7 +44,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	await expect(shown.locator('#qq-secret')).toHaveValue('');
 	await expect(shown.locator('#qq-secret')).toHaveAttribute('placeholder', '已设置（不改就空着）');
 	expect(qq.state.identified).toHaveLength(1);
-	expect(JSON.stringify(await page.evaluate(() => fetch('/api/studio/qq').then((response) => response.json())))).not.toContain(qq.secret);
+	expect(JSON.stringify(await page.evaluate(() => fetch('/api/retainnote/qq').then((response) => response.json())))).not.toContain(qq.secret);
 
 	await shown.locator('#qq-pair').click();
 	const code = (await shown.locator('#qq-pairing-code').textContent())!;

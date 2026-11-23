@@ -1,6 +1,6 @@
 # @blog/science
 
-笔记里的化学：博客和 Studio 都用这一份。公式在 `@blog/math`。化学块本身（构建、页面、编辑器里怎么接）是插件 `plugins/chemistry/`，这里是它和计算块共用的库。
+笔记里的化学：博客和 RetainNote 都用这一份。公式在 `@blog/math`。化学块本身（构建、页面、编辑器里怎么接）是插件 `plugins/chemistry/`，这里是它和计算块共用的库。
 
 | 目录 | 内容 |
 |---|---|

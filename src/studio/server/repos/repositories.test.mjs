@@ -79,7 +79,7 @@ test('a repository’s home: its folders then files as git sees them, its README
 	const top = await repositories.tree(id);
 	assert.deepEqual(top.entries.map((entry) => `${entry.kind}:${entry.path}`), ['folder:docs', 'folder:src', 'file:.gitignore', 'file:data.bin', 'file:README.md']);
 	assert.equal(top.readme.path, 'README.md');
-	assert.match(top.readme.html, /<img src="\/api\/studio\/repos\/r\w+\/raw\/docs\/logo\.png" alt="logo">/u);
+	assert.match(top.readme.html, /<img src="\/api\/retainnote\/repos\/r\w+\/raw\/docs\/logo\.png" alt="logo">/u);
 	assert.match(top.readme.html, /<a href="#file=docs%2Fnotes\.md">说明<\/a>/u);
 	assert.match(top.readme.html, /<a href="https:\/\/example\.com" target="_blank">网站<\/a>/u);
 	assert.doesNotMatch(top.readme.html, /javascript:/u);

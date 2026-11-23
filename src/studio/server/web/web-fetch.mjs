@@ -3,6 +3,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
 
 /**
  * A page of the web read for the Studio (剪藏网页, an AI's web_fetch, a link said alone in the AI panel): its address
@@ -11,7 +12,7 @@ import { t } from '@blog/i18n/index.mjs';
  * for it); then read over HTTP, each redirect looked at again, at most so much of it, its words decoded as the page
  * says they are written; kept 15 minutes, so a page read again (clipped after the AI read it) is not asked for twice.
  *
- * `STUDIO_WEB_ALLOW_LOCAL=1` lets this machine's addresses through: the tests' pages are served here.
+ * `RETAINNOTE_WEB_ALLOW_LOCAL=1` lets this machine's addresses through: the tests' pages are served here.
  */
 
 /** As a browser says it is: some sites give a robot nothing, or a page asking it to prove it is not one. */
@@ -35,7 +36,7 @@ export class WebError extends Error {
 }
 
 /** This machine's addresses let through (the tests' pages). */
-export const localAllowed = () => process.env.STUDIO_WEB_ALLOW_LOCAL === '1';
+export const localAllowed = () => ownEnv('WEB_ALLOW_LOCAL') === '1';
 
 /** An IPv4 address's four numbers, or null. */
 function ipv4(text) {

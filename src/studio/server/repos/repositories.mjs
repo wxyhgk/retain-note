@@ -144,7 +144,7 @@ function readmeHtml(markdown, { dir, raw, file }) {
 		return parts.join('/');
 	};
 	// Only addresses that go somewhere (the web, mail, the repository's own): no `javascript:` run where the app runs.
-	const safe = (url) => /^(https?:|mailto:|#|\/api\/studio\/repos\/)/iu.test(url);
+	const safe = (url) => /^(https?:|mailto:|#|\/api\/(?:retainnote|studio)\/repos\/)/iu.test(url);
 	visit(tree, 'element', (node) => {
 		if (node.tagName === 'img') {
 			const path = inRepository(String(node.properties?.src ?? ''));
@@ -369,4 +369,4 @@ export class Repositories {
 }
 
 /** Where a file of a repository is served (pictures in its README, a picture opened, a download). */
-export const rawUrl = (id, file) => `/api/studio/repos/${encodeURIComponent(id)}/raw/${file.split('/').map(encodeURIComponent).join('/')}`;
+export const rawUrl = (id, file) => `/api/retainnote/repos/${encodeURIComponent(id)}/raw/${file.split('/').map(encodeURIComponent).join('/')}`;

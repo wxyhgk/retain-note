@@ -27,23 +27,23 @@ export type SemanticHit = {
 export type SemanticFound = { configured: boolean; indexing: boolean; done: number; total: number; results: SemanticHit[] };
 
 export function semanticSettings(): Promise<SemanticSettingsShown> {
-	return request('/api/studio/semantic/settings');
+	return request('/api/retainnote/semantic/settings');
 }
 
 /** Changes the settings; `apiKey: ''` forgets a saved key, and leaving it out keeps it. */
 export function saveSemanticSettings(change: { baseUrl?: string; model?: string; apiKey?: string }): Promise<SemanticSettingsShown> {
-	return request('/api/studio/semantic/settings', jsonOptions('PUT', change));
+	return request('/api/retainnote/semantic/settings', jsonOptions('PUT', change));
 }
 
 export function semanticStatus(): Promise<SemanticStatus> {
-	return request('/api/studio/semantic/status');
+	return request('/api/retainnote/semantic/status');
 }
 
 /** Everything indexed again from the start. */
 export function rebuildSemantic(): Promise<SemanticStatus> {
-	return request('/api/studio/semantic/rebuild', jsonOptions('POST', {}));
+	return request('/api/retainnote/semantic/rebuild', jsonOptions('POST', {}));
 }
 
 export function searchMeaning(query: string, signal?: AbortSignal): Promise<SemanticFound> {
-	return request(`/api/studio/semantic/search?${new URLSearchParams({ q: query })}`, { signal });
+	return request(`/api/retainnote/semantic/search?${new URLSearchParams({ q: query })}`, { signal });
 }

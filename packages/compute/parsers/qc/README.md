@@ -1,6 +1,6 @@
 # 量子化学输出的解析
 
-把 Gaussian 的 `.log`、ORCA 的 `.out` 读成同一种数据（`QcOutput`，见 `qc.mjs` 开头），卡片、详情窗口、博客构建都只认它。纯函数：输入文本，输出数据，不依赖 Studio 和博客，Node 和浏览器里都能用。
+把 Gaussian 的 `.log`、ORCA 的 `.out` 读成同一种数据（`QcOutput`，见 `qc.mjs` 开头），卡片、详情窗口、博客构建都只认它。纯函数：输入文本，输出数据，不依赖 RetainNote 和博客，Node 和浏览器里都能用。
 
 | 文件 | 内容 |
 |---|---|

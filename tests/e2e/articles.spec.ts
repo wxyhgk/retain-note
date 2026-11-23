@@ -8,7 +8,7 @@ import { blogHasArticle, openStudio, removeArticle, resetFixture, slug } from '.
 
 // Whole articles, from the list: another folder name, a copy, the trash and back, a commit.
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 const COPY = `${slug}-copy`;
 const row = (page: Page, title: string) => page.locator('.page-row', { hasText: title });
 
@@ -71,7 +71,7 @@ test('deleting the last article leaves the workspace empty, still able to undo',
 });
 
 test.describe('with blog/ in a git repository', () => {
-	const blog = () => process.env.STUDIO_BLOG_DIR!;
+	const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 	const git = (...args: string[]) => execFileSync('git', args, { cwd: blog(), encoding: 'utf8' });
 
 	test.beforeAll(() => {

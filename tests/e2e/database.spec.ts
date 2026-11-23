@@ -5,7 +5,7 @@ import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './s
 // As in Notion: the pages that link to this one, under its properties; all
 // the articles as a table that sorts and filters, or as a board.
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 const LINKERS = ['linker-one', 'linker-two'];
 
 const article = (title: string, body: string, extra = '') =>

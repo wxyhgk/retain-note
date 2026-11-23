@@ -10,7 +10,7 @@ import { runNotice } from './server/run-notice.mjs';
  * The Studio's dev server: the machines jobs run on (计算机器, kept in the
  * Studio's settings), and the runs going on them, taken up again from where
  * the last server left them (`.studio-jobs.json`). Under
- * /api/studio/plugins/job/:
+ * /api/retainnote/plugins/job/:
  *
  *     GET  hosts                                    the machines
  *     PUT  hosts                                    kept as given

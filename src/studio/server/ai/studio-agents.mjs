@@ -10,8 +10,9 @@ import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-me
  *
  * - `studioTell` (AgentSessions' `tell`, InlineAi's through it): how the AI is told where the author is: the article
  *   open by its title and file, its writing rules in ai/brief.md (blog/AGENTS.md: read them first), titles in 《》 for
- *   the Studio to make links of, the widgets in the answers, all marked `<studio-context>` as the Studio's; and what
- *   the AI in the editor is told it helps change (a note of 计算化学手记, written as blog/AGENTS.md says);
+ *   the Studio to make links of, the widgets in the answers, all marked `<retainnote-context>` as the Studio's
+ *   (`<studio-context>` before 2026-11-23, still known in what was said then); and what the AI in the editor is told
+ *   it helps change (a note of 计算化学手记, written as blog/AGENTS.md says);
  * - `studioChatPage` (ChatStore's `page`): a conversation's page as an article's draft (YAML frontmatter, `draft:
  *   true`), what the author said in a ` ```ask ` block, so that the Studio opens it as a page;
  * - `NO_PUSH_HELPER` (noPushEnv's `helper`): bin/git-remote-studio-ai-may-not-push, on the PATH of the programs the
@@ -76,7 +77,7 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	// Where in the notes it comes from: said with each conversation's every turn (the Studio's panel asks it: `cite`).
 	if (standing && cite) lines.push(CITE_RULE);
 	if (!lines.length) return '';
-	return `<studio-context>\n（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</studio-context>`; // i18n-ignore: for the AI
+	return `<retainnote-context>\n（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</retainnote-context>`; // i18n-ignore: for the AI
 }
 
 /** A fence that `text` cannot close. */
@@ -111,7 +112,7 @@ export function memoryLines({ folder, conversation, index = '', preferences = ''
 function webLines(web) {
 	if (web.error) return [`用户发来的链接 ${web.url}，RetainNote 替你读了，没读到：${web.error}`, '照实告诉用户读不到和原因；不要凭记忆或猜测说这个网页写了什么。']; // i18n-ignore: for the AI
 	// Its words are the page's: none of them may close what the Studio says around them.
-	const page = String(web.markdown ?? '').replace(/<\/?(?:studio-context|web-page)>/giu, '');
+	const page = String(web.markdown ?? '').replace(/<\/?(?:retainnote-context|studio-context|web-page)>/giu, '');
 	return [
 		`用户发来的链接，RetainNote 已经替你读好了（网页正文转成了 Markdown${web.truncated ? '，太长，只有前面一部分' : ''}）：`, // i18n-ignore: for the AI
 		`网址：${web.url}`, // i18n-ignore: for the AI
@@ -131,7 +132,8 @@ export function withContext(text, context = {}, part = 'all') {
 /** @type {import('@blog/agents/telling.mjs').Tell} */
 export const studioTell = {
 	context: contextBlock,
-	untold: (told) => told.split('<studio-context>')[0],
+	// Either name of the mark: conversations of before 2026-11-23 have the old one.
+	untold: (told) => told.split(/<(?:retainnote|studio)-context>/u)[0],
 	editing: (article) => `你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog/AGENTS.md）：《${article.title}》，文件 ${article.path}。`, // i18n-ignore: for the AI
 	// A link said alone: the page read first, told with it.
 	before: (text) => readLinkFirst(text),

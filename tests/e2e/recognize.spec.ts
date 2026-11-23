@@ -34,7 +34,7 @@ async function fakeModel(answer: string, status = 200) {
 
 /** AI 设置 as the author would make them, saved straight to the Studio (no dialog). */
 const setAi = (page: Page, settings: Record<string, string>) =>
-	page.evaluate((body) => fetch('/api/studio/ai/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), settings);
+	page.evaluate((body) => fetch('/api/retainnote/ai/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), settings);
 
 /** The picture's 「识别…」, and the kind of reading `label`. */
 async function recognize(page: Page, label: string): Promise<void> {
@@ -94,7 +94,7 @@ test('a picture read as a formula: AI 设置 asked for first, the formula comes 
 	expect(question).toContain('LaTeX');
 
 	// The key is not given back to the page; that there is one is.
-	const shown = await page.evaluate(() => fetch('/api/studio/ai/settings').then((response) => response.json()));
+	const shown = await page.evaluate(() => fetch('/api/retainnote/ai/settings').then((response) => response.json()));
 	expect(shown).toMatchObject({ provider: 'openai', model: 'fake-vl', hasKey: true, keySaved: true });
 	expect(JSON.stringify(shown)).not.toContain('sk-test');
 	await model.close();

@@ -17,7 +17,7 @@ const apps = () => join(process.env.E2E_ROOT_PARENT!, basename(fileURLToPath(new
 async function openApp(page: Page, name: string): Promise<void> {
 	await page.locator('#open-apps').click();
 	await page.locator('.app-card', { has: page.locator('.app-card-name', { hasText: new RegExp(`^${name}$`, 'u') }) }).locator('.app-card-window').click();
-	await page.locator('#article-list').getByText('Studio 测试夹具').first().click();
+	await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
 	await untilFrameTakesPointer(page);
 }
 
@@ -87,7 +87,7 @@ test('Gaussian 输入生成 takes a structure of the article and saves an input 
 	await expect(frame.locator('#preview')).toContainText('O      0.000000     0.000000     0.117300');
 	await frame.getByRole('button', { name: '存成 assets/ 里的 .gjf' }).click();
 	await expect(page.locator('.studio-toast', { hasText: '已存成 assets/h2o.gjf' })).toBeVisible();
-	const saved = readFileSync(join(process.env.STUDIO_BLOG_DIR!, slug, 'assets', 'h2o.gjf'), 'utf8');
+	const saved = readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'assets', 'h2o.gjf'), 'utf8');
 	expect(saved).toMatch(/^%nprocshared=16\n%mem=32GB\n%chk=h2o\.chk\n#p B3LYP\/def2SVP opt freq em=GD3BJ\n\nh2o\n\n0 1\nO /u);
 });
 
@@ -142,8 +142,8 @@ test('an app is the author’s own, not sandboxed: it loads its own files and th
 				'studio.article().then((a) => { article.textContent = a.slug; }, (e) => { article.textContent = e.message; });',
 				'lib.textContent = typeof fromLib === "string" ? fromLib : "no lib";',
 				'fetch("./data.json").then((r) => r.json()).then((d) => { data.textContent = d.value; }, (e) => { data.textContent = e.message; });',
-				'fetch("/api/studio/apps").then((r) => { api.textContent = String(r.status); }, (e) => { api.textContent = e.message; });',
-				'studio.fetch(new URL("/api/studio/apps", location.href).href).then((r) => { local.textContent = String(r.status); }, (e) => { local.textContent = e.message; });',
+				'fetch("/api/retainnote/apps").then((r) => { api.textContent = String(r.status); }, (e) => { api.textContent = e.message; });',
+				'studio.fetch(new URL("/api/retainnote/apps", location.href).href).then((r) => { local.textContent = String(r.status); }, (e) => { local.textContent = e.message; });',
 				'localStorage.setItem("probe", "kept"); stored.textContent = localStorage.getItem("probe");',
 				'</script>',
 			].join(''),
@@ -170,9 +170,9 @@ test('the Studio’s API and its apps are still not another server’s, nor anot
 	await openStudio(page);
 	const own = new URL(page.url()).origin;
 	// A page of another server on this machine (another port) is refused; the Studio's own is not.
-	expect((await page.request.get(`${own}/api/studio/agents`, { headers: { origin: 'http://localhost:3999' } })).status()).toBe(403);
-	expect((await page.request.get(`${own}/api/studio/agents`, { headers: { 'sec-fetch-site': 'same-site' } })).status()).toBe(403);
-	expect((await page.request.get(`${own}/api/studio/agents`, { headers: { origin: own } })).status()).toBe(200);
+	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { origin: 'http://localhost:3999' } })).status()).toBe(403);
+	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { 'sec-fetch-site': 'same-site' } })).status()).toBe(403);
+	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { origin: own } })).status()).toBe(200);
 	// Not sandboxed, an app is not another site's to open: it would act as the Studio.
 	expect((await page.request.get(`${own}/studio-apps/energy-units/`, { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
 	expect((await page.request.get(`${own}/studio-apps/energy-units/`, { headers: { 'sec-fetch-site': 'same-origin' } })).status()).toBe(200);
@@ -310,7 +310,7 @@ test('a project app runs on its own development server, under the Studio’s add
 			await window.locator('.mini-app-bar button', { hasText: '×' }).click();
 			await openApp(page, '项目');
 			await expect(frame.locator('#out')).toHaveText(`二 ${slug}`);
-			const stopped = await page.evaluate(() => fetch('/api/studio/apps/probe/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.json()));
+			const stopped = await page.evaluate(() => fetch('/api/retainnote/apps/probe/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.json()));
 			expect(stopped.state).toBe('stopped');
 		},
 	);
@@ -410,16 +410,16 @@ test('新建小程序: from a template, opened at once, the AI asked to write it
 		};
 		await create('Probe Tool', '一页网页');
 		await expect(appFrame(page, 'probe-tool').locator('h1')).toHaveText('Probe Tool');
-		await expect(appFrame(page, 'probe-tool').locator('#article')).toHaveText('当前文章：Studio 测试夹具');
+		await expect(appFrame(page, 'probe-tool').locator('#article')).toHaveText('当前文章：RetainNote 测试夹具');
 		await expect(page.locator('#side-ai .ai-input .ProseMirror')).toContainText('做小程序「Probe Tool」：已经从模板建好了，在 apps/probe-tool/');
 
 		await create('Probe Editor', 'React');
 		const window = page.locator('.mini-app-window[data-app="probe-editor"]');
 		await expect(window.locator('.mini-app-state')).toHaveText('运行中', { timeout: 60_000 });
 		await expect(appFrame(page, 'probe-editor').locator('h1')).toHaveText('Probe Editor');
-		await expect(appFrame(page, 'probe-editor').locator('p')).toHaveText('当前文章：Studio 测试夹具');
+		await expect(appFrame(page, 'probe-editor').locator('p')).toHaveText('当前文章：RetainNote 测试夹具');
 	} finally {
-		await page.evaluate(() => fetch('/api/studio/apps/probe-editor/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).catch(() => {});
+		await page.evaluate(() => fetch('/api/retainnote/apps/probe-editor/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).catch(() => {});
 		for (const id of made) rmSync(join(apps(), id), { recursive: true, force: true });
 	}
 });
@@ -493,7 +493,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			await probe.locator('.app-card-open').click();
 			await expect(frame.locator('#out')).toHaveText('第二页');
 			// To an article and back: the app left open there, not loaded again; 小程序 again, their list.
-			await page.locator('#article-list').getByText('Studio 测试夹具').first().click();
+			await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
 			await expect(page.locator('#apps-view')).toBeHidden();
 			await page.locator('#open-apps').click();
 			await expect(window).toBeVisible();
@@ -520,7 +520,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			await expect(page.locator('#side-tab-own-app-probe')).toHaveAttribute('aria-selected', 'true');
 			await expect(frame.locator('#out')).toHaveText('第二页');
 			await page.locator('#sidebar-pages').click();
-			await page.locator('#article-list').getByText('Studio 测试夹具').first().click();
+			await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
 			await expect(page.locator('#side-panel .mini-app-window[data-app="probe"]')).toBeVisible();
 			// 全屏: the 小程序 page; the tab gone.
 			await layoutTo('全屏');
@@ -537,7 +537,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			const ownFrame = own.frameLocator('.window-frame');
 			await expect(ownFrame.locator('#out')).toHaveText('第二页');
 			await ownFrame.locator('#ask').click();
-			await expect(ownFrame.locator('#asked')).toHaveText('当前：Studio 测试夹具');
+			await expect(ownFrame.locator('#asked')).toHaveText('当前：RetainNote 测试夹具');
 			// 显示方式 there › 侧栏: back in the Studio's right column, at the page it was at; its window shut.
 			let shut = own.waitForEvent('close');
 			await own.getByRole('button', { name: '显示方式' }).click();

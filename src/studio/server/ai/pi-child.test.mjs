@@ -12,16 +12,16 @@ import studioGuard from './pi-child-guard.mjs';
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../../../..');
 
 test('pi in the Studio’s server: pi started again by its extensions is pi-child.mjs, handed the AIs’ environment without the keys', () => {
-	const [argv, handed] = [process.argv[1], process.env.STUDIO_PI_CHILD_ENV];
+	const [argv, handed] = [process.argv[1], process.env.RETAINNOTE_PI_CHILD_ENV];
 	try {
-		childPi({ ...process.env, DEEPSEEK_API_KEY: 'sk-secret', STUDIO_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
+		childPi({ ...process.env, DEEPSEEK_API_KEY: 'sk-secret', RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
 		assert.match(process.argv[1], /pi-child\.mjs$/u);
-		const env = JSON.parse(process.env.STUDIO_PI_CHILD_ENV);
-		assert.deepEqual(env, { STUDIO_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
+		const env = JSON.parse(process.env.RETAINNOTE_PI_CHILD_ENV);
+		assert.deepEqual(env, { RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
 	} finally {
 		process.argv[1] = argv;
-		if (handed === undefined) delete process.env.STUDIO_PI_CHILD_ENV;
-		else process.env.STUDIO_PI_CHILD_ENV = handed;
+		if (handed === undefined) delete process.env.RETAINNOTE_PI_CHILD_ENV;
+		else process.env.RETAINNOTE_PI_CHILD_ENV = handed;
 	}
 });
 
@@ -36,14 +36,14 @@ test('a subagent’s shell commands: what may not be done, and what the author w
 	assert.equal(asked.block, true);
 	assert.match(asked.reason, /子代理不能问作者/u);
 	// An article written over: refused (its text edited is the article guard's, article-guard.test.mjs).
-	assert.match(hook({ toolName: 'write', input: { path: '/notes/blog/hf/index.md' } }, { cwd: tmpdir() }).reason, /studio create-page/u);
+	assert.match(hook({ toolName: 'write', input: { path: '/notes/blog/hf/index.md' } }, { cwd: tmpdir() }).reason, /retainnote create-page/u);
 });
 
 test('the Studio’s server started with pi’s options is pi, never a second Studio', async (t) => {
 	const blog = await mkdtemp(join(tmpdir(), 'studio-pi-child-'));
 	t.after(() => rm(blog, { recursive: true, force: true }));
 	const out = await new Promise((done, fail) => {
-		execFile(process.execPath, [join(ROOT, 'src/studio/serve.mjs'), '--mode', 'json', '--version'], { cwd: blog, env: { ...process.env, STUDIO_BLOG_DIR: blog, PI_OFFLINE: '1' }, timeout: 60_000 }, (error, stdout, stderr) => (error ? fail(new Error(`${error.message}\n${stderr}`)) : done(`${stdout}${stderr}`)));
+		execFile(process.execPath, [join(ROOT, 'src/studio/serve.mjs'), '--mode', 'json', '--version'], { cwd: blog, env: { ...process.env, RETAINNOTE_BLOG_DIR: blog, PI_OFFLINE: '1' }, timeout: 60_000 }, (error, stdout, stderr) => (error ? fail(new Error(`${error.message}\n${stderr}`)) : done(`${stdout}${stderr}`)));
 	});
 	assert.match(out, /\d+\.\d+\.\d+/u);
 	assert.doesNotMatch(out, /Studio: http/u);

@@ -9,7 +9,7 @@ import { editor, openSettings, openStudio, removeArticle, resetFixture, writeArt
 // background, a passage found by its meaning and opened at its heading. The embeddings service is a stand-in on this
 // machine (fake-embeddings.mjs: vectors from the words' hashes), never a real one.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const PAGE = 'semantic-search-page';
 let service: FakeEmbeddings;
 

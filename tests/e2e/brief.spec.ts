@@ -10,8 +10,8 @@ import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
 // 设置 › AI › 简报和推荐: 每天简报 and 找你可能感兴趣的, each turned on, run now against stand-ins on this machine (DeepSeek's
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
 
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const CHAT = 'chat-20261122-081500';
 const BRIEF = '**昨天做了什么**\n- 找到了苯加氢的过渡态。';
 
@@ -62,8 +62,8 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 	const stand = await standIns();
 	try {
 		await openStudio(page);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: stand.model, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.model, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		// The test server asks arXiv's stand-in only when the settings name one of this machine.
 		const saved = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 		writeFileSync(settingsFile(), JSON.stringify({ ...saved, interestFinder: { arxivUrl: stand.arxiv } }));
@@ -121,8 +121,8 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		await shown.locator('#found-run').click();
 		await expect(shown.locator('#found-last-run')).toContainText('没有没看过的新论文', { timeout: 20_000 });
 	} finally {
-		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		if (existsSync(settingsFile())) {
 			const { dailyBrief, interestFinder, ...rest } = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 			writeFileSync(settingsFile(), JSON.stringify(rest));

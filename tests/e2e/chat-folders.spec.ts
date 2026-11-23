@@ -10,7 +10,7 @@ import { openStudio, resetFixture } from './studio.ts';
 // what the AI filed shown so and undone. The conversations are made up, kept in the tests' chats/ (never spoken to
 // here), and so is chats/library.json where a test needs it.
 
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const libraryFile = () => join(chats(), 'library.json');
 const SEEDED = 'chat-19990101-';
 const DAY = 24 * 60 * 60 * 1000;

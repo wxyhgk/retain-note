@@ -47,7 +47,7 @@ test('the preview follows the fence: lines= and title=', async ({ page }) => {
 	await expect(figure.locator('.code-file-name')).toHaveText('scf.log');
 	await expect(figure.locator('pre code > .line')).toHaveCount(3);
 	await expect(figure.locator('[data-line="20"]')).toContainText('cycle 20');
-	await expect(figure.locator('.code-file-download')).toHaveAttribute('href', '/api/studio/articles/studio-fixture/files/assets/run.log');
+	await expect(figure.locator('.code-file-download')).toHaveAttribute('href', '/api/retainnote/articles/studio-fixture/files/assets/run.log');
 });
 
 test('the block menu saves a code block as a file, and the block then shows it', async ({ page }) => {

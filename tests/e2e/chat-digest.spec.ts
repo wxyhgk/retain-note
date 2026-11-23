@@ -66,8 +66,8 @@ test('要点: nothing for a short conversation; 现在整理 makes it; its lines
 	const model = await fakeModel();
 	try {
 		await openStudio(page);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await page.locator('#side-tab-ai').click();
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -116,8 +116,8 @@ test('要点: nothing for a short conversation; 现在整理 makes it; its lines
 		await expect(page.locator('.ai-pane.is-full .ai-digest .ai-digest-line')).toHaveCount(7);
 		await page.screenshot({ path: test.info().outputPath('digest-full.png') });
 	} finally {
-		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		await model.close();
 	}
 });

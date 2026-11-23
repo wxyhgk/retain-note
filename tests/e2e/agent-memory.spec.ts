@@ -11,7 +11,7 @@ import { openStudio, resetFixture } from './studio.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
-const folder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
+const folder = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-agents`, 'memory');
 const index = () => join(folder(), 'MEMORY.md');
 
 async function say(page: Page, text: string) {
@@ -38,12 +38,12 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 	const first = pane(page).locator('.ai-message').last();
 	await expect(first).toContainText('是你跨对话的记忆文件夹');
 	await expect(first).toContainText('HF 推导做到第三章');
-	await expect(first).toContainText('</studio-context>');
+	await expect(first).toContainText('</retainnote-context>');
 	// Not again while it is the same.
 	await say(page, '上下文 二');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
 	// Its answer whole (what is said while it works is taken in between).
-	await expect(pane(page).locator('.ai-message').last()).toContainText('</studio-context>');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('</retainnote-context>');
 	await expect(pane(page).locator('.ai-message').last()).not.toContainText('记忆文件夹');
 
 	// The AI remembers something: 记下了, the line it added.
@@ -79,7 +79,7 @@ test('nothing remembered yet: told the memory is empty; the first thing remember
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await say(page, '上下文');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('MEMORY.md：还没有。');
-	await expect(pane(page).locator('.ai-message').last()).toContainText('</studio-context>');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('</retainnote-context>');
 	await say(page, '记一条 回复一律用中文');
 	const card = pane(page).locator('.ai-remembered');
 	await expect(card.locator('.ai-remembered-path')).toHaveText('新建 MEMORY.md');

@@ -32,7 +32,7 @@ const NOT_COPIED = new Set([
 	'npz', 'npy', 'pkl', 'pyc', 'chk', 'docx', 'pptx', 'xlsx', 'doc', 'ppt', 'xls',
 ]);
 /** Folders never looked into: tools' own, and the Studio's own history of the files (ai/history). */
-const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.studio-cache', '__pycache__']);
+const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.retainnote-cache', '.studio-cache', '__pycache__']);
 /** Where a snapshot notes the files not copied (path → [size, mtime ms]). */
 const SKIPPED_FILE = '.studio-not-copied.json';
 

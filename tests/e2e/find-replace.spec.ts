@@ -6,7 +6,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, saved
 
 // 查找替换: ⌘F in the article (find-in-article.ts), ⌘⇧F in all of them (ReplaceDialog). Never in code or formulas.
 
-const article = (folder: string) => readFileSync(join(process.env.STUDIO_BLOG_DIR!, folder, 'index.md'), 'utf8');
+const article = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, 'index.md'), 'utf8');
 
 test.beforeEach(() => resetFixture());
 
@@ -63,12 +63,12 @@ test('⌘⇧F: every place in every article listed first; only those ticked chan
 		await expect(dialog.locator('.replace-place')).toHaveCount(3);
 
 		expect(article('find-other')).toContain('QQXYZ-D3(BJ) 算能量，QQXYZ-D3 算频率。\n\n$QQXYZ-D3$');
-		expect(readdirSync(join(process.env.STUDIO_BLOG_DIR!, 'find-other', 'ai', 'history')).some((name) => name.endsWith('-before-change.md'))).toBe(true);
+		expect(readdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'find-other', 'ai', 'history')).some((name) => name.endsWith('-before-change.md'))).toBe(true);
 		// The article open: changed on disk, shown so (chosen in the dialog: not reviewed again).
 		await expect.poll(savedMarkdown).toContain('用 QQXYZ-D3(BJ) 优化。');
 		await page.keyboard.press('Escape');
 		await expect(editor(page).locator('p', { hasText: '优化' })).toHaveText('用 QQXYZ-D3(BJ) 优化。');
-		expect(existsSync(join(process.env.STUDIO_BLOG_DIR!, 'find-other', 'index.md'))).toBe(true);
+		expect(existsSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'find-other', 'index.md'))).toBe(true);
 	} finally {
 		removeArticle('find-other');
 	}

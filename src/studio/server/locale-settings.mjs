@@ -3,10 +3,11 @@ import { resolve } from 'node:path';
 import { availableLocales, matchLocale, t } from '@blog/i18n/index.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { notesRoot } from './notes-root.mjs';
+import { ownEnv } from './own-names.mjs';
 
 /** The Studio's settings (out of git): in the notes' folder beside blog/ (notes-root.mjs), or beside the browser tests' copy of it. */
 export function studioSettingsFile(projectRoot) {
-	return process.env.STUDIO_BLOG_DIR ? resolve(process.env.STUDIO_BLOG_DIR, '.studio-settings.json') : resolve(notesRoot(projectRoot), '.studio-settings.json');
+	return ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR'), '.studio-settings.json') : resolve(notesRoot(projectRoot), '.studio-settings.json');
 }
 
 /**

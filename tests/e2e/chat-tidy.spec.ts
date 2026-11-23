@@ -11,8 +11,8 @@ import { openSettings, openStudio, resetFixture, slug } from './studio.ts';
 // server asks no other) over conversations seeded in chats/: each titled, filed into a folder there or a new one, one
 // left where it was; what it did said, and seen in the library.
 
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const SCF = 'chat-20261101-090000';
 const MEETING = 'chat-20261101-091000';
 const IDLE = 'chat-20261101-092000';
@@ -22,7 +22,7 @@ const SEEDED = [SCF, MEETING, IDLE];
 function seed(id: string, asked: string, { article = null as string | null } = {}): void {
 	const at = '2026-11-01T09:00:00.000Z';
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
-	const record = { id, agent: { id: 'pi', name: 'pi' }, acpSessionId: null, cwd: process.env.STUDIO_BLOG_DIR, slug: article, title: '看看这篇文章', created: at, updated: at, service: null, configOptions: [], items: [{ kind: 'user', id: 'u1', text: asked }, { kind: 'message', id: 'm1', text: '好的，我看了。' }], pageThrough: 'm1' };
+	const record = { id, agent: { id: 'pi', name: 'pi' }, acpSessionId: null, cwd: process.env.RETAINNOTE_BLOG_DIR, slug: article, title: '看看这篇文章', created: at, updated: at, service: null, configOptions: [], items: [{ kind: 'user', id: 'u1', text: asked }, { kind: 'message', id: 'm1', text: '好的，我看了。' }], pageThrough: 'm1' };
 	writeFileSync(join(chats(), id, 'ai', 'conversation.json'), JSON.stringify(record));
 	writeFileSync(join(chats(), id, 'index.md'), `---\ntitle: "看看这篇文章"\n---\n\n\`\`\`ask\n${asked}\n\`\`\`\n\n好的，我看了。\n`);
 }
@@ -76,9 +76,9 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 	const made: string[] = [];
 	try {
 		await openStudio(page);
-		await call(page, 'PUT', '/api/studio/panel-models', { provider: 'deepseek', baseUrl: stand.url, apiKey: 'test-key' });
-		await call(page, 'PUT', '/api/studio/panel-models', { provider: 'claude-account' });
-		const hf = (await call(page, 'POST', '/api/studio/library/folders', { name: 'HF 推导' })) as { id: string };
+		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.url, apiKey: 'test-key' });
+		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'claude-account' });
+		const hf = (await call(page, 'POST', '/api/retainnote/library/folders', { name: 'HF 推导' })) as { id: string };
 		made.push(hf.id);
 
 		const shown = (await openSettings(page, 'ai-chats')).locator('#chat-tidy-settings');
@@ -99,38 +99,38 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 		await expect(shown.locator('#chat-tidy-error')).toHaveCount(0);
 
 		// The article it began on told the model.
-		expect(stand.asked.find((content) => content.includes('SCF 为什么不收敛'))).toContain('《Studio 测试夹具》');
-		const library = (await call(page, 'GET', '/api/studio/library')) as Library;
+		expect(stand.asked.find((content) => content.includes('SCF 为什么不收敛'))).toContain('《RetainNote 测试夹具》');
+		const library = (await call(page, 'GET', '/api/retainnote/library')) as Library;
 		const meeting = library.folders.find((folder) => folder.name === '组会');
 		expect(meeting).toBeTruthy();
 		made.push(meeting!.id);
 		expect(library.chats[SCF]).toMatchObject({ folder: hf.id, by: 'ai' });
 		expect(library.chats[MEETING]).toMatchObject({ folder: meeting!.id, by: 'ai' });
 		expect(library.chats[IDLE]?.folder ?? null).toBeNull();
-		const { conversations } = (await call(page, 'GET', '/api/studio/conversations')) as { conversations: Array<{ id: string; title: string; titledBy?: string }> };
+		const { conversations } = (await call(page, 'GET', '/api/retainnote/conversations')) as { conversations: Array<{ id: string; title: string; titledBy?: string }> };
 		const titles = Object.fromEntries(conversations.filter((entry) => SEEDED.includes(entry.id)).map((entry) => [entry.id, [entry.title, entry.titledBy]]));
 		expect(titles).toEqual({ [SCF]: ['HF 推导：SCF 收敛问题', 'ai'], [MEETING]: ['组会幻灯片准备', 'ai'], [IDLE]: ['试一下功能', 'ai'] });
 
 		// Undone (撤销): back where it was, and not filed again (nor asked of the model again). Other conversations of
 		// this test server (other tests') may be gone over meanwhile: only this one is looked at.
-		await call(page, 'POST', `/api/studio/library/chats/${SCF}/undo`);
+		await call(page, 'POST', `/api/retainnote/library/chats/${SCF}/undo`);
 		const asked = stand.asked.length;
 		const clicked = Date.now();
 		await shown.locator('#chat-tidy-run').click();
 		// That run over (begun after the click, not running any more).
 		await expect
 			.poll(async () => {
-				const tidy = (await call(page, 'GET', '/api/studio/chat-tidy')) as { running: boolean; run: { started: number; state: string } | null };
+				const tidy = (await call(page, 'GET', '/api/retainnote/chat-tidy')) as { running: boolean; run: { started: number; state: string } | null };
 				return !tidy.running && (tidy.run?.started ?? 0) >= clicked - 1000;
 			}, { timeout: 30_000 })
 			.toBe(true);
 		expect(stand.asked.slice(asked).some((content) => content.includes('SCF 为什么不收敛'))).toBe(false);
-		expect(((await call(page, 'GET', '/api/studio/library')) as Library).chats[SCF].folder ?? null).toBeNull();
+		expect(((await call(page, 'GET', '/api/retainnote/library')) as Library).chats[SCF].folder ?? null).toBeNull();
 	} finally {
-		for (const id of SEEDED) await call(page, 'POST', `/api/studio/conversations/${id}/delete`).catch(() => {});
-		for (const id of made) await call(page, 'DELETE', `/api/studio/library/folders/${id}`).catch(() => {});
-		await call(page, 'PUT', '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await call(page, 'PUT', '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		for (const id of SEEDED) await call(page, 'POST', `/api/retainnote/conversations/${id}/delete`).catch(() => {});
+		for (const id of made) await call(page, 'DELETE', `/api/retainnote/library/folders/${id}`).catch(() => {});
+		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		if (existsSync(settingsFile())) {
 			const { chatTidy, ...rest } = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 			writeFileSync(settingsFile(), JSON.stringify(rest));

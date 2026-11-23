@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 	resetFixture();
 	// The players are the sites' own, and the pages are read by the dev server: answered here, not fetched.
 	await page.route(/^https:\/\/(player\.bilibili\.com|www\.youtube-nocookie\.com)\//u, (route) => route.fulfill({ contentType: 'text/html', body: '<p>播放器</p>' }));
-	await page.route('**/api/studio/plugins/bookmark/preview?*', (route) =>
+	await page.route('**/api/retainnote/plugins/bookmark/preview?*', (route) =>
 		route.fulfill({ json: { bookmark: { url: new URL(route.request().url()).searchParams.get('url'), title: '一篇论文', description: '讲了什么', image: '', site: 'Example' } } }),
 	);
 });

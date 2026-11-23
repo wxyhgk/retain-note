@@ -78,7 +78,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
  */
 
-/** The Studio's API (/api/studio/…), every route of it. */
+/** The Studio's API (/api/retainnote/…), every route of it. */
 export function studioApi(studio) {
 	const api = new StudioApi();
 	articleRoutes(api, studio);

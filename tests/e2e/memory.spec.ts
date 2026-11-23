@@ -12,8 +12,8 @@ import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.
 // 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file; one learnt from a
 // note, called by the note's title and opening it.
 
-const memoryFolder = () => join(`${process.env.STUDIO_BLOG_DIR}-agents`, 'memory');
-const chats = () => `${process.env.STUDIO_BLOG_DIR}-chats`;
+const memoryFolder = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-agents`, 'memory');
+const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const CHAT = 'chat-20261122-101500';
 const OLD = '- 2026-11-01 计算用 xtb 6.6（来源 chat-20261101-090000；已确认）';
 const NEW = '- 2026-11-22 计算用 xtb 6.7（来源 chat-20261122-101500；已确认）';
@@ -179,8 +179,8 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 	const model = await fakeModel();
 	try {
 		await openStudio(page);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await openMemory(page);
 		await expect(page.locator('#memory-proposals')).toHaveCount(0);
 		await expect(page.locator('#memory-last-run')).toHaveText('还没有整理过。');
@@ -209,8 +209,8 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 		await expect(latest).toHaveAttribute('data-by', 'tidy');
 		await expect(latest.locator('.memory-chat')).toHaveText(CHAT);
 	} finally {
-		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		await model.close();
 	}
 });
@@ -225,8 +225,8 @@ test('整理 from a note: the notes changed lately read; its source called by th
 	const model = await fakeModel([fromNote, { ...fromNote, file: 'projects/solvation.md', evidence: '已经全部算完了，下周写论文' }]);
 	try {
 		await openStudio(page);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await openMemory(page);
 		await expect(page.locator('#memory-dream')).toContainText('最近改过的笔记');
 		await page.locator('#memory-dream-run').click();
@@ -255,8 +255,8 @@ test('整理 from a note: the notes changed lately read; its source called by th
 		await page.locator('#memory-tab-history').click();
 		await expect(page.locator('#memory-history .memory-change').first().locator('.memory-note')).toHaveText('笔记「溶剂化自由能」');
 	} finally {
-		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		await model.close();
 		removeArticle(NOTE_SLUG);
 	}

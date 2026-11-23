@@ -24,8 +24,8 @@ async function apiFixture(t, { plugins = false } = {}) {
 	await writeFile(join(paths.ai, 'private.md'), 'private');
 
 	let middleware;
-	process.env.STUDIO_BLOG_DIR = blogRoot;
-	t.after(() => { delete process.env.STUDIO_BLOG_DIR; });
+	process.env.RETAINNOTE_BLOG_DIR = blogRoot;
+	t.after(() => { delete process.env.RETAINNOTE_BLOG_DIR; });
 	studioDev().configureServer({
 		config: { root: projectRoot },
 		middlewares: { use(handler) { middleware = handler; } },
@@ -62,7 +62,7 @@ async function get(middleware, url) {
 
 test('GET resource API returns a small file with defensive headers', async (t) => {
 	const middleware = await apiFixture(t);
-	const { response, headers } = await get(middleware, '/api/studio/articles/api-note/files/assets/nested/water.xyz');
+	const { response, headers } = await get(middleware, '/api/retainnote/articles/api-note/files/assets/nested/water.xyz');
 	assert.equal(response.statusCode, 200);
 	assert.equal(response.body.toString('utf8'), '3\nwater\n');
 	assert.equal(headers.get('content-type'), 'text/plain; charset=utf-8');
@@ -70,10 +70,22 @@ test('GET resource API returns a small file with defensive headers', async (t) =
 	assert.equal(headers.get('content-security-policy'), 'sandbox');
 });
 
+test('the API answers at its address, /api/retainnote/, and at its address before, /api/studio/; nothing else', async (t) => {
+	const middleware = await apiFixture(t);
+	for (const prefix of ['/api/retainnote', '/api/studio']) {
+		const { response } = await get(middleware, `${prefix}/articles/api-note/files/assets/nested/water.xyz`);
+		assert.equal(response.statusCode, 200, prefix);
+		assert.equal(response.body.toString('utf8'), '3\nwater\n');
+	}
+	let passed = false;
+	await middleware({ url: '/api/studiox/articles', method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } }, fakeResponse(), () => { passed = true; });
+	assert.equal(passed, true);
+});
+
 test('an SVG is a picture, and a script in it never runs', async (t) => {
 	const middleware = await apiFixture(t);
 	await writeFile(join(middleware.paths.img, 'scheme.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-	const { response, headers } = await get(middleware, '/api/studio/articles/api-note/files/img/scheme.svg');
+	const { response, headers } = await get(middleware, '/api/retainnote/articles/api-note/files/img/scheme.svg');
 	assert.equal(response.statusCode, 200);
 	assert.equal(headers.get('content-type'), 'image/svg+xml');
 	assert.equal(headers.get('content-security-policy'), 'sandbox');
@@ -83,7 +95,7 @@ test('GET resource API streams a file of any size', async (t) => {
 	const middleware = await apiFixture(t);
 	const log = Buffer.alloc(9 * 1024 * 1024, 'x');
 	await writeFile(join(middleware.paths.assets, 'big.log'), log);
-	const { response, headers } = await get(middleware, '/api/studio/articles/api-note/files/assets/big.log');
+	const { response, headers } = await get(middleware, '/api/retainnote/articles/api-note/files/assets/big.log');
 	assert.equal(response.statusCode, 200);
 	assert.equal(headers.get('content-length'), log.length);
 	assert.equal(response.body.length, log.length);
@@ -93,7 +105,7 @@ test('a code block\'s @file comes drawn as the blog draws it, only the lines sho
 	const middleware = await apiFixture(t);
 	const lines = Array.from({ length: 1000 }, (_, index) => `line ${index + 1}`);
 	await writeFile(join(middleware.paths.assets, 'opt.log'), `${lines.join('\n')}\n`);
-	const base = '/api/studio/articles/api-note/code-file';
+	const base = '/api/retainnote/articles/api-note/code-file';
 	const ask = (meta) => call(middleware, { url: `${base}?${new URLSearchParams({ path: './assets/opt.log', language: 'output', meta })}`, method: 'GET' });
 	const shown = (figure) => [...JSON.stringify(figure).matchAll(/"dataLine":"(\d+)"/gu)].map((match) => Number(match[1]));
 
@@ -101,7 +113,7 @@ test('a code block\'s @file comes drawn as the blog draws it, only the lines sho
 	assert.equal(long.status, 200);
 	assert.equal(shown(long.data.figure).length, 300, 'the head and the tail');
 	assert.match(JSON.stringify(long.data.figure), /省略第 201–900 行/u);
-	assert.match(JSON.stringify(long.data.figure), /\/api\/studio\/articles\/api-note\/files\/assets\/opt\.log/u);
+	assert.match(JSON.stringify(long.data.figure), /\/api\/retainnote\/articles\/api-note\/files\/assets\/opt\.log/u);
 
 	const named = await ask('title="water.log" lines=500-502');
 	assert.deepEqual(shown(named.data.figure), [500, 501, 502]);
@@ -119,7 +131,7 @@ test('a code block\'s @file comes drawn as the blog draws it, only the lines sho
 test('lines of an article, as an AI\'s citation shows them: the lines and their heading; none past its end; only its own file', async (t) => {
 	const middleware = await apiFixture(t);
 	await writeFile(middleware.paths.markdown, "---\ntitle: 'API note'\n---\n\n## 方法\n\n第一行。\n第二行。\n");
-	const ask = (slug, query) => call(middleware, { url: `/api/studio/articles/${slug}/lines?${query}`, method: 'GET' });
+	const ask = (slug, query) => call(middleware, { url: `/api/retainnote/articles/${slug}/lines?${query}`, method: 'GET' });
 	const found = await ask('api-note', 'from=7&to=8');
 	assert.equal(found.status, 200);
 	assert.deepEqual(found.data, { slug: 'api-note', title: 'API note', total: 8, lines: { total: 8, from: 7, to: 8, section: '方法', text: '第一行。\n第二行。', shown: '第一行。\n第二行。' } });
@@ -131,14 +143,14 @@ test('lines of an article, as an AI\'s citation shows them: the lines and their 
 
 test('GET resource API rejects AI files and traversal before URL normalization', async (t) => {
 	const middleware = await apiFixture(t);
-	const ai = await get(middleware, '/api/studio/articles/api-note/files/ai/private.md');
+	const ai = await get(middleware, '/api/retainnote/articles/api-note/files/ai/private.md');
 	assert.equal(ai.response.statusCode, 403);
 
-	const traversal = await get(middleware, '/api/studio/articles/api-note/files/assets/%2e%2e/ai/private.md');
+	const traversal = await get(middleware, '/api/retainnote/articles/api-note/files/assets/%2e%2e/ai/private.md');
 	assert.equal(traversal.response.statusCode, 400);
 	assert.match(JSON.parse(traversal.response.body).error, /\.\.|相对路径/u);
 
-	const absolute = await get(middleware, '/api/studio/articles/api-note/files/assets/%2Fetc%2Fpasswd');
+	const absolute = await get(middleware, '/api/retainnote/articles/api-note/files/assets/%2Fetc%2Fpasswd');
 	assert.equal(absolute.response.statusCode, 400);
 });
 
@@ -159,7 +171,7 @@ const asJson = (data) => ({ headers: { 'content-type': 'application/json' }, bod
 
 test('file API lists, uploads, makes folders, moves and trashes', async (t) => {
 	const middleware = await apiFixture(t);
-	const base = '/api/studio/articles/api-note';
+	const base = '/api/retainnote/articles/api-note';
 
 	const tree = await call(middleware, { url: `${base}/tree`, method: 'GET' });
 	assert.equal(tree.status, 200);
@@ -192,7 +204,7 @@ test('file API lists, uploads, makes folders, moves and trashes', async (t) => {
 
 test('file API reports refusals with their status', async (t) => {
 	const middleware = await apiFixture(t);
-	const base = '/api/studio/articles/api-note';
+	const base = '/api/retainnote/articles/api-note';
 	const locked = await call(middleware, { url: `${base}/trash`, ...asJson({ path: 'index.md' }) });
 	assert.equal(locked.status, 403);
 	const taken = await call(middleware, { url: `${base}/move`, ...asJson({ from: 'assets/nested', to: 'assets/nested' }) });
@@ -208,7 +220,7 @@ test('file API reports refusals with their status', async (t) => {
 
 test('file API changes need the types a cross-site form cannot send', async (t) => {
 	const middleware = await apiFixture(t);
-	const base = '/api/studio/articles/api-note';
+	const base = '/api/retainnote/articles/api-note';
 	const form = await call(middleware, {
 		url: `${base}/trash`,
 		headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -230,14 +242,14 @@ test('file API changes need the types a cross-site form cannot send', async (t) 
 
 test('file API moves a referenced file only for the article as saved', async (t) => {
 	const middleware = await apiFixture(t);
-	const base = '/api/studio/articles/api-note';
+	const base = '/api/retainnote/articles/api-note';
 	const markdown = join(middleware.paths.directory, 'index.md');
 	await writeFile(markdown, `${await readFile(markdown, 'utf8')}\n\`\`\`xyz\n@file ./assets/nested/water.xyz\n\`\`\`\n`);
 
 	const stale = await call(middleware, { url: `${base}/move`, ...asJson({ from: 'assets/nested/water.xyz', to: 'assets/water.xyz', expectedRevision: 'old' }) });
 	assert.equal(stale.status, 409);
 
-	const article = await call(middleware, { url: '/api/studio/articles/api-note', method: 'GET' });
+	const article = await call(middleware, { url: '/api/retainnote/articles/api-note', method: 'GET' });
 	const moved = await call(middleware, {
 		url: `${base}/move`,
 		...asJson({ from: 'assets/nested/water.xyz', to: 'assets/water.xyz', expectedRevision: article.data.revision }),
@@ -250,7 +262,7 @@ test('file API moves a referenced file only for the article as saved', async (t)
 test('the events stream reports changes on disk until the page goes away', { timeout: 5000 }, async (t) => {
 	const middleware = await apiFixture(t);
 	const request = Object.assign(new EventEmitter(), {
-		url: '/api/studio/events',
+		url: '/api/retainnote/events',
 		method: 'GET',
 		headers: {},
 		socket: { remoteAddress: '127.0.0.1' },
@@ -285,44 +297,44 @@ test('the events stream reports changes on disk until the page goes away', { tim
 
 test('a terminal is only for this repository or an existing article', async (t) => {
 	const middleware = await apiFixture(t);
-	const form = await call(middleware, { url: '/api/studio/terminal', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'cwd=root' });
+	const form = await call(middleware, { url: '/api/retainnote/terminal', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'cwd=root' });
 	assert.equal(form.status, 415);
-	const foreign = await call(middleware, { url: '/api/studio/terminal', headers: { origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{"cwd":"root"}' });
+	const foreign = await call(middleware, { url: '/api/retainnote/terminal', headers: { origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{"cwd":"root"}' });
 	assert.equal(foreign.status, 403);
-	assert.equal((await call(middleware, { url: '/api/studio/terminal', ...asJson({ cwd: 'article', slug: '../etc' }) })).status, 400);
-	assert.equal((await call(middleware, { url: '/api/studio/terminal', ...asJson({ cwd: 'article', slug: 'missing' }) })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/terminal', ...asJson({ cwd: 'article', slug: '../etc' }) })).status, 400);
+	assert.equal((await call(middleware, { url: '/api/retainnote/terminal', ...asJson({ cwd: 'article', slug: 'missing' }) })).status, 404);
 });
 
 test('an article is renamed, copied, deleted and put back', async (t) => {
 	const middleware = await apiFixture(t);
-	const renamed = await call(middleware, { url: '/api/studio/articles/api-note/rename', ...asJson({ to: 'renamed-note' }) });
+	const renamed = await call(middleware, { url: '/api/retainnote/articles/api-note/rename', ...asJson({ to: 'renamed-note' }) });
 	assert.deepEqual(renamed, { status: 200, data: { slug: 'renamed-note', relinked: 0 } });
-	const copied = await call(middleware, { url: '/api/studio/articles/renamed-note/duplicate', ...asJson({ to: 'renamed-note-copy' }) });
+	const copied = await call(middleware, { url: '/api/retainnote/articles/renamed-note/duplicate', ...asJson({ to: 'renamed-note-copy' }) });
 	assert.deepEqual(copied, { status: 201, data: { slug: 'renamed-note-copy' } });
-	assert.equal((await call(middleware, { url: '/api/studio/articles/renamed-note/rename', ...asJson({ to: 'renamed-note-copy' }) })).status, 409);
-	assert.equal((await call(middleware, { url: '/api/studio/articles/renamed-note/rename', ...asJson({ to: '../escape' }) })).status, 400);
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/renamed-note/rename', ...asJson({ to: 'renamed-note-copy' }) })).status, 409);
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/renamed-note/rename', ...asJson({ to: '../escape' }) })).status, 400);
 
-	const deleted = await call(middleware, { url: '/api/studio/articles/renamed-note', method: 'DELETE' });
+	const deleted = await call(middleware, { url: '/api/retainnote/articles/renamed-note', method: 'DELETE' });
 	assert.equal(deleted.status, 200);
-	assert.equal((await call(middleware, { url: '/api/studio/articles/renamed-note', method: 'GET' })).status, 404);
-	const restored = await call(middleware, { url: '/api/studio/restored-articles', ...asJson({ trashed: deleted.data.trashed }) });
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/renamed-note', method: 'GET' })).status, 404);
+	const restored = await call(middleware, { url: '/api/retainnote/restored-articles', ...asJson({ trashed: deleted.data.trashed }) });
 	assert.deepEqual(restored, { status: 200, data: { slug: 'renamed-note' } });
-	assert.equal((await call(middleware, { url: '/api/studio/articles/renamed-note', method: 'GET' })).status, 200);
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/renamed-note', method: 'GET' })).status, 200);
 });
 
 test('search and the trash are served', async (t) => {
 	const middleware = await apiFixture(t);
-	const found = await call(middleware, { url: `/api/studio/search?q=${encodeURIComponent('API')}`, method: 'GET' });
+	const found = await call(middleware, { url: `/api/retainnote/search?q=${encodeURIComponent('API')}`, method: 'GET' });
 	assert.equal(found.status, 200);
 	assert.equal(found.data.results[0].slug, 'api-note');
 
-	const deleted = await call(middleware, { url: '/api/studio/articles/api-note', method: 'DELETE' });
-	const trash = await call(middleware, { url: '/api/studio/trash', method: 'GET' });
+	const deleted = await call(middleware, { url: '/api/retainnote/articles/api-note', method: 'DELETE' });
+	const trash = await call(middleware, { url: '/api/retainnote/trash', method: 'GET' });
 	assert.deepEqual(trash.data.entries.map((entry) => entry.trashed), [deleted.data.trashed]);
-	assert.equal((await call(middleware, { url: '/api/studio/trash/purge', headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
-	const purged = await call(middleware, { url: '/api/studio/trash/purge', ...asJson({ trashed: deleted.data.trashed }) });
+	assert.equal((await call(middleware, { url: '/api/retainnote/trash/purge', headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+	const purged = await call(middleware, { url: '/api/retainnote/trash/purge', ...asJson({ trashed: deleted.data.trashed }) });
 	assert.equal(purged.status, 200);
-	assert.deepEqual((await call(middleware, { url: '/api/studio/trash', method: 'GET' })).data.entries, []);
+	assert.deepEqual((await call(middleware, { url: '/api/retainnote/trash', method: 'GET' })).data.entries, []);
 });
 
 test('every change must say what it sends, checked once for all routes: a form posted from elsewhere changes nothing', async (t) => {
@@ -330,41 +342,41 @@ test('every change must say what it sends, checked once for all routes: a form p
 	const form = { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'source=x' };
 	// Those that once read their body without asking (a new page, a save, a molecule's view), and those with none to read.
 	for (const [method, url] of [
-		['POST', '/api/studio/articles'],
-		['PUT', '/api/studio/articles/api-note'],
-		['PUT', '/api/studio/articles/api-note/chemistry-views/a'],
-		['POST', '/api/studio/articles/api-note/merge'],
-		['POST', '/api/studio/tasks/1/cancel'],
-		['POST', '/api/studio/drive/choose'],
+		['POST', '/api/retainnote/articles'],
+		['PUT', '/api/retainnote/articles/api-note'],
+		['PUT', '/api/retainnote/articles/api-note/chemistry-views/a'],
+		['POST', '/api/retainnote/articles/api-note/merge'],
+		['POST', '/api/retainnote/tasks/1/cancel'],
+		['POST', '/api/retainnote/drive/choose'],
 	]) assert.equal((await call(middleware, { url, method, ...form })).status, 415, `${method} ${url}`);
-	assert.equal((await call(middleware, { url: '/api/studio/articles/api-note', method: 'GET' })).data.source.includes('source=x'), false);
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/api-note', method: 'GET' })).data.source.includes('source=x'), false);
 	// The path as sent: a `..` is not resolved into another route.
-	assert.equal((await call(middleware, { url: '/api/studio/articles/other/../api-note', method: 'GET' })).status, 404);
-	assert.equal((await call(middleware, { url: '/api/studio/nothing', method: 'GET' })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/articles/other/../api-note', method: 'GET' })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/nothing', method: 'GET' })).status, 404);
 });
 
-test('a plugin answers under /api/studio/plugins/, after the same checks as the rest', async (t) => {
+test('a plugin answers under /api/retainnote/plugins/, after the same checks as the rest', async (t) => {
 	const middleware = await apiFixture(t, { plugins: true });
-	const base = '/api/studio/plugins/job/articles/api-note/jobs/opt/runs';
+	const base = '/api/retainnote/plugins/job/articles/api-note/jobs/opt/runs';
 	assert.deepEqual(await call(middleware, { url: base, method: 'GET' }), { status: 200, data: { runs: [] } });
-	const hosts = await call(middleware, { url: '/api/studio/plugins/job/hosts', method: 'GET' });
+	const hosts = await call(middleware, { url: '/api/retainnote/plugins/job/hosts', method: 'GET' });
 	assert.equal(hosts.status, 200);
 	assert.ok(hosts.data.hosts.some((host) => host.name === 'local'));
 	// A change must say it is JSON (a page elsewhere cannot send one without asking first).
 	assert.equal((await call(middleware, { url: base, body: '{}' })).status, 415);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/job/articles/%E0/jobs/opt/runs', method: 'GET' })).status, 400);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/job/articles/missing/jobs/opt/runs', method: 'GET' })).status, 404);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/nothing', method: 'GET' })).status, 404);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/job/hosts', method: 'GET', headers: { origin: 'https://example.com' } })).status, 403);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/job/articles/%E0/jobs/opt/runs', method: 'GET' })).status, 400);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/job/articles/missing/jobs/opt/runs', method: 'GET' })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/nothing', method: 'GET' })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/job/hosts', method: 'GET', headers: { origin: 'https://example.com' } })).status, 403);
 	// Another server on this machine (another port) is another site; so is a request the browser says came from one.
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/job/hosts', method: 'GET', headers: { origin: 'http://localhost:3000' } })).status, 403);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins/job/hosts', method: 'GET', headers: { origin: undefined, 'sec-fetch-site': 'cross-site' } })).status, 403);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/job/hosts', method: 'GET', headers: { origin: 'http://localhost:3000' } })).status, 403);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins/job/hosts', method: 'GET', headers: { origin: undefined, 'sec-fetch-site': 'cross-site' } })).status, 403);
 });
 
 test('plugins are listed, and one turned off in the Studio leaves the server until it is turned on', async (t) => {
 	const middleware = await apiFixture(t, { plugins: true });
-	const runs = '/api/studio/plugins/job/articles/api-note/jobs/opt/runs';
-	const list = await call(middleware, { url: '/api/studio/plugins', method: 'GET' });
+	const runs = '/api/retainnote/plugins/job/articles/api-note/jobs/opt/runs';
+	const list = await call(middleware, { url: '/api/retainnote/plugins', method: 'GET' });
 	assert.equal(list.status, 200);
 	assert.deepEqual(list.data.plugins.find((plugin) => plugin.id === 'job'), {
 		id: 'job',
@@ -373,16 +385,16 @@ test('plugins are listed, and one turned off in the Studio leaves the server unt
 		server: { state: 'active' },
 	});
 
-	const off = await call(middleware, { url: '/api/studio/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: false }) });
+	const off = await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: false }) });
 	assert.deepEqual(off.data.plugins.find((plugin) => plugin.id === 'job'), { id: 'job', entries: ['build.mjs', 'page.ts', 'studio.ts', 'server.mjs'], enabled: false, server: { state: 'off' } });
 	assert.equal((await call(middleware, { url: runs, method: 'GET' })).status, 404);
 	const settings = JSON.parse(await readFile(join(middleware.paths.directory, '..', '.studio-settings.json'), 'utf8'));
 	assert.deepEqual(settings.plugins, { disabled: ['job'] });
 
-	await call(middleware, { url: '/api/studio/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: true }) });
+	await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: true }) });
 	assert.deepEqual(await call(middleware, { url: runs, method: 'GET' }), { status: 200, data: { runs: [] } });
 
-	assert.equal((await call(middleware, { url: '/api/studio/plugins', method: 'PUT', ...asJson({ id: 'nothing', enabled: false }) })).status, 404);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: 'no' }) })).status, 400);
-	assert.equal((await call(middleware, { url: '/api/studio/plugins', method: 'PUT', body: '{}' })).status, 415);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'nothing', enabled: false }) })).status, 404);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: 'no' }) })).status, 400);
+	assert.equal((await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', body: '{}' })).status, 415);
 });

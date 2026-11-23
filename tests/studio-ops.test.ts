@@ -24,13 +24,13 @@ function temporaryBlog(t: { after: (fn: () => void) => void }): string {
 	const blog = mkdtempSync(join(tmpdir(), 'studio-ops-'));
 	// Notes of their own too (apps/, settings…): never the author's, which this folder's .studio-local.json may name.
 	const notes = mkdtempSync(join(tmpdir(), 'studio-ops-notes-'));
-	process.env.STUDIO_BLOG_DIR = blog;
-	process.env.STUDIO_NOTES_DIR = notes;
+	process.env.RETAINNOTE_BLOG_DIR = blog;
+	process.env.RETAINNOTE_NOTES_DIR = notes;
 	t.after(() => {
 		rmSync(blog, { recursive: true, force: true });
 		rmSync(notes, { recursive: true, force: true });
-		delete process.env.STUDIO_BLOG_DIR;
-		delete process.env.STUDIO_NOTES_DIR;
+		delete process.env.RETAINNOTE_BLOG_DIR;
+		delete process.env.RETAINNOTE_NOTES_DIR;
 	});
 	return blog;
 }
@@ -144,7 +144,15 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	assert.match(help, /create-page/u);
 	assert.match(moveHelp, /--before/u);
 	assert.match(made.slug, /^note-/u);
+	// `retainnote …` and `studio …` (its name before), as on an AI's PATH (bin/): the same command.
+	const named = (name: string, ...args: string[]) =>
+		new Promise<string>((resolve, reject) => {
+			execFile(join(root, 'bin', name), args, { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+		});
 	await Promise.all([
+		named('retainnote', 'help').then((said) => assert.match(said, /^retainnote <命令>[\s\S]*studio <命令> 是它以前的名字/u)),
+		named('retainnote', 'list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
+		named('studio', 'list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
 		studio('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
 		assert.rejects(studio('move-page', '--slug', made.slug, '--parent', 'nowhere'), said(/上级页面不存在/u)),
 	]);
@@ -191,11 +199,11 @@ test('the author’s apps for an AI: listed from their folders; how one is now, 
 	const code = mkdtempSync(join(tmpdir(), 'studio-ops-code-'));
 	temporaryBlog(t);
 	// The author's apps in their notes; the Studio's own in its code.
-	process.env.STUDIO_NOTES_DIR = project;
+	process.env.RETAINNOTE_NOTES_DIR = project;
 	t.after(() => {
 		rmSync(project, { recursive: true, force: true });
 		rmSync(code, { recursive: true, force: true });
-		delete process.env.STUDIO_URL;
+		delete process.env.RETAINNOTE_URL;
 	});
 	const { mkdirSync, writeFileSync } = await import('node:fs');
 	mkdirSync(join(project, 'apps', 'mol'), { recursive: true });
@@ -221,7 +229,7 @@ test('the author’s apps for an AI: listed from their folders; how one is now, 
 	});
 	await new Promise<void>((resolve) => studio.listen(0, '127.0.0.1', resolve));
 	t.after(() => studio.close());
-	process.env.STUDIO_URL = `http://127.0.0.1:${(studio.address() as { port: number }).port}`;
+	process.env.RETAINNOTE_URL = `http://127.0.0.1:${(studio.address() as { port: number }).port}`;
 	const status = (await ops.appStatus({ id: 'mol' })) as { state: string; errors: Array<{ message: string }>; log: string };
 	assert.equal(status.state, 'running');
 	assert.equal(status.errors[0]!.message, 'TypeError: x is undefined');
@@ -262,7 +270,7 @@ test('代码仓库 for an AI: one of this machine found and added, one made, lis
 	await assert.rejects(ops.removeRepo({ id: created.id }), /不在这里删/u);
 	assert.deepEqual(((await ops.listRepos()) as Array<{ name: string }>).map((each) => each.name), ['ts-search']);
 	// The command line has them too.
-	assert.match(execFileSync('node', [join(root, 'bin/studio.mjs'), 'help'], { env: { ...process.env, STUDIO_BLOG_DIR: blog } }).toString(), /add-repo/u);
+	assert.match(execFileSync('node', [join(root, 'bin/studio.mjs'), 'help'], { env: { ...process.env, RETAINNOTE_BLOG_DIR: blog } }).toString(), /add-repo/u);
 });
 
 test('a database made and its rows changed through the operations: create_database, create_page and update_page with props', async (t) => {
@@ -380,8 +388,8 @@ test('search_pages (every word, from the words kept) and search_passages (the bl
 	const pages = (await ops.searchPages({ query: '虚频 过渡态' })) as Array<{ slug: string; matches: Array<{ text: string; ranges: Array<[number, number]> }> }>;
 	assert.deepEqual(pages.map((page) => page.slug).sort(), [ts.slug, pages.find((page) => page.slug !== ts.slug)!.slug].sort());
 	assert.equal(pages.find((page) => page.slug === ts.slug)!.matches[0]!.text, '确认过渡态：只有一个虚频。');
-	// Kept for the next command: the notes' .studio-cache/.
-	assert.ok(existsSync(join(blog, '.studio-cache', 'text-index.json')));
+	// Kept for the next command: the notes' .retainnote-cache/.
+	assert.ok(existsSync(join(blog, '.retainnote-cache', 'text-index.json')));
 
 	const { passages } = (await ops.searchPassages({ query: '怎么确认过渡态' })) as { passages: Array<{ slug: string; heading?: string; from: number; text: string }> };
 	// Its lines as counted in the whole file.

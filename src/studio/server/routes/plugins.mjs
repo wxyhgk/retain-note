@@ -6,7 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 /**
  * The project's plugins (插件): each, the environments it is in, whether it
  * is on, how its server side is doing; one turned on or off. And their API
- * (plugins/*\/server.mjs), under /api/studio/plugins/, after the same checks.
+ * (plugins/*\/server.mjs), under /api/retainnote/plugins/, after the same checks.
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */

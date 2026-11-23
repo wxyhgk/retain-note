@@ -117,13 +117,13 @@ test('pi in this process: no process started; words and a command (in the Studio
 	// system prompt, it was lost after a long run).
 	session.prompt('你好', { article: { title: '甲', path: 'note-a/index.md' } });
 	await until(session, (s) => s.state === 'idle');
-	assert.match(session.items.at(-1).text, /^收到：你好\n\n<studio-context>\n.*\n当前打开的文章：《甲》，文件 note-a\/index\.md\n<\/studio-context>$/u);
+	assert.match(session.items.at(-1).text, /^收到：你好\n\n<retainnote-context>\n.*\n当前打开的文章：《甲》，文件 note-a\/index\.md\n<\/retainnote-context>$/u);
 	const system = service.asked.at(-1).find((message) => message.role === 'system' || message.role === 'developer');
 	assert.match(JSON.stringify(system), /当前打开的文章：《甲》/u);
 	// Its thinking asked for in Chinese, every run.
 	assert.match(JSON.stringify(system), /思考过程.*也一律用简体中文写/u);
 	// The Studio's operations named as its own tools, every run (told the studio command, it ran that in its shell).
-	assert.match(JSON.stringify(system), /RetainNote 的页面操作你都有现成的工具，直接调用：.*check_page.*你不要在 bash 里跑 studio 命令/u);
+	assert.match(JSON.stringify(system), /RetainNote 的页面操作你都有现成的工具，直接调用：.*check_page.*你不要在 bash 里跑 retainnote 或 studio 命令/u);
 	// How much of the context is used.
 	assert.ok(session.usage?.used >= 1200, `用量：${JSON.stringify(session.usage)}`);
 

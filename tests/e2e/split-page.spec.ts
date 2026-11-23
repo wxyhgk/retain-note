@@ -7,7 +7,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, slug,
 // 转成子页面, as SiYuan turns a heading into a document: a heading's section made a page under the article,
 // with the pictures it shows; a link to it stays in its place.
 
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 let made: string[] = [];
 
 test.beforeEach(() => resetFixture());

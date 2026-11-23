@@ -7,7 +7,7 @@ const run = promisify(execFile);
 
 /**
  * The last version of the Studio's own code that started (docs/apps-design.md, 最小启动): when an edit breaks the
- * Studio itself, Studio.app opens that version instead (a checkout of it in .studio-cache/rescue, the articles and the
+ * Studio itself, RetainNote.app opens that version instead (a checkout of it in .retainnote-cache/rescue, the articles and the
  * rest linked to the real ones). Kept each time the Studio finishes starting, when its code is as committed: then the
  * commit is what started.
  */
@@ -15,8 +15,8 @@ const run = promisify(execFile);
 /** The Studio's own code: an edit outside these (an article, a picture) does not change what starts. */
 const CODE = ['src', 'packages', 'plugins', 'bin', 'astro.config.mjs', 'package.json', 'package-lock.json', 'tsconfig.json'];
 
-/** Where it is kept: `.studio-cache/last-good.json` of the project. */
-export const lastGoodFile = (root) => join(root, '.studio-cache', 'last-good.json');
+/** Where it is kept: `.retainnote-cache/last-good.json` of the project. */
+export const lastGoodFile = (root) => join(root, '.retainnote-cache', 'last-good.json');
 
 /**
  * The Studio at `root` has started: its commit kept as the last good one, when its code is as committed (and it is in a

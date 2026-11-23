@@ -126,6 +126,10 @@ test('a device not paired is let in to nothing; paired by the code shown, once, 
 	assert.equal(seen.headers.origin, `http://${seen.headers.host}`);
 	assert.equal(seen.headers['x-studio-remote'], '1');
 	assert.equal(seen.headers.cookie, 'theme=dark');
+	// By the API's new address as by its old one (the iPad app's): passed on as asked.
+	const asNow = await ask(remote, { path: '/api/retainnote/articles', headers: { Cookie: `studio_device=${key}` } });
+	assert.equal(asNow.status, 200);
+	assert.equal(JSON.parse(asNow.text).url, '/api/retainnote/articles');
 	// Where the Studio sends itself (its own address in full): this door's.
 	const moved = await ask(remote, { path: '/go', headers: { Cookie: `studio_device=${key}`, Host: 'mac.tail.ts.net:4343' } });
 	assert.equal(moved.headers.location, 'https://mac.tail.ts.net:4343/studio');

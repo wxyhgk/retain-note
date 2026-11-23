@@ -46,7 +46,7 @@ function copyButton(text: string): HTMLButtonElement {
 
 /** A picture on this machine, by its path (absolute, or from blog/), as the Studio shows it. */
 export function pictureUrl(path: string): string {
-	return `/api/studio/conversations/picture?path=${encodeURIComponent(path)}`;
+	return `/api/retainnote/conversations/picture?path=${encodeURIComponent(path)}`;
 }
 
 /** Whether a path is of a picture the panel shows. */

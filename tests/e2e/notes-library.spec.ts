@@ -7,7 +7,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, write
 
 /** A file of another note than the fixture. */
 function writeFileOf(folder: string, path: string, content: Buffer): void {
-	writeFileSync(join(process.env.STUDIO_BLOG_DIR!, folder, path), content);
+	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, path), content);
 }
 
 // 代码库 and 图片库 (apps/code-library, apps/image-library): what is scattered in all the notes, gathered by the Studio
@@ -29,8 +29,8 @@ test.beforeEach(() => {
 test.afterEach(() => removeArticle('other-note'));
 
 /** The test server's own: where it looks for repositories on "this machine", and where it keeps its own. */
-const home = () => `${process.env.STUDIO_BLOG_DIR}-home`;
-const ownRepos = () => `${process.env.STUDIO_BLOG_DIR}-repos`;
+const home = () => `${process.env.RETAINNOTE_BLOG_DIR}-home`;
+const ownRepos = () => `${process.env.RETAINNOTE_BLOG_DIR}-repos`;
 
 /** A git repository at `path`, its files written and committed. */
 function repository(path: string, files: Record<string, string | Buffer>): void {
@@ -98,7 +98,7 @@ test('代码仓库: repositories as GitHub shows them — one on this machine ad
 		await app.locator('#repo-new-description').fill('找过渡态用的小脚本');
 		await app.locator('#repo-new-panel').getByRole('button', { name: '新建' }).click();
 		await expect(app.locator('.r-crumbs .here')).toHaveText('ts-search');
-		await expect(app.locator('.r-about .r-tag')).toHaveText('Studio');
+		await expect(app.locator('.r-about .r-tag')).toHaveText('RetainNote');
 		await expect(app.locator('.r-readme')).toContainText('找过渡态用的小脚本');
 		expect(execFileSync('git', ['-C', join(ownRepos(), 'ts-search'), 'rev-parse', '--is-inside-work-tree']).toString().trim()).toBe('true');
 
@@ -154,7 +154,7 @@ test('代码库: the code of every note, its scripts too, searched, filtered by 
 	await rfo.click();
 	await expect(app.locator('.detail .code')).toContainText('step = np.linalg.solve(H, -g)');
 	await expect(app.locator('.place')).toHaveCount(2);
-	await expect(app.locator('.place', { hasText: 'Studio 测试夹具' })).toContainText('› 复现');
+	await expect(app.locator('.place', { hasText: 'RetainNote 测试夹具' })).toContainText('› 复现');
 	await app.locator('.place', { hasText: '另一篇笔记' }).click();
 	await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 	await expect(editor(page).locator('.milkdown-code-block', { hasText: 'np.linalg.solve' })).toBeVisible();

@@ -47,7 +47,7 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ⚙ 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: STUDIO_AGENTS_ON), then
+ * ⚙ 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: RETAINNOTE_AGENTS_ON), then
  * Codex's account.
  */
 async function openModels(page: Page) {
@@ -205,21 +205,21 @@ test('an agent whose adapter is missing says so where the answer would be', asyn
 
 test('the server out of reach: said so in its words (not the browser’s), and what was said is back to be sent again', async ({ page }) => {
 	await openAi(page);
-	await page.route('**/api/studio/conversations/*/prompt', (route) => route.abort('failed'));
+	await page.route('**/api/retainnote/conversations/*/prompt', (route) => route.abort('failed'));
 	await tell(page, '环境');
 	await expect(pane(page).locator('.ai-status')).toContainText('连不上 RetainNote 的服务器');
 	await expect(input(page)).toHaveText('环境');
-	await page.unroute('**/api/studio/conversations/*/prompt');
+	await page.unroute('**/api/retainnote/conversations/*/prompt');
 	await pane(page).locator('.ai-status').getByRole('button', { name: '重试' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toContainText('地址');
 
 	// A stop that does not get through: said so, and the conversation shown as it is.
 	await tell(page, '慢慢来');
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
-	await page.route('**/api/studio/conversations/*/cancel', (route) => route.abort('failed'));
+	await page.route('**/api/retainnote/conversations/*/cancel', (route) => route.abort('failed'));
 	await pane(page).locator('.ai-send').click();
 	await expect(page.locator('.studio-toast')).toContainText('连不上 RetainNote 的服务器');
-	await page.unroute('**/api/studio/conversations/*/cancel');
+	await page.unroute('**/api/retainnote/conversations/*/cancel');
 	await pane(page).locator('.ai-send').click();
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 });
@@ -364,25 +364,25 @@ test('what is said is told where the author is: the article open (followed as an
 	try {
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveText(['Studio 测试夹具']);
+		await expect(chips).toHaveText(['RetainNote 测试夹具']);
 		// Something selected in the article: a chip too.
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
-		await expect(chips).toHaveText(['Studio 测试夹具', '选中的内容']);
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		// @ names another article, from the list: a link to it where the @ was, in what is written.
 		await input(page).fill('上下文 看看 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(1);
 		await input(page).press('Enter');
 		await expect(input(page)).toHaveText('上下文 看看 另一篇笔记');
 		await expect(input(page).locator('a')).toHaveText('另一篇笔记');
-		await expect(chips).toHaveText(['Studio 测试夹具', '选中的内容']);
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		// Named once: not offered again.
 		await input(page).pressSequentially('和 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(0);
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(answer).toContainText('当前打开的文章：《Studio 测试夹具》，文件 studio-fixture/index.md；它的写作要求在 studio-fixture/ai/brief.md，先读');
-		await expect(answer).toContainText('这句话选中的是《Studio 测试夹具》（studio-fixture/index.md）的第');
+		await expect(answer).toContainText('当前打开的文章：《RetainNote 测试夹具》，文件 studio-fixture/index.md；它的写作要求在 studio-fixture/ai/brief.md，先读');
+		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（studio-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
 		// The whole paragraph selected: no words of it said apart.
 		await expect(answer).not.toContainText('其中用户选中的');
@@ -415,7 +415,7 @@ test('some words of a paragraph selected: the AI told which, and they stay marke
 	// The last two characters (段落 of 结尾段落。, the full stop left).
 	await page.keyboard.press('ArrowLeft');
 	for (let index = 0; index < 2; index += 1) await page.keyboard.press('Shift+ArrowLeft');
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['Studio 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 	await input(page).click();
 	await expect(editor(page).locator('.is-kept-selection')).toHaveText('段落');
 	await input(page).fill('上下文 这个词');
@@ -434,7 +434,7 @@ test('the article open, retitled, is named anew in its chip; @ offers the pages 
 	try {
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveText(['Studio 测试夹具']);
+		await expect(chips).toHaveText(['RetainNote 测试夹具']);
 		// Retitled: the chip follows, not left as it was till taken off and put back.
 		await page.locator('#article-title-input').fill('改过名的夹具');
 		await expect(chips).toHaveText(['改过名的夹具']);
@@ -488,8 +488,8 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await pane(page).getByRole('button', { name: '显示方式' }).click();
 		await page.getByRole('menuitem', { name: /^全屏/u }).click();
 		await expect(page.locator('#chat-view')).toBeVisible();
-		await pane(page).locator('.ai-user-context').getByRole('button', { name: 'Studio 测试夹具' }).click();
-		await expect(chips).toHaveText(['Studio 测试夹具']);
+		await pane(page).locator('.ai-user-context').getByRole('button', { name: 'RetainNote 测试夹具' }).click();
+		await expect(chips).toHaveText(['RetainNote 测试夹具']);
 		await expect(page.locator('#chat-view')).toBeHidden();
 	} finally {
 		removeArticle('other-note');
@@ -538,7 +538,7 @@ test('a conversation is kept in chats/ as a page: there again once the page is o
 	await tell(page, '几块 记下来');
 	await expect(pane(page).locator('.ai-message .ai-block')).toHaveCount(4);
 	// The tests' chats/ is beside their copy of blog/.
-	const chats = `${process.env.STUDIO_BLOG_DIR}-chats`;
+	const chats = `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 	const kept = () => (existsSync(chats) ? readdirSync(chats) : []).find((name) => existsSync(join(chats, name, 'index.md')) && readFileSync(join(chats, name, 'index.md'), 'utf8').includes('```ask\n几块 记下来\n```')) ?? null;
 	await expect.poll(kept).not.toBeNull();
 	const folder = join(chats, kept()!);
@@ -965,7 +965,7 @@ function keptConversation(turns: number): string {
 		items.push({ kind: 'message', id: `m${turn}`, text: `第 ${turn} 个回答：$E = mc^2$。\n\n\`\`\`python\nprint(${turn})\n\`\`\`\n\n${'说明这一步做了什么。'.repeat(8)}` });
 	}
 	const id = 'chat-20261117-120000';
-	const folder = join(`${process.env.STUDIO_BLOG_DIR}-chats`, id);
+	const folder = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id);
 	mkdirSync(join(folder, 'ai'), { recursive: true });
 	writeFileSync(join(folder, 'index.md'), "---\ntitle: '长对话'\npubDate: '2026-11-17'\ndraft: true\n---\n");
 	writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify({ id, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null, cwd: '/tmp', slug: null, title: '长对话', named: true, created: '2026-11-17T04:00:00.000Z', updated: '2026-11-17T04:00:00.000Z', service: null, configOptions: [], items }));
@@ -1168,7 +1168,7 @@ test('a formula with its $$ written against it (as answers write it) is drawn, a
 });
 
 test('what a turn changed listed under it, looked at, undone; gone back to before something said, its files too; another conversation from an answer; conversations searched', async ({ page }) => {
-	const blog = process.env.STUDIO_BLOG_DIR as string;
+	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
 	const made = (name: string) => join(blog, name);
 	await openAi(page);
 	await tell(page, '写文件 turn-a.md：第一版');

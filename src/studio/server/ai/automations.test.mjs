@@ -190,7 +190,7 @@ test('dispatched to the AI panel (the stand-in agent): the prompt told it, each 
 	const settingsFile = join(root, '.studio-settings.json');
 	// The browser tests' stand-ins only (tests/e2e/fake-agents): never a real AI.
 	const standIns = fileURLToPath(new URL('../../../../tests/e2e/fake-agents', import.meta.url));
-	const agentSettings = new AgentSettings(settingsFile, { env: { STUDIO_TERMINAL_AGENT_DIR: standIns, STUDIO_AGENTS_ON: 'claude' } });
+	const agentSettings = new AgentSettings(settingsFile, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: standIns, RETAINNOTE_AGENTS_ON: 'claude' } });
 	const conversations = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
 	t.after(() => conversations.closeAll());
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels: new PanelModels(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });

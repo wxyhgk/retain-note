@@ -7,25 +7,25 @@ export type NotionShown = { tokenSaved: boolean; name?: string; workspace?: stri
 export type NotionFound = { id: string; kind: 'page' | 'database'; title: string; icon: string; url: string; row: boolean; here: string | null };
 
 export function notionShown(): Promise<NotionShown> {
-	return request('/api/studio/notion');
+	return request('/api/retainnote/notion');
 }
 
 /** The integration's key kept (blank: taken away); whom it lets in. */
 export function saveNotionToken(token: string): Promise<NotionShown> {
-	return request('/api/studio/notion', jsonOptions('PUT', { token }));
+	return request('/api/retainnote/notion', jsonOptions('PUT', { token }));
 }
 
 export function checkNotion(): Promise<NotionShown> {
-	return request('/api/studio/notion/check');
+	return request('/api/retainnote/notion/check');
 }
 
 export async function searchNotion(query: string, signal?: AbortSignal): Promise<NotionFound[]> {
-	return (await request<{ results: NotionFound[] }>(`/api/studio/notion/search?q=${encodeURIComponent(query)}`, { signal })).results;
+	return (await request<{ results: NotionFound[] }>(`/api/retainnote/notion/search?q=${encodeURIComponent(query)}`, { signal })).results;
 }
 
 /** A Notion page or database brought in as pages under `parent` ('' for none): the first, how many pages and files. */
 export function importFromNotion(id: string, kind: 'page' | 'database', parent = ''): Promise<{ slug: string; title: string; pages: number; files: number; missing: string[] }> {
-	return request('/api/studio/notion/import', jsonOptions('POST', { id, kind, parent }));
+	return request('/api/retainnote/notion/import', jsonOptions('POST', { id, kind, parent }));
 }
 
 /** The Notion page the page `slug` was sent to or brought in from, if any. */
@@ -52,5 +52,5 @@ export type NotionSending = {
 };
 
 export function notionSending(id: string): Promise<NotionSending> {
-	return request(`/api/studio/notion/sending/${encodeURIComponent(id)}`);
+	return request(`/api/retainnote/notion/sending/${encodeURIComponent(id)}`);
 }

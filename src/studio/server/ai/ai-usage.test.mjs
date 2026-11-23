@@ -15,7 +15,7 @@ async function folder(t) {
 const DAY = 24 * 3600 * 1000;
 
 test('each usage noted as a line; summed per range, compared with the range before, per model and per AI, and by hour of the week', async (t) => {
-	const file = join(await folder(t), '.studio-cache', 'ai-usage.jsonl');
+	const file = join(await folder(t), '.retainnote-cache', 'ai-usage.jsonl');
 	// A Wednesday at 15:00 local time.
 	const now = new Date(2026, 10, 18, 15, 0, 0);
 	let clock = now.getTime();

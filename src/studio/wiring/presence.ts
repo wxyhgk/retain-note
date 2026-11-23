@@ -13,7 +13,7 @@ export function watchPresence(): void {
 	const say = () => {
 		if (!document.hasFocus() || Date.now() - last < AGAIN_AFTER) return;
 		last = Date.now();
-		void request('/api/studio/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+		void request('/api/retainnote/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
 	};
 	say();
 	window.setInterval(() => {

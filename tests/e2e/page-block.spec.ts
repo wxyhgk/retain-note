@@ -10,7 +10,7 @@ import { appendToFixture, editor, openStudio, removeArticle, resetFixture, saved
 // the page's title (the server changes it as the page is retitled), and shows as a page that opens with a click.
 
 const made: string[] = [];
-const blog = () => process.env.STUDIO_BLOG_DIR!;
+const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 const source = (folder: string) => readFileSync(join(blog(), folder, 'index.md'), 'utf8');
 
 test.beforeEach(() => resetFixture());
@@ -44,7 +44,7 @@ test('/页面 makes a page under the article, linked on its own line, and goes i
 	await expect.poll(savedMarkdown).toContain(`[量子化学笔记](/blog/${folder}/)`);
 
 	// Back in the article above, the line is a page; a click goes into it.
-	await page.locator('#article-list').getByText('Studio 测试夹具', { exact: true }).click();
+	await page.locator('#article-list').getByText('RetainNote 测试夹具', { exact: true }).click();
 	const line = editor(page).locator('p.pm-page-link', { hasText: '量子化学笔记' });
 	await expect(line).toBeVisible();
 	await expect(editor(page).locator('p.pm-page-link')).toHaveCount(1);

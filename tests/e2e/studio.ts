@@ -6,15 +6,15 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export const slug = 'studio-fixture';
 const fixture = fileURLToPath(new URL(`./fixtures/blog/${slug}`, import.meta.url));
 const articles = (): string => {
-	const dir = process.env.STUDIO_BLOG_DIR;
-	if (!dir) throw new Error('STUDIO_BLOG_DIR is not set: run through tests/e2e/playwright.config.ts');
+	const dir = process.env.RETAINNOTE_BLOG_DIR;
+	if (!dir) throw new Error('RETAINNOTE_BLOG_DIR is not set: run through tests/e2e/playwright.config.ts');
 	return dir;
 };
 
 /** The drive (资料库) the Studio shows in the tests: its own folder, emptied and filled by each test. */
 const driveRoot = (): string => {
-	const dir = process.env.STUDIO_DRIVE_DIR;
-	if (!dir) throw new Error('STUDIO_DRIVE_DIR is not set: run through tests/e2e/playwright.config.ts');
+	const dir = process.env.RETAINNOTE_DRIVE_DIR;
+	if (!dir) throw new Error('RETAINNOTE_DRIVE_DIR is not set: run through tests/e2e/playwright.config.ts');
 	return dir;
 };
 

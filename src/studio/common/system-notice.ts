@@ -1,5 +1,5 @@
 /**
- * Says something in the Mac's Notification Center, in Studio.app: its page (a WKWebView) has no web notifications, so
+ * Says something in the Mac's Notification Center, in RetainNote.app: its page (a WKWebView) has no web notifications, so
  * it asks the app, going to `studio-action://notify?…` in a frame of its own (the app does that itself, the frame goes
  * nowhere; tools/studio-app/src/notice.rs). The app says it only while none of its windows is the one in front. In a
  * browser, nothing: there the page's own tab title and message say it.

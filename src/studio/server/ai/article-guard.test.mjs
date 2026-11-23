@@ -22,7 +22,7 @@ test('an article’s text edited by an AI’s file tool as any file; its propert
 	const edit = (oldText, id = 'e1') => guard.before({ toolName: 'edit', toolCallId: id, input: { path: 'ts/index.md', edits: [{ oldText, newText: 'x' }] } }, cwd);
 	assert.equal(edit('第二段。'), undefined);
 	// Words that are in its text too, but also in its properties: refused (where it would change is not sure).
-	assert.match(edit('title').reason, /studio update-page --slug ts/u);
+	assert.match(edit('title').reason, /retainnote update-page --slug ts/u);
 	assert.match(edit("title: '过渡态'").reason, /属性里/u);
 	assert.match(guard.before({ toolName: 'write', toolCallId: 'w', input: { path: join(cwd, 'ts', 'index.md') } }, cwd).reason, /update-page/u);
 	assert.match(guard.before({ toolName: 'write', toolCallId: 'w2', input: { path: 'new-page/index.md' } }, cwd).reason, /create-page/u);

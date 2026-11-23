@@ -103,7 +103,7 @@ function repoRow(repository) {
 	return h(
 		'div',
 		{ class: 'r-repo', 'data-repo': repository.id },
-		h('div', { class: 'r-repo-head' }, h('button', { class: 'r-name', onclick: () => go({ repo: repository.id }) }, repository.name), h('span', { class: 'r-tag' }, repository.own ? 'Studio' : '本机')),
+		h('div', { class: 'r-repo-head' }, h('button', { class: 'r-name', onclick: () => go({ repo: repository.id }) }, repository.name), h('span', { class: 'r-tag' }, repository.own ? 'RetainNote' : '本机')),
 		repository.description ? h('p', { class: 'r-description' }, repository.description) : null,
 		repository.problem
 			? h('p', { class: 'r-error r-small' }, repository.problem)
@@ -120,7 +120,7 @@ function repoRow(repository) {
 }
 
 function newPanel() {
-	const status = h('p', { class: 'r-small r-muted' }, '建在 Studio 的 repos/ 里（不进博客的 git），自带 git 和 README。');
+	const status = h('p', { class: 'r-small r-muted' }, '建在 RetainNote 的 repos/ 里（不进博客的 git），自带 git 和 README。');
 	const name = h('input', { type: 'text', id: 'repo-new-name', placeholder: '仓库名，比如 ts-search', autocomplete: 'off', spellcheck: 'false' });
 	const description = h('input', { type: 'text', id: 'repo-new-description', placeholder: '一句话说明它是做什么的（写进 README）' });
 	const form = h(
@@ -203,7 +203,7 @@ function about(repository) {
 		h(
 			'div',
 			{ class: 'r-meta' },
-			h('span', { class: 'r-tag' }, repository.own ? 'Studio' : '本机'),
+			h('span', { class: 'r-tag' }, repository.own ? 'RetainNote' : '本机'),
 			repository.branch ? h('span', {}, '分支 ', h('strong', {}, repository.branch)) : null,
 			repository.commit ? h('span', { title: repository.commit.author }, `${repository.commit.hash} · ${when(repository.commit.time)}：${repository.commit.subject}`) : null,
 			repository.changes ? h('span', {}, h('strong', {}, `${repository.changes} 处`), ' 没提交的改动') : null,

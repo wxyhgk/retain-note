@@ -7,7 +7,7 @@ import { openSettings, openStudio, resetFixture } from './studio.ts';
 
 // 语言: the Studio's, chosen in its settings (or the system's); the page and what the server says are in it.
 
-const settingsFile = () => join(process.env.STUDIO_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 const savedLocale = () => {
 	try {
 		return JSON.parse(readFileSync(settingsFile(), 'utf8')).locale;
@@ -41,7 +41,7 @@ test('语言 is chosen in the settings (no 保存: chosen, it is so), kept there
 test('the server says why it cannot, in the language asked', async ({ page }) => {
 	await openStudio(page);
 	const answer = await page.evaluate(async () => {
-		const response = await fetch('/api/studio/settings/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale: 'xx' }) });
+		const response = await fetch('/api/retainnote/settings/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale: 'xx' }) });
 		return { status: response.status, body: await response.json() };
 	});
 	expect(answer).toEqual({ status: 400, body: { error: '没有这种语言' } });

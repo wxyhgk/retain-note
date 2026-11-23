@@ -11,7 +11,7 @@ const block = (page: Page) => editor(page).locator('.bookmark-block');
 
 /** Answers the dev server's reading of pages: each address with this, or an error. */
 async function answerPreviews(page: Page, answers: Record<string, { title: string; description?: string; image?: string; site?: string } | string>) {
-	await page.route('**/api/studio/plugins/bookmark/preview?*', async (route) => {
+	await page.route('**/api/retainnote/plugins/bookmark/preview?*', async (route) => {
 		const url = new URL(route.request().url()).searchParams.get('url') ?? '';
 		const answer = answers[url];
 		if (typeof answer === 'string' || !answer) {

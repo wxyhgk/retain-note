@@ -1,24 +1,30 @@
 //! The Studio as a Mac app.
 //!
 //! It shows the Studio's server's `/studio` in a window: the Studio's own (`src/studio/serve.mjs`, not the blog's
-//! `astro dev`). While it runs it writes `.studio-cache/server.json` (its pid and address); when that names a live
+//! `astro dev`). While it runs it writes `.retainnote-cache/server.json` (its pid and address); when that names a live
 //! server the app uses it and leaves it alone. Otherwise the app runs it itself and the server lives as long as the
 //! app does: its stdin is a pipe from the app, and when that closes (the app quits, or crashes) the server stops. Its
-//! output goes to `.studio-cache/server.log`. When that server ends with the app still open, the app writes how it
-//! ended (the signal or the exit code, and what was running then) to `.studio-cache/server-exits.log` and starts it
-//! again; the log of the run before is kept as `.studio-cache/server.previous.log`. A version of the blog from before
-//! the Studio had a server of its own (the last good version may be one) is run as it was: `astro dev`, its files in
-//! `.astro/` (`ServerFiles`).
+//! output goes to `.retainnote-cache/server.log`. When that server ends with the app still open, the app writes how it
+//! ended (the signal or the exit code, and what was running then) to `.retainnote-cache/server-exits.log` and starts
+//! it again; the log of the run before is kept as `.retainnote-cache/server.previous.log`. A version of the blog from
+//! before the Studio had a server of its own (the last good version may be one) is run as it was: `astro dev`, its
+//! files in `.astro/` (`ServerFiles`).
+//!
+//! The cache was `.studio-cache/` before 2026-11-23 (`OLD_CACHE`): a version of the code from before keeps its files
+//! there, and a server of before may still be running, said there; a version of after (`NEW_NAMES`) has the old folder
+//! moved to the new name before its server starts (here, and by the server itself for the notes' cache).
 //!
 //! A Studio that does not finish starting (its own code broken by an edit: the server does not start, or its page never
-//! says it has started) is offered as it was last time it started (`.studio-cache/last-good.json`, kept by the server):
-//! that commit checked out in `.studio-cache/rescue`, the articles and the rest linked to the real ones, run in safe mode.
+//! says it has started) is offered as it was last time it started (`.retainnote-cache/last-good.json`, kept by the
+//! server): that commit checked out in `.retainnote-cache/rescue`, the articles and the rest linked to the real ones, run
+//! in safe mode.
 //!
 //! An app opened from the Finder gets almost no PATH, so the server is started with the
 //! environment of a login shell: it finds node and cargo, and the Studio's terminal gets the
 //! programs the author has in their own terminal.
 //!
-//! Which Studio: `STUDIO_REPO` when the app runs, or the one it was built for (build.sh); the notes are the ones its
+//! Which Studio: `RETAINNOTE_REPO` (or `STUDIO_REPO`, its name before) when the app runs, or the one it was built for
+//! (build.sh); the notes are the ones its
 //! `.studio-local.json` names.
 //!
 //! Its windows open where they were left, as large as they were (`windows.json` in the app's own folder, Application
@@ -418,11 +424,12 @@ fn watch_start(app: AppHandle, url: Url) {
             app.state::<State>().studio_open.store(false, Ordering::Relaxed);
             let _ = window.navigate(Url::parse("tauri://localhost/index.html").unwrap());
         }
-        offer_rescue(&app, "RetainNote 打开了，但两分多钟还没有启动完：可能是它自己的代码被改坏了（看 .studio-cache/server.log 和页面上的错误）。");
+        offer_rescue(&app, "RetainNote 打开了，但两分多钟还没有启动完：可能是它自己的代码被改坏了（看 .retainnote-cache/server.log 和页面上的错误）。");
     });
 }
 
-/// Whether the Studio at `url` has said it started (GET /api/studio/started).
+/// Whether the Studio at `url` has said it started (GET /api/studio/started: the API's address before 2026-11-23,
+/// which servers of every version answer, the last good version's too).
 fn has_started(url: &Url) -> bool {
     let host = url.host_str().unwrap_or("localhost").trim_matches(['[', ']']).to_owned();
     let port = url.port_or_known_default().unwrap_or(80);
@@ -475,9 +482,9 @@ fn choose(app: &AppHandle, action: &str) {
     }
 }
 
-/// The commit kept as the last good version (`.studio-cache/last-good.json`), if any.
+/// The commit kept as the last good version (`.retainnote-cache/last-good.json`, or the old cache's), if any.
 fn last_good(repo: &Path) -> Option<String> {
-    let text = fs::read_to_string(repo.join(".studio-cache/last-good.json")).ok()?;
+    let text = [NEW_CACHE, OLD_CACHE].iter().find_map(|cache| fs::read_to_string(repo.join(cache).join("last-good.json")).ok())?;
     let kept: serde_json::Value = serde_json::from_str(&text).ok()?;
     let commit = kept.get("commit")?.as_str()?.to_owned();
     (commit.len() >= 7 && commit.chars().all(|c| c.is_ascii_hexdigit())).then_some(commit)
@@ -486,10 +493,10 @@ fn last_good(repo: &Path) -> Option<String> {
 /// What a rescue links to the real ones: the author's things, and what the code needs that git does not hold.
 const LINKED: &[&str] = &["blog", "apps", "chats", ".studio-settings.json", ".studio-trash", ".studio-local.json", "node_modules", "third_party/milkdown"];
 
-/// The last good version made ready in `.studio-cache/rescue` (the Studio's folder as it was in that commit, the
-/// author's things linked in): its folder.
+/// The last good version made ready in `.retainnote-cache/rescue` (`.studio-cache/rescue` for a version of the code from
+/// before the new name; the Studio's folder as it was in that commit, the author's things linked in): its folder.
 fn prepare_rescue(repo: &Path, commit: &str, git: &Path) -> Result<PathBuf, String> {
-    let place = repo.join(".studio-cache").join("rescue");
+    let place = repo.join(cache_of(repo)).join("rescue");
     let run_in = |dir: &Path, args: &[&str]| -> Result<Vec<u8>, String> {
         let done = Command::new(git).arg("-C").arg(dir).args(args).output().map_err(|error| error.to_string())?;
         if done.status.success() { Ok(done.stdout) } else { Err(String::from_utf8_lossy(&done.stderr).trim().to_owned()) }
@@ -562,7 +569,8 @@ fn rescue(app: &AppHandle) -> Result<Url, String> {
     stop_started(app);
     app.state::<State>().rescuing.store(true, Ordering::Relaxed);
     show(app, "正在启动上次能正常启动的版本…", false);
-    let server = start_in(app, &place, &[("STUDIO_RESCUE", "1")])?;
+    // By both names: the last good version may be of before the new one.
+    let server = start_in(app, &place, &[("RETAINNOTE_RESCUE", "1"), ("STUDIO_RESCUE", "1")])?;
     let url = Url::parse(&server.url)
         .and_then(|url| url.join("studio?safe=rescue"))
         .map_err(|error| format!("服务器的地址不对：{error}"))?;
@@ -572,7 +580,7 @@ fn rescue(app: &AppHandle) -> Result<Url, String> {
 
 /// The Studio's address: the running server's, or one started for the blog.
 fn find_or_start(app: &AppHandle) -> Result<Url, String> {
-    let repo = blog().ok_or("找不到 RetainNote 的文件夹。在 RetainNote 的仓库里运行 tools/studio-app/build.sh 重新生成这个应用，或者用 STUDIO_REPO 指明文件夹。")?;
+    let repo = blog().ok_or("找不到 RetainNote 的文件夹。在 RetainNote 的仓库里运行 tools/studio-app/build.sh 重新生成这个应用，或者用 RETAINNOTE_REPO 指明文件夹。")?;
     let server = match running(&repo) {
         Some(server) => server,
         None => {
@@ -589,9 +597,10 @@ fn find_or_start(app: &AppHandle) -> Result<Url, String> {
 }
 
 fn blog() -> Option<PathBuf> {
-    env::var_os("STUDIO_REPO")
+    env::var_os("RETAINNOTE_REPO")
+        .or_else(|| env::var_os("STUDIO_REPO"))
         .map(PathBuf::from)
-        .or_else(|| option_env!("STUDIO_REPO").map(PathBuf::from))
+        .or_else(|| option_env!("RETAINNOTE_REPO").or(option_env!("STUDIO_REPO")).map(PathBuf::from))
         .filter(|repo| repo.join("src/studio/serve.mjs").is_file())
 }
 
@@ -605,8 +614,39 @@ struct ServerFiles {
     exits: &'static str,
 }
 
+/// RetainNote's cache folder, and its name before 2026-11-23.
+const NEW_CACHE: &str = ".retainnote-cache";
+const OLD_CACHE: &str = ".studio-cache";
+
+/// What a version of the code has that knows the new names (the cache's among them): a version without it keeps its
+/// files in the old cache.
+const NEW_NAMES: &str = "src/studio/server/own-names.mjs";
+
+/// The cache a version of the code at `repo` keeps its files in.
+fn cache_of(repo: &Path) -> &'static str {
+    if repo.join(NEW_NAMES).is_file() { NEW_CACHE } else { OLD_CACHE }
+}
+
+/// The cache by its old name moved to its new one, for a version of the code that has it there, before anything is
+/// written in it (the server's log, by `start_in`): not when the new one is there already (the old one is then left
+/// as it is), nor when there is none. The server does the same, for the notes' cache too.
+fn move_old_cache(repo: &Path) {
+    let (old, new) = (repo.join(OLD_CACHE), repo.join(NEW_CACHE));
+    if cache_of(repo) == NEW_CACHE && !new.exists() && fs::symlink_metadata(&old).map(|meta| meta.is_dir()).unwrap_or(false) {
+        let _ = fs::rename(&old, &new);
+    }
+}
+
 fn server_files(repo: &Path) -> ServerFiles {
-    if repo.join("src/studio/serve.mjs").is_file() {
+    if repo.join(NEW_NAMES).is_file() {
+        ServerFiles {
+            own: true,
+            lock: ".retainnote-cache/server.json",
+            log: ".retainnote-cache/server.log",
+            previous: ".retainnote-cache/server.previous.log",
+            exits: ".retainnote-cache/server-exits.log",
+        }
+    } else if repo.join("src/studio/serve.mjs").is_file() {
         ServerFiles {
             own: true,
             lock: ".studio-cache/server.json",
@@ -625,18 +665,27 @@ fn server_files(repo: &Path) -> ServerFiles {
     }
 }
 
-/// The blog's Studio server, if one is running.
+/// The blog's Studio server, if one is running: said where this version of the code says it, else (a server of the
+/// version before the cache's new name, still running) in the old cache.
 fn running(repo: &Path) -> Option<DevServer> {
-    let server: DevServer =
-        serde_json::from_str(&fs::read_to_string(repo.join(server_files(repo).lock)).ok()?).ok()?;
-    (unsafe { libc::kill(server.pid, 0) } == 0).then_some(server)
+    server_locks(repo).iter().find_map(|lock| {
+        let server: DevServer = serde_json::from_str(&fs::read_to_string(repo.join(lock)).ok()?).ok()?;
+        (unsafe { libc::kill(server.pid, 0) } == 0).then_some(server)
+    })
+}
+
+/// Where a running server of `repo` may say it is, the first where this version of its code says it.
+fn server_locks(repo: &Path) -> Vec<&'static str> {
+    let own = server_files(repo).lock;
+    let old = ".studio-cache/server.json";
+    if own == old || !own.starts_with(NEW_CACHE) { vec![own] } else { vec![own, old] }
 }
 
 /// The server's lifeline: when its stdin (a pipe from the app) closes, it removes its lock file (either kind's, the one
 /// naming it) and stops. Run in the blog's folder, where the lock file is. `--import` runs it in each worker thread
 /// too (pi resizes a picture it reads in one), whose stdin is no pipe and ends at once: there it does nothing, or the
 /// server would stop whenever a worker starts.
-const LIFELINE: &str = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.studio-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
+const LIFELINE: &str = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.studio-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
 
 fn start(app: &AppHandle, repo: &Path) -> Result<DevServer, String> {
     start_in(app, repo, &[])
@@ -647,6 +696,7 @@ fn start_in(app: &AppHandle, repo: &Path, extra: &[(&str, &str)]) -> Result<DevS
     let env = login_env();
     let node = which("node", env.get("PATH").map_or("", String::as_str))
         .ok_or("找不到 node。在终端里装好 node（node --version 能用）以后再打开。")?;
+    move_old_cache(repo);
     let files = server_files(repo);
     let log_path = repo.join(files.log);
     if let Some(folder) = log_path.parent() {
@@ -1134,6 +1184,61 @@ mod tests {
         assert_eq!(fs::read_to_string(place.join("blog/note/index.md")).unwrap(), "# 新写的");
         assert!(git(&top, &["worktree", "list"]).lines().count() == 1, "no worktree of the repository");
         let _ = fs::remove_dir_all(&top);
+    }
+
+    /// A server found where it says it is: in the new cache, or (one of the version before, still running) in the old
+    /// one; the new one first. A version of before is looked for in its own cache only.
+    #[test]
+    fn the_server_is_found_in_the_new_cache_then_the_old_one() {
+        let repo = env::temp_dir().join(format!("studio-lock-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&repo);
+        fs::create_dir_all(repo.join("src/studio/server")).unwrap();
+        fs::write(repo.join("src/studio/serve.mjs"), "").unwrap();
+        let alive = std::process::id();
+        let say = |cache: &str, url: &str| {
+            fs::create_dir_all(repo.join(cache)).unwrap();
+            fs::write(repo.join(cache).join("server.json"), format!("{{\"pid\":{alive},\"url\":\"{url}\"}}")).unwrap();
+        };
+        // A version of before: its own cache only.
+        say(NEW_CACHE, "http://localhost:1/");
+        assert!(running(&repo).is_none());
+        say(OLD_CACHE, "http://localhost:2/");
+        assert_eq!(running(&repo).unwrap().url, "http://localhost:2/");
+        // A version of after: the new cache first, the old one when the new one says nothing (or names no live server).
+        fs::write(repo.join(NEW_NAMES), "").unwrap();
+        assert_eq!(running(&repo).unwrap().url, "http://localhost:1/");
+        fs::write(repo.join(NEW_CACHE).join("server.json"), "{\"pid\":999999,\"url\":\"http://localhost:3/\"}").unwrap();
+        assert_eq!(running(&repo).unwrap().url, "http://localhost:2/");
+        fs::remove_file(repo.join(OLD_CACHE).join("server.json")).unwrap();
+        assert!(running(&repo).is_none());
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    /// The old cache moved to the new name for a version of after, all in it; left when the new one is there, and for
+    /// a version of before.
+    #[test]
+    fn the_old_cache_is_moved_for_a_version_that_has_the_new_name() {
+        let repo = env::temp_dir().join(format!("studio-move-cache-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&repo);
+        fs::create_dir_all(repo.join(OLD_CACHE)).unwrap();
+        fs::create_dir_all(repo.join("src/studio/server")).unwrap();
+        fs::write(repo.join(OLD_CACHE).join("last-good.json"), "{\"commit\":\"abcdef1\"}").unwrap();
+        // Before: left.
+        move_old_cache(&repo);
+        assert!(repo.join(OLD_CACHE).is_dir() && !repo.join(NEW_CACHE).exists());
+        assert_eq!(last_good(&repo).as_deref(), Some("abcdef1"));
+        // After: moved, its files with it.
+        fs::write(repo.join(NEW_NAMES), "").unwrap();
+        move_old_cache(&repo);
+        assert!(!repo.join(OLD_CACHE).exists());
+        assert!(repo.join(NEW_CACHE).join("last-good.json").is_file());
+        assert_eq!(last_good(&repo).as_deref(), Some("abcdef1"));
+        // Both there: each left as it is.
+        fs::create_dir_all(repo.join(OLD_CACHE)).unwrap();
+        fs::write(repo.join(OLD_CACHE).join("server.log"), "old").unwrap();
+        move_old_cache(&repo);
+        assert!(repo.join(OLD_CACHE).join("server.log").is_file() && !repo.join(NEW_CACHE).join("server.log").exists());
+        let _ = fs::remove_dir_all(&repo);
     }
 
     /// The lifeline: a worker thread started (as pi's for a picture) leaves the server and its lock file be; the app's

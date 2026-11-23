@@ -3,6 +3,7 @@ import { createServer } from 'node:net';
 
 import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { bothEnv } from '../own-names.mjs';
 
 /**
  * The project apps' development servers (docs/apps-design.md): one started when its window is opened, on a port of
@@ -131,7 +132,7 @@ export class ProjectApps {
 		this.#write(app, `$ ${argv.join(' ')}\n`);
 		const child = spawn(loginShell(this.shell), ['-lc', 'exec "$@"', 'studio-app', ...argv], {
 			cwd,
-			env: { ...process.env, ...this.env(), PORT: String(app.port), STUDIO_APP_BASE: app.base },
+			env: { ...process.env, ...this.env(), PORT: String(app.port), ...bothEnv({ APP_BASE: app.base }) },
 			stdio: ['ignore', 'pipe', 'pipe'],
 			// Its own process group: stopping it stops what it started (npm → vite).
 			detached: true,

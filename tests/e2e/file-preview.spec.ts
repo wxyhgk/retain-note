@@ -53,7 +53,7 @@ test('a sound played in the Studio; a zip, which it cannot show, goes to its pro
 	await editor(page).getByRole('link', { name: 'note.m4a' }).click();
 	await expect(blockSheet(page).locator('audio.file-preview-player')).toHaveAttribute('src', /assets\/note\.m4a/u);
 	await page.keyboard.press('Escape');
-	const opened = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/studio/articles/${slug}/open`));
+	const opened = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/retainnote/articles/${slug}/open`));
 	await editor(page).getByRole('link', { name: 'run.zip' }).click();
 	expect((await opened).postDataJSON().path).toBe('assets/run.zip');
 	await expect(blockSheet(page)).toHaveCount(0);

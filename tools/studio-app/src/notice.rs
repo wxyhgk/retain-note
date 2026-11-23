@@ -4,7 +4,7 @@
 //! shown again if it was shut.
 //!
 //! NSUserNotificationCenter, as tauri-plugin-notification's own (notify-rust) on the Mac: the newer UserNotifications
-//! framework wants an app signed with a developer's certificate, and Studio.app is signed ad hoc (build.sh).
+//! framework wants an app signed with a developer's certificate, and RetainNote.app is signed ad hoc (build.sh).
 #![allow(deprecated)]
 
 use std::sync::OnceLock;

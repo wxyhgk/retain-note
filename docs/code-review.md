@@ -15,11 +15,11 @@
 
 | # | 问题 | 位置 | 后果 |
 |---|---|---|---|
-| 1 | ~~在 Studio 里「提交」文章会把 `ai/` 一起提交（`git add -A -- blog/<slug>`，`.gitignore` 只排除了 `ai/history/`）~~ 已修 27df566 | `src/studio/server/articles/article-git.mjs:73` | 仓库 `wxyhgk.github.io` 是公开的：`ai/brief.md`，以及 ⌥↩ 时 AI 写的 `ai/work/` 脚本、数据、记录，推送后都公开 |
-| 2 | ~~小程序的 `studio.fetch` 不限制目标地址，能访问 `127.0.0.1:4321` 上 Studio 自己的接口。服务器发出的请求没有 Origin，所以安全检查直接放行~~ 已修 27df566 | `src/studio/server/apps/mini-apps.mjs`（`proxyFetch`） | 一个只有 `net` 权限的小程序，可以先改「AI 助手」的命令，再触发 ⌥↩，从而在本机执行任意命令；也能访问本机别的服务 |
+| 1 | ~~在 RetainNote 里「提交」文章会把 `ai/` 一起提交（`git add -A -- blog/<slug>`，`.gitignore` 只排除了 `ai/history/`）~~ 已修 27df566 | `src/studio/server/articles/article-git.mjs:73` | 仓库 `wxyhgk.github.io` 是公开的：`ai/brief.md`，以及 ⌥↩ 时 AI 写的 `ai/work/` 脚本、数据、记录，推送后都公开 |
+| 2 | ~~小程序的 `studio.fetch` 不限制目标地址，能访问 `127.0.0.1:4321` 上 RetainNote 自己的接口。服务器发出的请求没有 Origin，所以安全检查直接放行~~ 已修 27df566 | `src/studio/server/apps/mini-apps.mjs`（`proxyFetch`） | 一个只有 `net` 权限的小程序，可以先改「AI 助手」的命令，再触发 ⌥↩，从而在本机执行任意命令；也能访问本机别的服务 |
 | 3 | ~~小程序的桥只认「这个 iframe」，不管里面现在是哪个页面~~ 已修 27df566 | `src/studio/panels/mini-apps.ts` | 小程序里点开的外部网页，也能用这个小程序的权限调桥 |
-| 4 | ~~`/studio-apps/…` 和 Studio 同一个来源，又没有加沙盒的 CSP~~ 已修 27df566；2026-10-28 作者要小程序不用沙盒，改成按 `Sec-Fetch-Site` 拒绝别的网站打开 | `src/plugins/studio-dev.mjs`（小程序文件的路由） | 任何网站 `window.open` 这个地址，小程序代码就以 Studio 的身份运行，能调用全部接口 |
-| 5 | ~~来源检查放行任何端口的 `http://localhost`~~ 已修 27df566 | `studio-dev.mjs` 的安全检查 | 本机别的开发服务器上的页面，也能读、写 Studio 接口（终端、AI 助手、⌥↩ 都在其中） |
+| 4 | ~~`/studio-apps/…` 和 RetainNote 同一个来源，又没有加沙盒的 CSP~~ 已修 27df566；2026-10-28 作者要小程序不用沙盒，改成按 `Sec-Fetch-Site` 拒绝别的网站打开 | `src/plugins/studio-dev.mjs`（小程序文件的路由） | 任何网站 `window.open` 这个地址，小程序代码就以 RetainNote 的身份运行，能调用全部接口 |
+| 5 | ~~来源检查放行任何端口的 `http://localhost`~~ 已修 27df566 | `studio-dev.mjs` 的安全检查 | 本机别的开发服务器上的页面，也能读、写 RetainNote 接口（终端、AI 助手、⌥↩ 都在其中） |
 | 6 | ~~`.studio-settings.json` 有五个模块各自读、改、写，没有统一的锁；AI 助手保存时还把文件权限从 600 改成了 644~~ 已修 27df566 | `agent-settings.mjs`、`ai-settings.mjs`、`drive.mjs`、`compute-hosts.mjs`、`plugin-settings.mjs` | 存着 API key 的文件变成谁都能读；两处同时保存，有一方的设置会丢（资料库路径、AI key、计算服务器） |
 
 ### P1：会丢数据或结果错
@@ -35,7 +35,7 @@
 | 13 | ~~文章改名（发布时会自动改名）后，正在跑的计算任务就找不到了；取消时也不会去停远端的任务~~ 已修 1e0f133（取消一个已经失联的任务仍然不会去停远端进程） | `plugins/job/server/job-runs.mjs` |
 | 14 | ~~资料库文字索引里的路径没有检查，可以删或读资料库外面的 `.txt`（资料库可能是共享的 Dropbox）~~ 已修 1e0f133 | `drive-text.mjs` |
 | 15 | ~~新建子页面时复制上级的文件，中间的文件夹如果是链接，会把外面的文件复制进来~~ 已修 1e0f133 | `article-repository.mjs` 的 `create` |
-| 16 | ~~小程序加载不了自己文件夹里的其他文件（`./data.json`、模块脚本），因为没有跨域头；可技能里写了可以这么用~~ 已修 27df566：其实是 Astro 开发服务器拦截所有跨站子资源，改为 `studio.appFile(name)` 由 Studio 代读 | 小程序文件的路由 |
+| 16 | ~~小程序加载不了自己文件夹里的其他文件（`./data.json`、模块脚本），因为没有跨域头；可技能里写了可以这么用~~ 已修 27df566：其实是 Astro 开发服务器拦截所有跨站子资源，改为 `studio.appFile(name)` 由 RetainNote 代读 | 小程序文件的路由 |
 
 ### P2：健壮性
 
@@ -66,4 +66,4 @@
 9. ~~`inline-math.ts`（1317 行，现在在 `packages/editor-kit/math/`）可以机械地拆成几块~~ 已拆成 `math/inline/` 下的几块；它自己又写了一套公式切分规则，和 remark-math 不一致（这条还在）。
 10. `studio-editor.ts` 应该拆成 Crepe 配置、长文章分段加载、审阅、⌥↩ 标记几块。
 11. 目录、滚动锚定、页面快照读的是编辑器的 DOM，不是文档本身。所以折叠块、分栏里的标题不在目录里。
-12. 「这次写入是 Studio 自己发起的」要靠约 15 处调用各自记得包一层，应该收进 `src/studio/api/` 里统一处理。
+12. 「这次写入是 RetainNote 自己发起的」要靠约 15 处调用各自记得包一层，应该收进 `src/studio/api/` 里统一处理。

@@ -11,7 +11,7 @@ import { editor, openStudio, resetFixture, saveStatus, savedMarkdown, slug } fro
 
 test.beforeEach(() => {
 	resetFixture();
-	rmSync(join(process.env.STUDIO_BLOG_DIR!, slug, 'ai', 'history'), { recursive: true, force: true });
+	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'ai', 'history'), { recursive: true, force: true });
 });
 
 test('a save keeps the article as it was before; saved again soon, nothing more; it comes back through review', async ({ page }) => {

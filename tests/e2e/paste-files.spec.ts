@@ -8,7 +8,7 @@ import { appendToFixture, editor, fixtureHas, openStudio, removeArticle, resetFi
 // structure's `@file`) come along into that page's folder, as SiYuan's do between notebooks.
 
 const OTHER = 'paste-other';
-const inBlog = (...path: string[]) => join(process.env.STUDIO_BLOG_DIR!, ...path);
+const inBlog = (...path: string[]) => join(process.env.RETAINNOTE_BLOG_DIR!, ...path);
 const other = () => readFileSync(inBlog(OTHER, 'index.md'), 'utf8');
 function writeOther(path: string, content: string | Buffer): void {
 	mkdirSync(dirname(inBlog(OTHER, path)), { recursive: true });

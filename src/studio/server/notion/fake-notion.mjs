@@ -138,7 +138,7 @@ export class FakeNotion {
 		const parts = route.split('/').filter(Boolean);
 		const missing = { status: 404, body: { object: 'error', code: 'object_not_found', message: 'Could not find it.' } };
 		const list = (results) => ({ status: 200, body: { object: 'list', results, has_more: false, next_cursor: null } });
-		if (route === '/users/me') return { status: 200, body: { object: 'user', name: 'Studio', bot: { workspace_name: '我的工作区', workspace_limits: { max_file_upload_size_in_bytes: this.largestFile } } } }; // i18n-ignore: the stand-in workspace's name
+		if (route === '/users/me') return { status: 200, body: { object: 'user', name: 'RetainNote', bot: { workspace_name: '我的工作区', workspace_limits: { max_file_upload_size_in_bytes: this.largestFile } } } }; // i18n-ignore: the stand-in workspace's name
 		if (route === '/search') {
 			const words = String(json?.query ?? '');
 			return list([...this.objects.values()].filter((thing) => !thing.archived && (thing.object === 'database' ? thing.title : Object.values(thing.properties).find((p) => p.type === 'title').title).map((part) => part.plain_text).join('').includes(words)));

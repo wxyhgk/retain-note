@@ -4,12 +4,12 @@ import type { SemanticProgress } from '../api/semantic.ts';
 export type DiskChange = { slug: string; paths: string[] };
 
 /**
- * The server's news, one line for the page (`/api/studio/events`; a browser keeps few lines open to one server): what
+ * The server's news, one line for the page (`/api/retainnote/events`; a browser keeps few lines open to one server): what
  * changed in `blog/` (its messages), a page app's files changed (`app-changed`). The browser reconnects by itself if
  * the server restarts.
  */
 let line: EventSource | null = null;
-const news = () => (line ??= new EventSource('/api/studio/events'));
+const news = () => (line ??= new EventSource('/api/retainnote/events'));
 
 /**
  * Listens to the server for changes in `blog/`, from the terminal, Finder
