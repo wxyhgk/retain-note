@@ -32,6 +32,8 @@ type ReadingParts = {
 	title(slug: string): string | null;
 	/** Another article opened (for a bookmark of it chosen in ⌘K). */
 	open(slug: string): void;
+	/** 专注模式 turned on or off: the window's chrome goes with it (the card alone). */
+	focusChanged?(on: boolean): void;
 };
 
 /** Typed in a field of its own (the AI panel's, a dialog's), not the article. */
@@ -47,7 +49,7 @@ export function createReading(parts: ReadingParts) {
 		keys: BOOKMARK_KEYS,
 	});
 	const list = createBookmarkList(parts.rail, bookmarks, () => parts.outline.draw());
-	const focus = createFocusMode({ panel: parts.panel, scroller: () => parts.scroller });
+	const focus = createFocusMode({ panel: parts.panel, scroller: () => parts.scroller, changed: (on) => parts.focusChanged?.(on) });
 	let round = 0;
 
 	function searchBookmarks(): void {

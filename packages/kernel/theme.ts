@@ -58,7 +58,11 @@ export const DESIGN_TOKENS: readonly DesignToken[] = [
 	token('editor-line-height', '--studio-editor-line-height', 'number', '1.72', t('正文行高')),
 	token('title-size', '--studio-title-size', 'length', 'clamp(32px, 3.2vw, 44px)', t('标题字号')),
 	token('sidebar-width', '--studio-sidebar-width', 'length', '250px', t('左栏宽度')),
-	token('panel-width', '--studio-panel-width', 'length', '340px', t('右栏宽度（拖动过就按拖动的）')),
+	token('panel-width', '--studio-panel-width', 'length', '360px', t('右栏宽度（拖动过就按拖动的）')),
+	token('chrome', '--studio-chrome', 'color', '#f1f1f3', t('窗口底色：左栏、顶栏，页面卡片外面')),
+	token('card-gutter', '--studio-card-gutter', 'length', '8px', t('页面卡片离窗口边的距离')),
+	token('card-radius', '--studio-card-radius', 'length', '10px', t('页面卡片的圆角')),
+	token('toolbar-height', '--studio-toolbar-height', 'length', '46px', t('顶栏高度')),
 ];
 
 export type TokenName = (typeof DESIGN_TOKENS)[number]['name'];

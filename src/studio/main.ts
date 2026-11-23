@@ -84,7 +84,7 @@ import { createSidePanel } from './panels/side-panel';
 import { createTerminalPane } from './panels/terminal';
 import { createMiniApps } from './panels/mini-apps';
 import { showToast } from './common/toast';
-import { createTopBar } from './shell/top-bar';
+import { createTopBar, wordCounter } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
@@ -120,6 +120,15 @@ providePlugins({ info: studioPluginInfo, setEnabled: setStudioPluginEnabled });
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
 mountShell(shell, {
 	search: () => quickFind.open(),
+	leaveFocus: () => reading.focus.leave(),
+	showWords: () => {
+		// The 字数 tab, where the word-count plugin is on.
+		try {
+			sidePanel.show('word-count');
+		} catch {
+			// No such tab (the plugin off): the count in the bar is all there is.
+		}
+	},
 	showView: (view) => showView(view),
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
@@ -203,6 +212,7 @@ const reading = createReading({
 		showView('editor');
 		void session.open(slug);
 	},
+	focusChanged: (on) => shellState.set({ focus: on }),
 });
 // Display formulas wider than the page: in lines, or smaller, not scrolled (fit-formulas.ts).
 keepFormulasFitted(editorScroll);
@@ -856,6 +866,9 @@ const session = new ArticleSession(
 );
 // Not while an article is being shown: its files are read once it is (a book's take a while).
 session.subscribe(() => saveState !== 'loading' && filePanel.sourceChanged());
+// How many words, in the bar: counted a moment after the typing stops, while the browser has nothing else to do.
+const countWords = wordCounter(() => (session.slug ? session.current.source : null), (words) => shellState.set({ words }));
+session.subscribe(countWords);
 
 /** The article the editor shows, or is about to (the plugins' `ctx.studio.shown()`). */
 let shownArticle: ArticlePayload | null = null;
@@ -977,6 +990,9 @@ const quickFind = createQuickFind({
 
 const drive = createDrive(studio);
 
+// 今天 (shell/TodayView.tsx): the card's view from the left column's tile, and with no page to open.
+const todayView = shell.querySelector<HTMLElement>('#today-view')!;
+
 // All the articles, as a table or a board (article-table.ts).
 const tableView = shell.querySelector<HTMLElement>('#table-view')!;
 const articleTable = createArticleTable(tableView, {
@@ -989,13 +1005,16 @@ const articleTable = createArticleTable(tableView, {
 });
 
 /**
- * The article in the middle, the drive, the table of all articles, AI 问答, 小程序 or 翻译 (the article stays open behind them); the
- * left column lists the conversations for AI 问答, the pages for the others.
+ * The article in the card, 今天, the drive, the table of all articles, AI 问答 or 小程序 (the article stays open behind
+ * them); the left column lists the conversations for AI 问答, the pages for the others.
  */
 function showView(view: View, folder?: string): void {
 	const again = shellState.get().view === view;
+	// 专注模式 is the article's: left with it.
+	if (view !== 'editor' && reading.focus.on()) reading.focus.leave();
 	shell.dataset.view = view;
 	shellState.set({ view });
+	todayView.hidden = view !== 'today';
 	drive.view.hidden = view !== 'drive';
 	tableView.hidden = view !== 'table';
 	appsView.hidden = view !== 'apps';
@@ -1009,6 +1028,8 @@ function showView(view: View, folder?: string): void {
 	} else {
 		url.searchParams.delete('pages');
 	}
+	if (view === 'today') url.searchParams.set('today', '');
+	else url.searchParams.delete('today');
 	if (view === 'apps') url.searchParams.set('apps', '');
 	else {
 		url.searchParams.delete('apps');
@@ -1028,6 +1049,7 @@ function showView(view: View, folder?: string): void {
 	else if (address.has('pages')) showView('table');
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
+	else if (address.has('today')) showView('today');
 	else if (chatId) chat.openChat(chatId);
 }
 

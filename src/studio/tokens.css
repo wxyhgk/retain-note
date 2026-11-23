@@ -14,5 +14,19 @@
 	--studio-title-size: clamp(32px, 3.2vw, 44px);
 	/* The columns: the article list on the left, the panel on the right (until it is dragged). */
 	--studio-sidebar-width: 250px;
-	--studio-panel-width: 340px;
+	--studio-panel-width: 360px;
+	/*
+	 * The window, after ArcMD's (MIT, Copyright (c) 2026 ArcMD contributors; its numbers mostly Cra's, MIT): one gray
+	 * ground behind everything (the chrome: the left column, the bar above, the right column's tabs), the page on it as
+	 * a white card 8px in from the window's edges, the right column a card beside it.
+	 */
+	--studio-chrome: #f1f1f3;
+	--studio-card-gutter: 8px;
+	--studio-card-radius: 10px;
+	--studio-toolbar-height: 46px;
+}
+
+html:root[data-theme='dark'] {
+	/* Darker than the page (a dark card on it, as the system's dark windows have their content over the sidebar). */
+	--studio-chrome: #131315;
 }

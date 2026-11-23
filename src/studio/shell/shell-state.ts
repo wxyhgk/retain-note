@@ -5,8 +5,8 @@ import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, PlaceChange } from '../api/library.ts';
 import { createStore, useStore } from './store.ts';
 
-/** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
-export type View = 'editor' | 'drive' | 'table' | 'chat' | 'apps';
+/** What the card in the middle shows: the article, 今天, the drive, the table of all articles, AI 问答, or the 小程序. */
+export type View = 'editor' | 'today' | 'drive' | 'table' | 'chat' | 'apps';
 
 /** A tab of the right column: the Studio's (`ai`, `files`…) or a plugin's. */
 /** A tab of the right column; `icon`, a plugin's (an SVG or a character): the Studio's own are drawn by key. */
@@ -18,7 +18,13 @@ export type SideTab = { key: string; label: string; id: string; controls: string
  */
 export type ShellState = {
 	view: View;
+	/** The left column folded away (⌘\, or a narrow window: shell/sidebar-fold.ts); slid out over the card meanwhile. */
 	sidebarCollapsed: boolean;
+	sidebarPeek: boolean;
+	/** 专注模式 (⌥⌘F): the card alone, the chrome around it gone. */
+	focus: boolean;
+	/** How many words the open article has (汉字 and Latin words; null: not counted, none open). */
+	words: number | null;
 	/** The open article's title, in the bar; its icon (an emoji; empty for none). */
 	title: string;
 	icon: string;
@@ -53,6 +59,12 @@ export type ShellState = {
 /** What the shell's buttons do: the rest of the Studio's (main.ts). */
 export type ShellActions = {
 	search(): void;
+	/** ⌘\: the left column folded away, or back. */
+	toggleSidebar(): void;
+	/** 专注模式 left (its button in the bar). */
+	leaveFocus(): void;
+	/** The words counted: the 字数 tab, where the plugin is. */
+	showWords(): void;
 	showView(view: View): void;
 	newPage(): void;
 	/** 导入 Markdown: files (.md, .zip) or a folder, chosen in the system's dialog. */
@@ -101,6 +113,9 @@ function initialState(): ShellState {
 	return {
 		view: 'editor',
 		sidebarCollapsed: false,
+		sidebarPeek: false,
+		focus: false,
+		words: null,
 		title: t('选择一个页面'),
 		status: { text: t('正在连接…'), tone: '' },
 		edited: null,
@@ -138,6 +153,9 @@ const nothing = () => {};
 /** Drawn by the server (page/render.tsx), the buttons do nothing until the page's script draws the shell itself. */
 export const ActionsContext = createContext<ShellActions>({
 	search: nothing,
+	toggleSidebar: nothing,
+	leaveFocus: nothing,
+	showWords: nothing,
 	showView: nothing,
 	newPage: nothing,
 	importMarkdown: nothing,
