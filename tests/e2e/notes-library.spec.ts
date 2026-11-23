@@ -98,7 +98,7 @@ test('代码仓库: repositories as GitHub shows them — one on this machine ad
 		await app.locator('#repo-new-description').fill('找过渡态用的小脚本');
 		await app.locator('#repo-new-panel').getByRole('button', { name: '新建' }).click();
 		await expect(app.locator('.r-crumbs .here')).toHaveText('ts-search');
-		await expect(app.locator('.r-about .r-tag')).toHaveText('Studio');
+		await expect(app.locator('.r-about .r-tag')).toHaveText('RetainNote');
 		await expect(app.locator('.r-readme')).toContainText('找过渡态用的小脚本');
 		expect(execFileSync('git', ['-C', join(ownRepos(), 'ts-search'), 'rev-parse', '--is-inside-work-tree']).toString().trim()).toBe('true');
 

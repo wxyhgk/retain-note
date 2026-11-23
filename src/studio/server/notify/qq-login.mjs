@@ -69,7 +69,7 @@ export class QQLogin {
 	async #post(path, body) {
 		const address = `${this.portal}${path}`;
 		if (this.localOnly && !onThisMachine(address)) throw new Error(t('测试服务器只连本机的地址，不连 QQ'));
-		const response = await this.fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'Studio' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+		const response = await this.fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'RetainNote' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
 		const answer = await response.json().catch(() => null);
 		if (!response.ok || !answer || answer.retcode !== 0) throw new Error(t('QQ 没有给出登录码（{why}）', { why: answer?.msg || `HTTP ${response.status}` }));
 		return answer.data ?? {};

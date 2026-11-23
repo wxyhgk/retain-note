@@ -15,7 +15,7 @@ export type PluginsHost = {
 	setEnabled(id: string, enabled: boolean): Promise<void>;
 };
 
-const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'studio.ts': 'Studio', 'server.mjs': t('开发服务器') };
+const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'studio.ts': 'RetainNote', 'server.mjs': t('开发服务器') };
 
 /** How a plugin is doing, in words; `error` when it is not working. */
 function stateOf(plugin: PluginEntry, studio: PluginStatus | null): { text: string; error: boolean } {

@@ -73,7 +73,7 @@ export async function qqStandIn({ appId = '102000001', secret = 'stand-in-secret
 				const { op, d } = JSON.parse(read.payload.toString('utf8'));
 				if (op === 2) {
 					state.identified.push(d);
-					peer.send({ op: 0, s: ++state.seq, t: 'READY', d: { version: 1, session_id: `session-${state.identified.length}`, user: { id: 'bot', username: 'Studio', bot: true }, shard: [0, 1] } });
+					peer.send({ op: 0, s: ++state.seq, t: 'READY', d: { version: 1, session_id: `session-${state.identified.length}`, user: { id: 'bot', username: 'RetainNote', bot: true }, shard: [0, 1] } });
 				} else if (op === 6) {
 					state.resumed += 1;
 					peer.send({ op: 0, s: ++state.seq, t: 'RESUMED', d: '' });

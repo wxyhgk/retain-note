@@ -68,7 +68,7 @@ test('a browser on another computer: shown a page to type the code into, then th
 		const away = await other.newPage();
 		const shown = await away.goto(`/studio?article=${slug}`);
 		expect(shown?.status()).toBe(401);
-		await expect(away.locator('h1')).toHaveText('Studio');
+		await expect(away.locator('h1')).toHaveText('RetainNote');
 		// Its name guessed from the browser, to be changed.
 		await expect(away.locator('#name')).toHaveValue(/\S/u);
 		await away.locator('#code').fill('AAAAAAAA');

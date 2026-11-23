@@ -305,7 +305,7 @@ test('a page sent in the background: refused at once when it cannot go; else how
 test('the key: kept, never shown; one Notion does not take said so', async (t) => {
 	const { connector, settingsFile, notion } = await studio(t);
 	assert.deepEqual(await connector.shown(), { tokenSaved: true });
-	assert.deepEqual(await connector.check(), { tokenSaved: true, name: 'Studio', workspace: '我的工作区' });
+	assert.deepEqual(await connector.check(), { tokenSaved: true, name: 'RetainNote', workspace: '我的工作区' });
 	await assert.rejects(connector.setToken('wrong'), { statusCode: 401 });
 	assert.equal(JSON.parse(await readFile(settingsFile, 'utf8')).notion.token, 'wrong');
 	assert.deepEqual(await connector.setToken(' '), { tokenSaved: false });
