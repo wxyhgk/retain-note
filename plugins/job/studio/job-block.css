@@ -2,7 +2,7 @@
 .job-block { margin: 0.6em 0 1em; white-space: normal; cursor: default; user-select: none; }
 .job-block .job-card { transition: border-color 0.12s; }
 .job-block:hover .job-card { border-color: rgb(var(--gray)); }
-.job-block.ProseMirror-selectednode .job-card { box-shadow: 0 0 0 2px color-mix(in srgb, rgb(var(--gray)) 45%, transparent); }
+.ProseMirror-focused .job-block.ProseMirror-selectednode .job-card { box-shadow: 0 0 0 2px color-mix(in srgb, rgb(var(--gray)) 45%, transparent); }
 
 /* Its buttons show on hover, while it is selected, and while a run goes. */
 .job-block .job-card-actions { opacity: 0; transition: opacity 0.12s; }

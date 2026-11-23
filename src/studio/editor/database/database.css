@@ -5,7 +5,8 @@
  * it pops up (outside the editor); the shared pieces are styled in both.
  */
 .database-block { margin: 10px 0 14px; outline: none; }
-.database-block.is-selected { border-radius: 6px; box-shadow: 0 0 0 2px var(--studio-select-edge); }
+/* Chosen as a block: framed only while the editor is being used (a page opened on it has it chosen, not by the author). */
+.ProseMirror-focused .database-block.is-selected { border-radius: 6px; box-shadow: 0 0 0 2px var(--studio-select-edge); }
 /* Pages dragged over it, to be its rows (database-drop.ts). */
 .database-block.is-page-drop { border-radius: 6px; background: var(--studio-select); box-shadow: 0 0 0 2px var(--studio-select-edge); }
 /* A database's own page: the database is the page, not a block chosen in it. */

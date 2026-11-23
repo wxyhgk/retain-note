@@ -803,3 +803,24 @@ test('blocks selected: a click on one of them puts the caret there (they are let
 	await p.keyboard.type('X');
 	await expect(editor(p).getByText(/^乙?X?乙?段。$/u)).toHaveCount(1);
 });
+
+test('a page of only a database: opened, not framed as chosen (the editor chose it, having nowhere else, not the author); framed once the editor is used', async ({ page: p }) => {
+	row('db-row-a', 'A');
+	writeArticle(DB, `---\ntitle: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: db-host\n---\n\n\`\`\`database\n{"columns":[],"view":"table"}\n\`\`\`\n`);
+	writeArticle('db-host', `---\ntitle: 博客\npubDate: 2026-10-01\ndraft: true\n---\n\n\`\`\`database\n{"source":"${DB}"}\n\`\`\`\n`);
+	try {
+		await openStudio(p);
+		await p.goto('/studio?article=db-host');
+		await expect(block(p).locator('[data-database-cell], .db-title').first()).toBeVisible();
+		const framed = () => block(p).evaluate((element) => getComputedStyle(element).boxShadow);
+		// The editor put its selection on it as the page opened: chosen, not shown so.
+		await expect(block(p)).toHaveClass(/\bis-selected\b/u);
+		expect(await framed()).toBe('none');
+		// The editor used (focused, the block still chosen): framed.
+		await editor(p).evaluate((element) => (element.closest('.ProseMirror') ?? element.querySelector('.ProseMirror') ?? element as HTMLElement).focus());
+		await expect(block(p)).toHaveClass(/\bis-selected\b/u);
+		await expect.poll(framed).not.toBe('none');
+	} finally {
+		removeArticle('db-host');
+	}
+});
