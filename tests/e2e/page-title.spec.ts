@@ -51,8 +51,10 @@ test('a new page need not be named: it is saved with no title and listed as 无�
 test('Enter in the title starts a new block at the top; what was after the caret goes into it', async ({ page }) => {
 	await openStudio(page);
 	const first = await editor(page).locator('> p').first().textContent();
+	// The caret at the title's end: End does not move it on a Mac (it scrolls), where a click puts it in the middle.
+	const toEnd = () => title(page).evaluate((field: HTMLInputElement | HTMLTextAreaElement) => field.setSelectionRange(field.value.length, field.value.length));
 	await title(page).click();
-	await page.keyboard.press('End');
+	await toEnd();
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('新的开头');
 	await expect(editor(page).locator('> p').first()).toHaveText('新的开头');
@@ -61,10 +63,10 @@ test('Enter in the title starts a new block at the top; what was after the caret
 
 	// From the middle of the title: the rest of it is the new block's.
 	await title(page).click();
-	await page.keyboard.press('End');
+	await toEnd();
 	for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowLeft');
 	await page.keyboard.press('Enter');
-	await expect(title(page)).toHaveValue('Studio ');
+	await expect(title(page)).toHaveValue('RetainNote ');
 	await expect(editor(page).locator('> p').first()).toHaveText('测试夹具');
 	await page.keyboard.type('在');
 	await expect(editor(page).locator('> p').first()).toHaveText('在测试夹具');
