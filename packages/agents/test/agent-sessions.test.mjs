@@ -614,3 +614,53 @@ test('how to cite the notes is told once to an agent that keeps its session, not
 	assert.match(await said('上下文 一'), /\[cite\]/u);
 	assert.doesNotMatch(await said('上下文 二'), /\[cite\]/u);
 });
+
+test('opened, woken, its model chosen: when it was last spoken in stays as it was (the list keeps its order); spoken to: now', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const env = { PATH: process.env.PATH };
+	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	const said = await first.start({ agent, cwd, env });
+	said.prompt('几块');
+	await until(said, (s) => s.state === 'idle');
+	first.closeAll();
+	// Spoken in a month ago.
+	const file = join(cwd, 'chats', said.id, 'ai', 'conversation.json');
+	const old = '2026-10-01T08:00:00.000Z';
+	await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), updated: old }));
+
+	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => second.closeAll());
+	const back = await second.find(said.id);
+	await second.wake(back, { agent, env });
+	await back.configure('model', 'large');
+	await new Promise((resolve) => setTimeout(resolve, 900));
+	assert.equal(back.updated, old);
+	assert.equal(back.summary().updated, old);
+	assert.equal(JSON.parse(await readFile(file, 'utf8')).updated, old);
+
+	back.prompt('接上了吗');
+	await until(back, (s) => s.state === 'idle');
+	await new Promise((resolve) => setTimeout(resolve, 900));
+	assert.ok(Date.parse(JSON.parse(await readFile(file, 'utf8')).updated) > Date.now() - 60_000);
+});
+
+test('listed while one is read back (opened just then): it is in the list, once', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const env = { PATH: process.env.PATH };
+	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	const said = await first.start({ agent, cwd, env });
+	said.prompt('几块');
+	await until(said, (s) => s.state === 'idle');
+	first.closeAll();
+	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => second.closeAll());
+	for (let round = 0; round < 5; round += 1) {
+		const listing = second.list();
+		await second.find(said.id);
+		assert.deepEqual((await listing).map((entry) => entry.id), [said.id]);
+	}
+});
