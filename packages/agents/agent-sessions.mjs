@@ -75,6 +75,8 @@ export class AgentSessions {
 	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
+	/** Conversations deleted: never written to chats/ again, whatever they say as they stop. */
+	#removed = new WeakSet();
 	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
 	checkpoints = null;
 	/**
@@ -422,6 +424,8 @@ export class AgentSessions {
 	async remove(id) {
 		const session = this.#sessions.get(id);
 		if (session) {
+			// Never written again: what it says as it stops (a turn cut short) must not bring its folder back.
+			this.#removed.add(session);
 			clearTimeout(this.#saving.get(session));
 			this.#saving.delete(session);
 			session.close();
@@ -469,12 +473,13 @@ export class AgentSessions {
 	#keep(session) {
 		if (!this.store) return;
 		session.subscribe((event) => {
-			if (event.type === 'all' || event.titled || !spokenTo(session) || this.#closed) return;
+			if (event.type === 'all' || event.titled || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
 			// After this event has reached every follower: the page written tells them after it, not before.
-			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && this.#page(session));
+			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && !this.#removed.has(session) && this.#page(session));
 			clearTimeout(this.#saving.get(session));
 			this.#saving.set(session, setTimeout(() => {
 				this.#saving.delete(session);
+				if (this.#removed.has(session)) return;
 				this.store.save(session.record()).catch(() => {});
 			}, SAVE_AFTER));
 		});

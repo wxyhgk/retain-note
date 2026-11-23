@@ -133,10 +133,11 @@ test('a conversation is renamed from its menu (its page’s title too); the newe
 	// The one spoken in last first (once its turn is over, as each is when its last answer came).
 	await expect.poll(async () => (await place('乙问题')) < (await place('甲问题'))).toBe(true);
 
-	// Renamed: listed so, its page titled so; the AI's own title no longer put over it.
-	page.once('dialog', (dialog) => void dialog.accept('第一个对话'));
+	// Renamed (its name typed in place): listed so, its page titled so; the AI's own title no longer put over it.
 	await row('甲问题').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '重命名' }).click();
+	await page.locator('#chat-list .chat-row-rename').fill('第一个对话');
+	await page.locator('#chat-list .chat-row-rename').press('Enter');
 	await expect(row('第一个对话')).toHaveCount(1);
 	await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain('title: "第一个对话"');
 

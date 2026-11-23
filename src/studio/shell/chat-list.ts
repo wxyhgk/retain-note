@@ -33,10 +33,9 @@ export function createChatList(host: ChatListHost) {
 		}
 	}
 
-	/** 重命名: the author's name for it, kept (the AI's own title no longer put over it). */
-	async function rename(entry: Conversation): Promise<void> {
-		const typed = window.prompt(t('对话的新名字'), entry.title || '');
-		const title = typed?.trim();
+	/** 重命名 (typed in place in the list): the author's name for it, kept (the AI's own title no longer put over it). */
+	async function rename(entry: Conversation, typed: string): Promise<void> {
+		const title = typed.trim();
 		if (!title || title === entry.title) return;
 		try {
 			await renameConversation(entry.id, title);
@@ -104,7 +103,7 @@ export function createChatList(host: ChatListHost) {
 		select(id: string | null): void {
 			shell.set({ chat: id });
 		},
-		rename: (entry: Conversation) => void rename(entry),
+		rename: (entry: Conversation, title: string) => void rename(entry, title),
 		remove: (entry: Conversation) => void remove(entry),
 		async addFolder(name: string, parent: string | null): Promise<ChatFolder | null> {
 			let made: ChatFolder | null = null;
