@@ -8,7 +8,7 @@ import { blogHasArticle, openStudio, removeArticle, resetFixture, slug } from '.
 
 // Whole articles, from the list: another folder name, a copy, the trash and back, a commit.
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 const COPY = `${slug}-copy`;
 const row = (page: Page, title: string) => page.locator('.page-row', { hasText: title });
 

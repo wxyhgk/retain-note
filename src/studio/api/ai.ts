@@ -4,12 +4,12 @@ import { jsonOptions, request } from './http.ts';
 
 /** A one-time WebSocket URL for a shell in the repository or in an article's folder. */
 export function openTerminal(target: { cwd: 'root' } | { cwd: 'drive' } | { cwd: 'article'; slug: string }): Promise<{ url: string; cwd: string }> {
-	return request('/api/studio/terminal', jsonOptions('POST', target));
+	return request('/api/retainnote/terminal', jsonOptions('POST', target));
 }
 
 /** A PDF of the article read by PaddleOCR into a page under it (made at once): the task, and the page. */
 export function startOcr(slug: string, path: string): Promise<{ task: string; page: { slug: string; title: string; href: string } }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/ocr`, jsonOptions('POST', { path }));
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/ocr`, jsonOptions('POST', { path }));
 }
 
 /** Which large model the Studio asks (AI 设置): never the key itself, only whether there is one. */
@@ -27,7 +27,7 @@ export type AiSettingsShown = {
 };
 
 export function aiSettings(): Promise<AiSettingsShown> {
-	return request('/api/studio/ai/settings');
+	return request('/api/retainnote/ai/settings');
 }
 
 /** What was used, summed (server/ai/ai-usage.mjs): turns, conversations, tokens of each kind, cost by currency. */
@@ -49,20 +49,20 @@ export type UsageShown = {
 export type UsageRange = '7d' | '30d' | 'all';
 
 export function aiUsage(range: UsageRange): Promise<UsageShown> {
-	return request(`/api/studio/ai/usage?range=${range}`);
+	return request(`/api/retainnote/ai/usage?range=${range}`);
 }
 
 /** Changes the AI settings; `apiKey: ''` forgets a saved key, and leaving it out keeps it. */
 export function saveAiSettings(change: Partial<Pick<AiSettingsShown, 'provider' | 'model' | 'baseUrl' | 'workspaceId'>> & { apiKey?: string }): Promise<AiSettingsShown> {
-	return request('/api/studio/ai/settings', jsonOptions('PUT', change));
+	return request('/api/retainnote/ai/settings', jsonOptions('PUT', change));
 }
 
 /** 识别: a picture of the article (`./img/…`) read by the model as `prompt` asks; its answer. */
 export async function recognizeImage(slug: string, image: string, prompt: string): Promise<string> {
-	return (await request<{ text: string }>(`/api/studio/articles/${encodeURIComponent(slug)}/recognize`, jsonOptions('POST', { image, prompt }))).text;
+	return (await request<{ text: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/recognize`, jsonOptions('POST', { image, prompt }))).text;
 }
 
 /** Puts Markdown under a picture of the article, on disk: it comes to the editor as a change to accept or not. */
 export function putBelowImage(slug: string, image: string, markdown: string): Promise<{ slug: string }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/below-image`, jsonOptions('POST', { image, markdown }));
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/below-image`, jsonOptions('POST', { image, markdown }));
 }

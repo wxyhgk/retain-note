@@ -39,7 +39,7 @@ test('the drive is a page of its own: folders opened, crumbs back, the article k
 	await expect(row(page_(page), '计算输出')).toBeVisible();
 
 	// Back to the article from the sidebar.
-	await page.locator('#article-list').getByText('Studio 测试夹具').click();
+	await page.locator('#article-list').getByText('RetainNote 测试夹具').click();
 	await expect(page.locator('.crepe-host')).toBeVisible();
 	await expect(page_(page)).toBeHidden();
 	await expect(page).not.toHaveURL(/drive=/u);
@@ -89,11 +89,11 @@ test('a file of the drive goes into the article as a copy: from the menu, and dr
 	await page.locator('#open-drive').click();
 	await row(page_(page), '计算输出').dblclick();
 	await row(page_(page), '计算输出/water opt.log').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: '插入到《Studio 测试夹具》' }).click();
+	await page.getByRole('menuitem', { name: '插入到《RetainNote 测试夹具》' }).click();
 	await expect(status(page_(page))).toHaveText('已复制到页面并插入：water opt.log');
 	expect(fixtureHas('assets/water-opt.log')).toBe(true);
 
-	await page.locator('#article-list').getByText('Studio 测试夹具').click();
+	await page.locator('#article-list').getByText('RetainNote 测试夹具').click();
 	await expect(editor(page).locator('.code-file-figure, figure', { hasText: 'SCF Done' }).first()).toBeVisible();
 
 	await page.locator('#side-tab-drive').click();

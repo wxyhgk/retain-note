@@ -15,7 +15,7 @@ const LONGEST_WAIT = 15_000;
 
 /**
  * Follows the server's events at `url` (each message's data, JSON, given to `listener`): a conversation, a 问问, the
- * background tasks. Returns the function that stops. The page's one line of news (`/api/studio/events`, many
+ * background tasks. Returns the function that stops. The page's one line of news (`/api/retainnote/events`, many
  * listeners on one connection, never closed) is common/disk-events.ts.
  */
 export function follow<T>(url: string, listener: (event: T) => void, { reconnect = false, onLost }: FollowOptions = {}): () => void {

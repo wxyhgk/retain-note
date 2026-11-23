@@ -81,7 +81,7 @@ export class RetainmolHost {
 	constructor({
 		projectRoot,
 		settingsFile,
-		cacheDir = join(projectRoot, '.studio-cache', 'retainmol'),
+		cacheDir = join(projectRoot, '.retainnote-cache', 'retainmol'),
 		port = 5310,
 		fixedUrl = null,
 		run = runCommand,

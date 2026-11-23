@@ -71,7 +71,7 @@ export type StudioHost = {
 	/** Says something for a moment at the bottom of the page (in red when it is an error), with a button if given (去看看). */
 	toast(message: string, options?: boolean | { error?: boolean; action?: { label: string; run(): void } }): void;
 	/**
-	 * Says something in the Mac's Notification Center, for what ends while the author is in another app (Studio.app only,
+	 * Says something in the Mac's Notification Center, for what ends while the author is in another app (RetainNote.app only,
 	 * and only while none of its windows is in front; nothing in a browser).
 	 */
 	notice(title: string, body?: string): void;

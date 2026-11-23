@@ -36,7 +36,7 @@ async function insertVideo(page: Page): Promise<void> {
 }
 
 test('视频 from the slash menu takes a Bilibili link (a short one opened first) and shows its player', async ({ page }) => {
-	await page.route('**/api/studio/plugins/video/resolve?*', (route) => route.fulfill({ json: { url: 'https://www.bilibili.com/video/BV1GJ411x7h7?share_source=copy' } }));
+	await page.route('**/api/retainnote/plugins/video/resolve?*', (route) => route.fulfill({ json: { url: 'https://www.bilibili.com/video/BV1GJ411x7h7?share_source=copy' } }));
 	await openStudio(page);
 	await insertVideo(page);
 	const input = block(page).locator('input[type="url"]');

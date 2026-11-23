@@ -18,7 +18,7 @@ export type SafeMode = { safe: boolean; why: 'asked' | 'unfinished' | 'rescue' |
 /** Whether this start is safe; counted as begun (startFinished counts it done). */
 export function safeModeNow(): SafeMode {
 	const asked = new URL(window.location.href).searchParams.get('safe');
-	// Opened by Studio.app from the last good version, its own code broken (?safe=rescue).
+	// Opened by RetainNote.app from the last good version, its own code broken (?safe=rescue).
 	if (asked === 'rescue') return { safe: true, why: 'rescue' };
 	if (asked !== null) return { safe: true, why: 'asked' };
 	// No storage (a private window): not counted, the start is as usual.
@@ -54,7 +54,7 @@ export function showSafeModeBar(mode: SafeMode): void {
 		startFinished();
 		window.location.href = url.href;
 	});
-	// From the last good version the usual start is the broken one: Studio.app opened again, once it is mended.
+	// From the last good version the usual start is the broken one: RetainNote.app opened again, once it is mended.
 	bar.append(words, ...(mode.why === 'rescue' ? [] : [usual]));
 	document.body.append(bar);
 }

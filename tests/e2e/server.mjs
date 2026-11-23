@@ -73,7 +73,7 @@ for (const name of readdirSync(join(repository, 'node_modules'))) {
 	if ((name === `.vite-e2e-studio-${port}` || name.startsWith(`.vite-e2e-studio-${port}-`)) && name !== cacheName) rmSync(join(repository, 'node_modules', name), { recursive: true, force: true });
 }
 const vite = { cacheDir: join(repository, 'node_modules', cacheName), ...(isolated ? { server: { fs: { allow: [root, repository] } } } : {}) };
-// The Studio's own server (src/studio/serve.mjs), as Studio.app runs it.
+// The Studio's own server (src/studio/serve.mjs), as RetainNote.app runs it.
 // The sources, as the tests change them; the built Studio when asked (RETAINNOTE_CLIENT=built, docs/development.md).
 const server = await startStudio({ root, port, logLevel: 'warn', strictPort: true, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
 console.log(`studio e2e server on http://localhost:${port}, articles in ${articles}${isolated ? `, root ${root}` : ''}`);

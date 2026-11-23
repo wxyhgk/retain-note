@@ -3,7 +3,7 @@ import { Service } from '@deepseek-ai/cordis';
 
 /**
  * `ctx.routes` (the Studio's dev server): a plugin's API, under
- * `/api/studio/x/<plugin>/…`. The server checks every request first (from
+ * `/api/retainnote/x/<plugin>/…`. The server checks every request first (from
  * this machine, from its own pages, a JSON body declared as such) and
  * answers with what the handler returns, as JSON; an error's `statusCode`
  * (400 when it has none… 500) and message become the answer instead.

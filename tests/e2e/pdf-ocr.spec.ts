@@ -39,5 +39,5 @@ test('a line linking to a PDF reads it into a page under the article, linked und
 	await expect(editor(page).locator('.pm-display-math .katex')).toHaveCount(1);
 	await expect(editor(page).locator('img[src*="img_in_image_box_6_343_832_762.jpg"]')).toHaveCount(1);
 	await expect(editor(page).locator('table td', { hasText: '-188.40' })).toHaveCount(1);
-	await expect(page.locator('.page-path-link', { hasText: 'Studio 测试夹具' })).toBeVisible();
+	await expect(page.locator('.page-path-link', { hasText: 'RetainNote 测试夹具' })).toBeVisible();
 });

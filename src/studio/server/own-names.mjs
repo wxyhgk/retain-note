@@ -34,6 +34,24 @@ export const OLD_CACHE_FOLDER = '.studio-cache';
 export const cacheFolder = (root, ...path) => resolve(root, CACHE_FOLDER, ...path);
 
 /**
+ * The cache folder of `root` (or a path in it) as it is now, for what reads and writes it without moving it (the
+ * `retainnote` command, which may run beside a server of before, still writing in the old one): the new one, else the
+ * old one not moved yet, else the new one. Moved later with all in it, nothing kept there is lost (按意思搜's index
+ * costs the author to make again).
+ */
+export function cacheFolderNow(root, ...path) {
+	let old = false;
+	if (!existsSync(join(root, CACHE_FOLDER))) {
+		try {
+			old = lstatSync(join(root, OLD_CACHE_FOLDER)).isDirectory();
+		} catch {
+			old = false;
+		}
+	}
+	return resolve(root, old ? OLD_CACHE_FOLDER : CACHE_FOLDER, ...path);
+}
+
+/**
  * The cache of `root` as it was called before (`.studio-cache/`) given its new name, before anything opens a file in
  * it: renamed, in place (the same disk). Already there under its new name, the new one is used and the old one left as
  * it is; neither there, nothing (each part makes its own when it first writes). Whether it was moved.

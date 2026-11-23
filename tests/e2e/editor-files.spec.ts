@@ -41,7 +41,7 @@ test('a picture pasted into the editor is uploaded to img/ and inserted after th
 		clipboard.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Screen Shot 1.png', { type: 'image/png' }));
 		document.querySelector('#crepe-editor .milkdown .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
 	}, PNG.toString('base64'));
-	const image = editor(page).locator('img[src="/api/studio/articles/studio-fixture/files/img/Screen-Shot-1.png"]');
+	const image = editor(page).locator('img[src="/api/retainnote/articles/studio-fixture/files/img/Screen-Shot-1.png"]');
 	await expect(image).toBeVisible();
 	expect(fixtureHas('img/Screen-Shot-1.png')).toBe(true);
 	await expect(page.locator('#file-tree .file-row[data-path="img/Screen-Shot-1.png"]')).toBeVisible();

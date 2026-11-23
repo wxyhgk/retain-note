@@ -12,26 +12,26 @@ export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, Convers
 export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
 
 export function listAgents(): Promise<AgentsShown> {
-	return request<AgentsShown>('/api/studio/agents');
+	return request<AgentsShown>('/api/retainnote/agents');
 }
 
 /** Those of 高级 turned on (`on`, their ids), the others off. */
 export function saveAgents(on: string[]): Promise<AgentsShown> {
-	return request<AgentsShown>('/api/studio/agents', jsonOptions('PUT', { on }));
+	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { on }));
 }
 
 
-const conversationApi = (id: string, action = '') => `/api/studio/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
+const conversationApi = (id: string, action = '') => `/api/retainnote/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 /** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
 export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>; default: string; conversations: Conversation[] }> {
-	return request('/api/studio/conversations');
+	return request('/api/retainnote/conversations');
 }
 
 /** Begins a conversation with `agent`, in blog/ (each thing said is told where the author is); resolves once it is ready. */
 /** A conversation begun with `agent`; `page`: to be opened in the editor, its page in chats/ made at once. */
 export function startConversation(agent: string, { page = false }: { page?: boolean } = {}): Promise<Conversation> {
-	return request('/api/studio/conversations', jsonOptions('POST', { agent, page }));
+	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page }));
 }
 
 /** Follows a conversation: all of it first, then each change. Returns the function that stops. */
@@ -85,11 +85,11 @@ export async function undoRemembered(id: string, item: string): Promise<Extract<
 export type MemorySuggestShown = { on: boolean; model: { service: string; model: string } | null };
 
 export function memorySuggest(): Promise<MemorySuggestShown> {
-	return request<MemorySuggestShown>('/api/studio/memory-suggest');
+	return request<MemorySuggestShown>('/api/retainnote/memory-suggest');
 }
 
 export function saveMemorySuggest(on: boolean): Promise<MemorySuggestShown> {
-	return request<MemorySuggestShown>('/api/studio/memory-suggest', jsonOptions('PUT', { on }));
+	return request<MemorySuggestShown>('/api/retainnote/memory-suggest', jsonOptions('PUT', { on }));
 }
 
 /** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
@@ -122,12 +122,12 @@ export function undoConversationChanges(id: string, item: string, paths: string[
 
 /** The conversations with all these words in them (搜索对话), the latest first. */
 export async function searchConversations(query: string): Promise<FoundConversation[]> {
-	return (await request<{ results: FoundConversation[] }>(`/api/studio/conversations/search?q=${encodeURIComponent(query)}`)).results;
+	return (await request<{ results: FoundConversation[] }>(`/api/retainnote/conversations/search?q=${encodeURIComponent(query)}`)).results;
 }
 
 /** 导入其他 AI 的对话: the sessions of Claude Code, Codex, pi and OpenCode on this machine, the latest first. */
 export function listImportableSessions(): Promise<{ sessions: ImportableSession[]; truncated: Record<string, number> }> {
-	return request('/api/studio/conversations/importable');
+	return request('/api/retainnote/conversations/importable');
 }
 
 /**
@@ -135,7 +135,7 @@ export function listImportableSessions(): Promise<{ sessions: ImportableSession[
  * new; those that could not be, and why.
  */
 export function importSessions(sessions: Array<Pick<ImportableSession, 'source' | 'externalId'>>): Promise<{ conversations: Array<{ id: string; title: string; imported: boolean }>; failed: Array<{ key: string; why: string }> }> {
-	return request('/api/studio/conversations/import', jsonOptions('POST', { sessions }));
+	return request('/api/retainnote/conversations/import', jsonOptions('POST', { sessions }));
 }
 
 export async function stopConversation(id: string): Promise<void> {
@@ -169,42 +169,42 @@ export type PanelModelsShown = { chosen: string; providers: PanelProvider[] };
 export type PanelAccounts = { claude: { loggedIn: boolean; plan: string; missing: boolean }; codex: { loggedIn: boolean; how: string; missing: boolean } };
 
 export function panelModels(): Promise<PanelModelsShown> {
-	return request('/api/studio/panel-models');
+	return request('/api/retainnote/panel-models');
 }
 
 /** Chooses a service, with what is given of it (`apiKey: ''` forgets its key; left out, kept). */
 export function savePanelModels(change: { provider: string; baseUrl?: string; apiKey?: string; main?: string; fast?: string }): Promise<PanelModelsShown> {
-	return request('/api/studio/panel-models', jsonOptions('PUT', change));
+	return request('/api/retainnote/panel-models', jsonOptions('PUT', change));
 }
 
 /** Tries the service chosen with a word: what it answered, or why it did not. */
 export function checkPanelModels(): Promise<{ ok: true; model: string; answered: string }> {
-	return request('/api/studio/panel-models/check', jsonOptions('POST', {}));
+	return request('/api/retainnote/panel-models/check', jsonOptions('POST', {}));
 }
 
 /** A service pi can use (its own catalog of them), by the environment variable it reads the key from. */
 export type PiProvider = { id: string; name: string; env: string; keyUrl: string; hasKey: boolean };
 
 export function piModels(): Promise<{ chosen: string; providers: PiProvider[] }> {
-	return request('/api/studio/panel-models/pi');
+	return request('/api/retainnote/panel-models/pi');
 }
 
 export function savePiModels(change: { provider: string; apiKey?: string }): Promise<{ chosen: string; providers: PiProvider[] }> {
-	return request('/api/studio/panel-models/pi', jsonOptions('PUT', change));
+	return request('/api/retainnote/panel-models/pi', jsonOptions('PUT', change));
 }
 
 /** pi asks the service a word with its first model: what it answered, and the service's models in pi's catalog. */
 export function checkPiModels(): Promise<{ ok: true; model: string; answered: string; models: string[] }> {
-	return request('/api/studio/panel-models/pi/check', jsonOptions('POST', {}));
+	return request('/api/retainnote/panel-models/pi/check', jsonOptions('POST', {}));
 }
 
 export function panelAccounts(): Promise<PanelAccounts> {
-	return request('/api/studio/panel-models/accounts');
+	return request('/api/retainnote/panel-models/accounts');
 }
 
 /** The AI in the editor (@blog/agents/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
 export async function warmInline(agent: string): Promise<void> {
-	await request('/api/studio/inline/warm', jsonOptions('POST', { agent }));
+	await request('/api/retainnote/inline/warm', jsonOptions('POST', { agent }));
 }
 
 /**
@@ -217,16 +217,16 @@ export function askAside(id: string, asked: { aside?: string | null; agent: stri
 
 /** What a 问问 card is answered, as a conversation's events; lost, not followed again (its card says so). */
 export function followAside(aside: string, listener: (event: ConversationEvent) => void): () => void {
-	return follow(`/api/studio/asides/${encodeURIComponent(aside)}/events`, listener, { onLost: () => listener({ type: 'lost' }) });
+	return follow(`/api/retainnote/asides/${encodeURIComponent(aside)}/events`, listener, { onLost: () => listener({ type: 'lost' }) });
 }
 
 export async function stopAside(aside: string): Promise<void> {
-	await request(`/api/studio/asides/${encodeURIComponent(aside)}/cancel`, jsonOptions('POST', {}));
+	await request(`/api/retainnote/asides/${encodeURIComponent(aside)}/cancel`, jsonOptions('POST', {}));
 }
 
 /** Its card closed: its session let go. */
 export async function closeAside(aside: string): Promise<void> {
-	await request(`/api/studio/asides/${encodeURIComponent(aside)}/close`, jsonOptions('POST', {}));
+	await request(`/api/retainnote/asides/${encodeURIComponent(aside)}/close`, jsonOptions('POST', {}));
 }
 
 /** What the AI in the editor is asked: the blocks selected rewritten, or something written where the caret is. */
@@ -234,11 +234,11 @@ export type InlineAsk = { id: string; agent: string; options: Record<string, str
 
 /** The Markdown that goes in place of the blocks selected (rewrite), or where the caret is (write). */
 export function askInline(asked: InlineAsk): Promise<{ markdown: string }> {
-	return request('/api/studio/inline', jsonOptions('POST', asked));
+	return request('/api/retainnote/inline', jsonOptions('POST', asked));
 }
 
 export async function cancelInline(id: string): Promise<void> {
-	await request(`/api/studio/inline/${encodeURIComponent(id)}/cancel`, jsonOptions('POST', {}));
+	await request(`/api/retainnote/inline/${encodeURIComponent(id)}/cancel`, jsonOptions('POST', {}));
 }
 
 export async function closeConversation(id: string): Promise<void> {

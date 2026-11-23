@@ -36,7 +36,7 @@ test('the code’s stamp changes with a file of its changed, added or removed; n
 
 test('the built Studio is given while it is of the code as it is; once the code changes, not, and it is built again', async (t) => {
 	const root = code(t);
-	const folder = join(root, '.studio-cache', 'client');
+	const folder = join(root, '.retainnote-cache', 'client');
 	mkdirSync(folder, { recursive: true });
 	const pages = { studio: { script: 'assets/studio-1.js', imports: [], styles: ['assets/studio-1.css'] } };
 	writeFileSync(join(folder, 'built.json'), JSON.stringify({ stamp: sourceStamp(root), at: 1, pages }));

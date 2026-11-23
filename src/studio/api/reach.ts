@@ -24,43 +24,43 @@ export type QQShown = {
 };
 
 export function notifyShown(): Promise<NotifyShown> {
-	return request('/api/studio/notify');
+	return request('/api/retainnote/notify');
 }
 
 export function saveNotify(change: Partial<Pick<NotifyShown, 'awayAfter' | 'always' | 'quiet'>> & { kinds?: Partial<NotifyShown['kinds']> }): Promise<NotifyShown> {
-	return request('/api/studio/notify', jsonOptions('PUT', change));
+	return request('/api/retainnote/notify', jsonOptions('PUT', change));
 }
 
 /** A test notice to the channels ready: what became of it ('sent', 'nowhere'…). */
 export async function sendTestNotice(): Promise<string> {
-	return (await request<{ result: string }>('/api/studio/notify/test', jsonOptions('POST', {}))).result;
+	return (await request<{ result: string }>('/api/retainnote/notify/test', jsonOptions('POST', {}))).result;
 }
 
 export function qqShown(): Promise<QQShown> {
-	return request('/api/studio/qq');
+	return request('/api/retainnote/qq');
 }
 
 /** On or off, the AppID, the AppSecret (blank: the one kept). */
 export function saveQQ(change: { on?: boolean; appId?: string; secret?: string }): Promise<QQShown> {
-	return request('/api/studio/qq', jsonOptions('PUT', change));
+	return request('/api/retainnote/qq', jsonOptions('PUT', change));
 }
 
 /** A code to bind the owner with (10 minutes). */
 export function qqPairingCode(): Promise<QQShown> {
-	return request('/api/studio/qq/pair', jsonOptions('POST', {}));
+	return request('/api/retainnote/qq/pair', jsonOptions('POST', {}));
 }
 
 /** 扫码登录 begun: a code for phone QQ to scan. */
 export function qqLogin(): Promise<QQShown> {
-	return request('/api/studio/qq/login', jsonOptions('POST', {}));
+	return request('/api/retainnote/qq/login', jsonOptions('POST', {}));
 }
 
 export function stopQQLogin(): Promise<QQShown> {
-	return request('/api/studio/qq/login/stop', jsonOptions('POST', {}));
+	return request('/api/retainnote/qq/login/stop', jsonOptions('POST', {}));
 }
 
 export function unbindQQ(): Promise<QQShown> {
-	return request('/api/studio/qq/unbind', jsonOptions('POST', {}));
+	return request('/api/retainnote/qq/unbind', jsonOptions('POST', {}));
 }
 
 /**
@@ -110,27 +110,27 @@ export type FoundShown = {
 };
 
 export function briefShown(): Promise<BriefShown> {
-	return request('/api/studio/brief');
+	return request('/api/retainnote/brief');
 }
 
 export function saveBrief(change: Partial<Pick<BriefShown, 'on' | 'at' | 'whenNothing'>>): Promise<BriefShown> {
-	return request('/api/studio/brief', jsonOptions('PUT', change));
+	return request('/api/retainnote/brief', jsonOptions('PUT', change));
 }
 
 /** One made now (begun; asked again till it is over). */
 export function runBrief(): Promise<BriefShown> {
-	return request('/api/studio/brief/run', jsonOptions('POST', {}));
+	return request('/api/retainnote/brief/run', jsonOptions('POST', {}));
 }
 
 export function foundShown(): Promise<FoundShown> {
-	return request('/api/studio/found');
+	return request('/api/retainnote/found');
 }
 
 export function saveFound(change: Partial<Pick<FoundShown, 'on' | 'at' | 'every' | 'weekday' | 'topics' | 'removed'>> & { sources?: Partial<FoundShown['sources']> }): Promise<FoundShown> {
-	return request('/api/studio/found', jsonOptions('PUT', change));
+	return request('/api/retainnote/found', jsonOptions('PUT', change));
 }
 
 /** Looked for now (begun; asked again till it is over). */
 export function runFound(): Promise<FoundShown> {
-	return request('/api/studio/found/run', jsonOptions('POST', {}));
+	return request('/api/retainnote/found/run', jsonOptions('POST', {}));
 }

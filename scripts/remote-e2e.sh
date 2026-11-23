@@ -11,7 +11,7 @@
 #
 # Needs there: node in ~/.local/studio-node, Playwright's headless Chromium with its system libraries, and inotify
 # limits raised (fs.inotify.max_user_instances, max_user_watches): two dozen Studios each watch their folders.
-# WebKit stays on the Mac: Linux's WebKit is not the one Studio.app shows.
+# WebKit stays on the Mac: Linux's WebKit is not the one RetainNote.app shows.
 set -uo pipefail
 host=${RETAINNOTE_TEST_HOST:-${STUDIO_TEST_HOST:-}}
 [[ -n $host ]] || { echo 'set RETAINNOTE_TEST_HOST to the ssh host to run on' >&2; exit 2; }

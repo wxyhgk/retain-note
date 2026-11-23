@@ -5,7 +5,7 @@ import { editFixture, openStudio, resetFixture, slug } from './studio.ts';
 // Opening the Studio draws the page as it was left at once, as Notion does,
 // and the editor takes over when it has loaded (page-snapshot.ts).
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 
 test.beforeEach(() => resetFixture());
 test.afterAll(() => resetFixture());

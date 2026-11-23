@@ -9,18 +9,18 @@ export type TaskEvent = { type: 'all'; tasks: TaskSummary[] } | { type: 'task'; 
 /** Follows the background tasks: all of them first, then each change. Returns the function that stops. */
 export function followTasks(listener: (event: TaskEvent) => void): () => void {
 	// Each time it is followed again it begins with them all (`all`): nothing to say meanwhile.
-	return follow('/api/studio/tasks/events', listener, { reconnect: true });
+	return follow('/api/retainnote/tasks/events', listener, { reconnect: true });
 }
 
 export async function taskLog(id: string): Promise<string> {
-	return (await request<{ log: string }>(`/api/studio/tasks/${encodeURIComponent(id)}`)).log;
+	return (await request<{ log: string }>(`/api/retainnote/tasks/${encodeURIComponent(id)}`)).log;
 }
 
 export async function cancelTask(id: string): Promise<void> {
-	await request(`/api/studio/tasks/${encodeURIComponent(id)}/cancel`, jsonOptions('POST', {}));
+	await request(`/api/retainnote/tasks/${encodeURIComponent(id)}/cancel`, jsonOptions('POST', {}));
 }
 
 /** A background task, its log with it. */
 export function getTask(id: string): Promise<TaskSummary & { log: string }> {
-	return request(`/api/studio/tasks/${encodeURIComponent(id)}`);
+	return request(`/api/retainnote/tasks/${encodeURIComponent(id)}`);
 }

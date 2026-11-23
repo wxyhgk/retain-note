@@ -565,7 +565,7 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await p.locator('[data-database-peek="db-row-b"] .db-peek-icon').click();
 	await p.keyboard.press('Escape');
 	await expect(p.locator('[data-database-peek]')).toHaveCount(0);
-	await expect(p.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
+	await expect(p.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 	// Set to open as a whole page.
 	await block(p).locator('[data-database-settings]').click();
 	await p.locator('[data-database-open-as-menu]').click();

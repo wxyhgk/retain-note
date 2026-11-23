@@ -117,7 +117,7 @@ test('pi in this process: no process started; words and a command (in the Studio
 	// system prompt, it was lost after a long run).
 	session.prompt('你好', { article: { title: '甲', path: 'note-a/index.md' } });
 	await until(session, (s) => s.state === 'idle');
-	assert.match(session.items.at(-1).text, /^收到：你好\n\n<studio-context>\n.*\n当前打开的文章：《甲》，文件 note-a\/index\.md\n<\/studio-context>$/u);
+	assert.match(session.items.at(-1).text, /^收到：你好\n\n<retainnote-context>\n.*\n当前打开的文章：《甲》，文件 note-a\/index\.md\n<\/retainnote-context>$/u);
 	const system = service.asked.at(-1).find((message) => message.role === 'system' || message.role === 'developer');
 	assert.match(JSON.stringify(system), /当前打开的文章：《甲》/u);
 	// Its thinking asked for in Chinese, every run.

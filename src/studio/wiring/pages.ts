@@ -260,7 +260,7 @@ export function createPages(studio: Studio) {
 	async function exportPage(slug: string, children: boolean): Promise<void> {
 		await session.flush();
 		const link = document.createElement('a');
-		link.href = `/api/studio/articles/${encodeURIComponent(slug)}/export${children ? '?children=1' : ''}`;
+		link.href = `/api/retainnote/articles/${encodeURIComponent(slug)}/export${children ? '?children=1' : ''}`;
 		link.download = '';
 		document.body.append(link);
 		link.click();

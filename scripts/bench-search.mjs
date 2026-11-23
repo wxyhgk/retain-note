@@ -26,7 +26,7 @@ try {
 		await mkdir(join(blog, `note-${at}`));
 		await writeFile(join(blog, `note-${at}`, 'index.md'), `---\ntitle: '第 ${at} 篇：${pick(at, 0)}'\n---\n\n${lines.join('\n\n')}\n`);
 	}
-	const cacheFile = join(root, '.studio-cache', 'text-index.json');
+	const cacheFile = join(root, '.retainnote-cache', 'text-index.json');
 	const time = async (label, run, times = 1) => {
 		const started = performance.now();
 		let result;

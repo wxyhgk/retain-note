@@ -31,7 +31,7 @@ test('what is typed while a save is under way is saved next', async ({ page }) =
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
 	let saves = 0;
-	await page.route(`**/api/studio/articles/${slug}`, async (route) => {
+	await page.route(`**/api/retainnote/articles/${slug}`, async (route) => {
 		if (route.request().method() === 'PUT' && ++saves === 1) await held;
 		await route.continue();
 	});
@@ -71,7 +71,7 @@ test('a save that meets a change on disk asks nothing: the change elsewhere is m
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
 	let saves = 0;
-	await page.route(`**/api/studio/articles/${slug}`, async (route) => {
+	await page.route(`**/api/retainnote/articles/${slug}`, async (route) => {
 		if (route.request().method() === 'PUT' && ++saves === 1) await held;
 		await route.continue();
 	});

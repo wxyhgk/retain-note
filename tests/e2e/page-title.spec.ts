@@ -57,7 +57,7 @@ test('Enter in the title starts a new block at the top; what was after the caret
 	await page.keyboard.type('新的开头');
 	await expect(editor(page).locator('> p').first()).toHaveText('新的开头');
 	await expect(editor(page).locator('> p').nth(1)).toHaveText(first!);
-	await expect(title(page)).toHaveValue('Studio 测试夹具');
+	await expect(title(page)).toHaveValue('RetainNote 测试夹具');
 
 	// From the middle of the title: the rest of it is the new block's.
 	await title(page).click();

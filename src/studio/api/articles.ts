@@ -6,26 +6,26 @@ import { articleApi, jsonOptions, request } from './http.ts';
 /** The articles (server/routes/articles.mjs): read, made, saved, moved, renamed, looked through, their kept versions. */
 
 export async function listArticles(): Promise<ArticleSummary[]> {
-	return (await request<{ articles: ArticleSummary[] }>('/api/studio/articles')).articles;
+	return (await request<{ articles: ArticleSummary[] }>('/api/retainnote/articles')).articles;
 }
 
 /** The articles that link to this one. */
 export async function articleBacklinks(slug: string): Promise<Backlink[]> {
-	return (await request<{ backlinks: Backlink[] }>(`/api/studio/articles/${encodeURIComponent(slug)}/backlinks`)).backlinks;
+	return (await request<{ backlinks: Backlink[] }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/backlinks`)).backlinks;
 }
 
 /** Lines `from`–`to` of an article's file, as an AI's citation of them shows them; `lines` null when it has no such lines. */
 export function citedLines(slug: string, from: number, to: number): Promise<{ slug: string; title: string; total: number; lines: CitedLines | null }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/lines?from=${from}&to=${to}`);
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/lines?from=${from}&to=${to}`);
 }
 
 /** The mark of what the page shows with this article open (page-version.mjs). */
 export async function pageVersion(slug: string): Promise<string> {
-	return (await request<{ version: string }>(`/api/studio/articles/${encodeURIComponent(slug)}/page-version`)).version;
+	return (await request<{ version: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/page-version`)).version;
 }
 
 export function getArticle(slug: string): Promise<ArticlePayload> {
-	return request<ArticlePayload>(`/api/studio/articles/${encodeURIComponent(slug)}`).then((article) => ({
+	return request<ArticlePayload>(`/api/retainnote/articles/${encodeURIComponent(slug)}`).then((article) => ({
 		...article,
 		source: article.source ?? '',
 		revision: article.revision ?? '',
@@ -41,29 +41,29 @@ export function getArticle(slug: string): Promise<ArticlePayload> {
  * properties saying where it is from; what went wrong said as the author is told it.
  */
 export function clipWebPage(url: string, parent = ''): Promise<{ slug: string; title: string; source: string; site: string; chars: number; truncated: boolean; rendered: boolean }> {
-	return request('/api/studio/clip', jsonOptions('POST', { url, parent }));
+	return request('/api/retainnote/clip', jsonOptions('POST', { url, parent }));
 }
 
 /** A new page; `link`: the page it is under links to it at its end (as Notion's page block). */
 export function createArticle(slug: string, title: string, parent = '', made: { body?: string; files?: string[]; link?: boolean } = {}): Promise<{ slug: string }> {
-	return request('/api/studio/articles', jsonOptions('POST', { slug, title, parent, ...made }));
+	return request('/api/retainnote/articles', jsonOptions('POST', { slug, title, parent, ...made }));
 }
 
 /** A page template (templates/<id>.md): its name, what it is for, the title it gives a page (`{{date}}`… not filled in). */
 export type PageTemplate = { id: string; name: string; description: string; title: string };
 
 export function listTemplates(): Promise<{ templates: PageTemplate[] }> {
-	return request('/api/studio/templates');
+	return request('/api/retainnote/templates');
 }
 
 /** A template filled in for a page made now: its title (`title` when given) and its body. */
 export function renderTemplate(id: string, title = ''): Promise<{ id: string; name: string; title: string; body: string }> {
-	return request(`/api/studio/templates/${encodeURIComponent(id)}/render`, jsonOptions('POST', { title }));
+	return request(`/api/retainnote/templates/${encodeURIComponent(id)}/render`, jsonOptions('POST', { title }));
 }
 
 /** 存为模板: the article's body kept as a template called `name`. */
 export function saveAsTemplate(slug: string, name: string): Promise<{ id: string; name: string }> {
-	return request('/api/studio/templates', jsonOptions('POST', { slug, name }));
+	return request('/api/retainnote/templates', jsonOptions('POST', { slug, name }));
 }
 
 /** 查找替换: how to look (by default, case not minded, code and formulas left out). */
@@ -73,22 +73,22 @@ export type FindOptions = { caseSensitive?: boolean; skipCode?: boolean };
 export type FoundIn = { slug: string; title: string; icon?: string; revision: string; matches: Array<{ line: number; before: string; text: string; after: string }> };
 
 export function findInArticles(find: string, options: FindOptions): Promise<{ results: FoundIn[] }> {
-	return request('/api/studio/find', jsonOptions('POST', { find, ...options }));
+	return request('/api/retainnote/find', jsonOptions('POST', { find, ...options }));
 }
 
 /** The places chosen (slug → its revision as found, the indexes of its places) put `replacement` in. */
 export function replaceInArticles(find: string, replacement: string, picks: Record<string, { revision: string; indexes: number[] }>, options: FindOptions): Promise<{ changed: Array<{ slug: string; count: number }>; skipped: Array<{ slug: string; title: string; why: string }> }> {
-	return request('/api/studio/replace', jsonOptions('POST', { find, replacement, picks, ...options }));
+	return request('/api/retainnote/replace', jsonOptions('POST', { find, replacement, picks, ...options }));
 }
 
 /** 导入 Markdown: a zip of .md files (and what they show), made pages under `parent` ('' for none). */
 export function importMarkdown(zip: Blob, parent = ''): Promise<{ pages: Array<{ slug: string; title: string }>; files: number; missing: string[] }> {
-	return request(`/api/studio/import${parent ? `?parent=${encodeURIComponent(parent)}` : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: zip });
+	return request(`/api/retainnote/import${parent ? `?parent=${encodeURIComponent(parent)}` : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: zip });
 }
 
 /** 并入上级页面: the article's text into the page it is under; the article to the trash. */
 export function mergeArticle(slug: string): Promise<{ slug: string; parent: string; trashed: string }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/merge`, jsonOptions('POST', {}));
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/merge`, jsonOptions('POST', {}));
 }
 
 /** Where a page goes among those under the same one: just before or after this one (its folder name). */
@@ -96,17 +96,17 @@ export type PagePlace = { before?: string; after?: string };
 
 /** Puts an article under another page (its folder name), or at the top with `parent` empty; with `place`, there among them. */
 export function setArticleParent(slug: string, parent: string, place: PagePlace = {}): Promise<{ slug: string; parent: string }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/parent`, jsonOptions('POST', { parent, ...place }));
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/parent`, jsonOptions('POST', { parent, ...place }));
 }
 
 /** The articles whose title or text holds `query`. */
 export async function searchArticles(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-	return (await request<{ results: SearchResult[] }>(`/api/studio/search?${new URLSearchParams({ q: query })}`, { signal })).results;
+	return (await request<{ results: SearchResult[] }>(`/api/retainnote/search?${new URLSearchParams({ q: query })}`, { signal })).results;
 }
 
 /** Which articles have changes not committed to git. */
 export function gitStatus(): Promise<GitStatus> {
-	return request('/api/studio/git');
+	return request('/api/retainnote/git');
 }
 
 /** Commits the article's folder (and those of articles gone from disk) with `message`. */
@@ -126,17 +126,17 @@ export function duplicateArticle(slug: string, to: string): Promise<{ slug: stri
 
 /** Moves a whole article to the trash; `trashed` puts it back (`restoreArticle`). */
 export function deleteArticle(slug: string): Promise<{ trashed: string }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}`, { method: 'DELETE' });
 }
 
 /** Puts back an article `deleteArticle` removed. */
 export function restoreArticle(trashed: string): Promise<{ slug: string }> {
-	return request('/api/studio/restored-articles', jsonOptions('POST', { trashed }));
+	return request('/api/retainnote/restored-articles', jsonOptions('POST', { trashed }));
 }
 
 export function saveArticle(slug: string, source: string, expectedRevision: string): Promise<{ revision: string; problems: string[] }> {
 	return request<{ revision?: string; problems?: string[] }>(
-		`/api/studio/articles/${encodeURIComponent(slug)}`,
+		`/api/retainnote/articles/${encodeURIComponent(slug)}`,
 		jsonOptions('PUT', { source, expectedRevision }),
 	).then((result) => ({ revision: result.revision ?? '', problems: result.problems ?? [] }));
 }
@@ -150,7 +150,7 @@ export function saveMoleculeView(
 	display?: unknown,
 ): Promise<{ revision: string; chemistryViews: ArticlePayload['chemistryViews'] }> {
 	return request(
-		`/api/studio/articles/${encodeURIComponent(slug)}/chemistry-views/${encodeURIComponent(key)}`,
+		`/api/retainnote/articles/${encodeURIComponent(slug)}/chemistry-views/${encodeURIComponent(key)}`,
 		jsonOptions('PUT', { format, view, display, expectedRevision }),
 	);
 }
@@ -171,30 +171,30 @@ export async function codeFileFigure(slug: string, reference: string, language: 
 
 /** All the code in the notes, gathered (fences and the scripts in their folders): for the 小程序 (`studio.notes.code`). */
 export async function notesCode(): Promise<unknown[]> {
-	return (await request<{ items: unknown[] }>('/api/studio/notes/code', { cache: 'no-store' })).items;
+	return (await request<{ items: unknown[] }>('/api/retainnote/notes/code', { cache: 'no-store' })).items;
 }
 
 /** All the pictures of the notes, gathered (shown in them or only kept): for the 小程序 (`studio.notes.images`). */
 export async function notesImages(): Promise<unknown[]> {
-	return (await request<{ items: unknown[] }>('/api/studio/notes/images', { cache: 'no-store' })).items;
+	return (await request<{ items: unknown[] }>('/api/retainnote/notes/images', { cache: 'no-store' })).items;
 }
 
 /** Keeps a version of the article in its ai/history (nothing when the newest kept one is the same). */
 export async function keepVersion(slug: string, source: string, reason: HistoryReason): Promise<void> {
-	await request(`/api/studio/articles/${encodeURIComponent(slug)}/history`, jsonOptions('POST', { source, reason }));
+	await request(`/api/retainnote/articles/${encodeURIComponent(slug)}/history`, jsonOptions('POST', { source, reason }));
 }
 
 /** The article's kept versions, newest first. */
 export async function listVersions(slug: string): Promise<HistoryEntry[]> {
-	return (await request<{ versions: HistoryEntry[] }>(`/api/studio/articles/${encodeURIComponent(slug)}/history`)).versions;
+	return (await request<{ versions: HistoryEntry[] }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/history`)).versions;
 }
 
 /** One kept version's text. */
 export async function readVersion(slug: string, name: string): Promise<string> {
-	return (await request<{ source: string }>(`/api/studio/articles/${encodeURIComponent(slug)}/history/${encodeURIComponent(name)}`)).source;
+	return (await request<{ source: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/history/${encodeURIComponent(name)}`)).source;
 }
 
 /** Adds the work with this DOI to the article's assets/refs.bib (asking doi.org); its key. */
 export async function addReference(slug: string, doi: string): Promise<{ key: string; added: boolean }> {
-	return request(`/api/studio/articles/${encodeURIComponent(slug)}/references`, jsonOptions('POST', { doi }));
+	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/references`, jsonOptions('POST', { doi }));
 }

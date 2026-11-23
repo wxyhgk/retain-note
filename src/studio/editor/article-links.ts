@@ -229,7 +229,7 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						return true;
 					},
 					handleClick(_view, _pos, event) {
-						// A link opens with a click, as in Notion: a page here, a web address in the browser (Studio.app gives
+						// A link opens with a click, as in Notion: a page here, a web address in the browser (RetainNote.app gives
 						// it to the default one). Pointed at, it says where it goes, with 编辑 to change it (Crepe's link
 						// preview); ⇧-click is the editor's (it selects). Links to the article's files: file-links.ts.
 						if (event.shiftKey || event.button !== 0) return false;

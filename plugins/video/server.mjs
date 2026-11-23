@@ -4,7 +4,7 @@ import { onlineVideo } from './video.mjs';
 /**
  * The Studio's dev server: a Bilibili short link (b23.tv, what its app shares) opened to the video
  * it stands for, once, when the link is put in: the blog's build never fetches it.
- * Under /api/studio/plugins/video/:
+ * Under /api/retainnote/plugins/video/:
  *
  *     GET  resolve?url=…   { url }   the video's own address
  */

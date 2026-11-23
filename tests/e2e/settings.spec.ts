@@ -78,6 +78,6 @@ test('设置 › AI › 高级: Claude Code and Codex beside pi in the AI panel,
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
-	const listed = await page.evaluate(async () => ((await (await fetch('/api/studio/conversations')).json()) as { agents: Array<{ id: string }> }).agents.map((agent) => agent.id));
+	const listed = await page.evaluate(async () => ((await (await fetch('/api/retainnote/conversations')).json()) as { agents: Array<{ id: string }> }).agents.map((agent) => agent.id));
 	expect(listed).toEqual(['pi', 'claude']);
 });

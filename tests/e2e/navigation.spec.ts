@@ -5,7 +5,7 @@ import { blogHasArticle, fixtureHas, openStudio, removeArticle, resetFixture, sl
 
 // Getting about as in Notion: ⌘K finds titles and text, ⋯ on a row, the trash.
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 const COPY = `${slug}-copy`;
 const PLOT = readFileSync(new URL('./fixtures/plot.png', import.meta.url));
 const row = (page: Page, title: string) => page.locator('.page-item', { has: page.locator('.page-row', { hasText: title }) });
@@ -120,7 +120,7 @@ test('‹ and › in the bar go back to the page open before, and forward again'
 		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
 		await expect(title).toHaveText('另一页');
 		await page.locator('#go-back').click();
-		await expect(title).toHaveText('Studio 测试夹具');
+		await expect(title).toHaveText('RetainNote 测试夹具');
 		await expect(page.locator('#go-back')).toBeDisabled();
 		await page.locator('#go-forward').click();
 		await expect(title).toHaveText('另一页');

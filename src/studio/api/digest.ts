@@ -27,7 +27,7 @@ export type Digest = {
  */
 export type DigestShown = { digest: Digest | null; stale: number; changed: boolean; worth: boolean; making: boolean; canMake: boolean; why: '' | 'no-key' | 'off'; markdown: string };
 
-const digestApi = (id: string) => `/api/studio/conversations/${encodeURIComponent(id)}/digest`;
+const digestApi = (id: string) => `/api/retainnote/conversations/${encodeURIComponent(id)}/digest`;
 
 export function conversationDigest(id: string): Promise<DigestShown> {
 	return request(digestApi(id));

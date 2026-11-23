@@ -388,8 +388,8 @@ test('search_pages (every word, from the words kept) and search_passages (the bl
 	const pages = (await ops.searchPages({ query: '虚频 过渡态' })) as Array<{ slug: string; matches: Array<{ text: string; ranges: Array<[number, number]> }> }>;
 	assert.deepEqual(pages.map((page) => page.slug).sort(), [ts.slug, pages.find((page) => page.slug !== ts.slug)!.slug].sort());
 	assert.equal(pages.find((page) => page.slug === ts.slug)!.matches[0]!.text, '确认过渡态：只有一个虚频。');
-	// Kept for the next command: the notes' .studio-cache/.
-	assert.ok(existsSync(join(blog, '.studio-cache', 'text-index.json')));
+	// Kept for the next command: the notes' .retainnote-cache/.
+	assert.ok(existsSync(join(blog, '.retainnote-cache', 'text-index.json')));
 
 	const { passages } = (await ops.searchPassages({ query: '怎么确认过渡态' })) as { passages: Array<{ slug: string; heading?: string; from: number; text: string }> };
 	// Its lines as counted in the whole file.

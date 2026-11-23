@@ -357,7 +357,7 @@ test('what goes with what is said is told as the host’s tell says; none given,
 	// None given: plainly, marked <context>, no host's conventions.
 	const plain = await told(new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env }));
 	assert.match(plain, /~~~~~~text\n上下文\n\n<context>\n打开的文件：method\/index\.md\n选中的是它的第 3–4 行：\n```\n两行\n```\n<\/context>\n~~~~~~/u);
-	assert.doesNotMatch(plain, /《|studio-context|brief/u);
+	assert.doesNotMatch(plain, /《|retainnote-context|brief/u);
 });
 
 test('one made ready is taken by the next begun with the same (no adapter started then); the idle beyond the latest few are put to sleep, woken when spoken to', async (t) => {

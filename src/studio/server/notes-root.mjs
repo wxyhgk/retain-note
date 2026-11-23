@@ -10,7 +10,7 @@ export const LOCAL_FILE = '.studio-local.json';
  * repos/, page templates (templates/), the trash, the Studio's settings and its private files. Said by
  * RETAINNOTE_NOTES_DIR (or STUDIO_NOTES_DIR), else by `notes` in the code's .studio-local.json (`{ "notes": "../my-notes" }`, a path from the
  * code's folder or a whole one), else the code's own folder (notes and code in one repository, as they once were). A
- * path is from where the file really is: a copy of the code linking to it (Studio.app's rescue) finds the same notes.
+ * path is from where the file really is: a copy of the code linking to it (RetainNote.app's rescue) finds the same notes.
  * @param {string} codeRoot the Studio's code (where package.json is)
  */
 export function notesRoot(codeRoot) {

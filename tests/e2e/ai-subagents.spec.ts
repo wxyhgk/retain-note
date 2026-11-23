@@ -85,8 +85,8 @@ test('done while its panel is out of sight: a dot on its tab and in the window�
 	await expect.poll(() => page.title()).not.toMatch(/^● /u);
 });
 
-test('done with the Studio behind another app’s window: in Studio.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
-	// As in Studio.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+test('done with the Studio behind another app’s window: in RetainNote.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
+	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
 	await page.addInitScript(() => {
 		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
 		kept.__TAURI_INTERNALS__ = {};

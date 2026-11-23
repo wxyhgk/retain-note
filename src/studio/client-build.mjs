@@ -14,7 +14,7 @@ import { ownEnv } from './server/own-names.mjs';
  * builds, every icon there is; another device, over a network, is given it built instead: bundled, made small, what a
  * page does not use until later (a molecule's viewer, the terminal) in parts of its own, fetched when it is used.
  *
- * Built in a process of its own (`node src/studio/client-build.mjs`), into `.studio-cache/client/`, when a device
+ * Built in a process of its own (`node src/studio/client-build.mjs`), into `.retainnote-cache/client/`, when a device
  * first asks, and again after the Studio's code changes; until it is ready, a device is given the Studio as it is
  * here. Its files keep their names for good (each named by what it holds), so a device keeps them.
  */
@@ -194,7 +194,7 @@ export class ClientBuilds {
 	/**
 	 * @param {{ root: string, folder?: string, fixed?: boolean, warn?: (message: string) => void }} options
 	 */
-	constructor({ root, folder = resolve(root, '.studio-cache', 'client'), fixed = false, warn = (message) => console.warn(message) }) {
+	constructor({ root, folder = resolve(root, '.retainnote-cache', 'client'), fixed = false, warn = (message) => console.warn(message) }) {
 		this.root = root;
 		this.folder = folder;
 		this.fixed = fixed;
@@ -294,7 +294,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		return at > 0 ? process.argv[at + 1] : undefined;
 	};
 	const root = resolve(asked('root') ?? process.cwd());
-	const outDir = resolve(asked('out') ?? join(root, '.studio-cache', 'client'));
+	const outDir = resolve(asked('out') ?? join(root, '.retainnote-cache', 'client'));
 	mkdirSync(outDir, { recursive: true });
 	const built = await buildClient({ root, outDir, stamp: asked('stamp') });
 	console.log(JSON.stringify({ outDir, stamp: built.stamp }));

@@ -48,8 +48,8 @@ test('a preference said: 记住这条？ after the turn, the author’s words un
 	try {
 		await openStudio(page);
 		// A DeepSeek key (Claude Code's), its address the stand-in's; Claude's account chosen again, as the tests have it.
-		expect(await put(page, '/api/studio/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/studio/panel-models', { provider: 'claude-account' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
+		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await page.locator('#side-tab-ai').click();
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -73,8 +73,8 @@ test('a preference said: 记住这条？ after the turn, the author’s words un
 		await expect(pane(page).locator('.ai-memory.is-kept')).toHaveText('已记住：Python 代码一律用四个空格缩进。');
 		await expect.poll(() => (existsSync(preferences()) ? readFileSync(preferences(), 'utf8') : '')).toMatch(/^# 作者的偏好\n\n- \d{4}-\d\d-\d\d Python 代码一律用四个空格缩进。（来源 [^；]+；已确认）\n$/u);
 	} finally {
-		await put(page, '/api/studio/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/studio/panel-models', { provider: 'claude-account' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
 		await model.close();
 	}
 });

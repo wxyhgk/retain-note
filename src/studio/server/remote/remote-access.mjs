@@ -19,7 +19,7 @@ import { pairingPage } from './pairing-page.mjs';
  * computer), over the Wi-Fi or Tailscale. The Studio's own server listens on this machine only; this is a door of its own, off unless turned on
  * (设置 › 其他设备访问), in front of it:
  *
- * - HTTPS, with a certificate of its own (made once, `.studio-cache/remote/`); the app trusts that one only, by the
+ * - HTTPS, with a certificate of its own (made once, `.retainnote-cache/remote/`); the app trusts that one only, by the
  *   fingerprint the pairing code gave it, so no one on the network reads or changes what goes through. A browser
  *   warns of it (no authority signed it): the author checks its fingerprint against the one the Mac shows.
  * - Only a device paired lets in: paired by a code shown on this machine (a QR code, 5 minutes, once; a browser not

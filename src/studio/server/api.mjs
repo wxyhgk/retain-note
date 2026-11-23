@@ -4,7 +4,8 @@ import { StudioPathError } from '../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * The Studio's API, `/api/studio/…`: each part of the Studio registers its
+ * The Studio's API, `/api/retainnote/…` (and `/api/studio/…`, its address before 2026-11-23: the iPad app, the
+ * author's 小程序 and addresses kept in notes ask it so): each part of the Studio registers its
  * routes (server/routes/), and every request is checked here, once, before
  * any of them runs:
  * - from this machine;
@@ -24,13 +25,16 @@ import { t } from '@blog/i18n/index.mjs';
  * Paths are matched as the browser sent them (a `..` is not resolved away);
  * `:name` takes one segment, `*name` the rest; both come decoded.
  */
+/** Where the API is; then where it was (before 2026-11-23), which still answers. */
+export const API_PREFIXES = ['/api/retainnote', '/api/studio'];
+
 export class StudioApi {
 	/** @type {Array<{ method: string, pattern: RegExp, names: string[], handler: Function, body: string, streams: boolean }>} */
 	#routes = [];
 
 	/**
 	 * @param {string} method
-	 * @param {string} path under /api/studio
+	 * @param {string} path under /api/retainnote (or /api/studio)
 	 * @param {(context: ApiContext) => unknown} handler
 	 * @param {{ body?: string, streams?: boolean }} [options]
 	 */
@@ -62,19 +66,20 @@ export class StudioApi {
 	/** Answers `request` if it is to the API (true), after the checks; false for any other address. */
 	async handle(request, response) {
 		const raw = (request.url ?? '/').split('?', 1)[0];
-		if (!raw.startsWith('/api/studio/')) return false;
+		const prefix = API_PREFIXES.find((each) => raw.startsWith(`${each}/`));
+		if (!prefix) return false;
 		// What is said back (errors, notes) in the page's language.
-		await inRequestLocale(request, () => this.#answer(request, response, raw));
+		await inRequestLocale(request, () => this.#answer(request, response, raw, prefix));
 		return true;
 	}
 
-	async #answer(request, response, raw) {
+	async #answer(request, response, raw, prefix) {
 		const remoteAddress = request.socket.remoteAddress ?? '';
 		const isLoopback = remoteAddress === '::1' || remoteAddress === '127.0.0.1' || remoteAddress.startsWith('::ffff:127.');
 		try {
 			if (!isLoopback) throw refuse(403, t('RetainNote 只允许本机访问'));
 			if (!fromStudio(request)) throw refuse(403, t('只有 RetainNote 自己的页面能访问 RetainNote 的接口'));
-			const path = raw.slice('/api/studio'.length);
+			const path = raw.slice(prefix.length);
 			const method = request.method ?? 'GET';
 			const found = this.#match(method, path);
 			if (!found) throw refuse(404, t('RetainNote API 不存在'));
@@ -119,7 +124,7 @@ export class StudioApi {
  * @typedef {object} ApiContext
  * @property {Record<string, string>} params the path's named segments, decoded
  * @property {URLSearchParams} query
- * @property {string} path the path under /api/studio, as sent
+ * @property {string} path the path under /api/retainnote (or /api/studio), as sent
  * @property {import('node:http').IncomingMessage} request
  * @property {import('node:http').ServerResponse} response
  * @property {() => Promise<any>} json the body, read as JSON (up to 5 MB)

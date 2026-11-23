@@ -230,7 +230,7 @@ test('an article made on disk joins the list', async ({ page }) => {
 	const fixture = join(process.env.RETAINNOTE_BLOG_DIR!, slug);
 	const copy = join(process.env.RETAINNOTE_BLOG_DIR!, 'from-terminal');
 	cpSync(fixture, copy, { recursive: true });
-	writeFileSync(join(copy, 'index.md'), readFileSync(join(copy, 'index.md'), 'utf8').replace("title: 'Studio 测试夹具'", "title: '终端写的文章'"));
+	writeFileSync(join(copy, 'index.md'), readFileSync(join(copy, 'index.md'), 'utf8').replace("title: 'RetainNote 测试夹具'", "title: '终端写的文章'"));
 	try {
 		await expect(page.locator('.page-row', { hasText: '终端写的文章' })).toBeVisible();
 	} finally {

@@ -24,7 +24,7 @@ test('back from another article, ⌘Z still takes back what was typed before it 
 	await expect(title).toHaveText('另一页');
 	await expect(editor(page)).toContainText('另一页的正文。');
 	await page.locator('#go-back').click();
-	await expect(title).toHaveText('Studio 测试夹具');
+	await expect(title).toHaveText('RetainNote 测试夹具');
 	await expect(editor(page)).toContainText('结尾段落。加上的字');
 
 	await editor(page).getByText('结尾段落。加上的字').click();
@@ -47,7 +47,7 @@ test('changed on disk while another was open, it is read anew: what was typed be
 	await expect(title).toHaveText('另一页');
 	editFixture((markdown) => markdown.replace('结尾段落。加上的字', '终端改过的结尾'));
 	await page.locator('#go-back').click();
-	await expect(title).toHaveText('Studio 测试夹具');
+	await expect(title).toHaveText('RetainNote 测试夹具');
 	await expect(editor(page)).toContainText('终端改过的结尾');
 	await editor(page).getByText('终端改过的结尾').click();
 	await page.keyboard.press('ControlOrMeta+z');

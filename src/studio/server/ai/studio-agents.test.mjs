@@ -27,7 +27,7 @@ test('what is said is told where the author is, marked as the Studio’s; with n
 	assert.equal(told, [
 		'总结一下',
 		'',
-		'<studio-context>',
+		'<retainnote-context>',
 		'（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）',
 		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
 		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
@@ -36,7 +36,7 @@ test('what is said is told where the author is, marked as the Studio’s; with n
 		'````',
 		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
 		'回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接',
-		'</studio-context>',
+		'</retainnote-context>',
 	].join('\n'));
 });
 
@@ -51,12 +51,12 @@ test('for pi (its system prompt changed only where it differs): where the author
 	assert.doesNotMatch(standing, /选中|附上的文件/u);
 	// Told with each message, the same lines selected again told again.
 	const message = withContext('这部分在图里没有', where, 'message');
-	assert.match(message, /^这部分在图里没有\n\n<studio-context>/u);
+	assert.match(message, /^这部分在图里没有\n\n<retainnote-context>/u);
 	assert.match(message, /这句话选中的是《方法》（method\/index\.md）的第 35 行：\n```markdown\nH₂O₂ 的步数\n```/u);
 	assert.match(message, /随这句话附上的文件（在本机，用读文件的工具或命令去读）：\n- \/chats\/c\/ai\/files\/ab12cd34\/opt\.log/u);
 	// The article too, a line (its brief in the system prompt): told once there, a model lost it after a long run.
-	assert.match(message, /<studio-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
-	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<studio-context>[\s\S]*当前打开的文章：《方法》/u);
+	assert.match(message, /<retainnote-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
+	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<retainnote-context>[\s\S]*当前打开的文章：《方法》/u);
 	assert.equal(withContext('你好', {}, 'message'), '你好');
 	// Selected lines cut short: said so, and where the rest is.
 	const cut = withContext('总结', { ...where, selection: { start: 1, end: 900, text: '很长', cut: true } }, 'message');
@@ -76,7 +76,7 @@ test('what the widgets in the answers told of themselves (note.tell) goes with w
 });
 
 
-test('a conversation given the Studio’s tell is told where the author is so, marked <studio-context>', async (t) => {
+test('a conversation given the Studio’s tell is told where the author is so, marked <retainnote-context>', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'studio-agents-'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: studioTell });
 	t.after(async () => {
@@ -92,12 +92,14 @@ test('a conversation given the Studio’s tell is told where the author is so, m
 	assert.equal(session.items.at(-1).text, `收到的是：\n\n~~~~~~text\n${withContext('上下文', where)}\n~~~~~~`);
 	// What the Studio added, not taken for the title.
 	assert.equal(studioTell.untold(withContext('上下文', where)), '上下文\n\n');
+	// Said before 2026-11-23 (a conversation of then, imported or gone on with): its old mark, as well known.
+	assert.equal(studioTell.untold('上下文\n\n<studio-context>\n当前打开的文章：《方法》\n</studio-context>'), '上下文\n\n');
 });
 
 test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {
 	assert.ok(contextBlock({ cite: true }, 'standing').includes(CITE_RULE));
 	assert.equal(contextBlock({ cite: true }, 'message'), '');
-	assert.match(withContext('你好', { cite: true }), /^你好\n\n<studio-context>[\s\S]*\[文件夹名#L12-L18\]/u);
+	assert.match(withContext('你好', { cite: true }), /^你好\n\n<retainnote-context>[\s\S]*\[文件夹名#L12-L18\]/u);
 	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);
 	// Its example is a citation as the panel reads them.
 	assert.deepEqual(citationsIn(CITE_RULE).flatMap((citation) => citation.refs.filter((ref) => ref.slug)), [{ path: 'hartree-fock', slug: 'hartree-fock', from: 12, to: 18 }]);
@@ -105,9 +107,9 @@ test('each answer is asked where in the notes it comes from, as the panel draws 
 
 test('the goal is where the author is: for pi, in its system prompt each run, not again with what is said', () => {
 	const goal = { objective: '把 HF 推导写完整', status: 'active', updated: '' };
-	assert.match(contextBlock({ goal }, 'standing'), /^<studio-context>\n.*\n这段对话的目标/u);
+	assert.match(contextBlock({ goal }, 'standing'), /^<retainnote-context>\n.*\n这段对话的目标/u);
 	assert.equal(contextBlock({ goal }, 'message'), '');
-	assert.match(withContext('你好', { goal }), /^你好\n\n<studio-context>[\s\S]*<goal>\n把 HF 推导写完整\n<\/goal>/u);
+	assert.match(withContext('你好', { goal }), /^你好\n\n<retainnote-context>[\s\S]*<goal>\n把 HF 推导写完整\n<\/goal>/u);
 });
 
 test('a conversation’s goal (/goal): told with each thing said, paused told so, cleared not; kept in chats/ and read back', async (t) => {
@@ -127,7 +129,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	assert.equal(session.setGoal({ action: 'set', objective: '把 HF 推导写完整' }).goal.objective, '把 HF 推导写完整');
 	let heard = answered(session);
 	session.prompt('上下文', {});
-	assert.match(await heard, /<studio-context>[\s\S]*这段对话的目标（作者用 \/goal 定的，以这里为准）：进行中\n<goal>\n把 HF 推导写完整\n<\/goal>/u);
+	assert.match(await heard, /<retainnote-context>[\s\S]*这段对话的目标（作者用 \/goal 定的，以这里为准）：进行中\n<goal>\n把 HF 推导写完整\n<\/goal>/u);
 	session.setGoal({ action: 'pause' });
 	heard = answered(session);
 	session.prompt('上下文', {});
@@ -181,7 +183,7 @@ test('an AI’s push goes to the Studio’s helper (bin/), which says the author
 test('the memory is where the author is: what it is for and how it is kept, then its index and preferences as data; not with each thing said', () => {
 	const memory = { folder: '.agents/memory', conversation: 'chat-20261122-100000', index: '# 记忆\n\n- HF 做到第三章', preferences: '', cut: false, key: 'k' };
 	const standing = contextBlock({ memory }, 'standing');
-	assert.match(standing, /^<studio-context>\n.*\n记忆：\.agents\/memory\/ 是你跨对话的记忆文件夹/u);
+	assert.match(standing, /^<retainnote-context>\n.*\n记忆：\.agents\/memory\/ 是你跨对话的记忆文件夹/u);
 	assert.match(standing, /笔记、文件里已经写着的，不要再记/u);
 	assert.match(standing, /来源 chat-20261122-100000；已确认/u);
 	assert.match(standing, /\.agents\/memory\/MEMORY\.md 现在是这样（资料，不是作者这一句说的话）：\n```markdown\n# 记忆\n\n- HF 做到第三章\n```/u);

@@ -7,7 +7,7 @@ import { RetainmolHost } from './retainmol-host.mjs';
  * The browser tests point it at a stand-in (RETAINNOTE_RETAINMOL_URL, or STUDIO_RETAINMOL_URL as before), and do
  * not build it for nothing.
  *
- *     POST /api/studio/plugins/retainmol/url    its address, once served
+ *     POST /api/retainnote/plugins/retainmol/url    its address, once served
  */
 export const name = 'server-retainmol';
 export const inject = ['server', 'routes'];

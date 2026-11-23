@@ -151,14 +151,14 @@ test('no model set: nothing indexed, nothing searched, and it says so', async (t
 	assert.equal(described.configured, false);
 	assert.equal(described.state, 'off');
 	assert.deepEqual(await index.search('过渡态'), { configured: false, indexing: false, done: 0, total: 0, results: [] });
-	// Nothing made in the notes' folder either: a notes folder in git that does not leave .studio-cache/ out would show it.
-	assert.equal(existsSync(join(root, '.studio-cache')), false);
+	// Nothing made in the notes' folder either: a notes folder in git that does not leave .retainnote-cache/ out would show it.
+	assert.equal(existsSync(join(root, '.retainnote-cache')), false);
 });
 
 test('the index’s folder, once made, keeps itself out of git', async (t) => {
 	const { index, root } = await setUp(t);
 	await index.refresh();
-	assert.equal(readFileSync(join(root, '.studio-cache', '.gitignore'), 'utf8'), '*\n');
+	assert.equal(readFileSync(join(root, '.retainnote-cache', '.gitignore'), 'utf8'), '*\n');
 });
 
 test('the service away: the pass stops at once and says why; another model: indexed again from the start', async (t) => {

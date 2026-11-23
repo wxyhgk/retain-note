@@ -154,7 +154,7 @@ test('代码库: the code of every note, its scripts too, searched, filtered by 
 	await rfo.click();
 	await expect(app.locator('.detail .code')).toContainText('step = np.linalg.solve(H, -g)');
 	await expect(app.locator('.place')).toHaveCount(2);
-	await expect(app.locator('.place', { hasText: 'Studio 测试夹具' })).toContainText('› 复现');
+	await expect(app.locator('.place', { hasText: 'RetainNote 测试夹具' })).toContainText('› 复现');
 	await app.locator('.place', { hasText: '另一篇笔记' }).click();
 	await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 	await expect(editor(page).locator('.milkdown-code-block', { hasText: 'np.linalg.solve' })).toBeVisible();

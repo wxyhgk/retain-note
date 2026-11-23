@@ -18,13 +18,13 @@ test('⋯ › 导出 Markdown: a page with files is a zip of its .md and its fil
 		const saving = page.waitForEvent('download');
 		await page.getByRole('menuitem', { name: '导出 Markdown', exact: true }).click();
 		const download = await saving;
-		expect(download.suggestedFilename()).toBe('Studio 测试夹具.zip');
+		expect(download.suggestedFilename()).toBe('RetainNote 测试夹具.zip');
 		const zip = await JSZip.loadAsync(readFileSync(await download.path()));
 		const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
-		expect(names).toContain('Studio 测试夹具.md');
+		expect(names).toContain('RetainNote 测试夹具.md');
 		expect(names).toContain('assets/opt.py');
 		expect(names.some((name) => name.startsWith('子页面/'))).toBe(false);
-		expect(await zip.file('Studio 测试夹具.md')!.async('string')).toContain('[opt.py](./assets/opt.py)');
+		expect(await zip.file('RetainNote 测试夹具.md')!.async('string')).toContain('[opt.py](./assets/opt.py)');
 
 		await page.locator('#page-menu').click();
 		const both = page.waitForEvent('download');
@@ -75,7 +75,7 @@ test('导入 Markdown 到这页下面: a zip (a Notion export) made pages under 
 		await (await choosing).setFiles([{ name: 'export.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) }]);
 		await expect(page.locator('.studio-toast')).toContainText('导入了 2 个页面');
 		await expect(page.locator('#breadcrumb-title')).toHaveText('一本书');
-		await expect(page.locator('.page-path-link')).toHaveText(['Studio 测试夹具']);
+		await expect(page.locator('.page-path-link')).toHaveText(['RetainNote 测试夹具']);
 		const made = blogFolders().filter((folder) => !before.includes(folder));
 		const chapter = made.find((folder) => readFileSync(`${process.env.RETAINNOTE_BLOG_DIR}/${folder}/index.md`, 'utf8').includes("title: '第一章'"));
 		const book = made.find((folder) => folder !== chapter)!;

@@ -143,7 +143,7 @@ test('images open as written, load from the article folder, and are saved unchan
 	appendToFixture('\n![图](./img/plot.png)\n\n段落二 ![行内](./img/plot.png "标题") 结束\n');
 	await openStudio(page);
 	await expect(page.locator('#roundtrip-status')).toHaveText('Markdown 完整保留');
-	const loaded = editor(page).locator('img[src="/api/studio/articles/studio-fixture/files/img/plot.png"]');
+	const loaded = editor(page).locator('img[src="/api/retainnote/articles/studio-fixture/files/img/plot.png"]');
 	await expect(loaded).toHaveCount(2);
 	await expect.poll(() => loaded.first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
 

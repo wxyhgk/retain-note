@@ -101,7 +101,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 	 * The AI wants the author (it waits for leave, or is done) while its panel is out of sight (another tab, the panel
 	 * shut, the window behind another): a dot on its tab and in the window's title, and for what waits a message
 	 * to go to it; all gone once the panel is in sight. With the window behind another app's, a notification of the
-	 * Mac's as well (Studio.app).
+	 * Mac's as well (RetainNote.app).
 	 */
 	let calledFor = '';
 	const aiTab = () => document.getElementById('side-tab-ai');
@@ -118,7 +118,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 		const title = what.title.split('\n')[0].slice(0, 60);
 		if (what.kind === 'asking') showToast(t('AI 在等你：{title}', { title }), { action: { label: t('去看看'), run: showAi } });
 		else showToast(t('AI 做完了：{title}', { title }), { action: { label: t('去看看'), run: showAi } });
-		// The Studio behind another app's window (or shut): the Mac's own notification too, in Studio.app.
+		// The Studio behind another app's window (or shut): the Mac's own notification too, in RetainNote.app.
 		if (!document.hasFocus()) systemNotice(what.kind === 'asking' ? t('AI 在等你') : t('AI 做完了'), title);
 	}
 	function seen(): void {

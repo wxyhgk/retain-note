@@ -11,7 +11,7 @@ const onDisk = (path: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_D
 const code = (page: Page) => blockSheet(page).locator('.file-editor .cm-content');
 /** The Studio asked to open a file with its program (`open`), or to show it in Finder (`reveal`): what it named. */
 const asked = (page: Page, action: 'open' | 'reveal') =>
-	page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/studio/articles/${slug}/${action}`)).then((request) => request.postDataJSON().path as string);
+	page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/retainnote/articles/${slug}/${action}`)).then((request) => request.postDataJSON().path as string);
 
 test.beforeEach(() => resetFixture());
 

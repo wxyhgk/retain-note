@@ -8,7 +8,7 @@ import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './s
 // still a folder of its own in blog/), folded and unfolded, made under a page, moved by dragging, and on
 // the blog the pages above in the path and the pages under at the end.
 
-const TITLE = 'Studio 测试夹具';
+const TITLE = 'RetainNote 测试夹具';
 const PAGES = ['tree-method', 'tree-results', 'tree-ai', 'tree-made', 'tree-top', 'tree-under'];
 const item = (page: Page, title: string) => page.locator('.page-item', { has: page.locator('.page-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
 const source = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, 'index.md'), 'utf8');

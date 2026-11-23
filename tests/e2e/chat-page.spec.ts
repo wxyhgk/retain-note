@@ -67,7 +67,7 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	// 页面: the article, its list; AI 问答 again: this conversation.
 	await page.getByRole('tab', { name: '页面' }).click();
 	await expect(view(page)).toBeHidden();
-	await expect(page.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
+	await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 	await expect(page.locator('#article-list')).toBeVisible();
 	expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
@@ -108,7 +108,7 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(page.locator('#side-panel #side-ai')).toBeVisible();
 	await expect(page.locator('#side-tab-ai')).toHaveAttribute('aria-selected', 'true');
 	await expect(side.locator('.ai-message').last()).toHaveText('结论是这样的。');
-	await expect(page.locator('#article-title-input')).toHaveValue('Studio 测试夹具');
+	await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 });
 
 test('a conversation is renamed from its menu (its page’s title too); the newest listed first, kept so once reloaded', async ({ page }) => {
@@ -227,7 +227,7 @@ test('显示方式 › 新窗口: the AI in a window of its own, told of the art
 	await expect(side).toBeHidden();
 	const there = own.locator('.ai-pane');
 	await expect(there.locator('.ai-user .ai-bubble')).toHaveText('几块 侧边');
-	await expect(there.locator('.ai-context')).toContainText('Studio 测试夹具');
+	await expect(there.locator('.ai-context')).toContainText('RetainNote 测试夹具');
 	await there.locator('.ai-input .ProseMirror').fill('接着说');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-message').last()).toHaveText('结论是这样的。');
@@ -247,7 +247,7 @@ test('the AI in a window of its own at work on the article open: its changes hel
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
 	const there = own.locator('.ai-pane');
-	await expect(there.locator('.ai-context')).toContainText('Studio 测试夹具');
+	await expect(there.locator('.ai-context')).toContainText('RetainNote 测试夹具');
 	await there.locator('.ai-input .ProseMirror').fill('慢慢来');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-work.is-going')).toBeVisible();

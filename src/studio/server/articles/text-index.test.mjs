@@ -96,13 +96,13 @@ test('kept up to date: a page changed, added or removed is seen; one unchanged i
 
 test('kept on disk: a new run starts from it, reading only what changed; a broken file is read as none', async (t) => {
 	const { root, blog } = await temporaryBlog(t);
-	const cacheFile = join(root, '.studio-cache', 'text-index.json');
+	const cacheFile = join(root, '.retainnote-cache', 'text-index.json');
 	await page(blog, 'one', '一', '苯环。');
 	await page(blog, 'two', '二', '萘环。');
 	await index(blog, { cacheFile, saveAfter: 0 }).search('环');
 	assert.equal((await stat(cacheFile)).mode & 0o777, 0o600);
 	// Out of the notes' git, whatever their own .gitignore says.
-	assert.equal(await readFile(join(root, '.studio-cache', '.gitignore'), 'utf8'), '*\n');
+	assert.equal(await readFile(join(root, '.retainnote-cache', '.gitignore'), 'utf8'), '*\n');
 
 	// What it kept is used: a change not seen by size and time is not read.
 	await changeUnseen(join(blog, 'two', 'index.md'), '萘环', '蒽环');

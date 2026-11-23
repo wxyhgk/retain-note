@@ -197,8 +197,8 @@ test('a long run followed in its card and its sheet, and stopped from the card',
 	await expect(job.locator('.job-run')).toHaveText('运行');
 });
 
-test('a calculation that ends with the Studio behind another app’s window: said in the Mac’s Notification Center (Studio.app); not while it is in front on its page', async ({ page }) => {
-	// As in Studio.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+test('a calculation that ends with the Studio behind another app’s window: said in the Mac’s Notification Center (RetainNote.app); not while it is in front on its page', async ({ page }) => {
+	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
 	await page.addInitScript(() => {
 		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
 		kept.__TAURI_INTERNALS__ = {};
@@ -229,7 +229,7 @@ test('a calculation that ends with the Studio behind another app’s window: sai
 	await job.hover();
 	await job.locator('.job-run').click();
 	await expect.poll(() => runs('water-opt').length).toBe(2);
-	await expect.poll(notices, { timeout: 20_000 }).toEqual([{ title: '计算完成', body: '水的优化 · H2O · 《Studio 测试夹具》' }]);
+	await expect.poll(notices, { timeout: 20_000 }).toEqual([{ title: '计算完成', body: '水的优化 · H2O · 《RetainNote 测试夹具》' }]);
 });
 
 test('a calculation on another page that ends with the RetainNote in front: a message, and 去看看 opens that page at its block', async ({ page }) => {

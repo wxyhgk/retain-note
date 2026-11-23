@@ -30,6 +30,7 @@ playwright-report/
 # this machine's own: where the notes are (notes-root.mjs)
 .studio-local.json
 # what the Studio builds for itself (the server's address, RetainMol's page, checkpoints of apps)
+.retainnote-cache/
 .studio-cache/
 # where a project app is on this machine (apps/<名字>/app.local.json)
 apps/*/app.local.json

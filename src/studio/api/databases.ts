@@ -2,7 +2,7 @@ import type { DatabaseConfig } from '@blog/database/config.ts';
 import { jsonOptions, request } from './http.ts';
 
 /** 数据库 (server/articles/databases.mjs): a database is a page (`type: database`), asked for by its folder name. */
-const databaseUrl = (slug: string, rest = '') => `/api/studio/databases/${encodeURIComponent(slug)}${rest}`;
+const databaseUrl = (slug: string, rest = '') => `/api/retainnote/databases/${encodeURIComponent(slug)}${rest}`;
 
 /** A database's rows: the pages under it, with their values. */
 export function databaseRows(slug: string): Promise<{ rows: Array<{ slug: string; title: string; icon: string; props: Record<string, unknown> }> }> {
@@ -11,17 +11,17 @@ export function databaseRows(slug: string): Promise<{ rows: Array<{ slug: string
 
 /** One value of a row set (empty: taken out); what the column's kind kept of it. */
 export function setDatabaseValue(row: string, column: string, type: string, value: unknown): Promise<{ value: unknown }> {
-	return request(`/api/studio/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { column, type, value }));
+	return request(`/api/retainnote/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { column, type, value }));
 }
 
 /** Several values of a row set at once (a block pasted), one write; what each kept. */
 export function setDatabaseValues(row: string, values: Array<{ column: string; type: string; value: unknown }>): Promise<{ values: unknown[] }> {
-	return request(`/api/studio/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { values }));
+	return request(`/api/retainnote/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { values }));
 }
 
 /** A page's title set (a row's, a database's). */
 export function setDatabaseTitle(row: string, title: string): Promise<{ title: string }> {
-	return request(`/api/studio/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { title }));
+	return request(`/api/retainnote/databases/rows/${encodeURIComponent(row)}`, jsonOptions('PUT', { title }));
 }
 
 /** A database: its settings, title and icon; null: that page is not one (or not there). */
@@ -47,7 +47,7 @@ export async function addDatabaseOption(slug: string, column: string, option: st
 
 /** A database made: a page of its own, under `parent` when given. Its folder name. */
 export function createDatabase(title: string, parent = '', config: Partial<DatabaseConfig> = {}): Promise<{ slug: string }> {
-	return request('/api/studio/databases', jsonOptions('POST', { title, parent, config }));
+	return request('/api/retainnote/databases', jsonOptions('POST', { title, parent, config }));
 }
 
 /** A block from before databases were pages, in the page `page` (its text), made a database: its folder name. */

@@ -41,7 +41,7 @@ test('语言 is chosen in the settings (no 保存: chosen, it is so), kept there
 test('the server says why it cannot, in the language asked', async ({ page }) => {
 	await openStudio(page);
 	const answer = await page.evaluate(async () => {
-		const response = await fetch('/api/studio/settings/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale: 'xx' }) });
+		const response = await fetch('/api/retainnote/settings/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale: 'xx' }) });
 		return { status: response.status, body: await response.json() };
 	});
 	expect(answer).toEqual({ status: 400, body: { error: '没有这种语言' } });

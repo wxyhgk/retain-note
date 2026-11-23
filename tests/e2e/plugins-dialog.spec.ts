@@ -51,7 +51,7 @@ test('a plugin turned off leaves the Studio at once, stays off, and comes back w
 	await page.keyboard.press('Escape');
 
 	// Its server side is gone too, and it is still off after a reload.
-	expect((await page.request.get('/api/studio/plugins/job/hosts')).status()).toBe(404);
+	expect((await page.request.get('/api/retainnote/plugins/job/hosts')).status()).toBe(404);
 	await page.reload();
 	await expect(editor(page)).toContainText('O 0 0 0');
 	await expect(editor(page).locator('.job-block')).toHaveCount(0);
@@ -61,5 +61,5 @@ test('a plugin turned off leaves the Studio at once, stays off, and comes back w
 	await toggle(page, 'job').click({ force: true });
 	await expect(row(page, 'job').locator('.plugin-state')).toHaveText('运行中');
 	await expect(editor(page).locator('.job-block')).toHaveCount(1);
-	expect((await page.request.get('/api/studio/plugins/job/hosts')).status()).toBe(200);
+	expect((await page.request.get('/api/retainnote/plugins/job/hosts')).status()).toBe(200);
 });

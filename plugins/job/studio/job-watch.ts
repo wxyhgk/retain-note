@@ -8,7 +8,7 @@ const RUN_FILE = /^assets\/jobs\/([^/]+)\/([^/]+)\/run\.json$/u;
 
 /**
  * Calculations that ended, on any page, said to an author who is not looking: with the window behind another app's, in
- * the Mac's Notification Center (Studio.app); in front but on another page, a message here with 去看看, which opens
+ * the Mac's Notification Center (RetainNote.app); in front but on another page, a message here with 去看看, which opens
  * that page at its block. The open page's own blocks show theirs. Heard as any change on disk is
  * (`studio/disk-changed`): each run.json written as the server follows its run, local, over SSH or on Slurm alike.
  * `reveal`: the block of a job shown in the editor, once its page is open.

@@ -37,7 +37,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '../pages/page-name
 import { filesNamed } from '../editor/split-section.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { ownEnv } from '../server/own-names.mjs';
+import { CACHE_FOLDER, OLD_CACHE_FOLDER, ownEnv } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -104,13 +104,16 @@ export function createStudioOps({ root, site } = {}) {
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
 	const drive = new Drive({ settingsFile, fixedRoot: ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null, forbidden: [projectRoot, notes, blogRoot] });
 
-	/** Where the Studio running says it is: its own server's file, or (one run by astro dev, as before) Astro's. */
+	/**
+	 * Where the Studio running says it is: its own server's file (in .studio-cache/ by a server from before the
+	 * cache's new name, still running), or (one run by astro dev, as before) Astro's.
+	 */
 	const studioUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return ownEnv('URL') || (await said('.studio-cache/server.json')) || (await said('.astro/dev.json'));
+		return ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${OLD_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
-	// 按意思搜: the index the Studio's server keeps (the notes' .studio-cache/, the tests' beside their blog/), searched, never
+	// 按意思搜: the index the Studio's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
 	// written from here (semantic-index.mjs).
 	let meaning = null;
 
@@ -588,6 +591,7 @@ export function createStudioOps({ root, site } = {}) {
 		async appStatus({ id }) {
 			const url = await studioUrl();
 			if (!url) throw new StudioOpsError(t('RetainNote 没有开着：小程序的状态要在 RetainNote 开着时才看得到'));
+			// By the API's address before 2026-11-23, which servers of before and after both answer: one of before may be running.
 			const answer = await fetch(new URL(`/api/studio/apps/${encodeURIComponent(String(id ?? ''))}/status`, url)).catch(() => null);
 			if (!answer) throw new StudioOpsError(t('连不上 RetainNote（{url}）', { url }));
 			const status = await answer.json();

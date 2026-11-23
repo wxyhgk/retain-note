@@ -29,7 +29,7 @@ test('the Studio on localhost, written as an address or as a name, is refused', 
 		response.end('{}');
 	});
 	const port = new URL(own).port;
-	for (const url of [`${own}/api/studio/agents`, `http://localhost:${port}/`, `http://[::ffff:127.0.0.1]:${port}/`, `http://0.0.0.0:${port}/`]) {
+	for (const url of [`${own}/api/retainnote/agents`, `http://localhost:${port}/`, `http://[::ffff:127.0.0.1]:${port}/`, `http://0.0.0.0:${port}/`]) {
 		await assert.rejects(publicFetch({ url, method: 'PUT', body: '{}' }), (error) => error.statusCode === 403 && /本机或局域网/u.test(error.message), url);
 	}
 	assert.equal(reached, 0);

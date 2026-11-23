@@ -27,7 +27,7 @@ export class AiUsage {
 	#writing = Promise.resolve();
 
 	/**
-	 * @param {string} file where the lines are kept (`.studio-cache/ai-usage.jsonl` of the project)
+	 * @param {string} file where the lines are kept (`.retainnote-cache/ai-usage.jsonl` of the project)
 	 * @param {{ now?: () => Date }} [options]
 	 */
 	constructor(file, { now = () => new Date() } = {}) {

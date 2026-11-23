@@ -7,7 +7,7 @@ import { ownEnv } from '../own-names.mjs';
 
 /**
  * The Studio's own settings (not the AI's, not the plugins'): the language it speaks. And whether it has started: the
- * page says so once its article is shown, which Studio.app waits for (a Studio that does not get there was broken by an
+ * page says so once its article is shown, which RetainNote.app waits for (a Studio that does not get there was broken by an
  * edit: it offers the last good version), and the code's commit is kept as that version (last-good.mjs).
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
@@ -47,8 +47,8 @@ export function settingRoutes(api, { localeSettings, projectRoot, remote }) {
 	api.post('/notes', async ({ json }) => {
 		const { what } = (await json()) ?? {};
 		if (typeof what !== 'string' || !what) return { kept: false };
-		await mkdir(join(projectRoot, '.studio-cache'), { recursive: true });
-		await appendFile(join(projectRoot, '.studio-cache', 'studio-notes.log'), `==== ${new Date().toISOString()}\n${what.slice(0, 8000)}\n`);
+		await mkdir(join(projectRoot, '.retainnote-cache'), { recursive: true });
+		await appendFile(join(projectRoot, '.retainnote-cache', 'studio-notes.log'), `==== ${new Date().toISOString()}\n${what.slice(0, 8000)}\n`);
 		return { kept: true };
 	});
 }

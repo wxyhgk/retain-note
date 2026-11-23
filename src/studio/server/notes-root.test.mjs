@@ -30,8 +30,8 @@ test('the notes are where RETAINNOTE_NOTES_DIR says, else where .studio-local.js
 	assert.equal(notesRoot(code), join(code, '..', 'my-notes'));
 	assert.equal(studioBlogRoot(code), join(code, '..', 'my-notes', 'blog'));
 	assert.equal(studioSettingsFile(code), join(code, '..', 'my-notes', '.studio-settings.json'));
-	// A copy of the code with the file linked in (Studio.app's rescue, .studio-cache/rescue): the same notes.
-	const rescue = join(code, '.studio-cache', 'rescue');
+	// A copy of the code with the file linked in (RetainNote.app's rescue, .retainnote-cache/rescue): the same notes.
+	const rescue = join(code, '.retainnote-cache', 'rescue');
 	mkdirSync(rescue, { recursive: true });
 	symlinkSync(join(code, LOCAL_FILE), join(rescue, LOCAL_FILE));
 	assert.equal(notesRoot(rescue), join(code, '..', 'my-notes'));

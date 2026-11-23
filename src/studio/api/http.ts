@@ -1,7 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * How the Studio's page speaks to its server (`/api/studio/*`, src/studio/server/routes/): a request, its JSON answer,
+ * How the Studio's page speaks to its server (`/api/retainnote/*`, src/studio/server/routes/): a request, its JSON answer,
  * the error it is refused with, a file sent. The other files of api/ are the requests, one per domain.
  */
 /** A request to the Studio's server, its JSON answer; refused (or not reached): a StudioApiError saying why. */
@@ -47,8 +47,8 @@ export function jsonOptions(method: string, body: unknown): RequestInit {
 	};
 }
 
-/** An action on an article: `/api/studio/articles/<slug>/<action>`. */
-export const articleApi = (slug: string, action: string): string => `/api/studio/articles/${encodeURIComponent(slug)}/${action}`;
+/** An action on an article: `/api/retainnote/articles/<slug>/<action>`. */
+export const articleApi = (slug: string, action: string): string => `/api/retainnote/articles/${encodeURIComponent(slug)}/${action}`;
 
 export type UploadOptions = {
 	/** Folders a dropped folder brought along, made inside `folder` (`My Data/run 1`). */

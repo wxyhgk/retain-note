@@ -8,17 +8,17 @@ import { articleApi, jsonOptions, request, sendFile, type UploadOptions } from '
 
 /** What is in the trash, the latest first. */
 export async function listTrash(): Promise<TrashEntry[]> {
-	return (await request<{ entries: TrashEntry[] }>('/api/studio/trash')).entries;
+	return (await request<{ entries: TrashEntry[] }>('/api/retainnote/trash')).entries;
 }
 
 /** Deletes something in the trash for good. */
 export function purgeTrash(trashed: string): Promise<{ trashed: string }> {
-	return request('/api/studio/trash/purge', jsonOptions('POST', { trashed }));
+	return request('/api/retainnote/trash/purge', jsonOptions('POST', { trashed }));
 }
 
 /** Where the Studio serves an article's files from: `<base>/img/a.png`. */
 export function articleFilesUrl(slug: string): string {
-	return `/api/studio/articles/${encodeURIComponent(slug)}/files`;
+	return `/api/retainnote/articles/${encodeURIComponent(slug)}/files`;
 }
 
 /**

@@ -32,7 +32,7 @@ test('其他设备访问: turned on, a QR code to pair with; the device paired i
 	const code = (await settings.locator('#remote-code').textContent())!;
 	expect(code).toMatch(/^[A-Z2-9]{8}$/u);
 
-	const { port } = await (await page.request.get('/api/studio/remote')).json();
+	const { port } = await (await page.request.get('/api/retainnote/remote')).json();
 	expect(await pairAs(port, code, '测试的 iPad')).toBe(200);
 	await expect(page.locator('#remote-status')).toHaveText('已配对「测试的 iPad」');
 	await expect(settings.locator('#remote-pairing')).toHaveCount(0);
@@ -47,9 +47,9 @@ test('其他设备访问: turned on, a QR code to pair with; the device paired i
 
 test('其他设备访问 is set on the Mac only: asked through the door (from a device), refused', async ({ page }) => {
 	await openStudio(page);
-	const answer = await page.request.put('/api/studio/remote', { data: { enabled: true }, headers: { 'x-studio-remote': '1' } });
+	const answer = await page.request.put('/api/retainnote/remote', { data: { enabled: true }, headers: { 'x-studio-remote': '1' } });
 	expect(answer.status()).toBe(403);
-	expect((await page.request.get('/api/studio/remote')).ok()).toBe(true);
+	expect((await page.request.get('/api/retainnote/remote')).ok()).toBe(true);
 });
 
 test('a browser on another computer: shown a page to type the code into, then the Studio, as the Mac’s', async ({ page, browser }) => {
@@ -60,7 +60,7 @@ test('a browser on another computer: shown a page to type the code into, then th
 	await expect(settings.locator('.remote-address').first()).toContainText('https://');
 	await settings.locator('#remote-pair').click();
 	const code = (await settings.locator('#remote-code').textContent())!;
-	const { port } = await (await page.request.get('/api/studio/remote')).json();
+	const { port } = await (await page.request.get('/api/retainnote/remote')).json();
 
 	// The other computer: its own browser, the door's certificate let through (the author checked its fingerprint).
 	const other = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: `https://127.0.0.1:${port}` });

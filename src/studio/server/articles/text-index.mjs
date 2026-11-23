@@ -14,9 +14,10 @@ import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { watchWrites } from '../files/atomic-write.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { cacheFolderNow } from '../own-names.mjs';
 
-/** Where the index is kept: in the notes' (the browser tests': beside their blog/) .studio-cache/. */
-export const textIndexFile = (privateRoot) => resolve(privateRoot, '.studio-cache', 'text-index.json');
+/** Where the index is kept: in the notes' (the browser tests': beside their blog/) .retainnote-cache/. */
+export const textIndexFile = (privateRoot) => cacheFolderNow(privateRoot, 'text-index.json');
 
 /** What is kept on disk changes shape: one of another version is read as none. */
 const VERSION = 1;
@@ -274,7 +275,7 @@ export class ArticleTextIndex {
 			if (!this.cacheFile) return;
 			const pages = [...this.#entries.values()].map(({ slug, size, mtime, title, icon, body }) => ({ slug, size, mtime, title, icon, body }));
 			await mkdir(dirname(this.cacheFile), { recursive: true });
-			// The notes' .studio-cache/ out of git even where the notes' own .gitignore does not say so (as the semantic index's).
+			// The notes' .retainnote-cache/ out of git even where the notes' own .gitignore does not say so (as the semantic index's).
 			const ignore = join(dirname(this.cacheFile), '.gitignore');
 			await writeFile(ignore, '*\n', { flag: 'wx' }).catch(() => {});
 			const aside = `${this.cacheFile}.${randomUUID()}.tmp`;

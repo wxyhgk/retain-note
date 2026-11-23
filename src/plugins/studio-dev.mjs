@@ -71,7 +71,7 @@ import { bothEnv, ownEnv } from '../studio/server/own-names.mjs';
  * @param {{ site?: string }} [options] the blog's address, so links to its articles written in full count as theirs
  */
 /**
- * Why the server ends, said where its output goes (.studio-cache/server.log, for Studio.app): who called `process.exit` (its
+ * Why the server ends, said where its output goes (.retainnote-cache/server.log, for RetainNote.app): who called `process.exit` (its
  * stack), the app gone (its stdin closed), an error nothing caught, its exit code. Said only: nothing is changed.
  */
 let toldWhyItEnds = false;
@@ -98,8 +98,8 @@ export default function studioDev({ site, builds } = {}) {
 		// The editor is hundreds of modules: made ready when the server starts, not when the Studio is first opened.
 		// apps/ is the apps' own: a page app is reloaded in its window when its files change (below), a project app by its
 		// own server; the Studio's page is not reloaded for them (an .html outside its modules would reload it all).
-		// .studio-cache/ is the Studio's own (the last good version's copy among it), not its source.
-		config: () => ({ server: { warmup: { clientFiles: ['./src/studio/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.studio-cache/**'] } } }),
+		// .retainnote-cache/ is the Studio's own (the last good version's copy among it), not its source.
+		config: () => ({ server: { warmup: { clientFiles: ['./src/studio/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.retainnote-cache/**', '**/.studio-cache/**'] } } }),
 		// A plugin's file that nothing imports any more (its plugin was removed, and now it is written
 		// again) is no dead end that would load the page again: the plugins' list (src/studio/plugin-modules.ts)
 		// takes it in, and the Studio puts the plugin in without loading the page (src/studio/plugins.ts).
@@ -120,7 +120,7 @@ export default function studioDev({ site, builds } = {}) {
 			// follow a title once it has stayed a few seconds as typed.
 			// 书签 in the margin (reading-bookmarks.mjs): kept in the settings, following an article renamed.
 			const readingBookmarks = new ReadingBookmarks(studioSettingsFile(server.config.root));
-			// Search looks in the pages' words kept in the notes' .studio-cache/ (the browser tests': beside their blog/).
+			// Search looks in the pages' words kept in the notes' .retainnote-cache/ (the browser tests': beside their blog/).
 			const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), retitleAfter: 3000, searchCache: textIndexFile(testBlogRoot ?? notes), renamed: (from, to) => readingBookmarks.renamed(from, to) });
 			const files = new FileRepository(blogRoot);
 			const codeFiles = new CodeFilePreviews(files);
@@ -169,7 +169,7 @@ export default function studioDev({ site, builds } = {}) {
 			// The drive's words, for search and for an AI to read: `.studio-text/` in the drive.
 			const driveText = new DriveText(drive);
 			const terminals = new TerminalHost(resolve(server.config.root, 'tools', 'studio-terminal'));
-			// What the project's plugins do on this server (plugins/*/server.mjs): their API, under /api/studio/plugins/.
+			// What the project's plugins do on this server (plugins/*/server.mjs): their API, under /api/retainnote/plugins/.
 			const privateRoot = testBlogRoot ?? notes;
 			// Those turned off in the Studio (插件) are not applied.
 			const pluginSettings = new PluginSettings(settingsFile);
@@ -183,7 +183,7 @@ export default function studioDev({ site, builds } = {}) {
 			// Those that are projects of their own, each run by its own development server (docs/apps-design.md).
 			const projectApps = new ProjectApps({ env: () => programEnv(null, null) });
 			// Their code as it was before an AI changed it, in the Studio's cache (out of git).
-			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.studio-cache', 'app-checkpoints'));
+			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.retainnote-cache', 'app-checkpoints'));
 			const tasks = new Tasks();
 			// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 			// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
@@ -194,19 +194,19 @@ export default function studioDev({ site, builds } = {}) {
 			// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
 			const settled = new ChatSettled();
 			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
-			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.studio-cache', 'turn-checkpoints'));
+			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.retainnote-cache', 'turn-checkpoints'));
 			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 			setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
 			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
 			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
 			// What each of their turns used, as the agent says it (设置 › AI › 用量), in the Studio's cache (out of git).
-			const aiUsage = new AiUsage(resolve(server.config.root, '.studio-cache', 'ai-usage.jsonl'));
+			const aiUsage = new AiUsage(resolve(server.config.root, '.retainnote-cache', 'ai-usage.jsonl'));
 			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
 			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
 			// 主动告诉你: what the Studio tells the author of itself, at the Mac by the page, away by their channels (QQ);
 			// what was sent kept (its keys) in the Studio's cache, so a restart does not say it again.
-			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.studio-cache', 'notify-sent.json') });
+			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.retainnote-cache', 'notify-sent.json') });
 			// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
 			// conversations a scheduled task's run goes on in are told of by the task.
 			const automating = new Set();
@@ -278,7 +278,7 @@ export default function studioDev({ site, builds } = {}) {
 			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
 			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
-			// public repository's git, as chats/ is), not in .studio-cache (the code's, thrown away with it). Looked for
+			// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
 			// A run that found something, or failed, told the author where they are ([quiet]: not; automation-notices.mjs).
 			const automations = new Automations({
@@ -390,7 +390,7 @@ export default function studioDev({ site, builds } = {}) {
 			// tests' on a port the system gives and on this machine only.
 			const remote = new RemoteAccess({
 				settingsFile,
-				folder: resolve(privateRoot, '.studio-cache', 'remote'),
+				folder: resolve(privateRoot, '.retainnote-cache', 'remote'),
 				target: () => server.httpServer?.address()?.port ?? null,
 				// Open: the Studio built for the devices to come (client-build.mjs), before the first one asks.
 				opened: () => builds?.want(),
@@ -399,7 +399,7 @@ export default function studioDev({ site, builds } = {}) {
 			server.httpServer?.once('listening', () => void remote.resume().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
 			const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlogRoot ? `${blogRoot}-home` : undefined });
 			// 按意思搜: the notes, the drive's words and the conversations, given vectors by the model of 设置 › AI › 按意思搜 (none
-			// set: nothing done), in the background, kept in the notes' .studio-cache/ (the browser tests' beside their blog/).
+			// set: nothing done), in the background, kept in the notes' .retainnote-cache/ (the browser tests' beside their blog/).
 			const semantic = new SemanticIndex({
 				file: semanticIndexFile(privateRoot),
 				settings: new EmbeddingSettings(settingsFile),

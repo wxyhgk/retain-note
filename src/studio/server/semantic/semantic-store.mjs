@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
- * Where 按意思搜 keeps its passages and their vectors: one SQLite file (node:sqlite) in the notes' `.studio-cache/`, out
+ * Where 按意思搜 keeps its passages and their vectors: one SQLite file (node:sqlite) in the notes' `.retainnote-cache/`, out
  * of git, made again from the notes whenever it is lost. Vectors are float32 BLOBs; a search compares the question's
  * with every one (cosine, brute force): a few tens of thousands of passages take milliseconds, with no extension to
  * install. The vectors are kept in memory between searches, read again once the file has changed (this process's
@@ -81,7 +81,7 @@ export class SemanticStore {
 	/** @param {string} file the SQLite file; made with its folder when not there */
 	constructor(file, { DatabaseSync }) {
 		mkdirSync(dirname(file), { recursive: true });
-		// The notes' .studio-cache/ out of git even where the notes' own .gitignore does not say so.
+		// The notes' .retainnote-cache/ out of git even where the notes' own .gitignore does not say so.
 		const ignore = join(dirname(file), '.gitignore');
 		if (!existsSync(ignore)) writeFileSync(ignore, '*\n');
 		this.db = new DatabaseSync(file);
