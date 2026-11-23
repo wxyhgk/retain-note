@@ -114,7 +114,8 @@ function Part({ id, title, count, folded, onFold, add, drop, children }: { id: s
 			<div className={cn('group/part flex h-7 items-center rounded-md pr-1 pl-2', drop && target.lit && LIT)} {...handlers}>
 				<button type="button" className="chat-part-title flex h-full min-w-0 flex-1 items-center gap-1 text-left text-[12px] font-medium text-muted-foreground hover:text-foreground" aria-expanded={!folded} onClick={onFold}>
 					<span className="truncate">{count === undefined ? title : t('{title}（{count}）', { title, count })}</span>
-					<ChevronRight aria-hidden className={cn('size-3 flex-none opacity-0 transition-transform group-hover/part:opacity-100', !folded && 'rotate-90', folded && id === 'archived' && 'opacity-100')} />
+					{/* Folded: the chevron always there, so a folded part never looks empty. */}
+					<ChevronRight aria-hidden className={cn('size-3 flex-none opacity-0 transition-transform group-hover/part:opacity-100', !folded && 'rotate-90', folded && 'opacity-100')} />
 				</button>
 				{add && (
 					<button type="button" className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/part:opacity-100 hover:bg-[var(--studio-fill-2)] hover:text-foreground focus-visible:opacity-100" title={add.label} aria-label={add.label} onClick={add.run}>
@@ -602,7 +603,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 				) : (
 					<>
 						{(shelf.pinnedFolders.length > 0 || shelf.pinnedChats.length > 0) && (
-							<Part id="pinned" title={t('置顶')} folded={Boolean(folded.pinned)} onFold={() => fold('pinned')} drop={{ part: 'pinned' }}>
+							<Part id="pinned" title={t('置顶')} count={folded.pinned ? shelf.pinnedFolders.length + shelf.pinnedChats.length : undefined} folded={Boolean(folded.pinned)} onFold={() => fold('pinned')} drop={{ part: 'pinned' }}>
 								{shelf.pinnedFolders.map((node) => (
 									<FolderBranch key={node.folder.id} node={node} />
 								))}
@@ -611,7 +612,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 								))}
 							</Part>
 						)}
-						<Part id="folders" title={t('文件夹')} folded={Boolean(folded.folders)} onFold={() => fold('folders')} add={{ label: t('新建文件夹'), run: newFolder }} drop={{ part: 'folders' }}>
+						<Part id="folders" title={t('文件夹')} count={folded.folders ? shelf.folders.length + shelf.quiet.length : undefined} folded={Boolean(folded.folders)} onFold={() => fold('folders')} add={{ label: t('新建文件夹'), run: newFolder }} drop={{ part: 'folders' }}>
 							{naming?.parent === null && <NewFolderInput depth={0} parent={null} />}
 							{shelf.folders.map((node) => (
 								<FolderBranch key={node.folder.id} node={node} />
@@ -629,15 +630,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 								</button>
 							)}
 						</Part>
-						{shelf.recent.length > 0 && (
-							<Part id="recent" title={t('最近 {days} 天', { days: RECENT_DAYS })} folded={Boolean(folded.recent)} onFold={() => fold('recent')}>
-								{shelf.recent.map((chat) => (
-									<ChatRow key={chat.id} chat={chat} path={pathOf(chat)} />
-								))}
-							</Part>
-						)}
 						{shelf.loose.length > 0 && (
-							<Part id="loose" title={t('未归类')} folded={Boolean(folded.loose)} onFold={() => fold('loose')} drop={{ part: 'loose' }}>
+							<Part id="loose" title={t('未归类')} count={shelf.loose.length} folded={Boolean(folded.loose)} onFold={() => fold('loose')} drop={{ part: 'loose' }}>
 								<LooseChats chats={shelf.loose} />
 							</Part>
 						)}
@@ -662,7 +656,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 /** Those in no folder: the last month's, then the older ones folded into 更早. */
 function LooseChats({ chats }: { chats: Conversation[] }) {
 	const [open, setOpen] = useState(false);
-	const { recent, earlier } = useMemo(() => splitEarlier(chats), [chats]);
+	// The last week's shown; older ones folded into 更早.
+	const { recent, earlier } = useMemo(() => splitEarlier(chats, Date.now(), RECENT_DAYS), [chats]);
 	return (
 		<>
 			{recent.map((chat) => (

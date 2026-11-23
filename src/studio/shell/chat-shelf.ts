@@ -9,7 +9,7 @@ import { fuzzyScore, fuzzyScoreWithHint } from '../common/fuzzy-find.ts';
  */
 
 const DAY = 24 * 60 * 60 * 1000;
-/** 最近: conversations spoken in within these days, wherever they are. */
+/** 未归类: conversations in no folder spoken in within these days shown; older ones fold into 更早. */
 export const RECENT_DAYS = 7;
 /** Folders at the top not touched for these days go together into 其他文件夹. */
 export const QUIET_DAYS = 14;
@@ -38,9 +38,10 @@ export type ChatShelf = {
 	/** The folders at the top, the busiest first; `quiet`, those not touched for QUIET_DAYS. */
 	folders: FolderNode[];
 	quiet: FolderNode[];
-	/** Spoken in within RECENT_DAYS, wherever they are (not those pinned). */
-	recent: Conversation[];
-	/** In no folder and older than that. */
+	/**
+	 * In no folder (not pinned, not archived), newest first: 未归类. Each conversation is listed once — one in a folder
+	 * only in its folder, not again here.
+	 */
 	loose: Conversation[];
 	archivedFolders: FolderNode[];
 	archivedChats: Conversation[];
@@ -122,14 +123,12 @@ export function shelve(chats: Conversation[], library: ChatLibraryShown | null, 
 	const live = chats.filter((chat) => !placedOf(chat.id)?.archived && !archivedWithin(byId, folderOf(byId, placedOf(chat.id))));
 	const pinnedChats = live.filter((chat) => placedOf(chat.id)?.pinned).sort(newestFirst);
 	const unpinnedChats = live.filter((chat) => !placedOf(chat.id)?.pinned);
-	const fresh = (chat: Conversation) => isBusy(chat) || now - spokenAt(chat) <= RECENT_DAYS * DAY;
 	return {
 		pinnedFolders,
 		pinnedChats,
 		folders: unpinned.filter((each) => !quiet.includes(each)),
 		quiet,
-		recent: unpinnedChats.filter(fresh).sort(newestFirst),
-		loose: unpinnedChats.filter((chat) => !fresh(chat) && !folderOf(byId, placedOf(chat.id))).sort(newestFirst),
+		loose: unpinnedChats.filter((chat) => !folderOf(byId, placedOf(chat.id))).sort(newestFirst),
 		archivedFolders,
 		archivedChats: chats.filter((chat) => placedOf(chat.id)?.archived && !archivedWithin(byId, folderOf(byId, placedOf(chat.id)))).sort(newestFirst),
 		nodes,
@@ -140,9 +139,12 @@ function busiestFirst(a: FolderNode, b: FolderNode): number {
 	return b.active - a.active || a.folder.name.localeCompare(b.folder.name);
 }
 
-/** A folder's conversations: those of the last EARLIER_DAYS, and the older ones (folded into 更早). */
-export function splitEarlier(chats: Conversation[], now = Date.now()): { recent: Conversation[]; earlier: Conversation[] } {
-	const old = (chat: Conversation) => !isBusy(chat) && now - spokenAt(chat) > EARLIER_DAYS * DAY;
+/**
+ * Conversations split: those of the last `days` (a folder's: EARLIER_DAYS; 未归类's: RECENT_DAYS), and the older ones
+ * (folded into 更早); those at work always among the first.
+ */
+export function splitEarlier(chats: Conversation[], now = Date.now(), days = EARLIER_DAYS): { recent: Conversation[]; earlier: Conversation[] } {
+	const old = (chat: Conversation) => !isBusy(chat) && now - spokenAt(chat) > days * DAY;
 	return { recent: chats.filter((chat) => !old(chat)), earlier: chats.filter(old) };
 }
 

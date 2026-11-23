@@ -34,10 +34,10 @@ test('shelved: pinned, folders by their latest conversation (nested), the last 7
 	assert.equal(hf.busy, true);
 	assert.equal(hf.folders[0]!.path, 'HF / SCF');
 	assert.deepEqual(ids(hf.chats), ['a']);
-	// Wherever they are; not those pinned, archived or in an archived folder.
-	assert.deepEqual(ids(shelf.recent), ['b', 'c']);
-	// A folder there no longer is: in none.
+	// 未归类: in no folder (one whose folder is gone counts), newest first; each listed once: not those in a folder,
+	// pinned or archived.
 	assert.deepEqual(ids(shelf.loose), ['g', 'h']);
+	assert.equal([...ids(shelf.loose), ...ids(shelf.pinnedChats)].filter((id) => ['a', 'b', 'c'].includes(id)).length, 0);
 	assert.deepEqual(shelf.archivedFolders.map((node) => node.folder.id), ['old']);
 	assert.deepEqual(ids(shelf.archivedFolders[0]!.chats), ['f']);
 	assert.deepEqual(ids(shelf.archivedChats), ['e']);
@@ -56,13 +56,16 @@ test('a folder archived inside one that is not: gone from it, listed under 已�
 	assert.deepEqual(shelf.folders[0]!.folders, []);
 	assert.equal(shelf.folders[0]!.count, 0);
 	assert.equal(shelf.archivedFolders[0]!.path, '课题 / HF');
-	assert.deepEqual(ids(shelf.recent), []);
+	assert.deepEqual(ids(shelf.loose), []);
 });
 
-test('更早: older than 30 days, those at work never', () => {
+test('更早: older than 30 days (未归类: than 7), those at work never', () => {
 	const { recent, earlier } = splitEarlier([chat('a', 1), chat('b', 31), chat('c', 60, { state: 'running' })], NOW);
 	assert.deepEqual(ids(recent), ['a', 'c']);
 	assert.deepEqual(ids(earlier), ['b']);
+	const loose = splitEarlier([chat('a', 1), chat('b', 8), chat('c', 60, { state: 'running' })], NOW, 7);
+	assert.deepEqual(ids(loose.recent), ['a', 'c']);
+	assert.deepEqual(ids(loose.earlier), ['b']);
 });
 
 test('the filter: conversations by title or their folder’s path, archived last; folders by path', () => {
