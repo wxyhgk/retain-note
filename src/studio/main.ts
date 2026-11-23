@@ -106,6 +106,7 @@ import { createEditorAi } from './wiring/editor-ai';
 import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
 import { watchPresence } from './wiring/presence';
+import { watchInbox } from './common/inbox';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -356,6 +357,14 @@ provideMemory({
 });
 // 主动告诉你: the server told the author is here (so what it has to say goes to their phone only when they are away).
 watchPresence();
+// 消息: the notices told the author, followed; what each is about opened from it.
+watchInbox({
+	openChat: (id) => chat.openChat(id),
+	openPage: (slug) => {
+		showView('editor');
+		void session.open(slug);
+	},
+});
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
 chat.restoreLayout();

@@ -7,6 +7,7 @@
 //   retainnote create-page --title 基组的选择 --parent hf-project --body @notes.md
 //   echo '新的正文' | retainnote update-page --slug hf-basis --body -
 //   retainnote move-page --slug hf-basis --parent hf-project --after hf-method
+//   retainnote tell "算完了" --body "能垒 12.3 kcal/mol"
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +21,11 @@ function parseArguments(words, operation) {
 	const args = {};
 	for (let index = 0; index < words.length; index += 1) {
 		const word = words[index];
+		// The one word an operation takes without its name (`retainnote tell "标题"`).
+		if (!word.startsWith('--') && operation.positional && args[operation.positional] === undefined) {
+			args[operation.positional] = word;
+			continue;
+		}
 		if (!word.startsWith('--')) throw new Error(`不认识的参数：${word}（参数写成 --名字 值）`);
 		const [key, inline] = word.slice(2).split(/=(.*)/su);
 		const schema = operation.input.properties[key];
@@ -53,9 +59,9 @@ function parseArguments(words, operation) {
 }
 
 function help(name) {
-	const operation = name && OPERATIONS.find((entry) => commandName(entry.name) === name || entry.name === name);
+	const operation = name && OPERATIONS.find((entry) => commandName(entry.name) === name || entry.name === name || entry.alias === name);
 	if (operation) {
-		const lines = [`retainnote ${commandName(operation.name)}`, '', operation.description, ''];
+		const lines = [`retainnote ${commandName(operation.name)}${operation.alias ? `（也可以写 retainnote ${operation.alias}${operation.positional ? ` <${operation.positional}>` : ''}）` : ''}`, '', operation.description, ''];
 		for (const [key, schema] of Object.entries(operation.input.properties)) {
 			const required = operation.input.required?.includes(key) ? '（必填）' : '';
 			lines.push(`  --${key}${required}  ${schema.description ?? ''}${schema.enum ? `（${schema.enum.join(' / ')}）` : ''}`);
@@ -77,7 +83,7 @@ if (!command || command === 'help' || command === '--help' || command === '-h') 
 	console.log(help(rest[0]));
 	process.exit(0);
 }
-const operation = OPERATIONS.find((entry) => commandName(entry.name) === command || entry.name === command);
+const operation = OPERATIONS.find((entry) => commandName(entry.name) === command || entry.name === command || entry.alias === command);
 if (!operation) {
 	console.error(`不认识的命令：${command}\n\n${help()}`);
 	process.exit(2);

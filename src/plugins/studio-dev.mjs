@@ -31,7 +31,9 @@ import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
 import { ChatFiling } from '../studio/server/ai/chat-filing.mjs';
 import { ChatDigest } from '../studio/server/ai/chat-digest.mjs';
 import { Notifier } from '../studio/server/notify/notifier.mjs';
-import { QQLink } from '../studio/server/notify/qq-link.mjs';
+import { NoticeInbox } from '../studio/server/notify/notice-inbox.mjs';
+import { AiMessages } from '../studio/server/notify/ai-messages.mjs';
+import { QQLink, untoldNotices } from '../studio/server/notify/qq-link.mjs';
 import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
 import { automationNotice } from '../studio/server/notify/automation-notices.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
@@ -206,7 +208,12 @@ export default function studioDev({ site, builds } = {}) {
 			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
 			// 主动告诉你: what the Studio tells the author of itself, at the Mac by the page, away by their channels (QQ);
 			// what was sent kept (its keys) in the Studio's cache, so a restart does not say it again.
-			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.retainnote-cache', 'notify-sent.json') });
+			// 消息: each of them kept for the author to read in the Studio, beside the conversations (chats/notices.json, out
+			// of git), followed by the page (/events).
+			const inbox = new NoticeInbox({ file: resolve(chatsRootOf(blogRoot), 'notices.json') });
+			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.retainnote-cache', 'notify-sent.json'), inbox });
+			// What an AI writes to the author itself (tell_author), kept from being too many.
+			const aiMessages = new AiMessages({ notifier });
 			// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
 			// conversations a scheduled task's run goes on in are told of by the task.
 			const automating = new Set();
@@ -231,7 +238,10 @@ export default function studioDev({ site, builds } = {}) {
 				tell: studioTell,
 				usage: aiUsage,
 				afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
-				beforeTurn: (session) => memory.beforeTurn(session),
+				// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
+				beforeTurn: async (session) => ({ ...(await memory.beforeTurn(session)), ...untoldNotices(session) }),
+				// Which conversation an agent's program is of (tell_author's, `retainnote tell`'s, by default).
+				envOf: (session) => bothEnv({ CONVERSATION: session.id }),
 				turnOver: (session) => {
 					void memory.turnOver(session);
 					sessionNotices.turnOver(session);
@@ -248,6 +258,13 @@ export default function studioDev({ site, builds } = {}) {
 			// asks only a stand-in on this machine.
 			const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: Boolean(testBlogRoot) });
 			settled.on((session) => chatDigest.settled(session));
+			/** Where this server is, once it listens. */
+			const ownUrl = () => {
+				const address = server.httpServer?.address();
+				if (!address || typeof address !== 'object') return null;
+				const host = address.family === 'IPv6' ? `[${address.address === '::' ? '::1' : address.address}]` : address.address === '0.0.0.0' ? '127.0.0.1' : address.address;
+				return `http://${host}:${address.port}/`;
+			};
 			/**
 			 * The environment of a program the Studio runs for an AI (a terminal's shell, an agent of the AI panel):
 			 * `retainnote …` (and `studio …`, its old name) on its PATH (the pages' operations), which article and where
@@ -258,6 +275,9 @@ export default function studioDev({ site, builds } = {}) {
 				PATH: `${resolve(server.config.root, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
 				...bothEnv({
 					NOTES_DIR: notes,
+					// This server, for what only a running Studio does (tell_author, app_status): not another's
+					// server.json found by the code's folder (a test server's programs would find the author's).
+					...(ownUrl() ? { URL: ownUrl() } : {}),
 					...(slug ? { ARTICLE: slug, ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
 					...(driveRoot ? { DRIVE_DIR: driveRoot, DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 				}),
@@ -291,7 +311,8 @@ export default function studioDev({ site, builds } = {}) {
 			});
 			// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
 			// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
-			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, asking: fromQQ, localOnly: Boolean(testBlogRoot) });
+			// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
+			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: Boolean(testBlogRoot) });
 			server.httpServer?.once('listening', () => void qq.start().catch((error) => server.config.logger.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`)));
 			if (!testBlogRoot || ownEnv('TERMINAL_AGENT_DIR')) {
 				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
@@ -462,6 +483,8 @@ export default function studioDev({ site, builds } = {}) {
 				panel,
 				automations,
 				notifier,
+				inbox,
+				aiMessages,
 				qq,
 				dailyBrief,
 				interestFinder,

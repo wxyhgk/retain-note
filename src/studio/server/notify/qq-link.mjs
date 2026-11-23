@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -12,11 +12,18 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  * typed; the author bound as its owner otherwise by a code from the settings sent from QQ (「绑定 123456」); the Notifier's channel
  * `qq` (a notice, made short for a phone); and what the owner writes to it:
  *
- * - an answer to what the AI waits on in the conversation last told of (a permission: 1 允许 / 2 拒绝; a question);
- * - 帮助, 停, 状态, 新对话 <text>;
- * - anything else, to the AI: in the conversation last told of if that was lately and it is free, else in 「QQ 上的
- *   对话」 (one, kept in the settings); when its turn is over, the answer sent back (a notice `ai-done` with the key
+ * - an answer to what the AI waits on in the conversation last told of, or in QQ's own (a permission: 1 允许 / 2
+ *   拒绝; a question): to that conversation;
+ * - 帮助, 停, 状态, 新对话 <text> (a new 「QQ 上的对话」 from now on; the one before kept, named for the day it ended);
+ * - anything else, to the AI, always in one conversation: 「QQ 上的对话」 (its id kept in the settings, made again if it
+ *   was deleted; pinned in the sidebar, marked QQ: the chat library's `channel`); said while it is busy, queued
+ *   (「排上了」) and said once it is free; when its turn is over, the answer sent back (a notice `ai-done` with the key
  *   `ai-done:<conversation>:<user item>`, as the notices of each turn over have, so it goes once).
+ *
+ * Each notice sent to QQ about something else (a calculation, another conversation, a scheduled task, an AI's
+ * message) is put in 「QQ 上的对话」 too (an item `notified`, shown there as the Studio's, not as the author's words),
+ * and told its AI with what is said next (`untoldNotices`, AgentSessions' `beforeTurn`), so that 「这个结果怎么样」 is
+ * understood; it reads the conversation a notice is about with read_conversation.
  *
  * Anyone else writing to the bot is told at most now and then that it serves its owner only. The AppSecret stays in
  * the settings file: never shown, never logged.
@@ -31,6 +38,8 @@ const PAIRING_FOR = 10 * 60_000;
 const ABOUT_FOR = 2 * 60 * 60_000;
 /** Someone not the owner is told once in this. */
 const STRANGER_EVERY = 6 * 60 * 60_000;
+/** Notices kept for 「QQ 上的对话」 while there is none yet (put in it once it is made). */
+const UNPUT_MAX = 20;
 
 export class QQLink {
 	/** @type {QQBot | null} */
@@ -46,16 +55,26 @@ export class QQLink {
 	#stopped = false;
 	/** @type {QQLogin | null} 扫码登录 going on, or the last one (its outcome shown). */
 	#login = null;
+	/** What was said from QQ and not yet told the AI (said while it was busy). */
+	#queued = [];
+	/** Whether what was said from QQ is being told the AI, one turn after another. */
+	#working = false;
+	/** Notices for 「QQ 上的对话」 while there is none (put in it once made). */
+	#unput = [];
+	/** The messages heard, taken one after another. */
+	#hearing = Promise.resolve();
 
 	/**
 	 * @param {{ settingsFile: string, notifier: import('./notifier.mjs').Notifier,
 	 *   conversations: import('@blog/agents/agent-sessions.mjs').AgentSessions,
 	 *   panel: ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>,
-	 *   agentSettings: import('../ai/agent-settings.mjs').AgentSettings, localOnly?: boolean,
+	 *   agentSettings: import('../ai/agent-settings.mjs').AgentSettings, chatLibrary?: import('../ai/chat-library.mjs').ChatLibrary | null, localOnly?: boolean,
 	 *   fetch?: typeof fetch, WebSocket?: typeof WebSocket, now?: () => number, backoff?: number[], pollEvery?: number }} options
 	 */
-	constructor({ settingsFile, notifier, conversations, panel, agentSettings, asking = new Set(), localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
+	constructor({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary = null, asking = new Set(), localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
 		this.settingsFile = settingsFile;
+		/** Where 「QQ 上的对话」 is pinned and marked (ai/chat-library.mjs); none: not. */
+		this.chatLibrary = chatLibrary;
 		this.notifier = notifier;
 		this.conversations = conversations;
 		this.panel = panel;
@@ -102,7 +121,7 @@ export class QQLink {
 		}
 		if (this.#stopped || !saved.on || !saved.appId || !saved.secret || this.#bot) return;
 		this.#made = made;
-		this.#bot = new QQBot({ appId: saved.appId, secret: saved.secret, tokenBase: saved.tokenBase, apiBases: saved.apiBases, localOnly: this.localOnly, fetch: this.fetch, WebSocket: this.Socket, now: this.now, backoff: this.backoff, onMessage: (message) => void this.#heard(message) });
+		this.#bot = new QQBot({ appId: saved.appId, secret: saved.secret, tokenBase: saved.tokenBase, apiBases: saved.apiBases, localOnly: this.localOnly, fetch: this.fetch, WebSocket: this.Socket, now: this.now, backoff: this.backoff, onMessage: (message) => this.#hear(message) });
 		this.#bot.start();
 	}
 
@@ -200,8 +219,22 @@ export class QQLink {
 					if (answer) shown = { ...notice, body: answer };
 				}
 				await this.#send(noticeText(shown, { conversationTitle: session?.summary().title ?? null, waiting: waitingOf(session) }));
+				// What it is about, for the AI of 「QQ 上的对话」 (not what is of that conversation itself, nor a test).
+				const { conversation } = await this.#saved();
+				if (notice.kind !== 'test' && (!notice.conversation || notice.conversation !== conversation)) await this.#put(notice, conversation);
 			},
 		};
+	}
+
+	/** A notice sent to QQ put in 「QQ 上的对话」 (`id`), as the Studio's; kept till it is made, if there is none. */
+	async #put(notice, id) {
+		const item = { kind: 'notified', id: randomUUID(), notice: notice.kind, title: String(notice.title ?? ''), body: cut(String(notice.body ?? ''), 1200), at: this.now(), conversation: notice.conversation ?? null, page: notice.page ?? null };
+		const session = id ? await this.conversations.find(id).catch(() => null) : null;
+		if (!session) {
+			this.#unput = [...this.#unput, item].slice(-UNPUT_MAX);
+			return;
+		}
+		session.addItem(item, session.items.at(-1)?.id ?? null);
 	}
 
 	async #send(markdown) {
@@ -217,6 +250,11 @@ export class QQLink {
 		}
 	}
 
+	/** Messages to the bot, each taken in turn (in the order they came: what is queued is said in that order). */
+	#hear(message) {
+		this.#hearing = this.#hearing.then(() => this.#heard(message));
+	}
+
 	/** A message to the bot. */
 	async #heard({ openid, content, id }) {
 		try {
@@ -227,13 +265,16 @@ export class QQLink {
 			if (command?.name === 'help') return await this.#say(openid, helpText());
 			if (command?.name === 'status') return await this.#say(openid, await this.#status());
 			if (command?.name === 'stop') return await this.#stop(openid);
-			if (command?.name === 'new') return await this.#ask(openid, command.text, { fresh: true });
-			const about = this.#recent();
-			const waiting = about ? waitingOf(this.#live(about)) : null;
-			if (waiting) {
+			if (command?.name === 'new') return await this.#fresh(openid, command.text);
+			// What an AI waits on: in the conversation last told of (lately), else in QQ's own.
+			const { conversation } = await this.#saved();
+			for (const about of new Set([this.#recent(), conversation].filter(Boolean))) {
+				const waiting = waitingOf(this.#live(about));
+				if (!waiting) continue;
 				const answer = answerOf(content, waiting);
 				if (answer?.studio) return await this.#say(openid, t('这个问题要在 RetainNote 里回答。'));
 				if (answer) return await this.#answer(openid, about, waiting, answer);
+				break;
 			}
 			return await this.#ask(openid, content);
 		} catch (error) {
@@ -298,45 +339,119 @@ export class QQLink {
 		return this.#say(openid, t('已停下「{title}」。', { title: session.summary().title || t('对话') }));
 	}
 
-	/** The conversation words from QQ go to: the one last told of if lately and free, else 「QQ 上的对话」 (made once). */
-	async #conversation({ fresh = false } = {}) {
-		const free = (session) => session && ['idle', 'saved', 'closed', 'failed'].includes(session.state);
-		if (!fresh) {
-			const recent = this.#recent();
-			if (recent) {
-				const session = await this.conversations.find(recent).catch(() => null);
-				if (free(session)) return this.panel.awake(recent);
-			}
-			const { conversation } = await this.#saved();
-			if (conversation) {
-				try {
-					const session = await this.panel.awake(conversation);
-					if (!free(session) && session.state !== 'idle') throw Object.assign(new Error(t('「QQ 上的对话」还在做事：等它做完，或者发「停」')), { statusCode: 409 });
-					return session;
-				} catch (error) {
-					if (error?.statusCode !== 404) throw error;
-				}
+	/**
+	 * 「QQ 上的对话」, where all words from QQ go, awake to be spoken to: the one kept (the settings' `conversation`), or
+	 * one made (begun with the panel's default AI, named, pinned and marked QQ) when there is none, or it was deleted.
+	 */
+	async #conversation() {
+		const { conversation } = await this.#saved();
+		if (conversation) {
+			try {
+				return await this.panel.awake(conversation);
+			} catch (error) {
+				// Deleted, or its AI not in the panel any more: a new one.
+				if (error?.statusCode !== 404) throw error;
 			}
 		}
+		return this.#begin();
+	}
+
+	/**
+	 * A new 「QQ 上的对话」: begun, named, kept as the one; the notices kept for it put in it. Pinned and marked once
+	 * spoken in (#turn: listed then).
+	 */
+	async #begin() {
 		const agent = (await this.agentSettings.config(this.panel.used)).default;
 		const session = await this.conversations.start(await this.panel.begun(agent));
-		if (!fresh) {
-			await this.conversations.rename(session.id, t('QQ 上的对话'));
-			await this.#save({ conversation: session.id });
-		}
+		await this.conversations.rename(session.id, t('QQ 上的对话'));
+		await this.#save({ conversation: session.id });
+		const unput = this.#unput.splice(0);
+		for (const item of unput) session.addItem(item, session.items.at(-1)?.id ?? null);
 		return session;
 	}
 
-	/** `text` said to the AI; its answer sent back once its turn is over. */
-	async #ask(openid, text, options) {
+	/** The conversation marked as QQ's in the sidebar, pinned the first time (unpinned by the author after, it stays so). */
+	async #mark(id) {
+		if (!this.chatLibrary) return;
+		try {
+			const placed = await this.chatLibrary.placed(id);
+			if (placed.channel === 'qq') return;
+			await this.chatLibrary.note(id, { channel: 'qq' });
+			await this.chatLibrary.place([id], { pinned: true });
+		} catch (error) {
+			console.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`);
+		}
+	}
+
+	/**
+	 * 新对话: a new 「QQ 上的对话」 from now on (what is said with it, said in it); the one before kept as it is, named for
+	 * the day (「QQ 上的对话（11-23 之前）」), no longer pinned or marked.
+	 */
+	async #fresh(openid, text) {
+		const { conversation: before } = await this.#saved();
+		if (before) {
+			const date = new Date(this.now());
+			const kept = await this.conversations
+				.rename(before, t('QQ 上的对话（{date} 之前）', { date: `${date.getMonth() + 1}-${date.getDate()}` }))
+				.then(() => true, () => false);
+			if (kept && this.chatLibrary) {
+				await this.chatLibrary.note(before, { channel: null }).catch(() => {});
+				await this.chatLibrary.place([before], { pinned: false }).catch(() => {});
+			}
+		}
+		await this.#begin();
+		if (text.trim()) return this.#ask(openid, text);
+		return this.#say(openid, t('开了一个新的「QQ 上的对话」，之后在这里说的话都发到它那里。'));
+	}
+
+	/** Whether 「QQ 上的对话」 is doing something now. */
+	async #busy() {
+		const { conversation } = await this.#saved();
+		const session = conversation ? this.#live(conversation) : null;
+		return session?.state === 'running' || session?.state === 'starting';
+	}
+
+	/**
+	 * `text` said to the AI of 「QQ 上的对话」, its answer sent back once its turn is over. Said while it is busy (a turn
+	 * from QQ, or the author's in the Studio): queued, said so (「排上了」), and said once it is free (what was queued
+	 * meanwhile, together).
+	 */
+	async #ask(openid, text) {
 		if (!text.trim()) return this.#say(openid, t('要说点什么。发「帮助」看能做什么。'));
-		const session = await this.#conversation(options);
-		if (session.state === 'starting') await session.ready();
+		const busy = this.#working || (await this.#busy());
+		this.#queued.push(text.trim());
+		if (busy) await this.#say(openid, t('排上了，等它做完这件事就接着做。'));
+		if (!this.#working) void this.#work(openid);
+	}
+
+	/** What was said from QQ told the AI, a turn at a time, till nothing is left; what went wrong said on QQ. */
+	async #work(openid) {
+		this.#working = true;
+		try {
+			while (this.#queued.length) {
+				const session = await this.#conversation();
+				if (session.state === 'starting') await session.ready();
+				// Busy with what the author said in the Studio: once that is over.
+				if (session.state === 'running') await turnOver(session);
+				const said = this.#queued.splice(0).join('\n\n');
+				await this.#turn(session, said);
+			}
+		} catch (error) {
+			this.#queued = [];
+			await this.#say(openid, t('没办成：{why}', { why: error instanceof Error ? error.message : String(error) }));
+		} finally {
+			this.#working = false;
+		}
+	}
+
+	/** One turn of 「QQ 上的对话」 begun by `text`; its answer sent back once it is over. */
+	async #turn(session, text) {
 		const from = session.items.length;
 		session.prompt(text);
 		const user = session.items.slice(from).find((item) => item.kind === 'user');
 		if (!user) return;
-		this.#about = { id: session.id, at: this.now() };
+		// Spoken in, so listed: marked in the sidebar (the first time).
+		await this.#mark(session.id);
 		const key = `ai-done:${session.id}:${user.id}`;
 		this.#asked.set(key, { item: user.id });
 		this.asking.add(session.id);
@@ -347,12 +462,29 @@ export class QQLink {
 			// Taken out after the hooks that run at the turn's end (the notices of session-notices.mjs) have seen it.
 			setTimeout(() => this.asking.delete(session.id), 0);
 		}
-		this.#about = { id: session.id, at: this.now() };
 		const answer = answerOfTurn(session.items, user.id);
 		const title = ended.error ? t('AI 没做完：{why}', { why: ended.error }) : t('AI 回答了');
 		await this.notifier.send({ kind: 'ai-done', force: true, key, conversation: session.id, title, body: answer ? cut(answer) : '' });
 		this.#asked.delete(key);
 	}
+}
+
+/**
+ * The notices put in `session` since its agent was last told (`notified` items not `told`): marked told, given to
+ * tell it with what is said now (AgentSessions' `beforeTurn`: PromptContext `notices`). None: nothing.
+ * @param {{ items: Array<Record<string, any>>, putItem(item: Record<string, any>): void }} session
+ */
+export function untoldNotices(session) {
+	const untold = session.items.filter((item) => item.kind === 'notified' && !item.told);
+	if (!untold.length) return {};
+	for (const item of untold) {
+		try {
+			session.putItem({ ...item, told: true });
+		} catch {
+			// Gone meanwhile.
+		}
+	}
+	return { notices: untold.map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null })) };
 }
 
 /** Once the turn going on in `session` is over: what went wrong, if something did. */

@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { Notifier } from './notifier.mjs';
 import { QQBot } from './qq-bot.mjs';
-import { QQLink } from './qq-link.mjs';
+import { QQLink, untoldNotices } from './qq-link.mjs';
 import { answerOf, commandOf, cut, noticeText, waitingOf } from './qq-messages.mjs';
 import { qqStandIn } from './qq-stand-in.mjs';
 
@@ -23,7 +23,8 @@ const until = async (check, what = 'it') => {
 
 /** A conversation of the AI panel, as the link uses it: told something, it answers `reply` (or asks leave first). */
 class FakeSession {
-	constructor(id, { answer = (text) => `答：${text}`, ask = null } = {}) {
+	constructor(id, { answer = (text) => `答：${text}`, ask = null, delay = 5 } = {}) {
+		this.delay = delay;
 		this.id = id;
 		this.state = 'idle';
 		this.items = [];
@@ -56,7 +57,16 @@ class FakeSession {
 			this.tell();
 			return;
 		}
-		setTimeout(() => this.finish(this.answerWith(text)), 5);
+		setTimeout(() => this.finish(this.answerWith(text)), this.delay);
+	}
+	addItem(item) {
+		this.items.push(item);
+		this.tell();
+	}
+	putItem(item) {
+		const at = this.items.findIndex((each) => each.id === item.id);
+		if (at < 0) throw Object.assign(new Error('没有这一条'), { statusCode: 404 });
+		this.items[at] = item;
 	}
 	finish(text) {
 		this.items.push({ kind: 'tool', id: `tool-${this.items.length}`, title: 'read' }, { kind: 'message', id: `m-${this.items.length}`, text });
@@ -109,14 +119,25 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 	};
 	const panel = { used: () => [], begun: async (agent) => ({ agent }), awake: async (id) => conversations.get(id) };
 	const agentSettings = { config: async () => ({ default: 'pi' }) };
-	const link = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, localOnly: true, backoff: [20], pollEvery: 10 });
+	// The sidebar's library: where 「QQ 上的对话」 is pinned and marked.
+	const placed = {};
+	const chatLibrary = {
+		placed: async (id) => placed[id] ?? {},
+		note: async (id, fields) => {
+			const next = { ...(placed[id] ?? {}) };
+			for (const [key, value] of Object.entries(fields)) value === null ? delete next[key] : (next[key] = value);
+			placed[id] = next;
+		},
+		place: async (ids, change) => ids.forEach((id) => (placed[id] = { ...(placed[id] ?? {}), ...change })),
+	};
+	const link = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, localOnly: true, backoff: [20], pollEvery: 10 });
 	t.after(async () => {
 		link.stop();
 		notifier.stop();
 		await qq.close();
 		await rm(root, { recursive: true, force: true });
 	});
-	return { qq, link, notifier, sessions, conversations, settingsFile, settings: async () => JSON.parse(await readFile(settingsFile, 'utf8')).qqBot };
+	return { qq, link, notifier, sessions, conversations, placed, settingsFile, settings: async () => JSON.parse(await readFile(settingsFile, 'utf8')).qqBot };
 }
 
 test('the bot: a token asked once and again before it ends; identified, heartbeats acked, a message heard', async (t) => {
@@ -301,6 +322,131 @@ test('the AI waiting on leave in the conversation last told of: 1 from QQ allows
 	assert.equal(conversation.items[1].chosen, 'yes');
 	await until(() => qq.state.sent.length === 3, 'the answer');
 	assert.match(qq.state.sent[2].text, /做好了/u);
+});
+
+/** Connected and bound, the notices sent at the Mac too (always). */
+async function ready(t, options = {}) {
+	const made_ = await made(t, { ...options, saved: { on: true, owner: 'owner', ...(options.saved ?? {}) } });
+	await made_.link.start();
+	await until(() => made_.link.channel().ready(), 'ready');
+	await made_.notifier.set({ always: true });
+	return made_;
+}
+
+/** A conversation of the panel other than QQ's, made as the panel makes them. */
+async function another(conversations, sessions, options = {}) {
+	const other = await conversations.start({ agent: 'pi' });
+	Object.assign(other, options);
+	conversations.started.pop();
+	sessions.set(other.id, other);
+	return other;
+}
+
+test('one conversation for QQ: words go to 「QQ 上的对话」 even after a notice of another; each notice sent put in it, told its AI once', async (t) => {
+	const { qq, link, notifier, sessions, conversations, placed, settings } = await ready(t);
+	qq.say('owner', '你好');
+	await until(() => qq.state.sent.length === 1, 'the answer');
+	const mine = [...sessions.values()][0];
+	assert.equal(mine.title, 'QQ 上的对话');
+	assert.equal((await settings()).conversation, mine.id);
+	// Pinned in the sidebar, marked QQ.
+	assert.deepEqual(placed[mine.id], { channel: 'qq', pinned: true });
+
+	// Notices of other things: sent, and put in 「QQ 上的对话」 as the Studio's (not of its own turns).
+	const other = await another(conversations, sessions, { title: '算能垒' });
+	assert.equal(await notifier.send({ kind: 'job', title: '计算完成：opt', body: '能量 -76.4', key: 'job:1:a', page: 'hf' }), 'sent');
+	assert.equal(await notifier.send({ kind: 'ai-done', title: 'AI 回答完了：算能垒', body: '能垒 12.3', key: `ai-done:${other.id}:u`, conversation: other.id }), 'sent');
+	await until(() => qq.state.sent.length === 3, 'the notices');
+	const put = mine.items.filter((item) => item.kind === 'notified');
+	assert.deepEqual(put.map((item) => [item.notice, item.title, item.body, item.page, item.conversation]), [['job', '计算完成：opt', '能量 -76.4', 'hf', null], ['ai-done', 'AI 回答完了：算能垒', '能垒 12.3', null, other.id]]);
+	// Of its own: not put in it again.
+	assert.equal(mine.items.filter((item) => item.kind === 'notified' && item.conversation === mine.id).length, 0);
+
+	// Told its AI with what is said next, once.
+	assert.deepEqual(untoldNotices(mine).notices.map((notice) => [notice.kind, notice.title, notice.conversation]), [['job', '计算完成：opt', null], ['ai-done', 'AI 回答完了：算能垒', other.id]]);
+	assert.deepEqual(untoldNotices(mine), {});
+	assert.equal(mine.items.filter((item) => item.kind === 'notified').every((item) => item.told), true);
+
+	// What the author says next goes to 「QQ 上的对话」, not to the conversation last told of.
+	qq.say('owner', '这个结果怎么样');
+	await until(() => qq.state.sent.length === 4, 'the second answer');
+	assert.deepEqual(mine.told, ['你好', '这个结果怎么样']);
+	assert.deepEqual(other.told, []);
+	assert.equal(sessions.size, 2);
+});
+
+test('an answer to what another conversation waits on still goes to it; anything else to 「QQ 上的对话」', async (t) => {
+	const { qq, notifier, sessions, conversations } = await ready(t);
+	const other = await another(conversations, sessions, { title: '清理' });
+	other.state = 'running';
+	other.items.push({ kind: 'user', id: 'u', text: '清理一下' }, { kind: 'permission', id: 'leave', title: '运行 rm -rf build', options: [{ optionId: 'yes', name: '允许', kind: 'allow_once' }, { optionId: 'no', name: '拒绝', kind: 'reject_once' }], chosen: null });
+	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', urgent: true }), 'sent');
+	await until(() => qq.state.sent.length === 1, 'the notice');
+	qq.say('owner', '2');
+	await until(() => qq.state.sent.length === 2, 'answered');
+	assert.match(qq.state.sent[1].text, /已拒绝/u);
+	assert.equal(other.items[1].chosen, 'no');
+	// Words that are no answer: to 「QQ 上的对话」.
+	other.ask = null;
+	other.items[1].chosen = null;
+	qq.say('owner', '先别急，跟我说说');
+	await until(() => sessions.size === 2 && [...sessions.values()].some((each) => each.title === 'QQ 上的对话' && each.told.length === 1), 'said in QQ’s');
+	assert.deepEqual(other.told, []);
+});
+
+test('busy: what is said is queued (排上了) and said once it is free, together; the author’s own turn in the Studio waited for too', async (t) => {
+	const { qq, sessions } = await ready(t, { session: { delay: 300 } });
+	qq.say('owner', '第一件');
+	await until(() => sessions.size === 1 && [...sessions.values()][0].state === 'running', 'working');
+	qq.say('owner', '第二件');
+	qq.say('owner', '第三件');
+	await until(() => qq.state.sent.filter((each) => /排上了/u.test(each.text)).length === 2, 'queued');
+	await until(() => qq.state.sent.filter((each) => /答：/u.test(each.text)).length === 2, 'both answered');
+	const mine = [...sessions.values()][0];
+	assert.deepEqual(mine.told, ['第一件', '第二件\n\n第三件']);
+	assert.equal(qq.state.sent.some((each) => /还在做事/u.test(each.text)), false);
+
+	// The author speaking in the Studio meanwhile: QQ's words wait for that turn.
+	mine.prompt('在 RetainNote 里说的');
+	qq.say('owner', '第四件');
+	await until(() => mine.told.length === 4, 'after it');
+	assert.deepEqual(mine.told.slice(2), ['在 RetainNote 里说的', '第四件']);
+	assert.equal(qq.state.sent.filter((each) => /排上了/u.test(each.text)).length, 3);
+});
+
+test('新对话: a new 「QQ 上的对话」 from now on, the one before kept and named for the day; deleted, made again', async (t) => {
+	const { qq, sessions, placed, settings } = await ready(t);
+	qq.say('owner', '旧的');
+	await until(() => qq.state.sent.length === 1, 'the answer');
+	const before = [...sessions.values()][0];
+	qq.say('owner', '新对话');
+	await until(() => qq.state.sent.length === 2, 'told');
+	assert.match(qq.state.sent[1].text, /开了一个新的「QQ 上的对话」/u);
+	const now = new Date();
+	assert.equal(before.title, `QQ 上的对话（${now.getMonth() + 1}-${now.getDate()} 之前）`);
+	assert.deepEqual(placed[before.id], { pinned: false });
+	const fresh = [...sessions.values()][1];
+	assert.equal(fresh.title, 'QQ 上的对话');
+	assert.equal((await settings()).conversation, fresh.id);
+	qq.say('owner', '接着说');
+	await until(() => qq.state.sent.length === 3, 'answered in the new one');
+	assert.deepEqual(placed[fresh.id], { channel: 'qq', pinned: true });
+	assert.deepEqual(fresh.told, ['接着说']);
+	assert.deepEqual(before.told, ['旧的']);
+
+	// Deleted in the Studio: made again when next spoken to.
+	sessions.delete(fresh.id);
+	qq.say('owner', '还在吗');
+	await until(() => qq.state.sent.length === 4, 'answered');
+	const again = [...sessions.values()].at(-1);
+	assert.notEqual(again.id, fresh.id);
+	assert.deepEqual(again.told, ['还在吗']);
+	assert.equal((await settings()).conversation, again.id);
+
+	// 停 and 状态 as before.
+	qq.say('owner', '状态');
+	await until(() => qq.state.sent.length === 5, 'status');
+	assert.match(qq.state.sent[4].text, /没有对话在做事/u);
 });
 
 test('words: notices for the phone, answers to what is asked, commands, cutting', () => {

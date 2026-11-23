@@ -74,6 +74,7 @@ const KINDS = {
 	read: 'read', ls: 'read', write: 'edit', edit: 'edit', bash: 'execute', grep: 'search', find: 'search',
 	list_pages: 'read', page_tree: 'read', read_page: 'read', list_trash: 'read', list_history: 'read', read_history: 'read', git_status: 'read', check_page: 'read', preview_page: 'read', check_widgets: 'read', list_apps: 'read', app_status: 'read', list_repos: 'read', show_picture: 'read',
 	search_pages: 'search', search_passages: 'search', semantic_search: 'search', backlinks: 'search', search_drive: 'search', web_search: 'search', web_fetch: 'fetch',
+	read_conversation: 'read', tell_author: 'other',
 	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
 };
 /** The Studio's operations, as the panel names them. */
@@ -82,13 +83,16 @@ const operationNames = () => ({
 	update_page: t('改页面'), move_page: t('移动页面'), rename_page: t('改页面的文件夹名'), split_page: t('拆出子页面'), merge_page: t('并入上级页面'), delete_page: t('删页面'),
 	list_trash: t('看回收站'), restore_page: t('恢复页面'), check_page: t('检查页面'), preview_page: t('看页面怎么显示'), check_widgets: t('运行交互模块看看'), list_apps: t('列出小程序'), app_status: t('看小程序的状态'), list_repos: t('列出代码仓库'), add_repo: t('添加代码仓库'), create_repo: t('新建代码仓库'), remove_repo: t('从代码仓库移除'), publish_page: t('发布页面'), unpublish_page: t('取消发布'), commit_page: t('提交页面'),
 	git_status: t('看 git 状态'), list_history: t('看历史版本'), read_history: t('读历史版本'), search_drive: t('搜资料库'), show_picture: t('给作者看图'),
-	clip_url: t('剪藏网页'), web_fetch: t('读网页'), web_search: t('搜网页'),
+	clip_url: t('剪藏网页'), web_fetch: t('读网页'), web_search: t('搜网页'), read_conversation: t('读对话'), tell_author: t('告诉作者'),
 });
 /** What an operation's result says, at most so long (the rest left out, said so). */
 const RESULT_KEPT = 60_000;
 
-/** The Studio's operations as pi's tools, on the project `cwd` (blog/) is in; and show_picture. */
-function studioTools(cwd) {
+/**
+ * The Studio's operations as pi's tools, on the project `cwd` (blog/) is in; and show_picture. `env`: its
+ * conversation's (which it is, the Studio's address: tell_author's defaults).
+ */
+function studioTools(cwd, env = {}) {
 	const root = basename(cwd) === 'blog' ? dirname(cwd) : cwd;
 	let ops = null;
 	const names = operationNames();
@@ -98,7 +102,7 @@ function studioTools(cwd) {
 		description: `${operation.description}（RetainNote 的操作，直接用这个工具，不用通过 retainnote 命令）`, // i18n-ignore: for the AI
 		parameters: operation.input,
 		async execute(_id, params) {
-			ops ??= createStudioOps({ root });
+			ops ??= createStudioOps({ root, conversation: env.RETAINNOTE_CONVERSATION || null, url: env.RETAINNOTE_URL || null });
 			const result = await operation.run(ops, params ?? {});
 			const text = typeof result === 'string' ? result : JSON.stringify(result ?? null, null, 2);
 			return { content: [{ type: 'text', text: text.length > RESULT_KEPT ? `${text.slice(0, RESULT_KEPT)}\n…（太长，后面的省略了）` : text }], details: undefined }; // i18n-ignore: for the AI
@@ -316,7 +320,7 @@ function servePi(stream, env) {
 		const made = await resourceLoader
 			.reload()
 			// Compacting by a window no larger than its service is likely to take (context-budget.mjs).
-			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...studioTools(cwd)] }))
+			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...studioTools(cwd, env)] }))
 			.catch((error) => {
 				throw said(error instanceof Error ? error.message : String(error));
 			});

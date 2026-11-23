@@ -101,6 +101,8 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `add_repo` | `retainnote add-repo` | `path`，或 `found` | 把本机已有的 git 仓库加进「代码仓库」（只记路径）；`found: true` 先列出常见位置里还没加的。 |
 | `create_repo` | `retainnote create-repo` | `name`、`description` | 在 `repos/` 里新建一个仓库（git、README、第一次提交）；代码写进仓库，不写进笔记。 |
 | `remove_repo` | `retainnote remove-repo` | `id` | 把加进来的本机仓库从列表拿掉，文件夹不动。 |
+| `read_conversation` | `retainnote read-conversation` | `id`、`turns`? | 读一个 AI 对话（`chats/<id>/`）最近几轮：作者说的话、AI 最后的回答、用了几个工具、对话里记下的通知。只读。 |
+| `tell_author` | `retainnote tell-author`（或 `retainnote tell "标题" --body …`） | `title`、`body`?、`urgent`?、`conversation`? | 主动告诉作者一件事：放进 RetainNote 的「消息」，作者不在电脑前时发到 QQ（`urgent` 免打扰时也发）。只在作者要你告诉他、长任务做完或卡住时用。`conversation` 默认是 AI 所在的对话（RetainNote 起的 agent 环境里有 `RETAINNOTE_CONVERSATION`）。同一个对话每分钟最多一条，一天最多 20 条，多了拒绝。要 RetainNote 开着（环境里的 `RETAINNOTE_URL`，或 `.retainnote-cache/server.json`）。 |
 | `preview_page` | `retainnote preview-page` | `slug`、`from`? | 页面显示出来是什么样：逐块说它显示成什么（页面链接、图、公式、表格、代码块、交互模块的框和它运行的文件、加载的脚本），附上发布前检查的问题。给看不到页面的 AI 用。 |
 | `check_widgets` | `retainnote check-widgets` | `slug`、`widget`? | 把页面里的交互模块在后台浏览器（Playwright 的 Chromium，没有就用本机的 Chrome）里真的运行一遍：每个的报错（模块源码的第几行）、控制台的错、画出来多高、显示的字、画布有几个是空的、一张截图（存在文章的 `ai/shots/`）。给看不到页面的 AI 验自己写的模块。 |
 | `publish_page` | `retainnote publish-page` | `slug` | 发布：先做发布前检查，有 error 就不发布；草稿改成已发布；文件夹名还是自动起的就按标题改成可读的网址（链接跟着改）。推送到 GitHub 之后网站才更新。 |

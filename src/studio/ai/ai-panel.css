@@ -473,6 +473,20 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-memory-actions button:disabled { opacity: 0.5; cursor: default; }
 .ai-memory.is-kept { padding: 0; border: 0; }
 /* 记下了: what a turn wrote into the AIs' memory, quiet; added lines plain, those taken out struck through. */
+/* A notice sent to the author's phone, kept in 「QQ 上的对话」 (Items.tsx Notified): the Studio's, gray, apart. */
+.ai-notified { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); color: rgb(var(--gray)); font-size: 12px; }
+.ai-notified p { margin: 0; }
+.ai-notified-head { display: flex; align-items: center; gap: 6px; }
+.ai-notified-head svg { flex: none; width: 13px; height: 13px; }
+.ai-notified-kind { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-notified-head time { flex: none; font-variant-numeric: tabular-nums; }
+.ai-notified-title { margin-top: 3px !important; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.ai-notified-body { margin-top: 2px; color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.55; }
+.ai-notified-body > :first-child { margin-top: 0; }
+.ai-notified-body > :last-child { margin-bottom: 0; }
+.ai-notified-body ul, .ai-notified-body ol { margin: 2px 0; padding-left: 18px; }
+.ai-notified-open { margin-top: 4px; }
+
 .ai-remembered { margin: 0; padding: 6px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
 .ai-remembered > summary { display: flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; }
 .ai-remembered > summary::-webkit-details-marker { display: none; }

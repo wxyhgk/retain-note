@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Kbd } from '@studio/ui/kbd';
 import { showContextMenu } from '../common/context-menu';
 import { ChatList } from './ChatList';
+import { Inbox } from './Inbox';
 import { useActions, useShell } from './shell-state';
 
 /** A line of the left column: an icon, what it does, how many there are (`count`); `href` makes it a link. */
@@ -193,6 +194,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<div className="flex items-center gap-0.5 px-[9px] pb-1.5" role="tablist" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
 				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
+				{/* 消息: what the Studio told the author of (common/inbox.ts), at the row's end. */}
+				<Inbox />
 			</div>
 			<div className="grid gap-px px-[7px] pb-2">
 				<Item id="open-table" icon={Table2} count={count} aria-pressed={view === 'table'} onClick={toggle('table')}>

@@ -27,6 +27,7 @@ import { MiniApps } from '../server/apps/mini-apps.mjs';
 import { Repositories } from '../server/repos/repositories.mjs';
 import { articleBundlePaths, chatsRootOf, reposRootOf } from '../../articles/bundle-paths.mjs';
 import { Drive } from '../server/drive/drive.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { DriveText } from '../server/drive/drive-text.mjs';
 import { EmbeddingSettings } from '../server/semantic/embedding-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-index.mjs';
@@ -85,7 +86,12 @@ function rowValues(kept, given) {
 	return values;
 }
 
-export function createStudioOps({ root, site } = {}) {
+/**
+ * @param {{ root?: string, site?: string, conversation?: string | null, url?: string | null }} [options] `conversation`:
+ * the AI panel's conversation of the AI using them (tell_author's default; none: RETAINNOTE_CONVERSATION); `url`: the
+ * running Studio's address (none: RETAINNOTE_URL, else its server.json)
+ */
+export function createStudioOps({ root, site, conversation: ownConversation = null, url: ownUrl = null } = {}) {
 	const projectRoot = resolve(root ?? process.cwd());
 	// The author's notes (blog/, apps/, settings…), where the code is not (notes-root.mjs).
 	const notes = notesRoot(projectRoot);
@@ -110,7 +116,7 @@ export function createStudioOps({ root, site } = {}) {
 	 */
 	const studioUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${OLD_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
+		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${OLD_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
 	// 按意思搜: the index the Studio's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
@@ -588,6 +594,36 @@ export function createStudioOps({ root, site } = {}) {
 		},
 
 		/** How an app is now, asked of the Studio running (its server's state and output, its pages' errors). */
+		/**
+		 * The last `turns` turns of a conversation of the AI panel (chats/<id>/ai/conversation.json, as last written):
+		 * what the author said, what the AI said in the end, the notices put in it.
+		 */
+		/** @param {{ id: string, turns?: number }} asked */
+		async readConversation({ id, turns = 3 }) {
+			const store = new ChatStore(chatsRootOf(blogRoot));
+			let record;
+			try {
+				record = await store.read(String(id ?? '').trim());
+			} catch (error) {
+				throw new StudioOpsError(error?.statusCode === 404 ? t('没有这个对话：{id}', { id }) : error instanceof Error ? error.message : String(error));
+			}
+			return conversationTurns(record, Math.min(20, Math.max(1, Number(turns) || 3)));
+		},
+		/**
+		 * What the AI tells the author (notify/ai-messages.mjs, by the running Studio, which knows where they are):
+		 * about its own conversation unless another is named. Too many (one a minute a conversation, 20 a day): refused.
+		 * @param {{ title: string, body?: string, urgent?: boolean, conversation?: string | null }} message
+		 */
+		async tellAuthor({ title, body, urgent, conversation }) {
+			const url = await studioUrl();
+			if (!url) throw new StudioOpsError(t('RetainNote 没有开着：要它开着才能告诉作者'));
+			const about = typeof conversation === 'string' && conversation.trim() ? conversation.trim() : ownConversation || ownEnv('CONVERSATION') || null;
+			const answer = await fetch(new URL('/api/retainnote/notify/tell', url), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body, urgent: urgent === true, conversation: about }) }).catch(() => null);
+			if (!answer) throw new StudioOpsError(t('连不上 RetainNote（{url}）', { url }));
+			const told = await answer.json().catch(() => ({}));
+			if (!answer.ok) throw new StudioOpsError(told.error ?? t('没能告诉作者'));
+			return { result: told.result, said: told.said, conversation: about };
+		},
 		async appStatus({ id }) {
 			const url = await studioUrl();
 			if (!url) throw new StudioOpsError(t('RetainNote 没有开着：小程序的状态要在 RetainNote 开着时才看得到'));
@@ -599,4 +635,45 @@ export function createStudioOps({ root, site } = {}) {
 			return { id, state: status.state, error: status.error, errors: status.errors, log: String(status.log ?? '').split('\n').slice(-60).join('\n') };
 		},
 	};
+}
+
+/** How much of each answer, and of what was said, read_conversation gives. */
+const SAID_MAX = 4000;
+const cutSaid = (text) => (text.length > SAID_MAX ? `${text.slice(0, SAID_MAX)}…` : text);
+
+/**
+ * A conversation's record (ai/conversation.json) as read_conversation gives it: its title, its AI, when it was last
+ * spoken in, and its last `count` turns, each what the author said (with what was said in between), the AI's last
+ * words (after its last tool), how many tools it used, how it ended; the notices put in it (notified) where they came.
+ */
+export function conversationTurns(record, count = 3) {
+	const items = Array.isArray(record.items) ? record.items : [];
+	const turns = [];
+	let turn = null;
+	for (const item of items) {
+		if (item.kind === 'user' && !item.steer) {
+			turn = { said: cutSaid(String(item.text ?? '')), between: [], answer: '', all: '', tools: 0, notices: [], ended: '' };
+			turns.push(turn);
+			continue;
+		}
+		if (item.kind === 'notified') {
+			const notice = { title: item.title, body: item.body ?? '', at: new Date(item.at).toISOString(), ...(item.conversation ? { conversation: item.conversation } : {}), ...(item.page ? { page: item.page } : {}) };
+			if (turn) turn.notices.push(notice);
+			else turns.push((turn = { said: '', between: [], answer: '', all: '', tools: 0, notices: [notice], ended: '' }));
+			continue;
+		}
+		if (!turn) continue;
+		if (item.kind === 'user') turn.between.push(cutSaid(String(item.text ?? '')));
+		else if (item.kind === 'tool') {
+			turn.tools += 1;
+			turn.answer = '';
+		} else if (item.kind === 'message' && String(item.text ?? '').trim()) {
+			turn.answer = cutSaid([turn.answer, String(item.text).trim()].filter(Boolean).join('\n\n'));
+			turn.all = cutSaid([turn.all, String(item.text).trim()].filter(Boolean).join('\n\n'));
+		}
+		else if (item.kind === 'error') turn.ended = String(item.message ?? '').split('\n')[0];
+		else if (item.kind === 'stop' && item.reason !== 'end_turn') turn.ended = String(item.reason ?? '');
+	}
+	const shown = turns.slice(-count).map(({ all, ...each }) => Object.fromEntries(Object.entries({ ...each, answer: each.answer || all }).filter(([, value]) => (Array.isArray(value) ? value.length : value !== ''))));
+	return { id: record.id, title: record.title ?? '', agent: record.agent?.name ?? '', updated: record.updated ?? record.created ?? '', total: turns.length, turns: shown };
 }

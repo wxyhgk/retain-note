@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { qqStandIn } from '../../src/studio/server/notify/qq-stand-in.mjs';
 import { openSettings, openStudio, resetFixture } from './studio.ts';
@@ -78,4 +78,129 @@ test('扫码登录: a QR code shown; scanned with phone QQ, the bot connected an
 	await expect(shown.locator('#qq-owner')).toBeVisible();
 	await expect(shown.locator('#qq-login')).toHaveCount(0);
 	expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot).toMatchObject({ on: true, appId: qq.appId, owner: 'the-scanner' });
+});
+
+// 消息: what the Studio tells the author, kept in the left column's bell; an AI telling the author itself (tell_author,
+// `retainnote tell`); QQ's words all in one conversation. The AI is a stand-in (fake-agents/fake-acp.mjs).
+
+const view = (page: Page) => page.locator('#chat-view');
+const get = (page: Page, path: string) => page.evaluate((path) => fetch(`/api/retainnote/${path}`).then((response) => response.json()), path);
+const post = (page: Page, path: string, body: unknown, method = 'POST') =>
+	page.evaluate(([path, body, method]) => fetch(`/api/retainnote/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((response) => response.json()), [path, body, method] as const);
+
+async function say(page: Page, text: string): Promise<void> {
+	const input = view(page).locator('.ai-input .ProseMirror');
+	await input.fill(text);
+	await input.press('Enter');
+}
+
+/** A conversation of AI 问答 of its own, spoken in once; its id. */
+async function conversation(page: Page, text: string): Promise<string> {
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await expect(view(page)).toBeVisible();
+	const before = new URL(page.url()).searchParams.get('chat');
+	await page.getByRole('button', { name: '新建对话' }).click();
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).not.toBe(before);
+	await say(page, text);
+	await expect(view(page).locator('.ai-user .ai-bubble').last()).toHaveText(text);
+	// Its turn over.
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	await expect(view(page).locator('.ai-send.is-stop')).toHaveCount(0);
+	return new URL(page.url()).searchParams.get('chat')!;
+}
+
+test('消息: a notice told at the Mac comes at once (a message at the bottom, the count on the bell); opened, its conversation; all read', async ({ page }) => {
+	// Its own words: the server's inbox is kept from test to test.
+	const done = `优化跑完了 ${Date.now().toString(36)}`;
+	await openStudio(page);
+	await post(page, 'notices/read', {});
+	await expect(page.locator('#inbox-unread')).toHaveCount(0);
+	const id = await conversation(page, '你好');
+	await page.getByRole('tab', { name: '页面' }).click();
+	await expect(view(page)).toBeHidden();
+
+	// What an AI tells the author, at the Mac: here, not on QQ.
+	const told = await post(page, 'notify/tell', { title: done, body: '能垒 **12.3** kcal/mol\n- 收敛了，没有虚频', conversation: id });
+	expect(told.result).toBe('here');
+	await expect(page.locator('.studio-toast')).toContainText(`AI 的消息：${done}`);
+	await expect(page.locator('#inbox-unread')).toHaveText('1');
+	// A test notice: about nothing to open.
+	await post(page, 'notify/test', {});
+	await expect(page.locator('#inbox-unread')).toHaveText('2');
+
+	await page.locator('#open-inbox').click();
+	const rows = page.locator('#inbox .inbox-item');
+	await expect(rows.first()).toContainText('RetainNote 测试消息');
+	const message = rows.filter({ hasText: done });
+	await expect(message).toHaveAttribute('data-unread', '');
+	await expect(message).toContainText('能垒 12.3 kcal/mol');
+	await expect(message.locator('strong')).toHaveText('12.3');
+	await expect(message).toContainText('· 收敛了，没有虚频');
+	// Opened: its conversation, read.
+	await message.click();
+	await expect(view(page)).toBeVisible();
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
+	await expect(page.locator('#inbox')).toBeHidden();
+	await expect(page.locator('#inbox-unread')).toHaveText('1');
+
+	// Kept: there again once reloaded; 全部已读.
+	await page.reload();
+	await expect(page.locator('#inbox-unread')).toHaveText('1');
+	await page.locator('#open-inbox').click();
+	await expect(page.locator('#inbox .inbox-item').filter({ hasText: done })).not.toHaveAttribute('data-unread', '');
+	await page.locator('#inbox-read-all').click();
+	await expect(page.locator('#inbox-unread')).toHaveCount(0);
+	await expect(page.locator('#inbox [data-unread]')).toHaveCount(0);
+});
+
+test('an AI tells the author (`retainnote tell` from its conversation): 消息, and QQ while away; QQ’s words in one conversation, pinned, marked, the notice in it', async ({ page }) => {
+	// Its own words: the server's inbox is kept from test to test.
+	const done = `频率算完了 ${Date.now().toString(36)}`;
+	// The bot made and bound already.
+	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
+	writeFileSync(settingsFile(), JSON.stringify({ ...kept, qqBot: { ...kept.qqBot, appId: qq.appId, secret: qq.secret, owner: 'the-author' } }));
+	await openStudio(page);
+	await post(page, 'qq', { on: true }, 'PUT');
+	await expect.poll(async () => (await get(page, 'qq')).state).toBe('connected');
+	// Away from the Mac (or as good as: sent there too).
+	await post(page, 'notify', { always: true }, 'PUT');
+	await post(page, 'notices/read', {});
+
+	// The author on QQ: 「QQ 上的对话」 made for it, the answer sent back.
+	qq.say('the-author', '几块');
+	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n'), { timeout: 20_000 }).toContain('能量和质量的关系');
+	const qqId = JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot.conversation as string;
+	expect(qqId).toMatch(/^chat-/u);
+
+	// An AI in another conversation tells the author, from its shell.
+	const other = await conversation(page, `告诉作者：${done}｜没有虚频，ZPE 0.021`);
+	expect(other).not.toBe(qqId);
+	await expect(view(page).locator('.ai-message').last()).toContainText('告诉了：已告诉作者');
+	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n---\n')).toContain(done);
+	const onQQ = qq.state.sent.find((each) => each.text.includes(done))!;
+	expect(onQQ).toMatchObject({ openid: 'the-author' });
+	expect(onQQ.text).toContain('没有虚频，ZPE 0.021');
+	// In 消息, said to have gone to QQ.
+	await expect(page.locator('#inbox-unread')).toBeVisible();
+	await page.locator('#open-inbox').click();
+	const row = page.locator('#inbox .inbox-item[data-kind="ai-message"]').filter({ hasText: done });
+	await expect(row).toContainText('已发到 QQ');
+	await page.keyboard.press('Escape');
+
+	// 「QQ 上的对话」 in the sidebar: pinned, marked QQ; in it, the notice sent, as the Studio's.
+	const qqRow = page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`);
+	await expect(qqRow.locator('.chat-row-title')).toHaveText('QQ 上的对话');
+	await expect(qqRow.locator('.chat-row-qq')).toHaveText('QQ');
+	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ pinned: true, channel: 'qq' });
+	await qqRow.click();
+	await expect(view(page).locator('.ai-user .ai-bubble').first()).toHaveText('几块');
+	const notified = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
+	await expect(notified).toContainText('发到 QQ 的通知 · AI 的消息');
+	await expect(notified).toContainText('没有虚频，ZPE 0.021');
+
+	// What the author says next on QQ goes on in it, its AI told of the notice; the answer sent back.
+	qq.say('the-author', '这个结果怎么样');
+	await expect(view(page).locator('.ai-user .ai-bubble').last()).toHaveText('这个结果怎么样');
+	await expect(view(page).locator('.ai-message').last()).toContainText(`你说的是刚才那条「${done}」`);
+	await expect.poll(() => qq.state.sent.at(-1)?.text ?? '').toContain(`你说的是刚才那条「${done}」`);
 });
