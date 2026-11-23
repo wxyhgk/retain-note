@@ -26,7 +26,7 @@ export function pairingPage({ mac }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Studio</title>
+<title>RetainNote</title>
 <style>
 	:root { --fg: #1f1f1f; --muted: #73726e; --line: #e3e2de; --field: #fff; --bg: #fbfbfa; --error: #d44c47; }
 	@media (prefers-color-scheme: dark) { :root { --fg: #e6e6e4; --muted: #9b9a97; --line: #3a3a3a; --field: #252525; --bg: #191919; --error: #ff7369; } }

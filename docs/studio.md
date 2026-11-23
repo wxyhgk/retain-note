@@ -26,7 +26,7 @@ npm run studio:serve
 也可以把 Studio 做成一个 Mac 应用，从启动台或程序坞打开，不用先开终端：
 
 ```sh
-tools/studio-app/build.sh      # 需要 Rust（cargo）；生成 /Applications/Studio.app（之前的 Studio.app，和 11-03 到 11-06 叫的 RetainPDF.app，挪进废纸篓）
+tools/studio-app/build.sh      # 需要 Rust（cargo）；生成 /Applications/RetainNote.app（之前的 RetainNote.app、旧名字 Studio.app，和 11-03 到 11-06 叫的 RetainPDF.app，挪进废纸篓）
 ```
 
 - 打开时，如果 Studio 的服务器已经在跑（比如终端里 `npm run studio:serve` 起的），就直接用它，退出时也不动它。

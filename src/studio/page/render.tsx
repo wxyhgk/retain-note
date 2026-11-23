@@ -106,7 +106,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-studio-locale="${escape(spoken)}">
 	<head>
-		${head(`Studio · ${SITE_TITLE}`, title)}
+		${head(`RetainNote · ${SITE_TITLE}`, title)}
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
 		${STYLES}
 	</head>
@@ -227,7 +227,7 @@ export async function renderStudioWindow({ root, acceptLanguage }: { root: strin
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-studio-locale="${escape(spoken)}">
 	<head>
-		${head(`Studio · ${SITE_TITLE}`, title)}
+		${head(`RetainNote · ${SITE_TITLE}`, title)}
 		${STYLES}
 	</head>
 	<body class="studio-body studio-window">

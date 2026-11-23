@@ -192,7 +192,7 @@ type AiState = { article: { slug: string; title: string } | null; hasSelection: 
 /** The AI in this window: the panel as the Studio has it; what it knows of the article open, asked of the Studio. */
 function aiWindow(): void {
 	const line = studioLine('ai');
-	document.title = t('AI · Studio');
+	document.title = t('AI · RetainNote');
 	const pane = document.createElement('section');
 	pane.className = 'ai-pane';
 	body.append(pane);
