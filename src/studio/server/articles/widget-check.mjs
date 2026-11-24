@@ -19,6 +19,15 @@ const WIDTH = 720;
 const SETTLE = 1500;
 /** How long a widget is waited for at most. */
 const LOAD_WAIT = 15_000;
+/** How long a step is given to draw after it is done (an animation's first frames), unless it says how long to wait. */
+const STEP_SETTLE = 400;
+/** How long what a step acts on is looked for. */
+const STEP_WAIT = 3000;
+/** The most steps a run takes, and the longest a step may wait. */
+const STEPS_MAX = 30;
+const WAIT_MAX = 10_000;
+/** What a step does: one of these. */
+const STEP_KINDS = ['click', 'set', 'check', 'uncheck', 'press', 'wait'];
 
 /** The article's colors (light), as the page gives a widget its tokens. */
 const COLORS = { ink: 'rgb(55, 53, 47)', muted: 'rgb(120, 119, 116)', line: 'rgb(225, 224, 221)', soft: 'rgb(247, 246, 243)', surface: '#fff', danger: 'rgb(196, 50, 28)' };
@@ -41,6 +50,61 @@ export function widgetsIn(source) {
 	};
 	visit(parseArticle(source));
 	return found;
+}
+
+/**
+ * The steps asked, checked before anything runs: each one thing to do (STEP_KINDS), what it acts on a selector of the
+ * widget's page (CSS, or Playwright's `text=下一步`, `>> nth=2`). Wrong: an error saying which and why.
+ * @returns {Array<Record<string, any>>}
+ */
+export function stepsOf(steps) {
+	if (!Array.isArray(steps)) throw new WidgetCheckError(t('steps 要是一个列表'));
+	if (steps.length > STEPS_MAX) throw new WidgetCheckError(t('一次最多 {count} 步', { count: STEPS_MAX }));
+	return steps.map((step, index) => {
+		const kinds = step && typeof step === 'object' ? STEP_KINDS.filter((kind) => kind in step) : [];
+		if (kinds.length !== 1) throw new WidgetCheckError(t('第 {index} 步要有且只有 {kinds} 中的一个', { index: index + 1, kinds: STEP_KINDS.join('、') }));
+		const [kind] = kinds;
+		const target = step[kind];
+		if (kind === 'wait') {
+			if (!Number.isFinite(target) || target < 0 || target > WAIT_MAX) throw new WidgetCheckError(t('第 {index} 步：wait 是 0 到 {max} 毫秒', { index: index + 1, max: WAIT_MAX }));
+			return { kind, ms: target };
+		}
+		if (kind === 'press') {
+			if (typeof target !== 'string' || !target.trim()) throw new WidgetCheckError(t('第 {index} 步：press 要一个键，比如 ArrowRight', { index: index + 1 }));
+			if (step.on !== undefined && (typeof step.on !== 'string' || !step.on.trim())) throw new WidgetCheckError(t('第 {index} 步：on 要一个选择器', { index: index + 1 }));
+			return { kind, key: target, ...(step.on ? { on: step.on } : {}) };
+		}
+		if (typeof target !== 'string' || !target.trim()) throw new WidgetCheckError(t('第 {index} 步：{kind} 要一个选择器', { index: index + 1, kind }));
+		if (kind === 'set') {
+			if (!['string', 'number', 'boolean'].includes(typeof step.value)) throw new WidgetCheckError(t('第 {index} 步：set 还要 value（设成什么）', { index: index + 1 }));
+			return { kind, on: target, value: String(step.value) };
+		}
+		return { kind, on: target };
+	});
+}
+
+/** A step as said back with what came of it. */
+function stepSaid(step) {
+	if (step.kind === 'wait') return `wait ${step.ms}`;
+	if (step.kind === 'press') return `press ${step.key}${step.on ? ` on ${step.on}` : ''}`;
+	if (step.kind === 'set') return `set ${step.on} = ${step.value}`;
+	return `${step.kind} ${step.on}`;
+}
+
+/** A step done in the widget's frame, as the author would: clicked, a value set (a slider, a field, a choice), ticked, a key, a wait. */
+async function doStep(page, frame, step) {
+	if (step.kind === 'wait') return page.waitForTimeout(step.ms);
+	if (step.kind === 'press') return step.on ? frame.locator(step.on).first().press(step.key, { timeout: STEP_WAIT }) : page.keyboard.press(step.key);
+	const target = frame.locator(step.on).first();
+	if (step.kind === 'click') return target.click({ timeout: STEP_WAIT });
+	if (step.kind === 'check' || step.kind === 'uncheck') return target.setChecked(step.kind === 'check', { timeout: STEP_WAIT });
+	// A value set as typing or dragging would leave it: the widget told (input, then change), a range or a select as well as a field.
+	await target.waitFor({ state: 'attached', timeout: STEP_WAIT });
+	return target.evaluate((element, value) => {
+		element.value = value;
+		element.dispatchEvent(new Event('input', { bubbles: true }));
+		element.dispatchEvent(new Event('change', { bubbles: true }));
+	}, step.value);
 }
 
 /** A browser to run them in: Playwright's Chromium, else the Chrome of this machine. */
@@ -112,14 +176,18 @@ function shownInFrame() {
 
 /**
  * Runs an article's widgets (or the `only`th, from 1) in a headless browser: for each, what went wrong, how it drew,
- * and its picture, kept in `shots` (the article's private ai/shots/).
+ * and its picture, kept in `shots` (the article's private ai/shots/). Given `steps` (of the one widget asked), they
+ * are done after it loads, one by one, as the author would (click, set, check…): after each, what it shows, what went
+ * wrong since, and a picture; a step that cannot be done ends them, saying why.
  * @param {string} folder the article's folder
  * @param {string} source its Markdown
  */
-export async function checkWidgets(folder, source, { only = null, shots = join(folder, 'ai', 'shots'), launch = launchBrowser, settle = SETTLE } = {}) {
+export async function checkWidgets(folder, source, { only = null, steps = null, shots = join(folder, 'ai', 'shots'), launch = launchBrowser, settle = SETTLE, stepSettle = STEP_SETTLE } = {}) {
 	const widgets = widgetsIn(source);
 	if (!widgets.length) return { widgets: [], note: t('这一页里没有交互模块') };
 	if (only !== null && (only < 1 || only > widgets.length)) throw new WidgetCheckError(t('这篇只有 {count} 个交互模块', { count: widgets.length }));
+	const toDo = steps === null || steps === undefined ? null : stepsOf(steps);
+	if (toDo && only === null && widgets.length > 1) throw new WidgetCheckError(t('按步骤运行要说是第几个交互模块（widget）'));
 	const chosen = widgets.map((widget, index) => ({ ...widget, index: index + 1 })).filter((widget) => only === null || widget.index === only);
 	const readPublished = async (written) => {
 		const path = publicArticlePath(written);
@@ -164,7 +232,9 @@ export async function checkWidgets(folder, source, { only = null, shots = join(f
 				await page.locator('#widget').screenshot({ path: picture });
 				// The page's own errors (a script not loaded) the bridge told already; the rest of the console's.
 				const more = logged.filter((text) => !errors.some((error) => text.includes(error.message)));
-				results.push({ ...told, errors, ...(more.length ? { console: more.slice(0, 10) } : {}), height: Math.round(box?.height ?? 0), shows: shown, picture });
+				const result = { ...told, errors, ...(more.length ? { console: more.slice(0, 10) } : {}), height: Math.round(box?.height ?? 0), shows: shown, picture };
+				if (toDo) result.steps = await runSteps(page, frame, toDo, { widget: widget.index, shots, stepSettle, seen: errors.length });
+				results.push(result);
 			} catch (error) {
 				results.push({ ...told, errors: [{ message: t('没能运行完：{error}', { error: error instanceof Error ? error.message.split('\n')[0] : String(error) }), line: null }] });
 			} finally {
@@ -175,4 +245,34 @@ export async function checkWidgets(folder, source, { only = null, shots = join(f
 	} finally {
 		await browser.close().catch(() => {});
 	}
+}
+
+/** The steps done in the widget loaded: what came of each (its picture `widget-N-step-K.png`). */
+async function runSteps(page, frame, toDo, { widget, shots, stepSettle, seen }) {
+	const done = [];
+	let errorsSeen = seen;
+	const consoleErrors = [];
+	page.on('console', (message) => {
+		if (message.type() === 'error') consoleErrors.push(message.text().slice(0, 300));
+	});
+	for (const [index, step] of toDo.entries()) {
+		const said = { step: index + 1, did: stepSaid(step) };
+		try {
+			await doStep(page, frame, step);
+		} catch (error) {
+			done.push({ ...said, failed: t('没做成：{error}', { error: error instanceof Error ? error.message.split('\n')[0] : String(error) }) });
+			break;
+		}
+		if (step.kind !== 'wait') await page.waitForTimeout(stepSettle);
+		const all = await page.evaluate(() => window.__errors);
+		const errors = all.slice(errorsSeen).map(({ message, line, missing }) => ({ message: missing ? t('没加载到 {src}', { src: missing }) : message, line }));
+		errorsSeen = all.length;
+		const more = consoleErrors.splice(0).filter((text) => !errors.some((error) => text.includes(error.message)));
+		const shows = await frame.locator('html').evaluate(shownInFrame);
+		const box = await page.locator('#widget').boundingBox();
+		const picture = join(shots, `widget-${widget}-step-${index + 1}.png`);
+		await page.locator('#widget').screenshot({ path: picture });
+		done.push({ ...said, ...(errors.length ? { errors } : {}), ...(more.length ? { console: more.slice(0, 10) } : {}), height: Math.round(box?.height ?? 0), shows, picture });
+	}
+	return done;
 }
