@@ -11,6 +11,7 @@ import { goalAfter } from './goal.mjs';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
 import { refusedByService } from './refused.mjs';
+import { UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -99,15 +100,10 @@ export class AgentSession {
 	usage = null;
 	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
 	usageLog = null;
-	/** What its agent last said the conversation has cost (in this adapter: a new one starts again from nothing). */
-	#costSaid = null;
+	/** What its turns used, as its agent says it (usage-meter.mjs), noted where AgentSessions' `usageLog` is. */
+	#meter = new UsageMeter((entry) => this.#noteUsage(entry));
 	/** What was said, as of when `updated` was last set (saidKey): a save with nothing new said keeps `updated`. */
 	#said = '';
-	/**
-	 * The model its agent last said it used (Claude Code, with what the conversation cost: `_meta['_claude/model']`), for
-	 * the turn's tokens said just after, so that both are one model's.
-	 */
-	#modelSaid = null;
 	#child = null;
 	/** pi served in this process instead of a child (AgentSessions' `inProcess`): how to stop it. */
 	#here = null;
@@ -310,8 +306,8 @@ export class AgentSession {
 			this.#stderr = '';
 			this.#setState('starting');
 		}
-		this.#costSaid = null;
-		this.#modelSaid = null;
+		// A new adapter says what the conversation cost from nothing.
+		this.#meter.restart();
 		const app = client({ name: 'studio' })
 			.onNotification('session/update', ({ params }) => this.#update(params.update))
 			.onRequest('session/request_permission', ({ params, signal }) => this.#askLeave(params, signal))
@@ -730,7 +726,7 @@ export class AgentSession {
 				// Stopped by force meanwhile (#forceStop): over already.
 				if (this.#turns !== turnNumber) return;
 				this.#settle();
-				this.#turnUsed(done);
+				this.#meter.turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
 				if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
@@ -1035,47 +1031,12 @@ export class AgentSession {
 				break;
 			case 'usage_update':
 				this.usage = { used: update.used, size: update.size, cost: update.cost ?? this.usage?.cost ?? null };
-				this.#costGrew(update);
+				this.#meter.costGrew(update);
 				break;
 			default:
 				return;
 		}
 		this.#tell({ type: 'session', session: this.summary() });
-	}
-
-	/**
-	 * What a turn used, as its agent says it with its answer (ACP's `usage`; pi's in this process also its cost and model,
-	 * in `_meta.studio`), noted; an agent that says nothing has nothing noted.
-	 */
-	#turnUsed(done) {
-		const usage = done?.usage;
-		const said = done?._meta?.studio ?? {};
-		if (!usage || typeof usage !== 'object') return;
-		const count = (value) => (Number.isFinite(value) && value >= 0 ? value : 0);
-		this.#noteUsage({
-			...(typeof said.model === 'string' ? { model: said.model } : this.#modelSaid ? { model: this.#modelSaid } : {}),
-			input: count(usage.inputTokens),
-			output: count(usage.outputTokens),
-			cacheRead: count(usage.cachedReadTokens),
-			cacheWrite: count(usage.cachedWriteTokens),
-			...(Number.isFinite(said.cost?.amount) ? { cost: said.cost.amount, currency: said.cost.currency || 'USD' } : {}),
-			turn: true,
-		});
-	}
-
-	/**
-	 * What the conversation has cost so far, as its agent says it (Claude Code: the whole of it, each turn): what it grew
-	 * by noted. Less than before is an agent started again, counting from nothing.
-	 */
-	#costGrew(update) {
-		const cost = update.cost;
-		if (!cost || !Number.isFinite(cost.amount)) return;
-		const before = this.#costSaid;
-		this.#costSaid = cost;
-		const grown = before && before.currency === cost.currency && cost.amount >= before.amount ? cost.amount - before.amount : cost.amount;
-		const model = update._meta?.['_claude/model'];
-		if (typeof model === 'string' && model) this.#modelSaid = model;
-		if (grown > 0) this.#noteUsage({ ...(typeof model === 'string' ? { model } : {}), cost: grown, currency: cost.currency || 'USD' });
 	}
 
 	#noteUsage(entry) {
