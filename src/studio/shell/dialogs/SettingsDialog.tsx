@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BellRing, Brain, Bug, ChartColumnBig, FileCode, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
+import { BellRing, Brain, Bug, ChartColumnBig, FileCode, FileSearch, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -13,6 +13,7 @@ import { ModelsSettings, type ModelsHost } from './ModelsSettings';
 import { FileOpenSettings } from './FileOpenSettings';
 import { EditingSettings } from './EditingSettings';
 import { ErrorsSettings } from './ErrorsSettings';
+import { FilesCheckSettings } from './FilesCheckSettings';
 import { MemorySettings, type MemoryFocus } from './MemorySettings';
 import { RemoteSettings } from './RemoteSettings';
 import { SemanticSettings } from './SemanticSettings';
@@ -23,7 +24,7 @@ import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
 import { UsageSettings } from './UsageSettings';
 
-export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins' | 'upkeep-errors';
+export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins' | 'upkeep-errors' | 'upkeep-files';
 
 /**
  * 设置 opened at `section`. For want of an AI setting (识别图片): `why` said above it, and `done` told what was saved
@@ -76,6 +77,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			name: t('维护'),
 			// What keeps RetainNote well (server/routes/upkeep.mjs): what went wrong in its pages, the notes' files, the space taken.
 			entries: [
+				{ id: 'upkeep-files', label: t('文件检查'), icon: FileSearch, title: t('文件检查'), description: t('所有页面里没用到的图片和附件（可以移到回收站），和页面引用了却找不到的文件。'), words: t('unused missing file 文件 图片 附件 没用 多余 清理 找不到 丢失 断开 引用 回收站 维护') },
 				{ id: 'upkeep-errors', label: t('出错记录'), icon: Bug, title: t('出错记录'), description: t('RetainNote 的页面里没被处理的错误（界面出错、一块界面不显示了、没能启动完），记在笔记文件夹的缓存里，只在这台电脑上。复制给 AI 就能让它查。'), words: t('error log bug crash 出错 错误 报错 日志 白屏 崩溃 启动 维护') },
 			],
 		},
@@ -84,7 +86,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 
 /**
  * 设置, as Notion's: the parts in a column on the left (a search above them), the one chosen on the right — 语言, 外观,
- * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 简报和推荐, 对话整理, 用量, 高级), 插件, 维护 (出错记录). Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
+ * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 简报和推荐, 对话整理, 用量, 高级), 插件, 维护 (文件检查, 出错记录). Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
  */
 export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, onClose }: SettingsAsk & { onClose(): void }) {
 	const [shown, setShown] = useState(section);
@@ -182,6 +184,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							)}
 							{shown === 'plugins' && plugins && <PluginSettings host={plugins} />}
 							{shown === 'upkeep-errors' && <ErrorsSettings />}
+							{shown === 'upkeep-files' && <FilesCheckSettings onClose={close} />}
 						</div>
 					</div>
 				</section>

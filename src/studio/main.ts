@@ -90,7 +90,7 @@ import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePlugins, searchChats } from './shell/dialogs/ask';
+import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
 import { answerWindows } from './windows/studio-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
@@ -902,6 +902,8 @@ function useArticleContext(article: ArticlePayload): void {
 
 // The features, once the parts they use are made (wiring/).
 const pages = createPages(studio);
+// 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
+providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(studio);
 const library = createLibrary(studio);
 // 安全模式 (?safe, or after two starts that did not finish): no plugins, whatever they are; a bar says so.

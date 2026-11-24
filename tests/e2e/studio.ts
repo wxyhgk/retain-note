@@ -110,7 +110,7 @@ export async function workspaceMenu(page: Page, id: string): Promise<void> {
 }
 
 /** 设置 opened from the workspace's menu, at a part of it (语言 `locale`, 打开文件 `files`, 识别图片 `ai-vision`, 插件 `plugins`…): what it shows. */
-export async function openSettings(page: Page, section: 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins' | 'upkeep-errors'): Promise<Locator> {
+export async function openSettings(page: Page, section: 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins' | 'upkeep-errors' | 'upkeep-files'): Promise<Locator> {
 	await workspaceMenu(page, 'open-settings');
 	await page.locator(`#settings-dialog nav [data-section="${section}"]`).click();
 	const shown = page.locator(`#settings-${section}`);

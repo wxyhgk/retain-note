@@ -23,3 +23,12 @@ export async function pageErrors(): Promise<PageError[]> {
 export function clearPageErrors(): Promise<unknown> {
 	return request('/api/retainnote/page-errors', { method: 'DELETE' });
 }
+
+/** 文件检查 (server/files/files-check.mjs): files of the pages' img/ and assets/ nothing points at, and what is pointed at but not there. */
+export type UnusedFile = { slug: string; title: string; path: string; size: number; modified: number };
+export type MissingFile = { slug: string; title: string; path: string; kind: string; count: number };
+export type FilesCheck = { pages: number; files: number; unused: UnusedFile[]; missing: MissingFile[] };
+
+export function checkFiles(): Promise<FilesCheck> {
+	return request('/api/retainnote/upkeep/files');
+}
