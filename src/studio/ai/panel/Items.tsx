@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 
 import { BellRing, Copy, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
 
@@ -15,6 +15,7 @@ import { Changes } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
 import { modelName } from './ModelMenu';
+import { useFollowEnd } from './follow-end';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -201,11 +202,14 @@ function Opinion({ aside }: { aside: AsideRecord }) {
 function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thought' }>; last: boolean }) {
 	const { conversation } = useItems();
 	const thinking = last && conversation?.state === 'running';
+	// A height of its own (a long one scrolled in, the next step a little way down), at its end as it is written.
+	const text = useRef<HTMLDivElement>(null);
+	useFollowEnd(text, thinking);
 	// In the dialog of its stretch: open, as it is opened to be read.
 	return (
 		<details className={`ai-thought${thinking ? ' is-going' : ''}`} open>
 			<summary>{thinking ? t('思考中…') : t('思考过程')}</summary>
-			<div className="ai-thought-text">{item.text}</div>
+			<div ref={text} className="ai-thought-text">{item.text}</div>
 		</details>
 	);
 }

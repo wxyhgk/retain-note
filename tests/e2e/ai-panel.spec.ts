@@ -579,6 +579,87 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
 });
 
+test('a long stretch of work opened: its row stays at the top as it is scrolled down in (收起 on it), and closed from there it is where the conversation is left; a thought and a run of steps a height of their own', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '查很多');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
+	const work = pane(page).locator('.ai-work');
+	await work.click();
+	const body = pane(page).locator('.ai-work-body');
+	// Two runs of steps (14 reads, 8 searches), each in a box of its own height, scrolled in; the thoughts too.
+	const runs = body.locator('.ai-work-tools');
+	await expect(runs).toHaveCount(2);
+	await expect(runs.first().locator('.ai-tool')).toHaveCount(14);
+	const log = pane(page).locator('.ai-log');
+	const height = await log.evaluate((element) => element.clientHeight);
+	for (const box of [runs.first(), body.locator('.ai-thought-text').first()]) {
+		const { client, scroll } = await box.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
+		expect(scroll).toBeGreaterThan(client);
+		expect(Math.abs(client - Math.max(160, height * 0.4))).toBeLessThan(2);
+	}
+
+	// Scrolled down in it: its row at the top of the conversation, 收起 on it.
+	const scroller = pane(page).locator('.ai-transcript');
+	const head = pane(page).locator('.ai-work-head');
+	await scroller.evaluate((element) => {
+		const row = element.querySelector('.ai-work-row')!;
+		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;
+	});
+	await expect(head).toHaveClass(/is-stuck/u);
+	await expect(head.locator('.ai-work-fold')).toHaveText('收起');
+	const top = async (locator: typeof head) => locator.evaluate((element) => element.getBoundingClientRect().top);
+	expect(Math.abs((await top(head)) - (await top(scroller)))).toBeLessThan(2);
+	// A run scrolled to its end: the wheel over it goes on to the conversation.
+	const run = runs.first();
+	await run.evaluate((element) => (element.scrollTop = element.scrollHeight));
+	await run.scrollIntoViewIfNeeded();
+	const before = await scroller.evaluate((element) => element.scrollTop);
+	await run.hover();
+	await page.mouse.wheel(0, 200);
+	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
+
+	// Closed from the top: the row there, on the screen (not left above it, the conversation after it shown instead:
+	// another turn, its steps open, after it, so that there is more of the conversation than the screen once closed).
+	await tell(page, '查很多');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
+	await expect(work).toHaveCount(2);
+	await work.nth(1).click();
+	await expect(body).toHaveCount(2);
+	await scroller.evaluate((element) => {
+		const row = element.querySelector('.ai-work-row')!;
+		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;
+	});
+	await expect(head.first()).toHaveClass(/is-stuck/u);
+	await work.first().click();
+	await expect(body).toHaveCount(1);
+	await expect(head.first()).not.toHaveClass(/is-stuck/u);
+	const row = pane(page).locator('.ai-work-row').first();
+	const shown = (await top(row)) - (await top(scroller));
+	expect(shown).toBeGreaterThanOrEqual(0);
+	expect(shown).toBeLessThan(40);
+});
+
+test('a run of steps opened while it goes on is kept at its end as steps come, unless scrolled up in', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '查很多慢慢');
+	const work = pane(page).locator('.ai-work.is-going');
+	await expect(work).toBeVisible();
+	await work.click();
+	const run = pane(page).locator('.ai-work-tools').first();
+	const atEnd = () => run.evaluate((element) => element.scrollHeight > element.clientHeight && element.scrollHeight - element.scrollTop - element.clientHeight < 9);
+	await expect.poll(atEnd).toBe(true);
+	const count = await run.locator('.ai-tool').count();
+	expect(count).toBeLessThan(14);
+	// Scrolled up in it: left there as more come.
+	await run.evaluate((element) => {
+		element.scrollTop = 0;
+		element.dispatchEvent(new Event('scroll'));
+	});
+	await expect.poll(() => run.locator('.ai-tool').count()).toBeGreaterThan(count);
+	expect(await run.evaluate((element) => element.scrollTop)).toBe(0);
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
+});
+
 test('a turn over with nothing said (only thought) is said so; 接着说 asks for what it concluded', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '只想不说');
