@@ -533,3 +533,8 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .merge-conflict[data-choice='mine'] .merge-mine, .merge-conflict[data-choice='theirs'] .merge-theirs, .merge-conflict[data-choice='both'] .merge-side { opacity: 1; }
 /* Where an AI's citation took the author to (pages/block-flash.ts): longer, as the lines are looked for in it. */
 .search-flash.cite-flash { animation-duration: 2.4s; }
+
+/* A link to a page pointed at (editor/link-preview.ts): the page's title and first words, above the link; only a glance. */
+.link-glance { position: fixed; z-index: 60; width: max-content; max-width: 320px; padding: 8px 10px; border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--black)); font-size: 13px; line-height: 1.5; pointer-events: none; }
+.link-glance-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.link-glance-words { display: -webkit-box; margin-top: 2px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }

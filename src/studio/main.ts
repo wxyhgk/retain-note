@@ -40,6 +40,7 @@ import {
 	tellStarted,
 	openArticleFileInApp,
 	revealArticleFile,
+	articleGlance,
 } from './api/client';
 import { bindTitleFocus } from './editor/block-menu';
 import { usePictureSizes } from './editor/figure-block';
@@ -713,11 +714,17 @@ function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEdit
 		fileSize: (path) => listed().find((entry) => entry.path === path)?.size ?? null,
 		insertTemplate: (view) => void insertTemplate(view),
 		async pickArticle() {
-			const picked = await quickFind.pick();
+			const open = slugOf();
+			const picked = await quickFind.pick(open);
 			if (picked && 'create' in picked) return pages.makeLinkedPage(picked.create);
 			const article = articleList.articles().find((entry) => entry.slug === picked?.slug);
-			return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
+			if (!article || !picked) return null;
+			const href = articleAddress(article.kind, article.slug);
+			// One of its headings (`页面#标题`): its words, after the page's unless it is this page.
+			if (picked.heading) return { title: article.slug === open ? picked.heading.text : `${article.title} › ${picked.heading.text}`, href: `${href}#${picked.heading.id}` };
+			return { title: article.title, href };
 		},
+		glance: (slug, heading) => articleGlance(slug, heading),
 		async pickMention() {
 			const slug = slugOf();
 			const files = listed().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
@@ -754,7 +761,8 @@ const editor = createStudioEditor(
 		changed: (markdown) => {
 			session.editBody(markdown);
 		},
-		openArticle: (slug) => void session.open(slug),
+		// A link to a heading (`#…`): the article opened there.
+		openArticle: (slug, heading) => void (heading ? pages.openHeading(slug, heading) : session.open(slug)),
 		// 页面 (/page): a page under the open one, linked where the caret is, and gone into.
 		makePage: () => pages.makePage(),
 		enterPage: (slug) => void pages.enterNewPage(slug),
@@ -964,6 +972,8 @@ void semanticStatus().then(indexingShown, () => {});
 
 const quickFind = createQuickFind({
 	articles: () => articleList.articles(),
+	// The `#` of 链接到页面: a page's headings, with the blog's ids for them.
+	headings: async (slug) => (await articleGlance(slug)).headings,
 	open: (slug, text) => pages.openAt(slug, text),
 	openDriveFile(path) {
 		showView('drive');

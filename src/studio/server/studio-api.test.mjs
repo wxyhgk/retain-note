@@ -141,6 +141,27 @@ test('lines of an article, as an AI\'s citation shows them: the lines and their 
 	assert.equal((await ask('..%2Fapi-note', 'from=1')).status, 400);
 });
 
+test('a glance at an article: its title, its headings with the blog\'s ids, its first words or a heading\'s', async (t) => {
+	const middleware = await apiFixture(t);
+	await writeFile(middleware.paths.markdown, "---\ntitle: 'API note'\n---\n\n开头 $x^2$。\n\n## 方法\n\n方法的字。\n\n## 方法\n\n第二个。\n");
+	const ask = (slug, query = '') => call(middleware, { url: `/api/retainnote/articles/${slug}/glance${query}`, method: 'GET' });
+	const whole = await ask('api-note');
+	assert.equal(whole.status, 200);
+	assert.deepEqual(whole.data, {
+		slug: 'api-note',
+		title: 'API note',
+		headings: [
+			{ level: 2, text: '方法', id: '方法', top: true },
+			{ level: 2, text: '方法', id: '方法-1', top: true },
+		],
+		heading: null,
+		words: ['开头 ', { math: 'x^2' }, '。 方法的字。 第二个。'],
+	});
+	const section = await ask('api-note', `?heading=${encodeURIComponent('方法-1')}`);
+	assert.deepEqual([section.data.heading.id, section.data.words], ['方法-1', ['第二个。']]);
+	assert.equal((await ask('no-such-note')).status, 404);
+});
+
 test('GET resource API rejects AI files and traversal before URL normalization', async (t) => {
 	const middleware = await apiFixture(t);
 	const ai = await get(middleware, '/api/retainnote/articles/api-note/files/ai/private.md');
