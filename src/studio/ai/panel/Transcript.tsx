@@ -1,0 +1,581 @@
+import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
+
+import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQuestion, ScanSearch, TextQuote, type LucideIcon } from 'lucide-react';
+
+import { t } from '@blog/i18n/index.mjs';
+import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
+import { cn, uiLayer } from '@studio/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
+import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { warmInline } from '../../api/conversations';
+import { Aside } from './Aside';
+import { observePluginBlocks } from '../../plugins';
+import { markdownOfSelection, pictureUrl } from '../ai-markdown';
+import { commandOf, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
+import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
+import { DigestCard } from './DigestCard';
+import { exitedOnly } from './tool-words';
+import { type PanelActions, type PanelState } from './panel-state';
+
+/** What each kind of tool call did, counted in a stretch of work: 读了 3 个文件. */
+const TOOL_DONE: Record<string, (count: number) => string> = {
+	read: (count) => t('读了 {count} 个文件', { count }),
+	execute: (count) => t('运行了 {count} 个命令', { count }),
+	search: (count) => t('搜索 {count} 次', { count }),
+	fetch: (count) => t('查了 {count} 个网页', { count }),
+	delete: (count) => t('删了 {count} 个文件', { count }),
+	move: (count) => t('移动 {count} 个文件', { count }),
+};
+/** What a tool call going on is doing: 正在运行 echo hi. */
+const TOOL_DOING: Record<string, (what: string) => string> = {
+	read: (what) => t('正在读 {what}', { what }),
+	edit: (what) => t('正在改 {what}', { what }),
+	execute: (what) => t('正在运行 {what}', { what }),
+	search: (what) => t('正在搜索 {what}', { what }),
+	fetch: (what) => t('正在查 {what}', { what }),
+	delete: (what) => t('正在删除 {what}', { what }),
+	move: (what) => t('正在移动 {what}', { what }),
+};
+/** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
+const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
+const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
+	{ icon: TextQuote, text: t('总结这一页') },
+	{ icon: ScanSearch, text: t('检查这篇的公式和单位有没有错') },
+	{ icon: Calculator, text: t('把页面里的计算重新跑一遍，核对结果') },
+	{ icon: BookOpenCheck, text: t('找出正文里引用了却没在 refs.bib 里的文献') },
+];
+/** What the conversation shows: what is said as it is, each stretch of work (the items between what is said) one row. */
+function laidOut(items: ConversationItem[]): Array<{ work: ConversationItem[] } | { item: ConversationItem }> {
+	const rows: Array<{ work: ConversationItem[] } | { item: ConversationItem }> = [];
+	for (const item of items) {
+		const last = rows.at(-1);
+		// Subagents at work: in the conversation, not folded in with the steps.
+		if (!WORK_KINDS.has(item.kind) || (item.kind === 'tool' && item.subagents)) rows.push({ item });
+		else if (last && 'work' in last) last.work.push(item);
+		else rows.push({ work: [item] });
+	}
+	return rows;
+}
+
+/**
+ * What a stretch did (读了 3 个文件 · 运行了 1 个命令), or what it is doing now; how many of its steps failed (a command
+ * that ran and only exited other than 0 not among them: grep finding nothing is no failure).
+ */
+function workSummary(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): { text: string; going: boolean; failed: number } {
+	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
+	const failed = tools.filter((tool) => tool.status === 'failed' && !exitedOnly(tool)).length;
+	const last = run.at(-1)!;
+	const going = conversation?.state === 'running' && items.at(-1) === last;
+	if (going) {
+		if (last.kind === 'tool') return { text: (TOOL_DOING[last.toolKind] ?? ((what: string) => t('正在做 {what}', { what })))(commandOf(last) ?? (last.title || '…')), going, failed };
+		return { text: last.kind === 'plan' ? t('正在定计划…') : t('正在思考…'), going, failed };
+	}
+	const parts: string[] = [];
+	if (run.some((item) => item.kind === 'thought')) parts.push(t('思考'));
+	const byKind = new Map<string, ToolItem[]>();
+	for (const tool of tools) byKind.set(tool.toolKind, [...(byKind.get(tool.toolKind) ?? []), tool]);
+	for (const [kind, those] of byKind) {
+		if (kind === 'edit') {
+			const files = [...new Set(those.flatMap((tool) => [...tool.locations.map((location) => location.path), ...tool.content.flatMap((content) => (content.type === 'diff' ? [content.path] : []))]).map((path) => relativeTo(conversation, path).split('/').pop()!))];
+			const named = files.slice(0, 2).join('、');
+			parts.push(files.length > 2 ? t('改了 {files} 等 {count} 个文件', { files: named, count: files.length }) : files.length ? t('改了 {files}', { files: named }) : t('改了 {count} 处', { count: those.length }));
+		} else {
+			parts.push((TOOL_DONE[kind] ?? ((count: number) => t('{count} 个其他操作', { count })))(those.length));
+		}
+	}
+	const plan = run.find((item): item is Extract<ConversationItem, { kind: 'plan' }> => item.kind === 'plan');
+	if (plan) parts.push(t('计划 {done}/{total}', { done: plan.entries.filter((entry) => entry.status === 'completed').length, total: plan.entries.length }));
+	return { text: parts.join(' · ') || t('过程'), going, failed };
+}
+
+/** A picture in what is said or in a step, clicked: whole, over everything. */
+function pictureClicked(event: MouseEvent, show: (picture: { src: string; alt: string }) => void): void {
+	const picture = (event.target as Element | null)?.closest?.<HTMLImageElement>('.ai-message img, .ai-tool-picture, .ai-user-picture');
+	if (!picture) return;
+	event.preventDefault();
+	show({ src: picture.src, alt: picture.alt });
+}
+
+/** A code block's copy button clicked (ai-markdown.ts): its code copied. */
+function copyClicked(event: MouseEvent, copy: PanelActions['copy']): void {
+	const button = (event.target as Element | null)?.closest?.<HTMLElement>('.ai-copy');
+	if (!button) return;
+	event.preventDefault();
+	copy(button.dataset.copy ?? '', t('已复制代码'));
+}
+
+/** What the plugins' previews leave to be drawn (a molecule's 3D view, a widget's frame), drawn in `node` too. */
+function usePluginBlocks(node: React.RefObject<HTMLElement | null>, ready = true): void {
+	useEffect(() => {
+		if (ready && node.current) void observePluginBlocks(node.current);
+	}, [ready]);
+}
+
+/**
+ * The widgets in the answers, as ChatGPT's and Claude's apps in a conversation: what one asks (a button in it) is said
+ * in the conversation; what it tells of itself is kept for it, and told the AI with what is said next; it may be shown
+ * large. Each known by its conversation, its answer and its place in it.
+ */
+function useWidgets(node: React.RefObject<HTMLElement | null>, actions: PanelActions, conversation: string): void {
+	useEffect(() => {
+		const root = node.current;
+		if (!root || !conversation) return;
+		const keyOf = (target: EventTarget | null): string | null => {
+			const figure = target instanceof HTMLElement ? target.closest('figure.note-widget') : null;
+			const answer = figure?.closest<HTMLElement>('[data-item]');
+			if (!figure || !answer) return null;
+			return `${conversation}/${answer.dataset.item}/${[...answer.querySelectorAll('figure.note-widget')].indexOf(figure)}`;
+		};
+		const started = (event: Event) => {
+			const detail = (event as CustomEvent<WidgetStart>).detail;
+			const key = keyOf(event.target);
+			if (!key) return;
+			Object.assign(detail, { canAsk: true, expand: true, state: actions.widgetState(key) });
+		};
+		const told = (event: Event) => {
+			const { title, state } = (event as CustomEvent<WidgetTold>).detail;
+			const key = keyOf(event.target);
+			if (key) actions.widgetTold(key, title, state);
+		};
+		const asked = (event: Event) => {
+			if (keyOf(event.target) && actions.widgetAsked((event as CustomEvent<WidgetAsk>).detail.text)) event.preventDefault();
+			// Taken here or not, not the article's to take.
+			event.stopPropagation();
+		};
+		root.addEventListener(WIDGET_START, started);
+		root.addEventListener(WIDGET_STATE, told);
+		root.addEventListener(WIDGET_ASK, asked);
+		return () => {
+			root.removeEventListener(WIDGET_START, started);
+			root.removeEventListener(WIDGET_STATE, told);
+			root.removeEventListener(WIDGET_ASK, asked);
+		};
+	}, [conversation]);
+}
+
+/**
+ * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
+ * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page.
+ */
+function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boolean; onToggle(): void }) {
+	const { conversation, items } = useContext(ItemsContext)!;
+	const { text, going, failed } = workSummary(run, conversation, items);
+	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
+	return (
+		<div className={cn('ai-work-row', open && 'is-open')}>
+			<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={onToggle}>
+				<span className="ai-work-icon">{going ? '' : '⚙'}</span>
+				<span className="ai-work-text">{text}</span>
+				{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
+				{!open &&
+					pictures.map((path) => (
+						<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
+					))}
+				<span className="ai-work-more">›</span>
+			</button>
+			{open && (
+				<div className="ai-work-body" role="group" aria-label={t('过程')}>
+					{run.map((item) => (
+						<Item key={item.id} {...itemProps(item, items)} />
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+
+function PictureDialog({ picture, onClose }: { picture: { src: string; alt: string }; onClose(): void }) {
+	return (
+		<Dialog open onOpenChange={(open) => !open && onClose()}>
+			<DialogContent showCloseButton={false} className="ai-picture-dialog max-h-[94vh] w-auto max-w-[94vw] cursor-zoom-out gap-0 overflow-hidden p-0 sm:max-w-[94vw]" onClick={onClose}>
+				<DialogTitle className="sr-only">{t('图片')}</DialogTitle>
+				<DialogDescription className="sr-only">{picture.alt}</DialogDescription>
+				<img src={picture.src} alt={picture.alt} />
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+/** Within this of its end, the conversation is at its end (kept there as it grows). */
+const NEAR_END = 40;
+/** A row of the conversation as it is laid out: a stretch of work, or an item. */
+type Row = ReturnType<typeof laidOut>[number];
+const rowKey = (row: Row) => ('work' in row ? row.work[0]!.id : row.item.id);
+
+/** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
+const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
+	return <div {...props} ref={ref} className="ai-items" />;
+});
+const ROW_PARTS = {
+	List: RowList,
+	Item: (props: HTMLAttributes<HTMLDivElement>) => <div {...props} className="ai-row" />,
+	Header: () => <div className="ai-items-start" />,
+};
+
+/** The rail is shown from so many things said on. */
+const RAIL_LEAST = 3;
+
+/**
+ * A long conversation's rail (SiYuan's): a mark for each thing the author said, down its side in order; the text it
+ * is, as the pointer rests on one; clicked, the conversation there. The one last said above the screen is marked.
+ */
+function SaidRail({ marks, at, onGo }: { marks: Array<{ index: number; id: string; text: string }>; at: string; onGo: (mark: { index: number; id: string; text: string }) => void }) {
+	return (
+		<nav className="ai-rail" aria-label={t('跳到说过的话')}>
+			{marks.map((mark, place) => {
+				const line = mark.text.trim().split('\n')[0] ?? '';
+				const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
+				return (
+					<button
+						key={mark.id}
+						type="button"
+						className={cn('ai-rail-mark', mark.id === at && 'is-here')}
+						style={{ top: `${((place + 0.5) / marks.length) * 100}%` }}
+						aria-label={shown}
+						data-text={shown}
+						onClick={() => onGo(mark)}
+					/>
+				);
+			})}
+		</nav>
+	);
+}
+
+type AskedTab = keyof AskedLists;
+const ASKED_TABS: Array<{ id: AskedTab; label: string; none: string }> = [
+	{ id: 'said', label: t('我问的'), none: t('还没问过什么') },
+	{ id: 'asides', label: t('问问'), none: t('还没有问问：选中 AI 回答里的一段文字，点「问问」') },
+	{ id: 'questions', label: t('AI 问我的'), none: t('AI 还没问过你') },
+];
+
+/**
+ * What was asked in the conversation, in one place (its button at the bottom right): what the author said, the 问问
+ * asked beside it, what the AI asked them and how they answered. One clicked is gone to, shown a moment; a 问问 opened
+ * again. Shut by Esc or a click elsewhere.
+ */
+function AskedList({ lists, onGo, onAside, onClose }: { lists: AskedLists; onGo: (tab: AskedTab, asked: Asked) => void; onAside: (aside: AskedLists['asides'][number], rect: DOMRect) => void; onClose: () => void }) {
+	const [tab, setTab] = useState<AskedTab>(() => (lists.said.length ? 'said' : lists.asides.length ? 'asides' : 'questions'));
+	const box = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const away = (event: PointerEvent) => {
+			const target = event.target as Element | null;
+			if (!box.current?.contains(target) && !target?.closest?.('.ai-asked-button')) onClose();
+		};
+		const key = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape') return;
+			// Esc shuts the list, not what else it does in the panel (stopping the AI).
+			event.stopPropagation();
+			event.preventDefault();
+			onClose();
+		};
+		document.addEventListener('pointerdown', away, true);
+		document.addEventListener('keydown', key, true);
+		return () => {
+			document.removeEventListener('pointerdown', away, true);
+			document.removeEventListener('keydown', key, true);
+		};
+	}, [onClose]);
+	const shown: Asked[] = lists[tab];
+	return (
+		<div ref={box} className="ai-asked" role="dialog" aria-label={t('这段对话里的提问')}>
+			<div className="ai-asked-tabs" role="tablist">
+				{ASKED_TABS.map(({ id, label }) => (
+					<button key={id} type="button" role="tab" aria-selected={tab === id} className={cn('ai-asked-tab', tab === id && 'is-on')} onClick={() => setTab(id)}>
+						{label}
+						<span className="ai-asked-count">{lists[id].length}</span>
+					</button>
+				))}
+			</div>
+			{shown.length ? (
+				<ol className="ai-asked-rows">
+					{shown.map((asked) => (
+						<li key={asked.id}>
+							<button
+								type="button"
+								className="ai-asked-row"
+								title={asked.text}
+								onClick={(event) => (tab === 'asides' ? onAside(asked as AskedLists['asides'][number], event.currentTarget.getBoundingClientRect()) : onGo(tab, asked))}
+							>
+								<span className="ai-asked-text">{firstLine(asked.text)}</span>
+								{asked.detail && <span className="ai-asked-detail">{asked.detail}</span>}
+							</button>
+						</li>
+					))}
+				</ol>
+			) : (
+				<p className="ai-asked-none">{ASKED_TABS.find(({ id }) => id === tab)!.none}</p>
+			)}
+		</div>
+	);
+}
+
+/**
+ * What was said in the AI panel's conversation (AiPanel.tsx): its items in a virtual list (each drawn by Items.tsx), a
+ * stretch of work folded into a row, the rail of what the author asked, the list of questions, pictures shown large.
+ */
+export function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { conversation, items } = state;
+	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
+	const root = useRef<HTMLDivElement>(null);
+	const virtuoso = useRef<VirtuosoHandle>(null);
+	/** Away from the end by more than a screen: ↓ to it; `fresh`, something came meanwhile. */
+	const [far, setFar] = useState<{ at: number } | null>(null);
+	const fresh = far !== null && items.length > far.at;
+	/** The stretches of work opened (by their first step). */
+	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null);
+	/**
+	 * Something of what the AI said selected: buttons over it, to quote it in what is said next, or to ask of it beside
+	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
+	 */
+	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
+	const rows = useMemo(() => laidOut(items), [items]);
+	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
+	const asidesBy = useMemo(() => {
+		const by = new Map<string, AsideRecord[]>();
+		for (const aside of state.asides) by.set(aside.item, [...(by.get(aside.item) ?? []), aside]);
+		return by;
+	}, [state.asides]);
+	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
+	/** What the author said, each by the row it is: the rail's marks (RAIL_LEAST of them or more). */
+	const marks = useMemo(
+		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
+		[rows],
+	);
+	/** The first row on the screen: the mark of what was said last above it, marked as where one is. */
+	const [topRow, setTopRow] = useState(0);
+	/** What was asked in it, three ways (the list at the bottom right), and whether that list is open. */
+	const asked = useMemo(() => askedLists(rows, state.asides), [rows, state.asides]);
+	const [askedOpen, setAskedOpen] = useState(false);
+	useEffect(() => setAskedOpen(false), [conversation?.id]);
+
+	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
+	function goTo(index: number, selector: string): void {
+		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
+		setTimeout(() => {
+			const found = root.current?.querySelector(selector);
+			// Shown alone: what was shown before not marked still.
+			for (const before of root.current?.querySelectorAll('.is-flashed') ?? []) before.classList.remove('is-flashed');
+			void (found as HTMLElement | undefined)?.offsetWidth;
+			found?.classList.add('is-flashed');
+		}, 400);
+	}
+	/** A line of the 要点 clicked: the item it is from scrolled to and shown (a step of work: its row). */
+	function goToItem(id: string): void {
+		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id : row.work.some((item) => item.id === id)));
+		if (index < 0) return;
+		const row = rows[index]!;
+		const item = 'item' in row ? row.item : null;
+		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
+	}
+	usePluginBlocks(root);
+	useWidgets(root, actions, conversation?.id ?? '');
+	useEffect(() => {
+		const changed = () => {
+			const selection = document.getSelection();
+			if (!selection || selection.isCollapsed) setQuoting(null);
+		};
+		document.addEventListener('selectionchange', changed);
+		return () => document.removeEventListener('selectionchange', changed);
+	}, []);
+
+	/** What is selected, if it is of what the AI said: offered to be quoted. */
+	function offerQuote(): void {
+		const selection = document.getSelection();
+		const node = root.current;
+		if (!selection || selection.isCollapsed || !selection.rangeCount || !node) return setQuoting(null);
+		const range = selection.getRangeAt(0);
+		const answer = (part: Node) => (part instanceof Element ? part : part.parentElement)?.closest('.ai-message');
+		const from = answer(range.startContainer);
+		const to = answer(range.endContainer);
+		if (!from || !to || !node.contains(from) || !node.contains(to)) return setQuoting(null);
+		const markdown = markdownOfSelection(range, node);
+		const rect = range.getBoundingClientRect();
+		const holder = from.closest<HTMLElement>('.ai-answer[data-item]');
+		const item = holder && holder === to.closest('.ai-answer[data-item]') ? (holder.dataset.item ?? null) : null;
+		setQuoting(markdown ? { top: rect.top, left: rect.left + rect.width / 2, bottom: rect.bottom, start: rect.left, markdown, item } : null);
+		// Asked aside perhaps, next: a session of its AI made ready meanwhile.
+		if (markdown && item && conversation) void warmInline(conversation.agent.id).catch(() => {});
+	}
+
+	// Another conversation shown (one of before, opened): none open, at its end (the list made anew for it, below).
+	useLayoutEffect(() => {
+		setFar(null);
+		setOpened(new Set());
+	}, [conversation?.id]);
+
+	/** A stretch opened or closed. */
+	function toggle(id: string): void {
+		setOpened((now) => {
+			const next = new Set(now);
+			if (now.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	}
+
+	return (
+		<div
+			ref={root}
+			className="ai-log"
+			// How many times the author has spoken: their rows are not all on the page (only those near the screen).
+			data-said={said}
+			onClick={(event) => {
+				pictureClicked(event, setPicture);
+				copyClicked(event, actions.copy);
+			}}
+			onMouseUp={() => requestAnimationFrame(offerQuote)}
+			onKeyUp={(event) => event.shiftKey && offerQuote()}
+		>
+			{items.length === 0 ? (
+				<div className="ai-transcript" role="log" aria-live="polite">
+					<div className="ai-empty">
+						<p className="ai-empty-title">{t('要做点什么？')}</p>
+						<p className="ai-empty-hint">
+							{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
+						</p>
+						<div className="ai-suggestions">
+							{SUGGESTIONS.map(({ icon: Icon, text }) => (
+								<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
+									<Icon aria-hidden />
+									{text}
+								</button>
+							))}
+						</div>
+					</div>
+				</div>
+			) : (
+				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => actions.copy(markdown, t('已复制要点'))} />
+			)}
+			{items.length > 0 && (
+				/*
+				 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
+				 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the
+				 * right panel's edge dragged (0.1–0.5 s a step), and as each word came. At the end as words come (and as what
+				 * is drawn after them grows), unless scrolled up; another conversation, a list of its own, at its end.
+				 */
+				<Virtuoso
+					key={conversation?.id ?? ''}
+					ref={virtuoso}
+					className="ai-transcript"
+					role="log"
+					aria-live="polite"
+					data={rows}
+					computeItemKey={(_, row) => rowKey(row)}
+					initialTopMostItemIndex={{ index: 'LAST', align: 'end' }}
+					followOutput={(atBottom) => (atBottom ? 'auto' : false)}
+					atBottomThreshold={NEAR_END}
+					// Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above
+					// the screen, stood for by their rounded heights, put its end a few pixels short).
+					itemSize={(element) => element.getBoundingClientRect().height}
+					increaseViewportBy={{ top: 800, bottom: 800 }}
+					components={ROW_PARTS}
+					itemContent={(_, row) =>
+						'work' in row ? (
+							<WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} />
+						) : (
+							<Item {...itemProps(row.item, state.items, asidesBy)} />
+						)
+					}
+					rangeChanged={(range) => setTopRow(range.startIndex)}
+					onScroll={(event) => {
+						const node = event.currentTarget as HTMLElement;
+						if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
+						else setFar(null);
+						setQuoting(null);
+					}}
+				/>
+			)}
+			<div className="ai-corner">
+				{far && (
+					<button
+						type="button"
+						className={cn('ai-latest', fresh && 'is-fresh')}
+						aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
+						title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
+						onClick={() => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' })}
+					>
+						<ArrowDown aria-hidden />
+					</button>
+				)}
+				{(asked.said.length > 0 || asked.asides.length > 0 || asked.questions.length > 0) && (
+					<button
+						type="button"
+						className={cn('ai-asked-button', askedOpen && 'is-open')}
+						aria-label={t('这段对话里的提问')}
+						aria-expanded={askedOpen}
+						title={t('这段对话里的提问')}
+						onClick={() => setAskedOpen((open) => !open)}
+					>
+						<MessagesSquare aria-hidden />
+					</button>
+				)}
+			</div>
+			{askedOpen && (
+				<AskedList
+					lists={asked}
+					onClose={() => setAskedOpen(false)}
+					onGo={(tab, entry) => {
+						setAskedOpen(false);
+						goTo(entry.index, tab === 'said' ? `.ai-user[data-said="${CSS.escape(entry.id)}"]` : `[data-asked="${CSS.escape(entry.id)}"]`);
+					}}
+					onAside={(entry, rect) => {
+						setAskedOpen(false);
+						actions.openAside({ item: entry.aside.item, selected: entry.aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: entry.aside });
+					}}
+				/>
+			)}
+			{marks.length >= RAIL_LEAST && (
+				<SaidRail
+					marks={marks}
+					at={marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]!.id}
+					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}
+				/>
+			)}
+			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
+			{quoting &&
+				createPortal(
+					<div
+						className="ai-selection-bar"
+						style={{ top: Math.max(8, quoting.top - 38), left: quoting.left }}
+						// The selection kept as it is clicked.
+						onMouseDown={(event) => event.preventDefault()}
+					>
+						<button
+							type="button"
+							className="ai-quote-button"
+							onClick={() => {
+								actions.quote(quoting.markdown);
+								document.getSelection()?.removeAllRanges();
+								setQuoting(null);
+							}}
+						>
+							<TextQuote aria-hidden />
+							{t('引用')}
+						</button>
+						{quoting.item && conversation && (
+							<button
+								type="button"
+								className="ai-ask-button"
+								title={t('在小窗里问它，不进这段对话（AI 知道整段对话）')}
+								onClick={() => {
+									actions.openAside({ item: quoting.item!, selected: quoting.markdown, rect: { top: quoting.top, bottom: quoting.bottom, left: quoting.start } });
+									document.getSelection()?.removeAllRanges();
+									setQuoting(null);
+								}}
+							>
+								<MessageCircleQuestion aria-hidden />
+								{t('问问')}
+							</button>
+						)}
+					</div>,
+					uiLayer() ?? document.body,
+				)}
+			{state.aside &&
+				conversation &&
+				createPortal(<Aside key={state.aside.kept?.id ?? `${state.aside.item}-${state.aside.selected}`} conversation={conversation} ask={state.aside} onClose={actions.closeAside} />, uiLayer() ?? document.body)}
+		</div>
+	);
+}
