@@ -7,6 +7,7 @@ import { Transform } from 'node:stream';
 import { articleBundlePaths, resolveInside, StudioPathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, isLocalOnly, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
+import { toldMade } from './atomic-write.mjs';
 import { ArticleFileHistory } from './file-history.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from './safe-fs.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -103,6 +104,7 @@ export class ArticleFileManager {
 			const target = replace
 				? await replaceInto(temporary, folderPath, fileName)
 				: await linkUnderFreeName(temporary, folderPath, fileName);
+			toldMade(join(folderPath, target));
 			return { path: [...segments, target].join('/'), size };
 		} finally {
 			await rm(temporary, { force: true });
@@ -145,7 +147,9 @@ export class ArticleFileManager {
 			const temporary = join(folderPath, `.upload-${randomUUID()}`);
 			try {
 				await copyFile(real, temporary);
-				placed[path] = [...segments.slice(0, -1), await linkUnderFreeName(temporary, folderPath, segments[segments.length - 1])].join('/');
+				const name = await linkUnderFreeName(temporary, folderPath, segments[segments.length - 1]);
+				toldMade(join(folderPath, name));
+				placed[path] = [...segments.slice(0, -1), name].join('/');
 			} finally {
 				await rm(temporary, { force: true });
 			}
@@ -174,6 +178,7 @@ export class ArticleFileManager {
 		const targetPath = resolveInside(targetFolder, target[target.length - 1]);
 		if (await exists(targetPath)) throw new FileConflictError(t('{path} 已经存在', { path: target.join('/') }));
 		await rename(sourcePath, targetPath);
+		toldMade(targetPath);
 		return { path: target.join('/') };
 	}
 
@@ -212,6 +217,7 @@ export class ArticleFileManager {
 		const target = resolveInside(parent, segments[segments.length - 1]);
 		if (await exists(target)) throw new FileConflictError(t('{path} 已经有同名的文件，先改名或删除它', { path: segments.join('/') }));
 		await rename(source, target);
+		toldMade(target);
 		// Nothing else was trashed with it: its folder in the trash goes too.
 		await rm(join(this.trashRoot, folder), { recursive: true, force: true }).catch(() => {});
 		return { path: segments.join('/') };
@@ -244,6 +250,7 @@ export class ArticleFileManager {
 		});
 		if (await exists(target)) throw new FileConflictError(t('已经有一个叫 {slug} 的页面了', { slug }));
 		await rename(source, target);
+		toldMade(target);
 		return { slug };
 	}
 

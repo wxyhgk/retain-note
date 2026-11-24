@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeF
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateStudioFrontmatter } from '@blog/document/frontmatter.ts';
 import { comparePages } from '../../../articles/page-order.mjs';
-import { atomicWriteText, contentRevision, toldWritten } from '../files/atomic-write.mjs';
+import { atomicWriteText, contentRevision, toldMade, toldWritten } from '../files/atomic-write.mjs';
 import { pictureSizes } from './picture-sizes.mjs';
 import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../../../articles/article-views.mjs';
 import { articleBundlePaths, assertArticleSlug, resolveInside, StudioPathError } from '../../../articles/bundle-paths.mjs';
@@ -253,6 +253,7 @@ export class ArticleRepository {
 			const target = resolveInside(into, file);
 			await mkdir(dirname(target), { recursive: true });
 			await cp(real, target, { errorOnExist: false, force: false });
+			toldMade(target);
 		}
 	}
 
@@ -725,6 +726,7 @@ async function mergeFiles(from, into) {
 			if (!there) {
 				await mkdir(dirname(target), { recursive: true });
 				await cp(source, target, { errorOnExist: true, force: false });
+				toldMade(target);
 				continue;
 			}
 			if (there.isFile() && (await sameFile(source, target))) continue;
@@ -739,7 +741,10 @@ async function mergeFiles(from, into) {
 				const other = resolveInside(into, name);
 				const taken = await lstat(other).catch(() => null);
 				if (taken && !(taken.isFile() && (await sameFile(source, other)))) continue;
-				if (!taken) await cp(source, other, { errorOnExist: true, force: false });
+				if (!taken) {
+					await cp(source, other, { errorOnExist: true, force: false });
+					toldMade(other);
+				}
 				renamed.set(file, name);
 				break;
 			}

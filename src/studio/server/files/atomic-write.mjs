@@ -19,6 +19,20 @@ export function toldWritten(path, content) {
 	for (const listener of writeListeners) listener(path, content);
 }
 
+/** Who is told of each file this process puts in a page's folder another way (an upload, a copy, a move: disk-backups.mjs, 待看). */
+const madeListeners = new Set();
+
+/** Calls `listener(path)` as each file this process puts in place is told (`toldMade`); returns the function that stops it. */
+export function watchMade(listener) {
+	madeListeners.add(listener);
+	return () => madeListeners.delete(listener);
+}
+
+/** A file (or a folder of them) this process just put at `path`, not as text: not something changed outside it. */
+export function toldMade(path) {
+	for (const listener of madeListeners) listener(path);
+}
+
 export async function atomicWriteText(targetPath, content) {
 	const temporaryPath = `${targetPath}.${randomUUID()}.tmp`;
 	try {
