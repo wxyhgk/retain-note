@@ -209,9 +209,10 @@ export async function warmInline(agent: string): Promise<void> {
 
 /**
  * 问问 (@blog/agents/ai-aside.mjs): `question` asked beside the conversation `id`, of the words `selected` in its answer
- * `item`, in the card `aside` (asked there before) or a new one: its id, to follow what it answers.
+ * `item`, in the card `aside` (asked there before) or a new one: its id, to follow what it answers. `kind` opinion:
+ * the answer looked at by `agent` with `model`, only reading (让另一个 AI 看看).
  */
-export function askAside(id: string, asked: { aside?: string | null; agent: string; options: Record<string, string>; item: string; selected: string; question: string }): Promise<{ aside: string }> {
+export function askAside(id: string, asked: { aside?: string | null; agent: string; options: Record<string, string>; item: string; selected: string; question: string; kind?: 'aside' | 'opinion'; model?: string }): Promise<{ aside: string }> {
 	return request(conversationApi(id, 'aside'), jsonOptions('POST', asked));
 }
 

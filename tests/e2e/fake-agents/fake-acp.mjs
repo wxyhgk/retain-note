@@ -181,6 +181,13 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `第 ${state.failures} 次好了`);
 			return { stopReason: 'end_turn' };
 		}
+		// 让另一个 AI 看看 (an answer looked at): what it was asked, the mode and model it looks in, and what it was told.
+		if (said.startsWith('作者在和另一个 AI 对话') || said.includes('接着上面的复核')) {
+			const question = /^作者的话：(.*)$/mu.exec(said)?.[1] ?? said.split('\n')[0];
+			const looked = said.includes('要复核的是这一轮的回答') ? `，看了回答${said.includes('这一轮它改过的文件') ? '和改过的文件' : ''}` : '';
+			await words('agent_message_chunk', `复核：${question}（${state.mode} 模式，${state.model}${looked}）`);
+			return { stopReason: 'end_turn' };
+		}
 		// 问问 (a question beside a conversation): its question answered, and how much of the conversation it was told.
 		if (said.startsWith('作者在读一段对话') || said.includes('接着上面的旁支问答')) {
 			const question = /^作者的问题：(.*)$/mu.exec(said)?.[1] ?? said.split('\n')[0];

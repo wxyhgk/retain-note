@@ -8,17 +8,21 @@ import { askAside, closeAside, followAside, stopAside } from '../../api/conversa
 import { EDGES, type Size } from '../../common/floating-box';
 import { keep, kept } from '../../common/kept';
 import { useFloatingBox } from '../../common/use-floating-box';
-import { Markdown, PanelContext } from './Items';
+import { Markdown, opinionBy, PanelContext } from './Items';
 
 /**
  * What a 问问 card is opened for: the words selected, the answer they are in, where they are on the screen; `kept`, one
  * asked before (kept with the conversation), opened again with what was asked and answered.
  */
-export type AsideAsk = { item: string; selected: string; rect: { top: number; bottom: number; left: number }; kept?: AsideRecord };
+export type AsideAsk = { item: string; selected: string; rect: { top: number; bottom: number; left: number }; kept?: AsideRecord; opinion?: OpinionAsk };
+/** 让另一个 AI 看看: the whole answer looked at by `agent` with `model` (none: what it begins with); `name`, as the picker named it. */
+export type OpinionAsk = { agent: string; model: string; name: string };
 
 const WIDTH = 380;
 /** Asked when nothing else is typed. */
 const FIRST_QUESTION = t('解释一下这个');
+/** What another AI is first asked of an answer (让另一个 AI 看看), at once. */
+const FIRST_OPINION = t('看看这个回答有没有问题');
 /** The size the author last gave a card (dragged at its edges): the next one opens so. */
 const SIZE_KEPT = 'studio.ai.aside.size';
 const SMALLEST = { width: 280, height: 160 };
@@ -46,12 +50,15 @@ function placed(rect: AsideAsk['rect'], size: { width: number; height: number } 
  */
 export function Aside({ conversation, ask, onClose }: { conversation: Conversation; ask: AsideAsk; onClose(): void }) {
 	const { actions } = useContext(PanelContext)!;
+	/** Another AI looking at the whole answer (让另一个 AI 看看), not a 问问 of words in it: who (one kept: who looked). */
+	const opinion = ask.opinion ?? (ask.kept?.kind === 'opinion' && ask.kept.by ? { agent: ask.kept.by.agentId, model: ask.kept.by.value, name: opinionBy(ask.kept) } : null);
+	const lookedBy = opinion?.name ?? null;
 	const [questions, setQuestions] = useState<string[]>([]);
 	const [items, setItems] = useState<ConversationItem[]>([]);
 	const [running, setRunning] = useState(false);
 	const [error, setError] = useState('');
 	const before = ask.kept?.turns ?? [];
-	const [draft, setDraft] = useState(before.length ? '' : FIRST_QUESTION);
+	const [draft, setDraft] = useState(before.length || lookedBy ? '' : FIRST_QUESTION);
 	/** Its id: a kept one's from the start (asked again, it is gone on with). */
 	const aside = useRef<string | null>(ask.kept?.id ?? null);
 	/** Its session followed (none yet for a kept one opened again, until it is asked again). */
@@ -90,6 +97,13 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 	useLayoutEffect(() => {
 		field.current?.focus();
 		field.current?.select();
+	}, []);
+	// Another AI asked to look: asked at once, nothing to type.
+	const begun = useRef(false);
+	useEffect(() => {
+		if (!opinion || ask.kept || begun.current) return;
+		begun.current = true;
+		void send(FIRST_OPINION);
 	}, []);
 	// What comes in, followed at its end.
 	useLayoutEffect(() => {
@@ -135,8 +149,8 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 	const last = turns.at(-1);
 	const waiting = running || (questions.length > 0 && asked.length < questions.length && !error);
 
-	async function send(): Promise<void> {
-		const question = draft.trim();
+	async function send(asking = draft): Promise<void> {
+		const question = asking.trim();
 		if (!question || waiting) return;
 		setError('');
 		setQuestions((now) => [...now, question]);
@@ -147,7 +161,13 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 				.map((option) => [option.id, String(option.currentValue)]),
 		);
 		try {
-			const made = await askAside(conversation.id, { aside: aside.current, agent: conversation.agent.id, options, item: ask.item, selected: ask.selected, question });
+			// Another AI looking: asked of it, with its model; the conversation's options are its own AI's.
+			const made = await askAside(
+				conversation.id,
+				opinion
+					? { aside: aside.current, agent: opinion.agent, options: {}, item: ask.item, selected: '', question, kind: 'opinion', model: opinion.model }
+					: { aside: aside.current, agent: conversation.agent.id, options, item: ask.item, selected: ask.selected, question },
+			);
 			aside.current = made.aside;
 			if (!opened.current) {
 				opened.current = true;
@@ -168,7 +188,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 			ref={card}
 			className={`ai-aside${folded ? ' is-folded' : ''}`}
 			role="dialog"
-			aria-label={t('问问')}
+			aria-label={lookedBy ? t('让另一个 AI 看看') : t('问问')}
 			style={style}
 			onKeyDown={(event) => {
 				if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
@@ -188,9 +208,15 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 				}}
 				onDoubleClick={(event) => !(event.target as HTMLElement).closest('button') && setFolded(!folded)}
 			>
-				<span className="ai-aside-title" title={ask.selected}>
-					{t('问问')}
-					<span className="ai-aside-selected">「{ask.selected.replace(/\s+/gu, ' ').trim()}」</span>
+				<span className="ai-aside-title" title={lookedBy ?? ask.selected}>
+					{lookedBy ? (
+						t('{by} 看看这条回答', { by: lookedBy })
+					) : (
+						<>
+							{t('问问')}
+							<span className="ai-aside-selected">「{ask.selected.replace(/\s+/gu, ' ').trim()}」</span>
+						</>
+					)}
 					{folded && running && <span className="ai-aside-going">{t(' · 回答中…')}</span>}
 				</span>
 				<button type="button" className="ai-aside-close" aria-label={folded ? t('展开') : t('收起')} title={folded ? t('展开') : t('收起')} onClick={() => setFolded(!folded)}>
@@ -218,10 +244,15 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 			)}
 			{!folded && said && !running && (
 				<div className="ai-aside-actions">
-					<button type="button" title={t('把这段问答带到输入框上方，和你下一句话一起发给主对话的 AI')} onClick={() => actions.quote(`${last!.question}\n\n${said}`)}>
-						<TextQuote aria-hidden />
-						{t('放进对话')}
-					</button>
+					{/* Another AI's look is told the conversation's AI with what is said next: nothing to pass on. */}
+					{lookedBy ? (
+						<span className="ai-aside-note">{t('你下一句话会带给主 AI')}</span>
+					) : (
+						<button type="button" title={t('把这段问答带到输入框上方，和你下一句话一起发给主对话的 AI')} onClick={() => actions.quote(`${last!.question}\n\n${said}`)}>
+							<TextQuote aria-hidden />
+							{t('放进对话')}
+						</button>
+					)}
 					<button type="button" onClick={() => actions.insert(said)}>
 						<FilePlus2 aria-hidden />
 						{t('插入到页面')}
@@ -245,7 +276,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 					rows={1}
 					value={draft}
 					placeholder={questions.length ? t('接着问…') : t('问点什么…')}
-					aria-label={t('问问')}
+					aria-label={lookedBy ? t('接着问') : t('问问')}
 					onChange={(event) => setDraft(event.target.value)}
 					onKeyDown={(event) => {
 						if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;

@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 
-import { BellRing, Copy, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
+import { BellRing, Copy, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -14,6 +14,7 @@ import { Permission, Question } from './AskingItems';
 import { Changes } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
+import { modelName } from './ModelMenu';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -41,6 +42,8 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 			.filter(({ page }) => !page || !inText.has(page.slug)),
 		// What the widgets in the conversation told of themselves (note.tell), told with it.
 		...(told?.widgets ?? []).map((title) => ({ label: t('交互模块：{title}', { title: title || t('交互模块') }), page: undefined })),
+		// What other AIs said of its answers (让另一个 AI 看看), told with it.
+		...(told?.opinions ?? []).map((by) => ({ label: t('带上了 {by} 的意见', { by }), page: undefined })),
 	];
 	return (
 		<div className="ai-user" data-said={item.id}>
@@ -124,12 +127,15 @@ function Message({ item, last, asides }: { item: Extract<ConversationItem, { kin
 					{/* The whole turn's answer, its pieces between the steps too. */}
 					<Act icon={Copy} label={t('复制')} onClick={() => actions.copyTurn(item.id)} />
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
+					{!(last && conversation?.state === 'running') && <Act icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} />}
 				</div>
 			)}
+			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
+			{asides?.filter((aside) => aside.kind === 'opinion').map((aside) => <Opinion key={aside.id} aside={aside} />)}
 			{/* 问问 asked of it before, kept: each opened again, what was asked and answered in it. */}
-			{asides?.length ? (
+			{asides?.some((aside) => aside.kind !== 'opinion') ? (
 				<div className="ai-asides">
-					{asides.map((aside) => (
+					{asides.filter((aside) => aside.kind !== 'opinion').map((aside) => (
 						<button
 							key={aside.id}
 							type="button"
@@ -147,6 +153,47 @@ function Message({ item, last, asides }: { item: Extract<ConversationItem, { kin
 					))}
 				</div>
 			) : null}
+		</div>
+	);
+}
+
+/** Who looked, as said: the AI, and the model as the picker names it. */
+export function opinionBy(aside: AsideRecord): string {
+	const by = aside.by;
+	if (!by) return t('另一个 AI');
+	const model = by.model || by.value ? modelName({ value: by.value, name: by.model || by.value }) : '';
+	return [by.agent, model].filter(Boolean).join(' · ');
+}
+
+/**
+ * Another AI's look at an answer (让另一个 AI 看看), under it: who looked, what it said first (the rest of what was asked
+ * in its card counted), opened again in its card to ask more; whether the conversation's AI has been told it yet.
+ */
+function Opinion({ aside }: { aside: AsideRecord }) {
+	const { actions } = useItems();
+	const [open, setOpen] = useState(false);
+	const first = aside.turns.find((turn) => turn.answer.trim());
+	const told = (aside.told ?? 0) >= aside.turns.length;
+	const reopen = (event: React.MouseEvent<HTMLElement>) => {
+		const rect = event.currentTarget.getBoundingClientRect();
+		actions.openAside({ item: aside.item, selected: '', rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: aside });
+	};
+	return (
+		<div className={`ai-opinion${open ? ' is-open' : ''}`} data-opinion={aside.id}>
+			<div className="ai-opinion-head">
+				<Eye aria-hidden />
+				<span className="ai-opinion-by">{t('{by} 看了看', { by: opinionBy(aside) })}</span>
+				<span className="ai-opinion-told">{told ? t('已告诉主 AI') : t('你下一句话会带给主 AI')}</span>
+			</div>
+			{first ? <Markdown className="ai-opinion-text" text={first.answer} /> : <p className="ai-opinion-text">{aside.turns[0]?.failed ?? t('没看完')}</p>}
+			<div className="ai-opinion-foot">
+				<button type="button" onClick={() => setOpen(!open)}>
+					{open ? t('收起') : t('展开')}
+				</button>
+				<button type="button" onClick={reopen}>
+					{aside.turns.length > 1 ? t('接着问（问过 {count} 次）', { count: aside.turns.length }) : t('接着问')}
+				</button>
+			</div>
 		</div>
 	);
 }

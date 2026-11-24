@@ -285,13 +285,14 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		return { id: params.id };
 	});
 
-	// 问问: a question beside a conversation, of words selected in one of its answers, answered in a card over it (@blog/agents/ai-aside.mjs).
+	// 问问: a question beside a conversation, of words selected in one of its answers, answered in a card over it; and
+	// 让另一个 AI 看看 (`kind` opinion): an answer looked at by an AI the author picks, only reading (@blog/agents/ai-aside.mjs).
 	const asides = new Asides({ inline, conversations });
 	api.post('/conversations/:id/aside', async ({ params, json }) => {
 		const asked = await json();
 		const text = (value) => (typeof value === 'string' ? value : '');
 		const options = asked.options && typeof asked.options === 'object' ? Object.fromEntries(Object.entries(asked.options).filter(([, value]) => typeof value === 'string')) : {};
-		return reply(202, await asides.ask({ conversation: params.id, aside: text(asked.aside) || null, agent: text(asked.agent), options, item: text(asked.item), selected: text(asked.selected), question: text(asked.question) }));
+		return reply(202, await asides.ask({ conversation: params.id, aside: text(asked.aside) || null, agent: text(asked.agent), options, item: text(asked.item), selected: text(asked.selected), question: text(asked.question), kind: asked.kind === 'opinion' ? 'opinion' : 'aside', model: text(asked.model) }));
 	});
 	api.get('/asides/:id/events', ({ params, request, response }) => {
 		if (!asides.has(params.id)) throw refuse(404, t('这个小窗已经关了'));

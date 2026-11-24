@@ -10,6 +10,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { studioChatPage, studioTell } from './studio-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
+import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 
 /**
  * A service as OpenAI's chat completions (streamed): asked to run something, it calls pi's shell tool, then says what
@@ -322,6 +323,33 @@ test('pi asks no one before a command, so the Studio does: a push refused, delet
 	session.answer(session.items.findLast((item) => item.kind === 'permission').id, 'allow');
 	await until(session, (s) => s.state === 'idle');
 	assert.equal(existsSync(join(cwd, 'old-notes')), false);
+});
+
+test('pi that only reads (another AI looking at an answer): reading done; commands refused (deleting a folder too), nothing asked', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-read-only-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	await mkdir(join(cwd, 'old-notes'));
+	const service = await fakeService(t);
+	const folder = await piFolder(cwd, service.url, 'good');
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder, [READ_ONLY_ENV]: '1' } });
+
+	for (const [said, tool] of [['删掉旧的', 'rm -rf'], ['运行', 'echo']]) {
+		session.prompt(said);
+		await until(session, (s) => s.state === 'idle');
+		const call = session.items.findLast((item) => item.kind === 'tool');
+		assert.match(call.rawInput?.command ?? '', new RegExp(tool, 'u'));
+		assert.equal(call.status, 'failed');
+		assert.match(JSON.stringify(service.asked.at(-1).at(-1)), /这次只看不改/u);
+	}
+	assert.equal(session.items.some((item) => item.kind === 'permission'), false);
+	assert.ok(existsSync(join(cwd, 'old-notes')));
+	// Reading, done (the page not there: the Studio's answer, not a refusal).
+	session.prompt('读页面');
+	await until(session, (s) => s.state === 'idle');
+	assert.doesNotMatch(JSON.stringify(service.asked.at(-1).at(-1)), /这次只看不改/u);
 });
 
 test('pi: a turn gone wrong, gone on with where it broke (重试): its broken answer not sent again, what was asked not said again', async (t) => {
