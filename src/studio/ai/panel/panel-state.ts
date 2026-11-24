@@ -1,172 +1,30 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
-import { saidWhole } from '@blog/agents/telling.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
-import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
-import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
-import type { ArticleSummary } from '../../types.ts';
 import { createStore, type Store } from '../../shell/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
-import type { AutomationsAsk } from '../../shell/dialogs/AutomationsDialog.tsx';
+import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
+import type { AiPanelHost, ArticleRef, ChoiceStorage, ModelChoice, PanelServices, PanelState, Said } from './panel-types.ts';
+import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
+
+export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
+export { levelName, sameChoice } from './model-choice.ts';
+export type { AiPanelHost, ArticleRef, Attachment, ChoiceStorage, MenuService, ModelChoice, PageInfo, PanelServices, PanelState, Picture, Said } from './panel-types.ts';
 
 // This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the Studio's shell
 // (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
-
-/** What the AI panel needs of the Studio around it. */
-export type AiPanelHost = {
-	/** The article open, if one is. */
-	article(): { slug: string; title: string } | null;
-	/** The articles, to name one with @, and to show one the conversation names. */
-	articles(): PageInfo[];
-	/** Opens one of the articles (from AI 问答, back in the editor). */
-	openArticle(slug: string): void;
-	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
-	openLines?(slug: string, from: number, to: number): void;
-	/** Whether something is selected in the article open. */
-	hasSelection(): boolean;
-	/** The lines of the article selected (the article saved first, so they are the file's), and the words selected of them; null when none. */
-	selection(): Promise<{ start: number; end: number; text: string; words?: string } | null>;
-	/** `action`: a button in it (打开). */
-	toast(message: string, action?: { label: string; run(): void }): void;
-	/** Runs a command in the 终端 tab (an account's login). */
-	runInTerminal(command: string): void;
-	/** Puts Markdown in the article open, where its caret is, as blocks; false when no article is open. */
-	insert(markdown: string): boolean;
-	/** ⤢: the panel whole, in the middle (AI 问答); ⤡: back in the side. */
-	openWhole?(): void;
-	closeWhole?(): void;
-	/** 显示方式 (侧栏, 悬浮, 全屏) under `anchor`: whether it is whole now, and how to make it so. */
-	layout?(anchor: HTMLElement, now: { full: boolean; whole(): void }): void;
-	/** Another conversation shown (chosen, begun): the one AI 问答 lists as shown. */
-	followed?(id: string): void;
-	/** The conversation shown was given a title, or spoken in (listed anew). */
-	changed?(id: string): void;
-	/** Its turn is over (done, stopped, failed): what it changed on disk meanwhile can be looked over now. */
-	turnOver?(): void;
-	/**
-	 * What the author is wanted for, in the conversation shown: it waits for them (leave asked, a question), or its turn
-	 * is over; null when nothing. Said to them where they are when the panel is not in sight (ai-chat.ts).
-	 */
-	attention?(what: { kind: 'asking' | 'done'; title: string } | null): void;
-};
-
-/** Where the panel's choices are kept (the AI, the conversation left open, the options, the models starred). */
-export type ChoiceStorage = {
-	get(key: string): string | null;
-	/** null: let go. */
-	set(key: string, value: string | null): void;
-};
 
 /** This browser's (common/kept.ts): reading gives null and writing does nothing where storage is refused. */
 export const keptChoices: ChoiceStorage = {
 	get: keptText,
 	set: (key, value) => (value === null ? forget(key) : keepText(key, value)),
 };
-
-/**
- * What the panel opens and uses of the Studio's shell and of the browser: the dialogs, the menu, storage, frames and
- * timers. ai-panel.ts gives the Studio's (the same in its window and in a window of its own); a test, stand-ins.
- */
-export type PanelServices = {
-	/**
-	 * 回到这里，改一改再问 asked (shell/dialogs/ask.ts askRewind): `turns` said from there on, `files` the AI changed since.
-	 * Resolves with the files put back too (`files`), only what was said (`talk`), or not (null).
-	 */
-	askRewind(turns: number, files: string[]): Promise<'files' | 'talk' | null>;
-	/** 搜索对话 (shell/dialogs/ask.ts searchChats): the one chosen shown by `open`. */
-	searchChats(open: (id: string) => void): void;
-	/**
-	 * 整理成笔记 (shell/dialogs/ask.ts askOrganize): how (摘要, 详细, 问答) and under which page (`parent` first; '' the top);
-	 * null when given up.
-	 */
-	askOrganize(ask: { title: string; pages: PageInfo[]; parent: string }): Promise<{ style: OrganizeStyle; parent: string } | null>;
-	/** 定时任务 (shell/dialogs/ask.ts scheduledTasks): a run's conversation shown by `open`; a new task's AI the panel's. */
-	scheduledTasks(ask: AutomationsAsk): void;
-	/** 导入其他 AI 的对话 (shell/dialogs/ask.ts importChats): `done` given the conversations imported, why the others were not. */
-	importChats(done: (ids: string[], failed: string[]) => void): void;
-	/** ⚙: 设置 › AI › 模型和账号. */
-	openModels(): void;
-	/** 设置 › AI › 记忆 (shell/dialogs/ask.ts openMemory): the AIs' memory, at the file `path` and its entry `line`. */
-	openMemory(path?: string, line?: string): void;
-	/** A menu under `anchor` (common/context-menu.ts). */
-	showMenu(items: readonly MenuItem[], anchor: HTMLElement): void;
-	/** Asked yes or no (window.confirm: a dialog of the system's in the Mac app). */
-	confirm(message: string): boolean;
-	storage: ChoiceStorage;
-	/** Told each time the selection in the page changes (the document's selectionchange). */
-	onSelectionChange(listener: () => void): void;
-	/** `run` before the next frame is drawn (requestAnimationFrame). */
-	nextFrame(run: () => void): void;
-	/** `run` every `ms` until the function returned is called (setInterval). */
-	every(run: () => void, ms: number): () => void;
-};
-
-export type ArticleRef = { slug: string; title: string };
-/** An article as the panel shows one it names: its link, and what its card says of it as the pointer rests on it. */
-export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'description' | 'pubDate' | 'tags' | 'draft' | 'kind' | 'modified'>;
-
-/** What the panel shows (AiPanel.tsx draws it). */
-export type PanelState = {
-	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>;
-	/** The AI chosen for what is begun next. */
-	agent: string;
-	conversation: Conversation | null;
-	items: ConversationItem[];
-	/** A conversation being begun (said by `status` meanwhile). */
-	starting: boolean;
-	/** `retry`: what 重试 does after it (said again what failed, the last thing said, the AI started again). */
-	status: { text: string; error: boolean; retry?: 'send' | 'last' | 'start' };
-	/** Whole in the middle (AI 问答). */
-	full: boolean;
-	/** Floating over the Studio (显示方式 › 悬浮). */
-	floating: boolean;
-	/** What is told with what is said: the article open (unless left out), whether something is selected in it (and not left out); the articles named with @ are links in what is written. */
-	article: ArticleRef | null;
-	leftOut: string | null;
-	selected: boolean;
-	selectionLeftOut: boolean;
-	/** What is typed. */
-	draft: string;
-	/** Asked to take the keys (focus): counted, so each ask is one. */
-	focusAsked: number;
-	/** The models starred in the model menu, first in it. */
-	favorites: ModelChoice[];
-	/** Gone on with by another service or AI (switchTo), until it can be spoken to. */
-	switching: boolean;
-	/** Pictures given with what is said next (pasted, dropped), shown small by `url`. */
-	pictures: Picture[];
-	/** Files given with what is said next (pasted, dropped): kept in the conversation's folder, their paths told the AI. */
-	files: Attachment[];
-	/** What was quoted of the conversation (Markdown, formulas as written), said before what is said next. */
-	quotes: string[];
-	/** What was pasted at length (a log, an output), a chip each: said after what is said next. */
-	pastes: string[];
-	/** Said while it worked, to one that cannot take words then: each said in turn once it is done. */
-	queued: Said[];
-	/**
-	 * The model picker asked open (⌘/, 换个模型重试): what the model chosen is for, counted so each ask is one (0: not
-	 * asked yet).
-	 */
-	picking: { purpose: 'switch' | 'retry'; at: number };
-	/** 问问 asked beside the conversation shown, kept with it (each under the answer it was asked of). */
-	asides: AsideRecord[];
-	/** The 问问 card open (Aside.tsx): a new one, or one kept, opened again. */
-	aside: AsideAsk | null;
-};
-
-export type Picture = { id: string; blob: Blob; url: string };
-export type Attachment = { id: string; file: File };
-/**
- * Something to say: the words, the articles named with @, the pictures and files (`kept`, `keptFiles`: sent before),
- * what was quoted and pasted; `alone`, told without where the author is (the article open, what is selected in it):
- * 整理成笔记's ask, which says where the note goes itself.
- */
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[]; alone?: boolean };
 
 /** Pasted text this long (lines, or characters) is a chip, not words in the input. */
 export const PASTE_LINES = 10;
@@ -193,47 +51,9 @@ async function fitted(file: Blob): Promise<Blob> {
 	}
 }
 
-/**
- * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the
- * conversation has), its value in the conversation's model option, its name.
- */
-export type ModelChoice = { agent: string; provider: string | null; value: string; name: string };
-/** The services the model menu lists for an AI: their models, whether they can be used (a key saved). */
-export type MenuService = { id: string; name: string; usable: boolean; models: Array<{ value: string; name: string }> };
-
 const CONVERSATION_KEY = 'studio.ai.conversation';
-const AGENT_KEY = 'studio.ai.agent';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
-/** The options the author chose for an AI, given again to each conversation begun with it. */
-const OPTIONS_KEY = (agent: string) => `studio.ai.options.${agent}`;
-
-const FAVORITES_KEY = 'studio.ai.favorites';
-
-function readFavorites(storage: ChoiceStorage): ModelChoice[] {
-	try {
-		const kept = JSON.parse(storage.get(FAVORITES_KEY) ?? '[]') as unknown;
-		return Array.isArray(kept) ? kept.filter((entry): entry is ModelChoice => typeof entry?.agent === 'string' && typeof entry?.value === 'string' && typeof entry?.name === 'string') : [];
-	} catch {
-		return [];
-	}
-}
-
-/**
- * The articles named in what is written (with @: a link to each, `[标题](/blog/slug/)`), each once, as the list has
- * them.
- */
-export function mentionsIn(markdown: string, pages: ArticleRef[]): ArticleRef[] {
-	const slugs = new Set([...markdown.matchAll(/\]\((\/(?:blog|wiki)\/[^)\s]+)\)/gu)].map((found) => ARTICLE_ADDRESS.exec(found[1]!)?.[2]).filter((slug): slug is string => Boolean(slug)));
-	return pages.filter((page) => slugs.has(page.slug)).map(({ slug, title }) => ({ slug, title }));
-}
-
-const LEVEL_NAMES: Record<string, string> = { default: t('默认'), off: t('关'), minimal: t('最低'), low: t('低'), medium: t('中'), high: t('高'), xhigh: t('很高'), max: t('最高'), ultra: t('极限') };
-/** How hard it thinks, as the Studio says it. */
-export const levelName = (choice: { value: string; name: string }): string => LEVEL_NAMES[choice.value] ?? choice.name;
-
-export const sameChoice = (one: ModelChoice, other: ModelChoice): boolean => one.agent === other.agent && (one.provider ?? '') === (other.provider ?? '') && one.value === other.value;
-
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
 function when(iso: string | undefined): string {
 	const date = new Date(iso ?? '');
@@ -245,95 +65,6 @@ function when(iso: string | undefined): string {
 }
 
 export type PanelActions = ReturnType<typeof createPanelState>['actions'];
-
-/**
- * What the AI answered in the turn `id` is of (from what the author said before it to what they say next), its pieces
- * one after another: an answer split by the steps between them is copied whole (SiYuan's), not its last piece.
- */
-export function turnAnswer(items: readonly ConversationItem[], id: string): string {
-	const at = items.findIndex((item) => item.id === id);
-	if (at < 0) return '';
-	const said = (item: ConversationItem) => item.kind === 'user' && !item.steer;
-	let from = at;
-	while (from > 0 && !said(items[from - 1]!)) from -= 1;
-	let to = at + 1;
-	while (to < items.length && !said(items[to]!)) to += 1;
-	return items
-		.slice(from, to)
-		.flatMap((item) => (item.kind === 'message' && item.text.trim() ? [item.text.trim()] : []))
-		.join('\n\n');
-}
-
-/** 整理成笔记: how the conversation is made a note. */
-export type OrganizeStyle = 'summary' | 'detailed' | 'qna';
-
-/** The ways of 整理成笔记, as the dialog offers them and as the AI is asked (ReinAgent's three, the ideas of them). */
-export const ORGANIZE_STYLES: Record<OrganizeStyle, { label: string; about: string; ask: string }> = {
-	summary: {
-		label: t('摘要'),
-		about: t('只留结论和要点，几百字'),
-		ask: '摘要式：只留下结论和要点，精简到几百字；推导只写关键的一两步。', // i18n-ignore: for the AI
-	},
-	detailed: {
-		label: t('详细'),
-		about: t('保留推导、数据和代码，分节组织'),
-		ask: '详细式：保留对话里有用的全部内容（推导的每一步、数据、代码、计算的输入输出），按主题分节组织，结构清楚；去掉来回试错和闲话。', // i18n-ignore: for the AI
-	},
-	qna: {
-		label: t('问答'),
-		about: t('一问一答，每个问题一个小标题'),
-		ask: '问答式：把对话改写成一问一答，每个问题是一个小标题（###），下面是整理好的回答。', // i18n-ignore: for the AI
-	},
-};
-
-/** What the author said, whole (@blog/agents/telling.mjs: its JSDoc not read through the destructured parameter). */
-const whole = saidWhole as (said: { text: string; quotes?: string[]; pastes?: string[] }) => string;
-
-/** How much of a conversation goes with 整理成笔记's ask, at most (characters): the end of a longer one. */
-const TRANSCRIPT_MAX = 80_000;
-
-/**
- * What was said in a conversation, as 整理成笔记 gives it the AI: the author's words (with what they quoted and pasted)
- * and the answers, each marked whose (as 问问 is told it: @blog/agents/ai-aside.mjs); the steps between left out.
- */
-export function transcriptOf(items: readonly ConversationItem[]): string {
-	const lines: string[] = [];
-	for (const item of items) {
-		if (item.kind === 'user' && !item.steer) lines.push(`【作者】${whole({ text: item.text, quotes: item.quotes ?? [], pastes: item.pastes ?? [] })}`); // i18n-ignore: for the AI
-		else if (item.kind === 'user') lines.push(`【作者插话】${item.text}`); // i18n-ignore: for the AI
-		else if (item.kind === 'message' && item.text.trim()) lines.push(`【AI】${item.text.trim()}`); // i18n-ignore: for the AI
-	}
-	const told = lines.join('\n\n');
-	return told.length > TRANSCRIPT_MAX ? `（前面还有，太长省略了）\n\n${told.slice(-TRANSCRIPT_MAX)}` : told; // i18n-ignore: for the AI
-}
-
-/** The page a conversation is about: the one open when the author last spoke (still there), else none (''). */
-export function pageAbout(items: readonly ConversationItem[], pages: readonly ArticleRef[]): string {
-	for (const item of [...items].reverse()) {
-		const slug = item.kind === 'user' ? item.context?.articleSlug : null;
-		if (slug && pages.some((page) => page.slug === slug)) return slug;
-	}
-	return '';
-}
-
-/**
- * 整理成笔记's ask: the conversation (`title`) made a note of the Studio's, by create_page under `parent` (null: at the
- * top), written as the notes are (blog/AGENTS.md and the skills: headings, formulas, molecules, code and outputs in
- * their blocks). What was said goes after it, pasted.
- */
-export function organizeAsk(style: OrganizeStyle, title: string, parent: ArticleRef | null): string {
-	return [
-		`把下面这段对话「${title}」整理成一篇笔记，${ORGANIZE_STYLES[style].ask}`, // i18n-ignore: for the AI
-		'',
-		`- 用 create_page 新建一个页面（没有这个工具就用 \`retainnote create-page\` 命令），${parent ? `parent 是 ${parent.slug}（《${parent.title}》），放在它下面` : '不给 parent，放在最上层'}；标题你来起，说清内容，不要叫「对话整理」这类。`, // i18n-ignore: for the AI
-		'- 正文照 blog/AGENTS.md 和技能里的笔记写法：分级标题；公式用 $…$ 和 $$…$$；对话里有分子结构、代码、计算的输入输出的，用对应的代码块放进去（见 notes-molecules、notes-calc-output 技能）。', // i18n-ignore: for the AI
-		'- 写成笔记本身：不写「在对话中」「AI 说」「作者问」这类话；对话里错了又改正的，只写对的。', // i18n-ignore: for the AI
-		'- 只新建这一个页面，别的页面不要动；写好后用 check_page 检查一遍，有问题就改。', // i18n-ignore: for the AI
-		'- 最后用一句话告诉我新页面的标题。', // i18n-ignore: for the AI
-		'',
-		'对话记录在下面：【作者】是作者说的话，【AI】是回答。', // i18n-ignore: for the AI
-	].join('\n');
-}
 
 /**
  * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
@@ -397,6 +128,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function say(text: string, error = false, retry?: PanelState['status']['retry']): void {
 		set({ status: { text, error, ...(retry ? { retry } : {}) } });
 	}
+	// Which model, which service, how hard it thinks, the models starred (model-choice.ts).
+	const models = createModelChoice({ get, set, say, host, api, remember, remembered, sessionSaid: () => sessionSaid() });
+	const { currentService, switchTo, setOption } = models;
 
 	/** Its connection to the server gone (followConversation follows it again): said until it is back. */
 	let lost = false;
@@ -672,78 +406,6 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 	}
 
-	/** The service a conversation runs for: Claude Code's Claude account, pi's own setting (`pi-own`), when it names none. */
-	function currentService(shown: Conversation): string | null {
-		const kind = get().agents.find((entry) => entry.id === shown.agent.id)?.kind;
-		return shown.serviceId ?? (kind === 'claude' ? 'claude-account' : kind === 'pi' ? 'pi-own' : null);
-	}
-
-	/** The model it speaks with now, as the model menu has it (a starred one is the same). */
-	function currentChoice(shown: Conversation): ModelChoice | null {
-		const model = shown.configOptions.find((option) => option.category === 'model' && option.type === 'select');
-		if (!model) return null;
-		const kind = get().agents.find((entry) => entry.id === shown.agent.id)?.kind;
-		return { agent: shown.agent.id, provider: kind === 'claude' ? currentService(shown) : null, value: String(model.currentValue), name: '' };
-	}
-
-	/**
-	 * A model chosen in the menu: one of the conversation's, set; one of another service (Claude Code's) or another
-	 * AI's, the conversation gone on with by it first.
-	 */
-	/** Whether it was switched. */
-	async function switchTo(choice: ModelChoice): Promise<boolean> {
-		const shown = get().conversation;
-		if (!shown) return false;
-		if (shown.state === 'running') {
-			host.toast(t('它还在做事：等它做完再换'));
-			return false;
-		}
-		const otherAgent = choice.agent !== shown.agent.id;
-		const otherService = choice.provider !== null && choice.provider !== currentService(shown);
-		let now = shown;
-		if (otherAgent || otherService) {
-			set({ switching: true });
-			say(t('正在换到 {name}…', { name: choice.name || (get().agents.find((agent) => agent.id === choice.agent)?.name ?? 'AI') }));
-			try {
-				now = await api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
-			} catch (error) {
-				say(error instanceof Error ? error.message : t('没能换'), true);
-				return false;
-			} finally {
-				set({ switching: false });
-			}
-			if (get().conversation?.id === now.id) set({ conversation: now });
-			remember(AGENT_KEY, choice.agent);
-			set({ agent: choice.agent });
-			sessionSaid();
-		}
-		const model = now.configOptions.find((option) => option.category === 'model');
-		if (choice.value && model && model.currentValue !== choice.value) return setOption(model.id, choice.value);
-		return true;
-	}
-
-	/** An option of the conversation (mode, model, effort) changed; given again to the next conversation with this AI. */
-	async function setOption(id: string, value: string): Promise<boolean> {
-		const shown = get().conversation;
-		if (!shown) return false;
-		const agent = shown.agent.id;
-		try {
-			const changed = await api.setConversationOption(shown.id, id, value);
-			if (get().conversation?.id === changed.id) set({ conversation: changed });
-			let chosen: Record<string, string> = {};
-			try {
-				chosen = JSON.parse(remembered(OPTIONS_KEY(agent)) ?? '{}') as Record<string, string>;
-			} catch {
-				// Kept wrong: started afresh.
-			}
-			remember(OPTIONS_KEY(agent), JSON.stringify({ ...chosen, [id]: value }));
-			return true;
-		} catch (error) {
-			host.toast(error instanceof Error ? error.message : t('没能改'));
-			return false;
-		}
-	}
-
 	/** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
 	async function again(): Promise<void> {
 		const shown = get().conversation;
@@ -970,26 +632,6 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		submit: (queue = false) => void submit(queue),
 		/** The model picker opened (⌘/), or opened to try the last turn again by the model chosen (换个模型重试). */
 		pick: (purpose: 'switch' | 'retry' = 'switch') => set({ picking: { purpose, at: get().picking.at + 1 } }),
-		/** How hard it thinks, the next level of those it has (Shift+Tab): said, as it is not seen while typing. */
-		cycleEffort(): void {
-			const option = get().conversation?.configOptions.find((entry) => entry.type === 'select' && entry.category === 'thought_level');
-			if (!option) return host.toast(t('这个模型不能调思考强度'));
-			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
-			if (choices.length < 2) return;
-			const at = choices.findIndex((choice) => choice.value === String(option.currentValue));
-			const next = choices[(at + 1) % choices.length]!;
-			void setOption(option.id, next.value).then((changed) => changed && host.toast(t('思考强度：{level}', { level: levelName(next) })));
-		},
-		/** The next (or the one before) of the models starred (⌥⌘↓, ⌥⌘↑): the conversation gone on with by it. */
-		cycleFavorite(step: 1 | -1): void {
-			const { favorites, conversation } = get();
-			if (!favorites.length) return host.toast(t('先在模型菜单里给几个模型点 ☆，设为常用'));
-			const current = conversation ? currentChoice(conversation) : null;
-			const at = current ? favorites.findIndex((choice) => sameChoice(choice, current)) : -1;
-			const next = favorites[(at + step + favorites.length) % favorites.length]!;
-			if (current && sameChoice(next, current)) return;
-			void switchTo(next).then((switched) => switched && host.toast(t('换到 {name}', { name: next.name })));
-		},
 		/** Stopped while it works, else what is typed said. */
 		sendOrStop(): void {
 			const shown = get().conversation;
@@ -1012,28 +654,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		switchTo: (choice: ModelChoice) => void switchTo(choice),
 		currentService,
-		/** ☆: a model first in the menu, or no longer. */
-		toggleFavorite(choice: ModelChoice): void {
-			const { favorites } = get();
-			const next = favorites.some((entry) => sameChoice(entry, choice)) ? favorites.filter((entry) => !sameChoice(entry, choice)) : [...favorites, choice];
-			remember(FAVORITES_KEY, JSON.stringify(next));
-			set({ favorites: next });
-		},
-		/** The services the model menu lists for `agent` (Claude Code's, pi's; none for another AI). */
-		async services(agent: string): Promise<MenuService[]> {
-			const kind = get().agents.find((entry) => entry.id === agent)?.kind;
-			if (kind === 'claude') {
-				const shown = await api.panelModels();
-				return shown.providers.map((entry) => ({
-					id: entry.id,
-					name: entry.name,
-					usable: entry.id === 'claude-account' || entry.hasKey,
-					models: entry.main ? [{ value: 'default', name: entry.main }, ...(entry.fast && entry.fast !== entry.main ? [{ value: 'haiku', name: t('{fast}（快）', { fast: entry.fast }) }] : [])] : [],
-				}));
-			}
-			if (kind === 'pi') return (await api.piModels()).providers.filter((entry) => entry.env).map((entry) => ({ id: entry.id, name: entry.name, usable: entry.hasKey, models: [] }));
-			return [];
-		},
+		...models.actions,
 		newConversation(): void {
 			void beginAfresh().then(() => set({ focusAsked: get().focusAsked + 1 }));
 		},
