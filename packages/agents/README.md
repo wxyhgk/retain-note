@@ -6,7 +6,11 @@
 
 | 文件 | 内容 |
 |---|---|
-| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉；每段对话（`AgentSession`）收 ACP 的更新记成条目、发给跟随它的页面，问许可、问表单、插话、重试、回退、另开、换 AI。另有 `titleFrom`、`trimmedDiff`、`passageOf` |
+| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉 |
+| `agent-session.mjs` | 每段对话（`AgentSession`）：开适配器、说话、问许可、问表单、插话、重试、回退、另开、换 AI、存盘 |
+| `transcript.mjs` | `Transcript`：一段对话的条目（按顺序、按 id 找），把 ACP 的更新（话、思考、工具调用、计划、提示、压缩上下文）变成条目，每次变化告诉跟随它的页面 |
+| `item-text.mjs` | 条目的文字，不用开对话就能算：`titleFrom`（对话的标题）、`trimmedDiff`（文件的改动只留改的几行）、`passageOf`（搜到的词前后一段） |
+| `usage-meter.mjs` | `UsageMeter`：一段对话用了多少（每一轮的 token、AI 说的累计花费涨了多少），交给宿主的用量记录 |
 | `telling.mjs` | 除了作者的话，还告诉 AI 什么、怎么说：`Tell`（宿主注入的说法）、默认的 `plainTell`、`withContext`；`saidWhole`（作者说的整句：引用在前、长贴在后） |
 | `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（RetainNote 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
