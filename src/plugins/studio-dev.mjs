@@ -127,7 +127,7 @@ export default function studioDev({ site, builds } = {}) {
 			// conversations (chats/to-review.json, out of git), nothing written into the pages. Those changed outside
 			// RetainNote (an AI in the terminal, retainnote, MCP) told by the backups; the AI panel's by its turns (assemble.mjs).
 			const toReview = new ToReview({ file: resolve(chatsRootOf(blogRoot), 'to-review.json'), blogRoot });
-			const backups = new DiskBackups(blogRoot, history, watcher, { outside: (slug, how) => void toReview.touched(slug, { files: [{ path: 'index.md', status: how }], by: { outside: true } }).catch(() => {}) });
+			const backups = new DiskBackups(blogRoot, history, watcher, { outside: (slug, files) => void toReview.touched(slug, { files, by: { outside: true } }).catch(() => {}) });
 			if (!testBlogRoot) void backups.start();
 			server.httpServer?.on('close', () => {
 				stopped = true;

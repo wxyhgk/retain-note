@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
+import { toldMade } from '../files/atomic-write.mjs';
 import { autoSlug, freeSlug } from '../../pages/page-names.ts';
 import { fromPaddleMarkdown } from './ocr-markdown.mjs';
 import { runProgram } from '@blog/process/tasks.mjs';
@@ -71,7 +72,11 @@ export async function startPdfOcr({ tasks, articles, blogRoot, slug, path, env, 
 			const into = join(page.directory, 'img', 'ocr');
 			await mkdir(into, { recursive: true });
 			const made = new Set(await readdir(join(work, 'imgs')).catch(() => []));
-			for (const { file, name } of pictures) if (made.has(file)) await rename(join(work, 'imgs', file), join(into, name));
+			for (const { file, name } of pictures) {
+				if (!made.has(file)) continue;
+				await rename(join(work, 'imgs', file), join(into, name));
+				toldMade(join(into, name));
+			}
 			await write(`由 PaddleOCR 从上级页面里的 ${named} 识别。\n\n${markdown}`); // i18n-ignore: written into the page
 			log(`\n${t('识别完，写进了子页面「{title}」（{count} 张图）。', { title, count: pictures.length })}\n`);
 			return { page: folder, title, pictures: pictures.length };
