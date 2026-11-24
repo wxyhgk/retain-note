@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from '../common/page-errors';
 
 import { PageTree } from './tree/PageTree';
 import { createTreeState, type ArticleListHost } from './tree/tree-state';
@@ -14,6 +14,6 @@ export type { ArticleListHost };
 export function createArticleList(root: HTMLElement, host: ArticleListHost) {
 	const list = root.querySelector<HTMLElement>('#article-list')!;
 	const { store, actions, api } = createTreeState(host);
-	flushSync(() => createRoot(list).render(createElement(PageTree, { store, actions, root: list })));
+	flushSync(() => studioRoot(list, 'page-tree').render(createElement(PageTree, { store, actions, root: list })));
 	return api;
 }

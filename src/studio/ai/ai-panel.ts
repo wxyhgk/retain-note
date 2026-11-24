@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from '../common/page-errors';
 
 import { showContextMenu } from '../common/context-menu';
 import { askOrganize, askRewind, importChats, openMemory, openSettings, scheduledTasks, searchChats } from '../shell/dialogs/ask';
@@ -39,6 +39,6 @@ const studioServices: PanelServices = {
 export function createAiPanel(pane: HTMLElement, host: AiPanelHost) {
 	const { store, actions, panel, models } = createPanelState(pane, host, serverConversations, studioServices);
 	// Drawn at once: what is asked of it next finds it there.
-	flushSync(() => createRoot(pane).render(createElement(AiPanel, { store, actions, pane })));
+	flushSync(() => studioRoot(pane, 'ai-panel').render(createElement(AiPanel, { store, actions, pane })));
 	return { ...panel, models };
 }

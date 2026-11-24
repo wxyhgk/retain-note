@@ -19,6 +19,7 @@ import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
 import { taskRoutes } from './tasks.mjs';
+import { upkeepRoutes } from './upkeep.mjs';
 import { webRoutes } from './web.mjs';
 
 /**
@@ -105,5 +106,6 @@ export function studioApi(studio) {
 	webRoutes(api, studio);
 	semanticRoutes(api, studio);
 	bookmarkRoutes(api, studio);
+	upkeepRoutes(api, studio);
 	return api;
 }

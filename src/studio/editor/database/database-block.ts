@@ -5,7 +5,7 @@ import { TextSelection } from '@milkdown/prose/state';
 import type { EditorView, NodeView } from '@milkdown/prose/view';
 import { $view } from '@milkdown/utils';
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from '../../common/page-errors';
 
 import { t } from '@blog/i18n/index.mjs';
 import { referenceText, sourceOf } from '@blog/database/blocks.mjs';
@@ -80,7 +80,7 @@ export const databaseView = $view(databaseSchema.schema.node, () => (initial: Pr
 	// Focus taken by it, not the editor: a press on a card or a cell would else focus the editor, which then scrolls back
 	// to its caret (wherever it was), the press's drag lost.
 	dom.tabIndex = -1;
-	const root = createRoot(dom);
+	const root = studioRoot(dom, 'database');
 	// As Notion's: the table out to the right of the editor (the text column's width is too narrow for many columns),
 	// how far told it as --db-out; its title and tools stay over the text.
 	const reach = () => {

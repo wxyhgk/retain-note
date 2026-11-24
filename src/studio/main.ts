@@ -47,7 +47,7 @@ import { createStudioEditor, type StudioEditor, type StudioEditorHost } from './
 import { createPeekEditor } from './wiring/peek-editor';
 import type { EditorView } from '@milkdown/prose/view';
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from './common/page-errors';
 import { AppWindow, Copy, Eye, FolderSearch, History, LayoutTemplate } from 'lucide-react';
 import { showContextMenu } from './common/context-menu';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
@@ -377,7 +377,7 @@ watchToReview({
 	},
 	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 });
-createRoot(shell.querySelector<HTMLElement>('#to-review-root')!).render(createElement(ToReviewBar));
+studioRoot(shell.querySelector<HTMLElement>('#to-review-root')!, 'to-review').render(createElement(ToReviewBar));
 // 消息: the notices told the author, followed; what each is about opened from it.
 watchInbox({
 	openChat: (id) => chat.openChat(id),
@@ -1097,3 +1097,5 @@ void opening.then(() => {
 	startFinished();
 	void tellStarted().catch(() => {});
 }, () => {});
+// The page put together: what page/early-watch.mjs waits for before it would offer to load it again.
+document.documentElement.dataset.running = '';
