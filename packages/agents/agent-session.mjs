@@ -10,6 +10,7 @@ import { endWithServer } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
+import { Transcript } from './transcript.mjs';
 import { refusedByService } from './refused.mjs';
 import { UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
@@ -68,8 +69,8 @@ export class AgentSession {
 	/** Titled by the host's AI that tidies conversations (AgentSessions.rename by 'ai'): nor is the agent's put over it. */
 	aiTitled = false;
 	error = '';
-	/** @type {Array<Record<string, any>>} */
-	items = [];
+	/** Its items, found by id, and what its agent says made into them (transcript.mjs); each change told its followers. */
+	#transcript = new Transcript((event) => this.#tell(event));
 	/**
 	 * 问问 asked beside it (ai-aside.mjs), kept with it but not in it (its AI never told): each its id, the answer it
 	 * was asked of (`item`) and the words selected, its questions and answers (`turns`).
@@ -81,8 +82,6 @@ export class AgentSession {
 	 * @type {import('./goal.mjs').Goal | null}
 	 */
 	goal = null;
-	/** @type {Map<string, Record<string, any>>} */
-	#byId = new Map();
 	/** @type {Set<(event: Record<string, any>) => void>} */
 	#listeners = new Set();
 	/** Leave asked, or a question, not yet answered: the item's id → how to answer. */
@@ -164,6 +163,11 @@ export class AgentSession {
 		this.stopWait = STOP_WAIT;
 	}
 
+	/** @type {Array<Record<string, any>>} what was said, in order (its transcript's). */
+	get items() {
+		return this.#transcript.items;
+	}
+
 	/** A conversation of chats/, as it was left: shown, not going on until it is woken (AgentSessions.wake). */
 	static kept(record, page, tell = plainTell) {
 		const session = new AgentSession({ agent: record.agent, cwd: record.cwd, slug: record.slug ?? null, id: record.id, tell });
@@ -175,14 +179,13 @@ export class AgentSession {
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
 		// What was going when it was left (the Studio closed or gone mid-turn) is not going now.
-		session.items = (record.items ?? []).map((item) => {
+		session.#transcript.reset((record.items ?? []).map((item) => {
 			const kept = cutOff(item) ?? item;
 			// pi's tries again, kept before they came as passing (the flag lost on the way): passing now.
 			if (kept.kind === 'notice' && !kept.passing && TRIED_AGAIN.test(kept.title)) return { ...kept, passing: true };
 			// Kept before diffs were cut to the change: cut now (written so when it is saved next).
 			return kept.kind === 'tool' && Array.isArray(kept.content) ? { ...kept, content: kept.content.map(trimmedDiff) } : kept;
-		});
-		for (const item of session.items) session.#byId.set(item.id, item);
+		}));
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
@@ -528,7 +531,7 @@ export class AgentSession {
 		});
 		try {
 			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
-			if (this.#turnFrom && asked && this.#byId.has(asked.id)) this.#put({ ...this.#byId.get(asked.id), checkpoint: this.#turnFrom }, true);
+			if (this.#turnFrom && asked && this.#transcript.has(asked.id)) this.#put({ ...this.#transcript.get(asked.id), checkpoint: this.#turnFrom }, true);
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
 			// What the host tells with it (the memory), asked of it once the notes are kept: never in the way of the turn.
 			const host = await Promise.resolve(this.beforeTurn?.()).catch(() => null);
@@ -641,7 +644,7 @@ export class AgentSession {
 	 * again since are named first, not put back, unless `force`.
 	 */
 	async undo(item, paths = null, { force = false } = {}) {
-		const changes = this.#byId.get(item);
+		const changes = this.#transcript.get(item);
 		if (changes?.kind !== 'changes' || !this.checkpoints) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
 		if (this.state === 'running' || this.state === 'starting') throw Object.assign(new Error(t('它还在做事：等它做完，或者先停下')), { statusCode: 409 });
 		const undone = new Set(changes.undone ?? []);
@@ -652,13 +655,13 @@ export class AgentSession {
 			if (since.length) return { changedSince: since, restored: [], failed: [] };
 		}
 		const put = await this.checkpoints.restore(changes.from, wanted);
-		this.#put({ ...this.#byId.get(item), undone: [...undone, ...put.restored] }, true);
+		this.#put({ ...this.#transcript.get(item), undone: [...undone, ...put.restored] }, true);
 		return { changedSince: [], restored: put.restored, failed: put.failed };
 	}
 
 	/** A file a turn changed, before and after it (text; null where it was not, or is not text). */
 	async changeOf(item, path) {
-		const changes = this.#byId.get(item);
+		const changes = this.#transcript.get(item);
 		if (changes?.kind !== 'changes' || !this.checkpoints || !changes.files.some((file) => file.path === path)) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
 		return this.checkpoints.texts(changes.from, changes.to, path);
 	}
@@ -672,18 +675,18 @@ export class AgentSession {
 	}
 
 	putItem(item) {
-		if (!this.#byId.has(item.id)) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
+		if (!this.#transcript.has(item.id)) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
 		this.#put(item, true);
 	}
 
 	removeItem(id) {
-		const item = this.#byId.get(id);
+		const item = this.#transcript.get(id);
 		if (item) this.#drop([item]);
 	}
 
 	/** The item with this id (none: undefined). */
 	item(id) {
-		return this.#byId.get(id);
+		return this.#transcript.get(id);
 	}
 
 	/** A 问问 asked beside it, kept with it as it now is (asked again: in its place); followers told. */
@@ -702,8 +705,7 @@ export class AgentSession {
 			const kept = this.items.slice(0, at).findLast((item) => !ids.has(item.id));
 			this.pageThrough = kept?.id ?? null;
 		}
-		this.items = this.items.filter((item) => !ids.has(item.id));
-		for (const id of ids) this.#byId.delete(id);
+		this.#transcript.remove(ids);
 		// What was asked beside the answers taken out goes with them.
 		this.asides = this.asides.filter((aside) => !ids.has(aside.item));
 		this.#tell({ type: 'gone', ids: [...ids] });
@@ -850,7 +852,7 @@ export class AgentSession {
 	/** The author's answer to a question it asked (`#askForm`). */
 	reply(question, response) {
 		const answer = this.#asked.get(question);
-		if (!answer || this.#byId.get(question)?.kind !== 'question') throw Object.assign(new Error(t('这个问题已经回答过了')), { statusCode: 409 });
+		if (!answer || this.#transcript.get(question)?.kind !== 'question') throw Object.assign(new Error(t('这个问题已经回答过了')), { statusCode: 409 });
 		answer(response && typeof response === 'object' ? response : null);
 	}
 
@@ -992,31 +994,18 @@ export class AgentSession {
 	#update(update) {
 		// What was said before, as a session is loaded: kept already.
 		if (this.#replaying && !['config_option_update', 'current_mode_update', 'available_commands_update'].includes(update.sessionUpdate)) return;
+		if (update.sessionUpdate === 'agent_message_chunk') {
+			// A picture it sends (some agents attach one): kept, and in its words as Markdown, shown there.
+			if (update.content?.type === 'image') return this.#picture(update);
+			// The words it sends unasked as a session begins: not said.
+			if (this.#prelude && update.content?.type === 'text' && update.content.text && update.content.text === this.#prelude) {
+				this.#prelude = null;
+				return;
+			}
+		}
+		// Its words, thinking, tools, plan, notices, compaction: items (transcript.mjs).
+		if (this.#transcript.update(update)) return;
 		switch (update.sessionUpdate) {
-			case 'agent_message_chunk':
-				// A picture it sends (some agents attach one): kept, and in its words as Markdown, shown there.
-				if (update.content?.type === 'image') return this.#picture(update);
-				return this.#words('message', update);
-			case 'agent_thought_chunk':
-				return this.#words('thought', update);
-			case 'tool_call':
-			case 'tool_call_update':
-				return this.#tool(update);
-			case 'plan':
-				return this.#put({ kind: 'plan', id: 'plan', entries: update.entries ?? [] }, true);
-			case 'notice':
-				return this.#add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update._meta?.studio?.passing ? { passing: true } : {}) });
-			// Its context compacted (what was said before made a summary): a line, the summary under it.
-			case 'compaction_update': {
-				const id = `compaction-${update.compactionId}`;
-				const before = this.#byId.get(id);
-				return this.#put({ kind: 'compaction', id, status: update.status ?? 'in_progress', error: update.error ?? '', summary: before?.summary ?? '' }, Boolean(before));
-			}
-			case 'compaction_summary_chunk': {
-				const id = `compaction-${update.compactionId}`;
-				const before = this.#byId.get(id) ?? { kind: 'compaction', id, status: 'in_progress', error: '', summary: '' };
-				return this.#put({ ...before, summary: before.summary + (update.content?.text ?? '') }, this.#byId.has(id));
-			}
 			case 'session_info_update':
 				if (typeof update.title === 'string' && !this.named && !this.aiTitled) this.title = titleFrom(withoutContext(update.title, this.items.find((item) => item.kind === 'user')?.text ?? '', this.tell));
 				break;
@@ -1055,23 +1044,6 @@ export class AgentSession {
 		return modelChoices(option).find((choice) => choice.value === option.currentValue)?.name ?? String(option.currentValue ?? '');
 	}
 
-	/** Its words or thinking: added to the last item if that is the same (the same message), else a new one. */
-	#words(kind, update) {
-		const text = update.content?.type === 'text' ? update.content.text : '';
-		if (!text) return;
-		if (kind === 'message' && this.#prelude && text === this.#prelude) {
-			this.#prelude = null;
-			return;
-		}
-		const last = this.items.at(-1);
-		if (last?.kind === kind && (!update.messageId || last.messageId === update.messageId)) {
-			last.text += text;
-			this.#tell({ type: 'append', id: last.id, text });
-			return;
-		}
-		this.#add({ kind, id: randomUUID(), messageId: update.messageId ?? null, text });
-	}
-
 	/**
 	 * A picture the agent sent, kept in its conversation's folder (chats/<id>/ai/pictures/), or where it says it is (a
 	 * file:// uri); its words take it as Markdown, which the panel shows. One of a conversation not kept is left out.
@@ -1085,37 +1057,14 @@ export class AgentSession {
 			mkdirSync(dirname(path), { recursive: true });
 			writeFileSync(path, Buffer.from(data, 'base64'));
 		}
-		if (path) this.#words('message', { ...update, content: { type: 'text', text: `\n\n![](${path})\n\n` } });
-	}
-
-	/** A tool call, made or changed: its fields as they now are; what a command prints added to its output. */
-	#tool(update) {
-		const known = this.#byId.get(update.toolCallId);
-		const item = known ? { ...known } : { kind: 'tool', id: update.toolCallId, title: '', toolKind: 'other', status: 'pending', content: [], locations: [], rawInput: null, output: '', exitCode: null };
-		for (const [field, key] of [['title', 'title'], ['toolKind', 'kind'], ['status', 'status'], ['content', 'content'], ['locations', 'locations'], ['rawInput', 'rawInput'], ['rawOutput', 'rawOutput']]) {
-			if (update[key] !== undefined && update[key] !== null) item[field] = update[key];
-		}
-		// A change kept as the change, not the whole file twice (a long article's every edit was its text, before and after).
-		if (Array.isArray(update.content)) item.content = item.content.map(trimmedDiff);
-		// Codex streams what a command prints beside the update, the client having no terminal of its own.
-		const printed = update._meta?.terminal_output_delta?.data;
-		if (typeof printed === 'string') item.output += printed;
-		const exit = update._meta?.terminal_exit;
-		if (exit) item.exitCode = exit.exit_code ?? null;
-		// Subagents it runs (pi-agent.mjs subagentsOf), each as it is now: shown apart, not folded in with the steps.
-		const subagents = update._meta?.studio?.subagents;
-		if (Array.isArray(subagents)) item.subagents = subagents;
-		// When it began and ended: how long a command took, said beside it (as vibex says it, of the long ones only).
-		item.startedAt ??= Date.now();
-		if (['completed', 'failed', 'interrupted'].includes(item.status)) item.endedAt ??= Date.now();
-		this.#put(item, Boolean(known));
+		if (path) this.#transcript.words('message', { ...update, content: { type: 'text', text: `\n\n![](${path})\n\n` } });
 	}
 
 	/** Leave asked: an item the author answers in the page; refused if the turn is stopped or the page asks too late. */
 	#askLeave(params, signal) {
 		const id = randomUUID();
 		const call = params.toolCall ?? {};
-		if (call.toolCallId) this.#tool({ ...call, status: call.status ?? 'pending' });
+		if (call.toolCallId) this.#transcript.tool({ ...call, status: call.status ?? 'pending' });
 		const item = { kind: 'permission', id, toolCallId: call.toolCallId ?? null, title: call.title ?? '', options: params.options ?? [], chosen: null };
 		const answered = new Promise((resolve) => {
 			const answer = (optionId) => {
@@ -1134,27 +1083,17 @@ export class AgentSession {
 	}
 
 	#add(item) {
-		this.items.push(item);
-		this.#byId.set(item.id, item);
-		this.#tell({ type: 'item', item });
+		this.#transcript.add(item);
 	}
 
 	/** `item` put just after the one with the id `after` (followers told where), or at the end. */
 	#addAfter(after, item) {
-		const at = after ? this.items.findIndex((entry) => entry.id === after) : -1;
-		if (at < 0 || at === this.items.length - 1) return this.#add(item);
-		this.items.splice(at + 1, 0, item);
-		this.#byId.set(item.id, item);
-		this.#tell({ type: 'item', item, after });
+		this.#transcript.addAfter(after, item);
 	}
 
 	/** `item` in place of the one with its id (`known`), or added. */
 	#put(item, known) {
-		const at = known ? this.items.findIndex((entry) => entry.id === item.id) : -1;
-		if (at < 0) return this.#add(item);
-		this.items[at] = item;
-		this.#byId.set(item.id, item);
-		this.#tell({ type: 'item', item });
+		this.#transcript.put(item, known);
 	}
 
 	#setState(state) {
