@@ -259,6 +259,21 @@
 .db button.db-lane-add:hover { background: var(--studio-fill); }
 .db .db-lane-add svg { width: 16px; height: 16px; }
 
+/* The gallery: the cards in a grid, as wide as its size says, their picture at the top. */
+.db .db-gallery { --db-card-width: 240px; --db-cover-height: 140px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--db-card-width), 1fr)); gap: 12px; padding: 10px 0 12px; }
+.db .db-gallery.is-small { --db-card-width: 180px; --db-cover-height: 100px; }
+.db .db-gallery.is-large { --db-card-width: 320px; --db-cover-height: 200px; }
+.db .db-gallery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-sm); cursor: pointer; transition: background var(--studio-dur-fast); }
+.db .db-gallery-card:hover { background: var(--surface-soft); }
+.db .db-gallery-card.is-drop-before { box-shadow: -3px 0 0 -1px var(--studio-select-edge), var(--studio-shadow-sm); }
+.db .db-gallery-card.is-drop-after { box-shadow: 3px 0 0 -1px var(--studio-select-edge), var(--studio-shadow-sm); }
+.db .db-gallery-cover { height: var(--db-cover-height); flex: none; border-bottom: 1px solid var(--studio-hairline); background: var(--studio-fill); }
+.db .db-gallery-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.db .db-gallery-body { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px 10px; }
+.db .db-gallery-new { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 60px; border: 1px dashed rgba(var(--gray), 0.35); border-radius: 8px; color: rgb(var(--gray)); font-size: 14px; }
+.db .db-gallery-new svg { width: 16px; height: 16px; }
+.db .db-gallery-new:hover { background: var(--studio-fill); }
+
 .db .db-empty { padding: 20px 4px; color: rgb(var(--gray)); font-size: 14px; }
 .db .db-empty p { margin: 0 0 10px; }
 .db .db-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -650,6 +650,61 @@ test('several views, as Notion’s tabs: a board added beside the table, each it
 	await p.reload();
 	await expect.poll(tabs).toEqual(['表格:false', '按状态:true']);
 	await expect(block(p).locator('[data-board-list="完成"] [data-board-card]')).toHaveCount(1);
+});
+
+test('the gallery, as Notion’s: cards with the page’s picture or a 网址 column’s, as big as set; dragged to another place; searched; a card opens its row', async ({ page: p, baseURL }) => {
+	// A picture of the row's own (a dot), and the address of it as a 网址 column's value.
+	const picture = `${baseURL}/api/retainnote/articles/db-row-a/files/img/mol.png?from=url`;
+	writeArticle('db-row-a', `---\ntitle: 甲\npubDate: 2026-10-01\ndraft: true\nparent: ${DB}\norder: 10\nprops: { "图": "${picture}", "方法": "B3LYP" }\n---\n\n\`\`\`md\n![不是](./img/code.png)\n\`\`\`\n\n![结构](./img/mol.png)\n`);
+	mkdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'db-row-a', 'img'), { recursive: true });
+	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'db-row-a', 'img', 'mol.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+	row('db-row-b', '乙', '{ "方法": "PBE0" }', 20);
+	row('db-row-c', '丙', '', 30);
+	database({ columns: [{ name: '图', type: 'url' }, { name: '方法', type: 'text' }], view: 'table' });
+	await openStudio(p);
+	await block(p).locator('[data-database-add-view]').click();
+	await p.locator('[data-database-new-view="gallery"]').click();
+	const cards = () => block(p).locator('[data-gallery-card]').evaluateAll((each) => each.map((card) => card.getAttribute('data-gallery-card')));
+	await expect.poll(cards).toEqual(['db-row-a', 'db-row-b', 'db-row-c']);
+	await expect.poll(() => settings().views?.map((view: { type: string }) => view.type)).toEqual(['table', 'gallery']);
+	// The page's picture (not one in a code block), from its own folder; none: an empty cover.
+	await expect(block(p).locator('[data-gallery-card="db-row-a"] .db-gallery-cover img')).toHaveAttribute('src', /\/db-row-a\/files\/img\/mol\.png$/u);
+	await expect(block(p).locator('[data-gallery-card="db-row-b"] [data-gallery-cover="none"]')).toBeVisible();
+	await expect(block(p).locator('[data-gallery-card="db-row-a"]')).toContainText('B3LYP');
+
+	// The 网址 column's picture instead; then the cards larger; both kept in the view.
+	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-cover-menu]').click();
+	await p.locator('[data-database-cover="图"]').click();
+	await expect(block(p).locator('[data-gallery-card="db-row-a"] .db-gallery-cover img')).toHaveAttribute('src', picture);
+	await expect(p.locator('[data-database-cover-menu]')).toHaveCount(0);
+	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-card-size-menu]').click();
+	await p.locator('[data-database-card-size="large"]').click();
+	await expect(p.locator('[data-database-card-size-menu]')).toHaveCount(0);
+	await expect(block(p).locator('[data-database-gallery]')).toHaveClass(/is-large/u);
+	await expect.poll(() => settings().views[1]).toMatchObject({ type: 'gallery', cover: { column: '图' }, cardSize: 'large' });
+
+	// Hidden from the cards, as in the board.
+	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-shown="方法"]').click();
+	await p.keyboard.press('Escape');
+	await expect(block(p).locator('[data-gallery-card="db-row-a"]')).not.toContainText('B3LYP');
+
+	// 丙 dragged before 甲: there, and so in the pages.
+	await block(p).locator('[data-gallery-card="db-row-c"]').dragTo(block(p).locator('[data-gallery-card="db-row-a"]'), { targetPosition: { x: 10, y: 40 } });
+	await expect.poll(cards).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
+	await expect.poll(pagesOrder).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
+
+	// Searched: only those found.
+	await block(p).locator('[data-database-search]').click();
+	await p.keyboard.type('乙');
+	await expect.poll(cards).toEqual(['db-row-b']);
+	await p.keyboard.press('Escape');
+
+	// A card clicked: its row beside the database.
+	await block(p).locator('[data-gallery-card="db-row-b"]').click();
+	await expect(p.locator('[data-database-peek-editor]')).toBeVisible();
 });
 
 test('pages dragged into a database, as Notion’s: a page’s line by its handle, a page from the tree; rows of it where let go, the line gone', async ({ page: p }) => {

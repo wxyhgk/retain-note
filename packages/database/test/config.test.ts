@@ -16,7 +16,7 @@ test('settings read as far as they are right; written back without what a new on
 	assert.deepEqual(config.sorts, []);
 	assert.equal(config.group, null);
 	const { views, viewIndex, ...broken } = readConfig('not json');
-	assert.deepEqual(broken, { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {} });
+	assert.deepEqual(broken, { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {}, cover: 'page', cardSize: 'medium' });
 	assert.equal(views.length, 1);
 	assert.equal(viewIndex, 0);
 	assert.deepEqual(JSON.parse(writeConfig(readConfig(''))), { columns: [], view: 'table' });
@@ -132,4 +132,35 @@ test("several views: each its own filters, order, groups and hidden columns; the
 	assert.deepEqual(renamedInViews(read.views, '能量', '总能量')[0]!.hidden, ['总能量']);
 	const fewer = JSON.parse(writeConfig(switchView({ ...read, columns: read.columns.filter((column) => column.name !== '方法') }, 0)));
 	assert.deepEqual(fewer.views.map((view: { group?: string; filter?: unknown }) => [view.group ?? null, view.filter ?? null]), [[null, null], [null, null]]);
+});
+
+test('a gallery: its cover (the page’s picture, a 网址 column’s, none) and card size kept; old views read as before', () => {
+	const columns = [{ name: '图', type: 'url' }, { name: '方法', type: 'text' }];
+	// One view, a gallery: written at the top as before there were several.
+	const one = readConfig(JSON.stringify({ columns, view: 'gallery', cover: { column: '图' }, cardSize: 'large' }));
+	assert.equal(one.view, 'gallery');
+	assert.deepEqual(one.cover, { column: '图' });
+	assert.equal(one.cardSize, 'large');
+	assert.deepEqual(JSON.parse(writeConfig(one)), { columns, view: 'gallery', cover: { column: '图' }, cardSize: 'large' });
+	// A cover column that is not a 网址 one, or not there; a size not known: as a new gallery.
+	assert.equal(readConfig(JSON.stringify({ columns, view: 'gallery', cover: { column: '方法' }, cardSize: 'huge' })).cover, 'page');
+	assert.equal(readConfig(JSON.stringify({ columns, view: 'gallery', cover: { column: '没有' } })).cover, 'page');
+	assert.equal(readConfig(JSON.stringify({ columns, view: 'gallery', cardSize: 'huge' })).cardSize, 'medium');
+	assert.equal(readConfig(JSON.stringify({ columns, view: 'gallery', cover: 'none' })).cover, 'none');
+	// What a new one has: not written.
+	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify({ columns, view: 'gallery' })))), { columns, view: 'gallery' });
+	// A layout not known: a table.
+	assert.equal(readConfig(JSON.stringify({ view: 'calendar' })).view, 'table');
+	// Several views: the gallery's own settings in it, the table's untouched.
+	const table = readConfig(JSON.stringify({ columns }));
+	const gallery = { ...newView(table, 'gallery', '画廊'), cover: 'none' as const, cardSize: 'small' as const };
+	const written = JSON.parse(writeConfig({ ...table, views: [table.views[0]!, gallery] }));
+	assert.deepEqual(written.views[1], { id: gallery.id, name: '画廊', type: 'gallery', cover: 'none', cardSize: 'small' });
+	assert.equal(written.views[0].cover, undefined);
+	const again = switchView(readConfig(JSON.stringify(written)), 1);
+	assert.equal(again.view, 'gallery');
+	assert.equal(again.cover, 'none');
+	assert.equal(again.cardSize, 'small');
+	// Its cover column renamed with the column.
+	assert.deepEqual(renamedInViews([{ ...gallery, cover: { column: '图' } }], '图', '结构图')[0]!.cover, { column: '结构图' });
 });

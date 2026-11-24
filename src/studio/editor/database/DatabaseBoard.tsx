@@ -113,7 +113,7 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 }
 
 /** A value on a card: a choice its chip, a box its name ticked, a day as shown; nothing, nothing. */
-function CardValue({ column, value }: { column: Column; value: unknown }) {
+export function CardValue({ column, value }: { column: Column; value: unknown }) {
 	if (value === undefined || value === null || value === '' || value === false || (Array.isArray(value) && !value.length)) return null;
 	if (column.type === 'select' || column.type === 'multi') {
 		return (

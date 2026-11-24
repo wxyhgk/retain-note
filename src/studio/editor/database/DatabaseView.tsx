@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Ellipsis, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { DatabaseColumnsChange } from '@studio/api/client';
@@ -17,20 +17,24 @@ import {
 	DropdownMenuTrigger,
 } from '@studio/ui/dropdown-menu';
 import { DatabaseBoard } from './DatabaseBoard';
+import { DatabaseGallery } from './DatabaseGallery';
 import { DatabasePeek } from './DatabasePeek';
 import { DatabaseTable } from './DatabaseTable';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
 	calcKinds,
+	CARD_SIZES,
 	freeColumnName,
 	freeViewId,
 	hasOptions,
 	keptViews,
+	layoutName,
 	newView,
 	renamedInViews,
 	showView,
 	switchView,
 	TITLE,
+	VIEW_TYPES,
 	viewName,
 	visibleRows,
 	type CalcKind,
@@ -479,7 +483,7 @@ export type DatabaseHeading = { title: string; icon: string; rename(title: strin
 
 /**
  * A database (database-block.ts), as Notion's: its name (shown in another page; its own page's title is it there); its
- * views (表格, 看板) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
+ * views (表格, 看板, 画廊) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
  * as chips under them; then the rows as the view has them. Its columns and view are its settings (`config`, `change`);
  * the rows' values are the pages' own (`host`).
  */
@@ -543,6 +547,8 @@ export function DatabaseView({
 				<p className="db-note">{t('正在读…')}</p>
 			) : config.view === 'board' ? (
 				<DatabaseBoard database={database} rows={visible} />
+			) : config.view === 'gallery' ? (
+				<DatabaseGallery database={database} rows={visible} />
 			) : (
 				<DatabaseTable database={database} rows={visible} />
 			)}
@@ -621,12 +627,15 @@ function freeViewName(views: ViewSettings[], base: string): string {
 	for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-const layoutName = (type: ViewType) => (type === 'board' ? t('看板') : t('表格'));
-const LayoutIcon = ({ type }: { type: ViewType }) => (type === 'board' ? <SquareKanban aria-hidden /> : <Table2 aria-hidden />);
+const LAYOUT_ICONS = { table: Table2, board: SquareKanban, gallery: LayoutGrid } as const;
+const LayoutIcon = ({ type }: { type: ViewType }) => {
+	const Icon = LAYOUT_ICONS[type];
+	return <Icon aria-hidden />;
+};
 
 /**
  * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked has its menu (its name typed
- * at the top, 布局, 复制, 删除); + adds one (a table or a board, all rows, all columns).
+ * at the top, 布局, 复制, 删除); + adds one (a table, a board or a gallery, all rows, all columns).
  */
 function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
 	const [menu, setMenu] = useState(false);
@@ -671,7 +680,7 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="db-dropdown" onCloseAutoFocus={keepFocus}>
 					<DropdownMenuLabel>{t('新建视图')}</DropdownMenuLabel>
-					{(['table', 'board'] as const).map((type) => (
+					{VIEW_TYPES.map((type) => (
 						<DropdownMenuItem key={type} data-database-new-view={type} onSelect={() => add(type)}>
 							<LayoutIcon type={type} />
 							{layoutName(type)}
@@ -750,8 +759,8 @@ function ViewMenu({
 				/>
 			</label>
 			<div className="db-menu-caption">{t('布局')}</div>
-			{(['table', 'board'] as const).map((type) => (
-				<MenuRow key={type} icon={type === 'board' ? SquareKanban : Table2} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => layout(type)} data-database-view-layout={type}>
+			{VIEW_TYPES.map((type) => (
+				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => layout(type)} data-database-view-layout={type}>
 					{layoutName(type)}
 				</MenuRow>
 			))}
@@ -869,6 +878,7 @@ function Settings({ config, change, host }: { config: DatabaseConfig; change(nex
 						</DropdownMenuSubContent>
 					</DropdownMenuSub>
 				)}
+				{config.view === 'gallery' && <GallerySettings config={config} change={change} />}
 				<DropdownMenuSub>
 					<DropdownMenuSubTrigger data-database-open-as-menu>{config.openAs === 'page' ? t('打开方式：整页') : t('打开方式：侧边预览')}</DropdownMenuSubTrigger>
 					<DropdownMenuSubContent className="db-dropdown">
@@ -904,6 +914,49 @@ function Settings({ config, change, host }: { config: DatabaseConfig; change(nex
 				</DropdownMenuSub>
 			</DropdownMenuContent>
 		</DropdownMenu>
+	);
+}
+
+const CARD_SIZE_NAMES = { small: () => t('小'), medium: () => t('中'), large: () => t('大') } as const;
+
+/** A gallery's: what its cards show at their top (卡片预览), and how big they are (卡片大小). */
+function GallerySettings({ config, change }: { config: DatabaseConfig; change(next: DatabaseConfig): void }) {
+	const urls = config.columns.filter((column) => column.type === 'url');
+	const coverName = config.cover === 'none' ? t('不显示') : config.cover === 'page' ? t('页面里的图') : config.cover.column;
+	return (
+		<>
+			<DropdownMenuSub>
+				<DropdownMenuSubTrigger data-database-cover-menu>{t('卡片预览：{cover}', { cover: coverName })}</DropdownMenuSubTrigger>
+				<DropdownMenuSubContent className="db-dropdown">
+					<DropdownMenuCheckboxItem checked={config.cover === 'page'} data-database-cover="page" onCheckedChange={() => change({ ...config, cover: 'page' })}>
+						{t('页面里的图')}
+					</DropdownMenuCheckboxItem>
+					{urls.map((column) => (
+						<DropdownMenuCheckboxItem
+							key={column.name}
+							checked={typeof config.cover === 'object' && config.cover.column === column.name}
+							data-database-cover={column.name}
+							onCheckedChange={() => change({ ...config, cover: { column: column.name } })}
+						>
+							{column.name}
+						</DropdownMenuCheckboxItem>
+					))}
+					<DropdownMenuCheckboxItem checked={config.cover === 'none'} data-database-cover="none" onCheckedChange={() => change({ ...config, cover: 'none' })}>
+						{t('不显示')}
+					</DropdownMenuCheckboxItem>
+				</DropdownMenuSubContent>
+			</DropdownMenuSub>
+			<DropdownMenuSub>
+				<DropdownMenuSubTrigger data-database-card-size-menu>{t('卡片大小：{size}', { size: CARD_SIZE_NAMES[config.cardSize]() })}</DropdownMenuSubTrigger>
+				<DropdownMenuSubContent className="db-dropdown">
+					{CARD_SIZES.map((size) => (
+						<DropdownMenuCheckboxItem key={size} checked={config.cardSize === size} data-database-card-size={size} onCheckedChange={() => change({ ...config, cardSize: size })}>
+							{CARD_SIZE_NAMES[size]()}
+						</DropdownMenuCheckboxItem>
+					))}
+				</DropdownMenuSubContent>
+			</DropdownMenuSub>
+		</>
 	);
 }
 
