@@ -32,3 +32,17 @@ export type FilesCheck = { pages: number; files: number; unused: UnusedFile[]; m
 export function checkFiles(): Promise<FilesCheck> {
 	return request('/api/retainnote/upkeep/files');
 }
+
+/** 存储占用 (server/system/storage-use.mjs): the space taken, by kind, and the biggest files. */
+export type StorageKind = 'pages' | 'attachments' | 'history' | 'chats' | 'apps' | 'repos' | 'trash' | 'notes-cache' | 'drive-text' | 'code-cache';
+export type StorageUse = {
+	total: number;
+	files: number;
+	kinds: Array<{ kind: StorageKind; size: number; files: number }>;
+	biggest: Array<{ kind: StorageKind; path: string; size: number }>;
+	cut: boolean;
+};
+
+export function storageUse(): Promise<StorageUse> {
+	return request('/api/retainnote/upkeep/storage');
+}

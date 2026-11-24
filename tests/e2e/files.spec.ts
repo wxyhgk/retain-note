@@ -236,3 +236,17 @@ test('设置 › 维护 › 文件检查: files no page uses go to the trash onl
 	await expect(page.locator('#settings-dialog')).toHaveCount(0);
 	await expect(page.locator('.search-flash')).toBeVisible();
 });
+
+test('设置 › 维护 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
+	writeFixtureFile('assets/big-output.log', Buffer.alloc(3 * 1024 * 1024, 120));
+	await openStudio(page);
+	const shown = await openSettings(page, 'upkeep-storage');
+	await expect(shown.locator('#storage-total')).toHaveText(/MB$/u);
+	const attachments = shown.locator('.storage-kind[data-kind="attachments"]');
+	await expect(attachments).toContainText('图片和附件');
+	await expect(attachments.locator('.storage-size')).toHaveText(/^3\.\d MB$/u);
+	await expect(shown.locator('.storage-kind[data-kind="pages"]')).toContainText('页面正文');
+	// The biggest by far, first; named from its kind's folder, no more.
+	await expect(shown.locator('#storage-biggest li').first()).toContainText('studio-fixture/assets/big-output.log');
+	await expect(shown.locator('#storage-biggest li').first()).toContainText('3.0 MB');
+});
