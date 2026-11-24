@@ -9,7 +9,8 @@ import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
 import { changeBudget, entriesChanged, entriesIn, noNewWords, preferencesAllow } from './memory-guards.mjs';
-import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
+import { askModel, cheapModel } from './cheap-model.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * 整理记忆 ("dreaming", after Anthropic's "Components of agent memory"): once a day, while the author sleeps, a cheap
@@ -30,7 +31,7 @@ import { askModel, cheapModel, onThisMachine } from './memory-suggest.mjs';
  * (the AIs would read them as memory), with the last run and how it went.
  *
  * When: every day at `at` (03:00), or at the first chance after (the Mac asleep then, the Studio closed); by hand too
- * (现在整理). Asked only of DeepSeek's fast model when a DeepSeek key is set (memory-suggest.mjs cheapModel: never
+ * (现在整理). Asked only of DeepSeek's fast model when a DeepSeek key is set (cheap-model.mjs cheapModel: never
  * another service, never Kimi), and not at all when no conversation was had nor note changed since. On unless turned
  * off (设置 › AI › 高级, `memoryDream.on`), as 记住这条？ is: it costs next to nothing and changes nothing without the author.
  */

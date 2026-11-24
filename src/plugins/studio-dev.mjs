@@ -1,6 +1,6 @@
 import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { delimiter, dirname, resolve, sep } from 'node:path';
+import { delimiter, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../studio/server/articles/article-files.mjs';
 import { ArticleGit } from '../studio/server/articles/article-git.mjs';
 import { ArticleHistory } from '../studio/server/articles/article-history.mjs';
@@ -17,35 +17,12 @@ import { DiskBackups } from '../studio/server/articles/disk-backups.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../studio/server/drive/drive-text.mjs';
-import { articleBundlePaths, chatsRootOf, preferencesFileOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
+import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../studio/server/files/file-manager.mjs';
 import { FileRepository } from '../studio/server/files/file-repository.mjs';
 import { TerminalHost } from '../studio/server/system/terminal-host.mjs';
 import { AgentSettings } from '../studio/server/ai/agent-settings.mjs';
-import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
-import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
-import { ChatStore } from '@blog/agents/chat-store.mjs';
-import { AgentMemory } from '../studio/server/ai/agent-memory.mjs';
-import { ChatLibrary, libraryFileOf } from '../studio/server/ai/chat-library.mjs';
-import { ChatSettled } from '../studio/server/ai/chat-settled.mjs';
-import { ChatFiling } from '../studio/server/ai/chat-filing.mjs';
-import { ChatDigest } from '../studio/server/ai/chat-digest.mjs';
-import { Notifier } from '../studio/server/notify/notifier.mjs';
-import { NoticeInbox } from '../studio/server/notify/notice-inbox.mjs';
-import { AiMessages } from '../studio/server/notify/ai-messages.mjs';
-import { QQLink, untoldNotices } from '../studio/server/notify/qq-link.mjs';
-import { SessionNotices } from '../studio/server/notify/session-notices.mjs';
-import { automationNotice } from '../studio/server/notify/automation-notices.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
-import { DailyBrief, scheduledToday, waitingIn } from '../studio/server/notify/daily-brief.mjs';
-import { InterestFinder } from '../studio/server/notify/interest-finder.mjs';
-import { MemoryDream } from '../studio/server/ai/memory-dream.mjs';
-import { MemorySuggest } from '../studio/server/ai/memory-suggest.mjs';
-import { studioChatPage, studioTell } from '../studio/server/ai/studio-agents.mjs';
-import { PanelModels } from '../studio/server/ai/panel-models.mjs';
-import { panelConversations } from '../studio/server/ai/panel-conversations.mjs';
-import { Automations } from '../studio/server/ai/automations.mjs';
-import { agentDispatch } from '../studio/server/ai/automation-dispatch.mjs';
 import { MiniApps } from '../studio/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../studio/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../studio/server/apps/app-checkpoints.mjs';
@@ -54,11 +31,11 @@ import { Tasks } from '@blog/process/tasks.mjs';
 import { studioBlogRoot } from '../studio/server/articles/page-version.mjs';
 import { atomicWriteText } from '../studio/server/files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
+import { assembleAi } from '../studio/server/ai/assemble.mjs';
 import { LocaleSettings, studioSettingsFile } from '../studio/server/locale-settings.mjs';
 import { notesRoot } from '../studio/server/notes-root.mjs';
 import { PluginSettings } from '../studio/server/plugin-settings.mjs';
 import { AiSettings } from '../studio/server/ai/ai-settings.mjs';
-import { AiUsage } from '../studio/server/ai/ai-usage.mjs';
 import { EmbeddingSettings } from '../studio/server/semantic/embedding-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../studio/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../studio/server/api.mjs';
@@ -187,77 +164,6 @@ export default function studioDev({ site, builds } = {}) {
 			// Their code as it was before an AI changed it, in the Studio's cache (out of git).
 			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.retainnote-cache', 'app-checkpoints'));
 			const tasks = new Tasks();
-			// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
-			// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
-			// the browser tests' beside their copy of blog/.
-			const chats = new ChatStore(chatsRootOf(blogRoot), { page: studioChatPage });
-			// 对话的整理: folders of the conversations and how each is placed, beside them (chats/library.json, out of git).
-			const chatLibrary = new ChatLibrary({ file: libraryFileOf(chatsRootOf(blogRoot)) });
-			// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
-			const settled = new ChatSettled();
-			// The notes before and after each of their turns (what a turn changed, put back), in the Studio's cache (out of git).
-			const checkpoints = new TurnCheckpoints(blogRoot, resolve(server.config.root, '.retainnote-cache', 'turn-checkpoints'));
-			// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
-			setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
-			// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
-			const inProcess = async (env) => (await import('../studio/server/ai/pi-agent.mjs')).piInProcess(env);
-			// The agents told where the author is as the Studio says it (studio-agents.mjs: the article open, its ai/brief.md).
-			// What each of their turns used, as the agent says it (设置 › AI › 用量), in the Studio's cache (out of git).
-			const aiUsage = new AiUsage(resolve(server.config.root, '.retainnote-cache', 'ai-usage.jsonl'));
-			// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
-			// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
-			// 主动告诉你: what the Studio tells the author of itself, at the Mac by the page, away by their channels (QQ);
-			// what was sent kept (its keys) in the Studio's cache, so a restart does not say it again.
-			// 消息: each of them kept for the author to read in the Studio, beside the conversations (chats/notices.json, out
-			// of git), followed by the page (/events).
-			const inbox = new NoticeInbox({ file: resolve(chatsRootOf(blogRoot), 'notices.json') });
-			const notifier = new Notifier({ settingsFile, sentFile: resolve(server.config.root, '.retainnote-cache', 'notify-sent.json'), inbox });
-			// What an AI writes to the author itself (tell_author), kept from being too many.
-			const aiMessages = new AiMessages({ notifier });
-			// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
-			// conversations a scheduled task's run goes on in are told of by the task.
-			const automating = new Set();
-			// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
-			const fromQQ = new Set();
-			const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
-			// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
-			// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
-			// conversations (chats/memory-history.json: out of git).
-			const memory = new AgentMemory({ folder: dirname(preferencesFileOf(blogRoot)), settingsFile, historyFile: resolve(chatsRootOf(blogRoot), 'memory-history.json') });
-			const memorySuggest = new MemorySuggest({ settingsFile, preferencesFile: preferencesFileOf(blogRoot), localOnly: Boolean(testBlogRoot), memory });
-			// 整理记忆: each night the memory gone over with the day's conversations, changes proposed (memory-dream.mjs),
-			// kept beside the conversations (chats/memory-dream.json). Not on its own in the browser tests (by hand only,
-			// of a stand-in on this machine).
-			const memoryDream = new MemoryDream({ settingsFile, memory, chatsRoot: chatsRootOf(blogRoot), notesRoot: blogRoot, file: resolve(chatsRootOf(blogRoot), 'memory-dream.json'), localOnly: Boolean(testBlogRoot) });
-			if (!testBlogRoot) server.httpServer?.once('listening', () => memoryDream.start());
-			const conversations = new AgentSessions({
-				binFolder: resolve(server.config.root, 'node_modules', '.bin'),
-				store: chats,
-				checkpoints,
-				inProcess,
-				tell: studioTell,
-				usage: aiUsage,
-				afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
-				// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
-				beforeTurn: async (session) => ({ ...(await memory.beforeTurn(session)), ...untoldNotices(session) }),
-				// Which conversation an agent's program is of (tell_author's, `retainnote tell`'s, by default).
-				envOf: (session) => bothEnv({ CONVERSATION: session.id }),
-				turnOver: (session) => {
-					void memory.turnOver(session);
-					sessionNotices.turnOver(session);
-					settled.turnOver(session);
-					// Spoken in again: an archived conversation is in use, so out of the archive (kept as whoever archived it).
-					void chatLibrary
-						.placed(session.id)
-						.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
-						.catch(() => {});
-				},
-				changed: (session, event) => sessionNotices.changed(session, event),
-			});
-			// 要点: what a conversation came to, made by the cheap model once it settles (chat-digest.mjs); the browser tests'
-			// asks only a stand-in on this machine.
-			const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: Boolean(testBlogRoot) });
-			settled.on((session) => chatDigest.settled(session));
 			/** Where this server is, once it listens. */
 			const ownUrl = () => {
 				const address = server.httpServer?.address();
@@ -282,52 +188,11 @@ export default function studioDev({ site, builds } = {}) {
 					...(driveRoot ? { DRIVE_DIR: driveRoot, DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 				}),
 			});
-			const panelModels = new PanelModels(settingsFile);
-			// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
-			// The browser tests' asks only a stand-in on this machine, and archives nothing on its own.
-			const chatFiling = new ChatFiling({
-				settingsFile,
-				file: resolve(chatsRootOf(blogRoot), 'chat-filing.json'),
-				library: chatLibrary,
-				conversations,
-				articleTitle: async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null,
-				localOnly: Boolean(testBlogRoot),
-			});
-			settled.on((session) => chatFiling.settled(session));
-			if (!testBlogRoot) server.httpServer?.once('listening', () => chatFiling.start());
-			// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
-			const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
-			// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
-			// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
-			// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
-			// A run that found something, or failed, told the author where they are ([quiet]: not; automation-notices.mjs).
-			const automations = new Automations({
-				file: resolve(chatsRootOf(blogRoot), 'automations.json'),
-				dispatch: agentDispatch({ panel, conversations, running: automating }),
-				ended: (task, run, outcome) => {
-					const notice = automationNotice(task, run, outcome);
-					if (notice) void notifier.send(notice);
-				},
-			});
-			// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
-			// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
-			// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
-			const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: Boolean(testBlogRoot) });
-			server.httpServer?.once('listening', () => void qq.start().catch((error) => server.config.logger.warn(`[studio] qq: ${error instanceof Error ? error.message : error}`)));
-			if (!testBlogRoot || ownEnv('TERMINAL_AGENT_DIR')) {
-				server.httpServer?.once('listening', () => void automations.start().catch((error) => server.config.logger.warn(`[studio] ${error instanceof Error ? error.message : error}`)));
-			}
-			// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is
-			// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
-			// on their own in the browser tests (by hand only, of stand-ins on this machine).
-			const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: Boolean(testBlogRoot) });
-			const interestFinder = new InterestFinder({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, localOnly: Boolean(testBlogRoot) });
-			if (!testBlogRoot) {
-				server.httpServer?.once('listening', () => {
-					dailyBrief.start();
-					interestFinder.start();
-				});
-			}
+			// The title of an article, as its page says it (a conversation filed by what it was about; a plugin's notice).
+			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
+			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, drive, programEnv, articleTitle, warn: (message) => server.config.logger.warn(`[studio] ${message}`) });
+			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -337,8 +202,8 @@ export default function studioDev({ site, builds } = {}) {
 				files: { articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory, inside: resolveInside, writeText: atomicWriteText },
 				logger: server.config.logger,
 				// What a plugin tells the author of itself (a calculation over: plugins/job), as the Studio's other notices.
-				notify: (notice) => notifier.send(notice),
-				articleTitle: async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null,
+				notify: (notice) => ai.parts.notifier.send(notice),
+				articleTitle,
 			}, { warn: (message) => server.config.logger.warn(`[studio] ${message}`), disabled }));
 			// A page app's file changed: its windows load it again (a project app's own server does that for it).
 			const changedApps = new Map();
@@ -375,16 +240,7 @@ export default function studioDev({ site, builds } = {}) {
 				projectApps.closeAll();
 				watcher.close();
 				terminals.close();
-				automations.stop();
-				memoryDream.stop();
-				dailyBrief.stop();
-				interestFinder.stop();
-				notifier.stop();
-				settled.stop();
-				chatFiling.stop();
-				qq.stop();
-				sessionNotices.stop();
-				conversations.closeAll();
+				ai.stop();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
 				void plugins.then((kernel) => kernel.dispose());
@@ -476,25 +332,8 @@ export default function studioDev({ site, builds } = {}) {
 				localeSettings: new LocaleSettings(settingsFile),
 				readingBookmarks,
 				aiSettings,
-				aiUsage,
 				agentSettings,
-				conversations,
-				panelModels,
-				panel,
-				automations,
-				notifier,
-				inbox,
-				aiMessages,
-				qq,
-				dailyBrief,
-				interestFinder,
-				memory,
-				memoryDream,
-				chatLibrary,
-				chatFiling,
-				chatDigest,
-				settled,
-				memorySuggest,
+				...ai.parts,
 				plugins,
 				notesIndex,
 				repositories,

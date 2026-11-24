@@ -4,13 +4,14 @@ import { dirname } from 'node:path';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { cheapModel, onThisMachine } from '../ai/memory-suggest.mjs';
+import { cheapModel } from '../ai/cheap-model.mjs';
+import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
  * What 每天简报 (daily-brief.mjs) and 找你可能感兴趣的 (interest-finder.mjs) share: run once a day (or a week) at a time
  * the author set, or at the first chance after it (the Mac asleep then, the Studio closed) — once, however many were
  * missed; a run that failed tried again an hour on; by hand too. Asked only of the cheap model the author already has
- * (memory-suggest.mjs cheapModel: DeepSeek's fast one, never Kimi); none, nothing done. The last run and what each
+ * (cheap-model.mjs cheapModel: DeepSeek's fast one, never Kimi); none, nothing done. The last run and what each
  * keeps between runs in a JSON beside the conversations (chats/: the author's, out of git), as memory-dream.mjs does.
  */
 
