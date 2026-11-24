@@ -158,6 +158,21 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '没找到。');
 			return { stopReason: 'end_turn' };
 		}
+		// Long work: a long thought, a run of reads (one at a time, slowly with 慢慢), another thought, a run of searches
+		// (the AI panel's stuck row and runs of steps of a height of their own).
+		if (said.startsWith('查很多')) {
+			const gap = said.includes('慢慢') ? 250 : 0;
+			const lines = (what, count) => Array.from({ length: count }, (_, at) => `${what}第 ${at + 1} 行：先看看这一步要做什么，再决定下一步。`).join('\n');
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: lines('想法', 40) }, messageId: `thought-a-${state.turns}` });
+			for (let at = 1; at <= 14; at += 1) {
+				await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `Read chapter-${at}.md`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/chapter-${at}.md` }] });
+				if (gap) await pause(gap);
+			}
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: lines('再想', 30) }, messageId: `thought-b-${state.turns}` });
+			for (let at = 1; at <= 8; at += 1) await update({ sessionUpdate: 'tool_call', toolCallId: `search-${state.turns}-${at}`, title: `grep 能量 ${at}`, kind: 'search', status: 'completed' });
+			await words('agent_message_chunk', '查完了。');
+			return { stopReason: 'end_turn' };
+		}
 		// A preference said (以后……): taken, in a word (memory-suggest's tests).
 		if (said.startsWith('以后')) {
 			await words('agent_message_chunk', '好的，以后照这样做。');

@@ -286,6 +286,25 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-work-row { display: flex; flex-direction: column; min-width: 0; }
 .ai-work[aria-expanded="true"] .ai-work-more { transform: rotate(90deg); }
 .ai-work-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 4px 0 6px 14px; padding: 4px 0 4px 12px; border-left: 1px solid rgb(var(--gray-light)); }
+/*
+ * An opened stretch scrolled down in: its row stays at the top of the conversation (as far as the stretch goes), 收起
+ * on it, a line under it; over what scrolls under it, the panel's own colour.
+ */
+/* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
+.side-panel { --ai-log-bg: var(--surface-soft); }
+.ai-float { --ai-log-bg: var(--surface); }
+.ai-work-head { min-width: 0; }
+.ai-work-row.is-open > .ai-work-head { position: sticky; top: 0; z-index: 2; margin: 0 -14px; padding: 0 14px; background: var(--ai-log-bg, var(--surface)); }
+.ai-work-head.is-stuck { box-shadow: 0 1px 0 rgb(var(--gray-light)); }
+.ai-work-head.is-stuck .ai-work { color: rgb(var(--gray-dark)); }
+.ai-work-fold { flex: none; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+/*
+ * What is long in it, a height of its own (two-fifths of the conversation's), scrolled in: a thought, a run of tool
+ * calls; the next step a little way down. At its end, the wheel goes on to the conversation.
+ */
+.ai-work-tools { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+.ai-work-tools, .ai-work-body .ai-thought-text { scrollbar-width: thin; }
+.ai-work-body .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
 
 /* Pictures the AI looked at: on its row small, in the dialog whole. */
 .ai-work-picture { flex: none; width: 34px; height: 24px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); object-fit: cover; }

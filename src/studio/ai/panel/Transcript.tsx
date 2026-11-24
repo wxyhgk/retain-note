@@ -17,6 +17,8 @@ import { commandOf, Item, itemProps, ItemsContext, picturesOf, relativeTo, type 
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { exitedOnly } from './tool-words';
+import { useFollowEnd } from './follow-end';
+import { stepGroups } from './step-groups';
 import { type PanelActions, type PanelState } from './panel-state';
 
 /** What each kind of tool call did, counted in a stretch of work: 读了 3 个文件. */
@@ -67,7 +69,9 @@ function workSummary(run: ConversationItem[], conversation: Conversation | null,
 	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
 	const failed = tools.filter((tool) => tool.status === 'failed' && !exitedOnly(tool)).length;
 	const last = run.at(-1)!;
-	const going = conversation?.state === 'running' && items.at(-1) === last;
+	// Going on: nothing after it but more of the same stretch (react-virtuoso draws a row a moment with the rows before
+	// a step came, and the step is after it then: going all the same, not drawn as stopped for that moment).
+	const going = conversation?.state === 'running' && items.slice(items.indexOf(last) + 1).every((item) => WORK_KINDS.has(item.kind) && !(item.kind === 'tool' && item.subagents));
 	if (going) {
 		if (last.kind === 'tool') return { text: (TOOL_DOING[last.toolKind] ?? ((what: string) => t('正在做 {what}', { what })))(commandOf(last) ?? (last.title || '…')), going, failed };
 		return { text: last.kind === 'plan' ? t('正在定计划…') : t('正在思考…'), going, failed };
@@ -114,6 +118,26 @@ function usePluginBlocks(node: React.RefObject<HTMLElement | null>, ready = true
 }
 
 /**
+ * How tall the conversation is, as `--ai-log-h` on it: what has a height of its own in it (a thought, a run of steps)
+ * as high as a part of it. Set only as its height changes (not its width: the right panel's edge dragged).
+ */
+function useLogHeight(node: React.RefObject<HTMLElement | null>): void {
+	useEffect(() => {
+		const element = node.current;
+		if (!element) return;
+		let height = -1;
+		const measured = new ResizeObserver(() => {
+			const now = Math.round(element.clientHeight);
+			if (now === height || !now) return;
+			height = now;
+			element.style.setProperty('--ai-log-h', `${now}px`);
+		});
+		measured.observe(element);
+		return () => measured.disconnect();
+	}, []);
+}
+
+/**
  * The widgets in the answers, as ChatGPT's and Claude's apps in a conversation: what one asks (a button in it) is said
  * in the conversation; what it tells of itself is kept for it, and told the AI with what is said next; it may be shown
  * large. Each known by its conversation, its answer and its place in it.
@@ -155,31 +179,94 @@ function useWidgets(node: React.RefObject<HTMLElement | null>, actions: PanelAct
 	}, [conversation]);
 }
 
+/** A run of tool calls, in a box of its own height; at its end as steps come while it is going. */
+function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
+	const { items } = useContext(ItemsContext)!;
+	const box = useRef<HTMLDivElement>(null);
+	useFollowEnd(box, going);
+	return (
+		<div ref={box} className="ai-work-tools" role="group" aria-label={t('{count} 步操作', { count: tools.length })}>
+			{tools.map((item) => (
+				<Item key={item.id} {...itemProps(item, items)} />
+			))}
+		</div>
+	);
+}
+
 /**
  * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
- * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page.
+ * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page. Opened and
+ * scrolled down in, its row stays at the top (stuck there, 收起 on it); closed from there, the conversation is left at
+ * the row, not wherever what came after it falls.
  */
 function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boolean; onToggle(): void }) {
 	const { conversation, items } = useContext(ItemsContext)!;
 	const { text, going, failed } = workSummary(run, conversation, items);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
+	const row = useRef<HTMLDivElement>(null);
+	/** Closed while scrolled past its top: by how much, to scroll back up to it once closed. */
+	const above = useRef<number | null>(null);
+	const [stuck, setStuck] = useState(false);
+	const scroller = () => row.current?.closest<HTMLElement>('.ai-transcript') ?? null;
+	useEffect(() => {
+		const list = scroller();
+		if (!open || !list) return setStuck(false);
+		let frame = 0;
+		const check = () => {
+			frame = 0;
+			const top = list.getBoundingClientRect().top;
+			const box = row.current!.getBoundingClientRect();
+			setStuck(box.top < top - 1 && box.bottom > top + 40);
+		};
+		const later = () => {
+			frame ||= requestAnimationFrame(check);
+		};
+		check();
+		list.addEventListener('scroll', later, { passive: true });
+		return () => {
+			list.removeEventListener('scroll', later);
+			cancelAnimationFrame(frame);
+		};
+	}, [open]);
+	useLayoutEffect(() => {
+		const list = scroller();
+		if (open || above.current === null || !list) return;
+		list.scrollTop -= above.current;
+		above.current = null;
+	}, [open]);
+	function toggle(): void {
+		const list = scroller();
+		if (open && list && row.current) {
+			const past = list.getBoundingClientRect().top - row.current.getBoundingClientRect().top;
+			// A little of what came before it shown too.
+			if (past > 0) above.current = past + 8;
+		}
+		onToggle();
+	}
 	return (
-		<div className={cn('ai-work-row', open && 'is-open')}>
-			<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={onToggle}>
-				<span className="ai-work-icon">{going ? '' : '⚙'}</span>
-				<span className="ai-work-text">{text}</span>
-				{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
-				{!open &&
-					pictures.map((path) => (
-						<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
-					))}
-				<span className="ai-work-more">›</span>
-			</button>
+		<div ref={row} className={cn('ai-work-row', open && 'is-open')}>
+			<div className={cn('ai-work-head', stuck && 'is-stuck')}>
+				<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
+					<span className="ai-work-icon">{going ? '' : '⚙'}</span>
+					<span className="ai-work-text">{text}</span>
+					{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
+					{!open &&
+						pictures.map((path) => (
+							<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
+						))}
+					<span className="ai-work-more">›</span>
+					{stuck && <span className="ai-work-fold">{t('收起')}</span>}
+				</button>
+			</div>
 			{open && (
 				<div className="ai-work-body" role="group" aria-label={t('过程')}>
-					{run.map((item) => (
-						<Item key={item.id} {...itemProps(item, items)} />
-					))}
+					{stepGroups(run).map((group, at, all) =>
+						'tools' in group ? (
+							<ToolRun key={group.tools[0]!.id} tools={group.tools} going={going && at === all.length - 1} />
+						) : (
+							<Item key={group.item.id} {...itemProps(group.item, items)} />
+						),
+					)}
 				</div>
 			)}
 		</div>
@@ -372,6 +459,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	}
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
+	useLogHeight(root);
 	useEffect(() => {
 		const changed = () => {
 			const selection = document.getSelection();
