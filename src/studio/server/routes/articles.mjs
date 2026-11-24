@@ -16,7 +16,7 @@ import { describeLines } from '../../ai/note-citations.ts';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview }) {
+export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -144,6 +144,8 @@ export function articleRoutes(api, { site, blogRoot, articles, history, manager,
 	});
 	// Articles whose title or text holds `q`.
 	api.get('/search', async ({ query }) => ({ results: await articles.search(query.get('q') ?? '') }));
+	// The files attached to them (img/, assets/) whose words hold `q`: a PDF, a Word file, a log.
+	api.get('/search/files', ({ query }) => articleFilesText.search(query.get('q') ?? ''));
 	// What is scattered in all the notes, gathered: their code (fences, scripts in their folders), their pictures.
 	api.get('/notes/code', async () => ({ items: await notesIndex.code() }));
 	api.get('/notes/images', async () => ({ items: await notesIndex.images() }));

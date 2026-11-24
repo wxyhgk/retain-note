@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { searchArticles, searchDrive } from '../../api/client';
+import { searchArticleFiles, searchArticles, searchDrive } from '../../api/client';
 import { searchMeaning, type SemanticHit } from '../../api/semantic';
 import type { ArticleSummary } from '../../types';
 import { filterArticles } from '../../pages/tree/page-tree';
@@ -18,6 +18,8 @@ export type QuickFindHost = {
 	open(slug: string, text?: string): void;
 	/** Shows a file of the drive (资料库) that was found. */
 	openDriveFile(path: string): void;
+	/** Opens a file attached to a page (`assets/a.pdf` of it) whose words were found: the page, then the file. */
+	openArticleFile(slug: string, path: string): void;
 	/** Shows a conversation of the AI panel (按意思搜 finds them too). */
 	openChat(id: string): void;
 	/** 设置 › AI › 按意思搜, for want of a model to search with. */
@@ -51,7 +53,7 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; attached?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string };
 
 /** What is typed to find commands, as in VS Code: `>` and their words. */
 const COMMANDS = '>';
@@ -247,6 +249,8 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		const timer = window.setTimeout(() => {
 			// The drive's files follow the articles; not offered when an article is asked for.
 			const drive = ask.mode === 'pick' ? Promise.resolve(null) : searchDrive(wanted, controller.signal).catch(() => null);
+			// The files attached to the pages whose words hold it (a PDF, a Word file in a page's assets/), after the pages.
+			const attached = ask.mode === 'find' ? searchArticleFiles(wanted, controller.signal).catch(() => null) : Promise.resolve(null);
 			const articles = searchArticles(wanted, controller.signal).then((results) => {
 				if (controller.signal.aborted) return;
 				// The titles stay first; each article whose text holds it follows, with the first line it is on; then the page to make.
@@ -265,14 +269,25 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					return [...listed, ...create];
 				});
 			}, () => {});
-			void Promise.all([drive, articles]).then(([found]) => {
+			void Promise.all([drive, articles, attached]).then(([found, , inPages]) => {
 				if (controller.signal.aborted) return;
+				const titles = new Map(host.articles().map((entry) => [entry.slug, entry.title]));
+				const pageFiles: Row[] = (inPages?.results ?? []).map((result) => ({
+					key: `af:${result.slug}/${result.path}`,
+					slug: result.slug,
+					attached: result.path,
+					title: result.path.slice(result.path.lastIndexOf('/') + 1),
+					where: t('「{page}」的附件', { page: titles.get(result.slug) || result.slug }),
+					icon: '▢',
+					snippet: result.snippet,
+				}));
+				if (inPages?.indexing) pageFiles.push({ key: 'n:attached-indexing', slug: '', title: t('页面的附件还在读文字，结果可能不全'), icon: '…' });
 				const files: Row[] = (found?.results ?? []).map((result) => {
 					const slash = result.path.lastIndexOf('/');
 					return { key: `d:${result.path}`, slug: '', drivePath: result.path, drive: true, title: result.path.slice(slash + 1), icon: '▢', snippet: result.snippet ?? (slash > 0 ? t('资料库 / {folder}', { folder: result.path.slice(0, slash) }) : t('资料库')) };
 				});
 				if (found?.indexing) files.push({ key: 'n:indexing', slug: '', title: t('资料库还在建立文字索引，结果可能不全'), icon: '…' });
-				setRows((before) => [...before, ...files]);
+				setRows((before) => [...before, ...pageFiles, ...files]);
 			});
 		}, 120);
 		return () => {
@@ -292,6 +307,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		else if (ask.mode === 'place') ask.done(row.place ?? row.slug);
 		else if (ask.mode === 'pick') ask.done(row.create ? { create: row.create } : { slug: row.slug });
 		else if (row.drivePath) host.openDriveFile(row.drivePath);
+		else if (row.attached) host.openArticleFile(row.slug, row.attached);
 		else host.open(row.slug, row.text);
 	}
 

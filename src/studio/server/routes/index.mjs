@@ -45,6 +45,7 @@ import { webRoutes } from './web.mjs';
  * @property {{ subscribe(listener: (id: string) => void): () => void }} appChanges a page app's files changed (its windows load it again)
  * @property {import('../drive/drive.mjs').Drive} drive
  * @property {import('../drive/drive-text.mjs').DriveText} driveText
+ * @property {import('../articles/article-files-text.mjs').ArticleFilesText} articleFilesText the words of the files attached to the pages, for ⌘K
  * @property {import('../system/terminal-host.mjs').TerminalHost} terminals
  * @property {import('@blog/process/tasks.mjs').Tasks} tasks
  * @property {import('../apps/mini-apps.mjs').MiniApps} miniApps

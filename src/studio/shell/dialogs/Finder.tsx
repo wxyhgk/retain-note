@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/u
  * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
  * `snippetMarks` say ([start, end) in the title, the line under it: a title found by its pinyin, `zb` in 周报).
  */
-export type FinderRow = { key: string; icon: string; title: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]> };
+export type FinderRow = { key: string; icon: string; title: string; where?: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]> };
 
 /** `text` with each word of `needle` in it marked, or the ranges given. */
 function Marked({ text, needle, ranges }: { text: string; needle: string; ranges?: Array<[number, number]> }) {
@@ -129,6 +129,7 @@ export function Finder({
 								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-accent-foreground">
 									<span className="quick-find-title truncate text-sm">
 										<Marked text={row.title} needle={marked} ranges={marked ? row.marks : undefined} />
+										{row.where && <span className="quick-find-where ml-2 text-xs text-muted-foreground">{row.where}</span>}
 									</span>
 									{row.snippet && (
 										<span className={cn('quick-find-snippet text-xs text-muted-foreground', row.long ? 'line-clamp-2 leading-normal' : 'truncate')}>
