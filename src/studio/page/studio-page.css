@@ -56,9 +56,14 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .outline-rail[hidden] { display: none; }
 .outline-pop { width: 220px; max-height: min(68vh, 520px); margin-right: 2px; overflow: auto; border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-pop); opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
 .outline-rail:hover .outline-pop, .outline-rail:focus-within .outline-pop { opacity: 1; pointer-events: auto; }
-.outline-pop ol { display: grid; gap: 1px; margin: 0; padding: 4px; list-style: none; }
+.outline-rail.is-dragging .outline-pop { opacity: 1; pointer-events: auto; }
+.outline-tree { position: relative; display: grid; gap: 1px; padding: 4px; outline: none; }
 .outline-pop a { display: block; padding: 3px 8px; border-radius: 4px; color: rgb(var(--gray)); font-size: 13px; line-height: 1.35; text-align: right; text-decoration: none; }
-.outline-pop li.child a { font-size: 12px; }
+.outline-pop a.child { font-size: 12px; }
+.outline-pop a.is-dragged { opacity: 0.45; }
+/* Dropped onto a heading: under it. Between two: where the line is, as deep as it is indented. */
+.outline-pop a.is-drop-into { background: var(--surface-hover); box-shadow: inset 0 0 0 1px rgb(var(--gray-light)); color: rgb(var(--black)); }
+.outline-drag-line { position: absolute; height: 2px; margin-top: -1px; border-radius: 1px; background: rgb(var(--gray-dark)); pointer-events: none; }
 .outline-pop a:hover { background: var(--surface-hover); color: rgb(var(--black)); }
 .outline-pop a[aria-current] { color: rgb(var(--black)); font-weight: 600; }
 /* A short line a heading, the lower levels shorter: their shape, not a ruler. The one the reader is in, dark. */

@@ -196,7 +196,7 @@ const outline = createOutline(editorScroll, shell.querySelector<HTMLElement>('#e
 	headings: () => madeEditor?.bookHeadings() ?? null,
 	start: () => madeEditor?.bookStart() ?? null,
 	reveal: async (at) => madeEditor?.revealBook(at),
-});
+}, { view: () => madeEditor?.view() ?? null });
 // 书签 in the margin (listed in the outline, ⌘K's 搜索书签), 专注模式, 打字机模式 (wiring/reading.ts).
 const reading = createReading({
 	panel: editorPanel,
