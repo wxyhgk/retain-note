@@ -32,6 +32,15 @@ export function provideModels(host: ModelsHost): void {
 	models = host;
 }
 
+/** A page opened where it shows `text` (a path: the picture or file it points at), for 设置 › 维护 › 文件检查; given by main.ts. */
+let pageOpener: ((slug: string, text: string) => void) | null = null;
+export function providePageOpener(open: (slug: string, text: string) => void): void {
+	pageOpener = open;
+}
+export function openPageAt(slug: string, text: string): void {
+	pageOpener?.(slug, text);
+}
+
 /** 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: 语言 first by default. */
 export function openSettings(section: SettingsSection = 'locale'): void {
 	openDialog('settings', { section, plugins, models });

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, saveStatus, savedMarkdown, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openSettings, openStudio, resetFixture, saveStatus, savedMarkdown, writeFixtureFile } from './studio.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082', 'hex');
 
@@ -194,4 +194,59 @@ test('a whole folder uploads with its folders, made safe, and without system fil
 	} finally {
 		rmSync(desktop, { recursive: true, force: true });
 	}
+});
+
+test('设置 › 维护 › 文件检查: files no page uses go to the trash only when asked; a file a page points at but has not is shown where', async ({ page }) => {
+	writeFixtureFile('img/lonely.png', 'x');
+	writeFixtureFile('assets/old-data.csv', '1,2');
+	writeFixtureFile('assets/plot.html', '<script>fetch("used-by-name.csv")</script>');
+	writeFixtureFile('assets/used-by-name.csv', '3,4');
+	appendToFixture('\n\n![没有的图](img/gone.png)\n\n```widget\n<iframe src="assets/plot.html"></iframe>\n```\n');
+	await openStudio(page);
+	const shown = await openSettings(page, 'upkeep-files');
+	const unused = shown.locator('#files-unused .unused-file');
+	await expect(unused.filter({ hasText: 'img/lonely.png' })).toBeVisible();
+	await expect(unused.filter({ hasText: 'assets/old-data.csv' })).toBeVisible();
+	// Named by the page's own file (a widget reading it): used.
+	await expect(unused.filter({ hasText: 'used-by-name.csv' })).toHaveCount(0);
+	await expect(unused.filter({ hasText: 'plot.html' })).toHaveCount(0);
+
+	// Not moved unless the question is answered yes.
+	page.once('dialog', (dialog) => void dialog.dismiss());
+	await unused.filter({ hasText: 'img/lonely.png' }).getByRole('button', { name: '移到回收站' }).click();
+	await expect(unused.filter({ hasText: 'img/lonely.png' })).toBeVisible();
+	expect(fixtureHas('img/lonely.png')).toBe(true);
+	page.once('dialog', (dialog) => void dialog.accept());
+	await unused.filter({ hasText: 'img/lonely.png' }).getByRole('button', { name: '移到回收站' }).click();
+	await expect(unused.filter({ hasText: 'img/lonely.png' })).toHaveCount(0);
+	expect(fixtureHas('img/lonely.png')).toBe(false);
+	// Those chosen, at once.
+	await unused.filter({ hasText: 'assets/old-data.csv' }).getByRole('checkbox').check();
+	page.once('dialog', (dialog) => {
+		expect(dialog.message()).toContain('assets/old-data.csv 移到回收站？');
+		void dialog.accept();
+	});
+	await shown.getByRole('button', { name: '把选中的 1 个移到回收站' }).click();
+	await expect(unused.filter({ hasText: 'assets/old-data.csv' })).toHaveCount(0);
+	expect(fixtureHas('assets/old-data.csv')).toBe(false);
+
+	const missing = shown.locator('#files-missing .missing-file', { hasText: 'img/gone.png' });
+	await expect(missing).toContainText('图片');
+	await missing.getByRole('button', { name: '去看' }).click();
+	await expect(page.locator('#settings-dialog')).toHaveCount(0);
+	await expect(page.locator('.search-flash')).toBeVisible();
+});
+
+test('设置 › 维护 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
+	writeFixtureFile('assets/big-output.log', Buffer.alloc(3 * 1024 * 1024, 120));
+	await openStudio(page);
+	const shown = await openSettings(page, 'upkeep-storage');
+	await expect(shown.locator('#storage-total')).toHaveText(/MB$/u);
+	const attachments = shown.locator('.storage-kind[data-kind="attachments"]');
+	await expect(attachments).toContainText('图片和附件');
+	await expect(attachments.locator('.storage-size')).toHaveText(/^3\.\d MB$/u);
+	await expect(shown.locator('.storage-kind[data-kind="pages"]')).toContainText('页面正文');
+	// The biggest by far, first; named from its kind's folder, no more.
+	await expect(shown.locator('#storage-biggest li').first()).toContainText('studio-fixture/assets/big-output.log');
+	await expect(shown.locator('#storage-biggest li').first()).toContainText('3.0 MB');
 });

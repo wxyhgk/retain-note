@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from '../common/page-errors';
 
 import { t } from '@blog/i18n/index.mjs';
 import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client';
@@ -22,7 +22,7 @@ import { followTextSize } from '../common/text-size';
 const body = document.querySelector<HTMLElement>('#window-body')!;
 // Menus, messages and dialogs as the Studio draws them.
 flushSync(() =>
-	createRoot(document.querySelector<HTMLElement>('#ui-layer')!).render(
+	studioRoot(document.querySelector<HTMLElement>('#ui-layer')!, 'window #ui-layer').render(
 		createElement('div', null, createElement(Dialogs), createElement(ContextMenu), createElement(Toast)),
 	),
 );

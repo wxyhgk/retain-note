@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 
 import { SITE_TITLE } from '../../consts';
 import { PAGES } from './page-styles.mjs';
+import { earlyWatch } from './early-watch.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
 import { pageVersion, studioBlogRoot } from '../server/articles/page-version.mjs';
 import { LocaleSettings, studioSettingsFile } from '../server/locale-settings.mjs';
@@ -46,8 +47,34 @@ async function speak(root: string, acceptLanguage: string | null): Promise<strin
 	return spoken;
 }
 
+/**
+ * What runs first in a page (early-watch.mjs, put in as text): errors nothing caught told to the server (出错记录); for
+ * the Studio's page, a screen to load it again should its code not run.
+ */
+function watch(where: 'studio' | 'window'): string {
+	const options = {
+		endpoint: '/api/retainnote/page-errors',
+		where,
+		recover: where === 'studio',
+		grace: 6000,
+		slow: 45000,
+		words: {
+			failedTitle: t('RetainNote 没能启动完'),
+			slowTitle: t('RetainNote 还没启动完'),
+			explain: t('页面的代码出错了，或者一直没载入完。笔记都在磁盘上，不会丢。可以重新加载；还不行就用最小启动（不载入插件）。'),
+			hint: t('最小启动也不行：关掉 RetainNote 再打开，它会提出用上次能正常启动的版本。出了什么错记在「设置 › 维护 › 出错记录」里。'),
+			reload: t('重新加载'),
+			safe: t('最小启动'),
+			wait: t('继续等'),
+			notLoaded: t('没能载入'),
+			slowTold: t('页面 45 秒还没启动完'),
+		},
+	};
+	return `<script>(${earlyWatch.toString()})(${JSON.stringify(options).replace(/</gu, '\\u003c')});</script>`;
+}
+
 /** What every page of the Studio has in its head: as the blog's (BaseHead.astro), light or dark chosen before it draws. */
-function head(title: string, description: string): string {
+function head(title: string, description: string, where: 'studio' | 'window'): string {
 	return `<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -61,7 +88,8 @@ function head(title: string, description: string): string {
 				const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 				document.documentElement.dataset.theme = theme;
 			})();
-		</script>`;
+		</script>
+		${watch(where)}`;
 }
 
 export async function renderStudioPage({ root, acceptLanguage }: { root: string; acceptLanguage: string | null }): Promise<DrawnPage> {
@@ -106,7 +134,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-studio-locale="${escape(spoken)}">
 	<head>
-		${head(`RetainNote · ${SITE_TITLE}`, title)}
+		${head(`RetainNote · ${SITE_TITLE}`, title, 'studio')}
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
 		${STYLES}
 	</head>
@@ -229,7 +257,7 @@ export async function renderStudioWindow({ root, acceptLanguage }: { root: strin
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-studio-locale="${escape(spoken)}">
 	<head>
-		${head(`RetainNote · ${SITE_TITLE}`, title)}
+		${head(`RetainNote · ${SITE_TITLE}`, title, 'window')}
 		${STYLES}
 	</head>
 	<body class="studio-body studio-window">

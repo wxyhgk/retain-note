@@ -47,7 +47,7 @@ import { createStudioEditor, type StudioEditor, type StudioEditorHost } from './
 import { createPeekEditor } from './wiring/peek-editor';
 import type { EditorView } from '@milkdown/prose/view';
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from './common/page-errors';
 import { AppWindow, Copy, Eye, FolderSearch, History, LayoutTemplate } from 'lucide-react';
 import { showContextMenu } from './common/context-menu';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
@@ -90,7 +90,7 @@ import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePlugins, searchChats } from './shell/dialogs/ask';
+import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
 import { answerWindows } from './windows/studio-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
@@ -377,7 +377,7 @@ watchToReview({
 	},
 	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 });
-createRoot(shell.querySelector<HTMLElement>('#to-review-root')!).render(createElement(ToReviewBar));
+studioRoot(shell.querySelector<HTMLElement>('#to-review-root')!, 'to-review').render(createElement(ToReviewBar));
 // 消息: the notices told the author, followed; what each is about opened from it.
 watchInbox({
 	openChat: (id) => chat.openChat(id),
@@ -902,6 +902,8 @@ function useArticleContext(article: ArticlePayload): void {
 
 // The features, once the parts they use are made (wiring/).
 const pages = createPages(studio);
+// 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
+providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(studio);
 const library = createLibrary(studio);
 // 安全模式 (?safe, or after two starts that did not finish): no plugins, whatever they are; a bar says so.
@@ -1101,3 +1103,5 @@ void opening.then(() => {
 	startFinished();
 	void tellStarted().catch(() => {});
 }, () => {});
+// The page put together: what page/early-watch.mjs waits for before it would offer to load it again.
+document.documentElement.dataset.running = '';

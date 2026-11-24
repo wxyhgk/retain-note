@@ -24,7 +24,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', '高级', 'Notion', 'QQ 和主动消息', '插件']);
+	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', '高级', 'Notion', 'QQ 和主动消息', '插件', '文件检查', '存储占用', '出错记录']);
 	// 语言 first, the search with the keys.
 	await expect(dialog.locator('#settings-locale #studio-locale')).toBeVisible();
 	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('语言');

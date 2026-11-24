@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { studioRoot } from '../common/page-errors';
 
 import { DriveBrowser } from './drive/DriveBrowser';
 import { createDriveState, type DriveBrowserHost } from './drive/drive-state';
@@ -15,6 +15,6 @@ export type { DriveBrowserHost };
 export function createDriveBrowser(root: HTMLElement, host: DriveBrowserHost, { mode }: { mode: 'page' | 'pane' }) {
 	const { store, actions, api } = createDriveState(host);
 	root.classList.add('drive', `drive--${mode}`);
-	flushSync(() => createRoot(root).render(createElement(DriveBrowser, { store, actions, mode })));
+	flushSync(() => studioRoot(root, 'drive').render(createElement(DriveBrowser, { store, actions, mode })));
 	return api;
 }

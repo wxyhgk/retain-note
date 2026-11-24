@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 
 import { SITE_TITLE } from '../../consts';
+import { studioRoot } from '../common/page-errors';
 import { ContextMenu } from './ContextMenu';
 import { Dialogs } from './dialogs/Dialogs';
 import { ActionsContext, shell, type ShellActions } from './shell-state';
@@ -31,7 +31,7 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 		],
 	];
 	flushSync(() => {
-		for (const [selector, part] of parts) createRoot(document.querySelector<HTMLElement>(selector)!).render(<ActionsContext value={actions}>{part}</ActionsContext>);
+		for (const [selector, part] of parts) studioRoot(document.querySelector<HTMLElement>(selector)!, selector).render(<ActionsContext value={actions}>{part}</ActionsContext>);
 	});
 
 	// The column folded, as the grid has it (page/studio-page.css); folded at first on a narrow window.

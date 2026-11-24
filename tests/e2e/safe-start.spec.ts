@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, savedMarkdown, saveStatus, scienceBlock } from './studio.ts';
+import { editor, openSettings, openStudio, resetFixture, savedMarkdown, saveStatus, scienceBlock } from './studio.ts';
 
 // The least start (safe-mode.ts, plugins.ts): whatever the plugins have become, the Studio opens and articles can be
 // written. A plugin that cannot load is that plugin failed, said why; 安全模式 loads none.
@@ -60,4 +60,81 @@ test('after two starts that did not finish, the next is safe by itself', async (
 	await page.goto('/studio?article=studio-fixture');
 	await expect(page.locator('#save-status')).toHaveText('已载入');
 	await expect(page.locator('#safe-mode-bar')).toHaveCount(0);
+});
+
+test('出错记录: an error nothing caught is told to the server once, counted again, shown in 设置 › 维护, copied, cleared', async ({ page }) => {
+	await openStudio(page);
+	await page.request.delete('/api/retainnote/page-errors');
+	// Thrown from the same place of the code (a stack as a file's: the same in each load of the page).
+	const thrown = () => page.evaluate(() => {
+		const error = Object.assign(new Error('e2e 没人接住的错误'), { stack: 'Error: e2e 没人接住的错误\n    at draw (http://127.0.0.1/src/studio/x.ts?t=1:3:9)' });
+		for (let time = 0; time < 2; time += 1) window.dispatchEvent(new ErrorEvent('error', { message: error.message, error }));
+	});
+	await thrown();
+	await page.evaluate(() => void Promise.reject(new Error('e2e 没人等的失败')));
+	// Each different one once a load of the page.
+	await expect.poll(async () => (await (await page.request.get('/api/retainnote/page-errors')).json()).errors.map((error: { message: string }) => error.message).sort()).toEqual(['e2e 没人接住的错误', 'e2e 没人等的失败']);
+	// Again after a reload: counted, not kept twice.
+	await page.reload();
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await thrown();
+	await expect.poll(async () => (await (await page.request.get('/api/retainnote/page-errors')).json()).errors.find((error: { message: string }) => error.message === 'e2e 没人接住的错误')?.count).toBe(2);
+
+	const shown = await openSettings(page, 'upkeep-errors');
+	const kept = shown.locator('.page-error', { hasText: 'e2e 没人接住的错误' });
+	await expect(kept).toContainText('出错 · studio · 2 次');
+	await expect(shown.locator('.page-error', { hasText: 'e2e 没人等的失败' })).toContainText('没人处理的失败');
+	await kept.getByRole('button').click();
+	await expect(kept.locator('pre')).toContainText('at draw (http://127.0.0.1/src/studio/x.ts?t=1:3:9)');
+	page.once('dialog', (dialog) => void dialog.accept());
+	await shown.getByRole('button', { name: '清空' }).click();
+	await expect(shown).toContainText('没有出错记录。');
+});
+
+test('the page code does not run: a screen offers 重新加载 and 最小启动 instead of a dead page', async ({ page }) => {
+	test.setTimeout(60_000);
+	await page.request.delete('/api/retainnote/page-errors');
+	await page.route(/\/src\/studio\/main\.ts/u, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('e2e 页面的代码坏了');" }));
+	await page.goto('/studio?article=studio-fixture');
+	const trouble = page.locator('#start-trouble');
+	await expect(trouble).toContainText('RetainNote 没能启动完', { timeout: 15_000 });
+	await expect(trouble).toContainText('e2e 页面的代码坏了');
+	// Told too.
+	expect((await (await page.request.get('/api/retainnote/page-errors')).json()).errors.map((error: { message: string }) => error.message)).toContain('e2e 页面的代码坏了');
+	// 最小启动, the code mended meanwhile: the page in 安全模式, the screen gone.
+	await page.unroute(/\/src\/studio\/main\.ts/u);
+	await trouble.getByRole('button', { name: '最小启动' }).click();
+	await expect(page.locator('#safe-mode-bar')).toContainText('安全模式');
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await expect(trouble).toHaveCount(0);
+	expect(new URL(page.url()).searchParams.get('safe')).toBe('1');
+});
+
+test('a page that runs is never covered: no screen, however long it is open', async ({ page }) => {
+	await openStudio(page);
+	await page.evaluate(() => window.setTimeout(() => {
+		throw new Error('e2e 启动以后的错误');
+	}));
+	await page.waitForTimeout(7000);
+	await expect(page.locator('#start-trouble')).toHaveCount(0);
+	await expect(page.locator('html')).toHaveAttribute('data-running', '');
+});
+
+test('a part of the page React gives up drawing: told, and in its place a note to load the page again, not a blank', async ({ page }) => {
+	await openStudio(page);
+	await page.request.delete('/api/retainnote/page-errors');
+	// A message the toast cannot draw (an object): what React draws over the page gives up.
+	await page.evaluate(async () => {
+		const { showToast } = await import(/* @vite-ignore */ '/src/studio/common/toast.ts' as string);
+		showToast({ not: 'text' });
+	});
+	const note = page.locator('#ui-layer .studio-broken-part');
+	await expect(note).toContainText('这一块出错了');
+	await expect(note.getByRole('button', { name: '重新加载' })).toBeVisible();
+	await expect.poll(async () => (await (await page.request.get('/api/retainnote/page-errors')).json()).errors.map((error: { kind: string; where: string }) => `${error.kind} ${error.where}`)).toContain('react #ui-layer');
+	// The rest of the page goes on: the article is still written.
+	await editor(page).locator('p', { hasText: '结尾段落' }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('还能写。');
+	await expect(editor(page)).toContainText('结尾段落。还能写。');
 });
