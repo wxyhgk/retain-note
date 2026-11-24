@@ -61,7 +61,7 @@ export function earlyWatch(options) {
 		if (last) {
 			const error = document.createElement('pre');
 			error.className = 'start-trouble-error';
-			error.style.cssText = 'margin:0;max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--danger,#c62828);border:1px solid var(--border,GrayText);border-radius:6px;padding:8px 10px';
+			error.style.cssText = 'margin:0;max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--danger,#c62828);background:transparent;border:1px solid var(--border,GrayText);border-radius:6px;padding:8px 10px';
 			error.textContent = last;
 			card.append(error);
 		}

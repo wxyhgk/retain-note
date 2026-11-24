@@ -113,5 +113,7 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
 /* A part of the page React gave up drawing (common/page-errors.ts): said so, in its place. */
 .studio-broken-part { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; }
 .studio-broken-part p { margin: 0; }
+/* In place of what is drawn over the page (dialogs, menus, the message at the bottom): where that message would be. */
+#ui-layer > .studio-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-pop); transform: translateX(-50%); }
 .studio-broken-part-error { max-width: 100%; overflow-wrap: anywhere; color: var(--danger); font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .studio-broken-part button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }

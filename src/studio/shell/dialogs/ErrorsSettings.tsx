@@ -96,7 +96,7 @@ export function ErrorsSettings() {
 									{error.page && <span>{t('页面')}：{error.page}</span>}
 									<span>{t('第一次')}：{new Date(error.first).toLocaleString()}</span>
 									{error.agent && <span className="break-all">{t('浏览器')}：{error.agent}</span>}
-									{error.stack && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-foreground">{error.stack}</pre>}
+									{error.stack && <pre className="m-0 max-h-56 overflow-auto rounded-md border border-border bg-[var(--studio-fill)] p-2 whitespace-pre-wrap break-all font-mono text-xs text-foreground">{error.stack}</pre>}
 								</div>
 							)}
 						</li>
