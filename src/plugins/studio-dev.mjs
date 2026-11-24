@@ -18,6 +18,7 @@ import { ToReview } from '../studio/server/articles/to-review.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../studio/server/drive/drive-text.mjs';
+import { ArticleFilesText, articleFilesTextFolder } from '../studio/server/articles/article-files-text.mjs';
 import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../studio/server/files/file-manager.mjs';
 import { FileRepository } from '../studio/server/files/file-repository.mjs';
@@ -155,6 +156,8 @@ export default function studioDev({ site, builds } = {}) {
 			const terminals = new TerminalHost(resolve(server.config.root, 'tools', 'studio-terminal'));
 			// What the project's plugins do on this server (plugins/*/server.mjs): their API, under /api/retainnote/plugins/.
 			const privateRoot = testBlogRoot ?? notes;
+			// The words of the files attached to the pages (img/, assets/), for ⌘K: read once something is searched for.
+			const articleFilesText = new ArticleFilesText(blogRoot, articleFilesTextFolder(privateRoot));
 			// Those turned off in the Studio (插件) are not applied.
 			const pluginSettings = new PluginSettings(settingsFile);
 			// Which large model the Studio asks (AI 设置); its key stays on this machine.
@@ -328,6 +331,7 @@ export default function studioDev({ site, builds } = {}) {
 				appChanges,
 				drive,
 				driveText,
+				articleFilesText,
 				terminals,
 				tasks,
 				miniApps,

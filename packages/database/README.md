@@ -6,7 +6,7 @@ RetainNote 的数据库视图（`src/studio/editor/database/`，React）和服�
 
 | 文件 | 内容 |
 |---|---|
-| `config.ts` | `readConfig` / `writeConfig`：数据库块的设置；列的种类 `COLUMN_TYPES`、值的转换 `coerceValue`、显示 `shown` / `shownDate`；视图（表格、看板……）、筛选 `filterOps`、排序、汇总 `calculate` |
+| `config.ts` | `readConfig` / `writeConfig`：数据库块的设置；列的种类 `COLUMN_TYPES`、值的转换 `coerceValue`、显示 `shown` / `shownDate`；视图（表格、看板、画廊：画廊的卡片预览 `cover`、卡片大小 `cardSize`）、筛选 `filterOps`、排序、汇总 `calculate` |
 | `clipboard.ts` | 表格选中的格子复制成文字（`copiedText`、`tableText`），粘贴的文字按列的种类变回值（`pastedValue`） |
 | `blocks.mjs` | 文章里的 ```database 块：找出来（`databaseBlocks`）、引用另一个数据库（`referenceText`、`sourceOf`）、页面改名时跟着改（`relinkDatabases`） |
 

@@ -14,6 +14,10 @@ import { t } from '@blog/i18n/index.mjs';
  * `.studio-text/` in the drive, at the same path (`组会/第3次.pptx.txt`).
  * `index.json` there says which version of each file it was made from, so
  * only what changed is read again.
+ *
+ * The same for the files attached to the pages (their img/ and assets/,
+ * articles/article-files-text.mjs): those words kept elsewhere (`textFolder`),
+ * only some of the files read (`include`).
  */
 
 export const TEXT_FOLDER = '.studio-text';
@@ -137,9 +141,16 @@ function snippetAt(text, at, length) {
  * answers from what is there.
  */
 export class DriveText {
-	/** @param {{ root(): Promise<string | null> }} drive */
-	constructor(drive, { pdftotext = findPdftotext(), staleAfter = 30_000 } = {}) {
+	/**
+	 * @param {{ root(): Promise<string | null> }} drive
+	 * @param {{ pdftotext?: string | null, staleAfter?: number, textFolder?: (root: string) => string, include?: (path: string, folder: boolean) => boolean }} [options]
+	 *   `textFolder`: where the words are kept (`.studio-text/` in the folder read); `include`: which files and folders
+	 *   are read (a folder left out, nothing in it).
+	 */
+	constructor(drive, { pdftotext = findPdftotext(), staleAfter = 30_000, textFolder = (root) => join(root, TEXT_FOLDER), include = () => true } = {}) {
 		this.drive = drive;
+		this.textFolder = textFolder;
+		this.include = include;
 		this.pdftotext = pdftotext;
 		this.staleAfter = staleAfter;
 		this.refreshing = null;
@@ -150,7 +161,7 @@ export class DriveText {
 
 	async #manifest(root) {
 		try {
-			const read = JSON.parse(await readFile(join(root, TEXT_FOLDER, MANIFEST), 'utf8'));
+			const read = JSON.parse(await readFile(join(this.textFolder(root), MANIFEST), 'utf8'));
 			if (read?.version !== VERSION || !read.files || typeof read.files !== 'object') return { version: VERSION, files: {} };
 			// The file is in the drive, which others may write (a shared folder): only paths of the drive are taken,
 			// each a name its words are read from and removed by.
@@ -162,7 +173,7 @@ export class DriveText {
 	}
 
 	async #save(root, manifest) {
-		const target = join(root, TEXT_FOLDER, MANIFEST);
+		const target = join(this.textFolder(root), MANIFEST);
 		await mkdir(dirname(target), { recursive: true });
 		const temporary = `${target}.${process.pid}.tmp`;
 		await writeFile(temporary, JSON.stringify(manifest));
@@ -174,6 +185,7 @@ export class DriveText {
 		for (const entry of await readdir(join(root, folder), { withFileTypes: true }).catch(() => [])) {
 			if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
 			const path = folder ? `${folder}/${entry.name}` : entry.name;
+			if (!this.include(path, entry.isDirectory())) continue;
 			if (entry.isDirectory()) await this.#files(root, path, found);
 			else if (entry.isFile()) {
 				const info = await lstat(join(root, path)).catch(() => null);
@@ -201,7 +213,7 @@ export class DriveText {
 			if (files.has(path)) continue;
 			delete manifest.files[path];
 			this.cache.delete(path);
-			await rm(join(root, TEXT_FOLDER, `${path}.txt`), { force: true });
+			await rm(join(this.textFolder(root), `${path}.txt`), { force: true });
 			unsaved += 1;
 		}
 		for (const [path, { size, modified }] of files) {
@@ -211,7 +223,7 @@ export class DriveText {
 			if (hasText(path, this) && size <= MAX_SOURCE_BYTES) {
 				try {
 					const text = (await extractText(join(root, path), this))?.slice(0, MAX_TEXT_CHARS) ?? '';
-					const target = join(root, TEXT_FOLDER, `${path}.txt`);
+					const target = join(this.textFolder(root), `${path}.txt`);
 					await mkdir(dirname(target), { recursive: true });
 					await writeFile(target, text);
 					entry.text = true;
@@ -227,13 +239,13 @@ export class DriveText {
 				unsaved = 0;
 			}
 		}
-		if (unsaved || !existsSync(join(root, TEXT_FOLDER, MANIFEST))) await this.#save(root, manifest);
+		if (unsaved || !existsSync(join(this.textFolder(root), MANIFEST))) await this.#save(root, manifest);
 		this.finished.set(root, Date.now());
 	}
 
 	/** Starts a refresh when the last one is old, and waits for it up to `wait` ms; whether one is still running. */
 	async #fresh(root, wait) {
-		const stale = Date.now() - (this.finished.get(root) ?? 0) > this.staleAfter || !existsSync(join(root, TEXT_FOLDER, MANIFEST));
+		const stale = Date.now() - (this.finished.get(root) ?? 0) > this.staleAfter || !existsSync(join(this.textFolder(root), MANIFEST));
 		if (!this.refreshing && stale) void this.refresh().catch(() => {});
 		if (this.refreshing) await Promise.race([this.refreshing.catch(() => {}), new Promise((resolve) => setTimeout(resolve, wait))]);
 		return Boolean(this.refreshing);
@@ -242,7 +254,7 @@ export class DriveText {
 	async #text(root, path, stamp) {
 		const cached = this.cache.get(path);
 		if (cached?.stamp === stamp) return cached.text;
-		const text = await readFile(join(root, TEXT_FOLDER, `${path}.txt`), 'utf8').catch(() => '');
+		const text = await readFile(join(this.textFolder(root), `${path}.txt`), 'utf8').catch(() => '');
 		this.cache.set(path, { stamp, text });
 		return text;
 	}
@@ -261,7 +273,7 @@ export class DriveText {
 
 	/** A file's words as kept (`texts` gave its path); empty when they are gone. */
 	text(root, path) {
-		return isDrivePath(path) ? readFile(join(root, TEXT_FOLDER, `${path}.txt`), 'utf8').catch(() => '') : Promise.resolve('');
+		return isDrivePath(path) ? readFile(join(this.textFolder(root), `${path}.txt`), 'utf8').catch(() => '') : Promise.resolve('');
 	}
 
 	/**

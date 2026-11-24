@@ -104,6 +104,14 @@ export async function searchArticles(query: string, signal?: AbortSignal): Promi
 	return (await request<{ results: SearchResult[] }>(`/api/retainnote/search?${new URLSearchParams({ q: query })}`, { signal })).results;
 }
 
+/** A file attached to a page (its img/, assets/) whose words hold what was searched for: where, and the words round it. */
+export type ArticleFileHit = { slug: string; path: string; snippet: string };
+
+/** The files attached to the pages whose words hold `query` (a PDF, a Word file, a log); `indexing`: not all read yet. */
+export function searchArticleFiles(query: string, signal?: AbortSignal): Promise<{ results: ArticleFileHit[]; indexing: boolean }> {
+	return request(`/api/retainnote/search/files?${new URLSearchParams({ q: query })}`, { signal });
+}
+
 /** Which articles have changes not committed to git. */
 export function gitStatus(): Promise<GitStatus> {
 	return request('/api/retainnote/git');

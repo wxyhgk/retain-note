@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { driveHas, editor, fixtureHas, openStudio, resetDrive, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { driveHas, editor, fixtureHas, openStudio, removeArticle, resetDrive, resetFixture, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
 
 // The drive (资料库): a folder of the author's, browsed in the Studio, its files previewed and copied into articles.
 
@@ -127,6 +128,32 @@ test('⌘K finds files of the drive by their words, and shows the one chosen', a
 	// The words are kept beside the drive, for an AI to read.
 	expect(driveHas('.studio-text/组会/2026 秋/优化报告.docx.txt')).toBe(true);
 	await expect(page_(page).locator('.drive-name', { hasText: '.studio-text' })).toHaveCount(0);
+});
+
+test('⌘K finds a file attached to a page by its words (its assets/), after the pages; chosen, the page opened and the file shown', async ({ page }) => {
+	writeArticle('attached-report', '---\ntitle: 带附件的页面\npubDate: 2026-10-01\ndraft: true\n---\n\n正文没有那几个字。\n');
+	mkdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'attached-report', 'assets'), { recursive: true });
+	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'attached-report', 'assets', '组会报告.docx'), fixture('report.docx'));
+	try {
+		await page.reload();
+		await page.keyboard.press('ControlOrMeta+k');
+		await page.locator('#quick-find-input').fill('收敛四项');
+		const attached = page.locator('.quick-find-item', { has: page.locator('.quick-find-where') });
+		await expect(attached.locator('.quick-find-title')).toHaveText(['组会报告.docx「带附件的页面」的附件'], { timeout: 20_000 });
+		await expect(attached.locator('.quick-find-snippet')).toHaveText('收敛四项都达标。');
+		// After it, the drive's (they follow the pages' own).
+		const titles = await page.locator('.quick-find-item .quick-find-title').allTextContents();
+		expect(titles.indexOf('组会报告.docx「带附件的页面」的附件')).toBeLessThan(titles.indexOf('优化报告.docx'));
+		await attached.click();
+		await expect(page.locator('#article-title-input')).toHaveValue('带附件的页面');
+		await expect(page.locator('.office-viewer-body')).toContainText('水分子的几何优化报告');
+		// Its words kept in the notes' cache, not beside the page.
+		const blog = process.env.RETAINNOTE_BLOG_DIR!;
+		expect(existsSync(join(blog, '.retainnote-cache', 'file-text', 'attached-report', 'assets', '组会报告.docx.txt'))).toBe(true);
+		expect(existsSync(join(blog, 'attached-report', 'assets', '.studio-text'))).toBe(false);
+	} finally {
+		removeArticle('attached-report');
+	}
 });
 
 test('问 AI: the file and where its words are, typed into a shell in the drive', async ({ page }) => {

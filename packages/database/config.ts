@@ -16,7 +16,7 @@
  * Its name is its page's title. The rows are the pages under its page (server/articles/databases.mjs), each row's
  * values its own.
  *
- * Several views (as Notion's: 表格, 看板, each its own filters, order, groups, workings, hidden columns and widths): the
+ * Several views (as Notion's: 表格, 看板, 画廊, each its own filters, order, groups, workings, hidden columns and widths): the
  * columns (names, kinds, choices) and the template stay the database's, the rest each view's own, in `views`:
  *
  *     { "columns": [...], "views": [{ "id": "a1b2c3", "name": "全部", "type": "table" }, { "id": "d4e5f6", "name": "按状态", "type": "board", "group": "状态", "hidden": ["能量"] }] }
@@ -47,7 +47,16 @@ export type Sort = { column: string; dir: 'asc' | 'desc' };
  */
 export type FilterOp = 'contains' | 'not-contains' | 'is' | 'is-not' | 'gt' | 'lt' | 'ge' | 'le' | 'before' | 'after' | 'any' | 'none' | 'checked' | 'empty' | 'not-empty';
 export type Filter = { column: string; op: FilterOp; value: string | string[] };
-export type ViewType = 'table' | 'board';
+export type ViewType = 'table' | 'board' | 'gallery';
+export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery'];
+/**
+ * What a gallery's cards show at their top (as Notion's 卡片预览): the row's page's picture (its cover, else the first
+ * picture in it), a 网址 column's (a picture's address), or nothing.
+ */
+export type CoverSource = 'page' | 'none' | { column: string };
+/** How big a gallery's cards are (as Notion's 卡片大小). */
+export type CardSize = 'small' | 'medium' | 'large';
+export const CARD_SIZES: CardSize[] = ['small', 'medium', 'large'];
 /** A view's own settings (the shown one's are also `DatabaseConfig`'s own fields, its columns' hidden, width, wrap). */
 export type ViewSettings = {
 	/** Its own (6 letters and digits); '' for the one view of a database written before there were several. */
@@ -67,6 +76,9 @@ export type ViewSettings = {
 	hidden: string[];
 	wrap: string[];
 	widths: Record<string, number>;
+	/** A gallery's: what its cards show at their top, and how big they are. */
+	cover: CoverSource;
+	cardSize: CardSize;
 };
 
 export type DatabaseConfig = {
@@ -75,7 +87,7 @@ export type DatabaseConfig = {
 	/** The name of a block from before (now its page's title). */
 	title: string;
 	columns: Column[];
-	view: 'table' | 'board';
+	view: ViewType;
 	/** The order, the first deciding, the next between those equal by it…; none: the tree's. */
 	sorts: Sort[];
 	filter: Filter[];
@@ -93,6 +105,9 @@ export type DatabaseConfig = {
 	tableGroup: string | null;
 	/** What is worked out of each column under the table (by its name; 标题's count unless said otherwise). */
 	calcs: Record<string, CalcKind>;
+	/** A gallery's: what its cards show at their top, and how big they are. */
+	cover: CoverSource;
+	cardSize: CardSize;
 	/**
 	 * All its views, the one shown (`viewIndex`; the first, as read and as handed around) among them: the fields above
 	 * are that one's, and are what is kept of it when written.
@@ -123,7 +138,14 @@ export type CalcKind =
 	| 'unchecked'
 	| 'checked-percent';
 const CALC_KINDS: CalcKind[] = ['none', 'count', 'filled', 'empty', 'unique', 'filled-percent', 'empty-percent', 'sum', 'average', 'median', 'min', 'max', 'range', 'earliest', 'latest', 'span', 'checked', 'unchecked', 'checked-percent'];
-export type Row = { slug: string; title: string; icon: string; props: Record<string, unknown> };
+export type Row = {
+	slug: string;
+	title: string;
+	icon: string;
+	props: Record<string, unknown>;
+	/** Its page's picture as written in it (its cover, else the first picture in it: `./img/a.png`); none: ''. */
+	cover?: string;
+};
 
 /** The title column: every row's own, not among `columns`. */
 export const TITLE = '标题'; // i18n-ignore: a column's name, as it is written into the article
@@ -220,7 +242,7 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 	return {
 		id: typeof raw.id === 'string' && VIEW_ID.test(raw.id) ? raw.id : '',
 		name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '',
-		type: raw.type === 'board' ? 'board' : 'table',
+		type: VIEW_TYPES.includes(raw.type as ViewType) ? (raw.type as ViewType) : 'table',
 		sorts: sorts.filter((sort, index) => sort && named.has(sort.column) && (sort.dir === 'asc' || sort.dir === 'desc') && sorts.findIndex((other) => other?.column === sort.column) === index).map((sort) => ({ column: sort.column, dir: sort.dir })),
 		filter: filters
 			.filter((each) => each && typeof each.column === 'string' && named.has(each.column))
@@ -242,7 +264,19 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 				.filter(([name, width]) => named.has(name) && name !== TITLE && typeof width === 'number' && width >= 60)
 				.map(([name, width]) => [name, Math.round(Math.min(width as number, 1200))]),
 		),
+		cover: readCover(raw.cover, columns),
+		cardSize: CARD_SIZES.includes(raw.cardSize as CardSize) ? (raw.cardSize as CardSize) : 'medium',
 	};
+}
+
+/** A gallery's cover as written: nothing, a 网址 column there is, else the page's picture. */
+function readCover(raw: unknown, columns: Column[]): CoverSource {
+	if (raw === 'none') return 'none';
+	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+		const name = (raw as { column?: unknown }).column;
+		if (typeof name === 'string' && columns.some((column) => column.name === name && column.type === 'url')) return { column: name };
+	}
+	return 'page';
 }
 
 /** The view `index` shown: its settings the config's own fields (its columns' hidden, width, wrap among them). */
@@ -270,6 +304,8 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 		titleWrap: view.titleWrap,
 		titleWidth: view.titleWidth,
 		openAs: view.openAs,
+		cover: view.cover,
+		cardSize: view.cardSize,
 		views: config.views,
 		viewIndex: at,
 	} as DatabaseConfig;
@@ -293,6 +329,8 @@ export function keptViews(config: DatabaseConfig): ViewSettings[] {
 		hidden: columns.filter((column) => column.hidden).map((column) => column.name),
 		wrap: columns.filter((column) => column.wrap).map((column) => column.name),
 		widths: Object.fromEntries(columns.filter((column) => column.width).map((column) => [column.name, column.width!])),
+		cover: config.cover ?? 'page',
+		cardSize: config.cardSize ?? 'medium',
 	};
 	const shared = columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
 	const views = config.views.length ? config.views : [shownView];
@@ -317,6 +355,7 @@ export function renamedInViews(views: ViewSettings[], from: string, to: string):
 		hidden: view.hidden.map(named),
 		wrap: view.wrap.map(named),
 		widths: Object.fromEntries(Object.entries(view.widths).map(([name, width]) => [named(name), width])),
+		cover: typeof view.cover === 'object' ? { column: named(view.cover.column) } : view.cover,
 	}));
 }
 
@@ -346,12 +385,19 @@ export function newView(config: DatabaseConfig, type: ViewType, name: string): V
 		hidden: [],
 		wrap: [],
 		widths: {},
+		cover: 'page',
+		cardSize: 'medium',
 	};
 }
 
 /** How a view's tab names it: its name, else its kind. */
 export function viewName(view: Pick<ViewSettings, 'name' | 'type'>): string {
-	return view.name || (view.type === 'board' ? t('看板') : t('表格'));
+	return view.name || layoutName(view.type);
+}
+
+/** A layout's name: 表格, 看板, 画廊. */
+export function layoutName(type: ViewType): string {
+	return type === 'board' ? t('看板') : type === 'gallery' ? t('画廊') : t('表格');
 }
 
 /** The settings as the block keeps them: what is as a new one has it left out. */
@@ -374,6 +420,8 @@ export function writeConfig(config: DatabaseConfig): string {
 		if (shown.tableGroup) kept.tableGroup = shown.tableGroup;
 		if (shown.openAs === 'page') kept.openAs = 'page';
 		if (Object.keys(shown.calcs).length) kept.calcs = shown.calcs;
+		if (shown.cover !== 'page') kept.cover = shown.cover;
+		if (shown.cardSize !== 'medium') kept.cardSize = shown.cardSize;
 		return JSON.stringify(kept, null, 2);
 	}
 	kept.columns = config.columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
@@ -404,6 +452,8 @@ function viewText(view: ViewSettings): Record<string, unknown> {
 	if (view.hidden.length) kept.hidden = view.hidden;
 	if (view.wrap.length) kept.wrap = view.wrap;
 	if (Object.keys(view.widths).length) kept.widths = view.widths;
+	if (view.cover !== 'page') kept.cover = view.cover;
+	if (view.cardSize !== 'medium') kept.cardSize = view.cardSize;
 	return kept;
 }
 

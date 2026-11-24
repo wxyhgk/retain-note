@@ -23,6 +23,30 @@ class DatabaseError extends Error {
 	}
 }
 
+/**
+ * The first picture a page's text shows (`![…](./img/a.png)`, `<img src="…">`), as written; '' : none. Not one in a
+ * code block (a ``` or ~~~ fence), not a web page's address that is not a picture's.
+ */
+export function firstPicture(body) {
+	let fence = null;
+	for (const line of String(body).split('\n')) {
+		const opens = /^\s{0,3}(`{3,}|~{3,})/u.exec(line);
+		if (fence) {
+			if (opens && opens[1][0] === fence[0] && opens[1].length >= fence.length && !line.trim().slice(opens[1].length).trim()) fence = null;
+			continue;
+		}
+		if (opens) {
+			fence = opens[1];
+			continue;
+		}
+		const markdown = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/u.exec(line);
+		const html = /<img\b[^>]*\bsrc=["']([^"']+)["']/iu.exec(line);
+		const found = [markdown, html].filter(Boolean).sort((one, other) => one.index - other.index)[0];
+		if (found) return found[1];
+	}
+	return '';
+}
+
 /** A database page's text: its settings in a ```database block, nothing else. */
 const definitionBody = (config) => `\`\`\`database\n${writeConfig(config)}\n\`\`\``;
 
@@ -87,7 +111,9 @@ export class Databases {
 		const rows = [];
 		for (const article of all.filter((each) => each.parent === slug)) {
 			const { source } = await this.articles.read(article.slug);
-			const props = parseArticleSource(source).frontmatter?.props;
+			const parsed = parseArticleSource(source);
+			const props = parsed.frontmatter?.props;
+			const cover = typeof parsed.frontmatter?.heroImage === 'string' && parsed.frontmatter.heroImage.trim() ? parsed.frontmatter.heroImage.trim() : firstPicture(parsed.content ?? '');
 			rows.push({
 				slug: article.slug,
 				title: article.untitled ? '' : article.title,
@@ -95,6 +121,7 @@ export class Databases {
 				order: article.order ?? null,
 				modified: article.modified ?? null,
 				props: props && typeof props === 'object' && !Array.isArray(props) ? props : {},
+				...(cover ? { cover } : {}),
 			});
 		}
 		return rows.sort((left, right) => (left.order ?? Infinity) - (right.order ?? Infinity) || left.title.localeCompare(right.title, 'zh-CN', { numeric: true }));

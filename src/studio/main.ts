@@ -969,6 +969,10 @@ const quickFind = createQuickFind({
 		showView('drive');
 		void drive.page.reveal(path);
 	},
+	async openArticleFile(slug, path) {
+		await pages.openAt(slug);
+		if (session.slug === slug) openArticleFile(path);
+	},
 	openChat: (id) => chat.openChat(id),
 	openSearchSettings: () => openSettings('ai-search'),
 	// `> …`: the plugins' commands, each app (opened, or at a command it gives), and making one.

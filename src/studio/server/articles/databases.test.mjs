@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { ArticleHistory } from './article-history.mjs';
 import { ArticleRepository } from './article-repository.mjs';
-import { coerceValue, Databases } from './databases.mjs';
+import { coerceValue, Databases, firstPicture } from './databases.mjs';
 
 async function fixture(t) {
 	const project = await mkdtemp(join(tmpdir(), 'studio-databases-'));
@@ -176,4 +176,20 @@ test('several values of a row at once: one write, one version kept, each as its 
 	assert.match(await readFile(join(blogRoot, 'a', 'index.md'), 'utf8'), /^props: \{ "能量": -76\.41, "收敛": true \}$/mu);
 	assert.equal((await history.list('a')).length, 1);
 	await assert.rejects(databases.setValues('a', [{ column: '能量', type: 'formula', value: 1 }]), /没有这种列/u);
+});
+
+test('a row’s picture for a gallery: its cover, else the first picture in its text (not one in a code block)', async (t) => {
+	const { articles, databases } = await fixture(t);
+	await databases.addRow('runs', { slug: 'with-picture', title: '有图', body: '文字\n\n```md\n![不是](./img/code.png)\n```\n\n![结构](./img/mol.png "标题") 和 ![第二张](./img/b.png)\n' });
+	await databases.addRow('runs', { slug: 'plain', title: '没图', body: '只有字' });
+	await databases.addRow('runs', { slug: 'covered', title: '封面', body: '![正文的](./img/body.png)' });
+	const { source, revision } = await articles.read('covered');
+	await articles.save('covered', { source: source.replace(/^---\n/u, '---\nheroImage: ./img/cover.jpg\n'), expectedRevision: revision });
+	const rows = Object.fromEntries((await databases.rows('runs')).map((row) => [row.slug, row.cover]));
+	assert.deepEqual(rows, { 'with-picture': './img/mol.png', plain: undefined, covered: './img/cover.jpg' });
+
+	assert.equal(firstPicture('<p><img class="a" src="./img/x.svg"></p> ![y](./img/y.png)'), './img/x.svg');
+	assert.equal(firstPicture('~~~\n![a](a.png)\n~~~\n![b](<./img/b.png>)'), './img/b.png');
+	assert.equal(firstPicture('````\n```\n![a](a.png)\n````\n'), '');
+	assert.equal(firstPicture('没有图，[链接](./a.png)'), '');
 });
