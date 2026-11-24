@@ -12,18 +12,18 @@ test('the outline lists the headings and takes the editor to one', async ({ page
 	const outline = page.locator('#editor-outline');
 	await expect(outline.locator('.outline-marks i')).toHaveCount(3);
 	await outline.locator('.outline-marks').hover();
-	await expect(outline.locator('ol a')).toHaveText(['第一节', '第二节', '小节']);
-	await expect(outline.locator('ol li').nth(2)).toHaveClass(/child/);
-	await outline.locator('ol a', { hasText: '第二节' }).click();
+	await expect(outline.locator('a.outline-item')).toHaveText(['第一节', '第二节', '小节']);
+	await expect(outline.locator('a.outline-item').nth(2)).toHaveClass(/child/);
+	await outline.locator('a.outline-item', { hasText: '第二节' }).click();
 	await expect(editor(page).locator('h2', { hasText: '第二节' })).toBeInViewport();
-	await expect(outline.locator('ol a[aria-current]')).toHaveText('第二节');
+	await expect(outline.locator('a.outline-item[aria-current]')).toHaveText('第二节');
 
 	// Words typed in a paragraph: the outline is as it was, not drawn again (its entries the same elements).
-	await outline.locator('ol li').first().evaluate((item) => ((item as HTMLElement & { kept?: boolean }).kept = true));
+	await outline.locator('a.outline-item').first().evaluate((item) => ((item as HTMLElement & { kept?: boolean }).kept = true));
 	await editor(page).locator('p', { hasText: /^结尾。$/u }).click();
 	await page.keyboard.type('又');
 	await page.waitForTimeout(600);
-	expect(await outline.locator('ol li').first().evaluate((item) => Boolean((item as HTMLElement & { kept?: boolean }).kept))).toBe(true);
+	expect(await outline.locator('a.outline-item').first().evaluate((item) => Boolean((item as HTMLElement & { kept?: boolean }).kept))).toBe(true);
 
 	// A heading typed in is in the outline a moment later.
 	await editor(page).locator('p', { hasText: /^结尾。又$/u }).click();

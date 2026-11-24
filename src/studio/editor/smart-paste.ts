@@ -9,6 +9,7 @@ import { $prose } from '@milkdown/utils';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import type { ArticleLinkHost } from './article-links.ts';
 import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
+import { FORMULA_BLOCK_ATTRIBUTE } from '@blog/editor-kit/math/formula-copy.ts';
 
 /**
  * Pasting an address, as Notion takes it:
@@ -212,6 +213,17 @@ export function formulasAsText(html: string): string {
 	const write = (holder: Element, tex: string, display: boolean) =>
 		holder.replaceWith(page.createTextNode(display ? `$$${tex}$$` : `$${tex}$`));
 	const annotation = (root: Element) => root.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
+	// Copied from the editor (formula-copy.ts): a formula block as its code block again, its TeX from the MathML's
+	// alttext; an inline formula's own element is read as it is (its TeX in data-value), its MathML let go.
+	for (const holder of [...page.querySelectorAll(`[${FORMULA_BLOCK_ATTRIBUTE}]`)]) {
+		const pre = page.createElement('pre');
+		for (const { name, value } of [...holder.attributes]) if (name !== FORMULA_BLOCK_ATTRIBUTE) pre.setAttribute(name, value);
+		const code = page.createElement('code');
+		code.textContent = holder.querySelector('math')?.getAttribute('alttext') ?? holder.textContent ?? '';
+		pre.append(code);
+		holder.replaceWith(pre);
+	}
+	for (const own of [...page.querySelectorAll('span[data-type="math_inline"]')]) own.replaceChildren();
 	for (const holder of [...page.querySelectorAll('.katex-display, .katex')]) {
 		if (!holder.isConnected) continue;
 		const tex = annotation(holder);

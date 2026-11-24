@@ -10,6 +10,7 @@
 | `line-breaks.mjs` | `breakIntoLines`：太长的行间公式照书上的排法断成几行（`aligned`：按关系符一行一个，否则在 `+` `−` 处断）。源码不改，只是多画一份 |
 | `flat-formulas.mjs` | KaTeX 用 `position: relative` 摆的上下标、分子分母改用 margin 摆（`.vlist-flat`）：样子不变，WebKit 里不再每个都占一层 |
 | `render.ts` | `renderMathHtml(latex, display, labels?, { marks, mathml })`：RetainNote 里画一个公式（带 mhchem，出错不抛，结果里有 `error`）；`useMacros`、`currentMacros`：当前文章的宏 |
+| `mathml.ts` | `formulaMathml(latex, display)`：只有 MathML 的公式（去掉 KaTeX 的 TeX 注释，TeX 放在 `alttext`），复制给 Word 用；当前文章的宏照用；KaTeX 读不了时是 null |
 | `browser/fit-formulas.ts` | `keepFormulasFitted(root)`：页面里比一行宽的行间公式先换成断好的几行（`.katex-broken`），还宽就缩小到 60%，再宽才横向滚动 |
 | `plugins/rehype-katex-mhchem.mjs` | 博客构建画公式的 rehype 插件：同样的选项、宏、编号；能断行的公式在后面藏一份断好的；画不出的公式、找不到的引用、重复的标签记在 `file.messages` 里（发布前检查列出来） |
 | `plugins/remark-math-brackets.mjs` | `\(…\)`、`\[…\]` 写法也读成公式（`@blog/markdown/syntax.mjs` 和编辑器都用） |

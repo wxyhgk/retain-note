@@ -8,6 +8,7 @@ import { FindReplace } from '../articles/find-replace.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleProperties } from '../../../articles/schemas.mjs';
 import { describeLines } from '../../ai/note-citations.ts';
+import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /**
  * The articles: the list and search, one read, saved, deleted and put back,
@@ -200,6 +201,14 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 		const { source } = await articles.snapshot(slug);
 		const lines = describeLines(source, from, to);
 		return { slug, title: articleProperties(source, slug).title, total: (lines ?? describeLines(source, 1))?.total ?? 0, lines };
+	});
+	// A glance at an article, for a link to it pointed at (editor/link-preview.ts) and for linking to one of its headings
+	// (the `#` of 链接到页面): its title, its headings with the ids the blog gives them, and its first words, or those
+	// under the heading `heading` (an id; none such: the first words). Formulas in the words as `{ math }`.
+	api.get('/articles/:slug/glance', async ({ params: { slug }, query }) => {
+		const { source } = await articles.snapshot(slug);
+		const { heading, words } = articleGlance(source, query.get('heading') ?? '');
+		return { slug, title: articleProperties(source, slug).title, headings: headingAnchors(source), heading, words };
 	});
 	// The articles that link to this one.
 	api.get('/articles/:slug/backlinks', async ({ params }) => ({ backlinks: await articles.backlinks(params.slug, { site }) }));

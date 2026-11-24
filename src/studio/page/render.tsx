@@ -166,7 +166,7 @@ export async function renderStudioPage({ root, acceptLanguage }: { root: string;
 					<div id="crepe-editor" class="crepe-host math-editor block-editor" aria-label="${say.editor}"></div>
 					</div>
 					<nav id="editor-outline" class="outline-rail" aria-label="${say.outline}" hidden>
-						<div class="outline-pop"><ol></ol></div>
+						<div class="outline-pop"><div class="outline-list"></div></div>
 						<div class="outline-marks" aria-hidden="true"></div>
 					</nav>
 				</section>

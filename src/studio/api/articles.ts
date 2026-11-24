@@ -2,6 +2,7 @@ import type { HastElement } from '@blog/markdown/code-files/render.mjs';
 import type { ArticleIssue, ArticlePayload, ArticleSummary, Backlink, GitStatus, HistoryEntry, HistoryReason, SearchResult } from '../types.ts';
 import type { CitedLines } from '../ai/note-citations.ts';
 import { articleApi, jsonOptions, request } from './http.ts';
+import type { GlanceWord, HeadingAnchor } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /** The articles (server/routes/articles.mjs): read, made, saved, moved, renamed, looked through, their kept versions. */
 
@@ -205,4 +206,12 @@ export async function readVersion(slug: string, name: string): Promise<string> {
 /** Adds the work with this DOI to the article's assets/refs.bib (asking doi.org); its key. */
 export async function addReference(slug: string, doi: string): Promise<{ key: string; added: boolean }> {
 	return request(`/api/retainnote/articles/${encodeURIComponent(slug)}/references`, jsonOptions('POST', { doi }));
+}
+
+/** A glance at an article (routes/articles.mjs `/glance`): its title, its headings with the blog's ids, its first words or those under `heading`. */
+export type ArticleGlance = { slug: string; title: string; headings: HeadingAnchor[]; heading: HeadingAnchor | null; words: GlanceWord[] };
+
+export function articleGlance(slug: string, heading = '', signal?: AbortSignal): Promise<ArticleGlance> {
+	const query = heading ? `?${new URLSearchParams({ heading })}` : '';
+	return request<ArticleGlance>(`/api/retainnote/articles/${encodeURIComponent(slug)}/glance${query}`, { signal });
 }

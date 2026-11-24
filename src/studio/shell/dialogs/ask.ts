@@ -124,7 +124,7 @@ let givenUp: (() => void) | null = null;
 
 /** ⌘K, and the questions asked through it (shell/dialogs/QuickFindDialog.tsx): which article to link, where pages go. */
 export function createQuickFind(host: QuickFindHost) {
-	function ask<T>(mode: 'pick' | 'place' | 'mention', more: { excluded?: Set<string>; placeholder?: string; files?: Array<{ path: string; size?: number }> } = {}): Promise<T | null> {
+	function ask<T>(mode: 'pick' | 'place' | 'mention', more: { excluded?: Set<string>; placeholder?: string; files?: Array<{ path: string; size?: number }>; current?: string | null } = {}): Promise<T | null> {
 		givenUp?.();
 		return new Promise((resolve) => {
 			let answered = false;
@@ -169,8 +169,11 @@ export function createQuickFind(host: QuickFindHost) {
 			}
 			return ask<string>('place', { excluded, placeholder: moving.length > 1 ? t('把 {count} 个页面移到哪个页面下面…', { count: moving.length }) : t('移到哪个页面下面…') });
 		},
-		/** Asks which article: one there is, a new one to make (its title typed), or null when given up. */
-		pick: (): Promise<Picked | null> => ask<Picked>('pick'),
+		/**
+		 * Asks which article: one there is (at one of its headings, typed after `#`; `#` alone: the open one's,
+		 * `current`), a new one to make (its title typed), or null when given up.
+		 */
+		pick: (current: string | null = null): Promise<Picked | null> => ask<Picked>('pick', { current }),
 		/** `@`: which page, file of the open article (`files`) or file of the drive to put in; null when given up. */
 		mention: (files: Array<{ path: string; size?: number }>): Promise<Mentioned | null> => ask<Mentioned>('mention', { files }),
 	};

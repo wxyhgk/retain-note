@@ -9,6 +9,7 @@ import { fuzzyFilter, fuzzyMarks, prepareFuzzy } from '../../common/fuzzy-find';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { Finder, type FinderRow } from './Finder';
 import { mentionDates } from '../../editor/mention-dates';
+import type { HeadingAnchor } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /** What the quick find needs from the Studio around it. */
 export type QuickFindHost = {
@@ -26,13 +27,15 @@ export type QuickFindHost = {
 	openSearchSettings(): void;
 	/** What can be run from here (`> …`, as Emacs's M-x): the plugins', the apps', the Studio's. */
 	commands(): Promise<QuickCommand[]>;
+	/** A page's headings, with the blog's ids for them (`页面#标题` when linking). */
+	headings?(slug: string): Promise<HeadingAnchor[]>;
 };
 
 /** A command ⌘K runs: what it says, its mark, its keys (if it has some). */
 export type QuickCommand = { key: string; label: string; icon?: string; hint?: string; run(): void };
 
 /** What was picked when an article was asked for: one there is, or a new page under the open one, of this title. */
-export type Picked = { slug: string } | { create: string };
+export type Picked = { slug: string; heading?: { id: string; text: string } } | { create: string };
 
 /** What `@` puts in (`mention`): a page, a file of the open article, a file of the drive (copied into it), a date. */
 export type Mentioned = { slug: string } | { file: string } | { drive: string } | { date: string };
@@ -44,7 +47,7 @@ export type Mentioned = { slug: string } | { file: string } | { drive: string } 
  */
 export type QuickFindAsk = { round: number; host: QuickFindHost } & (
 	| { mode: 'find' }
-	| { mode: 'pick'; done(picked: Picked | null): void }
+	| { mode: 'pick'; current?: string | null; done(picked: Picked | null): void }
 	| { mode: 'place'; excluded: Set<string>; placeholder: string; done(parent: string | null): void }
 	| { mode: 'mention'; files: Array<{ path: string; size?: number }>; done(picked: Mentioned | null): void }
 );
@@ -53,7 +56,10 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; attached?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; attached?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string; heading?: { id: string; text: string } };
+
+/** Where, in what is typed to link a page, its heading begins (`页面#标题`); -1 when not asked for. */
+const headingMark = (query: string) => query.search(/[#＃]/u);
 
 /** What is typed to find commands, as in VS Code: `>` and their words. */
 const COMMANDS = '>';
@@ -112,6 +118,52 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	}
 
 	const commands = useRef<QuickCommand[]>([]);
+	/** The headings of the pages asked about after `#`, by page (asked of the server once). */
+	const headingsOf = useRef(new Map<string, HeadingAnchor[] | 'asking'>());
+
+	/** Linking a page: `页面#标题`: the headings of the page named (`#` alone: the open one's), those matching what follows. */
+	function headingRows(query: string): Row[] {
+		if (ask.mode !== 'pick') return [];
+		const at = headingMark(query);
+		const named = query.slice(0, at).trim();
+		const wanted = query.slice(at + 1).trim();
+		const page = named ? filterArticles(host.articles(), named)[0] : host.articles().find((entry) => entry.slug === ask.current);
+		if (!page) return [];
+		const known = headingsOf.current.get(page.slug);
+		if (!known || known === 'asking') {
+			if (!known) askHeadings(page.slug);
+			return [{ key: 'h:asking', slug: '', title: t('正在读「{title}」的标题…', { title: page.title }), icon: '…' }];
+		}
+		const headings = fuzzyFilter(known, wanted, { title: (heading) => heading.text });
+		return headings.map((heading) => ({
+			key: `h:${page.slug}:${heading.id}`,
+			slug: page.slug,
+			heading: { id: heading.id, text: heading.text },
+			title: heading.text,
+			icon: '#',
+			snippet: page.title,
+			...(wanted ? { marks: fuzzyMarks(wanted, heading.text) } : {}),
+		}));
+	}
+
+	/** A page's headings asked for; once they come, what is offered for what is typed shown anew. */
+	function askHeadings(slug: string): void {
+		if (!host.headings) return;
+		headingsOf.current.set(slug, 'asking');
+		host.headings(slug).then(
+			(headings) => headingsOf.current.set(slug, headings.filter((heading) => heading.top)),
+			() => headingsOf.current.set(slug, []),
+		).then(() => {
+			setQuery((now) => {
+				if (headingMark(now) >= 0) {
+					const next = atOnce(now.trim());
+					setRows(next);
+					setSelected(next[0]?.key ?? '');
+				}
+				return now;
+			});
+		});
+	}
 	/** ⌘K searching by meaning (按意思), not by the words typed: notes, the drive's files, the AI's conversations. */
 	const [meaning, setMeaning] = useState(false);
 	/** What the search by meaning says at the foot: indexing still going on, nothing set, an error. */
@@ -144,6 +196,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			const pages = filterArticles(host.articles(), query).filter((entry) => !ask.excluded.has(entry.slug));
 			return [...top, ...pages.map((entry) => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
 		}
+		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
 		const found = filterArticles(host.articles(), query).map((entry) => article(entry, query));
 		// `@`: the open article's files first (those named so, typed), then the pages.
 		if (ask.mode === 'mention') {
@@ -244,7 +297,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 
 	useEffect(() => {
 		const wanted = query.trim();
-		if (ask.mode === 'place' || meaning || !wanted || wanted.startsWith(COMMANDS)) return;
+		if (ask.mode === 'place' || meaning || !wanted || wanted.startsWith(COMMANDS) || (ask.mode === 'pick' && headingMark(wanted) >= 0)) return;
 		const controller = new AbortController();
 		const timer = window.setTimeout(() => {
 			// The drive's files follow the articles; not offered when an article is asked for.
@@ -305,7 +358,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		if (row.command) return commands.current.find((command) => command.key === row.command)?.run();
 		if (ask.mode === 'mention') ask.done(row.date ? { date: row.date } : row.file ? { file: row.file } : row.drivePath ? { drive: row.drivePath } : { slug: row.slug });
 		else if (ask.mode === 'place') ask.done(row.place ?? row.slug);
-		else if (ask.mode === 'pick') ask.done(row.create ? { create: row.create } : { slug: row.slug });
+		else if (ask.mode === 'pick') ask.done(row.create ? { create: row.create } : row.heading ? { slug: row.slug, heading: row.heading } : { slug: row.slug });
 		else if (row.drivePath) host.openDriveFile(row.drivePath);
 		else if (row.attached) host.openArticleFile(row.slug, row.attached);
 		else host.open(row.slug, row.text);
@@ -320,7 +373,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				ask.mode === 'place'
 					? ask.placeholder
 					: ask.mode === 'pick'
-						? t('链接到哪个页面…')
+						? t('链接到哪个页面…（后面打 # 链到它的标题）')
 						: ask.mode === 'mention'
 							? t('插入页面或文件…（这篇的文件、页面、资料库）')
 							: meaning

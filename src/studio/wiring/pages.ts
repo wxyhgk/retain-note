@@ -2,7 +2,7 @@
 import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Newspaper, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
+import { articleGlance, clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, StudioApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
@@ -455,7 +455,11 @@ export function createPages(studio: Studio) {
 			return element ? ([...blocks].reverse().find((candidate) => candidate.contains(element)) ?? element) : undefined;
 		};
 		const block = [...blocks].find((element) => element.textContent?.toLocaleLowerCase('zh-CN').includes(needle)) ?? shownFile();
-		if (!block) return;
+		if (block) light(block);
+	}
+
+	/** `block` of the article in view, marked for a moment (laid over it: the editor redraws its own elements). */
+	function light(block: HTMLElement): void {
 		block.scrollIntoView({ block: 'center' });
 		editorScroll.querySelector('.search-flash')?.remove();
 		const box = block.getBoundingClientRect();
@@ -475,6 +479,31 @@ export function createPages(studio: Studio) {
 		studio.showView('editor');
 		await session.open(slug);
 		if (text && session.slug === slug) requestAnimationFrame(() => showFound(text));
+	}
+
+	/**
+	 * A link to a heading (`/blog/<slug>/#<id>`, the blog's id: heading-anchors.mjs): the article opened there, the
+	 * heading marked. Found by its words (the article as saved names it by its id), else by its place among the page's
+	 * headings; a long article's may come in a moment after it opens.
+	 */
+	async function openHeading(slug: string, id: string): Promise<void> {
+		studio.showView('editor');
+		await session.open(slug);
+		if (session.slug !== slug) return;
+		const anchors = (await articleGlance(slug).catch(() => null))?.headings.filter((anchor) => anchor.top) ?? [];
+		const which = anchors.findIndex((anchor) => anchor.id === id);
+		// Not one of its headings (renamed since, or a formula's `#eq-…`): the article from its top, as before.
+		if (which < 0) return;
+		const wanted = anchors[which]!.text;
+		for (let tries = 0; tries < 20 && session.slug === slug; tries += 1) {
+			const headings = [...editorScroll.querySelectorAll<HTMLElement>('.ProseMirror > :is(h1, h2, h3, h4, h5, h6)')];
+			const heading = headings.find((element) => element.textContent?.trim() === wanted) ?? (headings.length >= anchors.length ? headings[which] : undefined);
+			if (heading) {
+				light(heading);
+				return;
+			}
+			await new Promise((done) => window.setTimeout(done, 100));
+		}
 	}
 
 	/** The open article, as the list knows it, for the actions on a whole article. */
@@ -569,5 +598,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, openHeading, showPageMenu };
 }

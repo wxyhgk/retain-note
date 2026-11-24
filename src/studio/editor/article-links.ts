@@ -9,6 +9,8 @@ import { pageLinked } from './page-line.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { fileKind, fileKindName, fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { linkedArticleFile } from './file-links';
+import type { ArticleGlance } from '../api/articles.ts';
+import { linkedHeading, linkPreviewPlugins } from './link-preview.ts';
 
 /**
  * Links to the blog's other articles, as Notion links its pages: `[[` opens
@@ -28,8 +30,10 @@ import { linkedArticleFile } from './file-links';
 export type ArticleLinkHost = {
 	/** Asks which article to link to; null when given up. */
 	pickArticle(): Promise<{ title: string; href: string } | null>;
-	/** Opens an article of the blog in the Studio. */
-	openArticle(slug: string): void;
+	/** Opens an article of the blog in the Studio; at one of its headings, by the blog's id for it (`#…` of a link). */
+	openArticle(slug: string, heading?: string): void;
+	/** A glance at an article, for a link to it pointed at (link-preview.ts): its title, its first words or a heading's. */
+	glance?(slug: string, heading: string): Promise<ArticleGlance>;
 	/** The title of one of the blog's articles; null when there is none by that name. */
 	articleTitle(slug: string): string | null;
 	/** 页面: a page made under the article shown, to link to; null when it could not be. */
@@ -238,7 +242,9 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						const slug = ARTICLE_ADDRESS.exec(href)?.[2];
 						if (slug) {
 							event.preventDefault();
-							host.openArticle(slug);
+							const heading = linkedHeading(href);
+							if (heading) host.openArticle(slug, heading);
+							else host.openArticle(slug);
 							return true;
 						}
 						if (!/^(?:https?:|mailto:)/iu.test(href)) return false;
@@ -293,5 +299,5 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 				props: { decorations: (state) => pageLinesKey.getState(state) },
 			}),
 	);
-	return [plugin, pages, linkEnds].flat();
+	return [plugin, pages, linkEnds, ...(host.glance ? linkPreviewPlugins(host.glance) : [])].flat();
 }

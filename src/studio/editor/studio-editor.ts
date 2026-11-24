@@ -38,6 +38,7 @@ import type { HastElement } from '@blog/markdown/code-files/render.mjs';
 import { blockwiseMarkdown } from './blockwise-markdown';
 import { isLongArticle, LONG, OPENING, setReach } from '@blog/editor-kit/near-screen.ts';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
+import { formulaCopyPlugins } from '@blog/editor-kit/math/formula-copy.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
 import { pasteFilesPlugin, type PasteFilesHost } from './paste-files';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
@@ -783,6 +784,8 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 		crepe.editor.use(blockFeelPlugins({ scroller, ignore: ['.document-header'] }));
 		crepe.editor.use(inlineMathPlugins);
 		crepe.editor.use(displayMathPlugins);
+		// Copied, formulas go as MathML too: pasted into Word they are equations it can edit.
+		crepe.editor.use(formulaCopyPlugins());
 		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input
 		// reads them too (@blog/editor-kit/syntax.ts).
 		crepe.editor.use(syntaxPlugins);
