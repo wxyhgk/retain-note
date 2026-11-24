@@ -14,6 +14,11 @@ export function watchWrites(listener) {
 	return () => writeListeners.delete(listener);
 }
 
+/** A text this process wrote another way (a page made, its file written once, `wx`): told as `atomicWriteText` tells its own. */
+export function toldWritten(path, content) {
+	for (const listener of writeListeners) listener(path, content);
+}
+
 export async function atomicWriteText(targetPath, content) {
 	const temporaryPath = `${targetPath}.${randomUUID()}.tmp`;
 	try {

@@ -26,6 +26,7 @@ import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { studioChatPage, studioTell } from './studio-agents.mjs';
+import { filesByPage } from '../articles/to-review.mjs';
 
 /**
  * The Studio's AI put together (src/plugins/studio-dev.mjs asks for it, the routes are given its parts): the AI panel's
@@ -55,9 +56,10 @@ import { studioChatPage, studioTell } from './studio-agents.mjs';
  *   programEnv: (slug: string | null, driveRoot: string | null) => Record<string, string>,
  *   articleTitle: (slug: string) => Promise<string | null>,
  *   warn: (message: string) => void,
+ *   toReview?: import('../articles/to-review.mjs').ToReview | null,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, drive, programEnv, articleTitle, warn }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, drive, programEnv, articleTitle, warn, toReview = null }) {
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: studio-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -100,6 +102,22 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// kept beside the conversations (chats/memory-dream.json). Not on its own in the browser tests (by hand only,
 	// of a stand-in on this machine).
 	const memoryDream = new MemoryDream({ settingsFile, memory, chatsRoot: chatsRootOf(blogRoot), notesRoot: blogRoot, file: resolve(chatsRootOf(blogRoot), 'memory-dream.json'), localOnly: testing });
+	// 待看 (articles/to-review.mjs): what each turn changed of the pages (its `changes` item), named by the conversation;
+	// what was then put back (撤销), let go. Turns of 问问 and of the editor's AI are not listed, so not told here.
+	const turnBegan = new Map();
+	const changesSeen = new Set();
+	const reviewed = (session, event) => {
+		if (!toReview || event.type !== 'item' || event.item?.kind !== 'changes') return;
+		const { item } = event;
+		const by = { conversation: session.id, title: session.title || '', agent: session.agent?.name ?? '' };
+		if (!changesSeen.has(item.id)) {
+			changesSeen.add(item.id);
+			for (const [slug, files] of filesByPage(item.files ?? [])) void toReview.touched(slug, { files, by, since: turnBegan.get(session.id) ?? null }).catch(() => {});
+			return;
+		}
+		const undone = (item.undone ?? []).map((path) => ({ path, status: 'deleted' }));
+		for (const [slug, files] of filesByPage(undone)) void toReview.undone(slug, files.map((file) => file.path)).catch(() => {});
+	};
 	const conversations = new AgentSessions({
 		binFolder: resolve(projectRoot, 'node_modules', '.bin'),
 		store: chats,
@@ -109,7 +127,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		usage: aiUsage,
 		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
 		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
-		beforeTurn: async (session) => ({ ...(await memory.beforeTurn(session)), ...untoldNotices(session) }),
+		beforeTurn: async (session) => {
+			turnBegan.set(session.id, Date.now());
+			return { ...(await memory.beforeTurn(session)), ...untoldNotices(session) };
+		},
 		// Which conversation an agent's program is of (tell_author's, `retainnote tell`'s, by default).
 		envOf: (session) => bothEnv({ CONVERSATION: session.id }),
 		turnOver: (session) => {
@@ -122,7 +143,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
 				.catch(() => {});
 		},
-		changed: (session, event) => sessionNotices.changed(session, event),
+		changed: (session, event) => {
+			sessionNotices.changed(session, event);
+			reviewed(session, event);
+		},
 	});
 	// 要点: what a conversation came to, made by the cheap model once it settles (chat-digest.mjs); the browser tests'
 	// asks only a stand-in on this machine.

@@ -61,6 +61,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the Studio tells the author of itself, where they are
  * @property {import('../notify/notice-inbox.mjs').NoticeInbox} inbox 消息: every notice told, kept for the author to read in the Studio (chats/notices.json)
+ * @property {import('../articles/to-review.mjs').ToReview} toReview 待看: the pages an AI made or changed that the author has not looked at (chats/to-review.json)
  * @property {import('../notify/ai-messages.mjs').AiMessages} aiMessages what an AI writes to the author (tell_author), kept from being too many
  * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: the notices' channel, and the AI talked to from the phone
  * @property {import('../ai/chat-library.mjs').ChatLibrary} chatLibrary 对话的整理: folders of the conversations, each placed (chats/library.json)

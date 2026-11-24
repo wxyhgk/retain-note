@@ -9,6 +9,7 @@ import { Kbd } from '@studio/ui/kbd';
 import { showContextMenu } from '../common/context-menu';
 import { ChatList } from './ChatList';
 import { Inbox } from './Inbox';
+import { ToReviewItem } from './ToReview';
 import { useActions, useShell } from './shell-state';
 
 /** A line of the left column: an icon, what it does, how many there are (`count`); `href` makes it a link. */
@@ -201,6 +202,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				<Item id="open-table" icon={Table2} count={count} aria-pressed={view === 'table'} onClick={toggle('table')}>
 					{t('全部页面')}
 				</Item>
+				{/* 待看: the pages an AI made or changed, not yet looked at (common/to-review.ts); there while there is one. */}
+				<ToReviewItem />
 				<Item id="open-drive" icon={Library} aria-pressed={view === 'drive'} onClick={toggle('drive')}>
 					{t('资料库')}
 				</Item>

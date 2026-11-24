@@ -16,7 +16,7 @@ import { describeLines } from '../../ai/note-citations.ts';
  * @param {import('../api.mjs').StudioApi} api
  * @param {import('./index.mjs').Studio} studio
  */
-export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox }) {
+export function articleRoutes(api, { site, blogRoot, articles, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -31,8 +31,18 @@ export function articleRoutes(api, { site, blogRoot, articles, history, manager,
 			if (chatLibrary) stops.push(chatLibrary.subscribe(() => send({}, 'chat-library')));
 			// 消息 (notify/notice-inbox.mjs), `event: notice`: one added (`{"type":"added","item":{…},"unread":3}`) or read.
 			if (inbox) stops.push(inbox.subscribe((event) => send(event, 'notice')));
+			// 待看 (articles/to-review.mjs), `event: review`: a page to look at, changed (`{"type":"page","slug":"…","page":{…}}`) or let go (`page: null`).
+			if (toReview) stops.push(toReview.subscribe((event) => send(event, 'review')));
 			return () => stops.forEach((stop) => stop());
 		}), { streams: true });
+
+	// 待看: the pages an AI made or changed that the author has not looked at (articles/to-review.mjs); 看过了.
+	api.get('/to-review', () => toReview.list());
+	api.post('/to-review/seen', async ({ json }) => {
+		const slug = (await json())?.slug;
+		if (typeof slug !== 'string' || !slug) throw Object.assign(new Error(t('要说是哪个页面')), { statusCode: 400 });
+		return toReview.seen(slug);
+	});
 
 	api.get('/articles', async () => {
 		// The databases from before made pages first, the tree showing them as they now are.
