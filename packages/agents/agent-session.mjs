@@ -73,8 +73,10 @@ export class AgentSession {
 	#transcript = new Transcript((event) => this.#tell(event));
 	/**
 	 * 问问 asked beside it (ai-aside.mjs), kept with it but not in it (its AI never told): each its id, the answer it
-	 * was asked of (`item`) and the words selected, its questions and answers (`turns`).
-	 * @type {Array<{ id: string, item: string, selected: string, created: string, turns: Array<{ question: string, answer: string, failed?: string }> }>}
+	 * was asked of (`item`) and the words selected, its questions and answers (`turns`). Another AI's look at an answer
+	 * (`kind` opinion, `by` who looked) is told its AI, with what the author says next (#opinions; `told`: how many of
+	 * its turns have been).
+	 * @type {Array<{ id: string, item: string, selected: string, created: string, turns: Array<{ question: string, answer: string, failed?: string }>, kind?: 'opinion', by?: { agentId: string, agent: string, value: string, model: string }, told?: number }>}
 	 */
 	asides = [];
 	/**
@@ -459,6 +461,9 @@ export class AgentSession {
 		const said = saidWhole({ text, quotes: quoted, pastes: pasted });
 		// A slash command (/compact) as it is: what the Studio adds after it would be taken for its arguments.
 		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length;
+		// What other AIs said of its answers since it was last told (让另一个 AI 看看), told with this, once.
+		const opinions = command ? [] : this.#opinions();
+		if (opinions.length) named.opinions = opinions.map((opinion) => opinion.by);
 		// Running before what was said is added: a turn is put on the page once it is over, not as it begins.
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
@@ -466,7 +471,7 @@ export class AgentSession {
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
 		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) };
 		this.#add(asked);
-		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
+		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(opinions.length ? { opinions } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 		if (!command) this.#forgot = false;
 		const images = shown.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
 		// pi in this process takes where the author is (the article open) into its system prompt for this run; what goes
@@ -687,6 +692,25 @@ export class AgentSession {
 	/** The item with this id (none: undefined). */
 	item(id) {
 		return this.#transcript.get(id);
+	}
+
+	/**
+	 * What other AIs said of its answers (asides of `kind` opinion) not yet told it: each who looked, the start of the
+	 * answer looked at, and the questions and answers since; marked told.
+	 * @returns {Array<{ by: string, answer: string, turns: Array<{ question: string, answer: string }> }>}
+	 */
+	#opinions() {
+		const found = [];
+		for (const aside of this.asides) {
+			if (aside.kind !== 'opinion') continue;
+			const turns = aside.turns.slice(aside.told ?? 0).filter((turn) => turn.answer.trim());
+			if (!turns.length) continue;
+			const answer = this.items.find((item) => item.id === aside.item)?.text?.trim() ?? '';
+			const by = [aside.by?.agent, aside.by?.model].filter(Boolean).join(' · ') || t('另一个 AI');
+			found.push({ by, answer: answer.length > 120 ? `${answer.slice(0, 120)}…` : answer, turns: turns.map(({ question, answer: said }) => ({ question, answer: said })) });
+			this.keepAside({ ...aside, told: aside.turns.length });
+		}
+		return found;
 	}
 
 	/** A 问问 asked beside it, kept with it as it now is (asked again: in its place); followers told. */

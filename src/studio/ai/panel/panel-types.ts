@@ -139,7 +139,8 @@ export type PanelState = {
 	 * The model picker asked open (⌘/, 换个模型重试): what the model chosen is for, counted so each ask is one (0: not
 	 * asked yet).
 	 */
-	picking: { purpose: 'switch' | 'retry'; at: number };
+	/** The model picker asked open (its `at` counted): for what; `item`, the answer to be looked at (opinion). */
+	picking: { purpose: 'switch' | 'retry' | 'opinion'; at: number; item?: string };
 	/** 问问 asked beside the conversation shown, kept with it (each under the answer it was asked of). */
 	asides: AsideRecord[];
 	/** The 问问 card open (Aside.tsx): a new one, or one kept, opened again. */

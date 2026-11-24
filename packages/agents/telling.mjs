@@ -27,6 +27,9 @@ import { goalSaid } from './goal.mjs';
  *   for it, if any: the Studio's, `[slug#L12-L18]`; plainTell: none)
  * @property {Array<{ title: string, body?: string, at: number, conversation?: string | null, page?: string | null }>} [notices]
  *   what the host told the author (a phone's notice) since the conversation last spoke, put in it as it came: told once
+ * @property {Array<{ by: string, answer: string, turns: Array<{ question: string, answer: string }> }>} [opinions]
+ *   what other AIs the author asked to look at its answers said since it was last told (ai-aside.mjs, kind opinion):
+ *   each who looked, the start of the answer, the questions and answers (opinionsSaid)
  * @property {string[]} [rules] how the host asks this one thing said to be answered, in its words (a scheduled task's
  *   run: begin with [quiet] when there is nothing new, quiet.mjs)
  * @property {{ folder: string, conversation?: string | null, index: string, preferences: string, cut?: boolean, key?: string }} [memory]
@@ -62,7 +65,7 @@ const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.mat
  * @param {PromptContext} [where]
  * @param {'all' | 'standing' | 'message'} [part]
  */
-function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [], notices = [] } = {}, part = 'all') {
+function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [], notices = [], opinions = [] } = {}, part = 'all') {
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
@@ -77,6 +80,7 @@ function plainContext({ article, selection, mentions = [], files = [], history, 
 	if (message) for (const mention of mentions) lines.push(`提到的文件：${mention.path}`); // i18n-ignore: for the AI
 	if (message && files.length) lines.push('附上的文件：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
 	if (message && notices.length) lines.push('上次说话以后告诉作者的事：', ...notices.map((notice) => `- ${notice.title}`)); // i18n-ignore: for the AI
+	if (message && opinions.length) lines.push(...opinionsSaid(opinions));
 	if (message) lines.push(...rules);
 	return lines.length ? `<context>\n${lines.join('\n')}\n</context>` : '';
 }
@@ -87,6 +91,23 @@ export const plainTell = {
 	untold: (told) => told.split('<context>')[0],
 	editing: (article) => `你在帮作者改一个 Markdown 文件：${article.path}。`, // i18n-ignore: for the AI
 };
+
+/**
+ * What other AIs said of its answers (PromptContext `opinions`), as it is told them: to weigh, not to take as said, nor
+ * to act on unless the author asks.
+ * @param {NonNullable<PromptContext['opinions']>} opinions
+ */
+export function opinionsSaid(opinions) {
+	const lines = ['作者请别的 AI 只读地复核了你之前的回答，下面是它们的意见。仅供参考，可能有错：你自己核对、判断；作者这句话没让你改，就先别动手改，需要时说说你怎么看。']; // i18n-ignore: for the AI
+	for (const opinion of opinions) {
+		lines.push(`【${opinion.by}】看的是你那条开头为「${opinion.answer.replace(/\s+/gu, ' ')}」的回答：`); // i18n-ignore: for the AI
+		for (const turn of opinion.turns) {
+			const fence = fenceFor(turn.answer);
+			lines.push(`作者问它：${turn.question}`, `它说：`, `${fence}markdown`, turn.answer, fence); // i18n-ignore: for the AI
+		}
+	}
+	return lines;
+}
 
 /** What the author said, then what `tell` adds of where they are (`part` of it). */
 export function withContext(text, where = {}, part = 'all', tell = plainTell) {

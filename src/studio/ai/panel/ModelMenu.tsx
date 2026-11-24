@@ -139,8 +139,8 @@ type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: st
 export function ModelMenu({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, agents, favorites, switching, picking } = state;
 	const [open, setOpen] = useState(false);
-	/** What the model chosen is for: switched to, or the last turn tried again by it (换个模型重试). */
-	const [purpose, setPurpose] = useState<'switch' | 'retry'>('switch');
+	/** What the model chosen is for: switched to, the last turn tried again by it (换个模型重试), or an answer looked at by it (让另一个 AI 看看). */
+	const [purpose, setPurpose] = useState<'switch' | 'retry' | 'opinion'>('switch');
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(0);
 	const [services, setServices] = useState<MenuService[]>([]);
@@ -154,7 +154,8 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const choices = choicesOf(model);
 	const current = choices.find((choice) => choice.value === String(model?.currentValue));
 	const here = conversation ? actions.currentService(conversation) : null;
-	const busy = conversation?.state === 'running' || conversation?.state === 'starting' || switching;
+	// Another AI looking at an answer is asked beside the conversation, whatever it is doing.
+	const busy = purpose !== 'opinion' && (conversation?.state === 'running' || conversation?.state === 'starting' || switching);
 	/** How a service is paid for: Claude's account a subscription; one with a key, by use. */
 	const viaOf = (service: string | null): Entry['via'] => (service === 'claude-account' ? 'account' : service && service !== 'pi-own' ? 'key' : null);
 
@@ -177,6 +178,13 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, via: viaOf(service.id) });
 		}
 	}
+	// An answer looked at: by another AI too, with the model it begins with.
+	if (purpose === 'opinion') {
+		for (const other of agents) {
+			if (other.id === agentId) continue;
+			entries.push({ key: `agent:${other.id}`, choice: { agent: other.id, provider: null, value: '', name: other.name }, vendor: vendorOf(other.id, other.name), name: t('{name}（它的默认模型）', { name: other.name }), via: null });
+		}
+	}
 	const keyless = services.filter((service) => !service.usable);
 	const isCurrent = (choice: ModelChoice) => choice.agent === agentId && choice.value === String(model?.currentValue) && (kind !== 'claude' || (choice.provider ?? here) === here);
 
@@ -197,10 +205,12 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		if (busy) return;
 		setOpen(false);
 		if (purpose === 'retry') actions.retryWith(entry.choice);
-		else actions.switchTo(entry.choice);
+		else if (purpose === 'opinion') {
+			if (picking.item) actions.secondOpinion(picking.item, entry.choice);
+		} else actions.switchTo(entry.choice);
 	}
 
-	function opened(next: boolean, why: 'switch' | 'retry' = 'switch'): void {
+	function opened(next: boolean, why: 'switch' | 'retry' | 'opinion' = 'switch'): void {
 		setOpen(next);
 		if (!next) return;
 		setPurpose(why);
@@ -277,6 +287,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 			{/* Gone at once when closed (no fading out): while it faded it still took Esc, which then did not stop the AI. */}
 			<PopoverContent side="top" align="end" className="ai-picker" style={open ? undefined : { animation: 'none' }} onOpenAutoFocus={(event) => event.preventDefault()}>
 				{purpose === 'retry' && <p className="ai-picker-purpose">{t('换个模型重试：选一个模型，从断的地方接着做')}</p>}
+				{purpose === 'opinion' && <p className="ai-picker-purpose">{t('让另一个 AI 看看：选谁来看这条回答（只看不改）。换个模型更能看出问题')}</p>}
 				<div className="ai-picker-search">
 					<Search aria-hidden />
 					<input
@@ -320,7 +331,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						</button>
 					)}
 				</div>
-				<div className="ai-picker-foot">
+				<div className="ai-picker-foot" hidden={purpose === 'opinion'}>
 					<FootMenu label={t('程序')} value={agent?.name ?? 'AI'} disabled={busy}>
 						<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => { setOpen(false); actions.chooseAgent(value); }}>
 							{agents.map((entry) => (

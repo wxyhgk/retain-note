@@ -631,7 +631,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),
 		/** The model picker opened (⌘/), or opened to try the last turn again by the model chosen (换个模型重试). */
-		pick: (purpose: 'switch' | 'retry' = 'switch') => set({ picking: { purpose, at: get().picking.at + 1 } }),
+		pick: (purpose: 'switch' | 'retry' | 'opinion' = 'switch', item?: string) => set({ picking: { purpose, at: get().picking.at + 1, ...(item ? { item } : {}) } }),
 		/** Stopped while it works, else what is typed said. */
 		sendOrStop(): void {
 			const shown = get().conversation;
@@ -689,6 +689,18 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** 问问: its card opened (a new one, or one kept, again); closed. */
 		openAside: (ask: AsideAsk) => set({ aside: ask }),
 		closeAside: () => set({ aside: null }),
+		/**
+		 * 让另一个 AI 看看: the answer `item` looked at by the model `choice` (another AI's, with what it begins with when
+		 * none is named), only reading, in a card by the answer; what it says kept under it and told the conversation's AI
+		 * with what the author says next.
+		 */
+		secondOpinion(item: string, choice: ModelChoice): void {
+			const shown = typeof document === 'undefined' ? null : document.querySelector(`.ai-answer[data-item="${CSS.escape(item)}"]`)?.getBoundingClientRect();
+			const rect = shown ? { top: shown.top, bottom: Math.min(shown.bottom, innerHeight - 320), left: shown.left } : { top: 80, bottom: 80, left: 80 };
+			// Named as it is kept (AI · model); another AI with what it begins with, by its name.
+			const agent = get().agents.find((entry) => entry.id === choice.agent)?.name ?? choice.name;
+			set({ aside: { item, selected: '', rect, opinion: { agent: choice.agent, model: choice.value, name: choice.value ? `${agent} · ${choice.name}` : agent } } });
+		},
 		/** The last turn tried again by another model (it failed with this one): switched to it, then gone on with. */
 		retryWith(choice: ModelChoice): void {
 			void switchTo(choice).then((switched) => (switched ? again() : undefined));

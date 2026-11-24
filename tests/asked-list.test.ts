@@ -19,6 +19,7 @@ test('what was asked, three ways: what the author said (插话 marked), the 问�
 	const asides: AsideRecord[] = [
 		{ id: 'a1', item: 'm1', selected: '1.85  D', created: '', turns: [{ question: '这个值和实验比怎么样？', answer: '…' }, { question: '误差来源？', answer: '…' }] },
 		{ id: 'a2', item: 'gone', selected: 'x', created: '', turns: [] },
+		{ id: 'a3', item: 'm1', selected: '', created: '', turns: [{ question: '看看这个回答有没有问题', answer: '…' }], kind: 'opinion', by: { agentId: 'pi', agent: 'pi', value: 'anthropic/claude-haiku-5-5', model: 'Haiku 5.5' }, told: 0 },
 	];
 	const lists = askedLists(rows, asides);
 	assert.deepEqual(
@@ -36,9 +37,14 @@ test('what was asked, three ways: what the author said (插话 marked), the 问�
 			{ text: '继续吗？', detail: '还没回答', index: 5 },
 		],
 	);
-	// A 问问 with nothing asked in it is not listed; one is gone to by the answer it was asked of.
-	assert.equal(lists.asides.length, 1);
-	assert.deepEqual({ text: lists.asides[0]!.text, index: lists.asides[0]!.index, detail: lists.asides[0]!.detail }, { text: '这个值和实验比怎么样？', index: 2, detail: '问的是「1.85 D」 · 问了 2 次' });
+	// A 问问 with nothing asked in it is not listed; one is gone to by the answer it was asked of; another AI's look, by who looked.
+	assert.deepEqual(
+		lists.asides.map(({ text, index, detail }) => ({ text, index, detail })),
+		[
+			{ text: '这个值和实验比怎么样？', index: 2, detail: '问的是「1.85 D」 · 问了 2 次' },
+			{ text: '看看这个回答有没有问题', index: 2, detail: '请 pi · Haiku 5.5 看的整条回答' },
+		],
+	);
 });
 
 test('a row shows the first line of what was asked, cut when long', () => {

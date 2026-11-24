@@ -11,6 +11,7 @@ import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
 import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from '@blog/agents/context-budget.mjs';
 import { plainTextAfterCalls } from '@blog/agents/pi-messages.mjs';
+import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 import { riskOf } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -77,6 +78,8 @@ const KINDS = {
 	read_conversation: 'read', tell_author: 'other',
 	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
 };
+/** The kinds of tool a session that only reads may use. */
+const LOOKING = new Set(['read', 'search', 'fetch']);
 /** The Studio's operations, as the panel names them. */
 const operationNames = () => ({
 	list_pages: t('列出页面'), page_tree: t('看页面树'), read_page: t('读页面'), search_pages: t('搜页面'), search_passages: t('按词找段落'), semantic_search: t('按意思搜'), backlinks: t('看反向链接'), create_page: t('新建页面'),
@@ -214,7 +217,8 @@ const PI_CHILD = fileURLToPath(new URL('./pi-child.mjs', import.meta.url));
  */
 export function childPi(env) {
 	process.argv[1] = PI_CHILD;
-	const keys = new Set(PI_PROVIDERS.map((provider) => provider.env).filter(Boolean));
+	// Nor whether a session only reads: its own (servePi's), not handed to pi started again for another.
+	const keys = new Set([...PI_PROVIDERS.map((provider) => provider.env).filter(Boolean), READ_ONLY_ENV]);
 	process.env.RETAINNOTE_PI_CHILD_ENV = JSON.stringify(Object.fromEntries(Object.entries(env).filter(([name, value]) => !keys.has(name) && typeof value === 'string' && process.env[name] !== value)));
 }
 
@@ -235,6 +239,7 @@ async function compactedIfOver(session) {
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
 function servePi(stream, env) {
 	childPi(env);
+	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
 	const sessionDir = agentDir ? join(agentDir, 'sessions') : undefined;
 	/** @type {Promise<ModelRuntime> | null} */
@@ -291,6 +296,9 @@ function servePi(stream, env) {
 					const articles = articleGuard({ tools: true });
 					pi.on('tool_result', (event) => articles.after(event));
 					pi.on('tool_call', async (event, context) => {
+						// A session that only reads (another AI looking at an answer: InlineAi.take's `readOnly`): what is not
+						// reading, searching or fetching refused, whatever it is (a command, a write, a page changed, a subagent).
+						if (readOnly && !LOOKING.has(KINDS[event.toolName])) return { block: true, reason: t('这次只看不改：不能改文件、不能运行命令，也不能用会改东西的工具；只用读、搜的工具') };
 						const article = articles.before(event, cwd);
 						if (article) return article;
 						if (event.toolName !== 'bash' || typeof event.input?.command !== 'string') return undefined;

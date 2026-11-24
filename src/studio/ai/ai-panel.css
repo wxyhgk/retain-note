@@ -616,6 +616,19 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-aside-chip svg { flex: none; width: 13px; height: 13px; }
 .ai-aside-chip-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-aside-chip-count { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+/* 让另一个 AI 看看, kept under the answer looked at: who looked, what it said (a few lines, 展开 for all), 接着问 in its card. */
+.ai-opinion { margin-top: 6px; padding: 6px 10px 4px; border: 1px solid rgb(var(--gray-light)); border-left-width: 3px; border-radius: 6px; background: var(--surface); font-size: 13px; }
+.ai-opinion-head { display: flex; align-items: center; gap: 6px; min-height: 20px; color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-opinion-head svg { flex: none; width: 13px; height: 13px; }
+.ai-opinion-by { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-opinion-told { flex: none; margin-left: auto; color: rgb(var(--gray)); }
+.ai-opinion-text { max-height: 7.5em; margin: 4px 0 0; overflow: hidden; color: rgb(var(--gray-dark)); line-height: 1.55; }
+.ai-opinion.is-open .ai-opinion-text { max-height: none; }
+.ai-opinion-text > :first-child { margin-top: 0; }
+.ai-opinion-foot { display: flex; gap: 10px; }
+.ai-opinion-foot button { padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-opinion-foot button:hover { color: rgb(var(--black)); }
+.ai-aside-note { align-self: center; color: rgb(var(--gray)); font-size: 12px; }
 
 /* 要点 (panel/DigestCard.tsx): what the conversation came to, above it; a line each, tagged by its kind, clicked to go there. */
 .ai-digest { flex: none; margin: 10px 14px 4px; padding: 6px 8px 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); font-size: 12px; }

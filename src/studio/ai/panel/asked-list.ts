@@ -34,7 +34,8 @@ export function answerWords(item: QuestionItem): string {
 
 /**
  * The three lists from the conversation's rows (laidOut) and its 问问, each in the order they were asked. A 问问 is
- * listed by its first question; it is gone to by the answer it was asked of.
+ * listed by its first question; it is gone to by the answer it was asked of. Another AI's look at an answer (让另一个
+ * AI 看看) is listed with them, by who looked.
  */
 export function askedLists(rows: Row[], asides: AsideRecord[]): AskedLists {
 	const said: Asked[] = [];
@@ -53,7 +54,7 @@ export function askedLists(rows: Row[], asides: AsideRecord[]): AskedLists {
 			id: aside.id,
 			index: rowOf.get(aside.item) ?? -1,
 			text: aside.turns[0]!.question,
-			detail: [t('问的是「{words}」', { words: aside.selected.replace(/\s+/gu, ' ').trim() }), aside.turns.length > 1 ? t('问了 {count} 次', { count: aside.turns.length }) : ''].filter(Boolean).join(' · '),
+			detail: [aside.kind === 'opinion' ? t('请 {by} 看的整条回答', { by: [aside.by?.agent, aside.by?.model].filter(Boolean).join(' · ') || t('另一个 AI') }) : t('问的是「{words}」', { words: aside.selected.replace(/\s+/gu, ' ').trim() }), aside.turns.length > 1 ? t('问了 {count} 次', { count: aside.turns.length }) : ''].filter(Boolean).join(' · '),
 			aside,
 		}));
 	return { said, asides: kept, questions };

@@ -60,7 +60,7 @@ export type Subagent = { id: string; name: string; task: string; status: 'waitin
 /** What a conversation is made of, in order. */
 export type ConversationItem =
 	/** `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). */
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
 	| { kind: 'message'; id: string; text: string; quiet?: number }
 	| { kind: 'thought'; id: string; text: string }
@@ -105,8 +105,14 @@ export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted
 /** A conversation found by its words: where they are (the author's, or the AI's). */
 export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };
 
-/** 问问 asked beside a conversation (@blog/agents/ai-aside.mjs), kept with it: of which answer, the words, what was asked and answered. */
-export type AsideRecord = { id: string; item: string; selected: string; created: string; turns: Array<{ question: string; answer: string; failed?: string }> };
+/**
+ * 问问 asked beside a conversation (@blog/agents/ai-aside.mjs), kept with it: of which answer, the words, what was asked
+ * and answered. `kind` opinion: another AI's look at the whole answer (让另一个 AI 看看), `by` who looked, `told` how many
+ * of its turns the conversation's AI has been told (with what the author said next).
+ */
+export type AsideRecord = { id: string; item: string; selected: string; created: string; turns: Array<{ question: string; answer: string; failed?: string }>; kind?: 'opinion'; by?: OpinionBy; told?: number };
+/** Who looked at an answer (让另一个 AI 看看): the AI (its id, its name), the model (its value, its name as its adapter gives it). */
+export type OpinionBy = { agentId: string; agent: string; value: string; model: string };
 
 export type ConversationEvent =
 	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[] }

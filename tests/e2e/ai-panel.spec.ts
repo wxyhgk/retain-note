@@ -1306,6 +1306,55 @@ test('问问: words selected in an answer asked of beside the conversation, in a
 	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
 });
 
+test('让另一个 AI 看看: an answer looked at by a model picked, only reading, in a card; kept under it; told the conversation’s AI with what is said next, once', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '几块');
+	const answer = pane(page).locator('.ai-answer').first();
+	await expect(answer.locator('.ai-block')).toHaveCount(4);
+	await answer.getByRole('button', { name: '让另一个 AI 看看' }).click();
+	// Who looks, picked: the model picker, for this.
+	await expect(picker(page).locator('.ai-picker-purpose')).toContainText('选谁来看这条回答');
+	await expect(picker(page).locator('.ai-picker-foot')).toBeHidden();
+	await pick(page, 'Large').click();
+	// Asked at once: in its read-only mode, with the model picked, told the answer.
+	const card = page.locator('.ai-aside');
+	await expect(card.locator('.ai-aside-title')).toHaveText('Claude · Large 看看这条回答');
+	await expect(card.locator('.ai-aside-question')).toHaveText('看看这个回答有没有问题');
+	await expect(card.locator('.ai-aside-answer')).toHaveText('复核：看看这个回答有没有问题（plan 模式，large，看了回答）');
+	await expect(card.locator('.ai-aside-note')).toHaveText('你下一句话会带给主 AI');
+	await expect(card.getByRole('button', { name: '放进对话' })).toHaveCount(0);
+	// The conversation as it was: its model, nothing said in it.
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Small');
+	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
+	await card.locator('textarea').press('Escape');
+	await expect(card).toHaveCount(0);
+
+	// Kept under the answer: who looked, what it said, not yet told.
+	const opinion = answer.locator('.ai-opinion');
+	await expect(opinion.locator('.ai-opinion-by')).toHaveText('Claude · Large 看了看');
+	await expect(opinion.locator('.ai-opinion-text')).toHaveText('复核：看看这个回答有没有问题（plan 模式，large，看了回答）');
+	await expect(opinion.locator('.ai-opinion-told')).toHaveText('你下一句话会带给主 AI');
+	// What is said next: told it, once; marked on what was said.
+	await tell(page, '上下文');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('【Claude · Large】看的是你那条开头为');
+	await expect(pane(page).locator('.ai-user').last()).toContainText('带上了 Claude · Large 的意见');
+	await expect(opinion.locator('.ai-opinion-told')).toHaveText('已告诉主 AI');
+	await tell(page, '上下文');
+	await expect(pane(page).locator('.ai-message')).toHaveCount(3);
+	await expect(pane(page).locator('.ai-message').last()).not.toContainText('复核');
+
+	// Kept after a reload; asked more in its card, by the same model, in a session begun again.
+	await page.reload();
+	await expect(pane(page).locator('.ai-opinion .ai-opinion-told')).toHaveText('已告诉主 AI');
+	await pane(page).locator('.ai-opinion').getByRole('button', { name: '接着问' }).click();
+	await expect(card.locator('.ai-aside-title')).toHaveText('Claude · Large 看看这条回答');
+	await card.locator('textarea').fill('第二条呢');
+	await card.locator('textarea').press('Enter');
+	await expect(card.locator('.ai-aside-answer').last()).toHaveText('复核：第二条呢（plan 模式，large，看了回答）');
+	await expect(pane(page).locator('.ai-opinion').getByRole('button', { name: '接着问（问过 2 次）' })).toBeVisible();
+	await expect(pane(page).locator('.ai-opinion .ai-opinion-told')).toHaveText('你下一句话会带给主 AI');
+});
+
 test('the input reads Markdown as articles do: bold beside Chinese punctuation is bold there too, not stars', async ({ page }) => {
 	await openAi(page);
 	// Pasted as Markdown (as text copied from a page or an answer): read as the article and the answer read it.

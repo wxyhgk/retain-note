@@ -8,6 +8,11 @@ import { plainTell } from './telling.mjs';
  * selected, or that goes where the caret is; the page shows it as a change to accept or reject where it goes.
  */
 
+/** Set in the environment of a session that only reads (InlineAi.take's `readOnly`): pi in this process heeds it. */
+export const READ_ONLY_ENV = 'RETAINNOTE_READ_ONLY';
+/** The adapters' modes in which they change nothing without asking: Claude Code's, Codex's. */
+const READ_ONLY_MODES = ['plan', 'read-only'];
+
 /** Lines of the article around what is asked about, given to the AI for what comes before and after. */
 const AROUND = 60;
 
@@ -81,13 +86,29 @@ export class InlineAi {
 
 	/**
 	 * The session made ready for `agentId`, taken (another made ready after it), its options set as the panel has them:
-	 * for something else to ask in it (ai-aside.mjs); the taker closes it.
+	 * for something else to ask in it (ai-aside.mjs); the taker closes it. `readOnly`: one begun for it that only reads.
 	 */
-	async take(agentId, options = {}) {
+	async take(agentId, options = {}, { readOnly = false } = {}) {
+		if (readOnly) return this.#readOnly(agentId, options);
 		const session = await this.warm(agentId);
 		this.#ready.delete(agentId);
 		void this.warm(agentId).catch(() => {});
 		await configured(session, options);
+		return session;
+	}
+
+	/**
+	 * A session of its own, begun now (not the one kept ready), that only reads (another AI looking at an answer,
+	 * ai-aside.mjs): started with RETAINNOTE_READ_ONLY (pi in this process then refuses every tool that changes
+	 * something or runs a command), in its read-only mode where it has one (Claude Code's plan, Codex's read-only); what
+	 * else it asks leave for, the taker refuses.
+	 */
+	async #readOnly(agentId, options) {
+		const { agent, env, models } = await this.start(agentId);
+		const session = await this.sessions.start({ agent, cwd: this.cwd, env: { ...env, [READ_ONLY_ENV]: '1' }, models, listed: false });
+		const mode = session.configOptions.find((option) => option.category === 'mode' && option.type === 'select');
+		const only = (mode?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry])).find((choice) => READ_ONLY_MODES.includes(choice.value));
+		await configured(session, { ...options, ...(only ? { [mode.id]: only.value } : {}) });
 		return session;
 	}
 
