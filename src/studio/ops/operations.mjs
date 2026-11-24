@@ -264,8 +264,20 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'check_widgets',
-		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。', // i18n-ignore: for the AI
-		input: { type: 'object', properties: { slug, widget: { type: 'integer', description: '第几个交互模块（从 1 数），不填就全部' } }, required: ['slug'] }, // i18n-ignore: for the AI
+		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				widget: { type: 'integer', description: '第几个交互模块（从 1 数），不填就全部；给 steps 时要填' }, // i18n-ignore: for the AI
+				steps: {
+					type: 'array',
+					description: '加载完后按顺序做的步骤，每步一个对象，只写一种：{"click":"选择器"} 点它；{"set":"选择器","value":3} 把滑块、输入框、下拉框设成这个值（像拖动、输入那样通知模块）；{"check":"选择器"} / {"uncheck":"选择器"} 勾上、取消勾选；{"press":"ArrowRight","on":"选择器"} 按一个键（on 不填就按在页面上）；{"wait":800} 等多少毫秒（动画，最多 10000）。选择器是模块页面里的 CSS 选择器，也可以写 text=下一步（按显示的字找）、button >> nth=2（第三个）。最多 30 步；有一步做不成就停下并说为什么', // i18n-ignore: for the AI
+					items: { type: 'object' },
+				},
+			},
+			required: ['slug'],
+		},
 		run: (ops, args) => ops.checkWidgets(args),
 	},
 	{

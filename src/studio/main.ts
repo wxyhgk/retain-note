@@ -46,6 +46,8 @@ import { usePictureSizes } from './editor/figure-block';
 import { createStudioEditor, type StudioEditor, type StudioEditorHost } from './editor/studio-editor';
 import { createPeekEditor } from './wiring/peek-editor';
 import type { EditorView } from '@milkdown/prose/view';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { AppWindow, Copy, Eye, FolderSearch, History, LayoutTemplate } from 'lucide-react';
 import { showContextMenu } from './common/context-menu';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
@@ -107,6 +109,8 @@ import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
 import { watchPresence } from './wiring/presence';
 import { watchInbox } from './common/inbox';
+import { reviewing, watchToReview } from './common/to-review';
+import { ToReviewBar } from './shell/ToReview';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -357,6 +361,23 @@ provideMemory({
 });
 // 主动告诉你: the server told the author is here (so what it has to say goes to their phone only when they are away).
 watchPresence();
+// 待看: the pages an AI made or changed, not yet looked at, followed; the bar over such a page (shell/ToReview.tsx).
+watchToReview({
+	openChat: (id) => chat.openChat(id),
+	openPage: (slug) => {
+		showView('editor');
+		void session.open(slug);
+	},
+	// Its versions (the one before the AI's change among them), of the page open: opened first if it is another.
+	openHistory: (slug) => {
+		showView('editor');
+		void (session.slug === slug ? Promise.resolve() : session.open(slug)).then(() => {
+			if (session.slug === slug) openDialog('history', { slug, host: { restore: (source) => void session.restoreVersion(source) } });
+		});
+	},
+	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
+});
+createRoot(shell.querySelector<HTMLElement>('#to-review-root')!).render(createElement(ToReviewBar));
 // 消息: the notices told the author, followed; what each is about opened from it.
 watchInbox({
 	openChat: (id) => chat.openChat(id),
@@ -798,6 +819,7 @@ const session = new ArticleSession(
 			// The files it names, once it is shown (a book's take a while to read).
 			filePanel.sourceChanged();
 			chat.aiPanel.articleShown();
+			reviewing(article.slug);
 			return markdown;
 		},
 		review(article, body, from) {

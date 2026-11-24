@@ -104,7 +104,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `read_conversation` | `retainnote read-conversation` | `id`、`turns`? | 读一个 AI 对话（`chats/<id>/`）最近几轮：作者说的话、AI 最后的回答、用了几个工具、对话里记下的通知。只读。 |
 | `tell_author` | `retainnote tell-author`（或 `retainnote tell "标题" --body …`） | `title`、`body`?、`urgent`?、`conversation`? | 主动告诉作者一件事：放进 RetainNote 的「消息」，作者不在电脑前时发到 QQ（`urgent` 免打扰时也发）。只在作者要你告诉他、长任务做完或卡住时用。`conversation` 默认是 AI 所在的对话（RetainNote 起的 agent 环境里有 `RETAINNOTE_CONVERSATION`）。同一个对话每分钟最多一条，一天最多 20 条，多了拒绝。要 RetainNote 开着（环境里的 `RETAINNOTE_URL`，或 `.retainnote-cache/server.json`）。 |
 | `preview_page` | `retainnote preview-page` | `slug`、`from`? | 页面显示出来是什么样：逐块说它显示成什么（页面链接、图、公式、表格、代码块、交互模块的框和它运行的文件、加载的脚本），附上发布前检查的问题。给看不到页面的 AI 用。 |
-| `check_widgets` | `retainnote check-widgets` | `slug`、`widget`? | 把页面里的交互模块在后台浏览器（Playwright 的 Chromium，没有就用本机的 Chrome）里真的运行一遍：每个的报错（模块源码的第几行）、控制台的错、画出来多高、显示的字、画布有几个是空的、一张截图（存在文章的 `ai/shots/`）。给看不到页面的 AI 验自己写的模块。 |
+| `check_widgets` | `retainnote check-widgets` | `slug`、`widget`?、`steps`? | 把页面里的交互模块在后台浏览器（Playwright 的 Chromium，没有就用本机的 Chrome）里真的运行一遍：每个的报错（模块源码的第几行）、控制台的错、画出来多高、显示的字、画布有几个是空的、一张截图（存在文章的 `ai/shots/`）。给 `steps`（和 `widget`）时，加载完后像作者那样一步步做（`click`、`set` 滑块和输入框、`check`/`uncheck`、`press` 按键、`wait`），每步之后给显示的字、这一步新出的错和一张截图（`widget-N-step-K.png`）；命令行写 `--steps '[{"click":"text=下一步"}]'`。给看不到页面的 AI 验自己写的模块。 |
 | `publish_page` | `retainnote publish-page` | `slug` | 发布：先做发布前检查，有 error 就不发布；草稿改成已发布；文件夹名还是自动起的就按标题改成可读的网址（链接跟着改）。推送到 GitHub 之后网站才更新。 |
 | `unpublish_page` | `retainnote unpublish-page` | `slug` | 撤回发布：改回草稿，下次构建后从博客上消失。 |
 | `commit_page` | `retainnote commit-page` | `slug`、`message` | 把这一页的文件夹提交到 git（连同已经删掉的页面的文件夹），不推送。 |

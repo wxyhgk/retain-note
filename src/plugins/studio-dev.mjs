@@ -14,6 +14,7 @@ import { RemoteAccess } from '../studio/server/remote/remote-access.mjs';
 import { BlogWatcher } from '../studio/server/articles/blog-watcher.mjs';
 import { textIndexFile } from '../studio/server/articles/text-index.mjs';
 import { DiskBackups } from '../studio/server/articles/disk-backups.mjs';
+import { ToReview } from '../studio/server/articles/to-review.mjs';
 import { CodeFilePreviews } from '../studio/server/articles/code-file-previews.mjs';
 import { Drive } from '../studio/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../studio/server/drive/drive-text.mjs';
@@ -100,7 +101,7 @@ export default function studioDev({ site, builds } = {}) {
 			// 书签 in the margin (reading-bookmarks.mjs): kept in the settings, following an article renamed.
 			const readingBookmarks = new ReadingBookmarks(studioSettingsFile(server.config.root));
 			// Search looks in the pages' words kept in the notes' .retainnote-cache/ (the browser tests': beside their blog/).
-			const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), retitleAfter: 3000, searchCache: textIndexFile(testBlogRoot ?? notes), renamed: (from, to) => readingBookmarks.renamed(from, to) });
+			const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), retitleAfter: 3000, searchCache: textIndexFile(testBlogRoot ?? notes), renamed: (from, to) => Promise.all([readingBookmarks.renamed(from, to), backups.renamed(from, to), toReview.renamed(from, to)]) });
 			const files = new FileRepository(blogRoot);
 			const codeFiles = new CodeFilePreviews(files);
 			// Removed files wait here, outside blog/ and ignored by git, until someone empties it.
@@ -122,7 +123,11 @@ export default function studioDev({ site, builds } = {}) {
 			let unfollow = () => {};
 			// What an article was before an AI (or anything else) changed it on disk, kept whether it is open or not. Not for
 			// the browser tests: each puts its article back from outside, and would find the last test's text kept.
-			const backups = new DiskBackups(blogRoot, history, watcher);
+			// 待看 (to-review.mjs): the pages an AI made or changed, till the author has looked at them; kept beside the
+			// conversations (chats/to-review.json, out of git), nothing written into the pages. Those changed outside
+			// RetainNote (an AI in the terminal, retainnote, MCP) told by the backups; the AI panel's by its turns (assemble.mjs).
+			const toReview = new ToReview({ file: resolve(chatsRootOf(blogRoot), 'to-review.json'), blogRoot });
+			const backups = new DiskBackups(blogRoot, history, watcher, { outside: (slug, how) => void toReview.touched(slug, { files: [{ path: 'index.md', status: how }], by: { outside: true } }).catch(() => {}) });
 			if (!testBlogRoot) void backups.start();
 			server.httpServer?.on('close', () => {
 				stopped = true;
@@ -191,7 +196,7 @@ export default function studioDev({ site, builds } = {}) {
 			// The title of an article, as its page says it (a conversation filed by what it was about; a plugin's notice).
 			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, drive, programEnv, articleTitle, warn: (message) => server.config.logger.warn(`[studio] ${message}`) });
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[studio] ${message}`) });
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
@@ -334,6 +339,7 @@ export default function studioDev({ site, builds } = {}) {
 				aiSettings,
 				agentSettings,
 				...ai.parts,
+				toReview,
 				plugins,
 				notesIndex,
 				repositories,

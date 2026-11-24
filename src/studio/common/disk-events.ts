@@ -1,5 +1,6 @@
 import type { SemanticProgress } from '../api/semantic.ts';
 import type { InboxEvent } from '../api/notices.ts';
+import type { ReviewEvent } from '../api/to-review.ts';
 
 /** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
 export type DiskChange = { slug: string; paths: string[] };
@@ -76,6 +77,19 @@ export function watchChatLibrary(onChange: () => void): () => void {
 	const heard = () => onChange();
 	news().addEventListener('chat-library', heard);
 	return () => news().removeEventListener('chat-library', heard);
+}
+
+/** Listens for 待看: a page an AI changed, or one let go (`review`: server/articles/to-review.mjs). */
+export function watchReview(onEvent: (event: ReviewEvent) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			onEvent(JSON.parse(event.data) as ReviewEvent);
+		} catch {
+			// Not news of 待看.
+		}
+	};
+	news().addEventListener('review', heard as EventListener);
+	return () => news().removeEventListener('review', heard as EventListener);
 }
 
 /** Listens for 消息: a notice added to the inbox, or some read (`notice`: server/notify/notice-inbox.mjs). */

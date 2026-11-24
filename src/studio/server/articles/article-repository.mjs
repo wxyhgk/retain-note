@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeF
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateStudioFrontmatter } from '@blog/document/frontmatter.ts';
 import { comparePages } from '../../../articles/page-order.mjs';
-import { atomicWriteText, contentRevision } from '../files/atomic-write.mjs';
+import { atomicWriteText, contentRevision, toldWritten } from '../files/atomic-write.mjs';
 import { pictureSizes } from './picture-sizes.mjs';
 import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../../../articles/article-views.mjs';
 import { articleBundlePaths, assertArticleSlug, resolveInside, StudioPathError } from '../../../articles/bundle-paths.mjs';
@@ -219,6 +219,8 @@ export class ArticleRepository {
 				writeFile(paths.markdown, source, { encoding: 'utf8', flag: 'wx' }),
 				writeFile(paths.views, DEFAULT_ARTICLE_VIEWS, { encoding: 'utf8', flag: 'wx' }),
 			]);
+			// The Studio's own page (disk-backups.mjs: not one made outside it).
+			toldWritten(paths.markdown, source);
 			if (parent) await this.#copyParentFiles(parent, paths.directory, body, files);
 		} catch (error) {
 			// Not half an article.

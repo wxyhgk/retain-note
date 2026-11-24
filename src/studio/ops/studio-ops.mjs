@@ -480,10 +480,10 @@ export function createStudioOps({ root, site, conversation: ownConversation = nu
 			return { ok: errors === 0, errors, warnings: issues.length - errors, issues };
 		},
 
-		/** Its widgets run in a headless browser: what went wrong, what they drew, a picture of each (widget-check.mjs). */
-		async checkWidgets({ slug, widget }) {
+		/** Its widgets run in a headless browser: what went wrong, what they drew, a picture of each; steps done in one, as the author would (widget-check.mjs). */
+		async checkWidgets({ slug, widget, steps }) {
 			const { source } = await articles.read(slug);
-			return checkWidgets(articleBundlePaths(blogRoot, slug).directory, source, { only: Number.isInteger(widget) ? widget : null });
+			return checkWidgets(articleBundlePaths(blogRoot, slug).directory, source, { only: Number.isInteger(widget) ? widget : null, steps: steps ?? null });
 		},
 
 		/** How the page shows, block by block, in words (article-preview.mjs). */
