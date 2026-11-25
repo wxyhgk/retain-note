@@ -21,10 +21,11 @@ const filesOf = (blogRoot) => ({ articleFolder: (slug) => articleBundlePaths(blo
 
 // A program that behaves as xtb does, as far as the runs care: it prints as
 // it goes, writes its results and scratch files, and ends with a code.
-// `--steps N --sleep S --exit C` say how.
+// `--steps N --sleep S --exit C` say how; `--hold F`: it goes on printing, not
+// ending, until a file F is in its folder.
 const FAKE_XTB = `#!/bin/bash
-steps=3; pause=0.05; code=0; spam=0
-while [ $# -gt 0 ]; do case "$1" in --steps) steps=$2; shift;; --sleep) pause=$2; shift;; --exit) code=$2; shift;; --spam) spam=$2; shift;; esac; shift; done
+steps=3; pause=0.05; code=0; spam=0; hold=
+while [ $# -gt 0 ]; do case "$1" in --steps) steps=$2; shift;; --sleep) pause=$2; shift;; --exit) code=$2; shift;; --spam) spam=$2; shift;; --hold) hold=$2; shift;; esac; shift; done
 echo "   * xtb version 6.7.1 (fake)"
 for i in $(seq 1 "$spam"); do echo "OpenBLAS Warning : Detect OpenMP Loop and this application may hang."; done
 echo "threads=$OMP_NUM_THREADS"
@@ -32,6 +33,7 @@ for i in $(seq 1 "$steps"); do
   printf '%s\\n' "........................ CYCLE    $i ........................" " * total energy  :    -5.08$i Eh     change  -0.1E-03 Eh" "   gradient norm :     0.00$i Eh/α   predicted"
   sleep "$pause"
 done
+while [ -n "$hold" ] && [ ! -f "$hold" ]; do echo "   waiting"; sleep "$pause"; done
 printf '3\\n energy: -5.085 gnorm: 0.0001 xtb: 6.7.1\\nO 0 0 0.1\\nH 0 0.77 -0.46\\nH 0 -0.77 -0.46\\n' > xtbopt.xyz
 echo restart > xtbrestart
 echo "   *** GEOMETRY OPTIMIZATION CONVERGED AFTER $steps ITERATIONS ***"
@@ -316,12 +318,18 @@ test('told when a run ends, once, with what its output says; not of one that end
 	await second.resume();
 	await until(() => record(article, 'missed', missed.run), (value) => value.state === 'done');
 
-	// Still going when it started again: told once it ends.
-	const going = await second.start('note', { id: 'going', program: 'xtb', args: '--steps 20 --sleep 0.05', host: 'local', body: WATER });
+	// Still going when it started again: told once it ends. It ends only once the server started again has seen it
+	// going (its output brought over: looked at, and running then); ended before that first look, it would be one
+	// that ended while the Studio was closed, and not told.
+	const going = await second.start('note', { id: 'going', program: 'xtb', args: '--steps 2 --sleep 0.05 --hold release', host: 'local', body: WATER });
 	await until(() => record(article, 'going', going.run), (value) => value.state === 'running');
 	second.close();
+	const output = () => readFile(join(article, 'assets/jobs/going', going.run, 'xtb.out'), 'utf8').catch(() => '');
+	const before = (await output()).length;
 	const third = watching();
 	await third.resume();
+	await until(output, (text) => text.length > before);
+	await writeFile(join(project, 'work-local/note/going', going.run, 'release'), '');
 	await until(() => told.length, (count) => count === 2);
 	await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
 	assert.deepEqual(told.map((each) => [each.record.id, each.record.state]), [['water-opt', 'done'], ['going', 'done']]);

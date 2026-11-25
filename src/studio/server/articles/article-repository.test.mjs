@@ -495,7 +495,8 @@ test('a version that cannot be kept does not stop a save; a write by another pro
 test('a title typed a letter at a time is followed once it stays, from what it was; the pages changed keep a version', async (t) => {
 	const blog = await temporaryBlog(t);
 	const kept = [];
-	const repository = new ArticleRepository(blog, { retitleAfter: 30, keep: (slug, source) => kept.push([slug, source]) });
+	// Typed with less than this between letters (a busy machine's saves are slow too): one title change, followed once.
+	const repository = new ArticleRepository(blog, { retitleAfter: 300, keep: (slug, source) => kept.push([slug, source]) });
 	await repository.create({ slug: 'hf', title: 'Hartree-Fock 方法' });
 	await repository.create({ slug: 'notes', title: '笔记', body: '[Hartree-Fock 方法](/blog/hf/) 和 [Hartree-Fock](/blog/hf/)' });
 	for (const title of ['Hartree-Fock', 'Hartree-Fock 理', 'Hartree-Fock 理论']) {
@@ -503,7 +504,7 @@ test('a title typed a letter at a time is followed once it stays, from what it w
 		await repository.save('hf', { source: page.source.replace(/title: .*/u, `title: ${title}`), expectedRevision: page.revision });
 	}
 	assert.equal(kept.length, 0);
-	await new Promise((done) => setTimeout(done, 80));
+	await repository.settled();
 	assert.match(await readFile(articleBundlePaths(blog, 'notes').markdown, 'utf8'), /\[Hartree-Fock 理论\]\(\/blog\/hf\/\) 和 \[Hartree-Fock\]\(\/blog\/hf\/\)/u);
 	assert.deepEqual(kept.map(([slug]) => slug), ['notes']);
 });

@@ -36,6 +36,8 @@ export class DiskBackups {
 	#files = new Map();
 	/** By folder name: the check going on, so two do not keep at once. */
 	#checks = new Map();
+	/** The pages found new waited on (#appeared), till they are told or not. */
+	#appearing = new Set();
 	#stops = [];
 	/** Every article read once (start): one not known after that is new. */
 	#ready = false;
@@ -194,15 +196,30 @@ export class DiskBackups {
 	#appeared(slug) {
 		if (!this.#ready) return;
 		const found = Date.now();
-		setTimeout(async () => {
-			const files = await this.#scan(slug);
-			if (this.#known.has(slug)) this.#files.set(slug, files);
-			if (!this.outside) return;
-			const made = this.#madeHere.get(slug);
-			if (made !== undefined && made >= found - this.appearedWait) return;
-			if (!this.#known.has(slug)) return;
-			this.outside?.(slug, [{ path: 'index.md', status: 'added' }, ...[...files.keys()].sort().map((path) => ({ path, status: /** @type {const} */ ('added') }))]);
-		}, this.appearedWait).unref?.();
+		const told = new Promise((resolve) => {
+			setTimeout(async () => {
+				try {
+					const files = await this.#scan(slug);
+					if (this.#known.has(slug)) this.#files.set(slug, files);
+					if (!this.outside) return;
+					const made = this.#madeHere.get(slug);
+					if (made !== undefined && made >= found - this.appearedWait) return;
+					if (!this.#known.has(slug)) return;
+					this.outside?.(slug, [{ path: 'index.md', status: 'added' }, ...[...files.keys()].sort().map((path) => ({ path, status: /** @type {const} */ ('added') }))]);
+				} catch (error) {
+					console.warn(`[studio] ${error instanceof Error ? error.message : error}`);
+				} finally {
+					this.#appearing.delete(told);
+					resolve(undefined);
+				}
+			}, this.appearedWait).unref?.();
+		});
+		this.#appearing.add(told);
+	}
+
+	/** Resolves once nothing is being looked at and no page found new is waited on: what is to be told, told. For tests. */
+	async settled() {
+		while (this.#checks.size || this.#appearing.size) await Promise.all([...this.#checks.values(), ...this.#appearing]);
 	}
 
 	async #read(slug) {

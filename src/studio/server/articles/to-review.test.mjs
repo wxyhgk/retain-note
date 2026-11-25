@@ -141,7 +141,7 @@ test('outside RetainNote: a page changed or made is told; the Studio’s own wri
 	await writeFile(join(blogRoot, 'renamed-here', 'index.md'), '---\ntitle: dns\n---\n\n作者写的。\n');
 	await backups.check('renamed-here');
 	backups.renamed('dns', 'renamed-here');
-	await new Promise((done) => setTimeout(done, 120));
+	await backups.settled();
 	assert.deepEqual(outside, [['hf', 'changed index.md'], ['made-outside', 'added index.md']]);
 });
 
@@ -188,7 +188,7 @@ test('outside RetainNote: a widget’s code or a picture changed or put in a pag
 	await writeFile(join(blogRoot, 'made-here', 'index.md'), '---\ntitle: 新\n---\n');
 	await seen('made-here', ['', 'index.md', 'img/copied.png']);
 	toldWritten(join(blogRoot, 'made-here', 'index.md'), '---\ntitle: 新\n---\n');
-	await new Promise((done) => setTimeout(done, 120));
+	await backups.settled();
 	// Changed again outside after it: told.
 	await new Promise((done) => setTimeout(done, 20));
 	await writeFile(join(blogRoot, 'made-outside', 'assets', 'w.html'), '<p>又改了</p>');
