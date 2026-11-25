@@ -90,6 +90,12 @@ function LimitCard({ conversation, item }: { conversation: string; item: Extract
 						<span>{t('到点自动接着做')}</span>
 					</label>
 				)}
+				{/* Reset by now (or not said when): tried again where it stopped. */}
+				{!ahead && (
+					<button type="button" onClick={() => context?.actions.retry()}>
+						{t('重试')}
+					</button>
+				)}
 				<button type="button" onClick={() => context?.actions.pick('retry')}>
 					{t('换个模型')}
 				</button>

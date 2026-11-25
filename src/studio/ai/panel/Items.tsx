@@ -464,6 +464,16 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 			</div>
 		);
 	}
+	// Stopped by its usage limit: said here, gray (nothing broke); what to do then said once, above the input
+	// (Docks.tsx LimitCard), not twice.
+	if (item.limit) {
+		return (
+			<div className="ai-failed is-limit">
+				<p className="ai-failed-title">{t('额度用完了')}</p>
+				<p className="ai-failed-why">{item.message}</p>
+			</div>
+		);
+	}
 	return (
 		<div className="ai-failed">
 			<p className="ai-failed-title">{tried ?? t('这一轮没做完')}</p>

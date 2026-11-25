@@ -35,6 +35,12 @@ test('its usage limit reached: said above the input with when it resets; unticke
 	await openAi(page);
 	await tell(page, '额度用完很久');
 	await expect(card(page)).toBeVisible();
+	// Said once in the conversation, gray, with no ways on of its own: those are the card's.
+	const said = pane(page).locator('.ai-failed.is-limit');
+	await expect(said.locator('.ai-failed-title')).toHaveText('额度用完了');
+	await expect(said.locator('button')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-failed .ai-error')).toHaveCount(0);
+	await expect(card(page).getByRole('button', { name: '重试' })).toHaveCount(0);
 	// In two and a half hours: its time (today's, or its day's too).
 	await expect(card(page).locator('.ai-limit-title')).toHaveText(/^额度用完了 · (?:\d{1,2}月\d{1,2}日 )?\d{1,2}:\d{2} 恢复$/u);
 	const auto = card(page).getByRole('checkbox', { name: '到点自动接着做' });

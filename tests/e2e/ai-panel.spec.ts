@@ -1581,6 +1581,8 @@ test('what was asked, in one place at the bottom right: what the author said, th
 	const card = page.locator('.ai-aside');
 	await card.locator('textarea').press('Enter');
 	await expect(card.locator('.ai-aside-answer')).toHaveCount(1);
+	// Its answer over (Esc while it comes stops it, not shuts the card).
+	await expect(card.locator('.ai-aside-send')).toHaveAttribute('aria-label', '发送');
 	await card.locator('textarea').press('Escape');
 	await expect(card).toHaveCount(0);
 	// A question the AI asks, answered.
