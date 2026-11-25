@@ -53,7 +53,7 @@ export function sourceLinesOf(source: string, marked: string): SourceLines | nul
 }
 
 /**
- * The other way (a citation of an article's lines gone to, ai/note-citations.ts): which of the editor's top-level
+ * The other way (a citation of an article's lines gone to, @blog/document/note-citations.ts): which of the editor's top-level
  * blocks show lines `from`–`to` of `source`, the file, by lining the file's blocks up with the editor's as a save does.
  * `shown` is each top-level block's Markdown, as the editor writes it by itself; the indexes of those that hold the
  * lines, first to last; null when none can be told (the lines are its properties, or past its end).

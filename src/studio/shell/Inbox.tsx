@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
 import type { InboxItem } from '../api/notices';
 import { timeAgo } from '../common/time-ago';
 import { goTo, inbox, markRead, noticeKindName } from '../common/inbox';
-import { useStore } from './store';
+import { useStore } from '../common/store';
 
 /** Each kind's icon. */
 const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText };

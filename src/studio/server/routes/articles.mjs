@@ -7,7 +7,7 @@ import { Databases } from '../articles/databases.mjs';
 import { FindReplace } from '../articles/find-replace.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleProperties } from '../../../articles/schemas.mjs';
-import { describeLines } from '../../ai/note-citations.ts';
+import { describeLines } from '@blog/document/note-citations.ts';
 import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /**

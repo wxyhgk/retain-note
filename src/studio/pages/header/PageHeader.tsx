@@ -5,7 +5,7 @@ import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from 'lucide-re
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverAnchor, PopoverContent } from '@studio/ui/popover';
 import { showContextMenu } from '../../common/context-menu';
-import { useStore, type Store } from '../../shell/store';
+import { useStore, type Store } from '../../common/store';
 import type { HeaderActions, HeaderState } from './header-state';
 import { ICONS, parseTags } from './tags';
 import { RowProperties } from './RowProperties';

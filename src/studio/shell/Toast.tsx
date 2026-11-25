@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { cn } from '@studio/lib/utils';
 import { toasts, type ToastShown } from '../common/toast';
-import { useStore } from './store';
+import { useStore } from '../common/store';
 
 const gone = (round: number) => () => {
 	if (toasts.get().shown?.round === round) toasts.set({ shown: null });

@@ -7,7 +7,7 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
-import { withoutCitations } from '../../ai/note-citations.ts';
+import { withoutCitations } from '@blog/document/note-citations.ts';
 import { askModel, cheapModel } from './cheap-model.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
 

@@ -7,7 +7,7 @@ import type { Conversation, ConversationEvent, ConversationItem } from '@blog/ag
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
-import { createStore, type Store } from '../../shell/create-store.ts';
+import { createStore, type Store } from '../../common/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
 import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, PanelServices, PanelState, Said } from './panel-types.ts';

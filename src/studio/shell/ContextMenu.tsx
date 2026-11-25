@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@studio/ui/dropdown-menu';
 import { contextMenu, type MenuAsk, type MenuIcon } from '../common/context-menu';
-import { useStore } from './store';
+import { useStore } from '../common/store';
 
 /** Closed, if it is still this one (another may have opened meanwhile). */
 /** How long after it opens a scroll is the page settling, not the author scrolling away (ms). */

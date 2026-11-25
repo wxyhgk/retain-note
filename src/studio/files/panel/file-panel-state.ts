@@ -2,7 +2,7 @@ import { AppWindow, Copy, ExternalLink, Eye, History, FolderPlus, FolderSearch, 
 
 import { t } from '@blog/i18n/index.mjs';
 import { movedPath } from '@blog/markdown/articles/article-references.mjs';
-import { studioFileUrl } from '../../api/file-url.mjs';
+import { studioFileUrl } from '@blog/document/file-url.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { officeKind, tableSource } from '@blog/office/kinds.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
@@ -19,7 +19,7 @@ import {
 } from '../../api/client.ts';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { showToast } from '../../common/toast.ts';
-import { createStore, type Store } from '../../shell/store.ts';
+import { createStore, type Store } from '../../common/store.ts';
 import { trackWrite } from '../../state/writes.ts';
 import type { ArticleFileEntry } from '../../types.ts';
 import { fileName, markdownReference, parentPath, readMarkdownReference } from '../article-files.ts';

@@ -1,7 +1,7 @@
 import { Databases } from '../articles/databases.mjs';
 import { studioSettingsFile } from '../locale-settings.mjs';
 import { NotionConnector } from '../notion/notion-connector.mjs';
-import { autoSlug, freeSlug } from '../../pages/page-names.ts';
+import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
 import { reply } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 

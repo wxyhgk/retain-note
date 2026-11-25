@@ -1,7 +1,7 @@
 import { parseFenceMeta } from '@blog/markdown/code-files/highlight.mjs';
 import { codeFileFigure } from '@blog/markdown/code-files/render.mjs';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
-import { studioFileUrl } from '../../api/file-url.mjs';
+import { studioFileUrl } from '@blog/document/file-url.mjs';
 import { ResourceTooLargeError } from '../files/file-repository.mjs';
 import { StudioPathError } from '../../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';

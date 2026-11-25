@@ -1,6 +1,6 @@
 import type { HastElement } from '@blog/markdown/code-files/render.mjs';
 import type { ArticleIssue, ArticlePayload, ArticleSummary, Backlink, GitStatus, HistoryEntry, HistoryReason, SearchResult } from '../types.ts';
-import type { CitedLines } from '../ai/note-citations.ts';
+import type { CitedLines } from '@blog/document/note-citations.ts';
 import { articleApi, jsonOptions, request } from './http.ts';
 import type { GlanceWord, HeadingAnchor } from '@blog/markdown/articles/heading-anchors.mjs';
 

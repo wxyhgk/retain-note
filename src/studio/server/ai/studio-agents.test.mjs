@@ -12,7 +12,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { promptFor } from '@blog/agents/inline-ai.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { CITE_RULE, contextBlock, NO_PUSH_HELPER, studioChatPage, studioTell, withContext } from './studio-agents.mjs';
-import { citationsIn } from '../../ai/note-citations.ts';
+import { citationsIn } from '@blog/document/note-citations.ts';
 
 const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };

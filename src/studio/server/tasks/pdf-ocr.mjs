@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { toldMade } from '../files/atomic-write.mjs';
-import { autoSlug, freeSlug } from '../../pages/page-names.ts';
+import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
 import { fromPaddleMarkdown } from './ocr-markdown.mjs';
 import { runProgram } from '@blog/process/tasks.mjs';
 import { t } from '@blog/i18n/index.mjs';

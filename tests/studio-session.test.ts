@@ -6,7 +6,7 @@ import { ArticleSession, changedProperties, type SaveState, type SessionApi, typ
 import type { ArticlePayload, ArticleProperties } from '../src/studio/types.ts';
 import type { Choice, Conflict as MergeConflict } from '../packages/document/three-way-merge.ts';
 import { filterArticles } from '../src/studio/pages/tree/page-tree.ts';
-import { autoSlug, cleanSlug, freeSlug, isAutoSlug, readableSlug } from '../src/studio/pages/page-names.ts';
+import { autoSlug, cleanSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
 import { parseTags } from '../src/studio/pages/header/tags.ts';
 import { saveStateText } from '../src/studio/shell/top-bar.ts';
 

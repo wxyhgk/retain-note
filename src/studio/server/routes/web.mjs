@@ -1,4 +1,4 @@
-import { autoSlug, freeSlug } from '../../pages/page-names.ts';
+import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
 import { refuse, reply } from '../api.mjs';
 import { fetchArticle } from '../web/web-article.mjs';
 import { withClipSource } from '../web/web-clip.mjs';

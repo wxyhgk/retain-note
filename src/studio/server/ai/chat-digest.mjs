@@ -3,7 +3,7 @@ import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { askModel, cheapModel } from './cheap-model.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
-import { withoutCitations } from '../../ai/note-citations.ts';
+import { withoutCitations } from '@blog/document/note-citations.ts';
 
 /**
  * 要点: what a conversation of the AI panel came to, kept so the author need not read it again — its conclusions, the

@@ -2,7 +2,7 @@ import { flashBlocks } from '../pages/block-flash';
 import type { Studio } from './studio';
 
 /**
- * An AI's citation of an article's lines clicked (`[slug#L12-L18]`, ai/note-citations.ts): the article opened, the
+ * An AI's citation of an article's lines clicked (`[slug#L12-L18]`, @blog/document/note-citations.ts): the article opened, the
  * blocks showing those lines of its file brought into view and marked. Its file as last read or saved is what the AI
  * read (its line numbers); the editor's blocks are lined up with its blocks (StudioEditor.blocksAtLines). Lines it
  * cannot place so (its properties, a block much changed): the first block whose words hold the line's.

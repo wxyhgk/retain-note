@@ -21,7 +21,7 @@ import {
 } from '../../api/client.ts';
 import { showContextMenu, type MenuItem } from '../../common/context-menu.ts';
 import { showToast } from '../../common/toast.ts';
-import { createStore, type Store } from '../../shell/store.ts';
+import { createStore, type Store } from '../../common/store.ts';
 import { fileName, parentPath } from '../article-files.ts';
 import { errorMessage, NO_STATUS, statusLine, type Status } from '../shared/status.ts';
 

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@blog/i18n": "*",
-    "@blog/markdown": "*"
+    "@blog/markdown": "*",
+    "pinyin-pro": "3.29.4"
   }
 }

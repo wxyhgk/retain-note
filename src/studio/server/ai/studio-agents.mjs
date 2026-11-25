@@ -27,7 +27,7 @@ export const NO_PUSH_HELPER = 'studio-ai-may-not-push';
 const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
 
 /**
- * How an answer says where in the notes what it says comes from (ai/note-citations.ts; after ArcMD's prompt, MIT:
+ * How an answer says where in the notes what it says comes from (@blog/document/note-citations.ts; after ArcMD's prompt, MIT:
  * `[path#L12-L18]` after each claim, only lines seen): the panel makes each a chip that shows the lines and goes to them.
  */
 export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，读的工具不显示行号时用 grep -n 或 nl -ba 看）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。RetainNote 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI

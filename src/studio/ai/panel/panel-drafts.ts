@@ -1,4 +1,4 @@
-import type { Store } from '../../shell/create-store.ts';
+import type { Store } from '../../common/create-store.ts';
 import { draftWords, keepDraft } from '../../common/chat-drafts.ts';
 import type { PanelState } from './panel-types.ts';
 

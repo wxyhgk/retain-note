@@ -4,7 +4,7 @@ import { FolderPlus, FolderSearch, RefreshCw, Upload, type LucideIcon } from 'lu
 import { locale, t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
-import { useStore, type Store } from '../../shell/store';
+import { useStore, type Store } from '../../common/store';
 import type { DriveEntry } from '../../api/client';
 import { DRIVE_DRAG_TYPE, extension, fileName, parentPath } from '../article-files';
 import { NameInput } from '../shared/NameInput';

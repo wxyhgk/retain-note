@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { AiPanelHost, ChoiceStorage, MenuService, ModelChoice, PanelState } from './panel-types.ts';
 import type { ConversationApi } from './conversation-api.ts';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import type { Store } from '../../shell/create-store.ts';
+import type { Store } from '../../common/create-store.ts';
 
 export const AGENT_KEY = 'studio.ai.agent';
 /** The options the author chose for an AI, given again to each conversation begun with it. */

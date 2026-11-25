@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, PlaceChange } from '../api/library.ts';
-import { createStore, useStore } from './store.ts';
+import { createStore, useStore } from '../common/store.ts';
 
 /** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
 export type View = 'editor' | 'drive' | 'table' | 'chat' | 'apps';

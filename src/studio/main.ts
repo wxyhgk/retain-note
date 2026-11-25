@@ -64,7 +64,7 @@ import { semanticStatus, type SemanticProgress } from './api/semantic';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
-import { studioFileUrl } from './api/file-url.mjs';
+import { studioFileUrl } from '@blog/document/file-url.mjs';
 import { officeFilesChanged } from '@blog/office/card.ts';
 import { firstSheetRows } from '@blog/office/render.ts';
 import { openOfficeFile } from '@blog/office/viewer.ts';

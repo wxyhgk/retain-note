@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { articleBacklinks, commitArticle, deleteArticle, duplicateArticle, gitStatus, mergeArticle, renameArticle, restoreArticle, setArticleParent } from '../api/client.ts';
 import { trackWrite } from '../state/writes.ts';
 import type { ArticleSummary } from '../types.ts';
-import { freeSlug } from './page-names.ts';
+import { freeSlug } from '@blog/document/page-names.ts';
 import { showToast } from '../common/toast.ts';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import type { DeletePageChoice } from '../shell/dialogs/AskDialogs';

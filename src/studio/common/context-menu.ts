@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-import { createStore } from '../shell/store.ts';
+import { createStore } from './store.ts';
 
 /** An item's mark before it, as Notion's menus have: a lucide icon, or a plugin's SVG or character. */
 export type MenuIcon = LucideIcon | string;

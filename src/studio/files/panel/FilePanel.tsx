@@ -4,7 +4,7 @@ import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Uploa
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
 import { showContextMenu } from '../../common/context-menu';
-import { useStore, type Store } from '../../shell/store';
+import { useStore, type Store } from '../../common/store';
 import type { ArticleFileEntry } from '../../types';
 import { fileBlock, isImage, parentPath, STUDIO_FILE_DRAG_TYPE } from '../article-files';
 import { droppedItems } from '../dropped-files';

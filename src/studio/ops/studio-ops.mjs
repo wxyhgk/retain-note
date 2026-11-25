@@ -34,8 +34,8 @@ import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-in
 import { ArticleFileManager, TRASH_FOLDER } from '../server/files/file-manager.mjs';
 import { studioBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
-import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '../pages/page-names.ts';
-import { filesNamed } from '../editor/split-section.ts';
+import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
+import { filesNamed } from '@blog/document/files-named.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { CACHE_FOLDER, OLD_CACHE_FOLDER, ownEnv } from '../server/own-names.mjs';

@@ -7,7 +7,7 @@ import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { drawWhenNear, LONG, type Reach } from '@blog/editor-kit/near-screen.ts';
-import { citationsInText, linesLabel, type NoteRef } from './note-citations.ts';
+import { citationsInText, linesLabel, type NoteRef } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
 
 /** A text's formulas drawn as they come on the screen, and half a screen around it (each 6 ms of WebKit's laying out). */

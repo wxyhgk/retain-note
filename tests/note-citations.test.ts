@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { citationsIn, citationsInText, describeLines, linesLabel, slugOfPath, withoutCitations } from '../src/studio/ai/note-citations.ts';
+import { citationsIn, citationsInText, describeLines, linesLabel, slugOfPath, withoutCitations } from '@blog/document/note-citations.ts';
 
 const refs = (text: string) => citationsIn(text).map((citation) => citation.refs.map(({ slug, from, to }) => `${slug}:${from}-${to}`).join(' '));
 

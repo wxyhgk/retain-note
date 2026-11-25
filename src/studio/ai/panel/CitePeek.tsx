@@ -5,7 +5,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { uiLayer } from '@studio/lib/utils';
 import { renderAiMarkdown } from '../ai-markdown';
 import { linesCited, type LinesFound } from '../cited-lines';
-import { linesLabel } from '../note-citations';
+import { linesLabel } from '@blog/document/note-citations.ts';
 
 /**
  * The citations of the notes' lines in what the AI says (`[data-cite]` chips, ai-markdown.ts), wherever they are drawn

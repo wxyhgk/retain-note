@@ -13,6 +13,10 @@
 | `text-diff.ts` | 逐行、逐字的差异（中文、emoji、韩文按字算），合并冲突和历史版本里标出不同的地方（改写自 ArcMD） |
 | `source-lines.ts` | 选中的内容在文件的第几行到第几行（`sourceLinesOf`），告诉终端里或面板里的 AI 看哪里 |
 | `empty-lines.ts` | 文末空行的处理 |
+| `page-names.ts` | 页面的文件夹名：新页面的 `note-日期-时间`、发布时从标题读出的拼音名、重名时加编号 |
+| `files-named.ts` | 一段 Markdown 里提到的文章自己的文件（`./img/…`、`./assets/…`），转成子页面时跟着搬 |
+| `note-citations.ts` | AI 回答里的出处 `[文件夹名#L12-L18]`：找出来、说出那几行和所在的标题（改写自 ArcMD） |
+| `file-url.mjs` | RetainNote 给文章的文件的地址（`/api/retainnote/articles/<文件夹名>/files/…`） |
 | `types.ts` | 类型；`ArticleProperties` 是页头的属性 |
 
 测试在 `test/`：`node --experimental-strip-types --test packages/document/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。仓库根目录的 `tests/incremental-sync.test.ts` 也测它（用 `tests/fixtures/articles` 的示例文章，还对照 RetainNote 的 `referenced-files.ts`），`tests/article-store.test.ts` 测 RetainNote 怎么拿着打开的文章。

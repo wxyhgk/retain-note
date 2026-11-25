@@ -8,7 +8,7 @@ import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
-import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '../pages/page-names';
+import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
 import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';

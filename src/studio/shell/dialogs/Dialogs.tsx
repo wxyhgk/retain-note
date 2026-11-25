@@ -1,4 +1,4 @@
-import { createStore, useStore } from '../store';
+import { createStore, useStore } from '../../common/store';
 import { CiteDialog, type CiteAsk } from './CiteDialog';
 import { DeletePageDialog, PublishCheckDialog, RewindDialog, type DeletePageAsk, type PublishCheckAsk, type RewindAsk } from './AskDialogs';
 import { AutomationsDialog, type AutomationsAsk } from './AutomationsDialog';

@@ -4,7 +4,7 @@ import { ArrowUpToLine, ChevronRight, Copy, Ellipsis, FileText, FolderInput, Git
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
-import { useStore, type Store } from '../../shell/store';
+import { useStore, type Store } from '../../common/store';
 import type { ArticleSummary } from '../../types';
 import { isFolded as foldedIn, within } from './page-tree';
 import type { TreeActions, TreeState } from './tree-state';

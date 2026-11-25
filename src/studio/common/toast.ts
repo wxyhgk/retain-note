@@ -1,4 +1,4 @@
-import { createStore } from '../shell/store.ts';
+import { createStore } from './store.ts';
 
 export type ToastOptions = {
 	error?: boolean;

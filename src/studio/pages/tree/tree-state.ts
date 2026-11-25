@@ -1,7 +1,7 @@
 import { listArticles, type PagePlace } from '../../api/client.ts';
 import type { DiskChange } from '../../common/disk-events.ts';
 import { keep, kept } from '../../common/kept.ts';
-import { createStore, type Store } from '../../shell/store.ts';
+import { createStore, type Store } from '../../common/store.ts';
 import type { ArticleProperties, ArticleSummary, GitStatus } from '../../types.ts';
 import { pageTree, visibleOrder, within, type PageTree } from './page-tree.ts';
 import { t } from '@blog/i18n/index.mjs';

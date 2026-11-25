@@ -60,7 +60,7 @@
 3. 前后端的接口约定靠手写，已经对不上了：多余的旧字段、`retitled` 没有被用上、`HistoryReason` 写了两份；后台任务的类型靠字符串，页面标题靠从任务名里去前缀拿。
 4. ~~Markdown 的语法配置散在六处，配置还不一样。比如反向链接没开 GFM，正文里裸写的 `https://…/blog/x/` 不会被算作反向链接，改名时也不会跟着改。~~ 已修 c4cac08（编辑器是 Milkdown 自己的解析器，用同样的 GFM 选项）
 5. 服务器和 CLI 各自组装同一套服务；「转成子页面」有两种实现，CLI 版遇到标题里有 `]` 会生成坏链接；新页面的文件夹名在页面里有四处各自生成。
-6. 越层引用：CLI 和服务端引用了 `pages/page-names.ts`、`editor/split-section.ts`；编辑器引用了全局的插件注册表。
+6. ~~越层引用：CLI 和服务端引用了 `pages/page-names.ts`、`editor/split-section.ts`~~ 已修：页面名、文件名、出处、文件地址挪进 `@blog/document`，`store` 挪进 `common/`；编辑器引用了全局的插件注册表（这条还在）。
 7. 已有常量没被用上：`/blog/${slug}/` 硬写了 7 处、`img|assets` 硬写了 6 处；插件快捷键的保留表漏了 ⌥↩。
 8. ~~`main.ts` 混着六类事，还依赖声明的先后顺序。拆法：页面的新建和打开、AI 相关的动作、文献库、插件宿主、视图切换。~~ 已修：各项功能拆到 `src/studio/wiring/`，`main.ts` 只造部件（1293 行 → 502 行）
 9. ~~`inline-math.ts`（1317 行，现在在 `packages/editor-kit/math/`）可以机械地拆成几块~~ 已拆成 `math/inline/` 下的几块；它自己又写了一套公式切分规则，和 remark-math 不一致（这条还在）。

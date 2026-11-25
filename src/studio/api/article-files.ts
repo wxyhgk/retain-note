@@ -1,7 +1,7 @@
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import type { ArticleFileEntry, TrashEntry } from '../types.ts';
-import { studioFileUrl } from './file-url.mjs';
+import { studioFileUrl } from '@blog/document/file-url.mjs';
 import { articleApi, jsonOptions, request, sendFile, type UploadOptions } from './http.ts';
 
 /** An article's own files (server/routes/article-files.mjs): listed, sent, moved, trashed, their earlier versions; the trash. */

@@ -1,4 +1,4 @@
-import { createStore, type Store } from '../../shell/store.ts';
+import { createStore, type Store } from '../../common/store.ts';
 import type { ArticleProperties } from '../../types.ts';
 import type { Column, DatabaseConfig } from '@blog/database/config.ts';
 

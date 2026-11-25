@@ -1,5 +1,5 @@
 import { listToReview, seenPage, type ReviewPage } from '../api/to-review.ts';
-import { createStore } from '../shell/store.ts';
+import { createStore } from './store.ts';
 import { watchReview } from './disk-events.ts';
 
 /**

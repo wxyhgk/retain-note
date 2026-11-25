@@ -3,7 +3,7 @@ import { useEffect, useMemo, type MouseEvent } from 'react';
 import { History, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { useStore, type Store } from '../../shell/store';
+import { useStore, type Store } from '../../common/store';
 import { ItemsContext, PanelContext } from './Items';
 import { CitePeek } from './CitePeek';
 import { Composer } from './Composer';

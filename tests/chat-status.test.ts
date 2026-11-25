@@ -7,7 +7,7 @@ import { openAt } from '../src/studio/ai/panel/reading-place.ts';
 import { tallEnoughToFold } from '../src/studio/ai/panel/fold.ts';
 import { draftWords, hasDraft, keepDraft, onDrafts } from '../src/studio/common/chat-drafts.ts';
 import { keepDrafts } from '../src/studio/ai/panel/panel-drafts.ts';
-import { createStore } from '../src/studio/shell/create-store.ts';
+import { createStore } from '../src/studio/common/create-store.ts';
 import type { PanelState } from '../src/studio/ai/panel/panel-types.ts';
 
 const chat = (fields: Partial<Conversation>): Conversation => ({ id: 'c', agent: { id: 'pi', name: 'pi' }, slug: null, cwd: '', title: 'T', state: 'saved', error: '', created: '', updated: '', configOptions: [], commands: [], usage: null, service: null, pageThrough: null, onPage: true, ...fields }) as Conversation;

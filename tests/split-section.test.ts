@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Schema } from 'prosemirror-model';
 
-import { filesNamed, headingSection } from '../src/studio/editor/split-section.ts';
+import { filesNamed } from '@blog/document/files-named.ts';
+import { headingSection } from '../src/studio/editor/split-section.ts';
 
 const schema = new Schema({
 	nodes: {

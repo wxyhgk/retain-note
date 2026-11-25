@@ -6,7 +6,7 @@ import type { ReviewFile, ReviewPage } from '../api/to-review';
 import { timeAgo } from '../common/time-ago';
 import { markSeen, openToReview, reviewHost, toReview } from '../common/to-review';
 import { shell } from './shell-state';
-import { useStore } from './store';
+import { useStore } from '../common/store';
 
 /** The files changed, as the author knows them: the page's text as 正文, the others by their path in it. */
 function filesText(files: ReviewFile[]): string {

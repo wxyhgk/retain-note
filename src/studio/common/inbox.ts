@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { listNotices, readNotices, type InboxEvent, type InboxItem } from '../api/notices.ts';
-import { createStore } from '../shell/store.ts';
+import { createStore } from './store.ts';
 import { watchNotices } from './disk-events.ts';
 import { systemNotice } from './system-notice.ts';
 import { showToast } from './toast.ts';
