@@ -1,4 +1,4 @@
-import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
+import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
@@ -256,6 +256,53 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 
 /** Within this of its end, the conversation is at its end (kept there as it grows). */
 const NEAR_END = 40;
+/** How long a conversation taken to its end is kept there at most while its rows are drawn (ms; holdAtEnd). */
+const PIN_AT_END = 5000;
+/** Where a conversation is opened, unless where it was read is kept: its end (the same each time: a new one, react-virtuoso puts it there again). */
+const AT_END = { index: 'LAST', align: 'end' } as const;
+/*
+ * What react-virtuoso is given, the same at each render (the conversation is drawn again as it is scrolled, as each word
+ * comes, as its scroller is taken): given anew as it opened a long conversation, its rows were drawn 200 ms later.
+ */
+const ROW_KEY = (_: number, row: Row) => rowKey(row);
+const FOLLOW = (atBottom: boolean) => (atBottom ? ('auto' as const) : false);
+/** Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above the screen, stood for by their rounded heights, put its end a few pixels short). */
+const ROW_HEIGHT = (element: HTMLElement) => element.getBoundingClientRect().height;
+const BEYOND_SCREEN = { top: 800, bottom: 800 };
+
+/**
+ * The conversation taken to its end and kept there a while, till the reader scrolls or clicks in it, or it has stayed
+ * there some frames. react-virtuoso puts it there, then, with rows of a few heights (a turn's row, its answer, what was
+ * said), may draw its rows anew at once a frame later: the list a moment shorter, the browser takes the scroll up with
+ * it, and it is left short of its end (in WebKit, 1500 px, ↓ showing). `smooth`: there by scrolling (↓), put right only
+ * once that has stopped. Returns the function that stops it.
+ */
+function holdAtEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle | null>, { smooth = false, wanted = () => true }: { smooth?: boolean; wanted?: () => boolean } = {}): () => void {
+	const began = performance.now();
+	let frame = 0;
+	let settled = 0;
+	let before = -1;
+	if (smooth) list.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' });
+	const step = () => {
+		if (!wanted()) return stop();
+		const moving = scroller.scrollTop !== before;
+		before = scroller.scrollTop;
+		if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 1) {
+			settled = 0;
+			if (!smooth || !moving) list.current?.scrollToIndex({ index: 'LAST', align: 'end' });
+		} else settled += 1;
+		if (performance.now() - began < PIN_AT_END && settled < 30) frame = requestAnimationFrame(step);
+		else stop();
+	};
+	const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+	function stop(): void {
+		cancelAnimationFrame(frame);
+		for (const name of events) scroller.removeEventListener(name, stop);
+	}
+	for (const name of events) scroller.addEventListener(name, stop, { passive: true });
+	frame = requestAnimationFrame(step);
+	return stop;
+}
 
 /** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
 const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
@@ -482,6 +529,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * kept as it is scrolled (a while after), forgotten at its end; the line read kept in place as the width changes.
 	 */
 	const [scroller, setScroller] = useState<HTMLElement | null>(null);
+	const takeScroller = useCallback((node: HTMLElement | Window | null) => setScroller(node instanceof HTMLElement ? node : null), []);
 	// Read once, as the list is made for a conversation (its key; once its items are there): not again as it grows.
 	// The place it was left at, looked for in its rows as they come (the first drawn after another is opened may still be
 	// the other's); not found within a few seconds, at its end as before.
@@ -499,7 +547,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		else if (Date.now() - placingNow.since > 3000) placingNow.done = true;
 	}
 	const offsetInto = placingNow?.place?.offset ?? 0;
-	const opening = openIndex >= 0 ? { index: openIndex, align: 'start' as const } : { index: 'LAST' as const, align: 'end' as const };
+	const opening = useMemo(() => (openIndex >= 0 ? { index: openIndex, align: 'start' as const } : AT_END), [openIndex]);
 	// Found: that row brought to the top, then scrolled into as far as it was read, once it is on the page and measured
 	// (the list's own offset is applied to rows it has only guessed the heights of: off by as much again in a long answer).
 	useLayoutEffect(() => {
@@ -528,6 +576,14 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			restoring.current = false;
 		};
 	}, [scroller, openIndex, conversation?.id]);
+	// Opened at its end: kept there a while (holdAtEnd). Whether it was is as it was when its list was made: once put back
+	// where it was read, the place is let go, and it is not then taken to its end.
+	const opensAt = useRef(openIndex);
+	opensAt.current = openIndex;
+	useLayoutEffect(() => {
+		if (!scroller || opensAt.current >= 0) return;
+		return holdAtEnd(scroller, virtuoso, { wanted: () => opensAt.current < 0 });
+	}, [scroller, conversation?.id]);
 	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	function keepReadingPlace(node: HTMLElement): void {
 		if (placeTimer.current) clearTimeout(placeTimer.current);
@@ -704,15 +760,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					role="log"
 					aria-live="polite"
 					data={rows}
-					computeItemKey={(_, row) => rowKey(row)}
+					computeItemKey={ROW_KEY}
 					initialTopMostItemIndex={opening}
-					scrollerRef={(node) => setScroller(node instanceof HTMLElement ? node : null)}
-					followOutput={(atBottom) => (atBottom ? 'auto' : false)}
+					scrollerRef={takeScroller}
+					followOutput={FOLLOW}
 					atBottomThreshold={NEAR_END}
-					// Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above
-					// the screen, stood for by their rounded heights, put its end a few pixels short).
-					itemSize={(element) => element.getBoundingClientRect().height}
-					increaseViewportBy={{ top: 800, bottom: 800 }}
+					itemSize={ROW_HEIGHT}
+					increaseViewportBy={BEYOND_SCREEN}
 					components={ROW_PARTS}
 					context={clock}
 					itemContent={(_, row) =>
@@ -743,7 +797,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						className={cn('ai-latest', fresh && 'is-fresh')}
 						aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
 						title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-						onClick={() => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' })}
+						onClick={() => scroller && holdAtEnd(scroller, virtuoso, { smooth: true })}
 					>
 						<ArrowDown aria-hidden />
 					</button>
