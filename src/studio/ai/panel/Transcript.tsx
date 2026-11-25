@@ -16,6 +16,7 @@ import { markdownOfSelection, pictureUrl } from '../ai-markdown';
 import { commandOf, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
+import { showCopied } from './copy-button';
 import { exitedOnly } from './tool-words';
 import { useFollowEnd } from './follow-end';
 import { stepGroups } from './step-groups';
@@ -102,12 +103,12 @@ function pictureClicked(event: MouseEvent, show: (picture: { src: string; alt: s
 	show({ src: picture.src, alt: picture.alt });
 }
 
-/** A code block's copy button clicked (ai-markdown.ts): its code copied. */
+/** A code block's copy button clicked (ai-markdown.ts): its code copied, the button a check a moment (no toast). */
 function copyClicked(event: MouseEvent, copy: PanelActions['copy']): void {
 	const button = (event.target as Element | null)?.closest?.<HTMLElement>('.ai-copy');
 	if (!button) return;
 	event.preventDefault();
-	copy(button.dataset.copy ?? '', t('已复制代码'));
+	void copy(button.dataset.copy ?? '', null).then((done) => done && showCopied(button));
 }
 
 /** What the plugins' previews leave to be drawn (a molecule's 3D view, a widget's frame), drawn in `node` too. */
@@ -535,7 +536,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					</div>
 				</div>
 			) : (
-				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => actions.copy(markdown, t('已复制要点'))} />
+				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => void actions.copy(markdown, t('已复制要点'))} />
 			)}
 			{items.length > 0 && (
 				/*

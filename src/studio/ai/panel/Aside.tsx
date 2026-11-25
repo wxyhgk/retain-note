@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-import { ArrowUp, ChevronDown, ChevronUp, Copy, FilePlus2, Square, TextQuote, X } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp, FilePlus2, Square, TextQuote, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -9,6 +9,7 @@ import { EDGES, type Size } from '../../common/floating-box';
 import { keep, kept } from '../../common/kept';
 import { useFloatingBox } from '../../common/use-floating-box';
 import { Markdown, opinionBy, PanelContext } from './Items';
+import { NamedCopy } from './copy-button';
 
 /**
  * What a 问问 card is opened for: the words selected, the answer they are in, where they are on the screen; `kept`, one
@@ -257,10 +258,7 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 						<FilePlus2 aria-hidden />
 						{t('插入到页面')}
 					</button>
-					<button type="button" onClick={() => actions.copy(said)}>
-						<Copy aria-hidden />
-						{t('复制')}
-					</button>
+					<NamedCopy copy={() => actions.copy(said, null)} />
 				</div>
 			)}
 			<form

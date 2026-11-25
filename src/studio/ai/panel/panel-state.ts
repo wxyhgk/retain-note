@@ -802,13 +802,25 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		insert(markdown: string): void {
 			host.toast(host.insert(markdown) ? t('已插入到页面') : t('先打开一个页面'));
 		},
-		/** `text` copied; `said`, what is said once it is. */
-		copy(text: string, said = t('已复制 Markdown')): void {
-			navigator.clipboard.writeText(text).then(() => host.toast(said), () => host.toast(t('没能复制')));
+		/**
+		 * `text` copied; `said`, what is said once it is (null: nothing, the button that copied it says so itself, as
+		 * opencode's and DeepSeek Harness's copy buttons do); whether it was. Not copied is always said.
+		 */
+		copy(text: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
+			return navigator.clipboard.writeText(text).then(
+				() => {
+					if (said) host.toast(said);
+					return true;
+				},
+				() => {
+					host.toast(t('没能复制'));
+					return false;
+				},
+			);
 		},
 		/** 复制 under an answer: the whole of its turn's answer (turnAnswer). */
-		copyTurn(id: string): void {
-			actions.copy(turnAnswer(get().items, id));
+		copyTurn(id: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
+			return actions.copy(turnAnswer(get().items, id), said);
 		},
 		leaveOutArticle: () => set({ leftOut: get().article?.slug ?? null }),
 		leaveOutSelection: () => set({ selectionLeftOut: true }),
