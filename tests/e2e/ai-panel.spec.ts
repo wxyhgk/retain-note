@@ -145,8 +145,9 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await work.nth(2).click();
 	const edit = steps.locator('.ai-tool[data-kind="edit"]');
 	await edit.locator('.ai-tool-row').click();
-	await expect(edit.locator('.ai-diff-path')).toHaveText('index.md');
-	await expect(edit.locator('.ai-diff-lines span')).toHaveText(['- 旧的一行\n', '+ 新的一行\n']);
+	await expect(edit.locator('.ai-diff-file')).toHaveText('index.md');
+	await expect(edit.locator('.ai-diff-line .ai-diff-text')).toHaveText(['旧的一行', '新的一行']);
+	await expect(edit.locator('.ai-diff-line .ai-diff-sign')).toHaveText(['−', '+']);
 	await work.nth(2).click();
 
 	await expect(pane(page).locator('.ai-title')).toHaveText('问：跑一下');
@@ -626,7 +627,7 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	const work = pane(page).locator('.ai-work');
 	await work.click();
 	const body = pane(page).locator('.ai-work-body');
-	// Two runs of steps (14 reads, 8 searches), each in a box of its own height, scrolled in; the thoughts too.
+	// Two runs of steps (14 reads and commands by turns, 8 searches), each in a box of its own height, scrolled in; the thoughts too.
 	const runs = body.locator('.ai-work-tools');
 	await expect(runs).toHaveCount(2);
 	await expect(runs.first().locator('.ai-tool')).toHaveCount(14);
@@ -954,7 +955,7 @@ test('leave to change a file shows the change, to be read before it is allowed',
 	await openAi(page);
 	await tell(page, '改文件');
 	const asked = pane(page).locator('.ai-permission');
-	await expect(asked.locator('.ai-permission-detail .ai-diff-lines span')).toHaveText(['- 旧的一行\n', '+ 新的一行\n']);
+	await expect(asked.locator('.ai-permission-detail .ai-diff-line .ai-diff-text')).toHaveText(['旧的一行', '新的一行']);
 	await asked.getByRole('button', { name: '允许', exact: true }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('改好了。');
 	await expect(asked.locator('.ai-permission-detail')).toHaveCount(0);
@@ -1311,7 +1312,7 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	// Opened: each file; its change looked at.
 	await changes.first().locator('.ai-changes-head').click();
 	await changes.first().locator('.ai-change-path', { hasText: 'turn-a.md' }).click();
-	await expect(changes.first().locator('.ai-diff-lines')).toHaveText('+ 第一版\n');
+	await expect(changes.first().locator('.ai-diff-line')).toHaveText(['1+第一版']);
 
 	// Changed again, undone: as it was before that turn.
 	await tell(page, '写文件 turn-a.md：第二版');

@@ -58,6 +58,14 @@ test('its plan, one item put over; a notice; its context compacted, the summary 
 	assert.deepEqual(t.get('compaction-k'), { kind: 'compaction', id: 'compaction-k', status: 'completed', error: '', summary: '前面说了' });
 });
 
+test('a retry told with how long it waits (pi): kept on its notice, to be counted down; one told otherwise, not', () => {
+	const { transcript: t } = transcript();
+	t.update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'overloaded', _meta: { studio: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: 1000 } } } });
+	t.update({ sessionUpdate: 'notice', severity: 'info', title: '别的', _meta: { studio: { passing: true, retry: { attempt: '1' } } } });
+	assert.deepEqual(t.items[0].retry, { attempt: 1, max: 3, delayMs: 3000, at: 1000 });
+	assert.equal('retry' in t.items[1], false);
+});
+
 test('not of the transcript: its title, options, usage, a picture — left to the session, nothing told', () => {
 	const { told, transcript: t } = transcript();
 	for (const update of [{ sessionUpdate: 'session_info_update', title: 'x' }, { sessionUpdate: 'usage_update', used: 1, size: 2 }, { sessionUpdate: 'config_option_update', configOptions: [] }, { sessionUpdate: 'agent_message_chunk', content: { type: 'image', data: '' } }]) {

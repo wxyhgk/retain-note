@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { openStudio, resetFixture } from './studio.ts';
+
+/**
+ * The AI panel's second batch after opencode and DeepSeek Harness (both MIT; THIRD_PARTY_NOTICES.md): changes in hunks
+ * with line numbers, what it asks waiting above the input, its plan in a line there, reads in a row as one, a retry
+ * counted down.
+ */
+
+const pane = (page: Page) => page.locator('#side-ai');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const dock = (page: Page) => pane(page).locator('.ai-dock');
+
+async function openAi(page: Page): Promise<void> {
+	await openStudio(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+}
+
+async function tell(page: Page, text: string): Promise<void> {
+	await input(page).fill(text);
+	await input(page).press('Enter');
+}
+
+test.beforeEach(() => resetFixture());
+
+test('a change in hunks: each file its own, a line around each change, the lines between counted; a new file said so', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '改长文件');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('改好了两个文件。');
+	await pane(page).locator('.ai-work').last().click();
+	const edit = pane(page).locator('.ai-tool[data-kind="edit"]').last();
+	await expect(edit.locator('.ai-tool-counts')).toHaveText('+4 −2');
+	await edit.locator('.ai-tool-row').click();
+	const [long, made] = [edit.locator('.ai-diff').nth(0), edit.locator('.ai-diff').nth(1)];
+	await expect(long.locator('.ai-diff-folder')).toHaveText('notes/');
+	await expect(long.locator('.ai-diff-file')).toHaveText('long.md');
+	await expect(long.locator('.ai-diff-counts')).toHaveText('+2 −2');
+	// Kept as the change and three lines around it: the first lines counted still, numbered as in the file.
+	await expect(long.locator('.ai-diff-skip')).toHaveText(['⋯ 没改的 3 行', '⋯ 没改的 7 行']);
+	await expect(long.locator('.ai-diff-line.is-removed .ai-diff-text')).toHaveText(['第 5 行', '第 15 行']);
+	await expect(long.locator('.ai-diff-line.is-added .ai-diff-text')).toHaveText(['第 5 行（改过）', '第 15 行（改过）']);
+	// Its line numbers: the old file's and the new one's.
+	await expect(long.locator('.ai-diff-line').nth(0).locator('.ai-diff-number')).toHaveText(['4', '4']);
+	await expect(long.locator('.ai-diff-line.is-removed').first().locator('.ai-diff-number')).toHaveText(['5', '']);
+	await expect(made.locator('.ai-diff-counts')).toHaveText('新建');
+	await expect(made.locator('.ai-diff-line.is-added .ai-diff-text')).toHaveText(['新的', '文件']);
+	// Each file folds on its own.
+	await long.locator('.ai-diff-head').click();
+	await expect(long.locator('.ai-diff-body')).toHaveCount(0);
+	await expect(made.locator('.ai-diff-body')).toBeVisible();
+});
+
+test('leave asked waits above the input (a line where it was asked), answered there by keys; the plan in a line, opened to all of it', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '跑一下');
+	// Above the input, its card; in the conversation, a line saying so.
+	const asked = dock(page).locator('.ai-permission');
+	await expect(asked).toBeVisible();
+	await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
+	await expect(asked.locator('.ai-permission-notes')).toHaveText('总是允许：Always');
+	const note = pane(page).locator('.ai-transcript .ai-asking-note');
+	await expect(note).toHaveText(/要允许它echo hi吗？\s*在输入框上方等你回答/u);
+	// The plan, its step going on.
+	const pill = dock(page).locator('.ai-plan-pill');
+	await expect(pill.locator('.ai-plan-pill-count')).toHaveText('0/2');
+	await expect(pill.locator('.ai-plan-pill-step')).toHaveText('运行 echo');
+	await pill.locator('.ai-plan-pill-row').click();
+	await expect(pill.locator('.ai-plan li')).toHaveText([/运行 echo/u, /说结果/u]);
+	await pill.locator('.ai-plan-pill-row').click();
+	// The line clicked: the card focused; Enter allows.
+	await note.click();
+	await expect(asked).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText(/运行完了/u);
+	await expect(dock(page).locator('.ai-permission')).toHaveCount(0);
+	await expect(note).toHaveCount(0);
+	await expect(pane(page).locator('.ai-transcript .ai-permission.is-answered .ai-permission-answer')).toHaveText('已允许');
+	// The plan done in this turn: said so till another is said; then gone.
+	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
+	await expect(dock(page).locator('.ai-plan-pill')).toHaveCount(0);
+});
+
+test('a question waits above the input and is answered there', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '问我');
+	const asked = dock(page).locator('.ai-question');
+	await expect(asked).toBeVisible();
+	await expect(pane(page).locator('.ai-transcript .ai-asking-note')).toHaveCount(1);
+	await asked.locator('.ai-question-choices button').first().click();
+	await asked.getByRole('button', { name: '回答' }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText(/^就用 /u);
+	await expect(dock(page)).toHaveCount(0);
+	await expect(pane(page).locator('.ai-transcript .ai-question.is-answered')).toHaveCount(1);
+});
+
+test('reads one after another as one row naming the files; opened, each', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '读很多');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('读完了。');
+	await pane(page).locator('.ai-work').last().click();
+	const reads = pane(page).locator('.ai-reads');
+	await expect(reads).toHaveCount(1);
+	// a.ts read twice: named once; four files.
+	await expect(reads.locator('.ai-tool-title').first()).toHaveText('读了 a.ts、b.ts、c.ts 等 4 个文件');
+	await reads.locator('> .ai-tool-row').click();
+	await expect(reads.locator('.ai-reads-list .ai-tool')).toHaveCount(5);
+	await expect(reads.locator('.ai-reads-list .ai-tool-title')).toHaveText(['Read src/a.ts', 'Read src/b.ts', 'Read src/c.ts', 'Read src/d.ts', 'Read src/a.ts']);
+	// A search is not a read: a row of its own.
+	await expect(pane(page).locator('.ai-tool[data-kind="search"]')).toHaveCount(1);
+});
+
+test('the model tried again: counted down, opened to how long and why; gone once it answers', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '重试倒计时');
+	const retry = pane(page).locator('.ai-retry');
+	await expect(retry.locator('.ai-retry-row')).toHaveText(/^等待重试（1\/3）· [23] 秒$/u);
+	await expect(retry.locator('.ai-retry-row')).toHaveText(/^等待重试（1\/3）· [12] 秒$/u);
+	await retry.locator('.ai-retry-row').click();
+	await expect(retry.locator('.ai-retry-detail dd')).toHaveText(['3 秒', 'server_error: overloaded']);
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('这次回应了。');
+	await expect(retry).toHaveCount(0);
+});

@@ -2,7 +2,8 @@
  * What the AI panel shows of a tool call's output, and of the changes it made: pure. Terminal colour codes taken out
  * (the pattern from ansi-regex 6.3.0, MIT, Copyright (c) Sindre Sorhus, as opencode's
  * packages/session-ui/src/tools/ansi.ts has it), links found in it (opencode's link-segments.ts, MIT, Copyright (c)
- * 2025 opencode), how many lines an edit added and took away, and what a plan's update changed (DeepSeek Harness's
+ * 2025 opencode), an edit's lines in hunks with one line around each (as opencode's
+ * packages/session-ui/src/timeline-next/tools/patch.tsx shows them; the diff itself our own), and what a plan's update changed (DeepSeek Harness's
  * packages/client/ui-tool/src/client/tool/models/todo-diff-model.ts, MIT, Copyright (c) 2026 DeepSeek). See
  * THIRD_PARTY_NOTICES.md.
  */
@@ -52,29 +53,108 @@ export function fencedOutput(text: string): string | null {
 	return match ? match[2]! : null;
 }
 
+/** A line of a change: kept (in both), taken away, or put in; its number in the old file and in the new (0: not in it). */
+export type DiffLine = { kind: 'same' | 'removed' | 'added'; text: string; old: number; new: number };
+/** A stretch of a change with the lines around it; `skipped`, how many unchanged lines come before it, not shown. */
+export type DiffHunk = { skipped: number; lines: DiffLine[] };
+/** A change to a file as shown: its hunks, how many lines it added and took away, whether it made or emptied the file. */
+export type FileDiff = { hunks: DiffHunk[]; added: number; removed: number; created: boolean; deleted: boolean; rough: boolean; after: number };
+
+/** Past this many cells (lines of one by lines of the other, once the ends in common are left out), not matched line by line. */
+const MATCH_CELLS = 4_000_000;
+
 /**
- * How many lines a change added and took away: lines in common at either end left out, then the longest run in common
- * of the rest (a plain line diff); past so many lines either side, the rest counted as all changed.
+ * The lines of a change, each kept, taken away or put in: lines in common at either end first, then the longest run in
+ * common of the rest (a plain line diff, a table of it a row at a time); past MATCH_CELLS, the middle all taken away
+ * and put in again (`rough`).
  */
-export function lineCounts(before: string, after: string): { added: number; removed: number } {
-	const old = before ? before.split('\n') : [];
-	const next = after.split('\n');
+function diffLines(before: string, after: string): { lines: DiffLine[]; rough: boolean } {
+	const a = before ? before.split('\n') : [];
+	const b = after ? after.split('\n') : [];
 	let head = 0;
-	while (head < old.length && head < next.length && old[head] === next[head]) head += 1;
+	while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
 	let tail = 0;
-	while (tail < old.length - head && tail < next.length - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
-	const a = old.slice(head, old.length - tail);
-	const b = next.slice(head, next.length - tail);
-	if (!a.length || !b.length || a.length * b.length > 4_000_000) return { added: b.length, removed: a.length };
-	// The longest common subsequence, a row at a time.
-	let row = new Uint32Array(b.length + 1);
-	for (const line of a) {
-		const nextRow = new Uint32Array(b.length + 1);
-		for (let j = 0; j < b.length; j += 1) nextRow[j + 1] = line === b[j] ? row[j]! + 1 : Math.max(row[j + 1]!, nextRow[j]!);
-		row = nextRow;
+	while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+	const lines: DiffLine[] = [];
+	for (let at = 0; at < head; at += 1) lines.push({ kind: 'same', text: a[at]!, old: at + 1, new: at + 1 });
+	const x = a.slice(head, a.length - tail);
+	const y = b.slice(head, b.length - tail);
+	const rough = x.length * y.length > MATCH_CELLS;
+	if (!x.length || !y.length || rough) {
+		x.forEach((text, at) => lines.push({ kind: 'removed', text, old: head + at + 1, new: 0 }));
+		y.forEach((text, at) => lines.push({ kind: 'added', text, old: 0, new: head + at + 1 }));
+	} else {
+		// common[i][j]: the longest run in common of x from i and y from j; walked from the start, taking what is kept.
+		const width = y.length + 1;
+		const common = x.length < 65_535 && y.length < 65_535 ? new Uint16Array((x.length + 1) * width) : new Uint32Array((x.length + 1) * width);
+		for (let i = x.length - 1; i >= 0; i -= 1) {
+			for (let j = y.length - 1; j >= 0; j -= 1) {
+				common[i * width + j] = x[i] === y[j] ? common[(i + 1) * width + j + 1]! + 1 : Math.max(common[(i + 1) * width + j]!, common[i * width + j + 1]!);
+			}
+		}
+		let i = 0;
+		let j = 0;
+		while (i < x.length || j < y.length) {
+			if (i < x.length && j < y.length && x[i] === y[j]) {
+				lines.push({ kind: 'same', text: x[i]!, old: head + i + 1, new: head + j + 1 });
+				i += 1;
+				j += 1;
+			} else if (j < y.length && (i >= x.length || common[i * width + j + 1]! >= common[(i + 1) * width + j]!)) {
+				lines.push({ kind: 'added', text: y[j]!, old: 0, new: head + j + 1 });
+				j += 1;
+			} else {
+				lines.push({ kind: 'removed', text: x[i]!, old: head + i + 1, new: 0 });
+				i += 1;
+			}
+		}
+		// Taken away before put in, in each stretch of changes (as diffs are read).
+		for (let at = head; at < lines.length; ) {
+			if (lines[at]!.kind === 'same') {
+				at += 1;
+				continue;
+			}
+			let end = at;
+			while (end < lines.length && lines[end]!.kind !== 'same') end += 1;
+			const stretch = lines.slice(at, end);
+			lines.splice(at, end - at, ...stretch.filter((line) => line.kind === 'removed'), ...stretch.filter((line) => line.kind === 'added'));
+			at = end;
+		}
 	}
-	const common = row[b.length]!;
-	return { added: b.length - common, removed: a.length - common };
+	for (let at = 0; at < tail; at += 1) lines.push({ kind: 'same', text: a[a.length - tail + at]!, old: a.length - tail + at + 1, new: b.length - tail + at + 1 });
+	return { lines, rough };
+}
+
+/**
+ * A change to a file as opencode shows one: each stretch of changes with `context` unchanged lines around it (one, so
+ * it is placed without a wall of what did not change), the unchanged lines between them left out and counted.
+ */
+export function fileDiff(before: string, after: string, context = 1): FileDiff {
+	const { lines, rough } = diffLines(before, after);
+	const changed = lines.flatMap((line, at) => (line.kind === 'same' ? [] : [at]));
+	const hunks: DiffHunk[] = [];
+	let shownTo = 0;
+	for (let at = 0; at < changed.length; ) {
+		const from = Math.max(shownTo, changed[at]! - context);
+		let to = changed[at]! + 1;
+		// The changes near enough that what is between them is shown with them: one hunk.
+		while (at + 1 < changed.length && changed[at + 1]! - to <= context * 2) {
+			at += 1;
+			to = changed[at]! + 1;
+		}
+		to = Math.min(lines.length, to + context);
+		hunks.push({ skipped: from - shownTo, lines: lines.slice(from, to) });
+		shownTo = to;
+		at += 1;
+	}
+	const added = lines.filter((line) => line.kind === 'added').length;
+	const removed = lines.filter((line) => line.kind === 'removed').length;
+	return { hunks, added, removed, created: !before && Boolean(after), deleted: Boolean(before) && !after, rough, after: lines.length - shownTo };
+}
+
+/** How many lines a change added and took away (fileDiff's line diff). */
+export function lineCounts(before: string, after: string): { added: number; removed: number } {
+	const { added, removed } = fileDiff(before, after);
+	return { added, removed };
 }
 
 export type PlanEntry = { content: string; status: 'pending' | 'in_progress' | 'completed' };

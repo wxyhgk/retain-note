@@ -19,10 +19,32 @@ function keyOf(event: ReactKeyboardEvent) {
 	return { key: event.key, keyCode: event.keyCode, repeat: event.repeat, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing, target: event.target };
 }
 
-/** Whether the card was just put there with nothing else focused: then focus is given it (else the keys are where they were). */
+/**
+ * Whether the author is not typing (nothing focused, or a button, a row of the conversation): then a card just put
+ * there is given focus; while they type (the input, the article, a field), the keys stay where they are.
+ */
 function nothingFocused(): boolean {
-	const active = document.activeElement;
-	return !active || active === document.body;
+	const active = document.activeElement as HTMLElement | null;
+	if (!active || active === document.body) return true;
+	return !active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+}
+
+/**
+ * What is asked, in the conversation while it waits: a line saying it waits above the input (AskingDock, Docks.tsx,
+ * where it is answered; after opencode's docks), clicked, the card there focused. Answered, the card as it was.
+ */
+function AskedBelow({ asked, what }: { asked: string; what: string }) {
+	return (
+		<button
+			type="button"
+			className="ai-asking-note"
+			data-asked={asked}
+			onClick={() => document.querySelector<HTMLElement>(`.ai-dock [data-asking="${CSS.escape(asked)}"]`)?.focus()}
+		>
+			<span className="ai-asking-what">{what}</span>
+			<span className="ai-asking-where">{t('在输入框上方等你回答')}</span>
+		</button>
+	);
 }
 
 /** The handlers that tell a card's composition guard of an input method's composing (Safari's late Enter too). */
@@ -53,7 +75,7 @@ function useAlive() {
 
 const PERMISSION_NAMES: Record<string, string> = { allow_once: t('允许'), allow_always: t('总是允许'), reject_once: t('拒绝'), reject_always: t('总是拒绝') };
 const PERMISSION_CHOSEN: Record<string, string> = { allow_once: t('已允许'), allow_always: t('已总是允许'), reject_once: t('已拒绝'), reject_always: t('已总是拒绝') };
-export function Permission({ item, tool }: { item: Extract<ConversationItem, { kind: 'permission' }>; tool: ToolItem | undefined }) {
+export function Permission({ item, tool, docked = false }: { item: Extract<ConversationItem, { kind: 'permission' }>; tool: ToolItem | undefined; docked?: boolean }) {
 	const { actions, conversation } = useItems();
 	const [answered, setAnswered] = useState(false);
 	const card = useRef<HTMLDivElement>(null);
@@ -84,19 +106,21 @@ export function Permission({ item, tool }: { item: Extract<ConversationItem, { k
 		const option = kinds.map((kind) => item.options.find((entry) => entry.kind === kind)).find(Boolean);
 		if (option) send(option.optionId);
 	};
+	// Waiting, in the conversation: a line (the card is above the input).
+	if (live && !docked) return <AskedBelow asked={item.id} what={t('要允许它{what}吗？', { what })} />;
 	const chosen = item.chosen ? item.options.find((entry) => entry.optionId === item.chosen) : undefined;
 	// What it asks leave for, there to be read before it is allowed: the change to a file, the plan, what it says of it.
 	const diffs = tool?.content.flatMap((content) => (content.type === 'diff' ? [content] : [])) ?? [];
 	const plan = (tool?.rawInput as { plan?: unknown } | null)?.plan;
 	const texts = tool?.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== what ? [content.content.text] : [])) ?? [];
 	return (
-		<div ref={card} className={`ai-permission${item.chosen ? ' is-answered' : ''}`} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
+		<div ref={card} className={`ai-permission${item.chosen ? ' is-answered' : ''}`} data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
 			<p className="ai-permission-ask">{t('要允许它这么做吗？')}</p>
 			<code className="ai-permission-what">{what}</code>
 			{!item.chosen && (diffs.length > 0 || typeof plan === 'string' || texts.length > 0) && (
 				<div className="ai-permission-detail">
 					{diffs.map((diff, at) => (
-						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} />
+						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} />
 					))}
 					{typeof plan === 'string' ? <Markdown className="ai-tool-text" text={plan} /> : texts.map((text, at) => <Markdown key={at} className="ai-tool-text" text={text} />)}
 				</div>
@@ -113,6 +137,14 @@ export function Permission({ item, tool }: { item: Extract<ConversationItem, { k
 					<span className="ai-keys-hint">{t('回车允许 · Esc 拒绝')}</span>
 				</div>
 			)}
+			{/* What 总是 means here, as the agent words it (for this command, for this folder…), above the input. */}
+			{docked && !item.chosen && (
+				<ul className="ai-permission-notes">
+					{item.options.filter((option) => option.kind.endsWith('_always') && option.name && option.name !== PERMISSION_NAMES[option.kind]).map((option) => (
+						<li key={option.optionId}>{`${PERMISSION_NAMES[option.kind]}：${option.name}`}</li>
+					))}
+				</ul>
+			)}
 		</div>
 	);
 }
@@ -123,7 +155,7 @@ type Choice = { const: string; title?: string; description?: string };
  * A question it asks (Claude Code's AskUserQuestion, as an ACP form): each field a row of choices (one, or several), or
  * words; a field `…_custom` the words of one's own for the question before it. Answered, what was chosen, in a line.
  */
-export function Question({ item }: { item: Extract<ConversationItem, { kind: 'question' }> }) {
+export function Question({ item, docked = false }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean }) {
 	const { conversation, actions } = useItems();
 	const [values, setValues] = useState<Record<string, unknown>>({});
 	const [sent, setSent] = useState(false);
@@ -157,6 +189,7 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 			</div>
 		);
 	}
+	if (asking && !docked) return <AskedBelow asked={item.id} what={item.message} />;
 	const waiting = conversation?.state === 'running' && !sent;
 	/** The fields with choices, in order: those the keys go through. */
 	const choosing = fields.filter(([key]) => !own(key) && choicesOf(key).length > 0).map(([key]) => key);
@@ -211,7 +244,7 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 		}
 	};
 	return (
-		<div ref={card} className="ai-question" role="group" aria-label={item.message} data-asked={item.id} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
+		<div ref={card} className="ai-question" role="group" aria-label={item.message} data-asked={docked ? undefined : item.id} data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
 			<p className="ai-question-ask">{item.message}</p>
 			{fields.map(([key, field]) => {
 				const choices: Choice[] = field.oneOf ?? field.items?.anyOf ?? [];

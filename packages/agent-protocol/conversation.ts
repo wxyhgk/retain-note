@@ -49,7 +49,7 @@ export type Conversation = {
 };
 
 /** A tool call's content: words, a change to a file, or a terminal. */
-export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string } | { type: 'terminal'; terminalId: string };
+export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string; line?: number } | { type: 'terminal'; terminalId: string };
 
 /**
  * A subagent a tool call runs (pi's subagent extension), as it is now: what it was given, what it is doing, its steps
@@ -72,7 +72,7 @@ export type ConversationItem =
 	| { kind: 'question'; id: string; toolCallId: string | null; message: string; schema: FormSchema; answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' } | null }
 	| { kind: 'permission'; id: string; title: string; toolCallId: string | null; options: Array<{ optionId: string; name: string; kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' }>; chosen: string | null }
 	/** `resume`: a turn over with nothing said; it can be asked to go on (接着说). */
-	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean }
+	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean; retry?: NoticeRetry }
 	| { kind: 'stop'; id: string; reason: string }
 	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
 	| { kind: 'error'; id: string; message: string; refused?: true }
@@ -138,3 +138,6 @@ export type FormSchema = { type: 'object'; properties: Record<string, FormField>
  * conversation it was imported as.
  */
 export type ImportableSession = { source: 'claude-code' | 'codex' | 'pi' | 'opencode'; externalId: string; title: string; projectPath: string | null; model: string | null; messageCount: number | null; createdAt: string; updatedAt: string; imported: string | null };
+
+/** A model tried again (pi's): which try of how many, after how long (ms), told when (ms since 1970): counted down. */
+export type NoticeRetry = { attempt: number; max: number; delayMs: number; at: number };

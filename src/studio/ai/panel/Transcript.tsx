@@ -22,6 +22,7 @@ import { useFollowEnd } from './follow-end';
 import { stepGroups } from './step-groups';
 import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
+import { ToolSteps } from './ToolItems';
 import { useStableTitle } from './use-stable-title';
 import { doneLabel, goingLabel } from './work-label';
 import { type PanelActions, type PanelState } from './panel-state';
@@ -155,9 +156,7 @@ function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
 	useScrollEdges(box);
 	return (
 		<div ref={box} className="ai-work-tools" role="group" aria-label={t('{count} 步操作', { count: tools.length })}>
-			{tools.map((item) => (
-				<Item key={item.id} {...itemProps(item, items)} />
-			))}
+			<ToolSteps tools={tools} render={(item) => <Item {...itemProps(item, items)} />} />
 		</div>
 	);
 }
