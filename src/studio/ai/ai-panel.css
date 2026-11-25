@@ -440,11 +440,12 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
 .ai-latest svg, .ai-asked-button svg { width: 15px; height: 15px; }
 .ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); border-color: rgb(var(--gray)); }
-.ai-asked { position: absolute; right: 12px; bottom: 48px; z-index: 4; display: flex; flex-direction: column; width: min(340px, calc(100% - 24px)); max-height: min(420px, 70%); border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.ai-asked { z-index: 60; display: flex; flex-direction: column; width: min(340px, var(--radix-popover-content-available-width)); max-height: min(420px, var(--radix-popover-content-available-height)); border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.ai-asked-body, .ai-asked-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .ai-asked-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid rgb(var(--gray-light)); }
 .ai-asked-tab { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px 7px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--studio-fs-caption); cursor: pointer; }
 .ai-asked-tab:hover { color: rgb(var(--gray-dark)); }
-.ai-asked-tab.is-on { border-bottom-color: rgb(var(--black)); color: rgb(var(--black)); }
+.ai-asked-tab.is-on, .ai-asked-tab[data-state="active"] { border-bottom-color: rgb(var(--black)); color: rgb(var(--black)); }
 .ai-asked-count { color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 .ai-asked-rows { flex: 1; min-height: 0; margin: 0; padding: 4px; overflow: auto; list-style: none; }
 .ai-asked-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; text-align: left; cursor: pointer; }

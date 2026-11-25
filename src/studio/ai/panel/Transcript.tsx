@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
+import { Popover as PopoverPrimitive, Tabs as TabsPrimitive } from 'radix-ui';
 
 import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQuestion, ScanSearch, TextQuote, type LucideIcon } from 'lucide-react';
 
@@ -432,39 +433,20 @@ const ASKED_TABS: Array<{ id: AskedTab; label: string; none: string }> = [
  * asked beside it, what the AI asked them and how they answered. One clicked is gone to, shown a moment; a 问问 opened
  * again. Shut by Esc or a click elsewhere.
  */
-function AskedList({ lists, onGo, onAside, onClose }: { lists: AskedLists; onGo: (tab: AskedTab, asked: Asked) => void; onAside: (aside: AskedLists['asides'][number], rect: DOMRect) => void; onClose: () => void }) {
+function AskedList({ lists, onGo, onAside }: { lists: AskedLists; onGo: (tab: AskedTab, asked: Asked) => void; onAside: (aside: AskedLists['asides'][number], rect: DOMRect) => void }) {
 	const [tab, setTab] = useState<AskedTab>(() => (lists.said.length ? 'said' : lists.asides.length ? 'asides' : 'questions'));
-	const box = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const away = (event: PointerEvent) => {
-			const target = event.target as Element | null;
-			if (!box.current?.contains(target) && !target?.closest?.('.ai-asked-button')) onClose();
-		};
-		const key = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape') return;
-			// Esc shuts the list, not what else it does in the panel (stopping the AI).
-			event.stopPropagation();
-			event.preventDefault();
-			onClose();
-		};
-		document.addEventListener('pointerdown', away, true);
-		document.addEventListener('keydown', key, true);
-		return () => {
-			document.removeEventListener('pointerdown', away, true);
-			document.removeEventListener('keydown', key, true);
-		};
-	}, [onClose]);
 	const shown: Asked[] = lists[tab];
 	return (
-		<div ref={box} className="ai-asked" role="dialog" aria-label={t('这段对话里的提问')}>
-			<div className="ai-asked-tabs" role="tablist">
+		<TabsPrimitive.Root className="ai-asked-body" value={tab} onValueChange={(value) => setTab(value as AskedTab)}>
+			<TabsPrimitive.List className="ai-asked-tabs" aria-label={t('这段对话里的提问')}>
 				{ASKED_TABS.map(({ id, label }) => (
-					<button key={id} type="button" role="tab" aria-selected={tab === id} className={cn('ai-asked-tab', tab === id && 'is-on')} onClick={() => setTab(id)}>
+					<TabsPrimitive.Trigger key={id} value={id} className={cn('ai-asked-tab', tab === id && 'is-on')}>
 						{label}
 						<span className="ai-asked-count">{lists[id].length}</span>
-					</button>
+					</TabsPrimitive.Trigger>
 				))}
-			</div>
+			</TabsPrimitive.List>
+			<TabsPrimitive.Content value={tab} className="ai-asked-panel">
 			{shown.length ? (
 				<ol className="ai-asked-rows">
 					{shown.map((asked) => (
@@ -484,7 +466,8 @@ function AskedList({ lists, onGo, onAside, onClose }: { lists: AskedLists; onGo:
 			) : (
 				<p className="ai-asked-none">{ASKED_TABS.find(({ id }) => id === tab)!.none}</p>
 			)}
-		</div>
+			</TabsPrimitive.Content>
+		</TabsPrimitive.Root>
 	);
 }
 
@@ -838,32 +821,31 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					</button>
 				)}
 				{(asked.said.length > 0 || asked.asides.length > 0 || asked.questions.length > 0) && (
-					<button
-						type="button"
-						className={cn('ai-asked-button', askedOpen && 'is-open')}
-						aria-label={t('这段对话里的提问')}
-						aria-expanded={askedOpen}
-						title={t('这段对话里的提问')}
-						onClick={() => setAskedOpen((open) => !open)}
-					>
-						<MessagesSquare aria-hidden />
-					</button>
+					// Above its button, to its left edge; shut by Esc or a press elsewhere (Radix Popover).
+					<PopoverPrimitive.Root open={askedOpen} onOpenChange={setAskedOpen}>
+						<PopoverPrimitive.Trigger asChild>
+							<button type="button" className={cn('ai-asked-button', askedOpen && 'is-open')} aria-label={t('这段对话里的提问')} title={t('这段对话里的提问')}>
+								<MessagesSquare aria-hidden />
+							</button>
+						</PopoverPrimitive.Trigger>
+						<PopoverPrimitive.Portal container={uiLayer()}>
+							<PopoverPrimitive.Content className="ai-asked" side="top" align="end" sideOffset={8} collisionPadding={12} aria-label={t('这段对话里的提问')}>
+								<AskedList
+									lists={asked}
+									onGo={(tab, entry) => {
+										setAskedOpen(false);
+										goTo(entry.index, tab === 'said' ? `.ai-user[data-said="${CSS.escape(entry.id)}"]` : `[data-asked="${CSS.escape(entry.id)}"]`);
+									}}
+									onAside={(entry, rect) => {
+										setAskedOpen(false);
+										actions.openAside({ item: entry.aside.item, selected: entry.aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: entry.aside });
+									}}
+								/>
+							</PopoverPrimitive.Content>
+						</PopoverPrimitive.Portal>
+					</PopoverPrimitive.Root>
 				)}
 			</div>
-			{askedOpen && (
-				<AskedList
-					lists={asked}
-					onClose={() => setAskedOpen(false)}
-					onGo={(tab, entry) => {
-						setAskedOpen(false);
-						goTo(entry.index, tab === 'said' ? `.ai-user[data-said="${CSS.escape(entry.id)}"]` : `[data-asked="${CSS.escape(entry.id)}"]`);
-					}}
-					onAside={(entry, rect) => {
-						setAskedOpen(false);
-						actions.openAside({ item: entry.aside.item, selected: entry.aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: entry.aside });
-					}}
-				/>
-			)}
 			{marks.length >= RAIL_LEAST && (
 				<SaidRail
 					marks={marks}
