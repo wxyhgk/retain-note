@@ -3,6 +3,14 @@ import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } f
 /** What the AI panel shows of the conversation it follows. */
 export type Followed = { conversation: Conversation | null; items: ConversationItem[]; asides: AsideRecord[] };
 
+type PlanItem = Extract<ConversationItem, { kind: 'plan' }>;
+
+/**
+ * The plan as it was before its latest update, by the plan item that update made (the plan is one item, changed in
+ * place): what its card says changed (DeepSeek Harness's todo diff). Seen while the panel followed it; not kept.
+ */
+export const planBefore = new WeakMap<ConversationItem, PlanItem['entries']>();
+
 /**
  * What an event of the conversation followed changes of what the panel shows (panel-state.ts `receive`): all of it at
  * once (`all`), an item new or changed (`item`, after `after` when given), items taken out with the 问问 asked of them
@@ -21,7 +29,15 @@ export function followedAfter(now: Followed, event: ConversationEvent): Partial<
 			const { items } = now;
 			const at = items.findIndex((entry) => entry.id === event.item.id);
 			const after = event.after ? items.findIndex((entry) => entry.id === event.after) : -1;
-			if (at >= 0) return { items: items.map((entry, index) => (index === at ? event.item : entry)) };
+			if (at >= 0) {
+				const old = items[at]!;
+				if (old.kind === 'plan' && event.item.kind === 'plan') {
+					const same = JSON.stringify(old.entries) === JSON.stringify(event.item.entries);
+					const before = same ? planBefore.get(old) : old.entries;
+					if (before) planBefore.set(event.item, before);
+				}
+				return { items: items.map((entry, index) => (index === at ? event.item : entry)) };
+			}
 			if (after >= 0) return { items: [...items.slice(0, after + 1), event.item, ...items.slice(after + 1)] };
 			return { items: [...items, event.item] };
 		}

@@ -54,6 +54,11 @@ async function fitted(file: Blob): Promise<Blob> {
 const CONVERSATION_KEY = 'studio.ai.conversation';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
+/** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
+export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions' | 'selecting'>): boolean {
+	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.selecting;
+}
+
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
 function when(iso: string | undefined): string {
 	const date = new Date(iso ?? '');
@@ -350,7 +355,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const { article, leftOut, selectionLeftOut } = get();
 			const selecting = Boolean(article && leftOut !== article.slug && !selectionLeftOut && host.hasSelection());
 			if (!queue && shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !selecting) await steer(shown.id, text);
-			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [] });
+			else set({ queued: [...get().queued, selecting ? { ...said, selecting } : said], draft: '', pictures: [], files: [], quotes: [], pastes: [] });
 			return;
 		}
 		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [] });
@@ -744,6 +749,29 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ queued: get().queued.filter((entry) => entry.id !== id) });
 			if (!get().draft.trim()) unsay(said);
 		},
+		/** Taken back from the queue into the input to be changed (only into an empty one: what is typed there kept). */
+		editQueued(id: string): void {
+			if (get().draft.trim()) return host.toast(t('输入框里还有话：先发出去或清空，再拿回来改'));
+			actions.unqueue(id);
+		},
+		/**
+		 * Said now without stopping what it does (插话, to one that takes words while it works): out of the queue, told it
+		 * at once; not taken, back in the queue where it was. Only words: what goes with them (pictures, files…) waits.
+		 */
+		async steerQueued(id: string): Promise<void> {
+			const { queued, conversation } = get();
+			const said = queued.find((entry) => entry.id === id);
+			if (!said || !conversation?.canSteer || conversation.state !== 'running' || !steerable(said)) return;
+			const at = queued.indexOf(said);
+			set({ queued: queued.filter((entry) => entry !== said) });
+			try {
+				await api.tellConversation(conversation.id, said.text, {}, { steer: true });
+			} catch (error) {
+				const now = get().queued;
+				set({ queued: [...now.slice(0, at), said, ...now.slice(at)] });
+				say(error instanceof Error ? error.message : t('没发出去'), true);
+			}
+		},
 		/** Said now: what it is doing stopped, this first of the queue, said once it has stopped. */
 		sayNow(id: string): void {
 			const { queued, conversation } = get();
@@ -753,10 +781,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.stopConversation(conversation.id).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能停下')));
 		},
 		/** A question it asked, answered. */
-		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): void {
+		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): Promise<boolean> {
 			const shown = get().conversation;
-			if (!shown) return;
-			api.answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			if (!shown) return Promise.resolve(false);
+			return api.answerQuestion(shown.id, item, answer).then(
+				() => true,
+				(error: unknown) => {
+					host.toast(error instanceof Error ? error.message : t('没能回答'));
+					return false;
+				},
+			);
 		},
 		/** 记住这条？ answered: 记住 (`keep`) or 不用. */
 		answerMemory(item: string, keep: boolean): void {
@@ -776,10 +810,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能撤销')),
 			);
 		},
-		answer(item: string, option: string): void {
+		/** A leave asked, answered; whether the answer went (not: its buttons back, to answer again). */
+		answer(item: string, option: string): Promise<boolean> {
 			const shown = get().conversation;
-			if (!shown) return;
-			api.answerConversation(shown.id, item, option).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			if (!shown) return Promise.resolve(false);
+			return api.answerConversation(shown.id, item, option).then(
+				() => true,
+				(error: unknown) => {
+					host.toast(error instanceof Error ? error.message : t('没能回答'));
+					return false;
+				},
+			);
 		},
 		/** Nothing said after its work: asked to say it. */
 		resume(): void {
@@ -789,13 +830,25 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		insert(markdown: string): void {
 			host.toast(host.insert(markdown) ? t('已插入到页面') : t('先打开一个页面'));
 		},
-		/** `text` copied; `said`, what is said once it is. */
-		copy(text: string, said = t('已复制 Markdown')): void {
-			navigator.clipboard.writeText(text).then(() => host.toast(said), () => host.toast(t('没能复制')));
+		/**
+		 * `text` copied; `said`, what is said once it is (null: nothing, the button that copied it says so itself, as
+		 * opencode's and DeepSeek Harness's copy buttons do); whether it was. Not copied is always said.
+		 */
+		copy(text: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
+			return navigator.clipboard.writeText(text).then(
+				() => {
+					if (said) host.toast(said);
+					return true;
+				},
+				() => {
+					host.toast(t('没能复制'));
+					return false;
+				},
+			);
 		},
 		/** 复制 under an answer: the whole of its turn's answer (turnAnswer). */
-		copyTurn(id: string): void {
-			actions.copy(turnAnswer(get().items, id));
+		copyTurn(id: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
+			return actions.copy(turnAnswer(get().items, id), said);
 		},
 		leaveOutArticle: () => set({ leftOut: get().article?.slug ?? null }),
 		leaveOutSelection: () => set({ selectionLeftOut: true }),

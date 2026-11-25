@@ -152,9 +152,10 @@ export type Attachment = { id: string; file: File };
 /**
  * Something to say: the words, the articles named with @, the pictures and files (`kept`, `keptFiles`: sent before),
  * what was quoted and pasted; `alone`, told without where the author is (the article open, what is selected in it):
- * 整理成笔记's ask, which says where the note goes itself.
+ * 整理成笔记's ask, which says where the note goes itself; `selecting`, queued while something was selected in the
+ * article (said with it, so never as words in between).
  */
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[]; alone?: boolean };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; selecting?: boolean };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the

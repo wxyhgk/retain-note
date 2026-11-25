@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 
 import { t } from '@blog/i18n/index.mjs';
@@ -6,6 +6,9 @@ import type { ConversationItem, Subagent } from '@blog/agent-protocol/conversati
 import { isPicture, pictureUrl } from '../ai-markdown';
 import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
 import { Diff, Markdown, relativeTo, useItems, type ToolItem } from './item-base';
+import { BlockCopy } from './copy-button';
+import { planBefore } from './panel-events';
+import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi, type PlanChange, type PlanEntry } from './tool-output';
 
 /** The AI's work, as items of the AI panel: a tool it called, the subagents it runs, its plan. */
 
@@ -18,20 +21,73 @@ export function picturesOf(item: ToolItem): string[] {
 	return [...new Set(paths)];
 }
 
+/** Plain text with its http(s) addresses as links (what a command printed). */
+function Linked({ text }: { text: string }) {
+	return (
+		<>
+			{linkSegments(text).map((segment, at) =>
+				segment.href ? (
+					<a key={at} href={segment.href} target="_blank" rel="noreferrer">
+						{segment.text}
+					</a>
+				) : (
+					<Fragment key={at}>{segment.text}</Fragment>
+				),
+			)}
+		</>
+	);
+}
+
+/**
+ * A command and what it printed, two blocks each with its copy button beside it (opencode's ConsoleOutput): the
+ * printing without terminal colour codes, its addresses links.
+ */
+function ConsoleBlocks({ command, output }: { command: string | null; output: string }) {
+	const { actions } = useItems();
+	return (
+		<div className="ai-console">
+			{command && (
+				<div className="ai-console-part is-command">
+					<pre className="ai-console-text">{command}</pre>
+					<BlockCopy label={t('复制命令')} copy={() => actions.copy(command, null)} />
+				</div>
+			)}
+			{output && (
+				<div className="ai-console-part">
+					<pre className="ai-tool-output ai-console-text">
+						<Linked text={output} />
+					</pre>
+					<BlockCopy label={t('复制输出')} copy={() => actions.copy(output, null)} />
+				</div>
+			)}
+		</div>
+	);
+}
+
 export function Tool({ item }: { item: ToolItem }) {
 	const { conversation } = useItems();
 	const [open, setOpen] = useState(false);
 	const command = commandOf(item);
 	const paths = item.locations.map((location) => relativeTo(conversation, location.path) + (location.line ? `:${location.line}` : ''));
-	const texts = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== command ? [content.content.text] : []));
+	const said = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== command ? [content.content.text] : []));
 	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
 	const pictures = picturesOf(item);
-	const output = item.output ? (item.output.length > 20_000 ? `…${item.output.slice(-20_000)}` : item.output) : '';
+	const printed = item.output ? stripAnsi(item.output.length > 20_000 ? `…${item.output.slice(-20_000)}` : item.output) : '';
+	// A command's printing said as one code block (Claude Code's ```console```): shown as its output, a block of its own.
+	const fenced = command && !printed && said.length === 1 ? fencedOutput(said[0]!) : null;
+	const output = fenced !== null ? stripAnsi(fenced) : printed;
+	const texts = fenced !== null ? [] : command ? said.map(stripAnsi) : said;
+	// What an edit added and took away, beside it: +N −M.
+	const counts = diffs.length ? diffs.reduce((sum, diff) => {
+		const each = lineCounts(diff.oldText ?? '', diff.newText);
+		return { added: sum.added + each.added, removed: sum.removed + each.removed };
+	}, { added: 0, removed: 0 }) : null;
 	const code = exitOf(item);
 	const failedExit = code !== null && code !== 0;
 	// Ran, and exited other than 0: said as that, in gray, not as a call that failed (its output is there to read).
 	const exited = exitedOnly(item);
-	const hasDetail = (paths.length > 0 && item.toolKind !== 'edit') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
+	// A command: opened, the whole of it to read and copy (its row may cut it short).
+	const hasDetail = Boolean(command) || (paths.length > 0 && item.toolKind !== 'edit') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
 	const label = command ?? item.title ?? '';
 	return (
 		<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-kind={item.toolKind}>
@@ -40,6 +96,11 @@ export function Tool({ item }: { item: ToolItem }) {
 				<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
 					{label}
 				</span>
+				{counts && (counts.added > 0 || counts.removed > 0) && (
+					<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
+						<span>{`+${counts.added}`}</span> <span>{`−${counts.removed}`}</span>
+					</span>
+				)}
 				{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
 				<span className="ai-tool-state" aria-label={exited ? exitWords(item, code!) : { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
 					{exited ? exitWords(item, code!) : item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
@@ -57,7 +118,7 @@ export function Tool({ item }: { item: ToolItem }) {
 				{pictures.map((path) => (
 					<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={relativeTo(conversation, path)} />
 				))}
-				{output && <pre className="ai-tool-output">{output}</pre>}
+				{command ? <ConsoleBlocks command={command} output={output} /> : output && <pre className="ai-tool-output">{output}</pre>}
 				{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
 			</div>
 		</div>
@@ -165,15 +226,44 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 	);
 }
 
+const PLAN_MARKS: Record<PlanEntry['status'], string> = { completed: '✓', in_progress: '◐', pending: '○' };
+const PLAN_STATES: Record<PlanEntry['status'], string> = { completed: t('完成'), in_progress: t('进行中'), pending: t('未开始') };
+
+/** What changed of an entry, said beside it. */
+function changeWords(change: PlanChange): string {
+	switch (change.kind) {
+		case 'added':
+			return t('新增');
+		case 'updated':
+			return t('原来{state}', { state: PLAN_STATES[change.was] });
+		case 'moved':
+			return t('挪了位置');
+		case 'removed':
+			return t('去掉了');
+	}
+}
+
+/**
+ * Its plan, and what its latest update changed (as DeepSeek Harness says it): 「+2 新增 · 1 更新」 by its title, each
+ * entry added, changed (what it was) or moved marked, those taken out after the rest, struck through.
+ */
 export function Plan({ item }: { item: Extract<ConversationItem, { kind: 'plan' }> }) {
+	const before = planBefore.get(item);
+	const changed = before ? planChanges(before, item.entries) : null;
+	const summary = changed ? [changed.added ? t('+{count} 新增', { count: changed.added }) : '', changed.updated ? t('{count} 更新', { count: changed.updated }) : '', changed.removed ? t('{count} 去掉', { count: changed.removed }) : ''].filter(Boolean).join(' · ') : '';
+	const rows = changed ? changed.entries : item.entries.map((entry) => ({ entry, change: null }));
 	return (
 		<div className="ai-plan">
-			<p className="ai-plan-title">{t('计划')}</p>
+			<p className="ai-plan-title">
+				{t('计划')}
+				{summary && <span className="ai-plan-changed">{summary}</span>}
+			</p>
 			<ul>
-				{item.entries.map((entry, at) => (
-					<li key={at} className={`is-${entry.status}`}>
-						<span className="ai-plan-mark">{entry.status === 'completed' ? '✓' : entry.status === 'in_progress' ? '◐' : '○'}</span>
-						<span>{entry.content}</span>
+				{rows.map(({ entry, change }, at) => (
+					<li key={at} className={`is-${change?.kind === 'removed' ? 'removed' : entry.status}`} data-change={change?.kind}>
+						<span className="ai-plan-mark">{PLAN_MARKS[entry.status]}</span>
+						<span className="ai-plan-words">{entry.content}</span>
+						{change && <span className="ai-plan-change">{changeWords(change)}</span>}
 					</li>
 				))}
 			</ul>

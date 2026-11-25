@@ -1,0 +1,260 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { editor, openStudio, resetFixture } from './studio.ts';
+
+/**
+ * The AI panel's details taken from opencode and DeepSeek Harness (both MIT; THIRD_PARTY_NOTICES.md): what it asks
+ * answered by keys, a long thing said folded, a queued word said in between, copies that say so by a check, a
+ * command and its output apart, an edit's counts, what a plan's update changed, the rail and its keys, the actions
+ * of answers before the latest shown on hover.
+ */
+
+const pane = (page: Page) => page.locator('#side-ai');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const placeholder = (page: Page) => pane(page).locator('.ai-input-placeholder');
+const modelButton = (page: Page) => pane(page).locator('.ai-model');
+
+async function openAi(page: Page): Promise<void> {
+	await openStudio(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);
+}
+
+async function tell(page: Page, text: string): Promise<void> {
+	await input(page).fill(text);
+	await input(page).press('Enter');
+}
+
+/** Focus put in a card by a click on its words (again, while the list it is in still settles as it came). */
+async function focusCard(card: Locator): Promise<void> {
+	await expect(async () => {
+		await card.locator('.ai-question-ask').click();
+		await expect(card).toBeFocused({ timeout: 500 });
+	}).toPass();
+}
+
+test.beforeEach(() => resetFixture());
+
+test('a leave asked, answered by keys with focus in its card: Enter allows, Esc refuses (it goes on, not stopped)', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '跑一下');
+	const asked = pane(page).locator('.ai-permission').last();
+	await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
+	// Typing in the input: the card not focused, its keys not said.
+	await expect(asked.locator('.ai-keys-hint')).toBeHidden();
+	await asked.locator('.ai-permission-what').click();
+	await expect(asked.locator('.ai-keys-hint')).toHaveText('回车允许 · Esc 拒绝');
+	await page.keyboard.press('Enter');
+	await expect(asked.locator('.ai-permission-answer')).toHaveText('已允许');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
+
+	await tell(page, '再跑一下');
+	const again = pane(page).locator('.ai-permission').last();
+	await expect(again.locator('button', { hasText: '允许' }).first()).toBeEnabled();
+	await again.locator('.ai-permission-ask').click();
+	await page.keyboard.press('Escape');
+	await expect(again.locator('.ai-permission-answer')).toHaveText('已拒绝');
+	// Esc was the card's: the turn not stopped, it said so.
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
+	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
+});
+
+test('a question answered by keys: a number picks, ⌘↩ answers; ↓ and Enter take one; Esc skips; (推荐) a tag', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '问我');
+	let card = pane(page).locator('.ai-question').last();
+	await focusCard(card);
+	await expect(card.locator('.ai-question-key')).toHaveText(['1', '2']);
+	await page.keyboard.press('2');
+	await expect(card.locator('.ai-question-choices button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+	await expect(card.locator('.ai-question-choices button').nth(1)).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('就用 def2-TZVP');
+
+	await tell(page, '问我');
+	card = pane(page).locator('.ai-question').last();
+	await focusCard(card);
+	await page.keyboard.press('1');
+	await page.keyboard.press('ArrowDown');
+	await expect(card.locator('.ai-question-choices button').nth(1)).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('就用 def2-TZVP');
+
+	await tell(page, '问我');
+	card = pane(page).locator('.ai-question').last();
+	await focusCard(card);
+	await page.keyboard.press('Escape');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('没答（decline）');
+	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
+
+	// Written recommended: a tag by it; answered, what was written.
+	await tell(page, '推荐着问我');
+	card = pane(page).locator('.ai-question').last();
+	const recommended = card.locator('.ai-question-choices button').nth(1);
+	await expect(recommended.locator('.ai-question-tag')).toHaveText('推荐');
+	await expect(recommended.locator('.ai-question-choice')).toHaveText(/^2?ωB97X-D推荐$/u);
+	await recommended.click();
+	await card.getByRole('button', { name: '回答' }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('就用 ωB97X-D (推荐)');
+});
+
+test('a long thing said is folded to its first lines, opened by 展开 and folded again by 收起', async ({ page }) => {
+	await openAi(page);
+	await tell(page, `你好 ${'这是一句很长很长的话，要折起来。'.repeat(60)}`);
+	const said = pane(page).locator('.ai-user').last();
+	const fold = said.locator('.ai-fold');
+	await expect(fold).toHaveAttribute('data-folded', '');
+	const toggle = said.locator('.ai-fold-toggle');
+	await expect(toggle).toHaveText('展开');
+	const folded = (await said.locator('.ai-bubble').boundingBox())!.height;
+	await toggle.click();
+	await expect(toggle).toHaveText('收起');
+	await expect(fold).not.toHaveAttribute('data-folded', '');
+	expect((await said.locator('.ai-bubble').boundingBox())!.height).toBeGreaterThan(folded * 1.5);
+	await toggle.click();
+	await expect(fold).toHaveAttribute('data-folded', '');
+	// A short one: no fold.
+	await tell(page, '你好 短的');
+	await expect(pane(page).locator('.ai-user').last().locator('.ai-fold-toggle')).toHaveCount(0);
+});
+
+test('queued while Claude Code works: 插话 says it now and what it does goes on; clicked, it is back in the input', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '慢慢来');
+	await expect(placeholder(page)).toHaveText('插话：它会尽快看到（Enter）');
+	// Something selected in the article: what is said waits (it would go with it).
+	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
+	await tell(page, '换个说法');
+	const queued = pane(page).locator('.ai-queued');
+	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
+	// Clicked: back in the input, out of the queue.
+	await queued.locator('.ai-queued-text').click();
+	await expect(queued).toHaveCount(0);
+	await expect(input(page)).toHaveText('换个说法');
+	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
+	await input(page).press('Enter');
+	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
+	// Queued with something selected: no 插话 (it would go without what is selected); said once it is done, with it.
+	await expect(queued.getByRole('button', { name: '插话' })).toHaveCount(0);
+	await queued.locator('.ai-queued-text').click();
+	await expect(input(page)).toHaveText('换个说法');
+	// What is selected left out (its chip's ×), queued on purpose (⌘Enter): 插话 there.
+	await pane(page).getByRole('button', { name: '不带上选中的内容' }).click();
+	await input(page).click();
+	await input(page).press('ControlOrMeta+Enter');
+	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
+	await queued.getByRole('button', { name: '插话' }).click();
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('插话收到：换个说法');
+	await expect(queued).toHaveCount(0);
+	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
+});
+
+test('a command and what it printed apart; an edit’s +N −M; what the plan’s update changed', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '跑一下');
+	await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
+	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
+	const work = pane(page).locator('.ai-work');
+	const steps = pane(page).locator('.ai-work-body');
+	await work.nth(1).click();
+	const run = steps.locator('.ai-tool[data-kind="execute"]');
+	await run.locator('.ai-tool-row').click();
+	await expect(run.locator('.ai-console-part.is-command .ai-console-text')).toHaveText('echo hi');
+	await expect(run.locator('.ai-console-part:not(.is-command) .ai-console-text')).toHaveText('hi');
+	await expect(run.locator('.ai-block-copy')).toHaveCount(2);
+	// The plan: both steps changed from what they were.
+	const plan = steps.locator('.ai-plan');
+	await expect(plan.locator('.ai-plan-changed')).toHaveText('2 更新');
+	await expect(plan.locator('.ai-plan-change')).toHaveText(['原来进行中', '原来未开始']);
+	await work.nth(1).click();
+	await work.nth(2).click();
+	await expect(steps.locator('.ai-tool[data-kind="edit"] .ai-tool-counts')).toHaveText('+1 −1');
+});
+
+test.describe('copies said by a check', () => {
+	test.use({ permissions: async ({ browserName }, use) => use(browserName === 'webkit' ? [] : ['clipboard-read', 'clipboard-write']) });
+
+	test('under an answer, a code block’s, a command’s output: copied, the button a check a moment, no toast', async ({ page, browserName }) => {
+		test.skip(browserName === 'webkit', 'Playwright’s WebKit grants no clipboard permissions');
+		await openAi(page);
+		const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+		await tell(page, '代码');
+		const answer = pane(page).locator('.ai-answer').last();
+		await answer.locator('.ai-code').hover();
+		await answer.locator('.ai-code .ai-copy').click();
+		await expect.poll(clipboard).toBe('print(1)');
+		await expect(answer.locator('.ai-code .ai-copy')).toHaveAttribute('aria-label', '已复制');
+		await expect(answer.locator('.ai-code .ai-copy')).toHaveAttribute('aria-label', '复制代码', { timeout: 4000 });
+		await answer.getByRole('button', { name: '复制', exact: true }).click();
+		await expect(answer.getByRole('button', { name: '已复制' })).toBeVisible();
+		await expect.poll(clipboard).toContain('print(1)');
+		await expect(page.locator('.studio-toast', { hasText: '已复制' })).toHaveCount(0);
+
+		await tell(page, '跑一下');
+		await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
+		await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
+		await pane(page).locator('.ai-work', { hasText: '运行了' }).last().click();
+		const run = pane(page).locator('.ai-work-body .ai-tool[data-kind="execute"]');
+		await run.locator('.ai-tool-row').click();
+		await run.getByRole('button', { name: '复制输出' }).click();
+		await expect.poll(clipboard).toBe('hi');
+		await run.getByRole('button', { name: '复制命令' }).click();
+		await expect.poll(clipboard).toBe('echo hi');
+	});
+});
+
+test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
+	await openAi(page);
+	// Short, so that the marks do not all fit.
+	await page.setViewportSize({ width: 1280, height: 400 });
+	for (let at = 1; at <= 22; at += 1) {
+		await tell(page, `你好 第 ${at} 句`);
+		// Answered (only the rows near the screen are on the page: counted by what the log says, and its last row).
+		await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', String(at));
+		await expect(pane(page).locator('.ai-row').last().locator('.ai-message')).toHaveText('你好。');
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	}
+	const marks = pane(page).locator('.ai-rail-mark');
+	await expect(marks).toHaveCount(22);
+	const first = (await marks.nth(0).boundingBox())!;
+	const second = (await marks.nth(1).boundingBox())!;
+	expect(Math.round(second.y - first.y)).toBe(10);
+	// More than fit: it scrolls in itself, the one where one is (the last, at the end) in sight, faded above.
+	const scroller = pane(page).locator('.ai-rail-scroll');
+	expect(await scroller.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+	await expect(scroller).toHaveClass(/is-fade-top/u);
+	const inSight = await scroller.evaluate((node) => {
+		const mark = node.querySelector('.is-here')!.getBoundingClientRect();
+		const box = node.getBoundingClientRect();
+		return mark.top >= box.top && mark.bottom <= box.bottom;
+	});
+	expect(inSight).toBe(true);
+	// Its words as the pointer rests on one, not cut off by the scrolling.
+	await pane(page).locator('.ai-rail-mark.is-here').hover();
+	await expect(pane(page).locator('.ai-rail-tip')).toBeVisible();
+	// The keys, from the input: to what was said before.
+	await input(page).click();
+	const here = await pane(page).locator('.ai-rail-mark.is-here').getAttribute('aria-label');
+	await page.keyboard.press('ControlOrMeta+Alt+BracketLeft');
+	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toBeVisible();
+	const flashed = await pane(page).locator('.ai-user[data-said].is-flashed .ai-bubble').textContent();
+	expect(flashed).not.toBe(here);
+	expect(Number(/第 (\d+) 句/u.exec(flashed ?? '')?.[1])).toBe(Number(/第 (\d+) 句/u.exec(here ?? '')?.[1]) - 1);
+});
+
+test('the actions under answers before the latest show on hover; the latest’s always', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '你好 一');
+	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
+	await tell(page, '你好 二');
+	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
+	const answers = pane(page).locator('.ai-answer');
+	await expect(answers.last()).toHaveClass(/is-latest/u);
+	const opacity = (at: number) => answers.nth(at).locator('.ai-message-actions').evaluate((node) => getComputedStyle(node).opacity);
+	await pane(page).locator('.ai-toolbar').hover();
+	await expect.poll(() => opacity(1)).toBe('1');
+	await expect.poll(() => opacity(0)).toBe('0');
+	await answers.nth(0).hover();
+	await expect.poll(() => opacity(0)).toBe('1');
+});
