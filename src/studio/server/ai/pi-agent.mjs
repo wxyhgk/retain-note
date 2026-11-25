@@ -560,7 +560,7 @@ function translator(cwd, send, session) {
 			case 'auto_retry_start':
 				// Passing: gone once the conversation goes on (the panel shows it only while it is the last thing said). Said in
 				// _meta: the protocol's notice has no field for it, and what it does not know is dropped on the way.
-				send({ sessionUpdate: 'notice', severity: 'info', title: t('模型没回应，{seconds} 秒后再试（第 {attempt}/{max} 次）', { seconds: Math.round((event.delayMs ?? 0) / 1000), attempt: event.attempt, max: event.maxAttempts }), description: event.errorMessage ?? '', _meta: { studio: { passing: true } } });
+				send({ sessionUpdate: 'notice', severity: 'info', title: t('模型没回应，{seconds} 秒后再试（第 {attempt}/{max} 次）', { seconds: Math.round((event.delayMs ?? 0) / 1000), attempt: event.attempt, max: event.maxAttempts }), description: event.errorMessage ?? '', _meta: { studio: { passing: true, retry: { attempt: event.attempt, max: event.maxAttempts, delayMs: event.delayMs ?? 0, at: Date.now() } } } });
 				return;
 			case 'auto_retry_end':
 				// Why, not said again: the turn's error after it says it.

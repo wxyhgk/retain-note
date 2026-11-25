@@ -164,8 +164,10 @@ const app = agent({ name: 'fake' })
 			const gap = said.includes('慢慢') ? 250 : 0;
 			const lines = (what, count) => Array.from({ length: count }, (_, at) => `${what}第 ${at + 1} 行：先看看这一步要做什么，再决定下一步。`).join('\n');
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: lines('想法', 40) }, messageId: `thought-a-${state.turns}` });
+			// A read and a command by turns (reads in a row would be one row: 读很多 below).
 			for (let at = 1; at <= 14; at += 1) {
-				await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `Read chapter-${at}.md`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/chapter-${at}.md` }] });
+				if (at % 2) await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `Read chapter-${at}.md`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/chapter-${at}.md` }] });
+				else await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `wc -l chapter-${at - 1}.md`, kind: 'execute', status: 'completed', rawInput: { command: `wc -l chapter-${at - 1}.md` } });
 				if (gap) await pause(gap);
 			}
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: lines('再想', 30) }, messageId: `thought-b-${state.turns}` });
@@ -184,6 +186,13 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'usage_update', used: 30000, size: 200000, cost: { amount: state.spent, currency: 'USD' }, _meta: { '_claude/model': 'claude-small-20261101' } });
 			await words('agent_message_chunk', '读完了，两个文件都在。');
 			return { stopReason: 'end_turn', usage: { inputTokens: 800, outputTokens: 420, cachedReadTokens: 11200, cachedWriteTokens: 0, totalTokens: 12420 } };
+		}
+		// Reads one after another (one row in the panel, naming the files), then a search.
+		if (said.startsWith('读很多')) {
+			for (const [at, name] of ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'a.ts'].entries()) await update({ sessionUpdate: 'tool_call', toolCallId: `many-${state.turns}-${at}`, title: `Read src/${name}`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/src/${name}` }] });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `many-${state.turns}-grep`, title: 'grep 能量', kind: 'search', status: 'completed' });
+			await words('agent_message_chunk', '读完了。');
+			return { stopReason: 'end_turn' };
 		}
 		// Thinking in paragraphs, slowly (what the stretch's row says as it goes: the latest whole paragraph's first line,
 		// a heading), a file read going on (by what it was asked), then the answer in one large piece (shown in slices).
@@ -259,6 +268,26 @@ const app = agent({ name: 'fake' })
 				appendFileSync(index, `${existsSync(index) ? '' : '# 记忆\n\n'}- ${text}\n`);
 			}
 			await words('agent_message_chunk', folder ? `记下了：${text}` : '没告诉我记忆在哪');
+			return { stopReason: 'end_turn' };
+		}
+		// Changes to two files: a long one changed in two places (hunks with a line around each), a new one.
+		if (said.startsWith('改长文件')) {
+			const old = Array.from({ length: 20 }, (_, at) => `第 ${at + 1} 行`);
+			const now = old.map((line, at) => (at === 4 ? '第 5 行（改过）' : at === 14 ? '第 15 行（改过）' : line));
+			const content = [
+				{ type: 'diff', path: `${process.cwd()}/notes/long.md`, oldText: old.join('\n'), newText: now.join('\n') },
+				{ type: 'diff', path: `${process.cwd()}/notes/new.md`, oldText: null, newText: '新的\n文件' },
+			];
+			await update({ sessionUpdate: 'tool_call', toolCallId: `long-${state.turns}`, title: 'Edit notes', kind: 'edit', status: 'completed', content });
+			await words('agent_message_chunk', '改好了两个文件。');
+			return { stopReason: 'end_turn' };
+		}
+		// The model tried again, as pi tells it (pi-agent.mjs auto_retry_start): how long it waits, counted down; then it answers.
+		if (said.startsWith('重试倒计时')) {
+			await update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'server_error: overloaded', _meta: { studio: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: Date.now() } } } });
+			// Longer than the wait told: the countdown seen going down however late the panel draws it.
+			await pause(5000);
+			await words('agent_message_chunk', '这次回应了。');
 			return { stopReason: 'end_turn' };
 		}
 		// Leave asked to change a file: the change in the asking.

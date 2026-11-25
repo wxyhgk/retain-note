@@ -76,7 +76,7 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 											<p className="ai-change-note">{t('不是文本文件，看不了改动')}</p>
 										) : (
 											// A file's last line break is not a line of its own.
-											<Diff path={file.path} before={(texts.before ?? '').replace(/\n$/u, '')} after={(texts.after ?? '').replace(/\n$/u, '')} />
+											<Diff bare path={file.path} before={(texts.before ?? '').replace(/\n$/u, '')} after={(texts.after ?? '').replace(/\n$/u, '')} />
 										)
 									) : (
 										<p className="ai-change-note">…</p>

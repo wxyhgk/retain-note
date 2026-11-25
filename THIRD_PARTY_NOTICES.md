@@ -179,6 +179,11 @@ SOFTWARE.
 | `src/studio/ai/panel/Transcript.tsx`（⌘⌥[ ⌘⌥] 跳到上一句/下一句） | `packages/app/src/session/commands/use-session-commands.tsx`（只借思路） |
 | `src/studio/ai/panel/TurnChrome.tsx`（`SwitchRow`，换了模型的那条线） | `packages/session-ui/src/timeline-next/separator.tsx`（只借样子） |
 | `src/studio/ai/panel/TurnChrome.tsx`（`AnswerDetails`，回答下面的 AI · 模型 · 用时 · tok/s） | `packages/session-ui/src/message/message-content.tsx`（只借样子） |
+| `src/studio/ai/panel/item-base.tsx`（`Diff`：每个文件自己展开、改动上下各一行、行号、新建/删除）、`ai-panel.css` 里的 `.ai-diff*` | `packages/session-ui/src/timeline-next/tools/patch.tsx`、`packages/session-ui/src/components/session-review.css`（只借样子；比对是自己写的，`tool-output.ts` 的 `fileDiff`） |
+| `src/studio/ai/panel/read-groups.ts`、`ToolItems.tsx`（`ReadGroupRow`，连着读的几个文件并成一行） | `packages/session-ui/src/tools/tool-renderer.tsx`（`CurrentReadToolGroup`） |
+| `src/studio/ai/panel/Docks.tsx`（等作者答的权限、问题放在输入框上面） | `packages/app/src/session/requests/session-permission-dock.tsx`、`session-question-dock.tsx`（只借思路） |
+| `src/studio/ai/panel/plan-pill.ts`、`Docks.tsx`（`PlanPill`） | `packages/app/src/session/composer/todo-pill.tsx`、`todos.ts` |
+| `src/studio/ai/panel/RetryNotice.tsx` | `packages/session-ui/src/components/session-retry.tsx`（只借思路） |
 
 ```
 MIT License
@@ -224,6 +229,7 @@ SOFTWARE.
 | `src/studio/ai/panel/turn-words.ts`（`durationParts`、`perSecond`、`shortTokens`、`cacheHitPercent`） | `packages/client/ui-chat/src/client/chat/message-chrome.ts`（`formatRunDuration`、`formatTokensPerSecond`）、`token-format.ts`（`formatTokens`、`formatCacheHitPercent`） |
 | `src/studio/ai/panel/turn-layout.ts`（一轮的那一行什么时候能整轮收起） | `packages/client/ui-chat/src/client/conversation-nodes/README.md`（Whole-Turn folding 的规则） |
 | `src/studio/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`、`UsagePill`）、`ai-panel.css` 里的 `.ai-turn-*`、`.ai-running-clock`、`.ai-usage-*` | `packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx`、`RunningStatus.tsx`、`TurnUsagePanel.tsx` 和它们的 `.module.css` |
+| `src/studio/ai/panel/RetryNotice.tsx`（重试倒计时，从第一次画出来时算起） | `packages/client/ui-chat/src/client/chat/MessageItem.tsx`（`ModelRetryItem`） |
 
 ```
 MIT License

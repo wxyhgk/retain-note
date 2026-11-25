@@ -11,6 +11,7 @@ import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { fuzzyFilter } from '../../common/fuzzy-find';
+import { Docks } from './Docks';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** The Studio's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
@@ -374,6 +375,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					</>
 				)}
 			</p>
+			{/* What the AI waits for the author to answer, and its plan in a line: above the input, not scrolled away. */}
+			<Docks />
 			{/*
 			 * Said while it worked, to be said once it is done: each clicked, back in the input to be changed; said in
 			 * between (插话, to one that takes words while it works: what it does goes on); said now (what it does

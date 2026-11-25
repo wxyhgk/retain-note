@@ -325,12 +325,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		} else if (conversation?.state === 'failed') say(conversation.error || t('它停了'), true, items.some((item) => item.kind === 'user') ? 'last' : 'start');
 		else if (conversation?.state === 'closed') say(t('这个对话停下了；再说话会接着聊'));
 		else if (running) {
-			// Subagents at work, counted: what is waited for.
+			// How long it has been at it is the clock at the end of the conversation (TurnChrome.tsx RunningClock); here
+			// only the subagents at work, counted: what is waited for.
 			const agents = items.flatMap((item) => (item.kind === 'tool' && item.subagents ? item.subagents : [])).filter((agent) => agent.status === 'running' || agent.status === 'waiting').length;
-			const seconds = Math.floor((Date.now() - (runningSince ?? Date.now())) / 1000);
-			const lasted = seconds < 10 ? '' : seconds < 60 ? t('{seconds} 秒', { seconds }) : t('{minutes} 分 {seconds} 秒', { minutes: Math.floor(seconds / 60), seconds: String(seconds % 60).padStart(2, '0') });
-			const said = agents ? t('正在做… · {count} 个子代理在跑', { count: agents }) : t('正在做…');
-			if (get().status.text !== (lasted ? `${said} · ${lasted}` : said)) say(lasted ? `${said} · ${lasted}` : said);
+			const said = agents ? t('{count} 个子代理在跑', { count: agents }) : '';
+			if (get().status.text !== said) say(said);
 		}
 		else say('');
 	}

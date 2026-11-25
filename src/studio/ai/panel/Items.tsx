@@ -14,6 +14,7 @@ import { Permission, Question } from './AskingItems';
 import { Changes } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
+import { RetryNotice } from './RetryNotice';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
 import { thoughtLine } from './live-title';
@@ -501,6 +502,8 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 		case 'notice':
 			// A passing one (a retry): only while nothing has been said since; what went wrong (the service's words) on hover.
 			if ((item.passing && !last) || inCard) return null;
+			// pi trying the model again, told how long it waits: counted down (RetryNotice.tsx).
+			if (item.passing && item.retry) return <RetryNotice retry={item.retry} why={item.description} />;
 			return (
 				<div className={`ai-notice is-${item.severity}`} title={item.passing ? item.description : undefined}>
 					<strong>{item.title}</strong>

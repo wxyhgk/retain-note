@@ -117,15 +117,18 @@ test('done with the Studio behind another app’s window: in RetainNote.app, sai
 	expect((await notices())[0].body).not.toBe('');
 });
 
-test('at work a while, the status says for how long', async ({ page }) => {
+test('at work a while, the clock at the end of the conversation says for how long; the status under it stays quiet', async ({ page }) => {
 	await openStudio(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('慢慢来');
 	await input(page).press('Enter');
 	const status = pane(page).locator('.ai-status');
-	await expect(status).toHaveText('正在做…');
-	await expect(status).toHaveText(/^正在做… · 1\d 秒$/u, { timeout: 15_000 });
+	const clock = pane(page).locator('.ai-running-clock');
+	await expect(clock).toHaveText(/^正在做 · \d秒$/u);
+	await expect(clock).toHaveText(/^正在做 · 1\d秒$/u, { timeout: 15_000 });
+	await expect(status).toHaveText('');
 	await pane(page).locator('.ai-send').click();
+	await expect(clock).toHaveText('');
 	await expect(status).toHaveText('');
 });

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 
 import { t } from '@blog/i18n/index.mjs';
@@ -8,6 +8,7 @@ import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
 import { Diff, Markdown, relativeTo, useItems, type ToolItem } from './item-base';
 import { BlockCopy } from './copy-button';
 import { planBefore } from './panel-events';
+import { readGroups, readNames } from './read-groups';
 import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi, type PlanChange, type PlanEntry } from './tool-output';
 
 /** The AI's work, as items of the AI panel: a tool it called, the subagents it runs, its plan. */
@@ -78,10 +79,10 @@ export function Tool({ item }: { item: ToolItem }) {
 	const output = fenced !== null ? stripAnsi(fenced) : printed;
 	const texts = fenced !== null ? [] : command ? said.map(stripAnsi) : said;
 	// What an edit added and took away, beside it: +N −M.
-	const counts = diffs.length ? diffs.reduce((sum, diff) => {
+	const counts = useMemo(() => (diffs.length ? diffs.reduce((sum, diff) => {
 		const each = lineCounts(diff.oldText ?? '', diff.newText);
 		return { added: sum.added + each.added, removed: sum.removed + each.removed };
-	}, { added: 0, removed: 0 }) : null;
+	}, { added: 0, removed: 0 }) : null), [item.content]);
 	const code = exitOf(item);
 	const failedExit = code !== null && code !== 0;
 	// Ran, and exited other than 0: said as that, in gray, not as a call that failed (its output is there to read).
@@ -108,8 +109,9 @@ export function Tool({ item }: { item: ToolItem }) {
 			</button>
 			<div className="ai-tool-detail">
 				{paths.length > 0 && item.toolKind !== 'edit' && <p className="ai-tool-paths">{paths.join('  ')}</p>}
+				{/* Each file on its own: open, unless there are many. */}
 				{diffs.map((diff, at) => (
-					<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} />
+					<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} />
 				))}
 				{texts.map((text, at) => (
 					<Markdown key={at} className="ai-tool-text" text={text} />
@@ -121,6 +123,46 @@ export function Tool({ item }: { item: ToolItem }) {
 				{command ? <ConsoleBlocks command={command} output={output} /> : output && <pre className="ai-tool-output">{output}</pre>}
 				{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
 			</div>
+		</div>
+	);
+}
+
+/**
+ * A run of steps as the box of a stretch of work shows them (Transcript.tsx ToolRun): each its row, reads one after
+ * another as one (read-groups.ts, after opencode), 「读了 a.ts、b.ts 等 5 个文件」; opened, each of them.
+ */
+export function ToolSteps({ tools, render }: { tools: ToolItem[]; render(item: ToolItem): ReactNode }) {
+	return (
+		<>
+			{readGroups(tools).map((group) => ('reads' in group ? <ReadGroupRow key={group.reads[0]!.id} reads={group.reads} render={render} /> : <Fragment key={group.step.id}>{render(group.step)}</Fragment>))}
+		</>
+	);
+}
+
+/** How many of the files read are named in a group's row; the rest counted. */
+const NAMED_READS = 3;
+
+function ReadGroupRow({ reads, render }: { reads: ToolItem[]; render(item: ToolItem): ReactNode }) {
+	const [open, setOpen] = useState(false);
+	const names = readNames(reads);
+	const going = reads.some((item) => item.status === 'pending' || item.status === 'in_progress');
+	const failed = reads.filter((item) => item.status === 'failed').length;
+	const named = names.slice(0, NAMED_READS).join('、');
+	const words =
+		names.length === 1
+			? t('读了 {name} {count} 次', { name: named, count: reads.length })
+			: names.length > NAMED_READS
+				? t('读了 {names} 等 {count} 个文件', { names: named, count: names.length })
+				: t('读了 {names}', { names: named });
+	return (
+		<div className={`ai-tool ai-reads${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : failed ? 'failed' : 'completed'} data-kind="read">
+			<button type="button" className="ai-tool-row" aria-expanded={open} title={names.join('、')} onClick={() => setOpen(!open)}>
+				<span className="ai-tool-icon">{TOOL_ICONS.read}</span>
+				<span className="ai-tool-title">{words}</span>
+				{failed > 0 && <span className="ai-reads-failed">{t('{count} 个失败', { count: failed })}</span>}
+				<span className="ai-tool-state">{going ? '' : failed ? '✗' : '✓'}</span>
+			</button>
+			{open && <div className="ai-reads-list">{reads.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</div>}
 		</div>
 	);
 }

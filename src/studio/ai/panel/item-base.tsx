@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type LucideIcon } from 'lucide-react';
 
@@ -8,6 +8,7 @@ import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
+import { fileDiff } from './tool-output';
 
 /**
  * What the AI panel's items share (Items.tsx and the files of each kind): the contexts they read the conversation
@@ -106,29 +107,67 @@ export function PageChip({ page, label, title }: { page: PageInfo | undefined; l
 	);
 }
 
-/** A change to a file: its lines taken away and put in, those kept in common at either end left out. */
-export function Diff({ path, before, after }: { path: string; before: string; after: string }) {
+/** Past this many lines of a change shown, the rest said in a line (a file written anew, thousands of lines long). */
+const DIFF_LINES = 400;
+
+/**
+ * A change to a file, as opencode shows one (packages/session-ui/src/timeline-next/tools/patch.tsx, MIT; the diff our
+ * own, tool-output.ts fileDiff): its folder dim and its name, what it did beside them (+N −M, 新建, 删除); opened (on its
+ * own, its head staying at the top of the box it scrolls in), each stretch of changes with a line around it, the lines
+ * between left out and counted, the old and the new line numbers at its left. Black and white: taken away and put in by
+ * − and + and two shades of gray.
+ */
+export function Diff({ path, before, after, line = 1, open: openAtFirst = true, bare = false }: { path: string; before: string; after: string; line?: number; open?: boolean; bare?: boolean }) {
 	const { conversation } = useItems();
-	const old = before ? before.split('\n') : [];
-	const next = after.split('\n');
-	let head = 0;
-	while (head < old.length && head < next.length && old[head] === next[head]) head += 1;
-	let tail = 0;
-	while (tail < old.length - head && tail < next.length - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
-	const removed = old.slice(head, old.length - tail);
-	const added = next.slice(head, next.length - tail);
+	// `bare`: under a head of its own already (a turn's changes, Changes.tsx), only its lines, open.
+	const [opened, setOpen] = useState(openAtFirst);
+	const open = bare || opened;
+	const change = useMemo(() => fileDiff(before, after), [before, after]);
+	// Kept as the change and a few lines around it (item-text.mjs trimmedDiff): its first line the file's `line`.
+	const offset = Math.max(0, line - 1);
+	const shown = relativeTo(conversation, path);
+	const cut = shown.lastIndexOf('/');
+	let left = DIFF_LINES;
 	return (
-		<div className="ai-diff">
-			<p className="ai-diff-path">{relativeTo(conversation, path)}</p>
-			<pre className="ai-diff-lines">
-				{removed.map((line, at) => (
-					<span key={`-${at}`} className="is-removed">{`- ${line}\n`}</span>
-				))}
-				{added.map((line, at) => (
-					<span key={`+${at}`} className="is-added">{`+ ${line}\n`}</span>
-				))}
-				{!removed.length && !added.length && <span>{t('（没有改动）')}</span>}
-			</pre>
+		<div className={`ai-diff${open ? ' is-open' : ''}`}>
+			{!bare && <button type="button" className="ai-diff-head" aria-expanded={open} onClick={() => setOpen(!open)} title={shown}>
+				<span className="ai-diff-name">
+					{cut > 0 && <span className="ai-diff-folder">{shown.slice(0, cut + 1)}</span>}
+					<span className="ai-diff-file">{shown.slice(cut + 1)}</span>
+				</span>
+				<span className="ai-diff-counts">
+					{change.created ? t('新建') : change.deleted ? t('删除') : (
+						<>
+							<span>{`+${change.added}`}</span> <span>{`−${change.removed}`}</span>
+						</>
+					)}
+				</span>
+				<span className="ai-diff-more" aria-hidden>›</span>
+			</button>}
+			{open && (
+				<div className="ai-diff-body" role="table" aria-label={t('{path} 的改动', { path: shown })}>
+					{!change.hunks.length && <p className="ai-diff-none">{t('（没有改动）')}</p>}
+					{change.hunks.map((hunk, at) => {
+						if (left <= 0) return null;
+						const lines = hunk.lines.slice(0, left);
+						left -= lines.length;
+						return (
+							<Fragment key={at}>
+								{hunk.skipped + (at === 0 ? offset : 0) > 0 && <div className="ai-diff-skip" role="row">{t('⋯ 没改的 {count} 行', { count: hunk.skipped + (at === 0 ? offset : 0) })}</div>}
+								{lines.map((each, index) => (
+									<div key={index} className={`ai-diff-line is-${each.kind}`} role="row">
+										<span className="ai-diff-number" aria-hidden>{each.old ? each.old + offset : ''}</span>
+										<span className="ai-diff-number" aria-hidden>{each.new ? each.new + offset : ''}</span>
+										<span className="ai-diff-sign" aria-label={each.kind === 'added' ? t('加了') : each.kind === 'removed' ? t('删了') : undefined}>{each.kind === 'added' ? '+' : each.kind === 'removed' ? '−' : ' '}</span>
+										<span className="ai-diff-text">{each.text || ' '}</span>
+									</div>
+								))}
+							</Fragment>
+						);
+					})}
+					{left <= 0 && <div className="ai-diff-skip" role="row">{t('⋯ 后面还有改动，没全显示')}</div>}
+				</div>
+			)}
 		</div>
 	);
 }

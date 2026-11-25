@@ -89,7 +89,7 @@ export class Transcript {
 				this.put({ kind: 'plan', id: 'plan', entries: update.entries ?? [] }, true);
 				return true;
 			case 'notice':
-				this.add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update._meta?.studio?.passing ? { passing: true } : {}) });
+				this.add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update._meta?.studio?.passing ? { passing: true } : {}), ...(retryOf(update._meta?.studio?.retry) ?? {}) });
 				return true;
 			// Its context compacted (what was said before made a summary): a line, the summary under it.
 			case 'compaction_update': {
@@ -144,4 +144,14 @@ export class Transcript {
 		if (['completed', 'failed', 'interrupted'].includes(item.status)) item.endedAt ??= Date.now();
 		this.put(item, Boolean(known));
 	}
+}
+
+/**
+ * A model tried again, as pi tells it (pi-agent.mjs auto_retry_start, in _meta): which try, of how many, after how long,
+ * from when; kept on the notice for the panel to count down. Nothing when it is not told so.
+ */
+function retryOf(told) {
+	const { attempt, max, delayMs, at } = told ?? {};
+	if (![attempt, max, delayMs, at].every((value) => Number.isFinite(value))) return null;
+	return { retry: { attempt, max, delayMs, at } };
 }
