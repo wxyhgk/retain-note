@@ -742,9 +742,9 @@ test('a picture the AI drew on this machine is shown, by its path', async ({ pag
 	await picture.click();
 	const whole = page.locator('.ai-picture-viewer');
 	await expect(whole).toBeVisible();
-	await expect(whole.locator('.ai-picture-frame img')).toHaveAttribute('alt', '势能曲线');
+	await expect(whole.locator('.yarl__slide_current img')).toHaveAttribute('alt', '势能曲线');
 	// A click beside it closes it.
-	await whole.locator('.ai-picture-stage').click({ position: { x: 8, y: 8 } });
+	await whole.locator('.yarl__slide_current').click({ position: { x: 8, y: 8 } });
 	await expect(whole).toBeHidden();
 });
 

@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
 import { chatMatches, foldForFind, occurrencesOf, shownWords } from '../src/studio/ai/panel/chat-find.ts';
-import { anchoredScroll, clampZoom, MAX_ZOOM, stepIn, wheelZoom } from '../src/studio/ai/panel/picture-gallery.ts';
 import { pasteLabel } from '../src/studio/ai/panel/paste-label.ts';
 import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalLines, terminalPaste, wrappedLine, type LineLike } from '../src/studio/panels/terminal-links.ts';
 
@@ -105,17 +104,4 @@ test('terminal lines to the AI: a heading of which lines, the last 400 kept; rea
 	assert.match(long, /^终端 · 第 101–500 行\nline 101\n/u);
 	assert.equal(terminalLines('别的\n粘贴'), null);
 	assert.equal(pasteLabel('a\nb\nc\n'), '已粘贴 3 行');
-});
-
-test('pictures: ← → round the gallery; zoom kept from fitted to 8×, the point under the pointer kept', () => {
-	const gallery = { pictures: [{ src: 'a', alt: '' }, { src: 'b', alt: '' }, { src: 'c', alt: '' }], index: 0 };
-	assert.equal(stepIn(gallery, -1), 2);
-	assert.equal(stepIn({ ...gallery, index: 2 }, 1), 0);
-	assert.equal(clampZoom(0.5), 1);
-	assert.equal(clampZoom(20), MAX_ZOOM);
-	assert.ok(wheelZoom(1, -100, 0, 800) > 1);
-	assert.equal(wheelZoom(1, 100, 0, 800), 1);
-	// At 1× scrolled 0, a point 100px in; at 2× it is 200px in: scrolled 100 to keep it under the pointer.
-	assert.equal(anchoredScroll(0, 100, 1, 2), 100);
-	assert.equal(anchoredScroll(100, 100, 2, 1), 0);
 });

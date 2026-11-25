@@ -1,5 +1,5 @@
 /**
- * The pictures a picture clicked in the conversation is shown among (PictureViewer.tsx): those of its answer, of what
+ * The pictures a picture clicked in the conversation is shown among (PictureViewer.tsx, a lightbox): those of its answer, of what
  * the author said, or of its stretch of work, in order, each once; after t3code's markdownImageGallery (MIT,
  * THIRD_PARTY_NOTICES.md).
  */
@@ -35,25 +35,3 @@ export function galleryOf(clicked: HTMLImageElement): Gallery {
 	}
 	return index < 0 ? { pictures: [self], index: 0 } : { pictures, index };
 }
-
-/** The next picture's place, by `by` (wrapping round). */
-export const stepIn = (gallery: Gallery, by: number): number => (gallery.index + by + gallery.pictures.length) % gallery.pictures.length;
-
-/** How much it is enlarged at most, and the steps of + and −. */
-export const MAX_ZOOM = 8;
-export const ZOOM_STEP = 1.5;
-
-/** A zoom kept from 1 (fitted) to MAX_ZOOM. */
-export const clampZoom = (zoom: number): number => Math.min(MAX_ZOOM, Math.max(1, zoom));
-
-/** A wheel's turn (a trackpad's pinch, ⌘ and the wheel) as how much the zoom changes: more turned, more changed. */
-export function wheelZoom(zoom: number, deltaY: number, deltaMode: number, height: number): number {
-	const delta = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? height : 1);
-	return clampZoom(zoom * Math.exp(-delta * 0.01));
-}
-
-/**
- * Where to scroll to keep the point under the pointer where it is as the zoom goes from `from` to `to`: `scroll` the
- * scroll there was, `offset` the pointer's place in the box.
- */
-export const anchoredScroll = (scroll: number, offset: number, from: number, to: number): number => ((scroll + offset) / from) * to - offset;

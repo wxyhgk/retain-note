@@ -156,7 +156,7 @@ test('a part of an answer copied: Markdown as it was written (a numbered list nu
 	expect(words.text).toBe('完了');
 });
 
-test('a picture of an answer clicked: large, the others of the answer by ← →, zoomed by keys, a pinch and a double-click; Esc closes', async ({ page }) => {
+test('a picture of an answer clicked: large, the others of the answer by ← →, zoomed by keys (+, ⌘=, ⌘0), a pinch and a double-click; Esc closes', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '图表');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('完了。', { timeout: 20_000 });
@@ -165,31 +165,39 @@ test('a picture of an answer clicked: large, the others of the answer by ← →
 	await pictures.first().click();
 	const viewer = page.locator('.ai-picture-viewer');
 	await expect(viewer).toBeVisible();
-	await expect(viewer.locator('.ai-picture-count')).toHaveText('1 / 2');
-	await expect(viewer.locator('.ai-picture-frame img')).toHaveAttribute('alt', '势能曲线');
+	const count = viewer.locator('.yarl__counter');
+	const shown = viewer.locator('.yarl__slide_current img');
+	await expect(count).toHaveText('1 / 2');
+	await expect(shown).toHaveAttribute('alt', '势能曲线');
 	await page.keyboard.press('ArrowRight');
-	await expect(viewer.locator('.ai-picture-count')).toHaveText('2 / 2');
-	await expect(viewer.locator('.ai-picture-frame img')).toHaveAttribute('alt', '方块');
+	await expect(count).toHaveText('2 / 2');
+	await expect(shown).toHaveAttribute('alt', '方块');
 	await page.keyboard.press('ArrowRight');
-	await expect(viewer.locator('.ai-picture-count')).toHaveText('1 / 2');
+	await expect(count).toHaveText('1 / 2');
 	const zoom = viewer.locator('.ai-picture-zoom');
 	await expect(zoom).toHaveText('100%');
-	await page.keyboard.press('=');
-	await expect(zoom).toHaveText('150%');
-	await page.keyboard.press('0');
+	// Once it has come to the picture (keys are not taken while it moves to another).
+	await expect(async () => {
+		await page.keyboard.press('Control+0');
+		await page.keyboard.press('+');
+		await expect(zoom).toHaveText('150%', { timeout: 400 });
+	}).toPass();
+	await page.keyboard.press('Control+=');
+	await expect(zoom).toHaveText('225%');
+	await page.keyboard.press('Control+0');
 	await expect(zoom).toHaveText('100%');
 	// A pinch: a wheel with Ctrl, as a trackpad sends it.
-	const frame = viewer.locator('.ai-picture-frame');
-	const box = (await frame.boundingBox())!;
+	const box = (await shown.boundingBox())!;
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 	await page.keyboard.down('Control');
 	await page.mouse.wheel(0, -120);
 	await page.keyboard.up('Control');
 	await expect.poll(async () => Number((await zoom.innerText()).replace('%', ''))).toBeGreaterThan(100);
-	await frame.dblclick();
+	await page.keyboard.press('Control+0');
 	await expect(zoom).toHaveText('100%');
-	await frame.dblclick();
-	await expect(zoom).toHaveText('200%');
+	// A double-click zooms in there.
+	await shown.dblclick();
+	await expect.poll(async () => Number((await zoom.innerText()).replace('%', ''))).toBeGreaterThan(100);
 	await page.keyboard.press('Escape');
 	await expect(viewer).toHaveCount(0);
 });
