@@ -842,10 +842,10 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-switched-words { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Under the answer that ends a turn: who, how long, how fast; what it used. */
-.ai-answer-meta { display: inline-flex; align-items: center; min-width: 0; margin-left: 6px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); white-space: nowrap; }
-.ai-answer-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.ai-message-actions { align-items: center; min-width: 0; }
-.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: 22px; margin-left: 4px; padding: 0 7px; border: 1px solid rgba(var(--black), 0.08); border-radius: 11px; font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-message-actions { flex-wrap: wrap; align-items: center; row-gap: 2px; min-width: 0; }
+.ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 4px; }
+.ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: pre; }
+.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: 22px; padding: 0 7px; border: 1px solid rgba(var(--black), 0.08); border-radius: 11px; font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; }
 .ai-message-actions button.ai-usage-pill svg { width: 12px; height: 12px; }
 .ai-message-actions button.ai-usage-pill[data-state='open'] { color: rgb(var(--black)); background: rgba(var(--black), 0.06); }
 .ai-usage-panel { font-size: 12px; }

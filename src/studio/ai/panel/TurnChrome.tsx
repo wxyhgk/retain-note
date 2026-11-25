@@ -104,8 +104,9 @@ export function AnswerDetails({ turn, worked }: { turn: TurnRecord; worked: bool
 		...(took !== null ? [<Duration key="took" parts={durationParts(took)} />] : []),
 		...(rate !== null ? [t('{rate} tok/s', { rate: perSecond(rate) })] : []),
 	];
+	// After the buttons, or on a line of its own under them when the panel is narrow (never squeezed into a few letters).
 	return (
-		<>
+		<span className="ai-answer-details">
 			<span className="ai-answer-meta">
 				{parts.map((part, at) => (
 					<span key={at}>
@@ -115,7 +116,7 @@ export function AnswerDetails({ turn, worked }: { turn: TurnRecord; worked: bool
 				))}
 			</span>
 			{usage && (usage.tokens || usage.cost) && <UsagePill usage={usage} model={turn.model?.name ?? ''} />}
-		</>
+		</span>
 	);
 }
 

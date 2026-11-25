@@ -158,7 +158,9 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await pane(page).locator('.ai-permission').last().getByRole('button', { name: '拒绝' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
 	await expect(pane(page).locator('.ai-message').nth(2)).toHaveText('收到（模型 large）。我来运行命令。');
-	await expect(pane(page).locator('.ai-work').nth(4)).toContainText('1 步失败');
+	// The turn before folded once something more was said (its row says how it went); this one's work shown.
+	await expect(pane(page).locator('.ai-turn-head').first()).toHaveAttribute('aria-expanded', 'false');
+	await expect(pane(page).locator('.ai-work', { hasText: '1 步失败' })).toHaveCount(1);
 
 	// The page loaded again: the same conversation, as it was.
 	await page.reload();
@@ -671,12 +673,17 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	// another turn, its steps open, after it, so that there is more of the conversation than the screen once closed).
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
+	// The turn before, folded once this was said: opened again (its stretch still open).
+	await pane(page).locator('.ai-turn-head').first().click();
 	await expect(work).toHaveCount(2);
 	await work.nth(1).click();
 	await expect(body).toHaveCount(2);
 	// Its thoughts opened too (folded at first), for there to be more after the first than the screen.
 	for (const head of await body.nth(1).locator('.ai-thought-head').all()) await head.click();
 	await expect(body.nth(1).locator('.ai-thought-text')).toHaveCount(2);
+	// At the top first: the first stretch drawn (only the rows near the screen are on the page), then 300px down into it.
+	await scroller.evaluate((element) => (element.scrollTop = 0));
+	await expect(head.first()).toBeVisible();
 	await scroller.evaluate((element) => {
 		const row = element.querySelector('.ai-work-row')!;
 		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;
