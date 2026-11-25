@@ -128,3 +128,24 @@ test('a long conversation of turns (their rows, formulas, tables, the last one�
 		await expect(pane(page).locator('.ai-latest')).toHaveCount(0);
 	}
 });
+
+test('a long answer coming in a new conversation is followed to its end as it grows, the input typed in meanwhile', async ({ page }) => {
+	// A window where its first words make the list longer than it by more than “at the end” at once (WebKit: not followed).
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openAi(page);
+	await tell(page, '压测');
+	const transcript = pane(page).locator('.ai-transcript');
+	const left = () => transcript.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+	// Typed in while it comes (focus in the input, not the conversation): still followed.
+	await input(page).click();
+	await page.keyboard.type('还没写完的话', { delay: 30 });
+	// While it comes: never far from its end (its words come below, in sight).
+	for (let look = 0; look < 6; look += 1) {
+		await page.waitForTimeout(700);
+		expect(await left()).toBeLessThan(400);
+	}
+	await expect(pane(page).locator('.ai-message', { hasText: '第 6 部分' })).toHaveCount(1, { timeout: 30_000 });
+	await expect(pane(page).locator('.ai-answer-meta')).toHaveCount(1, { timeout: 30_000 });
+	await expect.poll(left).toBeLessThan(5);
+	await expect(pane(page).locator('.ai-latest')).toHaveCount(0);
+});

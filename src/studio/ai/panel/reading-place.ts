@@ -126,13 +126,22 @@ export function preserveReadingPosition(scroller: HTMLElement, enabled: () => bo
 			capture();
 		});
 	};
-	scroller.addEventListener('scroll', capture, { passive: true });
+	// As it is scrolled: taken once a frame at most (where the words are is asked of the layout, a few times).
+	let soon = 0;
+	const captureSoon = () => {
+		soon ||= requestAnimationFrame(() => {
+			soon = 0;
+			capture();
+		});
+	};
+	scroller.addEventListener('scroll', captureSoon, { passive: true });
 	scroller.addEventListener('wheel', interrupt, { passive: true });
 	scroller.addEventListener('touchmove', interrupt, { passive: true });
 	return () => {
 		observer.disconnect();
 		if (frame !== null) cancelAnimationFrame(frame);
-		scroller.removeEventListener('scroll', capture);
+		cancelAnimationFrame(soon);
+		scroller.removeEventListener('scroll', captureSoon);
 		scroller.removeEventListener('wheel', interrupt);
 		scroller.removeEventListener('touchmove', interrupt);
 	};

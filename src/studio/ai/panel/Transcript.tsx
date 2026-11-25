@@ -27,6 +27,7 @@ import { doneLabel, goingLabel } from './work-label';
 import { laidOut, rowKey, turnOf, turnsEnded, WORK_KINDS, type Row } from './turn-layout';
 import { RunningClock, SwitchRow, TurnHeadRow } from './TurnChrome';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
+import { stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PictureViewer } from './PictureViewer';
 import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
@@ -256,8 +257,8 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 
 /** Within this of its end, the conversation is at its end (kept there as it grows). */
 const NEAR_END = 40;
-/** How long a conversation taken to its end is kept there at most while its rows are drawn (ms; holdAtEnd). */
-const PIN_AT_END = 5000;
+/** How long ↓ goes on putting the conversation at its end at most (ms; scrollToEnd). */
+const TO_END_FOR = 3000;
 /** Where a conversation is opened, unless where it was read is kept: its end (the same each time: a new one, react-virtuoso puts it there again). */
 const AT_END = { index: 'LAST', align: 'end' } as const;
 /*
@@ -271,27 +272,24 @@ const ROW_HEIGHT = (element: HTMLElement) => element.getBoundingClientRect().hei
 const BEYOND_SCREEN = { top: 800, bottom: 800 };
 
 /**
- * The conversation taken to its end and kept there a while, till the reader scrolls or clicks in it, or it has stayed
- * there some frames. react-virtuoso puts it there, then, with rows of a few heights (a turn's row, its answer, what was
- * said), may draw its rows anew at once a frame later: the list a moment shorter, the browser takes the scroll up with
- * it, and it is left short of its end (in WebKit, 1500 px, ↓ showing). `smooth`: there by scrolling (↓), put right only
- * once that has stopped. Returns the function that stops it.
+ * ↓: the conversation scrolled to its end, and put right once that has stopped short of it (react-virtuoso may draw its
+ * rows anew at once on the way: with rows of a few heights, a long conversation was left short of its end, ↓ showing);
+ * not once the reader scrolls or clicks in it, nor after a while.
  */
-function holdAtEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle | null>, { smooth = false, wanted = () => true }: { smooth?: boolean; wanted?: () => boolean } = {}): () => void {
+function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle | null>): void {
 	const began = performance.now();
 	let frame = 0;
 	let settled = 0;
 	let before = -1;
-	if (smooth) list.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' });
+	list.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'smooth' });
 	const step = () => {
-		if (!wanted()) return stop();
 		const moving = scroller.scrollTop !== before;
 		before = scroller.scrollTop;
 		if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 1) {
 			settled = 0;
-			if (!smooth || !moving) list.current?.scrollToIndex({ index: 'LAST', align: 'end' });
+			if (!moving) list.current?.scrollToIndex({ index: 'LAST', align: 'end' });
 		} else settled += 1;
-		if (performance.now() - began < PIN_AT_END && settled < 30) frame = requestAnimationFrame(step);
+		if (performance.now() - began < TO_END_FOR && settled < 30) frame = requestAnimationFrame(step);
 		else stop();
 	};
 	const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
@@ -301,7 +299,6 @@ function holdAtEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle |
 	}
 	for (const name of events) scroller.addEventListener(name, stop, { passive: true });
 	frame = requestAnimationFrame(step);
-	return stop;
 }
 
 /** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
@@ -367,6 +364,42 @@ function SaidRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (m
 		const mark = button.getBoundingClientRect();
 		if (box) setTip({ text, top: mark.top + mark.height / 2 - box.top });
 	};
+	const go = useRef(onGo);
+	go.current = onGo;
+	// Made once for the marks there are (hundreds in a long conversation), not again as where one is changes with each
+	// scroll (nor as a tip shows): where one is marked on them as it changes (below).
+	const buttons = useMemo(
+		() =>
+			marks.map((mark, place) => {
+				const line = mark.text.trim().split('\n')[0] ?? '';
+				const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
+				return (
+					<button
+						key={mark.id}
+						type="button"
+						className="ai-rail-mark"
+						style={{ top: RAIL_INSET + place * RAIL_PITCH }}
+						aria-label={shown}
+						data-mark={mark.id}
+						data-text={shown}
+						onPointerEnter={(event) => show(event.currentTarget, shown)}
+						onPointerLeave={() => setTip(null)}
+						onFocus={(event) => show(event.currentTarget, shown)}
+						onBlur={() => setTip(null)}
+						onClick={() => go.current(mark)}
+					/>
+				);
+			}),
+		[marks],
+	);
+	useLayoutEffect(() => {
+		for (const button of scroller.current?.querySelectorAll<HTMLElement>('.ai-rail-mark') ?? []) {
+			const current = button.dataset.mark === at;
+			button.classList.toggle('is-here', current);
+			if (current) button.setAttribute('aria-current', 'true');
+			else button.removeAttribute('aria-current');
+		}
+	}, [at, buttons]);
 	return (
 		<nav ref={rail} className="ai-rail" aria-label={t('跳到说过的话')}>
 			<div ref={scroller} className={cn('ai-rail-scroll', fade.top && 'is-fade-top', fade.bottom && 'is-fade-bottom')} onScroll={() => {
@@ -374,26 +407,7 @@ function SaidRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (m
 				setTip(null);
 			}}>
 				<div className="ai-rail-marks" style={{ height: marks.length * RAIL_PITCH + RAIL_INSET * 2 }}>
-					{marks.map((mark, place) => {
-						const line = mark.text.trim().split('\n')[0] ?? '';
-						const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
-						return (
-							<button
-								key={mark.id}
-								type="button"
-								className={cn('ai-rail-mark', mark.id === at && 'is-here')}
-								style={{ top: RAIL_INSET + place * RAIL_PITCH }}
-								aria-label={shown}
-								aria-current={mark.id === at ? 'true' : undefined}
-								data-text={shown}
-								onPointerEnter={(event) => show(event.currentTarget, shown)}
-								onPointerLeave={() => setTip(null)}
-								onFocus={(event) => show(event.currentTarget, shown)}
-								onBlur={() => setTip(null)}
-								onClick={() => onGo(mark)}
-							/>
-						);
-					})}
+					{buttons}
 				</div>
 			</div>
 			{/* Out of the scrolling part, so that it is not cut off by it. */}
@@ -516,9 +530,14 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
 		[rows],
 	);
-	/** The first row on the screen: the mark of what was said last above it, marked as where one is. */
-	const [topRow, setTopRow] = useState(0);
-	const here = marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]?.id ?? '';
+	/**
+	 * The first row on the screen (⌘F finds from there), and the mark of what was said last above it, marked as where
+	 * one is: drawn again only as that changes, not with each row scrolled past.
+	 */
+	const topRow = useRef(0);
+	const [markedRow, setMarkedRow] = useState(0);
+	const markOf = (row: number) => marks.findLast((mark) => mark.index <= row + 1)?.id ?? marks[0]?.id ?? '';
+	const here = markOf(markedRow);
 	/** What was asked in it, three ways (the list at the bottom right), and whether that list is open. */
 	const asked = useMemo(() => askedLists(rows, state.asides), [rows, state.asides]);
 	const [askedOpen, setAskedOpen] = useState(false);
@@ -529,6 +548,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * kept as it is scrolled (a while after), forgotten at its end; the line read kept in place as the width changes.
 	 */
 	const [scroller, setScroller] = useState<HTMLElement | null>(null);
+	/** Kept at its end while it is read there (stick-to-end.ts; made below, once its list is). */
+	const sticking = useRef<ReturnType<typeof stickToEnd> | null>(null);
 	const takeScroller = useCallback((node: HTMLElement | Window | null) => setScroller(node instanceof HTMLElement ? node : null), []);
 	// Read once, as the list is made for a conversation (its key; once its items are there): not again as it grows.
 	// The place it was left at, looked for in its rows as they come (the first drawn after another is opened may still be
@@ -554,6 +575,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		const at = placing.current;
 		if (!scroller || !at || at.done || openIndex < 0) return;
 		restoring.current = true;
+		// Read there: not kept at its end (it may have been, its rows found a moment after it was opened).
+		sticking.current?.leave();
 		virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
 		let frame = 0;
 		let tries = 0;
@@ -576,13 +599,21 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			restoring.current = false;
 		};
 	}, [scroller, openIndex, conversation?.id]);
-	// Opened at its end: kept there a while (holdAtEnd). Whether it was is as it was when its list was made: once put back
-	// where it was read, the place is let go, and it is not then taken to its end.
+	// Kept at its end while it is read there (stick-to-end.ts): from the start when opened at its end, not when put back
+	// where it was read (once there, the place let go, it is not then taken to its end).
 	const opensAt = useRef(openIndex);
 	opensAt.current = openIndex;
+	const rowCount = useRef(rows.length);
+	rowCount.current = rows.length;
 	useLayoutEffect(() => {
-		if (!scroller || opensAt.current >= 0) return;
-		return holdAtEnd(scroller, virtuoso, { wanted: () => opensAt.current < 0 });
+		const content = scroller?.querySelector<HTMLElement>('.ai-items') ?? (scroller?.firstElementChild as HTMLElement | null | undefined);
+		if (!scroller || !content) return;
+		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2 }, () => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end' }), NEAR_END);
+		sticking.current = stick;
+		return () => {
+			stick.stop();
+			sticking.current = null;
+		};
 	}, [scroller, conversation?.id]);
 	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	function keepReadingPlace(node: HTMLElement): void {
@@ -601,6 +632,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 
 	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
 	function goTo(index: number, selector: string): void {
+		sticking.current?.leave();
 		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
 		setTimeout(() => {
 			const found = root.current?.querySelector(selector);
@@ -780,7 +812,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 							<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
 						)
 					}
-					rangeChanged={(range) => setTopRow(range.startIndex)}
+					rangeChanged={(range) => {
+						topRow.current = range.startIndex;
+						if (markOf(range.startIndex) !== here) setMarkedRow(range.startIndex);
+					}}
 					onScroll={(event) => {
 						const node = event.currentTarget as HTMLElement;
 						keepReadingPlace(node);
@@ -797,7 +832,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						className={cn('ai-latest', fresh && 'is-fresh')}
 						aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
 						title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-						onClick={() => scroller && holdAtEnd(scroller, virtuoso, { smooth: true })}
+						onClick={() => scroller && scrollToEnd(scroller, virtuoso)}
 					>
 						<ArrowDown aria-hidden />
 					</button>
@@ -843,7 +878,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						virtuoso,
 						items,
 						rows,
-						topRow,
+						topRow: () => topRow.current,
+						leaveEnd: () => sticking.current?.leave(),
 						workOpen: (id) => opened.has(id),
 						openWork: (id) => setOpened((now) => new Set(now).add(id)),
 						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),

@@ -1,0 +1,100 @@
+/**
+ * The conversation kept at its end while it is read there: as an answer comes and grows, as its rows are drawn and
+ * measured once it is opened. react-virtuoso's own following (followOutput) goes by whether it thinks the list is at its
+ * end when something comes: the first words that make the list longer than its window may already put it past that
+ * (WebKit: the answer then came in below, the list left at its start). And as a long conversation is opened, its rows
+ * drawn anew at once, the browser moves the list up under it (WebKit: 500 px, then 1500, short of its end, ↓ showing).
+ * Here, it is at its end once scrolled to within `near` of it, by anything; it is read elsewhere once moved up away from
+ * it (the wheel, a finger, keys, the scroll bar; a mark of the rail, ⌘F: `leave`) or clicked in, except while its rows are first drawn
+ * (SETTLING, a conversation of before opened) with nothing done by the reader: moved then, it is put back. The list growing, it is taken to the end.
+ */
+
+/** How long after its list is made a move up by nothing the reader did is the list's own, put back (ms). */
+const SETTLING = 3000;
+/** How long after the reader's wheel, finger or key a move is theirs (ms). */
+const READING = 500;
+
+/**
+ * Where the list is after a scroll (how far from its end; how far down, and before), and whether the move was the
+ * list's own: its rows being drawn, nothing done by the reader.
+ */
+export type Scrolled = { left: number; top: number; before: number; own: boolean };
+
+/** Whether the list is kept at its end after a scroll, from whether it was. */
+export function stuckAfter(stuck: boolean, { left, top, before, own }: Scrolled, near: number): boolean {
+	if (left <= near) return true;
+	// Moved up (by the reader, or something they asked for): read there. The list's own move, or down: as it was.
+	return top < before - 1 && !own ? false : stuck;
+}
+
+/** Whether it is to be put back at its end: kept there, and moved short of it by the list itself. */
+export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
+	return stuck && own && left > 1;
+}
+
+/**
+ * `scroller` (the list's scroller; `content`, what grows in it) kept at its end while it is read there; `atEnd`, whether
+ * it begins so (opened at its end, not where it was read); `settle`, whether its rows are many when it is made (a
+ * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
+ * rows there drawn). Returns what stops it, and what says the reader is taken elsewhere (`leave`).
+ */
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle }: { atEnd: boolean; settle: boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
+	let stuck = atEnd;
+	const made = performance.now();
+	let before = scroller.scrollTop;
+	let inputAt = -Infinity;
+	let held = false;
+	let frame = 0;
+	const left = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+	const later = () => {
+		frame ||= requestAnimationFrame(() => {
+			frame = 0;
+			if (stuck && left() > 1) toEnd();
+		});
+	};
+	const scrolled = () => {
+		const at = performance.now();
+		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: settle && at - made < SETTLING && !held && at - inputAt >= READING };
+		if (putBack(stuck, now)) later();
+		stuck = stuckAfter(stuck, now, near);
+		before = scroller.scrollTop;
+	};
+	const input = () => {
+		inputAt = performance.now();
+	};
+	// Clicked in (a step opened, words selected): read there, as follow-end.ts's boxes are; what it opens grows down
+	// from where it was clicked, not taken up to the end.
+	const down = () => {
+		held = true;
+		stuck = false;
+		input();
+	};
+	const up = () => {
+		if (!held) return;
+		held = false;
+		input();
+	};
+	const grown = new ResizeObserver(() => {
+		if (stuck && left() > 1) later();
+	});
+	scroller.addEventListener('scroll', scrolled, { passive: true });
+	for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.addEventListener(name, input, { passive: true });
+	scroller.addEventListener('pointerdown', down, { passive: true });
+	window.addEventListener('pointerup', up, { passive: true });
+	// Its border box: react-virtuoso stands for the rows not drawn by the list's padding.
+	grown.observe(content, { box: 'border-box' });
+	if (stuck && left() > 1) later();
+	return {
+		stop() {
+			cancelAnimationFrame(frame);
+			scroller.removeEventListener('scroll', scrolled);
+			for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.removeEventListener(name, input);
+			scroller.removeEventListener('pointerdown', down);
+			window.removeEventListener('pointerup', up);
+			grown.disconnect();
+		},
+		leave() {
+			stuck = false;
+		},
+	};
+}
