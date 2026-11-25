@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { richConversation } from './long-chat.ts';
 import { openStudio, resetFixture } from './studio.ts';
 
 /**
@@ -107,4 +108,44 @@ test('a turn stopped: its row says so and does not fold it; its work stays', asy
 	await expect(pane(page).locator('.ai-answer').last()).toBeVisible();
 	// Not folded with something said after it either.
 	await expect(pane(page).locator('.ai-work')).toHaveCount(1);
+});
+
+test('a long conversation of turns (their rows, formulas, tables, the last one’s work open) opened: at its very end at once, and so again after another', async ({ page }) => {
+	richConversation('chat-20261118-090000', '一轮轮甲', 200);
+	richConversation('chat-20261118-100000', '一轮轮乙', 200);
+	await openAi(page);
+	const transcript = pane(page).locator('.ai-transcript');
+	const left = () => transcript.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+	for (const name of ['一轮轮甲', '一轮轮乙', '一轮轮甲']) {
+		await pane(page).getByRole('button', { name: '对话记录' }).click();
+		await page.getByRole('menuitem', { name: new RegExp(name, 'u') }).first().click();
+		await expect(pane(page).locator('.ai-title')).toContainText(name);
+		await expect(pane(page).locator('.ai-message').last()).toContainText('第 199 个回答');
+		// At its end (not short of it with ↓ showing), and kept there: nothing scrolled it.
+		await expect.poll(left).toBeLessThan(5);
+		await page.waitForTimeout(500);
+		expect(await left()).toBeLessThan(5);
+		await expect(pane(page).locator('.ai-latest')).toHaveCount(0);
+	}
+});
+
+test('a long answer coming in a new conversation is followed to its end as it grows, the input typed in meanwhile', async ({ page }) => {
+	// A window where its first words make the list longer than it by more than “at the end” at once (WebKit: not followed).
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openAi(page);
+	await tell(page, '压测');
+	const transcript = pane(page).locator('.ai-transcript');
+	const left = () => transcript.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+	// Typed in while it comes (focus in the input, not the conversation): still followed.
+	await input(page).click();
+	await page.keyboard.type('还没写完的话', { delay: 30 });
+	// While it comes: never far from its end (its words come below, in sight).
+	for (let look = 0; look < 6; look += 1) {
+		await page.waitForTimeout(700);
+		expect(await left()).toBeLessThan(400);
+	}
+	await expect(pane(page).locator('.ai-message', { hasText: '第 6 部分' })).toHaveCount(1, { timeout: 30_000 });
+	await expect(pane(page).locator('.ai-answer-meta')).toHaveCount(1, { timeout: 30_000 });
+	await expect.poll(left).toBeLessThan(5);
+	await expect(pane(page).locator('.ai-latest')).toHaveCount(0);
 });

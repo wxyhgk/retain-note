@@ -247,6 +247,26 @@ const app = agent({ name: 'fake' })
 				: '用 B3LYP/6-31G* 优化，收敛标准 Opt=Tight，优化后能量 -76.408 Hartree。\n\n```bash\ng16 < water.gjf > water.log\n```');
 			return { stopReason: 'end_turn' };
 		}
+		// A long answer streamed as a model does (a few characters every 15 ms for some seconds): a long thought, runs of
+		// steps, then words with tables, formulas and code (webkit-perf's measures).
+		if (said.startsWith('压测')) {
+			const drip = async (kind, text, id) => {
+				for (const piece of text.match(/.{1,6}/gsu) ?? []) {
+					if (state.cancelled) return;
+					await update({ sessionUpdate: kind, content: { type: 'text', text: piece }, messageId: id });
+					await pause(15);
+				}
+			};
+			await drip('agent_thought_chunk', Array.from({ length: 12 }, (_, at) => `**第 ${at + 1} 步**\n先看看这一步要做什么，再决定下一步，顺便检查一下能量是否收敛。\n\n`).join(''), `perf-thought-${state.turns}`);
+			for (let at = 1; at <= 12; at += 1) {
+				await update({ sessionUpdate: 'tool_call', toolCallId: `perf-${state.turns}-${at}`, title: at % 3 ? `Read chapter-${at}.md` : `xtb mol-${at}.xyz --opt`, kind: at % 3 ? 'read' : 'execute', status: 'completed', rawInput: at % 3 ? { file_path: `${process.cwd()}/chapter-${at}.md` } : { command: `xtb mol-${at}.xyz --opt` }, content: at % 3 ? [] : [{ type: 'content', content: { type: 'text', text: '  cycle  energy\n'.repeat(30) } }] });
+				await pause(40);
+			}
+			const table = `| 构象 | 能量 / Hartree | ΔE / kcal·mol⁻¹ |\n|---|---|---|\n${Array.from({ length: 8 }, (_, at) => `| c${at} | -76.40${at} | ${(at * 0.37).toFixed(2)} |`).join('\n')}\n`;
+			const part = (at) => `## 第 ${at} 部分\n\n能量 $E = \\langle \\Psi | \\hat H | \\Psi \\rangle$，修正后\n\n$$\\Delta G = \\Delta H - T\\Delta S$$\n\n${table}\n\`\`\`python\nfor i in range(${at}):\n    print(i)\n\`\`\`\n\n${'这一部分说明计算的做法和结果。'.repeat(6)}\n\n`;
+			await drip('agent_message_chunk', Array.from({ length: said.includes('短') ? 1 : 6 }, (_, at) => part(at + 1)).join(''), `perf-answer-${state.turns}`);
+			return { stopReason: 'end_turn', usage: { inputTokens: 800, outputTokens: 4200, cachedReadTokens: 11200, cachedWriteTokens: 0, totalTokens: 16200 } };
+		}
 		if (said.startsWith('你好')) {
 			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };

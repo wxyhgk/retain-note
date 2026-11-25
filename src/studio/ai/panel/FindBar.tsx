@@ -16,12 +16,14 @@ export type FindHost = {
 	items: ConversationItem[];
 	rows: Row[];
 	/** The first row on the screen: what is found first from where one is. */
-	topRow: number;
+	topRow(): number;
 	/** Whether the stretch of work begun by `id` is open; opens it. */
 	workOpen(id: string): boolean;
 	openWork(id: string): void;
 	/** Opens the finished turn begun by `id` (folded whole). */
 	openTurn(id: string): void;
+	/** The reader taken elsewhere in it: no longer kept at its end (stick-to-end.ts). */
+	leaveEnd(): void;
 };
 
 /** The row an item is drawn in (or its stretch of work's); -1: in a turn folded. */
@@ -70,7 +72,7 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 	useEffect(() => {
 		if (!query) return setAt(0);
 		const found = chatMatches(latest.current.items, query);
-		const from = latest.current.topRow;
+		const from = latest.current.topRow();
 		const first = found.findIndex((match) => {
 			const row = rowOf(latest.current.rows, match.id);
 			return row >= from;
@@ -135,6 +137,7 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 		const scroller = root?.querySelector<HTMLElement>('.ai-transcript');
 		if (!root || !scroller) return;
 		const findElement = () => root.querySelector(itemSelector(match));
+		latest.current.leaveEnd();
 		if (!findElement()) latest.current.virtuoso.current?.scrollToIndex({ index, align: 'center' });
 		let element: Element | null = null;
 		for (let tries = 0; tries < 60 && !stale(); tries += 1) {
