@@ -57,6 +57,8 @@ export class ArticleRepository {
 	#writes = new Map();
 	/** Per article whose title is being changed: the title it had, the newest, and when the links follow. */
 	#titles = new Map();
+	/** The links following a title that stayed, being written. */
+	#retitling = new Set();
 	/** Per article, the page it is under as last seen (`followParents`); null till first looked at. */
 	#parents = null;
 	/**
@@ -597,7 +599,10 @@ export class ArticleRepository {
 		}
 		const timer = setTimeout(() => {
 			this.#titles.delete(slug);
-			this.#retitleLinks(slug, first, to, { site }).catch((error) => console.warn(`[studio] 链接文字没能跟着 ${slug} 的新标题改：${error?.message ?? error}`)); // i18n-ignore: developer log
+			const run = this.#retitleLinks(slug, first, to, { site })
+				.catch((error) => console.warn(`[studio] 链接文字没能跟着 ${slug} 的新标题改：${error?.message ?? error}`)) // i18n-ignore: developer log
+				.finally(() => this.#retitling.delete(run));
+			this.#retitling.add(run);
 		}, this.retitleAfter);
 		timer.unref?.();
 		this.#titles.set(slug, { from: first, timer });
@@ -605,6 +610,14 @@ export class ArticleRepository {
 	}
 
 	/** The links to `slug` in the other articles whose words are `from`, in words `to`; in how many articles. */
+	/** Resolves once no title is waited on (`retitleAfter`) and the links that follow one are written. For tests. */
+	async settled() {
+		while (this.#titles.size || this.#retitling.size) {
+			if (this.#retitling.size) await Promise.all([...this.#retitling]);
+			else await new Promise((done) => setTimeout(done, 10));
+		}
+	}
+
 	async #retitleLinks(slug, from, to, { site }) {
 		let retitled = 0;
 		for (const { slug: page, source } of await this.#sources()) {

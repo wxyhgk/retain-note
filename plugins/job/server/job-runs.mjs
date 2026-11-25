@@ -134,6 +134,11 @@ export class JobRuns {
 	#timer = null;
 	#busy = new Set();
 	#saving = Promise.resolve();
+	/**
+	 * Closed (the Studio stopping, the plugin loaded again): what it was still doing writes no more where the runs are,
+	 * which the one after it reads; with its runs forgotten, it would write that there are none.
+	 */
+	#closed = false;
 
 	/**
 	 * @param {import('@blog/kernel/server.mjs').StudioFiles} files the articles' folders (the dev server's `ctx.server.files`)
@@ -289,8 +294,9 @@ export class JobRuns {
 				entry.slurmId = slurmId;
 			}
 			if (entry.cancel) await shell.exec(cancelScript(entry)).catch(() => {});
-			await this.#update(entry, { state: entry.scheduler === 'slurm' ? 'queued' : 'running', started: entry.scheduler === 'slurm' ? null : this.now().toISOString() });
+			// Where it is written down before it is said to be going: one seen going is one the next start takes up.
 			await this.#save();
+			await this.#update(entry, { state: entry.scheduler === 'slurm' ? 'queued' : 'running', started: entry.scheduler === 'slurm' ? null : this.now().toISOString() });
 			this.#schedule();
 		} catch (error) {
 			this.#entries.delete(key);
@@ -352,6 +358,7 @@ export class JobRuns {
 	}
 
 	close() {
+		this.#closed = true;
 		clearTimeout(this.#timer);
 		this.#timer = null;
 		this.#entries.clear();
@@ -383,7 +390,7 @@ export class JobRuns {
 	}
 
 	#schedule() {
-		if (this.#timer || !this.#entries.size) return;
+		if (this.#closed || this.#timer || !this.#entries.size) return;
 		const wait = Math.max(50, Math.min(...[...this.#entries.values()].map((entry) => entry.next - Date.now())));
 		this.#timer = setTimeout(() => {
 			this.#timer = null;
@@ -438,7 +445,9 @@ export class JobRuns {
 			}
 			entry.next = Date.now() + this.intervals[kind] * (probe.state === 'queued' ? 3 : 1);
 		} catch {
-			entry.next = Date.now() + 15_000;
+			// Its folder gone from under this look (the article renamed, published meanwhile): looked at again at once,
+			// where it went; else (something of this machine's went wrong) in a while.
+			entry.next = existsSync(join(this.#runDirectory(entry.slug, entry.id, entry.run), 'run.json')) ? Date.now() + 15_000 : 0;
 		} finally {
 			this.#busy.delete(key);
 		}
@@ -539,6 +548,7 @@ export class JobRuns {
 
 	/** Where each running job is, for the next start of the Studio. */
 	#save() {
+		if (this.#closed) return this.#saving;
 		const runs = {};
 		for (const [key, { next, misses, cut, unseen, ...entry }] of this.#entries) runs[key] = entry;
 		this.#saving = this.#saving.then(async () => {

@@ -36,7 +36,9 @@ export function latexCompletion(): LatexCompletion {
 		const query = source ? completionQuery(source.text, source.caret) : null;
 		if (query) completion.show(query.prefix, () => view.coordsAtPos(view.state.selection.from));
 		else completion.hide();
-		view.dom.classList.toggle('is-completing-latex', completion.open);
+		// Only when it changes: a class written on the editor, even as it was, is a change ProseMirror looks into after
+		// each edit (reading the selection lays out the whole article: seconds, in a long one).
+		if (view.dom.classList.contains('is-completing-latex') !== completion.open) view.dom.classList.toggle('is-completing-latex', completion.open);
 	}
 
 	function complete(view: EditorView, command: LatexCommand): void {

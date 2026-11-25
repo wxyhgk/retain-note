@@ -33,7 +33,9 @@
 .ai-bubble { max-width: 88%; padding: 7px 12px; border-radius: var(--studio-radius-lg); background: var(--studio-fill-2); font-size: var(--studio-fs-body); line-height: var(--studio-lh-text); overflow-wrap: anywhere; }
 /* What was said, drawn from its Markdown: its lines as they were written. */
 .ai-bubble p { margin: 0; white-space: pre-wrap; }
-.ai-bubble > * + * { margin-top: 6px; }
+/* Not `> * + *`: a rule whose last part is `* + *` makes the browser style again, whenever anything anywhere is put in
+   or changed, all that comes after it and all inside that (the whole of a long article, at each edit). */
+.ai-bubble > :not(:first-child) { margin-top: 6px; }
 .ai-bubble ul, .ai-bubble ol { padding-left: 18px; }
 .ai-bubble pre { margin: 4px 0 0; padding: 6px 8px; overflow: auto; border-radius: 6px; background: rgba(var(--black), 0.05); font-size: 12px; }
 .ai-bubble code { font-family: var(--font-mono); font-size: 12px; }

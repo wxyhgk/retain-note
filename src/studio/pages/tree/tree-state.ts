@@ -121,13 +121,21 @@ export function createTreeState(host: ArticleListHost) {
 		}
 	}
 
+	/**
+	 * The title of the page open as typed (retitled): a list read asked before it was saved has the title it had, and is
+	 * shown with this one over it; one asked after it was saved (`savedAt`, the reads asked by then), as it says.
+	 */
+	let typed: { slug: string; title: string; savedAt: number | null } | null = null;
+
 	/** Reads the articles again; one read sooner that comes back later is not shown over it. */
 	async function load(): Promise<ArticleSummary[]> {
 		const read = ++asked;
 		const listed = await listArticles();
 		if (read > shownRead) {
 			shownRead = read;
-			setArticles(listed);
+			if (typed?.savedAt != null && read > typed.savedAt) typed = null;
+			const now = typed;
+			setArticles(now ? listed.map((entry) => (entry.slug === now.slug ? { ...entry, ...titled(now.title) } : entry)) : listed);
 			store.set({ read: true });
 			host.listed?.(listed);
 		}
@@ -216,6 +224,7 @@ export function createTreeState(host: ArticleListHost) {
 		},
 		/** The open article's title as it is typed, before it is saved: the list follows it, as in Notion. */
 		retitled(slug: string, title: string): void {
+			typed = { slug, title, savedAt: null };
 			const article = get().articles.find((entry) => entry.slug === slug);
 			const named = titled(title);
 			if (!article || (article.title === named.title && Boolean(article.untitled) === Boolean(named.untitled))) return;
@@ -223,6 +232,7 @@ export function createTreeState(host: ArticleListHost) {
 		},
 		/** An article's saved title and draft state. */
 		saved(slug: string, properties: ArticleProperties): void {
+			if (typed?.slug === slug) typed = { slug, title: properties.title, savedAt: asked };
 			const article = get().articles.find((entry) => entry.slug === slug);
 			if (!article) return;
 			const next: ArticleSummary = { ...article, ...titled(properties.title), draft: properties.draft, tags: properties.tags };
