@@ -528,6 +528,34 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			restoring.current = false;
 		};
 	}, [scroller, openIndex, conversation?.id]);
+	// Opened at its end (no place kept): kept at its end while its rows are measured and drawn the first frames (taller
+	// than guessed: a code block, a formula; a scroll bar coming narrows it), not left where the first guess put it, and
+	// that kept as the place it was read at. Not once it is scrolled by the reader.
+	useLayoutEffect(() => {
+		if (!scroller || !conversation?.id || placing.current?.place) return;
+		restoring.current = true;
+		let frame = 0;
+		let frames = 0;
+		const stop = () => {
+			cancelAnimationFrame(frame);
+			restoring.current = false;
+			scroller.removeEventListener('wheel', stop);
+			scroller.removeEventListener('touchmove', stop);
+			scroller.removeEventListener('keydown', stop);
+		};
+		scroller.addEventListener('wheel', stop, { passive: true });
+		scroller.addEventListener('touchmove', stop, { passive: true });
+		scroller.addEventListener('keydown', stop);
+		const settle = () => {
+			if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end' });
+			frames += 1;
+			if (frames < 12) frame = requestAnimationFrame(settle);
+			else stop();
+		};
+		frame = requestAnimationFrame(settle);
+		return stop;
+		// Once each conversation opened (its list made anew: Virtuoso's key).
+	}, [scroller, conversation?.id]);
 	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	function keepReadingPlace(node: HTMLElement): void {
 		if (placeTimer.current) clearTimeout(placeTimer.current);
@@ -541,7 +569,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			keepPlace(id, row && top ? { row: rowKey(row), offset: top.offset, count: items.length } : null);
 		}, 250);
 	}
-	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
+	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => !restoring.current && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
 
 	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
 	function goTo(index: number, selector: string): void {
