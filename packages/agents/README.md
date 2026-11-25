@@ -8,6 +8,9 @@
 |---|---|
 | `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉（后台还有活的不停，最多 4 小时）；`goOnAfterRestart`：重启后接着做被打断的一轮、额度用完的到点接着做（要宿主给 `awake`）。学 t3code（MIT） |
 | `agent-session.mjs` | 每段对话（`AgentSession`）：开适配器、说话、问许可、问表单、插话、重试、回退、另开、换 AI、存盘 |
+| `session-record.mjs` | 对话在 `chats/` 里怎么存、怎么读回：还在跑的条目标成被打断、列表里怎么说它（`summaryOf`）、谁起的标题、它的目标 |
+| `going-on.mjs` | 接着做：重试、继续、重启后、额度恢复后，去掉说它出错的条目，告诉 AI 的话和对话里的提示 |
+| `attachments.mjs` | 作者随话给的图片和文件，放在对话页旁边（`ai/pictures/`、`ai/files/`），发出去时读回 |
 | `transcript.mjs` | `Transcript`：一段对话的条目（按顺序、按 id 找），把 ACP 的更新（话、思考、工具调用、计划、提示、压缩上下文）变成条目，每次变化告诉跟随它的页面 |
 | `item-text.mjs` | 条目的文字，不用开对话就能算：`titleFrom`（对话的标题）、`trimmedDiff`（文件的改动只留改的几行）、`passageOf`（搜到的词前后一段） |
 | `usage-meter.mjs` | `UsageMeter`：一段对话用了多少（每一轮的 token、AI 说的累计花费涨了多少），交给宿主的用量记录；`addTurnUsage`：一轮用了多少，记在这一轮上（`turn.usage`） |

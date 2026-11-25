@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
@@ -10,7 +10,10 @@ import { endWithServer } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
 import { progressOf } from './progress.mjs';
 import { handoffOf } from './handoff.mjs';
-import { titleFrom, trimmedDiff } from './item-text.mjs';
+import { titleFrom } from './item-text.mjs';
+import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
+import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going-on.mjs';
+import { cutOff, goalOf, keptItems, saidKey, spokenTo, summaryOf, titledBy } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { refusedByService } from './refused.mjs';
 import { redacted } from './redact.mjs';
@@ -46,27 +49,6 @@ import { t } from '@blog/i18n/index.mjs';
 const STDERR_KEPT = 4000;
 /** States a conversation is gone on with from: its agent's session loaded again, in a new adapter. */
 export const ASLEEP = new Set(['saved', 'closed', 'failed']);
-/** What says a turn went wrong or was stopped: taken away when it is gone on with (again). */
-const GONE_WRONG = new Set(['error', 'notice', 'stop']);
-/**
- * What is put after a turn by the host, not by its agent (what it changed of the notes, of the memory; a notice the
- * author was sent, `notified`): not what the turn ended with.
- */
-const AFTER_TURN = new Set(['changes', 'remembered', 'notified']);
-
-/** Told an agent other than pi in this process when a turn that failed or was stopped is gone on with (重试, 继续). */
-const AGAIN = '[上一次回答中途出错或被停下了，没有完成。请从中断的地方接着完成我上面的请求；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
-/**
- * Said to it when RetainNote went away in the middle of its turn and has come back (AgentSessions.goOnAfterRestart):
- * what it started may have finished, or still be running; one that changes something is not done twice on a guess.
- * After t3code's RestartContinuation.ts (MIT; THIRD_PARTY_NOTICES.md).
- */
-const AFTER_RESTART = '[RetainNote 刚才重启了，你上一轮做到一半被打断。请从中断的地方接着完成我上面的请求。被打断时，你已经开始的命令或操作可能已经做完，也可能还在跑：在重做任何会改变东西的步骤之前（写文件、提交计算任务、sbatch、安装软件），先确认它没有生效、也没有还在运行；确认不了就说出来，不要重做。已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
-/** Said to it once its usage limit has reset (AgentSessions, usage-limits.mjs). */
-const AFTER_LIMIT = '[额度已经恢复。请从中断的地方接着做刚才没做完的事；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
-
-/** The pictures the author may give with what they say, by extension. */
-const PICTURE_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 /** How long one told to stop may take to, before it is stopped by force (AgentSession #forceStop). */
 const STOP_WAIT = 10_000;
 
@@ -208,13 +190,7 @@ export class AgentSession {
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
 		// What was going when it was left (the Studio closed or gone mid-turn) is not going now.
-		session.#transcript.reset((record.items ?? []).map((item) => {
-			const kept = cutOff(item) ?? item;
-			// pi's tries again, kept before they came as passing (the flag lost on the way): passing now.
-			if (kept.kind === 'notice' && !kept.passing && TRIED_AGAIN.test(kept.title)) return { ...kept, passing: true };
-			// Kept before diffs were cut to the change: cut now (written so when it is saved next).
-			return kept.kind === 'tool' && Array.isArray(kept.content) ? { ...kept, content: kept.content.map(trimmedDiff) } : kept;
-		}));
+		session.#transcript.reset(keptItems(record.items));
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
@@ -229,7 +205,7 @@ export class AgentSession {
 
 	/** What the list says of a conversation of chats/ not read back. */
 	static summaryOf(record) {
-		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...progressOf(record.items ?? []) };
+		return summaryOf(record);
 	}
 
 	summary() {
@@ -476,10 +452,10 @@ export class AgentSession {
 			mentionSlugs: (context.mentions ?? []).map((mention) => mention.slug ?? ''),
 			...(context.widgets?.length ? { widgets: context.widgets.map((widget) => widget.title) } : {}),
 		};
-		let shown = this.#picturesOf(pictures);
+		let shown = picturesOf(this.page, pictures);
 		// The agent runs on this machine and reads files: what it is given is a file it is told of, a picture too when it
 		// takes none (it can still work on it, with a program).
-		const attached = this.#filesOf(files);
+		const attached = filesOf(this.page, files);
 		if (shown.length && this.#seesPictures === false) {
 			attached.push(...shown.map((picture) => picture.path));
 			shown = [];
@@ -612,19 +588,14 @@ export class AgentSession {
 		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
 		// What said it went wrong after it (what it changed meanwhile stays listed).
-		const gone = [];
-		for (let at = this.items.length - 1; at > asked; at -= 1) {
-			if (GONE_WRONG.has(this.items[at].kind)) gone.unshift(this.items[at]);
-			else if (!AFTER_TURN.has(this.items[at].kind)) break;
-		}
-		this.#drop(gone);
+		this.#drop(goneWrongAfter(this.items, asked));
 		// Begun again (how long it takes, from now), what it used before kept to be added to.
 		const { endedAt: _endedAt, ended: _ended, ...before } = this.items[asked].turn ?? {};
 		this.#put({ ...this.items[asked], turn: { ...before, ...this.#turnBegins() } }, true);
 		// Gone on with on its own (RetainNote restarted, its usage limit reset): said so in the conversation.
-		if (why === 'restart') this.#add({ kind: 'notice', id: randomUUID(), severity: 'info', title: t('RetainNote 重启了，接着做'), description: t('上一轮做到一半被打断了；已经叮嘱它先确认做过的步骤，不要重复做。') });
-		if (why === 'limit') this.#add({ kind: 'notice', id: randomUUID(), severity: 'info', title: t('额度恢复了，接着做'), description: '' });
-		const told = why === 'restart' ? AFTER_RESTART : why === 'limit' ? AFTER_LIMIT : AGAIN;
+		const notice = goOnNotice(why);
+		if (notice) this.#add({ kind: 'notice', id: randomUUID(), ...notice });
+		const { told, plain } = goOnWords(why);
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI chosen to try it again): what was asked told it
 		// again, with the gist of what came before (handoff.mjs), as a first thing said to it is.
@@ -632,14 +603,14 @@ export class AgentSession {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
 			const said = saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] });
-			const text = withContext(why === 'restart' ? `${said}\n\n${AFTER_RESTART}` : said, { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
+			const text = withContext(why === 'restart' ? afterRestartSaid(said) : said, { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
 			this.#forgot = false;
 			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
 		this.#follow(
 			this.#kept(null, () =>
 				this.#here
-					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId, ...(told !== AGAIN ? { text: told } : {}) })
+					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId, ...(plain ? {} : { text: told }) })
 					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: told }] }),
 			),
 		);
@@ -857,45 +828,17 @@ export class AgentSession {
 		);
 	}
 
-	/** The pictures kept for it (keepPicture), read to be sent: those not of its folder left out. */
-	#picturesOf(paths) {
-		const folder = this.page ? join(dirname(this.page), 'ai', 'pictures') : null;
-		if (!folder || !Array.isArray(paths)) return [];
-		return paths
-			.filter((path) => typeof path === 'string' && dirname(path) === folder)
-			.map((path) => ({ path, data: readFileSync(path).toString('base64'), mimeType: PICTURE_TYPES[path.split('.').pop()] ?? 'image/png' }));
-	}
-
-	/** The files kept for it (keepFile), as they are given: those not of its folder left out. */
-	#filesOf(paths) {
-		const folder = this.page ? join(dirname(this.page), 'ai', 'files') : null;
-		if (!folder || !Array.isArray(paths)) return [];
-		return paths.filter((path) => typeof path === 'string' && dirname(dirname(path)) === folder);
-	}
-
 	/**
 	 * A file the author gives with what they say (a PDF, a table, an output), kept in its folder (ai/files/<id>/, its own
 	 * name kept, for the agent to know it by): its path, to send it by.
 	 */
 	keepFile(name, bytes) {
-		const plain = basename(String(name ?? '')).replace(/[\u0000-\u001f/\\:]/gu, '_').trim();
-		if (!plain || plain === '.' || plain === '..') throw Object.assign(new Error(t('要给出文件名')), { statusCode: 400 });
-		if (!this.page) throw Object.assign(new Error(t('这个对话没有地方放文件')), { statusCode: 409 });
-		const path = join(dirname(this.page), 'ai', 'files', randomUUID().slice(0, 8), plain);
-		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, bytes);
-		return path;
+		return keepFile(this.page, name, bytes);
 	}
 
 	/** A picture the author gives with what they say, kept in its folder (ai/pictures/): its path, to send it by. */
 	keepPicture(bytes, mimeType) {
-		const extension = Object.entries(PICTURE_TYPES).find(([, type]) => type === mimeType)?.[0];
-		if (!extension) throw Object.assign(new Error(t('只收图片（png、jpg、gif、webp）')), { statusCode: 415 });
-		if (!this.page) throw Object.assign(new Error(t('这个对话没有地方放图片')), { statusCode: 409 });
-		const path = join(dirname(this.page), 'ai', 'pictures', `${randomUUID()}.${extension}`);
-		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, bytes);
-		return path;
+		return keepPicture(this.page, bytes, mimeType);
 	}
 
 	/**
@@ -1249,24 +1192,6 @@ const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
  * @typedef {{ record(entry: { conversation: string, agent: string, agentName?: string, model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cost?: number, currency?: string, turn?: boolean }): void }} UsageLog
  */
 
-/** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
-export const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
-
-/** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides. */
-function saidKey(session) {
-	const last = session.items.at(-1);
-	return `${session.items.length}|${last?.id ?? ''}|${last ? JSON.stringify(last).length : 0}|${session.asides?.length ?? 0}`;
-}
-
-/** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither. */
-const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});
-
-/** The goal kept with a conversation of chats/ (one kept wrong: none). */
-function goalOf(record) {
-	const goal = record?.goal;
-	return goal && typeof goal.objective === 'string' && goal.objective.trim() && (goal.status === 'active' || goal.status === 'paused') ? { objective: goal.objective, status: goal.status, updated: String(goal.updated ?? '') } : null;
-}
-
 /** A select option's choices, its groups flattened. */
 function modelChoices(option) {
 	return (option.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
@@ -1274,22 +1199,6 @@ function modelChoices(option) {
 
 /** The lines selected, as the conversation shows them (what the author said is about). */
 const lineRange = ({ start, end }) => (start === end ? t('第 {start} 行', { start }) : t('第 {start}–{end} 行', { start, end }));
-
-/** pi's notice that the model is tried again (pi-agent.mjs auto_retry_start), as it was worded. */
-const TRIED_AGAIN = /^模型没回应，\d+ 秒后再试/u; // i18n-ignore: matches words kept in conversations
-
-/**
- * An item still going when its turn is over (stopped, failed, the Studio gone): cut off (`interrupted`; a subagent
- * still going too), not left turning; null for one that is not.
- */
-function cutOff(item) {
-	if (item.kind === 'tool' && (item.status === 'pending' || item.status === 'in_progress')) {
-		const subagents = item.subagents?.map((agent) => (agent.status === 'running' || agent.status === 'waiting' ? { ...agent, status: 'interrupted', doing: '' } : agent));
-		return { ...item, status: 'interrupted', ...(subagents ? { subagents } : {}) };
-	}
-	if (item.kind === 'compaction' && item.status === 'in_progress') return { ...item, status: 'cancelled' };
-	return null;
-}
 
 /**
  * A title some agents make of the first thing told (cut short, perhaps): what the author said of it, not what the
@@ -1300,3 +1209,5 @@ function withoutContext(title, said, tell = plainTell) {
 	if (at >= 0 && /^\s*</u.test(title.slice(at + said.trim().length))) return title.slice(0, at + said.trim().length).trim();
 	return tell.untold(title).trim();
 }
+
+export { spokenTo };

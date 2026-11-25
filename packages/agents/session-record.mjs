@@ -1,0 +1,57 @@
+import { progressOf } from './progress.mjs';
+import { titleFrom, trimmedDiff } from './item-text.mjs';
+
+/**
+ * A conversation as kept in chats/ (chat-store.mjs) and read back: what is still going cut off, how the list says it
+ * when it is not read back, who titled it, its goal.
+ */
+
+/** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
+export const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
+
+/** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides. */
+export function saidKey(session) {
+	const last = session.items.at(-1);
+	return `${session.items.length}|${last?.id ?? ''}|${last ? JSON.stringify(last).length : 0}|${session.asides?.length ?? 0}`;
+}
+
+/** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither. */
+export const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});
+
+/** The goal kept with a conversation of chats/ (one kept wrong: none). */
+export function goalOf(record) {
+	const goal = record?.goal;
+	return goal && typeof goal.objective === 'string' && goal.objective.trim() && (goal.status === 'active' || goal.status === 'paused') ? { objective: goal.objective, status: goal.status, updated: String(goal.updated ?? '') } : null;
+}
+
+/** pi's notice that the model is tried again (pi-agent.mjs auto_retry_start), as it was worded. */
+export const TRIED_AGAIN = /^模型没回应，\d+ 秒后再试/u; // i18n-ignore: matches words kept in conversations
+
+/**
+ * An item still going when its turn is over (stopped, failed, the Studio gone): cut off (`interrupted`; a subagent
+ * still going too), not left turning; null for one that is not.
+ */
+export function cutOff(item) {
+	if (item.kind === 'tool' && (item.status === 'pending' || item.status === 'in_progress')) {
+		const subagents = item.subagents?.map((agent) => (agent.status === 'running' || agent.status === 'waiting' ? { ...agent, status: 'interrupted', doing: '' } : agent));
+		return { ...item, status: 'interrupted', ...(subagents ? { subagents } : {}) };
+	}
+	if (item.kind === 'compaction' && item.status === 'in_progress') return { ...item, status: 'cancelled' };
+	return null;
+}
+
+/** Its items as read back: what was going when it was left (RetainNote closed or gone mid-turn) not going now. */
+export function keptItems(items) {
+	return (items ?? []).map((item) => {
+		const kept = cutOff(item) ?? item;
+		// pi's tries again, kept before they came as passing (the flag lost on the way): passing now.
+		if (kept.kind === 'notice' && !kept.passing && TRIED_AGAIN.test(kept.title)) return { ...kept, passing: true };
+		// Kept before diffs were cut to the change: cut now (written so when it is saved next).
+		return kept.kind === 'tool' && Array.isArray(kept.content) ? { ...kept, content: kept.content.map(trimmedDiff) } : kept;
+	});
+}
+
+/** What the list says of a conversation of chats/ not read back. */
+export function summaryOf(record) {
+	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...progressOf(record.items ?? []) };
+}
