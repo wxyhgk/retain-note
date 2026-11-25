@@ -222,3 +222,23 @@ test('a part of the page’s code that did not load: the page loaded again once,
 	await page.waitForTimeout(1500);
 	expect(await page.evaluate(() => (window as unknown as { marked?: boolean }).marked ?? false)).toBe(true);
 });
+
+test('switched between conversations again and again from the list: each shows what was said in it, never a blank one', async ({ page }) => {
+	await openChats(page);
+	const first = await begin(page, '你好 甲');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	const second = await begin(page, '你好 乙');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	const third = await begin(page, '你好 丙');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	for (const [id, said] of [[first, '你好 甲'], [third, '你好 丙'], [second, '你好 乙'], [first, '你好 甲'], [second, '你好 乙'], [third, '你好 丙'], [first, '你好 甲']]) {
+		await row(page, id).click();
+		await expect.poll(() => shown(page)).toBe(id);
+		await expect(view(page).locator('.ai-user').filter({ hasText: said })).toBeVisible();
+		await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	}
+	// With something typed first (the @ menu open, as in the screenshot), then switched.
+	await input(page).pressSequentially('@你好');
+	await row(page, second).click();
+	await expect(view(page).locator('.ai-user').filter({ hasText: '你好 乙' })).toBeVisible();
+});
