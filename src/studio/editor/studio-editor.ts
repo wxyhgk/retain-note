@@ -233,13 +233,22 @@ const nextPart = $prose(
 );
 
 /**
- * A toolbar button (bold, 手绘标注…) pressed just after keys changed the selection (Shift+←): the browser tells the
- * editor of that selection a moment later (selectionchange), and a busy one takes the press first, so the button would
- * act on the selection before it. What the browser has is read first.
+ * The selection keys made (Shift+←) read at once: the browser tells the editor of it a moment later (selectionchange),
+ * and a busy one takes a press elsewhere first (a toolbar button: bold, 手绘标注…; the AI panel's input, which keeps what
+ * is selected), which would then have the selection before it. Read as the key is let go, and as the toolbar is
+ * pressed.
  */
 const toolbarReadsSelection = $prose(
 	() =>
 		new Plugin({
+			props: {
+				handleDOMEvents: {
+					keyup(view) {
+						if (!view.composing) (view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
+						return false;
+					},
+				},
+			},
 			view(view) {
 				const area = view.dom.parentElement ?? view.dom;
 				const read = (event: Event) => {

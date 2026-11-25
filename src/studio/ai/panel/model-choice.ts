@@ -63,6 +63,13 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 	 * AI's, the conversation gone on with by it first.
 	 */
 	/** Whether it was switched. */
+	/**
+	 * The switch to another AI or service under way: what is said meanwhile waits for it (panel-state `addressee`), so
+	 * that it goes to the AI switched to, and the switch's answer (the conversation as it was before) is not taken in
+	 * after what was said has begun its turn.
+	 */
+	let switching: Promise<unknown> = Promise.resolve();
+
 	async function switchTo(choice: ModelChoice): Promise<boolean> {
 		const shown = get().conversation;
 		if (!shown) return false;
@@ -77,7 +84,9 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 			set({ switching: true });
 			say(t('正在换到 {name}…', { name: choice.name || (get().agents.find((agent) => agent.id === choice.agent)?.name ?? 'AI') }));
 			try {
-				now = await api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
+				const asked = api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
+				switching = asked.catch(() => null);
+				now = await asked;
 			} catch (error) {
 				say(error instanceof Error ? error.message : t('没能换'), true);
 				return false;
@@ -121,6 +130,8 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 		currentChoice,
 		switchTo,
 		setOption,
+		/** Resolves once no switch to another AI or service is under way. */
+		switched: () => switching,
 		/** What the panel's actions do of them. */
 		actions: {
 			/** How hard it thinks, the next level of those it has (Shift+Tab): said, as it is not seen while typing. */

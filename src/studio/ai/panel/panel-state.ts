@@ -377,6 +377,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function addressee(): Promise<Conversation | null> {
 		await load();
 		await showing;
+		await models.switched();
 		const target = get().conversation;
 		if (!target || ((target.state === 'closed' || target.state === 'failed') && !get().items.length)) return starting ?? begin();
 		return starting ?? target;
