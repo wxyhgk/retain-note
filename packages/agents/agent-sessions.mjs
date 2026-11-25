@@ -4,6 +4,8 @@ import { delimiter } from 'node:path';
 
 import { commandWords, loginShell } from '@blog/process/tasks.mjs';
 import { AgentSession, ASLEEP, spokenTo } from './agent-session.mjs';
+import { leftRunning, listProcesses, shownCommand } from './background-work.mjs';
+import { dueToGoOn } from './usage-limits.mjs';
 import { passageOf, titleFrom } from './item-text.mjs';
 import { plainTell } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -30,6 +32,21 @@ const SAVE_AFTER = 400;
 const IDLE_SLEEP = 10 * 60_000;
 const AWAKE_MAX = 3;
 const TIDY_EVERY = 60_000;
+/**
+ * One whose agent left work running in the background (a calculation it started: background-work.mjs) is not stopped
+ * while it goes on, nor counted among the AWAKE_MAX, up to this long after anything last happened in it.
+ */
+const BACKGROUND_KEEP = 4 * 60 * 60_000;
+/**
+ * A turn cut off by RetainNote going away is gone on with once it is back (goOnAfterRestart), if it began no longer
+ * ago than this, and no more than RESTARTS_MAX times in RESTARTS_WINDOW (one that brings the server down each time is
+ * not gone on with forever). After t3code's RestartContinuation.ts (MIT; THIRD_PARTY_NOTICES.md).
+ */
+const RESTART_WITHIN = 24 * 60 * 60_000;
+const RESTARTS_MAX = 3;
+const RESTARTS_WINDOW = 5 * 60_000;
+/** The longest a timer waits (setTimeout's); a reset further off is waited for in steps. */
+const LONGEST_WAIT = 2 ** 31 - 1;
 
 export class AgentSessions {
 	/** @type {Map<string, AgentSession>} */
@@ -58,6 +75,19 @@ export class AgentSessions {
 	#inProcess = null;
 	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
 	tell = plainTell;
+	/** The processes of this machine (background-work.mjs), asked to see what an agent left running. */
+	#processes = listProcesses;
+	/** Of those whose usage limit stopped them: the timer that goes on with each when it resets, and the stop it is of. */
+	#limits = new Map();
+	/** #tidy going on (it asks for the processes), and whether it is to be done again once it is over. */
+	#tidyBusy = false;
+	#tidyAgain = false;
+	/**
+	 * The host's: a conversation to speak to, its agent started again if it is asleep (panel-conversations.mjs
+	 * `awake`), for what is gone on with on its own (after a restart, a usage limit reset). None: not gone on with.
+	 * @type {((id: string) => Promise<AgentSession>) | null}
+	 */
+	awake = null;
 	/** Where what the agents say their turns used is noted (the host's: 设置 › AI › 用量); none: not noted. */
 	usageLog = null;
 
@@ -102,7 +132,8 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null, processes = listProcesses }) {
+		this.#processes = processes;
 		this.envOf = envOf;
 		this.binFolder = binFolder;
 		this.usageLog = usage;
@@ -116,7 +147,7 @@ export class AgentSessions {
 		this.env = env;
 		this.store = store;
 		this.checkpoints = checkpoints;
-		this.#tidying = setInterval(() => this.#tidy(), TIDY_EVERY);
+		this.#tidying = setInterval(() => void this.#tidy(), TIDY_EVERY);
 		this.#tidying.unref?.();
 	}
 
@@ -132,7 +163,7 @@ export class AgentSessions {
 		const spare = listed ? await this.#takeSpare(spareKey(agent, cwd, env, models)) : null;
 		if (spare) {
 			this.#list(spare);
-			this.#tidy();
+			await this.#tidy();
 			return spare;
 		}
 		// As the agent sees it (no link in it: /private/var… on a Mac), so the paths it names are shown under it.
@@ -145,7 +176,7 @@ export class AgentSessions {
 		}
 		await this.#open(session, agent, env, false);
 		if (models?.provider) await session.useService(models.provider);
-		if (listed) this.#tidy();
+		if (listed) await this.#tidy();
 		return session;
 	}
 
@@ -190,6 +221,7 @@ export class AgentSessions {
 		session.turnOver = () => this.turnOver?.(session);
 		session.subscribe((event) => {
 			if (event.type !== 'all') this.changed?.(session, event);
+			this.#limitChanged(session, event);
 		});
 	}
 
@@ -205,14 +237,132 @@ export class AgentSessions {
 
 	/**
 	 * The adapters left running, few: a conversation not spoken in for IDLE_SLEEP has its stopped, and of the others idle
-	 * the latest AWAKE_MAX are kept running. Stopped, it is as it was (state `saved`), woken when spoken to.
+	 * the latest AWAKE_MAX are kept running. Stopped, it is as it was (state `saved`), woken when spoken to. One whose
+	 * agent left work running in the background (background-work.mjs: stopping it would stop that) is left running
+	 * and not counted, up to BACKGROUND_KEEP since anything last happened in it.
 	 */
-	#tidy() {
+	async #tidy() {
+		if (this.#tidyBusy) {
+			this.#tidyAgain = true;
+			return;
+		}
+		this.#tidyBusy = true;
+		try {
+			const due = (idle, now) => idle.some((session, at) => at >= AWAKE_MAX || now - session.activeAt > IDLE_SLEEP);
+			const idle = () => [...this.#sessions.values()].filter((session) => session.state === 'idle').sort((a, b) => b.activeAt - a.activeAt);
+			if (!due(idle(), Date.now())) return;
+			// Only asked when one would be stopped: what each left running.
+			const rows = idle().some((session) => session.pid) ? await this.#processes().catch(() => []) : [];
+			const now = Date.now();
+			const left = new Map(idle().map((session) => [session, leftRunning(rows, session.pid)]));
+			const counted = idle().filter((session) => !left.get(session)?.length);
+			for (const session of idle()) {
+				const running = left.get(session) ?? [];
+				session.background = running.map((row) => shownCommand(row.command));
+				if (running.length) {
+					if (now - session.activeAt > BACKGROUND_KEEP) session.sleep();
+					continue;
+				}
+				const at = counted.indexOf(session);
+				if (at >= AWAKE_MAX || now - session.activeAt > IDLE_SLEEP) session.sleep();
+			}
+		} finally {
+			this.#tidyBusy = false;
+			if (this.#tidyAgain) {
+				this.#tidyAgain = false;
+				void this.#tidy();
+			}
+		}
+	}
+
+	/**
+	 * Once RetainNote is back after going away (restarted, or gone wrong): the conversations whose turn it cut off gone
+	 * on with, each told to check what it already did before doing again what changes anything (AgentSession.again
+	 * `restart`). Not those whose turn began more than RESTART_WITHIN ago, that were waiting for the author (leave, a
+	 * question), gone on with so RESTARTS_MAX times in RESTARTS_WINDOW already, or that the host leaves out (`skip`: an
+	 * archived one). And the turns a usage limit stopped, gone on with when it resets (#limitChanged). Resolves with
+	 * the ids of those gone on with.
+	 * @param {{ restart?: boolean, skip?: (id: string) => Promise<boolean> | boolean }} [options] `restart`: whether turns cut off are gone on with (设置 › AI › 高级)
+	 */
+	async goOnAfterRestart({ restart = true, skip = () => false } = {}) {
+		if (!this.store) return [];
+		const records = await this.store.list().catch(() => []);
 		const now = Date.now();
-		const idle = [...this.#sessions.values()].filter((session) => session.state === 'idle').sort((a, b) => b.activeAt - a.activeAt);
-		idle.forEach((session, at) => {
-			if (at >= AWAKE_MAX || now - session.activeAt > IDLE_SLEEP) session.sleep();
-		});
+		const gone = [];
+		for (const record of records) {
+			// One in memory is as it is now (written to chats/ a moment after each change).
+			const live = this.#sessions.get(record.id);
+			if (live && !ASLEEP.has(live.state)) continue;
+			const items = live ? live.items : Array.isArray(record.items) ? record.items : [];
+			// Stopped by its usage limit: gone on with when it resets.
+			const last = items.at(-1);
+			if (last?.kind === 'error' && dueToGoOn(last.limit, { now, last: true }) !== 'never') {
+				try {
+					this.#limitChanged(await this.find(record.id), { type: 'item', item: last });
+				} catch {
+					// Read back another time, when it is opened.
+				}
+				continue;
+			}
+			if (!restart || !cutByRestart(items, now)) continue;
+			const restarts = (live ? live.restarts : Array.isArray(record.restarts) ? record.restarts : []).filter((at) => now - at < RESTARTS_WINDOW);
+			if (restarts.length >= RESTARTS_MAX) continue;
+			if (!this.awake || (await skip(record.id))) continue;
+			try {
+				const session = await this.awake(record.id);
+				if (session.state !== 'idle') continue;
+				session.restarts = [...restarts, now];
+				session.again({ why: 'restart' });
+				gone.push(record.id);
+			} catch {
+				// Its agent cannot be started now: left as it is, to be spoken to.
+			}
+		}
+		return gone;
+	}
+
+	/**
+	 * Told each change of a conversation: a turn its usage limit stopped (an error item with `limit`) waited on, to be
+	 * gone on with when that resets (dueToGoOn); anything else said after it, or going on turned off, and it is not.
+	 */
+	#limitChanged(session, event) {
+		const waiting = this.#limits.get(session.id);
+		const item = event.type === 'item' && event.item?.kind === 'error' && event.item.limit ? event.item : null;
+		if (!item) {
+			// Something said after the stop it waits on: not gone on with.
+			if (waiting && session.items.at(-1)?.id !== waiting.item) this.#forgetLimit(session.id);
+			return;
+		}
+		this.#forgetLimit(session.id);
+		const now = Date.now();
+		const due = dueToGoOn(item.limit, { now, last: session.items.at(-1)?.id === item.id });
+		if (due === 'never' || this.#closed) return;
+		const timer = setTimeout(() => void this.#goOnAfterLimit(session.id, item.id), Math.min(LONGEST_WAIT, Math.max(0, item.limit.resetAt - now)));
+		timer.unref?.();
+		this.#limits.set(session.id, { item: item.id, timer });
+	}
+
+	#forgetLimit(id) {
+		clearTimeout(this.#limits.get(id)?.timer);
+		this.#limits.delete(id);
+	}
+
+	/** The turn its usage limit stopped gone on with, now it has reset: once, if nothing was said since. */
+	async #goOnAfterLimit(id, itemId) {
+		this.#limits.delete(id);
+		try {
+			const session = await this.find(id);
+			const item = session.item(itemId);
+			const due = dueToGoOn(item?.limit, { now: Date.now(), last: session.items.at(-1)?.id === itemId });
+			// Waited in steps (a reset weeks off), or the clock moved: waited on again.
+			if (due === 'later') return this.#limitChanged(session, { type: 'item', item });
+			if (due !== 'now' || !this.awake) return;
+			session.setLimit(itemId, { resumed: true });
+			const awake = await this.awake(id);
+			if (awake.state === 'idle') awake.again({ why: 'limit' });
+		} catch {
+			// Its agent cannot be started now: the author goes on with it.
+		}
 	}
 
 	/**
@@ -230,7 +380,7 @@ export class AgentSessions {
 			session.models = models;
 			await this.#open(session, agent, env, true);
 			if (models?.provider) await session.useService(models.provider);
-			this.#tidy();
+			await this.#tidy();
 			return session;
 		})().finally(() => this.#waking.delete(session));
 		this.#waking.set(session, woken);
@@ -423,6 +573,7 @@ export class AgentSessions {
 	closeAll() {
 		this.#closed = true;
 		clearInterval(this.#tidying);
+		for (const id of [...this.#limits.keys()]) this.#forgetLimit(id);
 		this.#dropSpare();
 		for (const session of [...this.#sessions.values(), ...this.#unlisted]) session.close();
 		// What changed last, written before the server goes.
@@ -504,6 +655,18 @@ export class AgentSessions {
 		});
 		return this.#path;
 	}
+}
+
+/**
+ * Whether a conversation's last turn (its `items`, as kept) was cut off by RetainNote going away, to be gone on with:
+ * begun (its record has when) not RESTART_WITHIN ago, never ended (stopped, done, failed say so), and not waiting for
+ * the author when it was (leave asked, left `cancelled` as it was kept; a question not answered).
+ */
+function cutByRestart(items, now) {
+	const at = items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+	const turn = at < 0 ? null : items[at].turn;
+	if (!turn || !Number.isFinite(turn.startedAt) || turn.endedAt || now - turn.startedAt > RESTART_WITHIN) return false;
+	return !items.slice(at + 1).some((item) => (item.kind === 'permission' && (!item.chosen || item.chosen === 'cancelled')) || (item.kind === 'question' && !item.answer));
 }
 
 /** What a conversation made ready is for: the same agent, place, and service. */

@@ -166,6 +166,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
+	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
+	// conversation as the panel does: its agent started again if it is asleep.
+	conversations.awake = (id) => panel.awake(id);
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 	// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
@@ -198,6 +201,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!testing) chatFiling.start();
 			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
+			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI › 高级; not an archived
+			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
+			if (!testing) {
+				void agentSettings
+					.goOnAfterRestart()
+					.then((restart) => conversations.goOnAfterRestart({ restart, skip: async (id) => (await chatLibrary.placed(id).catch(() => null))?.archived === true }))
+					.catch((error) => warn(`restart: ${said(error)}`));
+			}
 			if (!testing) {
 				dailyBrief.start();
 				interestFinder.start();

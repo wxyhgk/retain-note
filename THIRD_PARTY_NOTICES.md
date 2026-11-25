@@ -287,7 +287,7 @@ SOFTWARE.
 
 <https://github.com/pingdotgg/t3code>（commit 6667f3c0），MIT License。下面这些改写自它（每个文件开头也写着出处）。界面里不用它的名字、标志和外观（它的 `TRADEMARK.md`）。
 
-| Studio 里的文件 | t3code 里的来源 |
+| RetainNote 里的文件 | t3code 里的来源 |
 |---|---|
 | `src/studio/shell/chat-status.ts`（对话在等你、在做、失败、做完了没看；文件夹的点） | `apps/web/src/components/Sidebar.logic.ts`（`resolveSidebarThreadStatus`、`hasUnseenCompletion`、`resolveSidebarFolderDot`） |
 | `src/studio/shell/chat-list.ts`（删除、归档后在列表下面撤销） | `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`（只借思路） |
@@ -303,6 +303,11 @@ SOFTWARE.
 | `src/studio/ai/panel/selection-copy.ts`、`src/studio/ai/ai-markdown.ts`（`listMark`、`tableMarkdown`：选中的一段复制成 Markdown，表格成表格） | `apps/web/src/markdown-clipboard.ts` |
 | `src/studio/panels/terminal-links.ts`（终端里的路径和网址） | `apps/web/src/terminal-links.ts` |
 | `src/studio/ai/panel/PictureViewer.tsx`、`picture-gallery.ts`（图片放大、拖动、左右翻） | `apps/web/src/components/chat/ZoomableImage.tsx`、`markdownImageGallery.ts` |
+| `packages/agents/redact.mjs`（错误里的钥匙、主目录、登录地址遮掉，留最后 4 KB） | `packages/provider-acp/src/server/stderr.ts` |
+| `packages/agents/usage-limits.mjs`（认出额度用完、读出几点恢复、到点该不该接着做） | `packages/client-runtime/src/state/threadExecution.ts`（Claude Code 的额度说法）、`apps/server/src/provider/codexUsageLimits.ts`（`codexMessageResetAt`）、`apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`（`reset after`）、`packages/provider-muse/src/server/usageLimits.ts`、`apps/server/src/orchestration-v2/UsageLimitRecoveryWorker.ts`（`limitRecoveryCommand`） |
+| `packages/agents/agent-sessions.mjs`（`goOnAfterRestart`：重启后接着做，5 分钟里最多 3 次）、`agent-session.mjs` 的 `AFTER_RESTART` | `apps/server/src/orchestration-v2/RestartContinuation.ts`（`CONTINUE_PROMPT`、`MAX_CONTINUATION_CHAIN`、`CONTINUATION_LOOP_WINDOW_MS`；只借思路和说法） |
+| `packages/agents/background-work.mjs`、`agent-sessions.mjs` 的 `#tidy`（AI 后台还有活就不停它，最多 4 小时） | `apps/server/src/orchestration-v2/ProviderSessionManager.ts`、`packages/provider-core/src/server/ProviderAdapter.ts`（`hasPendingBackgroundWork`；只借思路） |
+| `src/studio/ai/panel/Docks.tsx`（`LimitCard`，额度用完的卡片） | `apps/web/src/components/chat/UsageLimitRecoveryBanner.tsx`（只借样子） |
 
 ```
 MIT License

@@ -83,7 +83,11 @@ export type ConversationItem =
 	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean; retry?: NoticeRetry }
 	| { kind: 'stop'; id: string; reason: string }
 	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
-	| { kind: 'error'; id: string; message: string; refused?: true }
+	/**
+	 * Something gone wrong; `refused`: its service refused it for what is in the conversation; `limit`: its usage limit
+	 * was reached (UsageLimit).
+	 */
+	| { kind: 'error'; id: string; message: string; refused?: true; limit?: UsageLimit }
 	/** The files a turn changed, at its end (`undone`: those put back since). */
 	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] }
 	/**
@@ -163,3 +167,10 @@ export type ImportableSession = { source: 'claude-code' | 'codex' | 'pi' | 'open
 
 /** A model tried again (pi's): which try of how many, after how long (ms), told when (ms since 1970): counted down. */
 export type NoticeRetry = { attempt: number; max: number; delayMs: number; at: number };
+
+/**
+ * A turn stopped by its AI's usage limit (Claude's 5-hour window, Codex's plan, a service's quota): when that resets
+ * (ms; null: it did not say), whether it is gone on with then on its own (`auto`, 到点自动接着做; on unless turned off),
+ * and whether it has been (`resumed`). After t3code's usage-limit recovery (MIT; THIRD_PARTY_NOTICES.md).
+ */
+export type UsageLimit = { resetAt: number | null; auto: boolean; resumed?: boolean };

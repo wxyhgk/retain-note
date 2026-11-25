@@ -13,6 +13,8 @@ import { handoffOf } from './handoff.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
 import { Transcript } from './transcript.mjs';
 import { refusedByService } from './refused.mjs';
+import { redacted } from './redact.mjs';
+import { usageLimitOf } from './usage-limits.mjs';
 import { addTurnUsage, UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -54,6 +56,14 @@ const AFTER_TURN = new Set(['changes', 'remembered', 'notified']);
 
 /** Told an agent other than pi in this process when a turn that failed or was stopped is gone on with (重试, 继续). */
 const AGAIN = '[上一次回答中途出错或被停下了，没有完成。请从中断的地方接着完成我上面的请求；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
+/**
+ * Said to it when RetainNote went away in the middle of its turn and has come back (AgentSessions.goOnAfterRestart):
+ * what it started may have finished, or still be running; one that changes something is not done twice on a guess.
+ * After t3code's RestartContinuation.ts (MIT; THIRD_PARTY_NOTICES.md).
+ */
+const AFTER_RESTART = '[RetainNote 刚才重启了，你上一轮做到一半被打断。请从中断的地方接着完成我上面的请求。被打断时，你已经开始的命令或操作可能已经做完，也可能还在跑：在重做任何会改变东西的步骤之前（写文件、提交计算任务、sbatch、安装软件），先确认它没有生效、也没有还在运行；确认不了就说出来，不要重做。已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
+/** Said to it once its usage limit has reset (AgentSessions, usage-limits.mjs). */
+const AFTER_LIMIT = '[额度已经恢复。请从中断的地方接着做刚才没做完的事；已经做完的步骤不用重做。]'; // i18n-ignore: for the AI
 
 /** The pictures the author may give with what they say, by extension. */
 const PICTURE_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
@@ -85,6 +95,14 @@ export class AgentSession {
 	 * @type {import('./goal.mjs').Goal | null}
 	 */
 	goal = null;
+	/**
+	 * When it was gone on with on its own after RetainNote restarted (AgentSessions.goOnAfterRestart), the latest few:
+	 * no more than so many in a while, so a turn that brings the server down each time is not gone on with forever.
+	 * @type {number[]}
+	 */
+	restarts = [];
+	/** What its agent left running in the background, as AgentSessions last found it (background-work.mjs): kept awake for it. */
+	background = [];
 	/** @type {Set<(event: Record<string, any>) => void>} */
 	#listeners = new Set();
 	/** Leave asked, or a question, not yet answered: the item's id → how to answer. */
@@ -200,6 +218,7 @@ export class AgentSession {
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
+		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
 		// Kept before pages were added to turn by turn: all of it was written on it.
@@ -271,7 +290,7 @@ export class AgentSession {
 			this.updated = new Date().toISOString();
 		}
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
 	}
 
 	/**
@@ -588,7 +607,7 @@ export class AgentSession {
 	 * notices of tries, the stop), the agent asked to finish it, nothing said again. pi in this process leaves its broken
 	 * answer out and is told so in a message of its own (`_studio/again`); another agent is told so in words.
 	 */
-	again() {
+	again({ why = null } = {}) {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
@@ -602,21 +621,26 @@ export class AgentSession {
 		// Begun again (how long it takes, from now), what it used before kept to be added to.
 		const { endedAt: _endedAt, ended: _ended, ...before } = this.items[asked].turn ?? {};
 		this.#put({ ...this.items[asked], turn: { ...before, ...this.#turnBegins() } }, true);
+		// Gone on with on its own (RetainNote restarted, its usage limit reset): said so in the conversation.
+		if (why === 'restart') this.#add({ kind: 'notice', id: randomUUID(), severity: 'info', title: t('RetainNote 重启了，接着做'), description: t('上一轮做到一半被打断了；已经叮嘱它先确认做过的步骤，不要重复做。') });
+		if (why === 'limit') this.#add({ kind: 'notice', id: randomUUID(), severity: 'info', title: t('额度恢复了，接着做'), description: '' });
+		const told = why === 'restart' ? AFTER_RESTART : why === 'limit' ? AFTER_LIMIT : AGAIN;
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI chosen to try it again): what was asked told it
 		// again, with the gist of what came before (handoff.mjs), as a first thing said to it is.
 		if (this.#forgot) {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
-			const text = withContext(saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] }), { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
+			const said = saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] });
+			const text = withContext(why === 'restart' ? `${said}\n\n${AFTER_RESTART}` : said, { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
 			this.#forgot = false;
 			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
 		}
 		this.#follow(
 			this.#kept(null, () =>
 				this.#here
-					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId })
-					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: AGAIN }] }),
+					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId, ...(told !== AGAIN ? { text: told } : {}) })
+					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: told }] }),
 			),
 		);
 	}
@@ -792,9 +816,13 @@ export class AgentSession {
 				this.#settle();
 				const used = this.#meter.turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
+				// All it said was that its usage limit is reached (Claude Code says so as an answer): stopped by it.
+				const answered = turn.filter((item) => item.kind === 'message').map((item) => item.text).join('\n').trim();
+				const limit = done.stopReason === 'end_turn' && answered.length < 400 ? usageLimitOf(answered) : null;
 				// Over: done, stopped (cancelled), or gone wrong (cut off by its tokens, refused, nothing said).
-				this.#turnEnds(done.stopReason === 'cancelled' ? 'stopped' : done.stopReason !== 'end_turn' || !turn.length ? 'failed' : 'done', used);
-				if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
+				this.#turnEnds(done.stopReason === 'cancelled' ? 'stopped' : done.stopReason !== 'end_turn' || !turn.length || limit ? 'failed' : 'done', used);
+				if (limit) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 的额度用完了', { name: this.agent.name }), limit: { ...limit, auto: true } });
+				else if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
 				else if (!turn.length) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 没有回答：可能是 API key 不对、模型用不了，或者连不上网络', { name: this.agent.name }) });
 				// Over after thinking or running tools, nothing said: some models end so (all their output thinking).
@@ -805,7 +833,7 @@ export class AgentSession {
 				this.#over();
 				if (this.state === 'running') this.#setState('idle');
 				// Told once it is over: what it does after (a suggestion put after the turn) comes after it.
-				if (done.stopReason === 'end_turn' && turn.length) {
+				if (done.stopReason === 'end_turn' && turn.length && !limit) {
 					try {
 						this.afterTurn?.(this.items.slice(this.items.findLastIndex((item) => item.kind === 'user' && !item.steer)));
 					} catch {
@@ -818,8 +846,10 @@ export class AgentSession {
 				this.#settle();
 				const message = this.#why(error);
 				this.#turnEnds('failed');
-				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx).
-				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}) });
+				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx). Stopped by
+				// its usage limit: when that resets, if it says, to be gone on with then (AgentSessions).
+				const limit = usageLimitOf(message);
+				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}), ...(limit ? { limit: { ...limit, auto: true } } : {}) });
 				this.#changed();
 				this.#over();
 				this.#setState('idle');
@@ -993,6 +1023,25 @@ export class AgentSession {
 	/** When something last happened in it (said, done, changed): the latest are left running (AgentSessions #tidy). */
 	activeAt = Date.now();
 
+	/** Its adapter's process (the leader of its group), while it runs; null for pi in this process or none. */
+	get pid() {
+		return this.#child?.pid && this.#child.exitCode === null ? this.#child.pid : null;
+	}
+
+	/**
+	 * Its turn stopped by its usage limit (the error item `id`, with `limit`): gone on with when that resets (`auto`) or
+	 * not; or said to be gone on with already (`resumed`), so it is not twice. Followers told.
+	 * @param {string} id
+	 * @param {{ auto?: boolean, resumed?: boolean }} change
+	 */
+	setLimit(id, change) {
+		const item = this.#transcript.get(id);
+		if (item?.kind !== 'error' || !item.limit) throw Object.assign(new Error(t('没有这条额度用完的消息')), { statusCode: 404 });
+		const limit = { ...item.limit, ...(typeof change.auto === 'boolean' ? { auto: change.auto } : {}), ...(change.resumed ? { resumed: true } : {}) };
+		this.#put({ ...item, limit }, true);
+		return limit;
+	}
+
 	/**
 	 * Its agent stopped for now, idle (an adapter takes memory): kept as it is (state `saved`), woken when spoken to
 	 * (AgentSessions.wake), its session loaded again.
@@ -1055,7 +1104,8 @@ export class AgentSession {
 	#why(error) {
 		const said = this.#stderr.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('[session/')).at(-1);
 		const message = error instanceof Error ? error.message : String(error);
-		return said && !message.includes(said) ? `${message}（${said.slice(0, 300)}）` : message;
+		// Shown in the panel, and maybe sent off this machine in a notice (QQ): no keys, no home folder (redact.mjs).
+		return redacted(said && !message.includes(said) ? `${message}（${said.slice(0, 300)}）` : message);
 	}
 
 	#update(update) {

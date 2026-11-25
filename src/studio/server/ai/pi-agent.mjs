@@ -418,7 +418,9 @@ function servePi(stream, env) {
 			await entry.stopping;
 			if (!entry.session.isIdle) await stopped(entry.session);
 			entry.cancelled = false;
-			return turn(entry, () => entry.session.sendCustomMessage({ customType: 'studio-again', content: AGAIN, display: false }, { triggerTurn: true }));
+			// What it is told to go on with: the Studio's own words when it says them (RetainNote restarted, a usage limit reset).
+			const content = typeof params.text === 'string' && params.text.trim() ? params.text : AGAIN;
+			return turn(entry, () => entry.session.sendCustomMessage({ customType: 'studio-again', content, display: false }, { triggerTurn: true }));
 		}))
 		// The conversation gone back to before the `keep`th thing the author said (回退): pi's session goes back along its
 		// tree to just before it (what came after left on a branch of its own, not read). Said not done when what was said

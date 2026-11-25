@@ -60,16 +60,30 @@ export class AgentSettings {
 		return { list, listed, on: [...new Set(on)], default: first ?? 'pi' };
 	}
 
-	/** 设置 › AI › 高级: the AIs of 高级, each whether it is on. */
-	async shown(used) {
-		const { list, on } = await this.config(used);
-		return { agents: list.filter((agent) => ADVANCED.includes(agent.id)).map((agent) => ({ id: agent.id, name: agent.name, install: agent.install ?? '', on: on.includes(agent.id) })) };
+	/**
+	 * Whether a turn RetainNote cut off by going away (restarted, gone wrong) is gone on with once it is back
+	 * (AgentSessions.goOnAfterRestart): `agents.goOnAfterRestart`, on unless the author turned it off.
+	 */
+	async goOnAfterRestart() {
+		return (await readSettings(this.settingsFile)).agents?.goOnAfterRestart !== false;
 	}
 
-	/** Which of 高级 are on (the others off). */
+	/** 设置 › AI › 高级: the AIs of 高级, each whether it is on; whether a turn cut off by a restart is gone on with. */
+	async shown(used) {
+		const { list, on } = await this.config(used);
+		return { agents: list.filter((agent) => ADVANCED.includes(agent.id)).map((agent) => ({ id: agent.id, name: agent.name, install: agent.install ?? '', on: on.includes(agent.id) })), goOnAfterRestart: await this.goOnAfterRestart() };
+	}
+
+	/** Which of 高级 are on (the others off), and whether a turn cut off by a restart is gone on with; either may be left out. */
 	async set(change, used) {
-		if (!change || !Array.isArray(change.on) || change.on.some((id) => !ADVANCED.includes(id))) throw Object.assign(new Error(t('只能打开或关掉 Claude、Codex')), { statusCode: 400 });
-		await updateSettings(this.settingsFile, (settings) => ({ ...settings, agents: { ...(settings.agents ?? {}), on: [...new Set(change.on)] } }));
+		const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
+		if (!change || typeof change !== 'object' || (change.on === undefined && change.goOnAfterRestart === undefined)) throw fail(t('只能打开或关掉 Claude、Codex'));
+		if (change.on !== undefined && (!Array.isArray(change.on) || change.on.some((id) => !ADVANCED.includes(id)))) throw fail(t('只能打开或关掉 Claude、Codex'));
+		if (change.goOnAfterRestart !== undefined && typeof change.goOnAfterRestart !== 'boolean') throw fail(t('「重启后接着做」只能打开或关掉'));
+		await updateSettings(this.settingsFile, (settings) => ({
+			...settings,
+			agents: { ...(settings.agents ?? {}), ...(change.on !== undefined ? { on: [...new Set(change.on)] } : {}), ...(change.goOnAfterRestart !== undefined ? { goOnAfterRestart: change.goOnAfterRestart } : {}) },
+		}));
 		return this.shown(used);
 	}
 
