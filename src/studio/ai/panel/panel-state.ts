@@ -54,6 +54,11 @@ async function fitted(file: Blob): Promise<Blob> {
 const CONVERSATION_KEY = 'studio.ai.conversation';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
+/** Whether what was queued can be said in between (插话): words only, nothing that goes with them. */
+export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions'>): boolean {
+	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length;
+}
+
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
 function when(iso: string | undefined): string {
 	const date = new Date(iso ?? '');
@@ -743,6 +748,29 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (!said) return;
 			set({ queued: get().queued.filter((entry) => entry.id !== id) });
 			if (!get().draft.trim()) unsay(said);
+		},
+		/** Taken back from the queue into the input to be changed (only into an empty one: what is typed there kept). */
+		editQueued(id: string): void {
+			if (get().draft.trim()) return host.toast(t('输入框里还有话：先发出去或清空，再拿回来改'));
+			actions.unqueue(id);
+		},
+		/**
+		 * Said now without stopping what it does (插话, to one that takes words while it works): out of the queue, told it
+		 * at once; not taken, back in the queue where it was. Only words: what goes with them (pictures, files…) waits.
+		 */
+		async steerQueued(id: string): Promise<void> {
+			const { queued, conversation } = get();
+			const said = queued.find((entry) => entry.id === id);
+			if (!said || !conversation?.canSteer || conversation.state !== 'running' || !steerable(said)) return;
+			const at = queued.indexOf(said);
+			set({ queued: queued.filter((entry) => entry !== said) });
+			try {
+				await api.tellConversation(conversation.id, said.text, {}, { steer: true });
+			} catch (error) {
+				const now = get().queued;
+				set({ queued: [...now.slice(0, at), said, ...now.slice(at)] });
+				say(error instanceof Error ? error.message : t('没发出去'), true);
+			}
 		},
 		/** Said now: what it is doing stopped, this first of the queue, said once it has stopped. */
 		sayNow(id: string): void {

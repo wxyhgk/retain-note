@@ -462,12 +462,24 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
 .ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
 /* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
-.ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; width: 14px; pointer-events: none; }
-.ai-rail-mark { position: absolute; right: 0; width: 14px; height: 7px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateY(-50%); }
-.ai-rail-mark::before { content: ''; position: absolute; top: 3px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: rgb(var(--gray-light)); transition: width 0.12s, background-color 0.12s; }
+/* The rail of what was said (Transcript.tsx SaidRail): marks 10px apart, centred down the side; more than fit, it
+   scrolls in itself, no scrollbar, faded at an end it can scroll to (after DeepSeek Harness's turn rail). */
+.ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; display: flex; align-items: center; width: 14px; pointer-events: none; }
+.ai-rail-scroll { width: 14px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+.ai-rail-scroll::-webkit-scrollbar { display: none; }
+.ai-rail-scroll.is-fade-top { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
+.ai-rail-scroll.is-fade-bottom { mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
+.ai-rail-scroll.is-fade-top.is-fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
+.ai-rail-marks { position: relative; }
+.ai-rail-mark { position: absolute; right: 0; width: 14px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ai-rail-mark::before { content: ''; position: absolute; top: 4px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: rgb(var(--gray-light)); transition: width 0.12s, background-color 0.12s; }
 .ai-rail-mark.is-here::before { width: 10px; background: rgb(var(--gray-dark)); }
 .ai-rail-mark:hover::before, .ai-rail-mark:focus-visible::before { width: 12px; background: rgb(var(--black)); }
-.ai-rail-mark:hover::after, .ai-rail-mark:focus-visible::after { content: attr(data-text); position: absolute; top: 50%; right: 18px; max-width: 260px; padding: 3px 8px; overflow: hidden; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); }
+.ai-rail-mark:focus-visible { outline: none; }
+.ai-rail-tip { position: absolute; right: 18px; max-width: 260px; padding: 3px 8px; overflow: hidden; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-rail-mark::before { transition: none; }
+}
 .ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
 @keyframes ai-said-flash { from { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 2px transparent; } }
 
@@ -694,3 +706,68 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 @media (prefers-reduced-motion: reduce) {
 	.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
 }
+
+/* ---- Ported details, group B (opencode and DeepSeek Harness, MIT; THIRD_PARTY_NOTICES.md) ---- */
+
+/* Copy buttons that say they copied by a check (copy-button.tsx), not a toast. */
+.ai-message-actions button.is-copied, .ai-copy.is-copied { color: rgb(var(--black)); }
+.ai-copy.is-copied { opacity: 1; }
+
+/* Actions always under the latest answer; under those before, as the pointer is on it or focus in it. Without a
+   pointer that hovers (touch), always. */
+@media (hover: hover) {
+	.ai-answer:not(.is-latest) > .ai-message-actions { opacity: 0; transition: opacity 80ms ease; }
+	.ai-answer:not(.is-latest):hover > .ai-message-actions, .ai-answer:not(.is-latest) > .ai-message-actions:focus-within { opacity: 1; }
+}
+
+/* A long thing said, folded (Items.tsx UserText, after opencode): 8 lines, faded into 展开. */
+.ai-fold { display: contents; }
+.ai-fold[data-folded] .ai-bubble { max-height: var(--ai-fold-height); overflow: hidden; mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+.ai-fold-toggle { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-fold-toggle:hover { color: rgb(var(--gray-dark)); }
+.ai-fold-toggle svg { width: 13px; height: 13px; transition: transform 0.12s; }
+.ai-fold-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+/* A command and what it printed: two blocks, each with its copy button beside it (ToolItems.tsx ConsoleBlocks). */
+.ai-console { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.ai-console-part { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.ai-console-part > .ai-console-text { flex: 1; min-width: 0; margin: 0; }
+.ai-console-part.is-command > .ai-console-text { max-height: 160px; padding: 6px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--black)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-console-text a { color: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 2px; }
+.ai-console-text a:hover { text-decoration-color: currentColor; }
+.ai-block-copy { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); opacity: 0.6; cursor: pointer; }
+.ai-block-copy svg { width: 13px; height: 13px; }
+.ai-console-part:hover .ai-block-copy, .ai-block-copy:focus-visible, .ai-block-copy.is-copied { opacity: 1; }
+.ai-block-copy:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-block-copy.is-copied { color: rgb(var(--black)); }
+
+/* An edit's +N −M beside it (after DeepSeek Harness's tool rows): gray, darker as it is pointed at or open. */
+.ai-tool-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-tool-row:hover .ai-tool-counts, .ai-tool.is-open .ai-tool-counts { color: rgb(var(--gray-dark)); }
+
+/* What the plan's latest update changed (ToolItems.tsx Plan). */
+.ai-plan-title { display: flex; align-items: baseline; gap: 8px; }
+.ai-plan-changed { color: rgb(var(--gray)); font-weight: 400; }
+.ai-plan-words { flex: 1; min-width: 0; }
+.ai-plan-change { flex: none; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); font-weight: 400; }
+.ai-plan li[data-change='added'] .ai-plan-change, .ai-plan li[data-change='updated'] .ai-plan-change { color: rgb(var(--gray-dark)); }
+.ai-plan li.is-removed { color: rgb(var(--gray)); }
+.ai-plan li.is-removed .ai-plan-words { text-decoration: line-through; }
+
+/* Answered by keys too (AskingItems.tsx): the keys said, and the choices' numbers, while focus is in the card. */
+.ai-permission:focus, .ai-question:focus { outline: none; }
+.ai-permission:not(.is-answered):focus-within { border-color: rgb(var(--black)); }
+.ai-question-actions { flex-wrap: wrap; }
+.ai-question-actions button, .ai-permission-choices button { white-space: nowrap; }
+/* On a line of its own under the buttons: a narrow panel does not squeeze them. */
+.ai-keys-hint { display: none; flex-basis: 100%; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); }
+.ai-question-choices button:focus-visible, .ai-question-actions button:focus-visible, .ai-permission-choices button:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
+.ai-permission:focus-within .ai-keys-hint, .ai-question:focus-within .ai-keys-hint { display: block; }
+.ai-question-choice { display: inline-flex; align-items: center; gap: 6px; }
+.ai-question-key { display: none; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--studio-fs-caption); line-height: 16px; text-align: center; }
+.ai-question:focus-within .ai-question-key { display: inline-block; }
+.ai-question-tag { padding: 0 5px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray-dark)); font-size: var(--studio-fs-caption); line-height: 16px; }
+
+/* What is queued: clicked, back in the input to be changed; 插话 beside it (Composer.tsx). */
+.ai-queued > button.ai-queued-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ai-queued > button.ai-queued-text:hover { color: rgb(var(--gray-dark)); text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); }

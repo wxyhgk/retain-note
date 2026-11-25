@@ -1,6 +1,6 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, Copy, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
+import { BellRing, ChevronDown, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -16,10 +16,84 @@ import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
+import { CopyAct } from './copy-button';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
 export { picturesOf } from './ToolItems';
+
+/**
+ * A long thing said folded (opencode's UserMessageFold): past 12 lines, its first 8 shown, faded into 展开; so a fold
+ * always hides 5 lines or more. Laid out whole and clipped (copied, selected, read aloud whole).
+ */
+const FOLD = { over: 12, show: 8 };
+/** Those opened, by item: kept as their rows leave the page and come back (the list shows only those near the screen). */
+const unfolded = new Set<string>();
+
+/** The nearest element `node` scrolls in. */
+function scrollerOf(node: HTMLElement): HTMLElement | null {
+	for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+		const { overflowY } = getComputedStyle(parent);
+		if (overflowY === 'auto' || overflowY === 'scroll') return parent;
+	}
+	return null;
+}
+
+function UserText({ id, text }: { id: string; text: string }) {
+	const box = useRef<HTMLDivElement>(null);
+	const toggle = useRef<HTMLButtonElement>(null);
+	// Its hard line breaks at least: most long ones folded before they are first measured.
+	const [lines, setLines] = useState(() => text.trimEnd().split('\n').length);
+	const [height, setHeight] = useState(0);
+	const [open, setOpen] = useState(() => unfolded.has(id));
+	const long = lines > FOLD.over;
+	useLayoutEffect(() => {
+		const bubble = box.current?.firstElementChild as HTMLElement | null;
+		if (!bubble) return;
+		// Laid out whole and clipped: its whole height the measure, at any width.
+		const measure = () => {
+			const style = getComputedStyle(bubble);
+			const line = parseFloat(style.lineHeight) || 20;
+			const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+			if (!bubble.isConnected || bubble.scrollHeight === 0) return;
+			setLines(Math.round((bubble.scrollHeight - padding) / line));
+			setHeight(Math.round(line * FOLD.show + padding));
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(bubble);
+		return () => observer.disconnect();
+	}, [text]);
+	/** Opened, it grows down (its top stays); closed while its top is above the screen, the button kept under the pointer. */
+	function flip(): void {
+		const opening = !open;
+		const scroller = toggle.current ? scrollerOf(toggle.current) : null;
+		const above = Boolean(box.current && scroller && box.current.getBoundingClientRect().top < scroller.getBoundingClientRect().top);
+		const before = toggle.current?.getBoundingClientRect().top;
+		if (opening) unfolded.add(id);
+		else unfolded.delete(id);
+		setOpen(opening);
+		if (opening || !above || before === undefined || !scroller) return;
+		requestAnimationFrame(() => {
+			const moved = before - (toggle.current?.getBoundingClientRect().top ?? before);
+			if (moved > 1) scroller.scrollTop -= moved;
+		});
+	}
+	const folded = long && !open && height > 0;
+	return (
+		<>
+			<div ref={box} className="ai-fold" data-folded={folded ? '' : undefined} style={folded ? ({ '--ai-fold-height': `${height}px` } as React.CSSProperties) : undefined}>
+				<Markdown className="ai-bubble" text={text} />
+			</div>
+			{long && (
+				<button ref={toggle} type="button" className="ai-fold-toggle" aria-expanded={open} onClick={flip}>
+					{open ? t('收起') : t('展开')}
+					<ChevronDown aria-hidden />
+				</button>
+			)}
+		</>
+	);
+}
 
 const STOP_NAMES: Record<string, string> = { cancelled: t('已停止'), max_tokens: t('回答太长，停在这里了'), max_turn_requests: t('步数到了上限，停在这里了'), refusal: t('它拒绝了这个请求') };
 
@@ -69,7 +143,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 				</div>
 			) : null}
 			{/* As it was written: Markdown, its formulas drawn, the articles named links to them. */}
-			{item.text.trim() && <Markdown className="ai-bubble" text={item.text} />}
+			{item.text.trim() && <UserText id={item.id} text={item.text} />}
 			{/* What was pasted at length: folded, opened to be read. */}
 			{(item.pastes ?? []).map((paste, at) => (
 				<details key={at} className="ai-paste">
@@ -79,7 +153,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 			))}
 			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
 			<div className="ai-message-actions ai-user-actions">
-				<Act icon={Copy} label={t('复制')} onClick={() => actions.copy(item.text)} />
+				<CopyAct copy={() => actions.copy(item.text, null)} />
 				{item.steer ? <Act icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />}
 			</div>
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
@@ -113,20 +187,21 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 	);
 }
 
-function Message({ item, last, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; asides?: AsideRecord[] }) {
+function Message({ item, last, latest, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[] }) {
 	const { actions, conversation } = useItems();
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
 	return (
-		<div className="ai-answer" data-item={item.id}>
+		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
+		<div className={`ai-answer${latest ? ' is-latest' : ''}`} data-item={item.id}>
 			<Markdown className="ai-message" text={item.text} blocks streaming={last && conversation?.state === 'running'} />
 			{whole && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
 					{/* The whole turn's answer, its pieces between the steps too. */}
-					<Act icon={Copy} label={t('复制')} onClick={() => actions.copyTurn(item.id)} />
+					<CopyAct copy={() => actions.copyTurn(item.id, null)} />
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
 					{!(last && conversation?.state === 'running') && <Act icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} />}
 				</div>
@@ -297,7 +372,7 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
  * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
@@ -307,7 +382,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	// 继续 after a stop, stay).
 	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered' && entry.kind !== 'notified');
 	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
-	return { item, last: end === item, ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	// The latest answer: its actions shown always (the others', on hover).
+	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message') === item;
+	return { item, last: end === item, ...(latest ? { latest } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -361,13 +438,13 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, tool, tried, inCard, asides, goBack }: { item: ConversationItem; last: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} asides={asides} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} />;
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':

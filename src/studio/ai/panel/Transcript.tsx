@@ -304,29 +304,90 @@ const ROW_PARTS = {
 
 /** The rail is shown from so many things said on. */
 const RAIL_LEAST = 3;
+/** Its marks a fixed way apart (DeepSeek Harness's turn rail); more than fit, the rail scrolls in itself. */
+const RAIL_PITCH = 10;
+/** Room above its first mark and below its last. */
+const RAIL_INSET = 6;
+/** The fade at an end it can scroll toward. */
+const RAIL_FADE = 24;
+
+type RailMark = { index: number; id: string; text: string };
 
 /**
- * A long conversation's rail (SiYuan's): a mark for each thing the author said, down its side in order; the text it
- * is, as the pointer rests on one; clicked, the conversation there. The one last said above the screen is marked.
+ * A long conversation's rail (SiYuan's; spaced and scrolled as DeepSeek Harness's, MIT, THIRD_PARTY_NOTICES.md): a
+ * mark for each thing the author said, down its side in order, each 10px from the next, the rail scrolling in itself
+ * (faded at the ends it can scroll to) when they do not fit, the one marked as where one is kept in sight; the text it
+ * is, as the pointer rests on one (or focus); clicked, the conversation there.
  */
-function SaidRail({ marks, at, onGo }: { marks: Array<{ index: number; id: string; text: string }>; at: string; onGo: (mark: { index: number; id: string; text: string }) => void }) {
+function SaidRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (mark: RailMark) => void }) {
+	const rail = useRef<HTMLElement>(null);
+	const scroller = useRef<HTMLDivElement>(null);
+	const [fade, setFade] = useState({ top: false, bottom: false });
+	const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
+	const edges = () => {
+		const node = scroller.current;
+		if (!node) return;
+		const top = node.scrollTop > 1;
+		const bottom = node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+		setFade((now) => (now.top === top && now.bottom === bottom ? now : { top, bottom }));
+	};
+	useEffect(() => {
+		const node = scroller.current;
+		if (!node) return;
+		const observer = new ResizeObserver(edges);
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
+	// The mark of where one is, in sight (clear of the fades).
+	const here = marks.findIndex((mark) => mark.id === at);
+	useLayoutEffect(() => {
+		const node = scroller.current;
+		if (!node || here < 0) return;
+		const top = RAIL_INSET + here * RAIL_PITCH;
+		if (top < node.scrollTop + RAIL_FADE) node.scrollTop = top - RAIL_FADE;
+		else if (top + RAIL_PITCH > node.scrollTop + node.clientHeight - RAIL_FADE) node.scrollTop = top + RAIL_PITCH - node.clientHeight + RAIL_FADE;
+		edges();
+	}, [here, marks.length]);
+	const show = (button: HTMLElement, text: string) => {
+		const box = rail.current?.getBoundingClientRect();
+		const mark = button.getBoundingClientRect();
+		if (box) setTip({ text, top: mark.top + mark.height / 2 - box.top });
+	};
 	return (
-		<nav className="ai-rail" aria-label={t('跳到说过的话')}>
-			{marks.map((mark, place) => {
-				const line = mark.text.trim().split('\n')[0] ?? '';
-				const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
-				return (
-					<button
-						key={mark.id}
-						type="button"
-						className={cn('ai-rail-mark', mark.id === at && 'is-here')}
-						style={{ top: `${((place + 0.5) / marks.length) * 100}%` }}
-						aria-label={shown}
-						data-text={shown}
-						onClick={() => onGo(mark)}
-					/>
-				);
-			})}
+		<nav ref={rail} className="ai-rail" aria-label={t('跳到说过的话')}>
+			<div ref={scroller} className={cn('ai-rail-scroll', fade.top && 'is-fade-top', fade.bottom && 'is-fade-bottom')} onScroll={() => {
+				edges();
+				setTip(null);
+			}}>
+				<div className="ai-rail-marks" style={{ height: marks.length * RAIL_PITCH + RAIL_INSET * 2 }}>
+					{marks.map((mark, place) => {
+						const line = mark.text.trim().split('\n')[0] ?? '';
+						const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
+						return (
+							<button
+								key={mark.id}
+								type="button"
+								className={cn('ai-rail-mark', mark.id === at && 'is-here')}
+								style={{ top: RAIL_INSET + place * RAIL_PITCH }}
+								aria-label={shown}
+								aria-current={mark.id === at ? 'true' : undefined}
+								data-text={shown}
+								onPointerEnter={(event) => show(event.currentTarget, shown)}
+								onPointerLeave={() => setTip(null)}
+								onFocus={(event) => show(event.currentTarget, shown)}
+								onBlur={() => setTip(null)}
+								onClick={() => onGo(mark)}
+							/>
+						);
+					})}
+				</div>
+			</div>
+			{/* Out of the scrolling part, so that it is not cut off by it. */}
+			{tip && (
+				<span className="ai-rail-tip" style={{ top: tip.top }} aria-hidden>
+					{tip.text}
+				</span>
+			)}
 		</nav>
 	);
 }
@@ -434,6 +495,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	);
 	/** The first row on the screen: the mark of what was said last above it, marked as where one is. */
 	const [topRow, setTopRow] = useState(0);
+	const here = marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]?.id ?? '';
 	/** What was asked in it, three ways (the list at the bottom right), and whether that list is open. */
 	const asked = useMemo(() => askedLists(rows, state.asides), [rows, state.asides]);
 	const [askedOpen, setAskedOpen] = useState(false);
@@ -458,6 +520,22 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		const item = 'item' in row ? row.item : null;
 		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
+	// ⌘⌥[ and ⌘⌥] (opencode's): to what the author said before, and after, where one is; with focus in the panel.
+	useEffect(() => {
+		const panel = root.current?.parentElement;
+		if (!panel) return;
+		const key = (event: KeyboardEvent) => {
+			if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return;
+			// By the key, not what it types (⌥ makes [ another character).
+			if (event.code !== 'BracketLeft' && event.code !== 'BracketRight') return;
+			event.preventDefault();
+			const at = marks.findIndex((mark) => mark.id === here);
+			const to = marks[Math.min(marks.length - 1, Math.max(0, at + (event.code === 'BracketLeft' ? -1 : 1)))];
+			if (to) goTo(to.index, `.ai-user[data-said="${CSS.escape(to.id)}"]`);
+		};
+		panel.addEventListener('keydown', key);
+		return () => panel.removeEventListener('keydown', key);
+	}, [marks, here]);
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
 	useLogHeight(root);
@@ -619,7 +697,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			{marks.length >= RAIL_LEAST && (
 				<SaidRail
 					marks={marks}
-					at={marks.findLast((mark) => mark.index <= topRow + 1)?.id ?? marks[0]!.id}
+					at={here}
 					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}
 				/>
 			)}

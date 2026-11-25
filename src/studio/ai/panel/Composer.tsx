@@ -11,7 +11,7 @@ import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { fuzzyFilter } from '../../common/fuzzy-find';
-import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, type PageInfo, type PanelActions, type PanelState } from './panel-state';
+import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** The Studio's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
 const STUDIO_COMMANDS: Conversation['commands'] = [{ name: 'goal', description: t('给这段对话定一个目标，每一轮都提醒 AI（pause、resume、clear）') }];
@@ -374,15 +374,24 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					</>
 				)}
 			</p>
-			{/* Said while it worked, to be said once it is done: each taken back, or said now (what it does stopped). */}
+			{/*
+			 * Said while it worked, to be said once it is done: each clicked, back in the input to be changed; said in
+			 * between (插话, to one that takes words while it works: what it does goes on); said now (what it does
+			 * stopped); taken back.
+			 */}
 			{queued.length > 0 && (
 				<div className="ai-queue" aria-label={t('排队要说的话')}>
 					{queued.map((said) => (
 						<div key={said.id} className="ai-queued">
-							<span className="ai-queued-text" title={said.text}>
+							<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
 								{said.text}
-							</span>
-							<button type="button" onClick={() => actions.sayNow(said.id)}>
+							</button>
+							{conversation?.canSteer && conversation.state === 'running' && steerable(said) && (
+								<button type="button" title={t('现在就告诉它，不打断它正在做的事')} onClick={() => void actions.steerQueued(said.id)}>
+									{t('插话')}
+								</button>
+							)}
+							<button type="button" title={t('停下它正在做的事，先说这句')} onClick={() => actions.sayNow(said.id)}>
 								{t('立刻发')}
 							</button>
 							<button type="button" className="ai-chip-remove" aria-label={t('取回这句')} title={t('取回这句')} onClick={() => actions.unqueue(said.id)}>

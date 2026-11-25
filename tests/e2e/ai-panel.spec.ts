@@ -133,7 +133,7 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(run.locator('.ai-tool-title')).toHaveText('echo hi');
 	await expect(run.locator('.ai-tool-detail')).toBeHidden();
 	await run.locator('.ai-tool-row').click();
-	await expect(run.locator('.ai-tool-detail pre')).toHaveText('hi');
+	await expect(run.locator('.ai-tool-detail .ai-tool-output')).toHaveText('hi');
 	await expect(steps.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
 	await work.nth(1).click();
 	// The change to a file, as lines taken away and put in.
