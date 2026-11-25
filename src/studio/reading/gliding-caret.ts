@@ -44,7 +44,9 @@ export const glidingCaret = $prose(
 				let snapNext = true;
 
 				const off = () => {
-					view.dom.classList.remove('has-gliding-caret');
+					// Only when it is there: a class written on the editor, even as it was, is a change ProseMirror looks
+					// into after each edit (reading the selection lays out the whole article: seconds, in a long one).
+					if (view.dom.classList.contains('has-gliding-caret')) view.dom.classList.remove('has-gliding-caret');
 					caret.hidden = true;
 					at = null;
 					cancelAnimationFrame(frame);
@@ -79,7 +81,7 @@ export const glidingCaret = $prose(
 					}
 					const from = (caret.offsetParent ?? area).getBoundingClientRect();
 					to = { x: box.left - from.left, y: box.top - from.top, h: Math.max(8, box.bottom - box.top) };
-					view.dom.classList.add('has-gliding-caret');
+					if (!view.dom.classList.contains('has-gliding-caret')) view.dom.classList.add('has-gliding-caret');
 					caret.hidden = false;
 					// Blinking again from the start, as a caret that moved does.
 					caret.classList.remove('is-blinking');
