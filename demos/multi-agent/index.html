@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多 agent 群聊 demo</title>
+<style>
+	:root { --ink: #1f1f1f; --muted: #777; --line: #e4e4e4; --soft: #f5f5f5; --bg: #fff; --error: #c62828; }
+	@media (prefers-color-scheme: dark) { :root { --ink: #e8e8e8; --muted: #999; --line: #333; --soft: #222; --bg: #161616; } }
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 -apple-system, "PingFang SC", system-ui, sans-serif; display: flex; height: 100vh; }
+	aside { width: 240px; border-right: 1px solid var(--line); padding: 16px; flex: none; overflow: auto; }
+	aside h1 { font-size: 15px; margin: 0 0 12px; }
+	.member { margin-bottom: 12px; }
+	.member b { display: block; }
+	.member span { color: var(--muted); font-size: 13px; }
+	.member.busy b::after { content: ' · 在想'; color: var(--muted); font-weight: normal; font-size: 12px; }
+	main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+	#log { flex: 1; overflow: auto; padding: 16px 24px; }
+	.entry { margin: 0 0 14px; max-width: 760px; }
+	.who { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+	.who b { color: var(--ink); }
+	.text { white-space: pre-wrap; word-break: break-word; }
+	.entry.author .text { background: var(--soft); border-radius: 8px; padding: 6px 10px; display: inline-block; }
+	.entry.handoff { border-left: 2px solid var(--line); padding-left: 10px; }
+	.entry.group .text, .entry.refused .text { color: var(--muted); font-size: 13px; }
+	.entry.failed .text { color: var(--error); }
+	.tools { font-size: 12px; color: var(--muted); }
+	.thinking .text:empty::before { content: '…'; color: var(--muted); }
+	form { border-top: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 8px; }
+	textarea { flex: 1; resize: none; height: 44px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+	button { font: inherit; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 8px; padding: 0 16px; cursor: pointer; }
+	.hint { color: var(--muted); font-size: 12px; padding: 0 24px 10px; }
+	@media (max-width: 640px) { aside { display: none; } #log, form { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<aside>
+	<h1>群成员</h1>
+	<div id="members"></div>
+</aside>
+<main>
+	<div id="log"></div>
+	<form id="say">
+		<textarea id="text" placeholder="说点什么；@计算、@审稿 直接找它，不 @ 交给主持"></textarea>
+		<button>发送</button>
+	</form>
+	<div class="hint">Enter 发送，Shift+Enter 换行。AI 之间也会 @ 着转交，最多转 3 手、一句话最多 8 次。</div>
+</main>
+<script>
+	const log = document.getElementById('log');
+	const shown = new Map();
+	const busy = new Set();
+
+	fetch('/members').then((response) => response.json()).then(({ members, fake }) => {
+		document.getElementById('members').innerHTML = members.map((member) => `<div class="member" data-name="${member.name}"><b>${member.name}</b><span>${member.role}</span></div>`).join('') + (fake ? '<p class="tools">（--fake：写好的回答）</p>' : '');
+	});
+
+	function render(entry) {
+		let element = shown.get(entry.id);
+		if (!element) {
+			element = document.createElement('div');
+			element.innerHTML = '<div class="who"></div><div class="text"></div><div class="tools"></div>';
+			shown.set(entry.id, element);
+			log.append(element);
+		}
+		const kind = entry.from === '作者' ? 'author' : entry.from === '群' ? 'group' : 'ai';
+		element.className = `entry ${kind} ${entry.status} ${entry.to ? 'handoff' : ''}`;
+		element.querySelector('.who').innerHTML = `<b>${entry.from}</b>${entry.to ? ` → ${entry.to}` : ''}${entry.depth ? ` · 第 ${entry.depth} 手` : ''}`;
+		element.querySelector('.text').textContent = entry.text;
+		const short = (title) => { const line = title.split('\n')[0]; return line.length > 60 ? `${line.slice(0, 60)}…` : line; };
+		element.querySelector('.tools').textContent = entry.tools.length ? `用了 ${entry.tools.length} 次工具：${entry.tools.map(short).join('；')}` : '';
+		if (entry.status === 'thinking') busy.add(entry.from); else busy.delete(entry.from);
+		for (const member of document.querySelectorAll('.member')) member.classList.toggle('busy', busy.has(member.dataset.name));
+		log.scrollTop = log.scrollHeight;
+	}
+
+	new EventSource('/events').onmessage = (message) => render(JSON.parse(message.data).entry);
+
+	const text = document.getElementById('text');
+	const send = (event) => {
+		event?.preventDefault();
+		if (!text.value.trim()) return;
+		fetch('/say', { method: 'POST', body: JSON.stringify({ text: text.value }) });
+		text.value = '';
+	};
+	document.getElementById('say').addEventListener('submit', send);
+	text.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) send(event);
+	});
+</script>
+</body>
+</html>
