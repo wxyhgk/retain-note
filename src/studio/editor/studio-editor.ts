@@ -233,6 +233,25 @@ const nextPart = $prose(
 );
 
 /**
+ * A toolbar button (bold, 手绘标注…) pressed just after keys changed the selection (Shift+←): the browser tells the
+ * editor of that selection a moment later (selectionchange), and a busy one takes the press first, so the button would
+ * act on the selection before it. What the browser has is read first.
+ */
+const toolbarReadsSelection = $prose(
+	() =>
+		new Plugin({
+			view(view) {
+				const area = view.dom.parentElement ?? view.dom;
+				const read = (event: Event) => {
+					if (!view.composing && (event.target as Element).closest?.('.milkdown-toolbar')) (view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
+				};
+				area.addEventListener('pointerdown', read, true);
+				return { destroy: () => area.removeEventListener('pointerdown', read, true) };
+			},
+		}),
+);
+
+/**
  * What is selected, still shown when the article is left for something else (the AI panel's input, a menu): the
  * browser shows no selection where it has no focus, and what the AI is told of (选中的内容) would not be seen.
  */
@@ -854,6 +873,7 @@ export function createStudioEditor(root: HTMLElement, host: StudioEditorHost): S
 			.use(reviewWatch)
 			.use(longArticle)
 			.use(nextPart)
+			.use(toolbarReadsSelection)
 			.use(keptSelection);
 		crepe.on((listener) => {
 			// Opening the body is not an edit, nor is deciding a change under review.

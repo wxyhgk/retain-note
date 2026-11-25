@@ -155,14 +155,24 @@ test('focus mode fades every block but the caret’s, follows the caret, and Esc
 	await expect.poll(() => opacity('开头段落')).toBe(1);
 });
 
+/**
+ * 一闪而过的灵感 in 留住一闪而过的灵感。 selected by keys: the caret at the line's end by a click past its words, then back
+ * over 。 and the seven. Not End or Shift+End, which on a Mac go to the end of the article (and the empty line the
+ * editor may keep there).
+ */
+async function selectInspiration(page: Page): Promise<void> {
+	const line = paragraph(page, '留住');
+	const box = (await line.boundingBox())!;
+	await line.click({ position: { x: box.width - 4, y: box.height / 2 } });
+	await page.keyboard.press('ArrowLeft');
+	for (let index = 0; index < 7; index++) await page.keyboard.press('Shift+ArrowLeft');
+}
+
 test('a hand-drawn mark from the toolbar is saved as its span, drawn over the words, and drawn again when the page is opened again', async ({ page }) => {
 	appendToFixture('\n留住一闪而过的灵感。\n');
 	await openStudio(page);
 	const line = paragraph(page, '留住');
-	await line.click();
-	await page.keyboard.press('End');
-	await page.keyboard.press('ArrowLeft');
-	for (let index = 0; index < 7; index++) await page.keyboard.press('Shift+ArrowLeft');
+	await selectInspiration(page);
 	await page.locator('.milkdown-toolbar [aria-label="手绘标注"]').click();
 	const panel = page.locator('.annotation-panel');
 	await expect(panel.locator('.annotation-tile')).toHaveCount(12);
@@ -189,10 +199,14 @@ test('a hand-drawn mark from the toolbar is saved as its span, drawn over the wo
 		});
 	await expect.poll(where).toBe(true);
 
-	// Another look over it, then taken off.
-	await paragraph(page, '留住').locator('span[data-mark]').dblclick();
-	await page.keyboard.press('Shift+End');
-	await page.keyboard.press('Shift+ArrowLeft');
+	// Another look over it, then taken off: its words selected (as a drag over them does; by keys, a step may go to
+	// crossing into the mark's span).
+	await paragraph(page, '留住').click();
+	await paragraph(page, '留住').locator('span[data-mark]').evaluate((span) => {
+		const text = span.firstChild!;
+		getSelection()!.setBaseAndExtent(text, 0, text, text.textContent!.length);
+	});
+	await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('一闪而过的灵感');
 	await page.locator('.milkdown-toolbar [aria-label="手绘标注"]').click();
 	await page.locator('.annotation-panel .annotation-remove').click();
 	await expect(paragraph(page, '留住').locator('span[data-mark]')).toHaveCount(0);
@@ -222,8 +236,11 @@ test('typewriter mode keeps the caret’s line in the middle; the gliding caret 
 	});
 	await openStudio(page);
 	await expect(page.locator('.editor-panel')).toHaveClass(/is-typewriter/u);
-	await paragraph(page, '第 30 行').click();
-	await page.keyboard.press('End');
+	// The caret at the line's end by a click past its words: not End, which on a Mac scrolls to the end of the article
+	// (and leaves the caret where it was), the author's scroll, not the typewriter's.
+	const line = paragraph(page, '第 30 行');
+	const box = (await line.boundingBox())!;
+	await line.click({ position: { x: box.width - 4, y: box.height / 2 } });
 	const middle = () =>
 		page.evaluate(() => {
 			const port = document.querySelector('.editor-scroll')!.getBoundingClientRect();
