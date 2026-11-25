@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import type { ChangedFile, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { Diff, useItems } from './item-base';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 
 /** What a turn changed of the notes, as an item of the AI panel: each file, its change, put back. */
 
@@ -32,19 +33,21 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 		actions.changeOf(item.id, path).then(setTexts, () => setTexts({ path, before: null, after: null }));
 	};
 	return (
-		<div className="ai-changes">
-			<button type="button" className="ai-changes-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-				<span aria-hidden>✎</span>
-				<span>{t('改了 {count} 个文件', { count: item.files.length })}</span>
-				{added > 0 && <span className="is-added">{`+${added}`}</span>}
-				{removed > 0 && <span className="is-removed">{`−${removed}`}</span>}
-				{undone.size > 0 && <span>{t('· 撤销了 {count} 个', { count: undone.size })}</span>}
-				<span className="ai-changes-chevron" aria-hidden>
-					›
-				</span>
-			</button>
-			{open && (
-				<div className="ai-changes-body">
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className="ai-changes">
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-changes-head">
+						<span aria-hidden>✎</span>
+						<span>{t('改了 {count} 个文件', { count: item.files.length })}</span>
+						{added > 0 && <span className="is-added">{`+${added}`}</span>}
+						{removed > 0 && <span className="is-removed">{`−${removed}`}</span>}
+						{undone.size > 0 && <span>{t('· 撤销了 {count} 个', { count: undone.size })}</span>}
+						<span className="ai-changes-chevron" aria-hidden>
+							›
+						</span>
+					</button>
+				</CollapsibleTrigger>
+				<CollapsibleContent className="ai-changes-body">
 					<ul>
 						{item.files.map((file) => (
 							<li key={file.path} className={`ai-change is-${file.status}${undone.has(file.path) ? ' is-undone' : ''}`}>
@@ -89,8 +92,8 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 							{t('全部撤销')}
 						</button>
 					)}
-				</div>
-			)}
-		</div>
+				</CollapsibleContent>
+			</div>
+		</Collapsible>
 	);
 }

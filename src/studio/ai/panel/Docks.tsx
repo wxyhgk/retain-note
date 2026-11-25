@@ -7,6 +7,7 @@ import { ItemsContext, type ToolItem } from './item-base';
 import { Permission, Question } from './AskingItems';
 import { Plan } from './ToolItems';
 import { planPill } from './plan-pill';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 
 /**
  * What sits just above the AI panel's input, as opencode docks them (packages/app/src/session/requests/
@@ -45,18 +46,20 @@ export function Docks() {
 function PlanPill({ pill, item }: { pill: NonNullable<ReturnType<typeof planPill>>; item: Extract<ConversationItem, { kind: 'plan' }> }) {
 	const [open, setOpen] = useState(false);
 	return (
-		<div className={`ai-plan-pill${open ? ' is-open' : ''}`}>
-			{open && (
-				<div className="ai-plan-pill-list">
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-plan-pill${open ? ' is-open' : ''}`}>
+				<CollapsibleContent className="ai-plan-pill-list">
 					<Plan item={item} />
-				</div>
-			)}
-			<button type="button" className="ai-plan-pill-row" aria-expanded={open} title={open ? t('收起计划') : t('看整个计划')} onClick={() => setOpen(!open)}>
-				<span className="ai-plan-pill-count">{`${pill.done}/${pill.total}`}</span>
-				<span className="ai-plan-pill-step">{pill.finished ? t('计划都做完了') : pill.current}</span>
-				<span className="ai-plan-pill-more" aria-hidden>›</span>
-			</button>
-		</div>
+				</CollapsibleContent>
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-plan-pill-row" title={open ? t('收起计划') : t('看整个计划')}>
+						<span className="ai-plan-pill-count">{`${pill.done}/${pill.total}`}</span>
+						<span className="ai-plan-pill-step">{pill.finished ? t('计划都做完了') : pill.current}</span>
+						<span className="ai-plan-pill-more" aria-hidden>›</span>
+					</button>
+				</CollapsibleTrigger>
+			</div>
+		</Collapsible>
 	);
 }
 

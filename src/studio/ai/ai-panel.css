@@ -95,6 +95,9 @@
 .ai-tool[data-status='failed'] .ai-tool-state { color: var(--danger); }
 /* Ran and exited other than 0 (tool-words.ts exitedOnly): information, not a failure. */
 .ai-tool.is-exited .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
+/* Folded (Radix Collapsible, ui/collapsible.tsx): what is under the head is taken out, its box kept hidden; hidden even where
+   the box says how it is laid out. */
+[data-slot="collapsible-content"][hidden] { display: none; }
 .ai-tool-detail { display: none; margin: 2px 0 4px 31px; }
 .ai-tool.is-open .ai-tool-detail { display: block; }
 .ai-tool-paths, .ai-tool-exit { margin: 2px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--studio-fs-caption); overflow-wrap: anywhere; }

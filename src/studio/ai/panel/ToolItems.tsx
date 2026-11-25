@@ -7,6 +7,7 @@ import { isPicture, pictureUrl } from '../ai-markdown';
 import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
 import { Diff, Markdown, relativeTo, useItems, type ToolItem } from './item-base';
 import { BlockCopy } from './copy-button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { planBefore } from './panel-events';
 import { readGroups, readNames } from './read-groups';
 import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi, type PlanChange, type PlanEntry } from './tool-output';
@@ -91,39 +92,43 @@ export function Tool({ item }: { item: ToolItem }) {
 	const hasDetail = Boolean(command) || (paths.length > 0 && item.toolKind !== 'edit') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
 	const label = command ?? item.title ?? '';
 	return (
-		<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-kind={item.toolKind}>
-			<button type="button" className="ai-tool-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-				<span className="ai-tool-icon">{TOOL_ICONS[item.toolKind] ?? TOOL_ICONS.other}</span>
-				<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
-					{label}
-				</span>
-				{counts && (counts.added > 0 || counts.removed > 0) && (
-					<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
-						<span>{`+${counts.added}`}</span> <span>{`−${counts.removed}`}</span>
-					</span>
-				)}
-				{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
-				<span className="ai-tool-state" aria-label={exited ? exitWords(item, code!) : { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
-					{exited ? exitWords(item, code!) : item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
-				</span>
-			</button>
-			<div className="ai-tool-detail">
-				{paths.length > 0 && item.toolKind !== 'edit' && <p className="ai-tool-paths">{paths.join('  ')}</p>}
-				{/* Each file on its own: open, unless there are many. */}
-				{diffs.map((diff, at) => (
-					<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} />
-				))}
-				{texts.map((text, at) => (
-					<Markdown key={at} className="ai-tool-text" text={text} />
-				))}
-				{/* A picture it looked at (read): shown, as the agent saw it. */}
-				{pictures.map((path) => (
-					<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={relativeTo(conversation, path)} />
-				))}
-				{command ? <ConsoleBlocks command={command} output={output} /> : output && <pre className="ai-tool-output">{output}</pre>}
-				{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-kind={item.toolKind}>
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-tool-row">
+						<span className="ai-tool-icon">{TOOL_ICONS[item.toolKind] ?? TOOL_ICONS.other}</span>
+						<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
+							{label}
+						</span>
+						{counts && (counts.added > 0 || counts.removed > 0) && (
+							<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
+								<span>{`+${counts.added}`}</span> <span>{`−${counts.removed}`}</span>
+							</span>
+						)}
+						{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
+						<span className="ai-tool-state" aria-label={exited ? exitWords(item, code!) : { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
+							{exited ? exitWords(item, code!) : item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
+						</span>
+					</button>
+				</CollapsibleTrigger>
+				<CollapsibleContent className="ai-tool-detail">
+					{paths.length > 0 && item.toolKind !== 'edit' && <p className="ai-tool-paths">{paths.join('  ')}</p>}
+					{/* Each file on its own: open, unless there are many. */}
+					{diffs.map((diff, at) => (
+						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} />
+					))}
+					{texts.map((text, at) => (
+						<Markdown key={at} className="ai-tool-text" text={text} />
+					))}
+					{/* A picture it looked at (read): shown, as the agent saw it. */}
+					{pictures.map((path) => (
+						<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={relativeTo(conversation, path)} />
+					))}
+					{command ? <ConsoleBlocks command={command} output={output} /> : output && <pre className="ai-tool-output">{output}</pre>}
+					{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
+				</CollapsibleContent>
 			</div>
-		</div>
+		</Collapsible>
 	);
 }
 
@@ -155,15 +160,19 @@ function ReadGroupRow({ reads, render }: { reads: ToolItem[]; render(item: ToolI
 				? t('读了 {names} 等 {count} 个文件', { names: named, count: names.length })
 				: t('读了 {names}', { names: named });
 	return (
-		<div className={`ai-tool ai-reads${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : failed ? 'failed' : 'completed'} data-kind="read">
-			<button type="button" className="ai-tool-row" aria-expanded={open} title={names.join('、')} onClick={() => setOpen(!open)}>
-				<span className="ai-tool-icon">{TOOL_ICONS.read}</span>
-				<span className="ai-tool-title">{words}</span>
-				{failed > 0 && <span className="ai-reads-failed">{t('{count} 个失败', { count: failed })}</span>}
-				<span className="ai-tool-state">{going ? '' : failed ? '✗' : '✓'}</span>
-			</button>
-			{open && <div className="ai-reads-list">{reads.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</div>}
-		</div>
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-tool ai-reads${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : failed ? 'failed' : 'completed'} data-kind="read">
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-tool-row" title={names.join('、')}>
+						<span className="ai-tool-icon">{TOOL_ICONS.read}</span>
+						<span className="ai-tool-title">{words}</span>
+						{failed > 0 && <span className="ai-reads-failed">{t('{count} 个失败', { count: failed })}</span>}
+						<span className="ai-tool-state">{going ? '' : failed ? '✗' : '✓'}</span>
+					</button>
+				</CollapsibleTrigger>
+				<CollapsibleContent className="ai-reads-list">{reads.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</CollapsibleContent>
+			</div>
+		</Collapsible>
 	);
 }
 
@@ -226,27 +235,29 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 	// Under its name: what it is doing now, or what went wrong; how much, beside it.
 	const under = going ? (agent.status === 'waiting' ? t('准备中…') : agent.doing || t('思考中…')) : agent.status === 'failed' && !open ? agent.error.split('\n').at(-1) ?? '' : '';
 	return (
-		<div className={`ai-subagent${open ? ' is-open' : ''}`} data-status={agent.status}>
-			<button type="button" className="ai-subagent-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-				<span className="ai-subagent-line">
-					<span className="ai-subagent-mark" aria-label={{ waiting: t('准备中'), running: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[agent.status]}>
-						{SUBAGENT_MARKS[agent.status]}
-					</span>
-					<span className="ai-subagent-name">{agent.step ? `${agent.step}. ${agent.name}` : agent.name}</span>
-					<span className="ai-subagent-task" title={agent.task}>
-						{agent.task}
-					</span>
-					<span className="ai-subagent-time">{lasted((agent.endedAt ?? now) - agent.startedAt)}</span>
-				</span>
-				{(under || counts) && (
-					<span className="ai-subagent-sub">
-						<span className={going ? 'ai-subagent-doing' : 'ai-subagent-error'}>{under}</span>
-						<span className="ai-subagent-facts">{counts}</span>
-					</span>
-				)}
-			</button>
-			{open && (
-				<div className="ai-subagent-detail">
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-subagent${open ? ' is-open' : ''}`} data-status={agent.status}>
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-subagent-row">
+						<span className="ai-subagent-line">
+							<span className="ai-subagent-mark" aria-label={{ waiting: t('准备中'), running: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[agent.status]}>
+								{SUBAGENT_MARKS[agent.status]}
+							</span>
+							<span className="ai-subagent-name">{agent.step ? `${agent.step}. ${agent.name}` : agent.name}</span>
+							<span className="ai-subagent-task" title={agent.task}>
+								{agent.task}
+							</span>
+							<span className="ai-subagent-time">{lasted((agent.endedAt ?? now) - agent.startedAt)}</span>
+						</span>
+						{(under || counts) && (
+							<span className="ai-subagent-sub">
+								<span className={going ? 'ai-subagent-doing' : 'ai-subagent-error'}>{under}</span>
+								<span className="ai-subagent-facts">{counts}</span>
+							</span>
+						)}
+					</button>
+				</CollapsibleTrigger>
+				<CollapsibleContent className="ai-subagent-detail">
 					<p className="ai-subagent-given">{agent.task}</p>
 					{agent.model && <p className="ai-subagent-model">{agent.model}</p>}
 					{agent.toolUses > agent.steps.length && <p className="ai-subagent-more">{t('前面还有 {count} 步', { count: agent.toolUses - agent.steps.length })}</p>}
@@ -262,9 +273,9 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 					)}
 					{agent.output && <Markdown className="ai-subagent-output" text={agent.output} />}
 					{agent.error && <pre className="ai-subagent-error">{agent.error}</pre>}
-				</div>
-			)}
-		</div>
+				</CollapsibleContent>
+			</div>
+		</Collapsible>
 	);
 }
 

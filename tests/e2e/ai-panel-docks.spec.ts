@@ -48,7 +48,8 @@ test('a change in hunks: each file its own, a line around each change, the lines
 	await expect(made.locator('.ai-diff-line.is-added .ai-diff-text')).toHaveText(['新的', '文件']);
 	// Each file folds on its own.
 	await long.locator('.ai-diff-head').click();
-	await expect(long.locator('.ai-diff-body')).toHaveCount(0);
+	await expect(long.locator('.ai-diff-body')).toBeHidden();
+	await expect(long.locator('.ai-diff-line')).toHaveCount(0);
 	await expect(made.locator('.ai-diff-body')).toBeVisible();
 });
 

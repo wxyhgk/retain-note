@@ -23,6 +23,7 @@ import { thoughtLine } from './live-title';
 import { usePacedText } from './paced-text';
 import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
 import { AnswerDetails } from './TurnChrome';
 
@@ -187,12 +188,20 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 	const at = typeof item.quiet === 'number' ? new Date(item.quiet) : null;
 	const time = at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
 	return (
-		<div className="ai-answer ai-quiet" data-item={item.id}>
-			<button type="button" className="ai-quiet-line" aria-expanded={open} onClick={() => setOpen(!open)}>
-				{time ? t('查过了，没有新东西 · {time}', { time }) : t('查过了，没有新东西')}
-			</button>
-			{open && text.trim() && <Markdown className="ai-message" text={text} blocks />}
-		</div>
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className="ai-answer ai-quiet" data-item={item.id}>
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-quiet-line">
+						{time ? t('查过了，没有新东西 · {time}', { time }) : t('查过了，没有新东西')}
+					</button>
+				</CollapsibleTrigger>
+				{text.trim() && (
+					<CollapsibleContent>
+						<Markdown className="ai-message" text={text} blocks />
+					</CollapsibleContent>
+				)}
+			</div>
+		</Collapsible>
 	);
 }
 
@@ -302,23 +311,29 @@ function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thou
 	const [open, setOpen] = useState(false);
 	const line = open ? '' : thoughtLine(item.text, thinking);
 	return (
-		<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`} data-thought={item.id}>
-			<button type="button" className="ai-thought-head" aria-expanded={open} title={open ? t('收起思考') : t('展开思考')} onClick={() => setOpen(!open)}>
-				<Shimmer className="ai-thought-title" text={t('思考')} active={thinking} />
-				{line && (
-					<>
-						<span className="ai-thought-dot" aria-hidden="true" />
-						<span className="ai-thought-line" data-streaming={thinking || undefined}>
-							<Shimmer text={line} active={thinking} />
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`} data-thought={item.id}>
+				<CollapsibleTrigger asChild>
+					<button type="button" className="ai-thought-head" title={open ? t('收起思考') : t('展开思考')}>
+						<Shimmer className="ai-thought-title" text={t('思考')} active={thinking} />
+						{line && (
+							<>
+								<span className="ai-thought-dot" aria-hidden="true" />
+								<span className="ai-thought-line" data-streaming={thinking || undefined}>
+									<Shimmer text={line} active={thinking} />
+								</span>
+							</>
+						)}
+						<span className="ai-thought-more" aria-hidden="true">
+							›
 						</span>
-					</>
-				)}
-				<span className="ai-thought-more" aria-hidden="true">
-					›
-				</span>
-			</button>
-			{open && <ThoughtText text={item.text} thinking={thinking} />}
-		</div>
+					</button>
+				</CollapsibleTrigger>
+				<CollapsibleContent>
+					<ThoughtText text={item.text} thinking={thinking} />
+				</CollapsibleContent>
+			</div>
+		</Collapsible>
 	);
 }
 

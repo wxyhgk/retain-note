@@ -9,6 +9,7 @@ import { renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
 import { fileDiff } from './tool-output';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 
 /**
  * What the AI panel's items share (Items.tsx and the files of each kind): the contexts they read the conversation
@@ -129,23 +130,23 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 	const cut = shown.lastIndexOf('/');
 	let left = DIFF_LINES;
 	return (
-		<div className={`ai-diff${open ? ' is-open' : ''}`}>
-			{!bare && <button type="button" className="ai-diff-head" aria-expanded={open} onClick={() => setOpen(!open)} title={shown}>
-				<span className="ai-diff-name">
-					{cut > 0 && <span className="ai-diff-folder">{shown.slice(0, cut + 1)}</span>}
-					<span className="ai-diff-file">{shown.slice(cut + 1)}</span>
-				</span>
-				<span className="ai-diff-counts">
-					{change.created ? t('新建') : change.deleted ? t('删除') : (
-						<>
-							<span>{`+${change.added}`}</span> <span>{`−${change.removed}`}</span>
-						</>
-					)}
-				</span>
-				<span className="ai-diff-more" aria-hidden>›</span>
-			</button>}
-			{open && (
-				<div className="ai-diff-body" role="table" aria-label={t('{path} 的改动', { path: shown })}>
+		<Collapsible asChild open={open} onOpenChange={setOpen}>
+			<div className={`ai-diff${open ? ' is-open' : ''}`}>
+				{!bare && <CollapsibleTrigger asChild><button type="button" className="ai-diff-head" title={shown}>
+					<span className="ai-diff-name">
+						{cut > 0 && <span className="ai-diff-folder">{shown.slice(0, cut + 1)}</span>}
+						<span className="ai-diff-file">{shown.slice(cut + 1)}</span>
+					</span>
+					<span className="ai-diff-counts">
+						{change.created ? t('新建') : change.deleted ? t('删除') : (
+							<>
+								<span>{`+${change.added}`}</span> <span>{`−${change.removed}`}</span>
+							</>
+						)}
+					</span>
+					<span className="ai-diff-more" aria-hidden>›</span>
+				</button></CollapsibleTrigger>}
+				<CollapsibleContent className="ai-diff-body" role="table" aria-label={t('{path} 的改动', { path: shown })}>
 					{!change.hunks.length && <p className="ai-diff-none">{t('（没有改动）')}</p>}
 					{change.hunks.map((hunk, at) => {
 						if (left <= 0) return null;
@@ -166,8 +167,8 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 						);
 					})}
 					{left <= 0 && <div className="ai-diff-skip" role="row">{t('⋯ 后面还有改动，没全显示')}</div>}
-				</div>
-			)}
-		</div>
+				</CollapsibleContent>
+			</div>
+		</Collapsible>
 	);
 }
