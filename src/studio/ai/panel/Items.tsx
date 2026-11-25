@@ -16,6 +16,9 @@ import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
+import { thoughtLine } from './live-title';
+import { Shimmer } from './Shimmer';
+import { useScrollEdges } from './use-scroll-edges';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -199,18 +202,49 @@ function Opinion({ aside }: { aside: AsideRecord }) {
 	);
 }
 
+/**
+ * A thought, folded: 思考 and what it is about in a line (while it is written, its latest heading or paragraph, faded at
+ * its right end as it grows; written, its heading or first line). Opened: all of it, as Markdown, in a box of a height
+ * of its own (at its end as it is written, faded at the edge there is more of).
+ *
+ * After DeepSeek Harness's ReasoningRow (MIT, Copyright (c) 2026 DeepSeek): packages/client/ui-chat/src/client/chat/
+ * ReasoningRow.tsx and its CSS. See THIRD_PARTY_NOTICES.md.
+ */
 function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thought' }>; last: boolean }) {
 	const { conversation } = useItems();
 	const thinking = last && conversation?.state === 'running';
-	// A height of its own (a long one scrolled in, the next step a little way down), at its end as it is written.
-	const text = useRef<HTMLDivElement>(null);
-	useFollowEnd(text, thinking);
-	// In the dialog of its stretch: open, as it is opened to be read.
+	const [open, setOpen] = useState(false);
+	const line = open ? '' : thoughtLine(item.text, thinking);
 	return (
-		<details className={`ai-thought${thinking ? ' is-going' : ''}`} open>
-			<summary>{thinking ? t('思考中…') : t('思考过程')}</summary>
-			<div ref={text} className="ai-thought-text">{item.text}</div>
-		</details>
+		<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`}>
+			<button type="button" className="ai-thought-head" aria-expanded={open} title={open ? t('收起思考') : t('展开思考')} onClick={() => setOpen(!open)}>
+				<Shimmer className="ai-thought-title" text={t('思考')} active={thinking} />
+				{line && (
+					<>
+						<span className="ai-thought-dot" aria-hidden="true" />
+						<span className="ai-thought-line" data-streaming={thinking || undefined}>
+							<Shimmer text={line} active={thinking} />
+						</span>
+					</>
+				)}
+				<span className="ai-thought-more" aria-hidden="true">
+					›
+				</span>
+			</button>
+			{open && <ThoughtText text={item.text} thinking={thinking} />}
+		</div>
+	);
+}
+
+/** A thought opened: as Markdown, a height of its own; at its end as it is written, unless scrolled up in. */
+function ThoughtText({ text, thinking }: { text: string; thinking: boolean }) {
+	const box = useRef<HTMLDivElement>(null);
+	useFollowEnd(box, thinking);
+	useScrollEdges(box);
+	return (
+		<div ref={box} className="ai-thought-text">
+			<Markdown className="ai-thought-markdown" text={text} />
+		</div>
 	);
 }
 

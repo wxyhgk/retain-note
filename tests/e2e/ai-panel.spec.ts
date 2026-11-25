@@ -122,6 +122,11 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await work.first().click();
 	await expect(work.first()).toHaveAttribute('aria-expanded', 'true');
 	await expect(steps).toHaveCount(1);
+	// The thought folded: 思考 and what it is about in a line; opened, all of it.
+	const thought = steps.locator('.ai-thought');
+	await expect(thought.locator('.ai-thought-head')).toHaveText('思考先看看要做什么。›');
+	await expect(thought.locator('.ai-thought-text')).toHaveCount(0);
+	await thought.locator('.ai-thought-head').click();
 	await expect(steps.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
 	await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
 	await work.first().click();
@@ -579,6 +584,29 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
 });
 
+test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '慢慢想');
+	const words = pane(page).locator('.ai-work.is-going .ai-work-text .ai-shimmer-words');
+	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked.
+	await expect(words).toHaveText('正在思考 · 先看看配置文件里有什么');
+	await expect(pane(page).locator('.ai-work.is-going .ai-shimmer-light')).toHaveCount(1);
+	await expect(words).toHaveText('正在思考 · 再看测试为什么挂了');
+	await expect(words).toHaveText('正在读 config.json');
+	const answer = '这是很长的一段回答，一次来了很多字。'.repeat(40);
+	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
+	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
+	const work = pane(page).locator('.ai-work');
+	await expect(work).toHaveText('⚙读了 1 个文件›');
+	await expect(pane(page).locator('.ai-shimmer-light')).toHaveCount(0);
+	await work.click();
+	const head = pane(page).locator('.ai-thought-head');
+	await expect(head).toHaveText('思考再看测试为什么挂了›');
+	await head.click();
+	await expect(pane(page).locator('.ai-thought-text strong')).toHaveText('再看测试为什么挂了');
+	await expect(head).toHaveText('思考›');
+});
+
 test('a long stretch of work opened: its row stays at the top as it is scrolled down in (收起 on it), and closed from there it is where the conversation is left; a thought and a run of steps a height of their own', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '查很多');
@@ -592,6 +620,10 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	await expect(runs.first().locator('.ai-tool')).toHaveCount(14);
 	const log = pane(page).locator('.ai-log');
 	const height = await log.evaluate((element) => element.clientHeight);
+	// The thoughts, opened (folded at first).
+	await body.locator('.ai-thought-head').first().click();
+	await body.locator('.ai-thought-head').last().click();
+	await expect(body.locator('.ai-thought-text')).toHaveCount(2);
 	for (const box of [runs.first(), body.locator('.ai-thought-text').first()]) {
 		const { client, scroll } = await box.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
 		expect(scroll).toBeGreaterThan(client);
@@ -611,7 +643,12 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	expect(Math.abs((await top(head)) - (await top(scroller)))).toBeLessThan(2);
 	// A run scrolled to its end: the wheel over it goes on to the conversation.
 	const run = runs.first();
+	// Faded at the edge there is more of: at first below only; scrolled to its end, above only.
+	await expect(run).toHaveAttribute('data-more-below', '');
+	await expect(run).not.toHaveAttribute('data-more-above', '');
 	await run.evaluate((element) => (element.scrollTop = element.scrollHeight));
+	await expect(run).toHaveAttribute('data-more-above', '');
+	await expect(run).not.toHaveAttribute('data-more-below', '');
 	await run.scrollIntoViewIfNeeded();
 	const before = await scroller.evaluate((element) => element.scrollTop);
 	await run.hover();
@@ -625,6 +662,9 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	await expect(work).toHaveCount(2);
 	await work.nth(1).click();
 	await expect(body).toHaveCount(2);
+	// Its thoughts opened too (folded at first), for there to be more after the first than the screen.
+	for (const head of await body.nth(1).locator('.ai-thought-head').all()) await head.click();
+	await expect(body.nth(1).locator('.ai-thought-text')).toHaveCount(2);
 	await scroller.evaluate((element) => {
 		const row = element.querySelector('.ai-work-row')!;
 		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;

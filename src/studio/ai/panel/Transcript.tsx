@@ -13,33 +13,18 @@ import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
-import { commandOf, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
+import { Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { exitedOnly } from './tool-words';
 import { useFollowEnd } from './follow-end';
 import { stepGroups } from './step-groups';
+import { Shimmer } from './Shimmer';
+import { useScrollEdges } from './use-scroll-edges';
+import { useStableTitle } from './use-stable-title';
+import { doneLabel, goingLabel } from './work-label';
 import { type PanelActions, type PanelState } from './panel-state';
 
-/** What each kind of tool call did, counted in a stretch of work: 读了 3 个文件. */
-const TOOL_DONE: Record<string, (count: number) => string> = {
-	read: (count) => t('读了 {count} 个文件', { count }),
-	execute: (count) => t('运行了 {count} 个命令', { count }),
-	search: (count) => t('搜索 {count} 次', { count }),
-	fetch: (count) => t('查了 {count} 个网页', { count }),
-	delete: (count) => t('删了 {count} 个文件', { count }),
-	move: (count) => t('移动 {count} 个文件', { count }),
-};
-/** What a tool call going on is doing: 正在运行 echo hi. */
-const TOOL_DOING: Record<string, (what: string) => string> = {
-	read: (what) => t('正在读 {what}', { what }),
-	edit: (what) => t('正在改 {what}', { what }),
-	execute: (what) => t('正在运行 {what}', { what }),
-	search: (what) => t('正在搜索 {what}', { what }),
-	fetch: (what) => t('正在查 {what}', { what }),
-	delete: (what) => t('正在删除 {what}', { what }),
-	move: (what) => t('正在移动 {what}', { what }),
-};
 /** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
 const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
@@ -62,8 +47,8 @@ function laidOut(items: ConversationItem[]): Array<{ work: ConversationItem[] } 
 }
 
 /**
- * What a stretch did (读了 3 个文件 · 运行了 1 个命令), or what it is doing now; how many of its steps failed (a command
- * that ran and only exited other than 0 not among them: grep finding nothing is no failure).
+ * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
+ * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
  */
 function workSummary(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): { text: string; going: boolean; failed: number } {
 	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
@@ -72,26 +57,8 @@ function workSummary(run: ConversationItem[], conversation: Conversation | null,
 	// Going on: nothing after it but more of the same stretch (react-virtuoso draws a row a moment with the rows before
 	// a step came, and the step is after it then: going all the same, not drawn as stopped for that moment).
 	const going = conversation?.state === 'running' && items.slice(items.indexOf(last) + 1).every((item) => WORK_KINDS.has(item.kind) && !(item.kind === 'tool' && item.subagents));
-	if (going) {
-		if (last.kind === 'tool') return { text: (TOOL_DOING[last.toolKind] ?? ((what: string) => t('正在做 {what}', { what })))(commandOf(last) ?? (last.title || '…')), going, failed };
-		return { text: last.kind === 'plan' ? t('正在定计划…') : t('正在思考…'), going, failed };
-	}
-	const parts: string[] = [];
-	if (run.some((item) => item.kind === 'thought')) parts.push(t('思考'));
-	const byKind = new Map<string, ToolItem[]>();
-	for (const tool of tools) byKind.set(tool.toolKind, [...(byKind.get(tool.toolKind) ?? []), tool]);
-	for (const [kind, those] of byKind) {
-		if (kind === 'edit') {
-			const files = [...new Set(those.flatMap((tool) => [...tool.locations.map((location) => location.path), ...tool.content.flatMap((content) => (content.type === 'diff' ? [content.path] : []))]).map((path) => relativeTo(conversation, path).split('/').pop()!))];
-			const named = files.slice(0, 2).join('、');
-			parts.push(files.length > 2 ? t('改了 {files} 等 {count} 个文件', { files: named, count: files.length }) : files.length ? t('改了 {files}', { files: named }) : t('改了 {count} 处', { count: those.length }));
-		} else {
-			parts.push((TOOL_DONE[kind] ?? ((count: number) => t('{count} 个其他操作', { count })))(those.length));
-		}
-	}
-	const plan = run.find((item): item is Extract<ConversationItem, { kind: 'plan' }> => item.kind === 'plan');
-	if (plan) parts.push(t('计划 {done}/{total}', { done: plan.entries.filter((entry) => entry.status === 'completed').length, total: plan.entries.length }));
-	return { text: parts.join(' · ') || t('过程'), going, failed };
+	const relative = (path: string) => relativeTo(conversation, path);
+	return { text: going ? goingLabel(last, relative) : doneLabel(run, relative), going, failed };
 }
 
 /** A picture in what is said or in a step, clicked: whole, over everything. */
@@ -184,6 +151,7 @@ function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
 	const { items } = useContext(ItemsContext)!;
 	const box = useRef<HTMLDivElement>(null);
 	useFollowEnd(box, going);
+	useScrollEdges(box);
 	return (
 		<div ref={box} className="ai-work-tools" role="group" aria-label={t('{count} 步操作', { count: tools.length })}>
 			{tools.map((item) => (
@@ -201,7 +169,10 @@ function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
  */
 function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boolean; onToggle(): void }) {
 	const { conversation, items } = useContext(ItemsContext)!;
-	const { text, going, failed } = workSummary(run, conversation, items);
+	const summary = workSummary(run, conversation, items);
+	const { going, failed } = summary;
+	// Going on, each title a moment at least (tool calls quick one after another: not a flicker of them).
+	const text = useStableTitle(summary.text, going);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
 	const row = useRef<HTMLDivElement>(null);
 	/** Closed while scrolled past its top: by how much, to scroll back up to it once closed. */
@@ -248,7 +219,7 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 			<div className={cn('ai-work-head', stuck && 'is-stuck')}>
 				<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
 					<span className="ai-work-icon">{going ? '' : '⚙'}</span>
-					<span className="ai-work-text">{text}</span>
+					<Shimmer className="ai-work-text" text={text} active={going} />
 					{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
 					{!open &&
 						pictures.map((path) => (

@@ -161,3 +161,72 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## opencode
+
+<https://github.com/anomalyco/opencode>（原 sst/opencode），MIT License。AI 面板「过程」那一行和回答的显示，下面这些改写自它（每个文件开头也写着出处）：
+
+| Studio 里的文件 | opencode 里的来源 |
+|---|---|
+| `src/studio/ai/panel/live-title.ts` | `packages/session-ui/src/timeline/projection.ts`（`reasoningHeading`、`cleanHeading`） |
+| `src/studio/ai/panel/work-label.ts` | `packages/session-ui/src/timeline-next/tools/activity-label.ts`（一段过程按什么排：改文件、运行命令、其他、读和搜） |
+
+```
+MIT License
+
+Copyright (c) 2025 opencode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## DeepSeek Harness
+
+<https://github.com/deepseek-ai/deepseek-harness>，MIT License。AI 面板「过程」那一行、思考的一行、框的渐隐、扫光，下面这些改写自它（每个文件开头也写着出处；没用它的名字和图标）：
+
+| Studio 里的文件 | DeepSeek Harness 里的来源 |
+|---|---|
+| `src/studio/ai/panel/live-title.ts` | `packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts`（`liveReasoningDetail`、`normalizeLiveToolText`、工具参数的顺序）、`packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`（`latestCompletedParagraphFirstLine`） |
+| `src/studio/ai/panel/use-stable-title.ts` | `packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx`（`useStableLiveProcessTitle`） |
+| `src/studio/ai/panel/Shimmer.tsx`、`src/studio/ai/ai-panel.css` 里的 `.ai-shimmer*` | `packages/client/ui-primitives/src/TextShimmer.tsx`、`TextShimmer.module.css` |
+| `src/studio/ai/panel/Items.tsx` 的 `Thought`、`ai-panel.css` 里的 `.ai-thought-*` | `packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`、`ReasoningRow.module.css` |
+| `src/studio/ai/panel/use-scroll-edges.ts`、`ai-panel.css` 里的 `[data-more-above]`/`[data-more-below]` | `packages/client/ui-chat/src/client/chat/use-process-scroll.ts`、`ChatGroupSeat.module.css` |
+
+```
+MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

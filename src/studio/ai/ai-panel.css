@@ -77,10 +77,8 @@
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
 .ai-math-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
 
-.ai-thought { color: rgb(var(--gray)); font-size: 12px; }
-.ai-thought summary { cursor: pointer; user-select: none; }
-.ai-thought.is-going summary { animation: ai-breathe 1.4s ease-in-out infinite; }
-.ai-thought-text { margin-top: 4px; padding-left: 10px; border-left: 2px solid rgb(var(--gray-light)); line-height: var(--studio-lh-text); white-space: pre-wrap; }
+.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: 12px; }
+.ai-thought-text { margin-top: 4px; padding-left: 10px; border-left: 2px solid rgb(var(--gray-light)); line-height: var(--studio-lh-text); }
 
 .ai-tool { border-radius: 6px; }
 .ai-tool-row { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
@@ -127,7 +125,7 @@
 .ai-subagent-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-task { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-subagent-doing { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: nowrap; animation: ai-breathe 1.4s ease-in-out infinite; }
+.ai-subagent-doing { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-error { flex: 1; min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-output > :first-child { margin-top: 0; }
 .ai-subagent-output > :last-child { margin-bottom: 0; }
@@ -208,9 +206,8 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-send.is-stop { font-size: 9px; }
 
 @keyframes ai-spin { to { transform: rotate(360deg); } }
-@keyframes ai-breathe { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
-	.ai-thought.is-going summary, .ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent-doing, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
 	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 
@@ -266,7 +263,6 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .inline-ai-status { margin: 6px 4px 2px; color: rgb(var(--gray)); font-size: 12px; }
 .inline-ai-status:empty { display: none; }
 .inline-ai-status.is-error { color: var(--danger); }
-.inline-ai.is-running .inline-ai-status { animation: ai-breathe 1.4s ease-in-out infinite; }
 .inline-ai-list { display: flex; flex-direction: column; margin-top: 4px; max-height: 260px; overflow: auto; }
 .inline-ai-choice { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .inline-ai-choice.is-current, .inline-ai-choice:hover { background: var(--surface-soft); }
@@ -694,3 +690,54 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 @media (prefers-reduced-motion: reduce) {
 	.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
 }
+
+/*
+ * Going on, thought rows, boxes of a height of their own: after opencode and DeepSeek Harness (MIT; THIRD_PARTY_NOTICES.md).
+ *
+ * Something going on, a light passing over its words (Shimmer.tsx), not the whole of them fading in and out: a copy of
+ * the words a shade darker, seen through a window that crosses them; window and copy moving the opposite ways by the
+ * same amount, transforms only (the copy stays on the words). After DeepSeek Harness's TextShimmer.module.css.
+ */
+.ai-shimmer { position: relative; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-shimmer-light { position: absolute; inset: 0; overflow: clip; pointer-events: none; user-select: none; }
+.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); transform: translateX(-100%); animation: ai-shimmer-window 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-copy { display: block; width: 100%; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(100%); animation: ai-shimmer-copy 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-copy::after { content: attr(data-text); }
+@keyframes ai-shimmer-window { 0% { transform: translateX(-100%); } 66.6667%, 100% { transform: translateX(100%); } }
+@keyframes ai-shimmer-copy { 0% { transform: translateX(100%); } 66.6667%, 100% { transform: translateX(-100%); } }
+/* Words drawn elsewhere than in React (a subagent's step, the inline AI's status): the same light, as their colour. */
+.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: linear-gradient(105deg, rgb(var(--gray)) 0 40%, rgb(var(--black)) 50%, rgb(var(--gray)) 60% 100%) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep 1.5s steps(48, end) 0.3s infinite; }
+@keyframes ai-shimmer-sweep { 0% { background-position: 100% 0; } 66.6667%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-shimmer-light { display: none; }
+	.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: none; -webkit-text-fill-color: currentColor; animation: none; }
+}
+
+/*
+ * A thought, folded: 思考 · what it is about, in a line (as it is written, faded at its right end rather than cut with
+ * …); clicked, all of it under it as Markdown. After DeepSeek Harness's ReasoningRow.module.css.
+ */
+.ai-thought-head { display: flex; align-items: center; width: 100%; max-width: 100%; min-height: 22px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ai-thought-head:hover, .ai-thought.is-open .ai-thought-head { color: rgb(var(--gray-dark)); }
+.ai-thought-title { flex: none; }
+.ai-thought-dot { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: currentColor; }
+.ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.ai-thought-line[data-streaming] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.ai-thought-line[data-streaming] .ai-shimmer, .ai-thought-line[data-streaming] .ai-shimmer-copy { text-overflow: clip; }
+.ai-thought-more { flex: none; margin-left: 6px; transition: transform 0.15s ease; }
+.ai-thought.is-open .ai-thought-more { transform: rotate(90deg); }
+.ai-thought-markdown { color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-thought-markdown > :first-child { margin-top: 0; }
+.ai-thought-markdown > :last-child { margin-bottom: 0; }
+.ai-thought-markdown :is(p, ul, ol, pre, blockquote) { margin: 0 0 6px; }
+/* A model's thinking is written a line at a time: its line breaks kept, as it wrote them. */
+.ai-thought-markdown p { white-space: pre-line; }
+.ai-thought-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 8px 0 4px; font-size: 12px; font-weight: 600; }
+
+/*
+ * A box of a height of its own faded at the edge there is more of it beyond (use-scroll-edges.ts): at its top scrolled
+ * down in, at its bottom while there is more below. After DeepSeek Harness's ChatGroupSeat.module.css.
+ */
+.ai-work-tools[data-more-above], .ai-thought-text[data-more-above] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
+.ai-work-tools[data-more-below], .ai-thought-text[data-more-below] { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
+.ai-work-tools[data-more-above][data-more-below], .ai-thought-text[data-more-above][data-more-below] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }

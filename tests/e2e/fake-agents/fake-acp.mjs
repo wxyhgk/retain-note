@@ -173,6 +173,23 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '查完了。');
 			return { stopReason: 'end_turn' };
 		}
+		// Thinking in paragraphs, slowly (what the stretch's row says as it goes: the latest whole paragraph's first line,
+		// a heading), a file read going on (by what it was asked), then the answer in one large piece (shown in slices).
+		if (said.startsWith('慢慢想')) {
+			const think = (text) => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text }, messageId: `slow-thought-${state.turns}` });
+			await think('先看看配置文件里有什么');
+			await pause(700);
+			await think('\n读一下 settings。\n\n');
+			await pause(700);
+			await think('**再看测试为什么挂了**\n可能是路径');
+			await pause(700);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `slow-read-${state.turns}`, title: 'Read', kind: 'read', status: 'in_progress', rawInput: { file_path: `${process.cwd()}/config.json` } });
+			await pause(700);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `slow-read-${state.turns}`, status: 'completed' });
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '这是很长的一段回答，一次来了很多字。'.repeat(40) }, messageId: `slow-answer-${state.turns}` });
+			await pause(400);
+			return { stopReason: 'end_turn' };
+		}
 		// A preference said (以后……): taken, in a word (memory-suggest's tests).
 		if (said.startsWith('以后')) {
 			await words('agent_message_chunk', '好的，以后照这样做。');
