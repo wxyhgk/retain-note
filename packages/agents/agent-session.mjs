@@ -8,6 +8,7 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 import { endWithServer } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
+import { progressOf } from './progress.mjs';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
 import { Transcript } from './transcript.mjs';
@@ -209,11 +210,11 @@ export class AgentSession {
 
 	/** What the list says of a conversation of chats/ not read back. */
 	static summaryOf(record) {
-		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record) };
+		return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...progressOf(record.items ?? []) };
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), ...titledBy(this), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal };
+		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), ...titledBy(this), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal, ...progressOf(this.items, { running: this.state === 'running' }) };
 	}
 
 	/**

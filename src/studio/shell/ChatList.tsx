@@ -11,8 +11,34 @@ import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
 import { ChatFolderPicker } from './ChatFolderPicker';
-import { DEPTH_MAX, ROOT, chatKey, dropPlan, filterShelf, folderDepth, folderKey, folds, foundTree, isBusy, newFolderKey, partKey, shelfTree, shelve, type FolderNode, type PartId, type ShelfItem, type ShelfTree } from './chat-shelf';
+import { DEPTH_MAX, ROOT, chatKey, dropPlan, filterShelf, folderDepth, folderKey, folds, foundTree, newFolderKey, partKey, shelfTree, shelve, type FolderNode, type PartId, type ShelfItem, type ShelfTree } from './chat-shelf';
 import { useActions } from './shell-state';
+import { chatStatus, folderDot, type ChatStatus, type FolderDot } from './chat-status';
+import { onSeen, seenAt } from './chat-seen';
+import { hasDraft, onDrafts } from '../common/chat-drafts';
+
+/** What a conversation's line says of where it is (chat-status.ts), in words. */
+const STATUS_WORDS: Record<Exclude<ChatStatus, null>, () => string> = {
+	approval: () => t('等你批准'),
+	input: () => t('等你回答'),
+	working: () => t('在做'),
+	failed: () => t('失败'),
+	unseen: () => t('做完了没看'),
+};
+const DOT_WORDS: Record<Exclude<FolderDot, null>, () => string> = {
+	attention: () => t('里面有对话在等你'),
+	failed: () => t('里面有对话失败了'),
+	unseen: () => t('里面有对话做完了没看'),
+	working: () => t('里面有对话在进行'),
+};
+
+/** The conversations in a folder, all the way down. */
+function chatsIn(node: FolderNode): Conversation[] {
+	return [...node.chats, ...node.folders.flatMap(chatsIn)];
+}
+
+/** MIME type of conversations dragged out of the list (into the AI panel's input: given with what is said). */
+export const CHATS_DRAGGED = 'application/x-retainnote-chats';
 
 /** When a conversation was last spoken in: the time today, else the day. */
 export function when(iso: string | undefined, now = new Date()): string {
@@ -112,6 +138,23 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 	/** Those chosen before a drag (the line dragged is chosen while it lasts): chosen again when it is given up. */
 	const beforeDrag = useRef<string[] | null>(null);
 
+	// When each was last looked at, and which have words not sent: their lines drawn again as these change.
+	const [marks, setMarks] = useState(0);
+	useEffect(() => {
+		const again = () => setMarks((count) => count + 1);
+		const unseen = onSeen(again);
+		const undrafted = onDrafts(again);
+		return () => {
+			unseen();
+			undrafted();
+		};
+	}, []);
+	/** Where `chat` is (the one shown is never 做完了没看: it is being looked at). */
+	const statusOf = (chat: Conversation): ChatStatus => {
+		const status = chatStatus(chat, seenAt(chat.id));
+		return chat.id === shown && status === 'unseen' ? null : status;
+	};
+	void marks;
 	const now = useMemo(() => Date.now(), [chats, library]);
 	const shelf = useMemo(() => shelve(chats ?? [], library, now), [chats, library, now]);
 	const filtering = query.trim().length > 0;
@@ -346,7 +389,12 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 			onDragStart: (event: DragEvent) => {
 				beforeDrag.current = selected;
 				props.onDragStart?.(event);
-				if (!event.defaultPrevented) setDragging(true);
+				if (event.defaultPrevented) return;
+				setDragging(true);
+				// Conversations dragged: also what the AI panel's input takes (given with what is said, @ as if named).
+				const dragged = item.kind === 'chat' ? (selected.includes(key) ? selected : [key]).filter((each) => each.startsWith('chat:')).map((each) => each.slice('chat:'.length)) : [];
+				const titled = dragged.map((id) => ({ id, title: (chats ?? []).find((chat) => chat.id === id)?.title || t('新对话') }));
+				if (titled.length) event.dataTransfer?.setData(CHATS_DRAGGED, JSON.stringify(titled));
 			},
 			onDragOver: (event: DragEvent) => {
 				props.onDragOver?.(event);
@@ -470,7 +518,12 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						<>
 							<span className="chat-folder-title ml-1 min-w-0 flex-1 truncate">{folder.name}</span>
 							<span className="flex flex-none items-center gap-1.5 group-hover/row:hidden">
-								{node.busy && <span aria-label={t('里面有对话在进行')} title={t('里面有对话在进行')} className="chat-folder-busy size-1.5 rounded-full bg-foreground/70" />}
+								{(() => {
+									// The most urgent of those in it (t3code's folder dot): waiting for the author, failed, done unseen, at work.
+									const dot = folderDot(chatsIn(node).map(statusOf));
+									if (!dot) return null;
+									return <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-foreground', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />;
+								})()}
 								{node.count > 0 && <span className="chat-folder-count text-xs text-muted-foreground tabular-nums">{node.count}</span>}
 							</span>
 							<span className="hidden flex-none items-center group-hover/row:flex">
@@ -517,6 +570,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		const path = item.archived && !item.part ? (item.path ? t('{path} · 已归档', { path: item.path }) : t('已归档')) : item.path;
 		const chosen = selected.includes(chatKey(chat.id)) && (selected.length > 1 || chat.id !== shown);
 		const naming = instance.isRenaming();
+		const status = statusOf(chat);
 		// 先问我: where the AI would put it, under it, quietly: 放进, or 不用 (not asked again).
 		const answer = (event: MouseEvent, accept: boolean) => {
 			event.stopPropagation();
@@ -553,11 +607,23 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 							{t('AI 放的')}
 						</span>
 					)}
-					{/* Where it is (when out of its folder: pinned, archived, found), in place of when (in the tooltip then). */}
-					{naming ? null : path && !isBusy(chat) ? (
+					{/* Words written to it, not sent (common/chat-drafts.ts). */}
+					{!naming && chat.id !== shown && hasDraft(chat.id) && (
+						<span className="chat-row-draft flex-none text-xs text-muted-foreground" title={t('写了还没发的话')}>
+							{t('草稿')}
+						</span>
+					)}
+					{/* Where it is (chat-status.ts: waiting for the author, at work, failed, done unseen), or where it is kept (when out
+					    of its folder: pinned, archived, found), or when. */}
+					{naming ? null : status ? (
+						<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-xs', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive')}>
+							{status !== 'working' && <span aria-hidden className={cn('size-1.5 rounded-full bg-current', (status === 'approval' || status === 'input') && 'size-2')} />}
+							{STATUS_WORDS[status]()}
+						</span>
+					) : path ? (
 						<span className="chat-row-folder max-w-[45%] flex-none truncate text-xs text-muted-foreground">{path}</span>
 					) : (
-						<span className="chat-row-when flex-none text-xs text-muted-foreground tabular-nums">{isBusy(chat) ? t('进行中') : when(chat.updated)}</span>
+						<span className="chat-row-when flex-none text-xs text-muted-foreground tabular-nums">{when(chat.updated)}</span>
 					)}
 				</div>
 				{suggest && suggested && (

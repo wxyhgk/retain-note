@@ -46,6 +46,8 @@ export type ShellState = {
 	chat: string | null;
 	/** 对话的整理: the conversations' folders and where each is (null: not read yet). */
 	chatLibrary: ChatLibraryShown | null;
+	/** What was just done to a conversation that can be undone (deleted, archived), said at the foot of the list a while. */
+	chatUndo: { key: string; text: string; undo(): void } | null;
 	/** 按意思搜 indexing in the background: how many sources of how many; null when it is not. */
 	indexing: { done: number; total: number } | null;
 };
@@ -122,6 +124,7 @@ function initialState(): ShellState {
 		chats: null,
 		chat: null,
 		chatLibrary: null,
+		chatUndo: null,
 		indexing: null,
 	};
 }

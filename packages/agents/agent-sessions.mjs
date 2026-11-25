@@ -271,6 +271,14 @@ export class AgentSessions {
 	}
 
 	/**
+	 * Only those in memory (going on, or read back), as the list says them: what the chat list asks again and again for
+	 * how each is now (at work, waiting for the author), without reading chats/.
+	 */
+	live() {
+		return [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).map((session) => session.summary());
+	}
+
+	/**
 	 * Those going on, then those kept in chats/ (the latest first); none begun and not spoken to that is over. Once the
 	 * author has dragged them (`order.json`), in that order, those new since (not in it) first.
 	 */

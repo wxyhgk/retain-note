@@ -8,6 +8,7 @@ import { accountsLoggedIn } from '../ai/panel-models.mjs';
 import { isClaude, isPi } from '../ai/panel-conversations.mjs';
 import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
 import { studioSideSession } from '../ai/studio-agents.mjs';
+import { transcriptOf } from '../ai/chat-digest.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
@@ -19,6 +20,9 @@ const FILE_LIMIT = 200 * 1024 * 1024;
 /** How much of the lines selected goes with what is said (a whole book selected: its start, said to be cut). */
 const SELECTION_MAX = 20_000;
 const WORDS_MAX = 2000;
+/** Other conversations named with @ in what is said: how many, and how much of each (characters) goes in its file. */
+const CHATS_MAX = 3;
+const CHAT_WORDS_MAX = 32_000;
 /** The pictures an AI's answer may show from this machine, by extension. */
 const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
@@ -42,6 +46,9 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 			conversations: await conversations.list(),
 		};
 	});
+	// Those in memory only, as they are now (at work, waiting for the author, how the last turn ended): the chat list asks
+	// for them again and again, without chats/ read.
+	api.get('/conversations/live', () => ({ conversations: conversations.live() }));
 	// The conversations with these words in their title or in what was said (搜索对话).
 	api.get('/conversations/search', async ({ query }) => ({ results: await conversations.search(query.get('q') ?? '') }));
 	// 设置 › AI › 高级: Claude Code and Codex, on or off.
@@ -111,18 +118,43 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 			.filter((widget) => widget.state.length <= 8000);
 		return { ...(open ? { article: open } : {}), ...(selection ? { selection } : {}), ...(mentions.length ? { mentions } : {}), ...(widgets.length ? { widgets } : {}) };
 	};
+	/**
+	 * The conversations `ids` (not `self`), each what was said in it (chat-digest.mjs transcriptOf: its turns, long ones
+	 * cut, within CHAT_WORDS_MAX), kept as a file of `session`'s (keepFile): their paths. One gone is left out.
+	 */
+	async function chatFiles(session, ids, self) {
+		const wanted = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id && id !== self))].slice(0, CHATS_MAX);
+		const paths = [];
+		for (const id of wanted) {
+			try {
+				const other = await conversations.find(id);
+				const title = other.summary().title || t('新对话');
+				const { text } = transcriptOf(other.items, { title, max: CHAT_WORDS_MAX });
+				const told = `另一个对话「${title}」里说过的话（作者让你参考）：\n\n${text}\n`; // i18n-ignore: for the AI
+				const name = `对话-${title.replace(/[\\/:*?"<>|\n]+/gu, ' ').trim().slice(0, 60) || id}.md`; // i18n-ignore: a file the AI reads
+				paths.push(session.keepFile(name, Buffer.from(told, 'utf8')));
+			} catch {
+				// Gone (deleted meanwhile): not given.
+			}
+		}
+		return paths;
+	}
 	api.get('/conversations/:id/events', async ({ params, request, response }) => {
 		// One kept in chats/ is read back, shown as it was left.
 		const session = await conversations.find(params.id);
 		sendEvents(request, response, (send) => session.subscribe(send));
 	}, { streams: true });
 	api.post('/conversations/:id/prompt', async ({ params, json }) => {
-		const { text, context, steer, pictures, files, quotes, pastes } = await json();
+		const { text, context, steer, pictures, files, quotes, pastes, chats } = await json();
 		const session = await awake(params.id);
 		// Said while it works (to one that takes it): taken as soon as it can be.
 		if (steer === true && session.state === 'running') session.steer(text);
 		// Asked to say where in the notes what it answers comes from (studio-agents.mjs CITE_RULE).
-		else session.prompt(text, { ...(await contextOf(context)), cite: true }, { pictures: Array.isArray(pictures) ? pictures : [], files: Array.isArray(files) ? files : [], quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] });
+		else {
+			// Other conversations named with @ (or dragged in): each what was said in it, a file given with what is said.
+			const given = [...(Array.isArray(files) ? files : []), ...(await chatFiles(session, chats, params.id))];
+			session.prompt(text, { ...(await contextOf(context)), cite: true }, { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] });
+		}
 		return reply(202, { id: params.id });
 	});
 	// The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again.

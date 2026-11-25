@@ -46,6 +46,10 @@ export type Conversation = {
 	seesPictures?: boolean | null;
 	/** Its goal (/goal), told its agent with each thing said; paused, told not to go on with it; null for none. */
 	goal?: { objective: string; status: 'active' | 'paused'; updated: string } | null;
+	/** What it waits for the author to answer while it works (@blog/agents/progress.mjs); none kept before 2026-11-25. */
+	waiting?: 'permission' | 'question' | null;
+	/** How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25). */
+	lastTurn?: { ended: 'done' | 'stopped' | 'failed' | null; endedAt: number | null } | null;
 };
 
 /** A tool call's content: words, a change to a file, or a terminal. */

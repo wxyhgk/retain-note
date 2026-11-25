@@ -73,13 +73,14 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图']);
 
-	// Deleted from the list: another shown, its folder gone.
-	page.once('dialog', (dialog) => void dialog.accept());
+	// Deleted from the list (no asking: 撤销 under the list a while): another shown; its folder gone once 撤销 is.
 	await page.locator(`#chat-list [data-chat="${id}"]`).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '删除这个对话' }).click();
 	await expect(page.locator(`#chat-list [data-chat="${id}"]`)).toHaveCount(0);
+	await expect(page.locator('.chat-undo')).toContainText('删除了');
 	await expect(view(page).locator('.ai-user .ai-bubble', { hasText: '能量图' })).toHaveCount(0);
-	await expect.poll(() => existsSync(join(chats(), id))).toBe(false);
+	await expect.poll(() => existsSync(join(chats(), id)), { timeout: 15_000 }).toBe(false);
+	await expect(page.locator('.chat-undo')).toHaveCount(0);
 });
 
 test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the side, as it was', async ({ page }) => {

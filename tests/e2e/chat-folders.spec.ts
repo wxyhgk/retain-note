@@ -495,11 +495,11 @@ test('＋ on a folder: a new conversation, in it once something is said', async 
 	await expect(inside).toHaveClass(/\bactive\b/u);
 	const id = (await inside.getAttribute('data-chat'))!;
 	expect(kept().chats[id]).toMatchObject({ folder: 'f-new', by: 'you' });
-	// Taken away again: the next tests' list as it was.
-	page.once('dialog', (dialog) => void dialog.accept());
+	// Taken away again: the next tests' list as it was (deleted once 撤销 under the list is gone).
 	await inside.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '删除这个对话' }).click();
 	await expect(inside).toHaveCount(0);
+	await expect(page.locator('.chat-undo')).toHaveCount(0, { timeout: 15_000 });
 	// Deleted while its answer was still coming: what it said as it stopped does not bring it back.
 	await page.waitForTimeout(1500);
 	await page.reload();

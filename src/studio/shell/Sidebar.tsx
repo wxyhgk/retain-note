@@ -161,7 +161,7 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
  * or the conversations of AI 问答; the workspace's menu (the blog, the trash, the plugins, the settings) at the foot.
  */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { view, chats, chat, chatLibrary, count, indexing } = useShell();
+	const { view, chats, chat, chatLibrary, chatUndo, count, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
@@ -223,6 +223,15 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-[7px] pt-px pb-8" hidden={!chatting}>
 				<ChatList chats={chats} chosen={chat} library={chatLibrary} />
 			</nav>
+			{/* What was just done to a conversation (deleted, archived), undoable a while: under the list, never over it. */}
+			{chatting && chatUndo && (
+				<div className="chat-undo mx-[7px] mt-1 flex h-8 flex-none items-center gap-2 rounded-md bg-[var(--studio-fill)] pr-1 pl-2.5 text-xs text-muted-foreground" role="status">
+					<span className="min-w-0 flex-1 truncate">{chatUndo.text}</span>
+					<button type="button" className="chat-undo-button flex-none rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-[var(--studio-fill-3)]" onClick={chatUndo.undo}>
+						{t('撤销')}
+					</button>
+				</div>
+			)}
 			<div className="px-[7px] py-1.5">
 				<WorkspaceMenu siteTitle={siteTitle} />
 			</div>

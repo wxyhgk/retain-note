@@ -28,6 +28,11 @@ export function listConversations(): Promise<{ agents: Array<{ id: string; name:
 	return request('/api/retainnote/conversations');
 }
 
+/** Those in memory only, as they are now (at work, waiting for the author): asked again and again by the chat list. */
+export function liveConversations(): Promise<{ conversations: Conversation[] }> {
+	return request('/api/retainnote/conversations/live');
+}
+
 /** Begins a conversation with `agent`, in blog/ (each thing said is told where the author is); resolves once it is ready. */
 /** A conversation begun with `agent`; `page`: to be opened in the editor, its page in chats/ made at once. */
 export function startConversation(agent: string, { page = false }: { page?: boolean } = {}): Promise<Conversation> {
@@ -48,10 +53,11 @@ export type ConversationContext = { article?: string; selection?: { start: numbe
 /**
  * Says `text` in a conversation; `steer`: while it works (`canSteer`), taken as soon as it can be. `pictures`: paths
  * of pictures kept for it (keepConversationPicture); `quotes`: what was quoted of it (Markdown), put before;
- * `pastes`: what was pasted at length, after.
+ * `pastes`: what was pasted at length, after. `chats`: other conversations named with @ (their ids), each given as a
+ * file of what was said in it.
  */
-export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { steer = false, pictures = [], files = [], quotes = [], pastes = [] }: { steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[] } = {}): Promise<void> {
-	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}) }));
+export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { steer = false, pictures = [], files = [], quotes = [], pastes = [], chats = [] }: { steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[]; chats?: string[] } = {}): Promise<void> {
+	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}), ...(chats.length ? { chats } : {}) }));
 }
 
 /** A picture given with what is said, kept in the conversation's folder: its path, to send it by. */
