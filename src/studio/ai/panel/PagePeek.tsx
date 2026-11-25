@@ -1,14 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { uiLayer } from '@studio/lib/utils';
+import { AnchoredCard } from '../../ui/anchored-card';
 import type { PageInfo } from './panel-state';
 
 /** How long the pointer rests on a link before its card shows, and is away from both before it goes. */
 const SHOW_AFTER = 350;
 const HIDE_AFTER = 150;
-const GAP = 6;
 
 /** An article's icon, as its links show it: its emoji, or a page drawn (CSS) when it has none. */
 export function PageIcon({ page }: { page: Pick<PageInfo, 'icon'> | undefined }) {
@@ -39,7 +37,7 @@ function above(page: PageInfo, pages: PageInfo[]): string[] {
  * above it, its title, its 简介, date and tags), itself clicked to open it.
  */
 export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () => PageInfo[]; open(slug: string): void }) {
-	const [shown, setShown] = useState<{ page: PageInfo; anchor: DOMRect } | null>(null);
+	const [shown, setShown] = useState<{ page: PageInfo; link: HTMLElement } | null>(null);
 	const timer = useRef(0);
 	const card = useRef<HTMLDivElement>(null);
 	/** The link the pointer is on (its card shown, or about to be). */
@@ -71,7 +69,7 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 			const page = pages().find((entry) => entry.slug === link.dataset.page);
 			if (!page) return;
 			pointed.current = link;
-			later(() => setShown({ page, anchor: link.getBoundingClientRect() }), SHOW_AFTER);
+			later(() => setShown({ page, link }), SHOW_AFTER);
 		};
 		const out = (event: PointerEvent) => {
 			if (linkOf(event.target) && linkOf(event.target) !== linkOf(event.relatedTarget)) later(() => setShown(null), HIDE_AFTER);
@@ -81,15 +79,14 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 			pointed.current = null;
 			setShown(null);
 		};
-		// Scrolled: the card where its link is now; gone with it once it is out of sight. (Not gone at any scroll: the
-		// conversation scrolls itself as what is drawn in it settles, often just as the pointer comes to rest on a link.)
+		// Scrolled: the card goes with its link (AnchoredCard); gone once the link is out of sight. (Not gone at any scroll:
+		// the conversation scrolls itself as what is drawn in it settles, often just as the pointer comes to rest on a link.)
 		const away = () => {
 			const link = pointed.current;
 			if (!link?.isConnected) return gone();
 			const anchor = link.getBoundingClientRect();
 			const view = root.getBoundingClientRect();
 			if (anchor.bottom < view.top || anchor.top > view.bottom) return gone();
-			setShown((now) => (now ? { ...now, anchor } : now));
 		};
 		root.addEventListener('click', click);
 		root.addEventListener('keydown', key);
@@ -107,31 +104,20 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 		};
 	}, [root]);
 
-	// Under the link, or over it when there is no room below; kept within the window.
-	useLayoutEffect(() => {
-		const node = card.current;
-		if (!node || !shown) return;
-		const { anchor } = shown;
-		const height = node.offsetHeight;
-		const width = node.offsetWidth;
-		const below = anchor.bottom + GAP + height <= window.innerHeight - 8;
-		node.style.top = `${below ? anchor.bottom + GAP : Math.max(8, anchor.top - GAP - height)}px`;
-		node.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))}px`;
-		node.style.visibility = 'visible';
-	}, [shown]);
-
 	if (!shown) return null;
 	const { page } = shown;
 	const path = above(page, pages());
 	const facts = [page.draft ? t('草稿') : '', page.pubDate ?? '', ...(page.tags ?? []).map((tag) => `#${tag}`)].filter(Boolean);
-	return createPortal(
-		<div
+	// Under the link, or over it when there is no room below; kept within the window (AnchoredCard).
+	return (
+		<AnchoredCard
+			anchor={shown.link}
+			onClose={() => setShown(null)}
 			ref={card}
 			className="page-peek"
 			role="link"
 			tabIndex={-1}
 			aria-label={t('打开《{title}》', { title: page.title })}
-			style={{ visibility: 'hidden' }}
 			onPointerEnter={() => window.clearTimeout(timer.current)}
 			onPointerLeave={() => later(() => setShown(null), HIDE_AFTER)}
 			onClick={() => {
@@ -146,7 +132,6 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 			<div className="page-peek-title">{page.title}</div>
 			{page.description && <div className="page-peek-description">{page.description}</div>}
 			{facts.length > 0 && <div className="page-peek-facts">{facts.join(' · ')}</div>}
-		</div>,
-		uiLayer() ?? document.body,
+		</AnchoredCard>
 	);
 }

@@ -321,7 +321,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-page-chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ai-page-chip .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-page-chip:hover .ai-page-title, .ai-page-chip:focus-visible .ai-page-title { text-decoration: underline; text-underline-offset: 2px; }
-.page-peek { position: fixed; z-index: 60; width: 280px; padding: 14px 16px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; cursor: pointer; }
+.page-peek { z-index: 60; width: 280px; padding: 14px 16px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; cursor: pointer; }
 .page-peek-icon { display: block; margin-bottom: 8px; font-size: 26px; line-height: 1; }
 .page-peek-path { overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .page-peek-title { color: rgb(var(--black)); font-size: 14px; font-weight: 600; }
@@ -338,7 +338,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-cite-lines { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 /* One of lines not there (no such article, no such lines): the words as written, muted. */
 .ai-cite-unknown { color: rgb(var(--gray)); font-size: 12px; white-space: nowrap; }
-.cite-peek { position: fixed; z-index: 60; width: 340px; padding: 12px 14px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; cursor: pointer; }
+.cite-peek { z-index: 60; width: 340px; padding: 12px 14px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; cursor: pointer; }
 .cite-peek-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .cite-peek-title { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .cite-peek-section { flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }

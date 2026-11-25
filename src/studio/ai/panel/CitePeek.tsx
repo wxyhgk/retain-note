@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { t } from '@blog/i18n/index.mjs';
-import { uiLayer } from '@studio/lib/utils';
+import { AnchoredCard } from '../../ui/anchored-card';
 import { renderAiMarkdown } from '../ai-markdown';
 import { linesCited, type LinesFound } from '../cited-lines';
 import { linesLabel } from '@blog/document/note-citations.ts';
@@ -18,10 +17,9 @@ import { linesLabel } from '@blog/document/note-citations.ts';
 
 const SHOW_AFTER = 180;
 const HIDE_AFTER = 150;
-const GAP = 6;
 
 type Cited = { slug: string; from: number; to: number };
-type Shown = { cited: Cited; anchor: DOMRect; found: LinesFound | null | 'reading' | 'failed' };
+type Shown = { cited: Cited; chip: HTMLElement; found: LinesFound | null | 'reading' | 'failed' };
 
 const citedOf = (chip: HTMLElement): Cited => ({ slug: chip.dataset.cite!, from: Number(chip.dataset.from), to: Number(chip.dataset.to) });
 
@@ -75,7 +73,7 @@ export function CitePeek({ open }: { open(slug: string, from: number, to: number
 			pointed.current = chip;
 			later(() => {
 				if (pointed.current !== chip || !chip.isConnected) return;
-				setShown({ cited, anchor: chip.getBoundingClientRect(), found: 'reading' });
+				setShown({ cited, chip, found: 'reading' });
 				linesCited(cited.slug, cited.from, cited.to).then(
 					(found) => setShown((now) => (now?.cited === cited ? { ...now, found } : now)),
 					() => setShown((now) => (now?.cited === cited ? { ...now, found: 'failed' } : now)),
@@ -102,14 +100,13 @@ export function CitePeek({ open }: { open(slug: string, from: number, to: number
 			pointed.current = null;
 			setShown(null);
 		};
-		// Scrolled (the conversation scrolls itself as what is drawn settles): the card where its chip is now; gone with
-		// it once it is out of sight.
+		// Scrolled (the conversation scrolls itself as what is drawn settles): the card goes with its chip (AnchoredCard);
+		// gone once the chip is out of sight, or gone from the page.
 		const away = () => {
 			const chip = pointed.current;
 			if (!chip?.isConnected) return gone();
 			const anchor = chip.getBoundingClientRect();
 			if (anchor.bottom < 0 || anchor.top > window.innerHeight) return gone();
-			setShown((now) => (now ? { ...now, anchor } : now));
 		};
 		// Clicked in the capture phase: before what is around it (a block's click, the page links' own).
 		document.addEventListener('click', click, true);
@@ -131,31 +128,20 @@ export function CitePeek({ open }: { open(slug: string, from: number, to: number
 		};
 	}, []);
 
-	// Under the chip, or over it when there is no room below; kept within the window.
-	useLayoutEffect(() => {
-		const node = card.current;
-		if (!node || !shown) return;
-		const { anchor } = shown;
-		const height = node.offsetHeight;
-		const width = node.offsetWidth;
-		const below = anchor.bottom + GAP + height <= window.innerHeight - 8;
-		node.style.top = `${below ? anchor.bottom + GAP : Math.max(8, anchor.top - GAP - height)}px`;
-		node.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))}px`;
-		node.style.visibility = 'visible';
-	}, [shown]);
-
 	if (!shown) return null;
 	const { cited, found } = shown;
 	const lines = typeof found === 'object' ? found?.lines : null;
 	const title = typeof found === 'object' && found ? found.title : cited.slug;
-	return createPortal(
-		<div
+	// Under the chip, or over it when there is no room below; kept within the window (AnchoredCard).
+	return (
+		<AnchoredCard
+			anchor={shown.chip}
+			onClose={() => setShown(null)}
 			ref={card}
 			className="cite-peek"
 			role="link"
 			tabIndex={-1}
 			aria-label={t('打开《{title}》，到第 {lines} 行', { title, lines: linesLabel(cited.from, cited.to).slice(1) })}
-			style={{ visibility: 'hidden' }}
 			onPointerEnter={() => window.clearTimeout(timer.current)}
 			onPointerLeave={() => later(() => setShown(null), HIDE_AFTER)}
 			onClick={() => {
@@ -174,7 +160,6 @@ export function CitePeek({ open }: { open(slug: string, from: number, to: number
 			<div className="cite-peek-foot">
 				{linesLabel(cited.from, lines?.to ?? cited.to)} · {t('点击跳到这里')}
 			</div>
-		</div>,
-		uiLayer() ?? document.body,
+		</AnchoredCard>
 	);
 }
