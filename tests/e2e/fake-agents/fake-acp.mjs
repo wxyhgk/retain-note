@@ -354,7 +354,20 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'image', mimeType: 'image/png', data: (await import('node:fs')).readFileSync(plot).toString('base64') } });
 			return { stopReason: 'end_turn' };
 		}
-				// A picture it drew on this machine, shown by its path.
+				// A numbered list, a table with formulas, code and two pictures: a part selected and copied as Markdown, the
+		// pictures shown large one after the other (after t3code's).
+		if (said.startsWith('图表')) {
+			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
+			const { writeFileSync } = await import('node:fs');
+			const { join } = await import('node:path');
+			const { tmpdir } = await import('node:os');
+			const square = join(tmpdir(), `retainnote-square-${process.pid}.svg`);
+			writeFileSync(square, '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#888"/></svg>');
+			const text = ['步骤：', '', '1. 优化结构', '2. 算频率', '3. 算单点', '', '| 方法 | 能量 $E$ |', '| --- | --- |', '| B3LYP | $-76.4$ |', '| PBE0 | $-76.3$ |', '', '```python', 'print(1)', '```', '', `![势能曲线](${plot})`, '', `![方块](${square})`, '', '完了。'].join('\n');
+			await words('agent_message_chunk', text);
+			return { stopReason: 'end_turn' };
+		}
+		// A picture it drew on this machine, shown by its path.
 		if (said.startsWith('画图')) {
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
 			await words('agent_message_chunk', `图画好了：\n\n![势能曲线](${plot})`);

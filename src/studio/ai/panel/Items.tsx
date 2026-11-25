@@ -14,6 +14,7 @@ import { Permission, Question } from './AskingItems';
 import { Changes } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
+import { pasteLabel } from './paste-label.ts';
 import { RetryNotice } from './RetryNotice';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
@@ -155,7 +156,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 			{/* What was pasted at length: folded, opened to be read. */}
 			{(item.pastes ?? []).map((paste, at) => (
 				<details key={at} className="ai-paste">
-					<summary>{t('已粘贴 {count} 行', { count: paste.replace(/\n+$/u, '').split('\n').length })}</summary>
+					<summary>{pasteLabel(paste)}</summary>
 					<pre>{paste}</pre>
 				</details>
 			))}
@@ -301,7 +302,7 @@ function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thou
 	const [open, setOpen] = useState(false);
 	const line = open ? '' : thoughtLine(item.text, thinking);
 	return (
-		<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`}>
+		<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`} data-thought={item.id}>
 			<button type="button" className="ai-thought-head" aria-expanded={open} title={open ? t('收起思考') : t('展开思考')} onClick={() => setOpen(!open)}>
 				<Shimmer className="ai-thought-title" text={t('思考')} active={thinking} />
 				{line && (

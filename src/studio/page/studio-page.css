@@ -543,3 +543,9 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .link-glance { position: fixed; z-index: 60; width: max-content; max-width: 320px; padding: 8px 10px; border-radius: 8px; background: var(--surface); box-shadow: var(--studio-shadow-pop); color: rgb(var(--black)); font-size: 13px; line-height: 1.5; pointer-events: none; }
 .link-glance-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .link-glance-words { display: -webkit-box; margin-top: 2px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+
+/* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md): the terminal's 问 AI on lines selected (terminal.ts) ---- */
+.terminal-screen { position: relative; }
+.terminal-ask { position: absolute; right: 16px; z-index: 5; height: 24px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: #2a2e36; color: #e6e8ec; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.terminal-ask:hover { background: #3a3f49; }
+.terminal-ask[hidden] { display: none; }

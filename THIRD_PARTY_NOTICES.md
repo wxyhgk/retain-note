@@ -298,6 +298,11 @@ SOFTWARE.
 | `src/studio/ai/panel/Composer.tsx`（@ 别的对话、从列表拖进来） | `apps/web/src/lib/threadContextAttachment.ts`、`components/chat/threadContextDrag.ts`（只借思路） |
 | `src/studio/ai/panel/ToolItems.tsx`（计划「存成页面」） | `apps/web/src/components/chat/ProposedPlanCard.tsx`（只借思路） |
 | `src/studio/page/early-watch.mjs`（代码的一部分没载入时重新载入一次） | `apps/web/src/lib/chunkReloadGuard.ts` |
+| `src/studio/ai/panel/chat-find.ts`（`foldForFind`、`occurrencesOf`、`rangesIn`、标出找到的地方） | `packages/shared/src/threadSearch.ts`、`apps/web/src/components/chat/threadFindHighlights.ts` |
+| `src/studio/ai/panel/FindBar.tsx`（⌘F 在对话里找，去到那一处） | `apps/web/src/components/chat/ThreadFindBar.tsx`、`useThreadFindNavigation.ts`（只借思路） |
+| `src/studio/ai/panel/selection-copy.ts`、`src/studio/ai/ai-markdown.ts`（`listMark`、`tableMarkdown`：选中的一段复制成 Markdown，表格成表格） | `apps/web/src/markdown-clipboard.ts` |
+| `src/studio/panels/terminal-links.ts`（终端里的路径和网址） | `apps/web/src/terminal-links.ts` |
+| `src/studio/ai/panel/PictureViewer.tsx`、`picture-gallery.ts`（图片放大、拖动、左右翻） | `apps/web/src/components/chat/ZoomableImage.tsx`、`markdownImageGallery.ts` |
 
 ```
 MIT License

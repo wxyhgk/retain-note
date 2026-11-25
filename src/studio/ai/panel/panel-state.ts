@@ -1011,6 +1011,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		ask(text: string): void {
 			set({ draft: text, focusAsked: get().focusAsked + 1 });
 		},
+		/** Sends `text` with what is said next, as a paste (lines of the terminal, say), the input focused for the words. */
+		attach(text: string): void {
+			if (text.trim()) set({ pastes: [...get().pastes, text], focusAsked: get().focusAsked + 1 });
+		},
 	};
 
 	return { store, actions, panel, models: modelsHost };

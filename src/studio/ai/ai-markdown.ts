@@ -459,19 +459,64 @@ function markdownOf(node: Node): string {
 		case 'BR':
 			return '\n';
 		case 'LI':
-			return `\n- ${inner.trim()}`;
-		case 'P':
-		case 'DIV':
+			return `\n${listMark(node)}${inner.trim()}`;
 		case 'H1':
 		case 'H2':
 		case 'H3':
 		case 'H4':
-		case 'BLOCKQUOTE':
+		case 'H5':
+		case 'H6':
+			return inner.trim() ? `\n\n${'#'.repeat(Number(node.tagName[1]))} ${inner.trim()}\n\n` : '';
+		case 'TABLE':
+			return `\n\n${tableMarkdown(tableRows(node))}\n\n`;
+		// Rows of a table cut (a selection beginning in it): a table of those rows.
+		case 'TBODY':
+		case 'THEAD':
+		case 'TFOOT':
+			return node.closest('table') ? inner : `\n\n${tableMarkdown(tableRows(node))}\n\n`;
 		case 'TR':
+			return node.closest('table, tbody, thead, tfoot') ? inner : `\n\n${tableMarkdown([node])}\n\n`;
+		case 'P':
+		case 'DIV':
+		case 'BLOCKQUOTE':
 		case 'UL':
 		case 'OL':
 			return `\n\n${inner}\n\n`;
 		default:
 			return inner;
 	}
+}
+
+/**
+ * An item of a list's mark: `- `, or its number in a numbered list (its own, from where the list starts: an answer's
+ * list is drawn an item a block, each a list of one numbered on, `<ol start="3">`). After t3code's markdown-clipboard
+ * (MIT, THIRD_PARTY_NOTICES.md), which keeps a copy's numbering too.
+ */
+function listMark(item: Element): string {
+	const list = item.parentElement;
+	if (list?.tagName !== 'OL') return '- ';
+	const start = Number.parseInt(list.getAttribute('start') ?? '1', 10);
+	const at = [...list.children].filter((child) => child.tagName === 'LI').indexOf(item);
+	return `${(Number.isFinite(start) ? start : 1) + Math.max(0, at)}. `;
+}
+
+/** A table's rows, its head's first (or those under `node`: a part of one). */
+export function tableRows(node: Element): Element[] {
+	const table = node.tagName === 'TABLE' ? node : node.closest('table');
+	// Not a table's in one of its cells.
+	return [...node.querySelectorAll('tr')].filter((row) => (!table || row.closest('table') === table) && [...row.children].some((cell) => cell.tagName === 'TD' || cell.tagName === 'TH'));
+}
+
+/** A cell's words as Markdown on one line (its formulas as their TeX, a | in it escaped). */
+export function cellMarkdown(cell: Element): string {
+	return markdownOf(cell).replace(/\s*\n+\s*/gu, ' ').replace(/\|/gu, '\\|').trim();
+}
+
+/** Rows as a Markdown table: the first the head, under it the line of ---, each row as wide as the widest. */
+export function tableMarkdown(rows: Element[]): string {
+	const cells = rows.map((row) => [...row.children].filter((cell) => cell.tagName === 'TD' || cell.tagName === 'TH').map(cellMarkdown));
+	if (!cells.length) return '';
+	const width = Math.max(...cells.map((row) => row.length));
+	const line = (row: string[]) => `| ${Array.from({ length: width }, (_, at) => row[at] ?? '').join(' | ')} |`;
+	return [line(cells[0]!), `| ${Array.from({ length: width }, () => '---').join(' | ')} |`, ...cells.slice(1).map(line)].join('\n');
 }
