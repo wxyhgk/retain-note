@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉 |
+| `agent-sessions.mjs` | `AgentSessions`：开始、接着说（`wake`）、预先备好（`prepare`）、列出、找回 `chats/` 里的对话，闲着的适配器停掉（后台还有活的不停，最多 4 小时）；`goOnAfterRestart`：重启后接着做被打断的一轮、额度用完的到点接着做（要宿主给 `awake`）。学 t3code（MIT） |
 | `agent-session.mjs` | 每段对话（`AgentSession`）：开适配器、说话、问许可、问表单、插话、重试、回退、另开、换 AI、存盘 |
 | `transcript.mjs` | `Transcript`：一段对话的条目（按顺序、按 id 找），把 ACP 的更新（话、思考、工具调用、计划、提示、压缩上下文）变成条目，每次变化告诉跟随它的页面 |
 | `item-text.mjs` | 条目的文字，不用开对话就能算：`titleFrom`（对话的标题）、`trimmedDiff`（文件的改动只留改的几行）、`passageOf`（搜到的词前后一段） |
@@ -23,6 +23,9 @@
 | `pi-messages.mjs` | `plainTextAfterCalls`：pi 发给模型的话里，有的服务不收的地方改掉 |
 | `memory-gate.mjs` | `skipReason`：一轮说完，值不值得问模型「作者有没有说以后都要这样的话」（太短、闲聊、同一句问过、离上次太近、正有一个在问，都不问）；改编自 ReinAgent 的 `gating.ts`（MIT） |
 | `quiet.mjs` | `QUIET_MARKER`、`splitQuiet`：后台做的事（定时任务）没什么要告诉作者时，回答以 `[quiet]` 开头；改编自 OpenMuse 的 `prompts.py`（MIT） |
+| `background-work.mjs` | `leftRunning`：AI 的适配器进程组里、或它下面，除了 AI 自己（node、claude、codex、pi、MCP 服务）以外还在跑的程序；`listProcesses`（`ps`）。思路学 t3code（MIT） |
+| `usage-limits.mjs` | `usageLimitOf`：错误或回答是不是额度用完（Claude Code、Codex 的说法，配额的 429），几点恢复；`dueToGoOn`：到点该不该接着做。改编自 t3code（MIT），文件开头有出处 |
+| `redact.mjs` | `redacted`：AI 说的错误里的钥匙、登录地址遮掉，主目录写成 `~`，留最后 4 KB。改编自 t3code 的 `stderr.ts`（MIT） |
 | `atomic-write.mjs` | `atomicWriteText`：整个写进去或者不写（先写旁边的文件再换过去） |
 | `session-importers.mjs` | 读别的 AI 在这台电脑上留下的会话：Claude Code（`~/.claude/projects`）、Codex（`~/.codex/sessions`，大文件只读头尾）、pi（`~/.pi/agent/sessions`，只取会话现在所在的分支）、OpenCode（老的文件夹和 SQLite）。改编自 ReinAgent（MIT），文件开头有出处 |
 | `session-import.mjs` | 「导入其他 AI 的对话」：`sessionRoots`（各家会话在哪）、`scanSessions`、`chatItemsOf`（读出的会话变成对话的条目：说的话、回答、工具调用作为步骤）、`importedChatId`（由来源算出的 id，再导一次还是同一个）、`SessionImport`（列出、导入进 `ChatStore`；pi、Claude Code、Codex 的接上它们自己的会话，在原来的文件夹里接着说，接不上就交接要点） |

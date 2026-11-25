@@ -48,3 +48,17 @@ test('the browser tests: the stand-in adapters by their path, Claude on and talk
 	assert.equal(known.default, 'claude');
 	assert.deepEqual(known.listed.map((agent) => agent.acp), ['/fakes/pi-acp', '/fakes/claude-agent-acp', '/fakes/codex-acp']);
 });
+
+test('a turn cut off by a restart is gone on with unless turned off; turning it off leaves which AIs are on as they were', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	const settings = new AgentSettings(file, { env: {} });
+	assert.equal(await settings.goOnAfterRestart(), true);
+	assert.equal((await settings.shown()).goOnAfterRestart, true);
+	await settings.set({ on: ['codex'] });
+	const shown = await settings.set({ goOnAfterRestart: false });
+	assert.equal(shown.goOnAfterRestart, false);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true]]);
+	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['codex'], goOnAfterRestart: false });
+	await assert.rejects(settings.set({ goOnAfterRestart: 'no' }), /只能打开或关掉/u);
+	await assert.rejects(settings.set({}), /只能/u);
+});

@@ -130,6 +130,12 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		(await awake(params.id)).again();
 		return reply(202, { id: params.id });
 	});
+	// A turn its usage limit stopped: gone on with when that resets, or not (`auto`, 到点自动接着做).
+	api.post('/conversations/:id/limit/:item', async ({ params, json }) => {
+		const { auto } = await json();
+		if (typeof auto !== 'boolean') throw Object.assign(new Error(t('要说到点接着做还是不接着做')), { statusCode: 400 });
+		return (await conversations.find(params.id)).setLimit(params.item, { auto });
+	});
 	// Gone back to before something the author said (回退): it and what came after taken out, the files the turns since
 	// changed put back too when asked (`files`); what was said there given back, to be changed and said again.
 	api.post('/conversations/:id/rewind', async ({ params, json }) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Switch } from '@studio/ui/switch';
-import { listAgents, saveAgents, type AgentsShown } from '../../api/client';
+import { listAgents, saveAgents, saveGoOnAfterRestart, type AgentsShown } from '../../api/client';
 import { errorText, Status } from './Frame';
 
 const ABOUT: Record<string, string> = {
@@ -32,6 +32,15 @@ export function AgentsSettings() {
 		}
 	}
 
+	async function goOn(on: boolean): Promise<void> {
+		try {
+			setShown(await saveGoOnAfterRestart(on));
+			setStatus({ text: t('已保存。'), error: false });
+		} catch (error) {
+			setStatus({ text: errorText(error, t('没能保存')), error: true });
+		}
+	}
+
 	return (
 		<>
 			<p className="mb-3 text-xs leading-relaxed text-muted-foreground">{t('AI 面板默认用 pi。想在面板里也用 Claude Code 或 Codex，在这里打开：模型菜单的「程序」里就有它们，账号和模型在「模型和账号」里设。')}</p>
@@ -46,6 +55,15 @@ export function AgentsSettings() {
 					</li>
 				))}
 			</ul>
+			{shown && (
+				<div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted" id="agents-go-on">
+					<div className="grid min-w-0 gap-0.5">
+						<strong className="text-[13px] font-semibold text-accent-foreground">{t('重启后接着做')}</strong>
+						<span className="text-xs leading-normal text-muted-foreground">{t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}</span>
+					</div>
+					<Switch checked={shown.goOnAfterRestart !== false} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />
+				</div>
+			)}
 			<Status id="agents-status" {...status} />
 		</>
 	);

@@ -4,6 +4,7 @@
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -133,6 +134,29 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'usage_update', used: 170000, size: 200000, cost: { amount: state.spent, currency: 'USD' } });
 			await words('agent_message_chunk', '用了不少。');
 			return { stopReason: 'end_turn', usage: { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 5000, cachedWriteTokens: 0, totalTokens: 6500 } };
+		}
+		// t3code group A. Gone on with after RetainNote restarted (told to check what it did first), after its usage
+		// limit reset; its usage limit reached (in seconds, or hours: 很久), as Codex says it, or said as an answer as
+		// Claude Code does; work left running in the background (a `sleep`, in its own process group).
+		if (said.includes('RetainNote 刚才重启了')) {
+			await words('agent_message_chunk', '确认过了，接着做完了');
+			return { stopReason: 'end_turn' };
+		}
+		if (said.includes('额度已经恢复')) {
+			await words('agent_message_chunk', '额度恢复后接着做完了');
+			return { stopReason: 'end_turn' };
+		}
+		if (said.includes('额度用完')) {
+			throw new RequestError(-32603, `You've hit your usage limit. Upgrade to Pro or try again in ${said.includes('很久') ? '2 hours 30 minutes' : '2 seconds'}.`);
+		}
+		if (said.includes('额度回答')) {
+			await words('agent_message_chunk', "You've hit your 5-hour limit · resets 7:10am (Asia/Shanghai)");
+			return { stopReason: 'end_turn' };
+		}
+		if (said.includes('后台跑')) {
+			spawn('sleep', ['60'], { stdio: 'ignore' }).unref();
+			await words('agent_message_chunk', '在后台跑着');
+			return { stopReason: 'end_turn' };
 		}
 		// A turn gone wrong or stopped, gone on with (重试, 继续: @blog/agents/agent-sessions.mjs again): nothing said again.
 		if (said.includes('上一次回答中途出错或被停下了')) {

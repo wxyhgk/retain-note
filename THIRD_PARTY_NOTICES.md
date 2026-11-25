@@ -282,3 +282,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## t3code
+
+<https://github.com/pingdotgg/t3code>（commit 6667f3c），MIT License。下面这些改写自它（每个文件开头也写着出处）。它的名字、图标和外观是它的商标（它的 `TRADEMARK.md`），RetainNote 里都不用。
+
+| RetainNote 里的文件 | t3code 里的来源 |
+|---|---|
+| `packages/agents/redact.mjs`（错误里的钥匙、主目录、登录地址遮掉，留最后 4 KB） | `packages/provider-acp/src/server/stderr.ts` |
+| `packages/agents/usage-limits.mjs`（认出额度用完、读出几点恢复、到点该不该接着做） | `packages/client-runtime/src/state/threadExecution.ts`（Claude Code 的额度说法）、`apps/server/src/provider/codexUsageLimits.ts`（`codexMessageResetAt`）、`apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`（`reset after`）、`packages/provider-muse/src/server/usageLimits.ts`、`apps/server/src/orchestration-v2/UsageLimitRecoveryWorker.ts`（`limitRecoveryCommand`） |
+| `packages/agents/agent-sessions.mjs`（`goOnAfterRestart`：重启后接着做，5 分钟里最多 3 次）、`agent-session.mjs` 的 `AFTER_RESTART` | `apps/server/src/orchestration-v2/RestartContinuation.ts`（`CONTINUE_PROMPT`、`MAX_CONTINUATION_CHAIN`、`CONTINUATION_LOOP_WINDOW_MS`；只借思路和说法） |
+| `packages/agents/background-work.mjs`、`agent-sessions.mjs` 的 `#tidy`（AI 后台还有活就不停它，最多 4 小时） | `apps/server/src/orchestration-v2/ProviderSessionManager.ts`、`packages/provider-core/src/server/ProviderAdapter.ts`（`hasPendingBackgroundWork`；只借思路） |
+| `src/studio/ai/panel/Docks.tsx`（`LimitCard`，额度用完的卡片） | `apps/web/src/components/chat/UsageLimitRecoveryBanner.tsx`（只借样子） |
+
+```
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

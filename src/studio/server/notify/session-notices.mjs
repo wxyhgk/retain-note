@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { redacted } from '@blog/agents/redact.mjs';
 
 /**
  * 主动告诉你, of the AI panel's conversations (AgentSessions' hooks: `turnOver`, `changed`), from the server, so that
@@ -129,7 +130,8 @@ export function turnNotice(session) {
 	// What the turn ended with (what it changed, listed after it, is not).
 	const end = turn.findLast((item) => item.kind !== 'changes' && item.kind !== 'remembered' && item.kind !== 'memory' && item.kind !== 'notified');
 	if (end?.kind === 'error') {
-		return { kind: 'ai-done', title: t('AI 出错了：{title}', { title }), body: cut(String(end.message ?? '').split('\n')[0], 300), key: `ai-failed:${conversation}:${end.id}`, conversation };
+		// Sent on, maybe off this machine (QQ, a mail): no keys, no home folder in it (redact.mjs).
+		return { kind: 'ai-done', title: t('AI 出错了：{title}', { title }), body: cut(redacted(String(end.message ?? '')).split('\n')[0], 300), key: `ai-failed:${conversation}:${end.id}`, conversation };
 	}
 	if (end?.kind === 'stop') {
 		if (end.reason === 'cancelled') return null;

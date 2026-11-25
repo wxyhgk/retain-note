@@ -9,7 +9,7 @@ import { jsonOptions, request } from './http.ts';
 export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, RememberedFile, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
 /** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
-export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }> };
+export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }>; goOnAfterRestart?: boolean };
 
 export function listAgents(): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents');
@@ -18,6 +18,11 @@ export function listAgents(): Promise<AgentsShown> {
 /** Those of 高级 turned on (`on`, their ids), the others off. */
 export function saveAgents(on: string[]): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { on }));
+}
+
+/** Whether a turn RetainNote's restart cut off is gone on with once it is back (设置 › AI › 高级). */
+export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
+	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { goOnAfterRestart: on }));
 }
 
 
@@ -95,6 +100,11 @@ export function saveMemorySuggest(on: boolean): Promise<MemorySuggestShown> {
 /** The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again. */
 export async function againConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'again'), jsonOptions('POST', {}));
+}
+
+/** A turn its usage limit stopped (the error item `item`): gone on with when that resets (`auto`), or not. */
+export function setLimitAuto(id: string, item: string, auto: boolean): Promise<{ resetAt: number | null; auto: boolean }> {
+	return request(conversationApi(id, `limit/${encodeURIComponent(item)}`), jsonOptions('POST', { auto }));
 }
 
 /**

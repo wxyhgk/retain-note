@@ -919,3 +919,13 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-dock .ai-keys-hint { display: block; visibility: hidden; }
 .ai-dock .ai-question-key { display: inline-block; visibility: hidden; }
 .ai-dock .ai-permission:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-question-key { visibility: visible; }
+
+/* ---- t3code group A: a usage limit reached, above the input (Docks.tsx LimitCard; after t3code, MIT;
+   THIRD_PARTY_NOTICES.md) ---- */
+.ai-limit { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; border: 1px solid rgb(var(--gray-dark)); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 6px rgba(var(--black), 0.06); font-size: 12px; }
+.ai-limit-title { font-weight: 600; color: rgb(var(--black)); }
+.ai-limit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ai-limit-auto { display: inline-flex; align-items: center; gap: 5px; color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-limit-auto input { margin: 0; accent-color: rgb(var(--black)); }
+.ai-limit-actions button { padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.ai-limit-actions button:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }

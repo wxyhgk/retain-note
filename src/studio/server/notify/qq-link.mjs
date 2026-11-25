@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { redacted } from '@blog/agents/redact.mjs';
 import { QQ_API_BASES, QQ_TOKEN_BASE, QQBot } from './qq-bot.mjs';
 import { QQ_PORTAL, QQLogin } from './qq-login.mjs';
 import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf } from './qq-messages.mjs';
@@ -497,7 +498,8 @@ function turnOver(session) {
 			done = true;
 			stop?.();
 			const last = session.items.at(-1);
-			resolve({ error: session.state === 'failed' ? session.error || t('AI 出错了') : last?.kind === 'error' ? last.message || t('AI 出错了') : last?.kind === 'stop' && last.reason === 'cancelled' ? t('被停下了') : '' });
+			// Sent to QQ, off this machine: no keys, no home folder in it (redact.mjs).
+			resolve({ error: redacted(session.state === 'failed' ? session.error || t('AI 出错了') : last?.kind === 'error' ? last.message || t('AI 出错了') : last?.kind === 'stop' && last.reason === 'cancelled' ? t('被停下了') : '') });
 		};
 		stop = session.subscribe(check);
 		if (done) stop();
