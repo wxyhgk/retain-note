@@ -445,7 +445,9 @@ export class JobRuns {
 			}
 			entry.next = Date.now() + this.intervals[kind] * (probe.state === 'queued' ? 3 : 1);
 		} catch {
-			entry.next = Date.now() + 15_000;
+			// Its folder gone from under this look (the article renamed, published meanwhile): looked at again at once,
+			// where it went; else (something of this machine's went wrong) in a while.
+			entry.next = existsSync(join(this.#runDirectory(entry.slug, entry.id, entry.run), 'run.json')) ? Date.now() + 15_000 : 0;
 		} finally {
 			this.#busy.delete(key);
 		}
