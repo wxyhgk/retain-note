@@ -173,6 +173,18 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '查完了。');
 			return { stopReason: 'end_turn' };
 		}
+		// A turn with work, and what it used (turns' rows, clocks and details): a thought, two reads, a little wait (with
+		// 久一点: a while, for the clock at the end), an answer; its cost said apart, with the model (as Claude Code says
+		// them), its tokens with its answer.
+		if (said.startsWith('干点活')) {
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '先读两个文件。' }, messageId: `work-thought-${state.turns}` });
+			for (const name of ['a.md', 'b.md']) await update({ sessionUpdate: 'tool_call', toolCallId: `work-read-${state.turns}-${name}`, title: `Read ${name}`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/${name}` }] });
+			await pause(said.includes('久一点') ? 3200 : 1100);
+			state.spent = (state.spent ?? 0) + 0.0123;
+			await update({ sessionUpdate: 'usage_update', used: 30000, size: 200000, cost: { amount: state.spent, currency: 'USD' }, _meta: { '_claude/model': 'claude-small-20261101' } });
+			await words('agent_message_chunk', '读完了，两个文件都在。');
+			return { stopReason: 'end_turn', usage: { inputTokens: 800, outputTokens: 420, cachedReadTokens: 11200, cachedWriteTokens: 0, totalTokens: 12420 } };
+		}
 		// Thinking in paragraphs, slowly (what the stretch's row says as it goes: the latest whole paragraph's first line,
 		// a heading), a file read going on (by what it was asked), then the answer in one large piece (shown in slices).
 		if (said.startsWith('慢慢想')) {

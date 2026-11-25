@@ -12,7 +12,7 @@ import { handoffOf } from './handoff.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
 import { Transcript } from './transcript.mjs';
 import { refusedByService } from './refused.mjs';
-import { UsageMeter } from './usage-meter.mjs';
+import { addTurnUsage, UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -102,7 +102,15 @@ export class AgentSession {
 	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
 	usageLog = null;
 	/** What its turns used, as its agent says it (usage-meter.mjs), noted where AgentSessions' `usageLog` is. */
-	#meter = new UsageMeter((entry) => this.#noteUsage(entry));
+	#meter = new UsageMeter((entry) => {
+		// What the conversation's cost grew by meanwhile (Claude Code's, said apart from its tokens): the turn's.
+		if (!entry.turn && this.#turnSpent && Number.isFinite(entry.cost) && entry.cost > 0) {
+			this.#turnSpent = { cost: this.#turnSpent.cost + entry.cost, currency: entry.currency || this.#turnSpent.currency || 'USD' };
+		}
+		this.#noteUsage(entry);
+	});
+	/** While a turn goes on: what its agent said it cost meanwhile (kept with the turn as it ends: #turnEnds). */
+	#turnSpent = null;
 	/** What was said, as of when `updated` was last set (saidKey): a save with nothing new said keeps `updated`. */
 	#said = '';
 	#child = null;
@@ -469,7 +477,7 @@ export class AgentSession {
 		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
 		// from what was said before this (handoff.mjs).
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
-		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}) };
+		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}), turn: this.#turnBegins() };
 		this.#add(asked);
 		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(opinions.length ? { opinions } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 		if (!command) this.#forgot = false;
@@ -590,6 +598,9 @@ export class AgentSession {
 			else if (!AFTER_TURN.has(this.items[at].kind)) break;
 		}
 		this.#drop(gone);
+		// Begun again (how long it takes, from now), what it used before kept to be added to.
+		const { endedAt: _endedAt, ended: _ended, ...before } = this.items[asked].turn ?? {};
+		this.#put({ ...this.items[asked], turn: { ...before, ...this.#turnBegins() } }, true);
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI chosen to try it again): what was asked told it
 		// again, with the gist of what came before (handoff.mjs), as a first thing said to it is.
@@ -735,6 +746,32 @@ export class AgentSession {
 		this.#tell({ type: 'gone', ids: [...ids] });
 	}
 
+	/**
+	 * A turn begun: when, by which AI, with which model as chosen in the conversation (kept with what the author said, its
+	 * `turn`); what it costs meanwhile counted from nothing.
+	 * @returns {import('@blog/agent-protocol/conversation.ts').TurnRecord}
+	 */
+	#turnBegins() {
+		this.#turnSpent = { cost: 0, currency: '' };
+		const option = this.#shownOptions().find((entry) => entry.category === 'model' && entry.type === 'select');
+		const value = option ? String(option.currentValue ?? '') : '';
+		return { startedAt: Date.now(), agent: { id: this.agent.id, name: this.agent.name }, ...(value ? { model: { value, name: this.#modelName() || value } } : {}) };
+	}
+
+	/**
+	 * The turn going on over (`ended`: done, stopped, failed): when, and what it used (`used`: what its agent said with
+	 * its answer, UsageMeter.turnUsed; and what it cost meanwhile), kept with what the author said to begin it. Once.
+	 */
+	#turnEnds(ended, used = null) {
+		const spent = this.#turnSpent;
+		this.#turnSpent = null;
+		const at = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+		const asked = at < 0 ? null : this.items[at];
+		if (!asked?.turn || asked.turn.endedAt) return;
+		const usage = addTurnUsage(asked.turn.usage, used, spent);
+		this.#put({ ...asked, turn: { ...asked.turn, endedAt: Date.now(), ended, ...(usage ? { usage } : {}) } }, true);
+	}
+
 	/** The host told a turn is over (`turnOver`), however it ended. */
 	#over() {
 		try {
@@ -752,8 +789,10 @@ export class AgentSession {
 				// Stopped by force meanwhile (#forceStop): over already.
 				if (this.#turns !== turnNumber) return;
 				this.#settle();
-				this.#meter.turnUsed(done);
+				const used = this.#meter.turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
+				// Over: done, stopped (cancelled), or gone wrong (cut off by its tokens, refused, nothing said).
+				this.#turnEnds(done.stopReason === 'cancelled' ? 'stopped' : done.stopReason !== 'end_turn' || !turn.length ? 'failed' : 'done', used);
 				if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
 				else if (!turn.length) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 没有回答：可能是 API key 不对、模型用不了，或者连不上网络', { name: this.agent.name }) });
@@ -777,6 +816,7 @@ export class AgentSession {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
 				this.#settle();
 				const message = this.#why(error);
+				this.#turnEnds('failed');
 				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx).
 				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}) });
 				this.#changed();
@@ -900,6 +940,7 @@ export class AgentSession {
 	#forceStop() {
 		this.#turns += 1;
 		this.#settle();
+		this.#turnEnds('stopped');
 		this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停不下来，已经强制停下', { name: this.agent.name }), description: t('再说话时会重新接上这个对话。') });
 		this.#setState('idle');
 		this.sleep('SIGKILL');
@@ -1003,6 +1044,7 @@ export class AgentSession {
 		for (const answer of this.#asked.values()) answer(null);
 		if (this.state === 'closed' || this.state === 'failed') return;
 		this.#settle();
+		if (this.state === 'running') this.#turnEnds('failed');
 		this.error = this.#why(error ?? new Error(t('它结束了')));
 		this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 停了：{error}', { name: this.agent.name, error: this.error }) });
 		this.#setState('failed');

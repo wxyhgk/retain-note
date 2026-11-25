@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { AsideRecord, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 
 type QuestionItem = Extract<ConversationItem, { kind: 'question' }>;
-type Row = { work: ConversationItem[] } | { item: ConversationItem };
+type Row = import('./turn-layout').Row;
 
 /** One thing asked in a conversation, as the list of what was asked shows it (AiPanel.tsx AskedList). */
 export type Asked = {

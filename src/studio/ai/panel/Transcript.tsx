@@ -24,29 +24,16 @@ import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
 import { useStableTitle } from './use-stable-title';
 import { doneLabel, goingLabel } from './work-label';
+import { laidOut, rowKey, turnOf, turnsEnded, WORK_KINDS, type Row } from './turn-layout';
+import { RunningClock, SwitchRow, TurnHeadRow } from './TurnChrome';
 import { type PanelActions, type PanelState } from './panel-state';
 
-/** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
-const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
 	{ icon: TextQuote, text: t('总结这一页') },
 	{ icon: ScanSearch, text: t('检查这篇的公式和单位有没有错') },
 	{ icon: Calculator, text: t('把页面里的计算重新跑一遍，核对结果') },
 	{ icon: BookOpenCheck, text: t('找出正文里引用了却没在 refs.bib 里的文献') },
 ];
-/** What the conversation shows: what is said as it is, each stretch of work (the items between what is said) one row. */
-function laidOut(items: ConversationItem[]): Array<{ work: ConversationItem[] } | { item: ConversationItem }> {
-	const rows: Array<{ work: ConversationItem[] } | { item: ConversationItem }> = [];
-	for (const item of items) {
-		const last = rows.at(-1);
-		// Subagents at work: in the conversation, not folded in with the steps.
-		if (!WORK_KINDS.has(item.kind) || (item.kind === 'tool' && item.subagents)) rows.push({ item });
-		else if (last && 'work' in last) last.work.push(item);
-		else rows.push({ work: [item] });
-	}
-	return rows;
-}
-
 /**
  * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
  * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
@@ -259,9 +246,6 @@ function PictureDialog({ picture, onClose }: { picture: { src: string; alt: stri
 
 /** Within this of its end, the conversation is at its end (kept there as it grows). */
 const NEAR_END = 40;
-/** A row of the conversation as it is laid out: a stretch of work, or an item. */
-type Row = ReturnType<typeof laidOut>[number];
-const rowKey = (row: Row) => ('work' in row ? row.work[0]!.id : row.item.id);
 
 /** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
 const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
@@ -271,6 +255,8 @@ const ROW_PARTS = {
 	List: RowList,
 	Item: (props: HTMLAttributes<HTMLDivElement>) => <div {...props} className="ai-row" />,
 	Header: () => <div className="ai-items-start" />,
+	// While a turn goes on, how long so far; its place kept after (TurnChrome.tsx).
+	Footer: ({ context }: { context?: { since: number | null } }) => <RunningClock since={context?.since ?? null} />,
 };
 
 /** The rail is shown from so many things said on. */
@@ -445,13 +431,20 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const fresh = far !== null && items.length > far.at;
 	/** The stretches of work opened (by their first step). */
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	/** Finished turns the author folded or opened (by what began each); the others: the last open, those before folded. */
+	const [turnsOpen, setTurnsOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
 	const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null);
 	/**
 	 * Something of what the AI said selected: buttons over it, to quote it in what is said next, or to ask of it beside
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
-	const rows = useMemo(() => laidOut(items), [items]);
+	const rows = useMemo(() => laidOut(items, (id, latest) => turnsOpen.get(id) ?? latest), [items, turnsOpen]);
+	/** The answers that end turns: who answered, how long, what it used, under each. */
+	const ended = useMemo(() => turnsEnded(items), [items]);
+	/** While a turn goes on: when it began (the clock at the end). */
+	const since = conversation?.state === 'running' ? (items.findLast((item): item is Extract<ConversationItem, { kind: 'user' }> => item.kind === 'user' && !item.steer)?.turn ?? null) : null;
+	const clock = useMemo(() => ({ since: since && !since.endedAt ? since.startedAt : null }), [since]);
 	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
 	const asidesBy = useMemo(() => {
 		const by = new Map<string, AsideRecord[]>();
@@ -484,9 +477,24 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		}, 400);
 	}
 	/** A line of the 要点 clicked: the item it is from scrolled to and shown (a step of work: its row). */
+	/** What is to be gone to once its turn, folded, is open. */
+	const goingTo = useRef<string | null>(null);
+	useEffect(() => {
+		const id = goingTo.current;
+		goingTo.current = null;
+		if (id) goToItem(id);
+	}, [rows]);
 	function goToItem(id: string): void {
-		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id : row.work.some((item) => item.id === id)));
-		if (index < 0) return;
+		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id : 'work' in row && row.work.some((item) => item.id === id)));
+		if (index < 0) {
+			// Of a turn folded: the turn opened, then gone to (once it is laid out again, below).
+			const turn = turnOf(items, id);
+			if (turn && turnsOpen.get(turn) !== true) {
+				goingTo.current = id;
+				setTurnsOpen((now) => new Map(now).set(turn, true));
+			}
+			return;
+		}
 		const row = rows[index]!;
 		const item = 'item' in row ? row.item : null;
 		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
@@ -542,6 +550,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	useLayoutEffect(() => {
 		setFar(null);
 		setOpened(new Set());
+		setTurnsOpen(new Map());
 	}, [conversation?.id]);
 
 	/** A stretch opened or closed. */
@@ -610,11 +619,16 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					itemSize={(element) => element.getBoundingClientRect().height}
 					increaseViewportBy={{ top: 800, bottom: 800 }}
 					components={ROW_PARTS}
+					context={clock}
 					itemContent={(_, row) =>
 						'work' in row ? (
 							<WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} />
+						) : 'head' in row ? (
+							<TurnHeadRow head={row.head} onToggle={() => setTurnsOpen((now) => new Map(now).set(row.head.id, !row.head.open))} />
+						) : 'switched' in row ? (
+							<SwitchRow line={row.switched} />
 						) : (
-							<Item {...itemProps(row.item, state.items, asidesBy)} />
+							<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
 						)
 					}
 					rangeChanged={(range) => setTopRow(range.startIndex)}

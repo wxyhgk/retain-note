@@ -664,3 +664,68 @@ test('listed while one is read back (opened just then): it is in the list, once'
 		assert.deepEqual((await listing).map((entry) => entry.id), [said.id]);
 	}
 });
+
+test('each turn kept with what was said to begin it: when, by which AI and model, how it ended, what it used as its agent said it; kept in chats/ and read back; a conversation of before, none', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const turnOf = (text) => session.items.findLast((item) => item.kind === 'user' && item.text === text).turn;
+
+	// Its tokens with its answer, what it cost said apart (as Claude Code says it): both the turn's.
+	const before = Date.now();
+	session.prompt('用量');
+	assert.equal(turnOf('用量').endedAt, undefined);
+	await until(session, (s) => s.state === 'idle');
+	const used = turnOf('用量');
+	assert.ok(used.startedAt >= before && used.endedAt >= used.startedAt);
+	assert.deepEqual({ ...used, startedAt: 0, endedAt: 0 }, {
+		startedAt: 0,
+		endedAt: 0,
+		ended: 'done',
+		agent: { id: 'claude', name: 'Claude' },
+		model: { value: 'small', name: 'Small' },
+		usage: { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, tokens: true, cost: { amount: 0.42, currency: 'USD' } },
+	});
+	// Another model chosen: the next turn's.
+	await session.configure('model', 'large');
+	// A turn its agent says nothing of: when, and how it ended, only.
+	session.prompt('你好');
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(turnOf('你好').ended, 'done');
+	assert.deepEqual(turnOf('你好').model, { value: 'large', name: 'Large' });
+	assert.equal(turnOf('你好').usage, undefined);
+	// Stopped: so; gone on with (继续): begun again, ended again.
+	session.prompt('慢慢来');
+	await until(session, (s) => s.items.some((item) => item.id === 'slow'));
+	session.cancel();
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(turnOf('慢慢来').ended, 'stopped');
+	const stopped = turnOf('慢慢来').endedAt;
+	session.again();
+	assert.equal(turnOf('慢慢来').ended, undefined);
+	await until(session, (s) => s.state === 'idle');
+	assert.equal(turnOf('慢慢来').ended, 'done');
+	assert.ok(turnOf('慢慢来').startedAt >= stopped);
+	// Words in between (插话) begin no turn.
+	assert.ok(session.items.filter((item) => item.kind === 'user').every((item) => item.turn));
+
+	// Kept, and read back as it was.
+	sessions.closeAll();
+	const record = JSON.parse(await readFile(join(cwd, 'chats', session.id, 'ai', 'conversation.json'), 'utf8'));
+	assert.equal(record.items.find((item) => item.kind === 'user' && item.text === '用量').turn.usage.cost.amount, 0.42);
+	const again = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => again.closeAll());
+	const back = await again.find(session.id);
+	assert.deepEqual(back.items.find((item) => item.kind === 'user' && item.text === '用量').turn, used);
+
+	// A conversation kept before turns were: read back as it was, without them.
+	const old = { ...record, id: 'chat-20261101-120000', items: record.items.map(({ turn: _turn, ...item }) => item) };
+	await mkdir(join(cwd, 'chats', old.id, 'ai'), { recursive: true });
+	await writeFile(join(cwd, 'chats', old.id, 'ai', 'conversation.json'), JSON.stringify(old));
+	await writeFile(join(cwd, 'chats', old.id, 'index.md'), '---\ntitle: 旧的\n---\n');
+	const read = await again.find(old.id);
+	assert.ok(read.items.length > 0 && read.items.every((item) => !('turn' in item)));
+});

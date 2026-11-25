@@ -4,7 +4,7 @@ import { BellRing, ChevronDown, Eye, FilePlus2, GitBranch, MessageCircleQuestion
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
-import type { AsideRecord, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
@@ -21,6 +21,7 @@ import { usePacedText } from './paced-text';
 import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
 import { CopyAct } from './copy-button';
+import { AnswerDetails } from './TurnChrome';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -191,7 +192,7 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 	);
 }
 
-function Message({ item, last, latest, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[] }) {
+function Message({ item, last, latest, asides, turn, worked }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean }) {
 	const { actions, conversation } = useItems();
 	const streaming = last && conversation?.state === 'running';
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
@@ -211,6 +212,8 @@ function Message({ item, last, latest, asides }: { item: Extract<ConversationIte
 					<CopyAct copy={() => actions.copyTurn(item.id, null)} />
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
 					{!(last && conversation?.state === 'running') && <Act icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} />}
+					{/* The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx). */}
+					{turn && <AnswerDetails turn={turn} worked={worked ?? false} />}
 				</div>
 			)}
 			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
@@ -410,7 +413,7 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
  * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
@@ -422,7 +425,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
 	// The latest answer: its actions shown always (the others', on hover).
 	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message') === item;
-	return { item, last: end === item, ...(latest ? { latest } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
+	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
+	return { item, last: end === item, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -476,13 +481,13 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} latest={latest ?? false} asides={asides} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} />;
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':

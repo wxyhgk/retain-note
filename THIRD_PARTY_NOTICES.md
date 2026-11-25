@@ -177,6 +177,8 @@ SOFTWARE.
 | `src/studio/ai/panel/copy-button.tsx` | `packages/session-ui/src/components/copy-machine.ts`、`packages/session-ui/src/tools/tool-renderer.tsx`（`ConsoleOutput`、`ConsoleCopy`） |
 | `src/studio/ai/panel/Items.tsx`（`UserText`，长消息折叠） | `packages/session-ui/src/message/message-content.tsx`（`UserMessageFold`）、`components/message-part.css` |
 | `src/studio/ai/panel/Transcript.tsx`（⌘⌥[ ⌘⌥] 跳到上一句/下一句） | `packages/app/src/session/commands/use-session-commands.tsx`（只借思路） |
+| `src/studio/ai/panel/TurnChrome.tsx`（`SwitchRow`，换了模型的那条线） | `packages/session-ui/src/timeline-next/separator.tsx`（只借样子） |
+| `src/studio/ai/panel/TurnChrome.tsx`（`AnswerDetails`，回答下面的 AI · 模型 · 用时 · tok/s） | `packages/session-ui/src/message/message-content.tsx`（只借样子） |
 
 ```
 MIT License
@@ -219,6 +221,9 @@ SOFTWARE.
 | `src/studio/ai/panel/Transcript.tsx`（`SaidRail`）、`src/studio/ai/ai-panel.css`（`.ai-rail*`） | `packages/client/ui-chat/src/client/chat/TurnNavigator.tsx`、`TurnNavigator.module.css` |
 | `src/studio/ai/ai-panel.css`（旧回答的操作按钮悬停才显示） | `packages/client/ui-chat/src/client/chat/MessageIconActions.module.css` |
 | `src/studio/ai/panel/ToolItems.tsx`（改动的 +N −M） | `packages/client/ui-tool/src/client/tool/components/ToolRow.tsx`（只借样子） |
+| `src/studio/ai/panel/turn-words.ts`（`durationParts`、`perSecond`、`shortTokens`、`cacheHitPercent`） | `packages/client/ui-chat/src/client/chat/message-chrome.ts`（`formatRunDuration`、`formatTokensPerSecond`）、`token-format.ts`（`formatTokens`、`formatCacheHitPercent`） |
+| `src/studio/ai/panel/turn-layout.ts`（一轮的那一行什么时候能整轮收起） | `packages/client/ui-chat/src/client/conversation-nodes/README.md`（Whole-Turn folding 的规则） |
+| `src/studio/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`、`UsagePill`）、`ai-panel.css` 里的 `.ai-turn-*`、`.ai-running-clock`、`.ai-usage-*` | `packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx`、`RunningStatus.tsx`、`TurnUsagePanel.tsx` 和它们的 `.module.css` |
 
 ```
 MIT License

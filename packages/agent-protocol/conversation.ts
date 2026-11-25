@@ -59,8 +59,12 @@ export type Subagent = { id: string; name: string; task: string; status: 'waitin
 
 /** What a conversation is made of, in order. */
 export type ConversationItem =
-	/** `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). */
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string }
+	/**
+	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). `turn`: the
+	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
+	 * kept before 2026-11-25.
+	 */
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
 	| { kind: 'message'; id: string; text: string; quiet?: number }
 	| { kind: 'thought'; id: string; text: string }
@@ -95,6 +99,20 @@ export type ConversationItem =
 	 * conversation, a page); `told` once its AI has been told of it (with what was said next).
 	 */
 	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; told?: boolean };
+
+/**
+ * A turn, kept with what the author said to begin it (AgentSession, @blog/agents/agent-session.mjs): when it began and
+ * ended (ms), how (`done`; `stopped`, by the author or cut off; `failed`), the AI and the model it was had with (the
+ * model as chosen in the conversation: its value and name), what it used as its agent said it. Gone on with (重试,
+ * 继续): begun again, what it used added to.
+ */
+export type TurnRecord = { startedAt: number; endedAt?: number; ended?: 'done' | 'stopped' | 'failed'; agent?: { id: string; name: string }; model?: { value: string; name: string }; usage?: TurnUsage };
+/**
+ * What a turn used, as its agent said it (@blog/agents/usage-meter.mjs addTurnUsage): its tokens (`input` those not
+ * read from the cache; `tokens` whether they were said at all: Claude Code may say only what it cost), the model the
+ * agent said it used, what it cost.
+ */
+export type TurnUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; tokens?: true; model?: string; cost?: { amount: number; currency: string } };
 
 /** A file of the memory a turn wrote (the `remembered` item). */
 export type RememberedFile = { path: string; before: string | null; after: string | null; added: string[]; removed: string[]; more?: number; large?: true };
