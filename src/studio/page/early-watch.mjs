@@ -10,10 +10,30 @@
  *   running at all after a long while: a plain screen over the page, 重新加载 or 最小启动 (安全模式, ?safe), or 继续等. It
  *   goes once the page runs. What goes wrong after that (an article that does not open) the page says itself.
  *
+ * - A part of the page's code that did not load (RetainNote's code changed while the page was open: the parts it loads
+ *   later are gone): the page loaded again, once, as t3code does (apps/web/src/lib/chunkReloadGuard.ts, MIT); not again
+ *   within a minute (sessionStorage), so a part that never loads does not reload it over and over.
+ *
  * @param {{ endpoint: string, where: string, recover: boolean, grace: number, slow: number, words: Record<string, string> }} options
  */
 export function earlyWatch(options) {
 	const MOST = 20;
+	/** How each browser says a module imported later did not load (Chromium, Firefox, Safari). */
+	const CHUNK_FAILED = ['Failed to fetch dynamically imported module', 'error loading dynamically imported module', 'Importing a module script failed'];
+	const RELOADED = 'retainnote.chunk-reloaded';
+	const chunkFailed = (message) => CHUNK_FAILED.some((prefix) => String(message || '').startsWith(prefix));
+	/** Loaded again, unless it was so within a minute (or nothing can be kept to tell: it might never stop). */
+	const reloadOnce = () => {
+		try {
+			const at = Number(sessionStorage.getItem(RELOADED)) || 0;
+			if (Date.now() - at < 60_000) return false;
+			sessionStorage.setItem(RELOADED, String(Date.now()));
+		} catch {
+			return false;
+		}
+		setTimeout(() => location.reload(), 50);
+		return true;
+	};
 	const told = new Set();
 	let last = '';
 
@@ -130,7 +150,12 @@ export function earlyWatch(options) {
 		const reason = event.reason;
 		const message = reason && typeof reason === 'object' && 'message' in reason ? String(reason.message) : String(reason);
 		tell('rejection', message, (reason && reason.stack) || '', '');
+		if (chunkFailed(message) && reloadOnce()) return;
 		wrong(message);
+	});
+	// Vite's own word for a part that did not load (its preloads): loaded again once, the error not thrown.
+	addEventListener('vite:preloadError', (event) => {
+		if (reloadOnce()) event.preventDefault();
 	});
 	if (options.recover) setTimeout(() => show(true), options.slow);
 }

@@ -10,7 +10,8 @@ import { keepText, keptText, forget } from '../../common/kept.ts';
 import { createStore, type Store } from '../../shell/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
-import type { AiPanelHost, ArticleRef, ChoiceStorage, ModelChoice, PanelServices, PanelState, Said } from './panel-types.ts';
+import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, PanelServices, PanelState, Said } from './panel-types.ts';
+import { keepDrafts } from './panel-drafts.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
@@ -55,8 +56,8 @@ const CONVERSATION_KEY = 'studio.ai.conversation';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
-export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions' | 'selecting'>): boolean {
-	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.selecting;
+export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions' | 'selecting' | 'chats'>): boolean {
+	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.selecting && !said.chats?.length;
 }
 
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
@@ -103,6 +104,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		files: [],
 		quotes: [],
 		pastes: [],
+		chats: [],
 		queued: [],
 		picking: { purpose: 'switch', at: 0 },
 		asides: [],
@@ -110,6 +112,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	});
 	const get = store.get;
 	const set = store.set;
+	// Each conversation its own draft (kept as another is opened, back when it is opened again).
+	keepDrafts(store);
 
 	let unfollow: (() => void) | null = null;
 	let starting: Promise<Conversation | null> | null = null;
@@ -336,7 +340,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 	async function submit(queue = false): Promise<void> {
-		const { draft, pictures, files, quotes, pastes } = get();
+		const { draft, pictures, files, quotes, pastes, chats } = get();
 		const text = draft.trim();
 		if (!text && !pastes.length) return;
 		// /goal: the Studio's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
@@ -345,7 +349,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: '' });
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
-		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes };
+		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}) };
 		const shown = get().conversation;
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
@@ -353,17 +357,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			// Words in between go alone: with something selected in the article (its chip shown), said once it is done, with it.
 			const { article, leftOut, selectionLeftOut } = get();
 			const selecting = Boolean(article && leftOut !== article.slug && !selectionLeftOut && host.hasSelection());
-			if (!queue && shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !selecting) await steer(shown.id, text);
-			else set({ queued: [...get().queued, selecting ? { ...said, selecting } : said], draft: '', pictures: [], files: [], quotes: [], pastes: [] });
+			if (!queue && shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !chats.length && !selecting) await steer(shown.id, text);
+			else set({ queued: [...get().queued, selecting ? { ...said, selecting } : said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] });
 			return;
 		}
-		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [] });
+		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] });
 		await send(said);
 	}
 
 	/** Back where it was typed, not said (failed, or taken back from the queue). */
 	function unsay(said: Said): void {
-		set({ draft: said.text, pictures: said.pictures, files: said.files, quotes: said.quotes, pastes: said.pastes });
+		set({ draft: said.text, pictures: said.pictures, files: said.files, quotes: said.quotes, pastes: said.pastes, chats: said.chats ?? [] });
 	}
 
 	/**
@@ -401,7 +405,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					...(named.length ? { mentions: named.map((entry) => entry.slug) } : {}),
 					...(widgets.length ? { widgets } : {}),
 				},
-				{ pictures, files, quotes, pastes },
+				{ pictures, files, quotes, pastes, ...(said.chats?.length ? { chats: said.chats.map((chat) => chat.id) } : {}) },
 			);
 			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
 		} catch (error) {
@@ -740,7 +744,24 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		unquote: (at: number) => set({ quotes: get().quotes.filter((_, index) => index !== at) }),
 		paste: (text: string) => set({ pastes: [...get().pastes, text] }),
+		/**
+		 * Typed or pasted with nothing to take it, the panel looked at last (type-to-input.ts): put at the end of what is
+		 * written, the input given the keys. Pasted at length (a log, an output): a chip, as pasted in the input.
+		 */
+		typeAtEnd(text: string, pasted = false): void {
+			if (pasted && (text.split('\n').length >= PASTE_LINES || text.length >= PASTE_CHARACTERS)) set({ pastes: [...get().pastes, text], focusAsked: get().focusAsked + 1 });
+			// After what is written (the input's Markdown ends its last paragraph with a line end: not one more line).
+			else set({ draft: get().draft.replace(/\n+$/u, '') + text, focusAsked: get().focusAsked + 1 });
+		},
 		unpaste: (at: number) => set({ pastes: get().pastes.filter((_, index) => index !== at) }),
+		/** Other conversations named (@, or dragged in from the list): given with what is said next, each a file of what was said in it. Not this one. */
+		nameChats(chats: ChatRef[]): void {
+			const shown = get().conversation?.id;
+			const now = get().chats;
+			const added = chats.filter((chat) => chat.id !== shown && !now.some((known) => known.id === chat.id));
+			if (added.length) set({ chats: [...now, ...added].slice(0, 3), focusAsked: get().focusAsked + 1 });
+		},
+		unnameChat: (id: string) => set({ chats: get().chats.filter((chat) => chat.id !== id) }),
 		/** Taken back from the queue, to be changed (or left unsaid). */
 		unqueue(id: string): void {
 			const said = get().queued.find((entry) => entry.id === id);
@@ -853,6 +874,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		leaveOutSelection: () => set({ selectionLeftOut: true }),
 		articles: () => host.articles(),
 		openArticle: (slug: string) => host.openArticle(slug),
+		/** Whether a plan can be made a page here (not in a window of its own). */
+		canMakePages: () => Boolean(host.newPage),
+		/** A plan the AI made, 存成页面: a page of its steps as a to-do list (those done ticked), titled after the conversation. */
+		planToPage(entries: ReadonlyArray<{ content: string; status: string }>): void {
+			if (!host.newPage) return;
+			const title = t('计划：{title}', { title: get().conversation?.title || t('新对话') });
+			const body = `${entries.map((entry) => `- [${entry.status === 'completed' ? 'x' : ' '}] ${entry.content.replace(/\s*\n\s*/gu, ' ')}`).join('\n')}\n`;
+			void host.newPage(title, body);
+		},
 		openLines: (slug: string, from: number, to: number) => (host.openLines ? host.openLines(slug, from, to) : host.openArticle(slug)),
 		/** ⤢: the panel whole, in the middle; the conversation listed there (in chats/) though nothing was said yet. ⤡: back. */
 		toggleWhole(): void {

@@ -9,6 +9,7 @@ import { CitePeek } from './CitePeek';
 import { Composer } from './Composer';
 import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
+import { typeToInput } from './type-to-input';
 import { type PanelActions, type PanelState } from './panel-state';
 
 function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
@@ -60,6 +61,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 		pane.addEventListener('keydown', keyDown);
 		return () => pane.removeEventListener('keydown', keyDown);
 	}, [pane]);
+	// Typed or pasted with nothing to take it, the panel looked at last: into the input (type-to-input.ts).
+	useEffect(() => typeToInput(pane, (text, pasted) => actions.typeAtEnd(text, pasted)), [pane]);
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>

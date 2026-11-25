@@ -18,6 +18,8 @@ export type AiPanelHost = {
 	articles(): PageInfo[];
 	/** Opens one of the articles (from AI 问答, back in the editor). */
 	openArticle(slug: string): void;
+	/** A new page with `title` and `body` made and opened (a plan, 存成页面); none where pages cannot be made (a window of its own). */
+	newPage?(title: string, body: string): Promise<void>;
 	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
 	openLines?(slug: string, from: number, to: number): void;
 	/** Whether something is selected in the article open. */
@@ -133,6 +135,8 @@ export type PanelState = {
 	quotes: string[];
 	/** What was pasted at length (a log, an output), a chip each: said after what is said next. */
 	pastes: string[];
+	/** Other conversations named with @ (or dragged in from the list), a chip each: each given as a file of what was said in it. */
+	chats: ChatRef[];
 	/** Said while it worked, to one that cannot take words then: each said in turn once it is done. */
 	queued: Said[];
 	/**
@@ -155,7 +159,9 @@ export type Attachment = { id: string; file: File };
  * 整理成笔记's ask, which says where the note goes itself; `selecting`, queued while something was selected in the
  * article (said with it, so never as words in between).
  */
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; selecting?: boolean };
+/** Another conversation named with @ in what is said. */
+export type ChatRef = { id: string; title: string };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; selecting?: boolean };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the

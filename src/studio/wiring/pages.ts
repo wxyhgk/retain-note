@@ -309,6 +309,18 @@ export function createPages(studio: Studio) {
 	}
 
 	/** 页面 (/page): a page under the open one, linked where the caret is (and gone into, by the editor). */
+	/** A new page with `title` and `body` (a plan the AI made, 存成页面), at the top, gone into. */
+	async function newWith(title: string, body: string): Promise<void> {
+		const slug = freeSlug(autoSlug(), slugs());
+		try {
+			await trackWrite(() => createArticle(slug, title, '', { body }));
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : t('新建失败'), true);
+			return;
+		}
+		await enterNewPage(slug);
+	}
+
 	async function makePage(): Promise<{ slug: string; title: string; href: string } | null> {
 		const parent = session.slug;
 		if (!parent) return null;
@@ -598,5 +610,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, openHeading, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, openHeading, showPageMenu };
 }

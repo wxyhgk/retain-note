@@ -27,6 +27,7 @@ import { useStableTitle } from './use-stable-title';
 import { doneLabel, goingLabel } from './work-label';
 import { laidOut, rowKey, turnOf, turnsEnded, WORK_KINDS, type Row } from './turn-layout';
 import { RunningClock, SwitchRow, TurnHeadRow } from './TurnChrome';
+import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { type PanelActions, type PanelState } from './panel-state';
 
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
@@ -464,6 +465,72 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const [askedOpen, setAskedOpen] = useState(false);
 	useEffect(() => setAskedOpen(false), [conversation?.id]);
 
+	/**
+	 * Opened again where it was being read (reading-place.ts), when nothing came since; else at its end. Where it is read
+	 * kept as it is scrolled (a while after), forgotten at its end; the line read kept in place as the width changes.
+	 */
+	const [scroller, setScroller] = useState<HTMLElement | null>(null);
+	// Read once, as the list is made for a conversation (its key; once its items are there): not again as it grows.
+	// The place it was left at, looked for in its rows as they come (the first drawn after another is opened may still be
+	// the other's); not found within a few seconds, at its end as before.
+	const placing = useRef<{ id: string; place: ReturnType<typeof placeOf>; since: number; done: boolean } | null>(null);
+	const restoring = useRef(false);
+	if (conversation && placing.current?.id !== conversation.id) {
+		const place = placeOf(conversation.id);
+		placing.current = { id: conversation.id, place, since: Date.now(), done: !place };
+	}
+	let openIndex = -1;
+	const placingNow = placing.current;
+	if (placingNow && !placingNow.done && placingNow.place && items.length) {
+		const at = openAt(placingNow.place, rows.map(rowKey), items.length);
+		if (at) openIndex = at.index;
+		else if (Date.now() - placingNow.since > 3000) placingNow.done = true;
+	}
+	const offsetInto = placingNow?.place?.offset ?? 0;
+	const opening = openIndex >= 0 ? { index: openIndex, align: 'start' as const } : { index: 'LAST' as const, align: 'end' as const };
+	// Found: that row brought to the top, then scrolled into as far as it was read, once it is on the page and measured
+	// (the list's own offset is applied to rows it has only guessed the heights of: off by as much again in a long answer).
+	useLayoutEffect(() => {
+		const at = placing.current;
+		if (!scroller || !at || at.done || openIndex < 0) return;
+		restoring.current = true;
+		virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
+		let frame = 0;
+		let tries = 0;
+		const settle = () => {
+			const element = scroller.querySelector<HTMLElement>(`[data-index="${openIndex}"]`);
+			if (element) {
+				const into = scroller.getBoundingClientRect().top - element.getBoundingClientRect().top;
+				if (Math.abs(into - offsetInto) > 1) scroller.scrollTop += offsetInto - into;
+			} else virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
+			tries += 1;
+			if (tries < 8) frame = requestAnimationFrame(settle);
+			else {
+				at.done = true;
+				restoring.current = false;
+			}
+		};
+		frame = requestAnimationFrame(settle);
+		return () => {
+			cancelAnimationFrame(frame);
+			restoring.current = false;
+		};
+	}, [scroller, openIndex, conversation?.id]);
+	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	function keepReadingPlace(node: HTMLElement): void {
+		if (placeTimer.current) clearTimeout(placeTimer.current);
+		const id = conversation?.id;
+		// Not while it is being put back where it was (nor before: the place would be lost).
+		if (!id || restoring.current || (placing.current?.id === id && !placing.current.done)) return;
+		placeTimer.current = setTimeout(() => {
+			const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_END;
+			const top = atEnd ? null : topRowOf(node);
+			const row = top ? rows[top.index] : undefined;
+			keepPlace(id, row && top ? { row: rowKey(row), offset: top.offset, count: items.length } : null);
+		}, 250);
+	}
+	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
+
 	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
 	function goTo(index: number, selector: string): void {
 		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
@@ -610,7 +677,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					aria-live="polite"
 					data={rows}
 					computeItemKey={(_, row) => rowKey(row)}
-					initialTopMostItemIndex={{ index: 'LAST', align: 'end' }}
+					initialTopMostItemIndex={opening}
+					scrollerRef={(node) => setScroller(node instanceof HTMLElement ? node : null)}
 					followOutput={(atBottom) => (atBottom ? 'auto' : false)}
 					atBottomThreshold={NEAR_END}
 					// Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above
@@ -633,6 +701,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					rangeChanged={(range) => setTopRow(range.startIndex)}
 					onScroll={(event) => {
 						const node = event.currentTarget as HTMLElement;
+						keepReadingPlace(node);
 						if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
 						else setFar(null);
 						setQuoting(null);

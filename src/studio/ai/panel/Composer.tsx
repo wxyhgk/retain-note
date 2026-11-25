@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ClipboardList, Goal, Paperclip } from 'lucide-react';
+import { ClipboardList, Goal, MessageCircle, Paperclip } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -12,6 +12,8 @@ import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEdi
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
+import { shell } from '../../shell/shell-state';
+import type { ChatRef } from './panel-types';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** The Studio's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
@@ -127,12 +129,30 @@ function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; 
 	);
 }
 
+/** MIME type of conversations dragged out of the chat list (shell/ChatList.tsx CHATS_DRAGGED): [{ id, title }]. */
+const CHATS_DRAGGED = 'application/x-retainnote-chats';
+
+/** Conversations dragged in from the chat list, as their ids and titles; none when it is not that. */
+function chatsDragged(transfer: DataTransfer | null): ChatRef[] {
+	if (!transfer || ![...transfer.types].includes(CHATS_DRAGGED)) return [];
+	try {
+		const given: unknown = JSON.parse(transfer.getData(CHATS_DRAGGED) || '[]');
+		return Array.isArray(given) ? given.filter((chat): chat is ChatRef => typeof chat?.id === 'string').map((chat) => ({ id: chat.id, title: String(chat.title ?? '') })) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** What @ offers: a page (a link to it written), or another conversation (a chip: what was said in it given with what is said). */
+type Choice = { kind: 'page'; entry: PageInfo } | { kind: 'chat'; chat: ChatRef };
+const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.entry.slug}` : `chat:${choice.chat.id}`);
+
 /**
  * Where the author writes to the AI (AiPanel.tsx): the prompt with its chips (the article, the selection, pages named,
  * pictures, files, quotes), the model and effort menus, the goal, what is queued, how much of the context is used.
  */
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { conversation, article, leftOut, selected, selectionLeftOut, draft, status, pictures, files, quotes, pastes, queued } = state;
+	const { conversation, article, leftOut, selected, selectionLeftOut, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
 	const editor = useRef<PromptEditor | null>(null);
 	const [caret, setCaret] = useState<PromptCaret>({ before: '', first: true });
 	const [mentionAt, setMentionAt] = useState(0);
@@ -192,6 +212,19 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		);
 	});
 
+	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
+	for (const chat of chatsNamed) {
+		chips.push(
+			<span key={`chat-${chat.id}`} className="ai-chip ai-chat-chip" title={t('这个对话里说过的话会作为文件一起交给 AI')}>
+				<MessageCircle aria-hidden />
+				<span className="ai-chip-label">{t('对话：{title}', { title: chat.title || t('新对话') })}</span>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上对话「{title}」', { title: chat.title || t('新对话') })} onClick={() => actions.unnameChat(chat.id)}>
+					×
+				</button>
+			</span>,
+		);
+	}
+
 	const asked = mentionsClosed ? null : naming(caret.before, caret.before.length);
 	// Those named already (links in what is written): not offered again.
 	const named = asked ? mentionsIn(draft, pages) : [];
@@ -204,7 +237,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	};
 	// Something typed: those it matches best (by their letters or pinyin, fuzzy-find.ts) first, as found.
 	const unnamed = asked ? actions.articles().filter((entry) => !named.some((other) => other.slug === entry.slug)) : [];
-	const choices = asked
+	const pageChoices = asked
 		? (needle
 				? fuzzyFilter(
 						[...unnamed].sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0)),
@@ -214,6 +247,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				: unnamed.sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0))
 			).slice(0, 8)
 		: [];
+	// Other conversations (the chat list's, the latest first), after the pages: a few, those typed for when something is.
+	const otherChats = asked ? (shell.get().chats ?? []).filter((chat) => chat.id !== conversation?.id && !chatsNamed.some((named) => named.id === chat.id)) : [];
+	const chatChoices = asked ? (needle ? fuzzyFilter(otherChats, needle, { title: (chat) => chat.title || t('新对话') }).slice(0, 4) : otherChats.slice(0, 3)) : [];
+	const choices: Choice[] = [...pageChoices.map((entry): Choice => ({ kind: 'page', entry })), ...chatChoices.map((chat): Choice => ({ kind: 'chat', chat: { id: chat.id, title: chat.title } }))];
 	// A slash command its agent offers (/compact), typed at the start: chosen from a list as an article is with @.
 	const slash = mentionsClosed || !caret.first ? null : /^\/(\S*)$/u.exec(caret.before);
 	const commands = slash ? [...STUDIO_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !STUDIO_COMMANDS.some((own) => own.name === command.name))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
@@ -232,10 +269,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		return [...transfer.files];
 	}
 
-	/** `entry` named: the @ and what was typed after it, a link to it in their place (as Notion's page mentions). */
-	function mention(entry: PageInfo): void {
+	/**
+	 * `choice` named: a page, the @ and what was typed after it a link to it in their place (as Notion's page mentions);
+	 * another conversation, they taken away and it a chip.
+	 */
+	function mention(choice: Choice): void {
 		const at = naming(caret.before, caret.before.length);
-		editor.current?.mention(at ? caret.before.length - at.from : 0, entry.title, articleAddress(entry.kind, entry.slug));
+		const typed = at ? caret.before.length - at.from : 0;
+		if (choice.kind === 'page') editor.current?.mention(typed, choice.entry.title, articleAddress(choice.entry.kind, choice.entry.slug));
+		else {
+			editor.current?.replaceBefore(typed, '');
+			actions.nameChats([choice.chat]);
+		}
 		setMentionAt(0);
 	}
 
@@ -325,6 +370,12 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		key: keyDown,
 		paste: pasted,
 		drop(event) {
+			const dragged = chatsDragged(event.dataTransfer);
+			if (dragged.length) {
+				setDropping(false);
+				actions.nameChats(dragged);
+				return true;
+			}
 			const given = event.dataTransfer ? filesIn(event.dataTransfer) : [];
 			if (!given.length) return false;
 			setDropping(false);
@@ -340,7 +391,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		<div
 			className={cn('ai-composer', dropping && 'is-dropping')}
 			onDragOver={(event) => {
-				if (![...event.dataTransfer.items].some((item) => item.kind === 'file')) return;
+				if (![...event.dataTransfer.items].some((item) => item.kind === 'file') && ![...event.dataTransfer.types].includes(CHATS_DRAGGED)) return;
 				event.preventDefault();
 				event.dataTransfer.dropEffect = 'copy';
 				setDropping(true);
@@ -352,6 +403,12 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				setDropping(false);
 				// Taken by the input already.
 				if (event.defaultPrevented) return;
+				const dragged = chatsDragged(event.dataTransfer);
+				if (dragged.length) {
+					event.preventDefault();
+					actions.nameChats(dragged);
+					return;
+				}
 				const given = filesIn(event.dataTransfer);
 				if (!given.length) return;
 				event.preventDefault();
@@ -442,21 +499,31 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			{choices.length > 0 && (
 				<div className="ai-mention-menu" role="listbox" aria-label={needle ? t('页面') : t('最近')}>
 					{!needle && <div className="ai-mention-heading">{t('最近')}</div>}
-					{choices.map((entry, index) => (
+					{choices.map((choice, index) => (
 						<button
-							key={entry.slug}
+							key={choiceKey(choice)}
 							type="button"
 							role="option"
 							aria-selected={index === current}
-							className={cn('ai-mention', index === current && 'is-current')}
+							data-kind={choice.kind}
+							className={cn('ai-mention', choice.kind === 'chat' && 'ai-mention-chat', index === current && 'is-current')}
 							// Chosen before the input loses its caret.
 							onMouseDown={(event) => {
 								event.preventDefault();
-								mention(entry);
+								mention(choice);
 							}}
 						>
-							<span>{entry.title}</span>
-							<span className="ai-mention-slug">{entry.slug}</span>
+							{choice.kind === 'page' ? (
+								<>
+									<span>{choice.entry.title}</span>
+									<span className="ai-mention-slug">{choice.entry.slug}</span>
+								</>
+							) : (
+								<>
+									<span>{choice.chat.title || t('新对话')}</span>
+									<span className="ai-mention-slug">{t('对话')}</span>
+								</>
+							)}
 						</button>
 					))}
 				</div>

@@ -461,7 +461,8 @@ test('the article open, retitled, is named anew in its chip; @ offers the pages 
 		// Words typed: those that have them, the heading gone.
 		await input(page).pressSequentially('笔记');
 		await expect(menu.locator('.ai-mention-heading')).toHaveCount(0);
-		await expect(menu.locator('.ai-mention > span:first-child')).toHaveText(['第三篇笔记', '另一篇笔记']);
+		// The pages (other conversations, if their titles have the words, after them).
+		await expect(menu.locator('.ai-mention:not(.ai-mention-chat) > span:first-child')).toHaveText(['第三篇笔记', '另一篇笔记']);
 	} finally {
 		removeArticle('other-note');
 		removeArticle('third-note');

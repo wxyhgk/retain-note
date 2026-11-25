@@ -348,7 +348,8 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 	},
 });
 // The AI tab and AI 问答 (wiring/ai-chat.ts), before the right column, which asks at once whether its tab is shown.
-const chat = createAiChat(studio, { withArticlePictures: (markdown) => drive.withArticlePictures(markdown) });
+// `pages` is made further down: asked for only once the author clicks (存成页面), long after.
+const chat = createAiChat(studio, { withArticlePictures: (markdown) => drive.withArticlePictures(markdown), newPage: (title, body) => pages.newWith(title, body) });
 // 记忆: a conversation it names shown in the AI panel, where it is; a note it names opened (called by its title);
 // 整理记忆's proposals told of once a run.
 provideMemory({

@@ -919,3 +919,16 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-dock .ai-keys-hint { display: block; visibility: hidden; }
 .ai-dock .ai-question-key { display: inline-block; visibility: hidden; }
 .ai-dock .ai-permission:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-question-key { visibility: visible; }
+
+/* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md), group B1: other conversations named, a plan made a page ---- */
+
+/* Another conversation named with @ (or dragged in from the list): a chip, as a file is. */
+.ai-chat-chip { gap: 4px; padding-left: 7px; }
+.ai-chat-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
+.ai-chat-chip .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the @ menu, a conversation: after the pages, said to be one. */
+.ai-mention-chat .ai-mention-slug { font-family: inherit; }
+
+/* 存成页面 on a plan: quiet, at the end of its title. */
+.ai-plan-save { margin-left: auto; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: rgb(var(--gray)); font: inherit; font-weight: 400; cursor: pointer; }
+.ai-plan-save:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }

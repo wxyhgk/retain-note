@@ -1,0 +1,57 @@
+import type { Store } from '../../shell/create-store.ts';
+import { draftWords, keepDraft } from '../../common/chat-drafts.ts';
+import type { PanelState } from './panel-types.ts';
+
+/** What is written and not sent: the words, and what goes with them. */
+type Draft = Pick<PanelState, 'draft' | 'pictures' | 'files' | 'quotes' | 'pastes' | 'chats'>;
+
+const EMPTY: Draft = { draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] };
+
+const draftOf = (state: PanelState): Draft => ({ draft: state.draft, pictures: state.pictures, files: state.files, quotes: state.quotes, pastes: state.pastes, chats: state.chats });
+const same = (one: Draft, other: Draft) => one.draft === other.draft && one.pictures === other.pictures && one.files === other.files && one.quotes === other.quotes && one.pastes === other.pastes && one.chats === other.chats;
+const more = (draft: Draft) => draft.pictures.length + draft.files.length + draft.quotes.length + draft.pastes.length + draft.chats.length > 0;
+
+/**
+ * Each conversation its own draft (after t3code's per-thread composer drafts, the idea only): what is written to one
+ * kept as another is opened, and back when it is opened again; its words kept in this browser too (they are there after
+ * a reload: common/chat-drafts.ts), what goes with them for this visit. Written to a new conversation and it is begun
+ * (what is said begins it), what was written goes on in it. Returns the function that stops.
+ */
+export function keepDrafts(store: Store<PanelState>): () => void {
+	/** What goes with the words (pictures, files…), by conversation: this visit only. */
+	const kept = new Map<string, Draft>();
+	let key: string | null = store.get().conversation?.id ?? null;
+	let last = draftOf(store.get());
+
+	function save(id: string, draft: Draft): void {
+		if (draft.draft.trim() || more(draft)) kept.set(id, draft);
+		else kept.delete(id);
+		keepDraft(id, draft.draft, more(draft));
+	}
+
+	return store.subscribe(() => {
+		const state = store.get();
+		const next = state.conversation?.id ?? null;
+		if (next !== key) {
+			const was = key;
+			key = next;
+			if (was) save(was, last);
+			const own = next ? kept.get(next) : undefined;
+			const words = next ? draftWords(next) : '';
+			// From a new conversation to the one it became (or one opened with nothing written to it): what is written stays.
+			if (!own && !words && (was === null || !state.draft.trim())) {
+				last = was === null ? draftOf(state) : EMPTY;
+				if (was !== null) store.set(EMPTY);
+				if (next) save(next, last);
+				return;
+			}
+			last = own ?? { ...EMPTY, draft: words };
+			store.set(last);
+			return;
+		}
+		const now = draftOf(state);
+		if (same(now, last)) return;
+		last = now;
+		if (key) save(key, now);
+	});
+}

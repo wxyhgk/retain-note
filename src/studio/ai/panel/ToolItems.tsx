@@ -290,6 +290,7 @@ function changeWords(change: PlanChange): string {
  * entry added, changed (what it was) or moved marked, those taken out after the rest, struck through.
  */
 export function Plan({ item }: { item: Extract<ConversationItem, { kind: 'plan' }> }) {
+	const { actions } = useItems();
 	const before = planBefore.get(item);
 	const changed = before ? planChanges(before, item.entries) : null;
 	const summary = changed ? [changed.added ? t('+{count} 新增', { count: changed.added }) : '', changed.updated ? t('{count} 更新', { count: changed.updated }) : '', changed.removed ? t('{count} 去掉', { count: changed.removed }) : ''].filter(Boolean).join(' · ') : '';
@@ -299,6 +300,12 @@ export function Plan({ item }: { item: Extract<ConversationItem, { kind: 'plan' 
 			<p className="ai-plan-title">
 				{t('计划')}
 				{summary && <span className="ai-plan-changed">{summary}</span>}
+				{/* A page of it (its steps a to-do list), after t3code's plan card (MIT): kept beside the notes. */}
+				{actions.canMakePages() && item.entries.length > 0 && (
+					<button type="button" className="ai-plan-save" title={t('把这个计划存成一个页面（待办清单）')} onClick={() => actions.planToPage(item.entries)}>
+						{t('存成页面')}
+					</button>
+				)}
 			</p>
 			<ul>
 				{rows.map(({ entry, change }, at) => (

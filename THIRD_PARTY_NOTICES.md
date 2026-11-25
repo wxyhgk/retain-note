@@ -282,3 +282,43 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## t3code
+
+<https://github.com/pingdotgg/t3code>（commit 6667f3c0），MIT License。下面这些改写自它（每个文件开头也写着出处）。界面里不用它的名字、标志和外观（它的 `TRADEMARK.md`）。
+
+| Studio 里的文件 | t3code 里的来源 |
+|---|---|
+| `src/studio/shell/chat-status.ts`（对话在等你、在做、失败、做完了没看；文件夹的点） | `apps/web/src/components/Sidebar.logic.ts`（`resolveSidebarThreadStatus`、`hasUnseenCompletion`、`resolveSidebarFolderDot`） |
+| `src/studio/shell/chat-list.ts`（删除、归档后在列表下面撤销） | `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`（只借思路） |
+| `src/studio/common/chat-drafts.ts`、`src/studio/ai/panel/panel-drafts.ts`（每个对话自己的草稿） | `apps/web/src/composerDraftStore.ts`（只借思路） |
+| `src/studio/ai/panel/reading-place.ts`（`preserveReadingPosition`；再打开停在读到的地方） | `apps/web/src/lib/preserveReadingPosition.ts`；`apps/web/src/components/chat/useTimelinePositionRestore.ts`（只借思路） |
+| `src/studio/ai/panel/type-to-input.ts`（没东西接的键和粘贴进输入框） | `apps/web/src/components/chat/composerFocusRedirect.ts`、`usePasteToFocusComposer.ts` |
+| `src/studio/ai/panel/fold.ts`（至少是收起高度的两倍才收起） | `apps/web/src/components/chat/useTallEnoughToFold.ts` |
+| `src/studio/ai/panel/Composer.tsx`（@ 别的对话、从列表拖进来） | `apps/web/src/lib/threadContextAttachment.ts`、`components/chat/threadContextDrag.ts`（只借思路） |
+| `src/studio/ai/panel/ToolItems.tsx`（计划「存成页面」） | `apps/web/src/components/chat/ProposedPlanCard.tsx`（只借思路） |
+| `src/studio/page/early-watch.mjs`（代码的一部分没载入时重新载入一次） | `apps/web/src/lib/chunkReloadGuard.ts` |
+
+```
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

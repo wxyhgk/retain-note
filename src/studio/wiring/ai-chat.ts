@@ -18,7 +18,7 @@ import type { ArticleSummary } from '../types';
 import type { Studio } from './studio';
 import type { answerWindows } from '../windows/studio-line';
 
-export function createAiChat(studio: Studio, { withArticlePictures }: { withArticlePictures(markdown: string): Promise<string> }) {
+export function createAiChat(studio: Studio, { withArticlePictures, newPage }: { withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void> }) {
 	// Made before the parts it reaches (the right column asks at once whether its tab is shown): each read when used.
 	const { shell } = studio;
 
@@ -64,6 +64,7 @@ export function createAiChat(studio: Studio, { withArticlePictures }: { withArti
 			studio.showView('editor');
 			void studio.session.open(slug);
 		},
+		newPage: (title, body) => newPage(title, body),
 		openLines(slug, from, to) {
 			void goToLines(studio, slug, from, to);
 		},

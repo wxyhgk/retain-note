@@ -17,6 +17,7 @@ import { Plan, Subagents, Tool } from './ToolItems';
 import { RetryNotice } from './RetryNotice';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
+import { SHOWN, tallEnoughToFold } from './fold';
 import { thoughtLine } from './live-title';
 import { usePacedText } from './paced-text';
 import { Shimmer } from './Shimmer';
@@ -32,7 +33,8 @@ export { picturesOf } from './ToolItems';
  * A long thing said folded (opencode's UserMessageFold): past 12 lines, its first 8 shown, faded into 展开; so a fold
  * always hides 5 lines or more. Laid out whole and clipped (copied, selected, read aloud whole).
  */
-const FOLD = { over: 12, show: 8 };
+/** What is said folded to its first lines, only when that at least halves it (fold.ts). */
+const FOLD = { show: SHOWN };
 /** Those opened, by item: kept as their rows leave the page and come back (the list shows only those near the screen). */
 const unfolded = new Set<string>();
 
@@ -52,7 +54,7 @@ function UserText({ id, text }: { id: string; text: string }) {
 	const [lines, setLines] = useState(() => text.trimEnd().split('\n').length);
 	const [height, setHeight] = useState(0);
 	const [open, setOpen] = useState(() => unfolded.has(id));
-	const long = lines > FOLD.over;
+	const long = tallEnoughToFold(lines);
 	useLayoutEffect(() => {
 		const bubble = box.current?.firstElementChild as HTMLElement | null;
 		if (!bubble) return;
