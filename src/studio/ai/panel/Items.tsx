@@ -17,6 +17,7 @@ import { Plan, Subagents, Tool } from './ToolItems';
 import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
 import { thoughtLine } from './live-title';
+import { usePacedText } from './paced-text';
 import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
 
@@ -118,13 +119,16 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 
 function Message({ item, last, asides }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; asides?: AsideRecord[] }) {
 	const { actions, conversation } = useItems();
+	const streaming = last && conversation?.state === 'running';
+	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
+	const shown = usePacedText(item.text, streaming, item.id);
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
 	return (
 		<div className="ai-answer" data-item={item.id}>
-			<Markdown className="ai-message" text={item.text} blocks streaming={last && conversation?.state === 'running'} />
+			<Markdown className="ai-message" text={shown} blocks streaming={streaming} />
 			{whole && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />

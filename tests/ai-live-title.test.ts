@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
 import { LIVE_DETAIL_MAX, oneLine, reasoningHeading, thoughtLine, toolDetail } from '../src/studio/ai/panel/live-title.ts';
+import { createPacedTextState, TEXT_RENDER_IMMEDIATE, transitionPacedText, type PacedTextEvent, type PacedTextState } from '../src/studio/ai/panel/paced-text.ts';
 import { doneLabel, goingLabel } from '../src/studio/ai/panel/work-label.ts';
 
 const tool = (id: string, toolKind: string, rawInput: unknown = {}, extra: Record<string, unknown> = {}) =>
@@ -62,4 +63,33 @@ test('a stretch going on: 正在思考 · what the thought is about; a command a
 	assert.equal(goingLabel(tool('x', 'execute', { command: ['sleep', '100'] })), '正在运行 sleep 100');
 	assert.equal(goingLabel(tool('x', 'execute', { command: 'npm test', description: '跑测试' })), '正在运行 跑测试');
 	assert.equal(goingLabel(tool('r', 'read', { path: '/w/a.md' }), (path) => path.replace('/w/', '')), '正在读 a.md');
+});
+
+const burst = 'word '.repeat(400);
+const replay = (events: PacedTextEvent[], state: PacedTextState) => events.reduce(transitionPacedText, state);
+
+test('an answer’s words as they stream: a little at once; a large piece in slices cut after a space or a mark, the step kept through new words (opencode’s)', () => {
+	const state = createPacedTextState('Hello');
+	assert.equal(transitionPacedText(state, { type: 'sync', text: 'Hello', live: true }), state);
+	assert.deepEqual(transitionPacedText(state, { type: 'sync', text: 'Hello world', live: true }), { status: 'synced', shown: 'Hello world', attempts: 0 });
+	const pacing = transitionPacedText(createPacedTextState(''), { type: 'sync', text: burst, live: true });
+	assert.deepEqual(pacing, { status: 'pacing', shown: '', target: burst, attempt: 1 });
+	const grown = transitionPacedText(pacing, { type: 'sync', text: `${burst}more `, live: true });
+	assert.deepEqual(grown, { status: 'pacing', shown: '', target: `${burst}more `, attempt: 1 });
+	const sliced = transitionPacedText(grown, { type: 'tick', attempt: 1 });
+	assert.equal(sliced.status, 'pacing');
+	assert.ok(sliced.shown.length <= 256 + 8 && sliced.shown.endsWith(' '));
+	assert.equal(transitionPacedText(sliced, { type: 'tick', attempt: 1 }), sliced);
+	const caught = replay(Array.from({ length: 20 }, (_, index) => ({ type: 'tick', attempt: index + 2 }) as const), sliced);
+	assert.equal(caught.status, 'synced');
+	assert.equal(caught.shown, `${burst}more `);
+});
+
+test('a slice of Chinese ends after its punctuation; the stream over, all of it at once', () => {
+	const chinese = '这是一句话，'.repeat(200);
+	const pacing = transitionPacedText(createPacedTextState(''), { type: 'sync', text: chinese, live: true });
+	const sliced = transitionPacedText(pacing, { type: 'tick', attempt: 1 });
+	assert.ok(sliced.status === 'pacing' && sliced.shown.endsWith('，'));
+	assert.deepEqual(transitionPacedText(pacing, { type: 'sync', text: chinese, live: false }), { status: 'synced', shown: chinese, attempts: 1 });
+	assert.equal(transitionPacedText(createPacedTextState(''), { type: 'sync', text: 'x'.repeat(TEXT_RENDER_IMMEDIATE), live: true }).status, 'synced');
 });

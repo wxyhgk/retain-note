@@ -169,7 +169,9 @@ SOFTWARE.
 | Studio 里的文件 | opencode 里的来源 |
 |---|---|
 | `src/studio/ai/panel/live-title.ts` | `packages/session-ui/src/timeline/projection.ts`（`reasoningHeading`、`cleanHeading`） |
+| `src/studio/ai/panel/paced-text.ts` | `packages/session-ui/src/message/paced-text-machine.ts`（加了中文标点作断句处） |
 | `src/studio/ai/panel/work-label.ts` | `packages/session-ui/src/timeline-next/tools/activity-label.ts`（一段过程按什么排：改文件、运行命令、其他、读和搜） |
+| `tests/ai-live-title.test.ts` | `packages/session-ui/src/message/paced-text-machine.test.ts`（分段显示的几条） |
 
 ```
 MIT License

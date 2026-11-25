@@ -584,8 +584,17 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
 });
 
-test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading', async ({ page }) => {
+test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
+	// Each length the answer is shown at, as it comes.
+	await page.evaluate(() => {
+		const lengths = new Set<number>();
+		(window as unknown as { answerLengths: Set<number> }).answerLengths = lengths;
+		new MutationObserver(() => {
+			const last = [...document.querySelectorAll('.ai-message')].at(-1);
+			if (last) lengths.add(last.textContent!.length);
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
 	await tell(page, '慢慢想');
 	const words = pane(page).locator('.ai-work.is-going .ai-work-text .ai-shimmer-words');
 	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked.
@@ -595,6 +604,9 @@ test('going on, a stretch says what it is thinking (its latest whole paragraph, 
 	await expect(words).toHaveText('正在读 config.json');
 	const answer = '这是很长的一段回答，一次来了很多字。'.repeat(40);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
+	// Shown in slices, not in one jump.
+	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
+	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(2);
 	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
 	const work = pane(page).locator('.ai-work');
 	await expect(work).toHaveText('⚙读了 1 个文件›');
