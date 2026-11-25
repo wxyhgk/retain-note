@@ -8,10 +8,8 @@ import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import {
-	articleFileHead,
 	articleFileUrl,
 	checkArticle,
-	codeFileFigure,
 	getArticle,
 	gitStatus,
 	listArticleFiles,
@@ -19,23 +17,11 @@ import {
 	saveMoleculeView,
 	StudioApiError,
 	uploadArticleFile,
-	copyPageFiles,
 	keepVersion,
 	listMiniApps,
 	listTemplates,
-	databaseRows,
 	databaseConfig,
-	databaseInfo,
-	setDatabaseConfig,
-	createDatabase,
-	detachDatabase,
 	addDatabaseOption,
-	setArticleParent,
-	setDatabaseValue,
-	setDatabaseValues,
-	setDatabaseTitle,
-	addDatabaseRow,
-	changeDatabaseColumns,
 	renderTemplate,
 	tellStarted,
 	openArticleFileInApp,
@@ -44,8 +30,10 @@ import {
 } from './api/client';
 import { bindTitleFocus } from './editor/block-menu';
 import { usePictureSizes } from './editor/figure-block';
-import { createStudioEditor, type StudioEditor, type StudioEditorHost } from './editor/studio-editor';
+import { createStudioEditor, type StudioEditor } from './editor/studio-editor';
 import { createPeekEditor } from './wiring/peek-editor';
+import { wireDatabases } from './wiring/databases';
+import { editorHosts } from './wiring/editor-host';
 import type { EditorView } from '@milkdown/prose/view';
 import { createElement } from 'react';
 import { studioRoot } from './common/page-errors';
@@ -61,7 +49,6 @@ import { favoriteSlugs } from './pages/favorites';
 import { createArticleList } from './pages/article-list';
 import { watchDisk, watchSemanticIndex } from './common/disk-events';
 import { semanticStatus, type SemanticProgress } from './api/semantic';
-import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
 import { studioFileUrl } from '@blog/document/file-url.mjs';
@@ -69,8 +56,7 @@ import { officeFilesChanged } from '@blog/office/card.ts';
 import { firstSheetRows } from '@blog/office/render.ts';
 import { openOfficeFile } from '@blog/office/viewer.ts';
 import { createFilePanel } from './files/file-panel';
-import { isImage, linkPath } from './files/article-files';
-import { uploadFolderFor } from './files/file-tree';
+import { isImage } from './files/article-files';
 import { pluginCommands, setStudioPluginEnabled, studioPluginInfo, studioPlugins } from './plugins';
 import { safeModeNow, showSafeModeBar, startFinished } from './safe-mode';
 import { createOutline } from './pages/outline';
@@ -96,11 +82,7 @@ import { answerWindows } from './windows/studio-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
 import { openFilePreview } from './files/file-preview';
-import { setDatabaseSpace } from './editor/database/database-block';
-import { setDatabaseDrop } from './editor/database/database-drop';
-import { within } from './pages/tree/page-tree';
 import { trackWrite } from './state/writes';
-import { parseStudioDocument } from '@blog/document/parse.ts';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { Studio } from './wiring/studio';
@@ -574,29 +556,6 @@ const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files'
 	sheetRows: firstSheetRows,
 	ocr: (path) => void editorAi.ocrPdf(path),
 });
-// 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
-// block in its own page is it, a block in another page shows it.
-// Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
-// Not the database itself nor a page it is under (the page open, chosen in the tree with the others by the first
-// ⌘-click, is often the one the database is in); not one under another of them (it goes along with that one).
-setDatabaseDrop(async (database, pages, place) => {
-	const articles = articleList.articles();
-	const taken = pages.filter((page) => !within(articles, database, page));
-	const moved = taken.filter((page) => !taken.some((other) => other !== page && within(articles, page, other)));
-	const failed: string[] = [];
-	let at = place;
-	for (const page of moved) {
-		try {
-			await trackWrite(() => setArticleParent(page, database, at));
-			at = { after: page };
-		} catch (error) {
-			failed.push(error instanceof Error ? error.message : t('未知错误'));
-		}
-	}
-	if (failed.length) showToast(t('没能放进数据库：{error}', { error: [...new Set(failed)].join('；') }), true);
-	void articleList.load();
-	window.dispatchEvent(new CustomEvent('studio:database-rows', { detail: database }));
-});
 // Browser tests wait longer before saving, to have unsaved edits to work with.
 const testDelay = (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY;
 // A database row's text written in its side peek: an editor of its own (wiring/peek-editor.ts).
@@ -612,158 +571,26 @@ const peekEditor = createPeekEditor({
 	autosave: testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 });
 
-setDatabaseSpace({
-	page() {
-		const article = session.current.article;
-		return article ? { slug: article.slug, database: article.properties?.type === 'database' } : null;
-	},
-	host: (slug) => ({
-		rows: async () => (await databaseRows(slug)).rows,
-		// A row whose text is being written in the side peek: that saved first, read again after (peek-editor.ts).
-		setValue: async (row, column, value) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValue(row, column.name, column.type, value)))).value,
-		setValues: async (row, entries) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValues(row, entries.map(({ column, value }) => ({ column: column.name, type: column.type, value })))))).values,
-		setTitle: async (row, title) => {
-			await peekEditor.around(row, () => trackWrite(() => setDatabaseTitle(row, title)));
-			void articleList.load();
-		},
-		async addRow(row) {
-			const made = await trackWrite(() => addDatabaseRow(slug, row));
-			void articleList.load();
-			return made.slug;
-		},
-		changeColumns: async (change) => void (await trackWrite(() => changeDatabaseColumns(slug, change))),
-		async removeRow(row) {
-			const article = articleList.articles().find((entry) => entry.slug === row);
-			if (article) await articleActions.remove(article);
-		},
-		async removeRows(slugs) {
-			const pages = articleList.articles().filter((entry) => slugs.includes(entry.slug));
-			if (pages.length) await articleActions.removeMany(pages);
-		},
-		async moveRow(row, place) {
-			await trackWrite(() => setArticleParent(row, slug, place));
-			void articleList.load();
-		},
-		open(row) {
-			showView('editor');
-			void session.open(row);
-		},
-		templates: async () => (await listTemplates()).templates,
-		toast: (message, error) => showToast(message, error),
-		rowBody: async (row) => parseStudioDocument((await getArticle(row)).source).body.raw,
-		fileUrl: (row, src) => articleFileUrl(row, src),
-		writeRow: peekEditor,
-	}),
-	info: (slug) => databaseInfo(slug),
-	saveConfig: async (slug, config) => void (await trackWrite(() => setDatabaseConfig(slug, config))),
-	async rename(slug, title) {
-		await trackWrite(() => setDatabaseTitle(slug, title));
-		void articleList.load();
-	},
-	async create() {
-		const made = await trackWrite(() => createDatabase('', session.slug ?? ''));
-		void articleList.load();
-		return made.slug;
-	},
-	async detach(text) {
-		const page = session.slug;
-		if (!page) throw new Error(t('没有打开页面'));
-		const made = await trackWrite(() => detachDatabase(page, text));
-		void articleList.load();
-		return made.slug;
-	},
-	open(slug) {
-		showView('editor');
-		void session.open(slug);
-	},
-	toast: (message, error) => showToast(message, error),
-});
+wireDatabases(studio, peekEditor);
 
 // The files listed anew: the editor's file cards say their sizes.
 filePanel.listed(() => editor.filesListed());
 
-/**
- * What an editor of a page asks of the Studio, for the page `slugOf()` names: the open article's (the editor in the
- * middle), or a database row's (the one in its side peek, wiring/peek-editor.ts). `own`: what differs between them.
- */
-type OwnEditorHost = Pick<StudioEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading'>;
-function editorHost(slugOf: () => string | null, own: OwnEditorHost): StudioEditorHost {
-	// The 文件 panel lists the open article's files: the peek's row has its own, not listed there.
-	const listed = () => (slugOf() !== null && slugOf() === session.slug ? filePanel.entries() : []);
-	return {
-		// Files dropped or pasted into the editor, and its image uploads, go into its page's folder.
-		files: {
-			async upload(files) {
-				const slug = slugOf();
-				if (!slug) throw new Error(t('页面尚未载入'));
-				const paths: string[] = [];
-				try {
-					for (const file of files) paths.push((await uploadArticleFile(slug, uploadFolderFor(null, file), file)).path);
-				} finally {
-					void filePanel.refresh();
-				}
-				return paths;
-			},
-			fromDrive: (path) => drive.copyFromDrive(path),
-			withPictures: (markdown) => drive.withArticlePictures(markdown),
-			head: async (path) => {
-				const slug = slugOf();
-				return slug ? articleFileHead(slug, path) : null;
-			},
-			page: () => slugOf(),
-			async fromPage(from, paths) {
-				const slug = slugOf();
-				if (!slug) throw new Error(t('页面尚未载入'));
-				try {
-					return await copyPageFiles(slug, from, paths);
-				} finally {
-					void filePanel.refresh();
-				}
-			},
-			report: showToast,
-		},
-		fileUrl: (src) => {
-			const slug = slugOf();
-			return slug ? articleFileUrl(slug, src) : src;
-		},
-		codeFile: (reference, language, meta) => {
-			const slug = slugOf();
-			return slug ? codeFileFigure(slug, reference, language, meta) : Promise.reject(new Error(t('页面尚未载入')));
-		},
-		fileSize: (path) => listed().find((entry) => entry.path === path)?.size ?? null,
-		insertTemplate: (view) => void insertTemplate(view),
-		async pickArticle() {
-			const open = slugOf();
-			const picked = await quickFind.pick(open);
-			if (picked && 'create' in picked) return pages.makeLinkedPage(picked.create);
-			const article = articleList.articles().find((entry) => entry.slug === picked?.slug);
-			if (!article || !picked) return null;
-			const href = articleAddress(article.kind, article.slug);
-			// One of its headings (`页面#标题`): its words, after the page's unless it is this page.
-			if (picked.heading) return { title: article.slug === open ? picked.heading.text : `${article.title} › ${picked.heading.text}`, href: `${href}#${picked.heading.id}` };
-			return { title: article.title, href };
-		},
-		glance: (slug, heading) => articleGlance(slug, heading),
-		async pickMention() {
-			const slug = slugOf();
-			const files = listed().filter((entry) => entry.kind === 'file' && /^(?:img|assets)\//u.test(entry.path)).map(({ path, size }) => ({ path, size }));
-			const picked = await quickFind.mention(files);
-			if (!picked) return null;
-			if ('date' in picked) return { text: picked.date };
-			if ('slug' in picked) {
-				const article = articleList.articles().find((entry) => entry.slug === picked.slug);
-				return article ? { title: article.title, href: articleAddress(article.kind, article.slug) } : null;
-			}
-			const path = 'file' in picked ? picked.file : slug ? await drive.copyFromDrive(picked.drive).catch((error: unknown) => (showToast(error instanceof Error ? error.message : String(error), true), null)) : null;
-			if (!path) return null;
-			void filePanel.refresh();
-			return { title: path.split('/').pop() ?? path, href: linkPath(path) };
-		},
-		pickCitation: () => library.pick(),
-		articleTitle: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
-		...own,
-	};
-}
+const editorHost = editorHosts(studio, {
+	get drive() {
+		return drive;
+	},
+	get quickFind() {
+		return quickFind;
+	},
+	get pages() {
+		return pages;
+	},
+	get library() {
+		return library;
+	},
+	insertTemplate,
+});
 
 const editor = createStudioEditor(
 	shell.querySelector<HTMLElement>('#crepe-editor')!,
