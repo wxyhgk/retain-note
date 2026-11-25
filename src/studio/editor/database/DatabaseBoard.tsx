@@ -8,6 +8,13 @@ import { Pill } from './database-parts';
 import { ROW_DRAG } from './DatabaseTable';
 import type { Database } from './DatabaseView';
 
+/** The card a drag is over in a list (none: past its cards), and whether before or after it (by which half). */
+function cardPlace(event: DragEvent): { card: string | null; after: boolean } {
+	const card = (event.target as Element).closest?.('[data-board-card]') as HTMLElement | null;
+	const box = card?.getBoundingClientRect();
+	return { card: card?.dataset.boardCard ?? null, after: box ? event.clientY > box.top + box.height / 2 : false };
+}
+
 /**
  * The board, as Notion's: a list for each choice of the column it is by (those with none first), each its choice's
  * chip and how many; the rows as cards (their title, their other values); a card dragged to another list takes its
@@ -31,7 +38,8 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 
 	const dropped = (list: string | null) => (event: DragEvent) => {
 		const slug = event.dataTransfer.getData(ROW_DRAG);
-		const at = over;
+		// Where it is dropped, from the drop itself: what the last dragover set may not be drawn yet (a drop just after it).
+		const at = cardPlace(event);
 		setOver(null);
 		const row = rows.find((each) => each.slug === slug);
 		if (!row) return;
@@ -57,13 +65,7 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 						onDragOver={(event) => {
 							if (!event.dataTransfer.types.includes(ROW_DRAG)) return;
 							event.preventDefault();
-							const card = (event.target as Element).closest?.('[data-board-card]') as HTMLElement | null;
-							const box = card?.getBoundingClientRect();
-							const next = {
-								list: key,
-								card: card?.dataset.boardCard ?? null,
-								after: box ? event.clientY > box.top + box.height / 2 : false,
-							};
+							const next = { list: key, ...cardPlace(event) };
 							if (over?.list !== next.list || over.card !== next.card || over.after !== next.after) setOver(next);
 						}}
 						onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setOver((now) => (now?.list === key ? null : now))}

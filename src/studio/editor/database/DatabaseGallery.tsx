@@ -8,6 +8,14 @@ import { CardValue } from './DatabaseBoard';
 import { ROW_DRAG } from './DatabaseTable';
 import type { Database } from './DatabaseView';
 
+/** The card a drag is over, and whether before or after it (by which half). */
+function placeOf(event: DragEvent): { card: string; after: boolean } | null {
+	const card = (event.target as Element).closest?.('[data-gallery-card]') as HTMLElement | null;
+	if (!card) return null;
+	const box = card.getBoundingClientRect();
+	return { card: card.dataset.galleryCard!, after: event.clientX > box.left + box.width / 2 };
+}
+
 /**
  * The gallery, as Notion's: the rows as cards in a grid, each its picture at the top (its page's, a 网址 column's, or
  * none, as the view says), its title, the values of the columns shown; the cards as big as the view says. A card
@@ -21,7 +29,8 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 
 	const dropped = (event: DragEvent) => {
 		const slug = event.dataTransfer.getData(ROW_DRAG);
-		const at = over;
+		// Where it is dropped, from the drop itself: what the last dragover set may not be drawn yet (a drop just after it).
+		const at = placeOf(event) ?? over;
 		setOver(null);
 		if (!slug || !at || at.card === slug) return;
 		event.preventDefault();
@@ -35,11 +44,8 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 			onDragOver={(event) => {
 				if (!event.dataTransfer.types.includes(ROW_DRAG)) return;
 				event.preventDefault();
-				const card = (event.target as Element).closest?.('[data-gallery-card]') as HTMLElement | null;
-				if (!card) return;
-				const box = card.getBoundingClientRect();
-				const next = { card: card.dataset.galleryCard!, after: event.clientX > box.left + box.width / 2 };
-				if (over?.card !== next.card || over.after !== next.after) setOver(next);
+				const next = placeOf(event);
+				if (next && (over?.card !== next.card || over.after !== next.after)) setOver(next);
 			}}
 			onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setOver(null)}
 			onDrop={dropped}

@@ -1477,11 +1477,15 @@ test('让另一个 AI 看看: an answer looked at by a model picked, only readin
 	await expect(opinion.locator('.ai-opinion-by')).toHaveText('Claude · Large 看了看');
 	await expect(opinion.locator('.ai-opinion-text')).toHaveText('复核：看看这个回答有没有问题（plan 模式，large，看了回答）');
 	await expect(opinion.locator('.ai-opinion-told')).toHaveText('你下一句话会带给主 AI');
-	// What is said next: told it, once; marked on what was said.
+	// What is said next: told it, once; marked on what was said. Each said once the turn before is over: said while it
+	// works, it would be a word in between (插话), which goes without what the Studio adds.
+	const over = () => expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	await over();
 	await tell(page, '上下文');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('【Claude · Large】看的是你那条开头为');
 	await expect(pane(page).locator('.ai-user').last()).toContainText('带上了 Claude · Large 的意见');
 	await expect(opinion.locator('.ai-opinion-told')).toHaveText('已告诉主 AI');
+	await over();
 	await tell(page, '上下文');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(3);
 	await expect(pane(page).locator('.ai-message').last()).not.toContainText('复核');

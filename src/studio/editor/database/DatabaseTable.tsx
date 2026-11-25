@@ -275,6 +275,12 @@ function useResize(width: number, resize: (width: number | null) => void, keep: 
 	};
 }
 
+/** Which side of the column head a drag is over (by which half). */
+function sideOf(event: DragEvent): 'before' | 'after' {
+	const box = event.currentTarget.getBoundingClientRect();
+	return event.clientX > box.left + box.width / 2 ? 'after' : 'before';
+}
+
 /** A column's head: clicked, its menu; dragged, moved among the others; its right edge dragged, its width. */
 function ColumnHead({ column, database, resize, width }: { column: Column; database: Database; resize(width: number | null): void; width: number }) {
 	const Icon = TYPE_ICONS[column.type];
@@ -294,13 +300,13 @@ function ColumnHead({ column, database, resize, width }: { column: Column; datab
 			onDragOver={(event) => {
 				if (!event.dataTransfer.types.includes(COLUMN_DRAG)) return;
 				event.preventDefault();
-				const box = event.currentTarget.getBoundingClientRect();
-				setOver(event.clientX > box.left + box.width / 2 ? 'after' : 'before');
+				setOver(sideOf(event));
 			}}
 			onDragLeave={() => setOver(null)}
 			onDrop={(event) => {
 				const name = event.dataTransfer.getData(COLUMN_DRAG);
-				const side = over;
+				// From the drop itself: what the last dragover set may not be drawn yet (a drop just after it).
+				const side = sideOf(event);
 				setOver(null);
 				if (!name || name === column.name) return;
 				event.preventDefault();
