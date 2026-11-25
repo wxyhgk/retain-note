@@ -161,3 +161,104 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## opencode（AI 面板：问答卡片、命令输出、长消息折叠）
+
+<https://github.com/anomalyco/opencode>（commit 092c116），MIT License。下面这些改写自它（每个文件开头也写着出处）：
+
+| Studio 里的文件 | opencode 里的来源 |
+|---|---|
+| `src/studio/ai/panel/question-keys.ts`（`questionKey`） | `packages/app/src/session/requests/question-keys.ts` |
+| `src/studio/ai/panel/tool-output.ts`（`stripAnsi`、`linkSegments`） | `packages/session-ui/src/tools/ansi.ts`、`packages/session-ui/src/components/link-segments.ts` |
+| `src/studio/ai/panel/copy-button.tsx` | `packages/session-ui/src/components/copy-machine.ts`、`packages/session-ui/src/tools/tool-renderer.tsx`（`ConsoleOutput`、`ConsoleCopy`） |
+| `src/studio/ai/panel/Items.tsx`（`UserText`，长消息折叠） | `packages/session-ui/src/message/message-content.tsx`（`UserMessageFold`）、`components/message-part.css` |
+| `src/studio/ai/panel/Transcript.tsx`（⌘⌥[ ⌘⌥] 跳到上一句/下一句） | `packages/app/src/session/commands/use-session-commands.tsx`（只借思路） |
+
+```
+MIT License
+
+Copyright (c) 2025 opencode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## DeepSeek Harness（AI 面板：权限卡片的键、计划改了什么、跳转条）
+
+<https://github.com/deepseek-ai/deepseek-harness>（commit 4b399c3），MIT License。下面这些改写自它（每个文件开头也写着出处）。界面里不用它的名字和图标（它的 `BRAND_GUIDELINES.md`）。
+
+| Studio 里的文件 | DeepSeek Harness 里的来源 |
+|---|---|
+| `src/studio/ai/panel/question-keys.ts`（`permissionKey`、`compositionGuard`、`recommended`） | `packages/client/ui-approval/src/client/ApprovalCard.tsx`、`packages/client/ui-primitives/src/keyboard-composition.ts`、`packages/client/ui-user-questions/src/client/QuestionComposer.tsx`（`parseRecommendedLabel`） |
+| `src/studio/ai/panel/tool-output.ts`（`planChanges`） | `packages/client/ui-tool/src/client/tool/models/todo-diff-model.ts` |
+| `src/studio/ai/panel/copy-button.tsx` | `packages/client/ui-primitives/src/use-clipboard-copy.ts` |
+| `src/studio/ai/panel/Transcript.tsx`（`SaidRail`）、`src/studio/ai/ai-panel.css`（`.ai-rail*`） | `packages/client/ui-chat/src/client/chat/TurnNavigator.tsx`、`TurnNavigator.module.css` |
+| `src/studio/ai/ai-panel.css`（旧回答的操作按钮悬停才显示） | `packages/client/ui-chat/src/client/chat/MessageIconActions.module.css` |
+| `src/studio/ai/panel/ToolItems.tsx`（改动的 +N −M） | `packages/client/ui-tool/src/client/tool/components/ToolRow.tsx`（只借样子） |
+
+```
+MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## ansi-regex
+
+<https://github.com/chalk/ansi-regex>（6.3.0），MIT License。`src/studio/ai/panel/tool-output.ts` 里去掉终端颜色码的正则取自它（经 opencode 的 `ansi.ts`）。
+
+```
+MIT License
+
+Copyright (c) Sindre Sorhus (https://sindresorhus.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

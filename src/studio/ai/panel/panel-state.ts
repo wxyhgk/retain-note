@@ -753,10 +753,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.stopConversation(conversation.id).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能停下')));
 		},
 		/** A question it asked, answered. */
-		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): void {
+		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): Promise<boolean> {
 			const shown = get().conversation;
-			if (!shown) return;
-			api.answerQuestion(shown.id, item, answer).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			if (!shown) return Promise.resolve(false);
+			return api.answerQuestion(shown.id, item, answer).then(
+				() => true,
+				(error: unknown) => {
+					host.toast(error instanceof Error ? error.message : t('没能回答'));
+					return false;
+				},
+			);
 		},
 		/** 记住这条？ answered: 记住 (`keep`) or 不用. */
 		answerMemory(item: string, keep: boolean): void {
@@ -776,10 +782,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能撤销')),
 			);
 		},
-		answer(item: string, option: string): void {
+		/** A leave asked, answered; whether the answer went (not: its buttons back, to answer again). */
+		answer(item: string, option: string): Promise<boolean> {
 			const shown = get().conversation;
-			if (!shown) return;
-			api.answerConversation(shown.id, item, option).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能回答')));
+			if (!shown) return Promise.resolve(false);
+			return api.answerConversation(shown.id, item, option).then(
+				() => true,
+				(error: unknown) => {
+					host.toast(error instanceof Error ? error.message : t('没能回答'));
+					return false;
+				},
+			);
 		},
 		/** Nothing said after its work: asked to say it. */
 		resume(): void {

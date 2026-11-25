@@ -240,6 +240,17 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', leave.outcome.optionId === 'yes' ? '改好了。' : '不改了。');
 			return { stopReason: 'end_turn' };
 		}
+		// A question whose choice is written recommended, as Claude Code's AskUserQuestion writes it: (推荐) after it.
+		if (said.startsWith('推荐着问我')) {
+			const asked = await client.request('elicitation/create', {
+				mode: 'form',
+				sessionId,
+				message: '用哪个泛函？',
+				requestedSchema: { type: 'object', properties: { question_0: { type: 'string', title: '泛函', oneOf: [{ const: 'B3LYP', title: 'B3LYP' }, { const: 'ωB97X-D (推荐)', title: 'ωB97X-D (推荐)' }, { const: 'PBE0', title: 'PBE0' }] }, question_0_custom: { type: 'string', title: 'Other' } } },
+			});
+			await words('agent_message_chunk', asked.action === 'accept' ? `就用 ${asked.content.question_0_custom || asked.content.question_0}` : `没答（${asked.action}）`);
+			return { stopReason: 'end_turn' };
+		}
 		// A question, as Claude Code's AskUserQuestion is asked: a form.
 		if (said.startsWith('问我')) {
 			const asked = await client.request('elicitation/create', {

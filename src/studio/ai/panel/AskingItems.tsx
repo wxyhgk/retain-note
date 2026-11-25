@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 
 import { t } from '@blog/i18n/index.mjs';
@@ -6,22 +6,91 @@ import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { answerWords } from './asked-list';
 import { commandOf } from './tool-words';
 import { Diff, Markdown, useItems, type ToolItem } from './item-base';
+import { compositionGuard, permissionKey, questionKey, recommended, type QuestionKeyZone } from './question-keys';
 
-/** What the AI asks the author, as items of the AI panel: leave to do something, a question with its choices. */
+/**
+ * What the AI asks the author, as items of the AI panel: leave to do something, a question with its choices. Answered
+ * by keys too, with focus in the card (question-keys.ts, after opencode and DeepSeek Harness); an answer that did not
+ * go, its buttons back.
+ */
+
+/** The keys of a card as React gives them: what question-keys.ts reads of them. */
+function keyOf(event: ReactKeyboardEvent) {
+	return { key: event.key, keyCode: event.keyCode, repeat: event.repeat, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing, target: event.target };
+}
+
+/** Whether the card was just put there with nothing else focused: then focus is given it (else the keys are where they were). */
+function nothingFocused(): boolean {
+	const active = document.activeElement;
+	return !active || active === document.body;
+}
+
+/** The handlers that tell a card's composition guard of an input method's composing (Safari's late Enter too). */
+function useComposition() {
+	const guard = useMemo(() => compositionGuard(), []);
+	return {
+		guard,
+		handlers: {
+			onCompositionStartCapture: guard.start,
+			onCompositionEndCapture: guard.end,
+			onKeyUpCapture: guard.release,
+			onBlurCapture: guard.release,
+		},
+	};
+}
+
+/** Whether a component is still on the page (an answer that failed after it went: nothing to give back). */
+function useAlive() {
+	const alive = useRef(true);
+	useEffect(() => {
+		alive.current = true;
+		return () => {
+			alive.current = false;
+		};
+	}, []);
+	return alive;
+}
 
 const PERMISSION_NAMES: Record<string, string> = { allow_once: t('允许'), allow_always: t('总是允许'), reject_once: t('拒绝'), reject_always: t('总是拒绝') };
 const PERMISSION_CHOSEN: Record<string, string> = { allow_once: t('已允许'), allow_always: t('已总是允许'), reject_once: t('已拒绝'), reject_always: t('已总是拒绝') };
 export function Permission({ item, tool }: { item: Extract<ConversationItem, { kind: 'permission' }>; tool: ToolItem | undefined }) {
-	const { actions } = useItems();
+	const { actions, conversation } = useItems();
 	const [answered, setAnswered] = useState(false);
+	const card = useRef<HTMLDivElement>(null);
+	const alive = useAlive();
+	const { guard, handlers } = useComposition();
 	const what = (tool && commandOf(tool)) || item.title || t('这一步');
+	const live = !item.chosen && conversation?.state === 'running';
+	// Asked with nothing else focused: the card focused, Enter and Esc its.
+	useEffect(() => {
+		if (live && nothingFocused()) card.current?.focus({ preventScroll: true });
+	}, [live]);
+	const send = (optionId: string) => {
+		if (answered) return;
+		setAnswered(true);
+		void actions.answer(item.id, optionId).then((done) => {
+			if (!done && alive.current) setAnswered(false);
+		});
+	};
+	/** Enter allows (once, as it is asked), Esc refuses (once). */
+	const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+		if (event.defaultPrevented || item.chosen) return;
+		const said = permissionKey(keyOf(event));
+		if (!said) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (guard.guards(event.nativeEvent) || answered) return;
+		const kinds = said === 'allow' ? ['allow_once', 'allow_always'] : ['reject_once', 'reject_always'];
+		const option = kinds.map((kind) => item.options.find((entry) => entry.kind === kind)).find(Boolean);
+		if (option) send(option.optionId);
+	};
 	const chosen = item.chosen ? item.options.find((entry) => entry.optionId === item.chosen) : undefined;
 	// What it asks leave for, there to be read before it is allowed: the change to a file, the plan, what it says of it.
 	const diffs = tool?.content.flatMap((content) => (content.type === 'diff' ? [content] : [])) ?? [];
 	const plan = (tool?.rawInput as { plan?: unknown } | null)?.plan;
 	const texts = tool?.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== what ? [content.content.text] : [])) ?? [];
 	return (
-		<div className={`ai-permission${item.chosen ? ' is-answered' : ''}`}>
+		<div ref={card} className={`ai-permission${item.chosen ? ' is-answered' : ''}`} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
 			<p className="ai-permission-ask">{t('要允许它这么做吗？')}</p>
 			<code className="ai-permission-what">{what}</code>
 			{!item.chosen && (diffs.length > 0 || typeof plan === 'string' || texts.length > 0) && (
@@ -37,20 +106,11 @@ export function Permission({ item, tool }: { item: Extract<ConversationItem, { k
 			) : (
 				<div className="ai-permission-choices">
 					{item.options.map((option) => (
-						<button
-							key={option.optionId}
-							type="button"
-							className={option.kind.startsWith('allow') ? 'is-allow' : 'is-reject'}
-							title={option.name}
-							disabled={answered}
-							onClick={() => {
-								setAnswered(true);
-								actions.answer(item.id, option.optionId);
-							}}
-						>
+						<button key={option.optionId} type="button" className={option.kind.startsWith('allow') ? 'is-allow' : 'is-reject'} title={option.name} disabled={answered} onClick={() => send(option.optionId)}>
 							{PERMISSION_NAMES[option.kind] ?? option.name}
 						</button>
 					))}
+					<span className="ai-keys-hint">{t('回车允许 · Esc 拒绝')}</span>
 				</div>
 			)}
 		</div>
@@ -67,13 +127,28 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 	const { conversation, actions } = useItems();
 	const [values, setValues] = useState<Record<string, unknown>>({});
 	const [sent, setSent] = useState(false);
+	const card = useRef<HTMLDivElement>(null);
+	const alive = useAlive();
+	const { guard, handlers } = useComposition();
 	const fields = Object.entries(item.schema?.properties ?? {});
 	const own = (key: string) => /_custom$/u.test(key);
 	const set = (key: string, value: unknown) => setValues((now) => ({ ...now, [key]: value }));
 	const answer = (response: Parameters<typeof actions.answerQuestion>[1]) => {
+		if (sent) return;
 		setSent(true);
-		actions.answerQuestion(item.id, response);
+		void actions.answerQuestion(item.id, response).then((done) => {
+			if (!done && alive.current) setSent(false);
+		});
 	};
+	const choicesOf = (key: string): Choice[] => {
+		const field = item.schema?.properties?.[key];
+		return field?.oneOf ?? field?.items?.anyOf ?? [];
+	};
+	const asking = !item.answer && conversation?.state === 'running';
+	// Asked with nothing else focused: its first choice focused, the keys its (1–9, ↑↓, Enter, Esc, ⌘↩).
+	useEffect(() => {
+		if (asking && nothingFocused()) card.current?.querySelector<HTMLElement>('.ai-question-choices button')?.focus({ preventScroll: true });
+	}, [asking]);
 	if (item.answer) {
 		return (
 			<div className="ai-question is-answered" data-asked={item.id}>
@@ -83,22 +158,76 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 		);
 	}
 	const waiting = conversation?.state === 'running' && !sent;
+	/** The fields with choices, in order: those the keys go through. */
+	const choosing = fields.filter(([key]) => !own(key) && choicesOf(key).length > 0).map(([key]) => key);
+	const buttonsOf = (key: string) => [...(card.current?.querySelectorAll<HTMLButtonElement>(`[data-field="${CSS.escape(key)}"] .ai-question-choices button`) ?? [])];
+	/** A choice taken by a key: chosen (marked, of several), the values it makes. */
+	const take = (key: string, choice: Choice, toggle: boolean): Record<string, unknown> => {
+		const several = Boolean(item.schema?.properties?.[key]?.items?.anyOf);
+		const value = values[key];
+		let next: unknown;
+		if (several) {
+			const now = Array.isArray(value) ? (value as string[]) : [];
+			next = now.includes(choice.const) ? (toggle ? now.filter((entry) => entry !== choice.const) : now) : [...now, choice.const];
+		} else next = toggle && value === choice.const ? undefined : choice.const;
+		const made = { ...values, [key]: next };
+		setValues(made);
+		return made;
+	};
+	const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+		if (event.defaultPrevented || !waiting) return;
+		const target = event.target as HTMLElement;
+		const zone: QuestionKeyZone = target.closest('input, textarea') ? 'input' : target.closest('.ai-question-choices button') ? 'option' : 'other';
+		const key = target.closest<HTMLElement>('[data-field]')?.dataset.field;
+		const field = key && choosing.includes(key) ? key : choosing[0];
+		const choices = field ? choicesOf(field) : [];
+		const intent = questionKey(keyOf(event), { zone, count: choices.length });
+		if (intent.type === 'none') return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (guard.guards(event.nativeEvent)) return;
+		const buttons = field ? buttonsOf(field) : [];
+		const at = buttons.indexOf(target.closest('button') as HTMLButtonElement);
+		switch (intent.type) {
+			case 'dismiss':
+				return answer({ action: 'decline' });
+			case 'submit':
+				return answer({ action: 'accept', content: values });
+			case 'number':
+				take(field!, choices[intent.index]!, true);
+				return buttons[intent.index]?.focus();
+			case 'move':
+				return buttons[Math.min(buttons.length - 1, Math.max(0, (at < 0 ? -1 : at) + intent.step))]?.focus();
+			case 'edge':
+				return (intent.to === 'first' ? buttons[0] : buttons.at(-1))?.focus();
+			case 'commit': {
+				if (at < 0 || !field) return;
+				const made = take(field, choices[at]!, false);
+				// On to the next question's choices; after the last, answered.
+				const next = choosing[choosing.indexOf(field) + 1];
+				if (next) return buttonsOf(next)[0]?.focus();
+				return answer({ action: 'accept', content: made });
+			}
+		}
+	};
 	return (
-		<div className="ai-question" role="group" aria-label={item.message} data-asked={item.id}>
+		<div ref={card} className="ai-question" role="group" aria-label={item.message} data-asked={item.id} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
 			<p className="ai-question-ask">{item.message}</p>
 			{fields.map(([key, field]) => {
 				const choices: Choice[] = field.oneOf ?? field.items?.anyOf ?? [];
 				const several = Boolean(field.items?.anyOf);
 				const value = values[key];
 				return (
-					<div key={key} className="ai-question-field">
+					<div key={key} className="ai-question-field" data-field={key}>
 						{!own(key) && (field.title || (fields.filter(([other]) => !own(other)).length > 1 && field.description)) && (
 							<p className="ai-question-label">{[field.title, fields.filter(([other]) => !own(other)).length > 1 ? field.description : ''].filter(Boolean).join(' · ')}</p>
 						)}
 						{choices.length > 0 ? (
 							<div className="ai-question-choices">
-								{choices.map((choice) => {
+								{choices.map((choice, at) => {
 									const chosen = several ? Array.isArray(value) && value.includes(choice.const) : value === choice.const;
+									// 「(推荐)」 written after it: a tag; what is answered is still what was written.
+									const shown = recommended(choice.title ?? choice.const);
 									return (
 										<button
 											key={choice.const}
@@ -113,7 +242,11 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 												set(key, chosen ? now.filter((entry) => entry !== choice.const) : [...now, choice.const]);
 											}}
 										>
-											<span className="ai-question-choice">{choice.title ?? choice.const}</span>
+											<span className="ai-question-choice">
+												{at < 9 && <kbd className="ai-question-key">{at + 1}</kbd>}
+												{shown.label}
+												{shown.recommended && <span className="ai-question-tag">{t('推荐')}</span>}
+											</span>
 											{choice.description && <span className="ai-question-note">{choice.description}</span>}
 										</button>
 									);
@@ -142,6 +275,7 @@ export function Question({ item }: { item: Extract<ConversationItem, { kind: 'qu
 				<button type="button" disabled={!waiting} onClick={() => answer({ action: 'decline' })}>
 					{t('跳过')}
 				</button>
+				<span className="ai-keys-hint">{t('数字选 · ↑↓ 移动 · 回车确定 · ⌘↩ 回答 · Esc 跳过')}</span>
 			</div>
 		</div>
 	);
