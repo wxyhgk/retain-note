@@ -3,6 +3,7 @@ import type { VirtuosoHandle } from 'react-virtuoso';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { Tip } from '../../ui/tooltip';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@studio/lib/utils';
 import { canMark, chatMatches, itemSelector, mark, rangesIn, type ChatMatch } from './chat-find';
@@ -221,15 +222,21 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 			<span className="ai-find-count" aria-live="polite">
 				{query ? (matches.length ? `${Math.min(at, matches.length - 1) + 1}/${matches.length}` : t('无结果')) : ''}
 			</span>
-			<button type="button" className="ai-find-button" aria-label={t('上一处（⇧↩）')} title={t('上一处（⇧↩）')} disabled={!matches.length} onClick={() => step(-1)}>
-				<ChevronUp aria-hidden />
-			</button>
-			<button type="button" className="ai-find-button" aria-label={t('下一处（↩）')} title={t('下一处（↩）')} disabled={!matches.length} onClick={() => step(1)}>
-				<ChevronDown aria-hidden />
-			</button>
-			<button type="button" className="ai-find-button" aria-label={t('关闭（Esc）')} title={t('关闭（Esc）')} onClick={onClose}>
-				<X aria-hidden />
-			</button>
+			<Tip label={t('上一处（⇧↩）')}>
+				<button type="button" className="ai-find-button" aria-label={t('上一处（⇧↩）')} disabled={!matches.length} onClick={() => step(-1)}>
+					<ChevronUp aria-hidden />
+				</button>
+			</Tip>
+			<Tip label={t('下一处（↩）')}>
+				<button type="button" className="ai-find-button" aria-label={t('下一处（↩）')} disabled={!matches.length} onClick={() => step(1)}>
+					<ChevronDown aria-hidden />
+				</button>
+			</Tip>
+			<Tip label={t('关闭（Esc）')}>
+				<button type="button" className="ai-find-button" aria-label={t('关闭（Esc）')} onClick={onClose}>
+					<X aria-hidden />
+				</button>
+			</Tip>
 		</div>
 	);
 }

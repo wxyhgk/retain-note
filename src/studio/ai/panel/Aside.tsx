@@ -3,6 +3,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { ArrowUp, ChevronDown, ChevronUp, FilePlus2, Square, TextQuote, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { Tip } from '../../ui/tooltip';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { askAside, closeAside, followAside, stopAside } from '../../api/conversations';
 import { EDGES, type Size } from '../../common/floating-box';
@@ -223,9 +224,11 @@ export function Aside({ conversation, ask, onClose }: { conversation: Conversati
 				<button type="button" className="ai-aside-close" aria-label={folded ? t('展开') : t('收起')} title={folded ? t('展开') : t('收起')} onClick={() => setFolded(!folded)}>
 					{folded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
 				</button>
-				<button type="button" className="ai-aside-close" aria-label={t('关掉')} title={t('关掉（Esc）')} onClick={close}>
-					<X aria-hidden />
-				</button>
+				<Tip label={t('关掉（Esc）')}>
+					<button type="button" className="ai-aside-close" aria-label={t('关掉')} onClick={close}>
+						<X aria-hidden />
+					</button>
+				</Tip>
 			</header>
 			{!folded && (turns.length > 0 || error) && (
 				<div ref={body} className="ai-aside-body">

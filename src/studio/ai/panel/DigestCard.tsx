@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { Tip } from '../../ui/tooltip';
 import type { Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@studio/lib/utils';
 import { conversationDigest, makeConversationDigest, type Digest, type DigestShown } from '../../api/digest';
@@ -143,13 +144,17 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 					</button>
 				)}
 				{!stale && shown.canMake && (
-					<button type="button" className="ai-digest-icon" title={t('更新要点')} aria-label={t('更新要点')} disabled={making || answering} onClick={() => void make()}>
-						<RefreshCw aria-hidden className={cn(making && 'is-spinning')} />
-					</button>
+					<Tip label={t('更新要点')}>
+						<button type="button" className="ai-digest-icon" aria-label={t('更新要点')} disabled={making || answering} onClick={() => void make()}>
+							<RefreshCw aria-hidden className={cn(making && 'is-spinning')} />
+						</button>
+					</Tip>
 				)}
-				<button type="button" className="ai-digest-icon" title={t('复制（Markdown）')} aria-label={t('复制要点')} onClick={() => onCopy(shown.markdown)}>
-					<Copy aria-hidden />
-				</button>
+				<Tip label={t('复制（Markdown）')}>
+					<button type="button" className="ai-digest-icon" aria-label={t('复制要点')} onClick={() => onCopy(shown.markdown)}>
+						<Copy aria-hidden />
+					</button>
+				</Tip>
 			</header>
 			{lines.length ? (
 				<ul className="ai-digest-lines">
