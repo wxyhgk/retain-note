@@ -134,7 +134,8 @@ test('a run here: kept in the article with what was run, its output and results,
 	assert.match(output, /threads=2\n[\s\S]*CYCLE {4}3[\s\S]*normal termination of xtb/u);
 	// The machine's own folder keeps the whole run, the script included.
 	assert.ok((await readdir(join(project, 'work-local/note/water-opt', started.run))).includes('xtbrestart'));
-	assert.deepEqual(JSON.parse(await readFile(join(project, '.studio-jobs.json'), 'utf8')).runs, {});
+	// Written down as over a moment after its run.json says so.
+	await until(async () => JSON.parse(await readFile(join(project, '.studio-jobs.json'), 'utf8')).runs, (value) => !Object.keys(value).length);
 	assert.deepEqual((await runs.list('note', 'water-opt')).map((run) => run.state), ['done']);
 });
 
