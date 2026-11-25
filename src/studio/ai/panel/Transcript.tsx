@@ -7,7 +7,6 @@ import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQues
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
 import { cn, uiLayer } from '@studio/lib/utils';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
 import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
@@ -27,6 +26,10 @@ import { useStableTitle } from './use-stable-title';
 import { doneLabel, goingLabel } from './work-label';
 import { laidOut, rowKey, turnOf, turnsEnded, WORK_KINDS, type Row } from './turn-layout';
 import { RunningClock, SwitchRow, TurnHeadRow } from './TurnChrome';
+import { FindBar } from './FindBar';
+import { PictureViewer } from './PictureViewer';
+import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
+import { copyPayload } from './selection-copy';
 import { type PanelActions, type PanelState } from './panel-state';
 
 const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
@@ -50,12 +53,31 @@ function workSummary(run: ConversationItem[], conversation: Conversation | null,
 	return { text: going ? goingLabel(last, relative) : doneLabel(run, relative), going, failed };
 }
 
-/** A picture in what is said or in a step, clicked: whole, over everything. */
-function pictureClicked(event: MouseEvent, show: (picture: { src: string; alt: string }) => void): void {
-	const picture = (event.target as Element | null)?.closest?.<HTMLImageElement>('.ai-message img, .ai-tool-picture, .ai-user-picture');
+/** A picture in what is said or in a step, clicked: large, over everything, among the others of where it is. */
+function pictureClicked(event: MouseEvent, show: (gallery: Gallery) => void): void {
+	const picture = (event.target as Element | null)?.closest?.<HTMLImageElement>(PICTURES);
 	if (!picture) return;
 	event.preventDefault();
-	show({ src: picture.src, alt: picture.alt });
+	show(galleryOf(picture));
+}
+
+/**
+ * Part of what the AI said selected and copied: as Markdown (its formulas as $TeX$, a table as a table), and as HTML
+ * with its formulas MathML (selection-copy.ts); a selection not all in its answers copied as the browser copies it.
+ */
+function copied(event: ClipboardEvent, root: HTMLElement | null): void {
+	const selection = document.getSelection();
+	if (!root || !selection || selection.isCollapsed || !selection.rangeCount || !event.clipboardData) return;
+	const range = selection.getRangeAt(0);
+	const answer = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.ai-message');
+	const from = answer(range.startContainer);
+	const to = answer(range.endContainer);
+	if (!from || !to || !root.contains(from) || !root.contains(to)) return;
+	const payload = copyPayload(range, root);
+	if (!payload) return;
+	event.preventDefault();
+	event.clipboardData.setData('text/plain', payload.text);
+	event.clipboardData.setData('text/html', payload.html);
 }
 
 /** A code block's copy button clicked (ai-markdown.ts): its code copied, the button a check a moment (no toast). */
@@ -228,18 +250,6 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 				</div>
 			)}
 		</div>
-	);
-}
-
-function PictureDialog({ picture, onClose }: { picture: { src: string; alt: string }; onClose(): void }) {
-	return (
-		<Dialog open onOpenChange={(open) => !open && onClose()}>
-			<DialogContent showCloseButton={false} className="ai-picture-dialog max-h-[94vh] w-auto max-w-[94vw] cursor-zoom-out gap-0 overflow-hidden p-0 sm:max-w-[94vw]" onClick={onClose}>
-				<DialogTitle className="sr-only">{t('图片')}</DialogTitle>
-				<DialogDescription className="sr-only">{picture.alt}</DialogDescription>
-				<img src={picture.src} alt={picture.alt} />
-			</DialogContent>
-		</Dialog>
 	);
 }
 
@@ -432,7 +442,9 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
 	/** Finished turns the author folded or opened (by what began each); the others: the last open, those before folded. */
 	const [turnsOpen, setTurnsOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
-	const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null);
+	const [gallery, setGallery] = useState<Gallery | null>(null);
+	/** ⌘F's bar open (FindBar.tsx). */
+	const [finding, setFinding] = useState(false);
 	/**
 	 * Something of what the AI said selected: buttons over it, to quote it in what is said next, or to ask of it beside
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
@@ -514,6 +526,20 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		panel.addEventListener('keydown', key);
 		return () => panel.removeEventListener('keydown', key);
 	}, [marks, here]);
+	// ⌘F (with focus in the panel, before the article's ⌘F): found in this conversation; again, its words selected.
+	useEffect(() => {
+		const panel = root.current?.parentElement;
+		if (!panel) return;
+		const key = (event: KeyboardEvent) => {
+			if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return;
+			if (!items.length) return;
+			event.preventDefault();
+			if (finding) panel.dispatchEvent(new Event('ai-find-again'));
+			else setFinding(true);
+		};
+		panel.addEventListener('keydown', key);
+		return () => panel.removeEventListener('keydown', key);
+	}, [finding, items.length]);
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
 	useLogHeight(root);
@@ -550,6 +576,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		setFar(null);
 		setOpened(new Set());
 		setTurnsOpen(new Map());
+		setFinding(false);
 	}, [conversation?.id]);
 
 	/** A stretch opened or closed. */
@@ -569,9 +596,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			// How many times the author has spoken: their rows are not all on the page (only those near the screen).
 			data-said={said}
 			onClick={(event) => {
-				pictureClicked(event, setPicture);
+				pictureClicked(event, setGallery);
 				copyClicked(event, actions.copy);
 			}}
+			onCopy={(event) => copied(event.nativeEvent, root.current)}
 			onMouseUp={() => requestAnimationFrame(offerQuote)}
 			onKeyUp={(event) => event.shiftKey && offerQuote()}
 		>
@@ -685,7 +713,22 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}
 				/>
 			)}
-			{picture && <PictureDialog picture={picture} onClose={() => setPicture(null)} />}
+			{finding && items.length > 0 && (
+				<FindBar
+					host={{
+						root,
+						virtuoso,
+						items,
+						rows,
+						topRow,
+						workOpen: (id) => opened.has(id),
+						openWork: (id) => setOpened((now) => new Set(now).add(id)),
+						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),
+					}}
+					onClose={() => setFinding(false)}
+				/>
+			)}
+			{gallery && <PictureViewer gallery={gallery} onClose={() => setGallery(null)} />}
 			{quoting &&
 				createPortal(
 					<div

@@ -12,6 +12,7 @@ import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEdi
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
+import { pasteLabel } from './paste-label.ts';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** The Studio's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
@@ -184,7 +185,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		chips.push(
 			<span key={`paste-${at}`} className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
 				<ClipboardList aria-hidden />
-				<span className="ai-chip-label">{t('已粘贴 {count} 行', { count: lines.length })}</span>
+				<span className="ai-chip-label">{pasteLabel(paste)}</span>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={() => actions.unpaste(at)}>
 					×
 				</button>

@@ -282,3 +282,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## t3code
+
+<https://github.com/pingdotgg/t3code>（commit 6667f3c），MIT License。下面这些改写自它（每个文件开头也写着出处）。不用它的名字、标志和样子（它的 `TRADEMARK.md`）。
+
+| Studio 里的文件 | t3code 里的来源 |
+|---|---|
+| `src/studio/ai/panel/chat-find.ts`（`foldForFind`、`occurrencesOf`、`rangesIn`、标出找到的地方） | `packages/shared/src/threadSearch.ts`、`apps/web/src/components/chat/threadFindHighlights.ts` |
+| `src/studio/ai/panel/FindBar.tsx`（⌘F 在对话里找，去到那一处） | `apps/web/src/components/chat/ThreadFindBar.tsx`、`useThreadFindNavigation.ts`（只借思路） |
+| `src/studio/ai/panel/selection-copy.ts`、`src/studio/ai/ai-markdown.ts`（`listMark`、`tableMarkdown`：选中的一段复制成 Markdown，表格成表格） | `apps/web/src/markdown-clipboard.ts` |
+| `src/studio/panels/terminal-links.ts`（终端里的路径和网址） | `apps/web/src/terminal-links.ts` |
+| `src/studio/ai/panel/PictureViewer.tsx`、`picture-gallery.ts`（图片放大、拖动、左右翻） | `apps/web/src/components/chat/ZoomableImage.tsx`、`markdownImageGallery.ts` |
+
+```
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

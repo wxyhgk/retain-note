@@ -3,6 +3,8 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 
 import { openTerminal } from '../api/client';
+import { showToast } from '../common/toast';
+import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalPaste, wrappedLine, type PathPlace } from './terminal-links';
 import { keepText, keptText } from '../common/kept';
 import type { SourceLines } from '@blog/document/source-lines.ts';
 import { t } from '@blog/i18n/index.mjs';
@@ -57,12 +59,22 @@ function writeCwd(cwd: Cwd): void {
 	keepText(CWD_KEY, cwd);
 }
 
+/** What the terminal asks of the Studio around it: to open what a link in it names, to give the AI lines of it. */
+export type TerminalHost = {
+	/** A page's file (`path` in its folder; '' or index.md: the page), or the drive's. */
+	open?(place: Exclude<PathPlace, null>): void;
+	/** Lines of what it shows (terminalPaste), sent with what is said next to the AI. */
+	askAI?(paste: string): void;
+};
+
 /**
  * The 终端 tab: a shell from `tools/studio-terminal`, in the repository or in
  * the open article's folder. It starts the first time the tab is shown; after
  * the shell exits, any key opens a new one. Closing the page hangs the shell up.
+ * Paths and web addresses in what it prints are links (terminal-links.ts, after
+ * t3code's); lines selected in it can be asked the AI about (问 AI).
  */
-export function createTerminalPane(pane: HTMLElement) {
+export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 	const screen = pane.querySelector<HTMLElement>('#terminal-screen')!;
 	const where = pane.querySelector<HTMLElement>('#terminal-cwd')!;
 	const restartButton = pane.querySelector<HTMLButtonElement>('#restart-terminal')!;
@@ -82,6 +94,10 @@ export function createTerminalPane(pane: HTMLElement) {
 	let shellArticle: string | null = null;
 	/** Whether the running shell is in the drive. */
 	let shellInDrive = false;
+	/** The folder the running shell began in (absolute): what the paths it prints are from (a `cd` since, not known). */
+	let shellFolder: string | null = null;
+	/** The pages' folder (blog/), as the shells opened tell it. */
+	let blogFolder: string | null = null;
 	/** A question to put in once the shell is ready, and whether it is. */
 	let pending: { slug: string; lines: SourceLines } | { drivePath: string; text: boolean } | { command: string } | null = null;
 	let ready = false;
@@ -97,6 +113,70 @@ export function createTerminalPane(pane: HTMLElement) {
 	const fit = new FitAddon();
 	terminal.loadAddon(fit);
 	let opened = false;
+
+	// Paths (a/b.py:12) and web addresses in what it prints: underlined as the pointer is on them, clicked, opened.
+	terminal.registerLinkProvider({
+		provideLinks(row, give) {
+			const buffer = terminal.buffer.active;
+			const line = wrappedLine(row - 1, (at) => buffer.getLine(at));
+			if (!line) return give(undefined);
+			const links = extractTerminalLinks(line.text).flatMap((match) => {
+				const first = line.places[match.start];
+				const last = line.places[Math.min(match.end, line.text.length) - 1];
+				// Only the links on this row (a wrapped line's are each given for its own rows).
+				if (!first || !last || first.row > row - 1 || last.row < row - 1) return [];
+				return [{
+					range: { start: { x: first.column + 1, y: first.row + 1 }, end: { x: last.column + 1, y: last.row + 1 } },
+					text: match.text,
+					activate: () => (match.kind === 'url' ? window.open(match.text, '_blank', 'noopener') : openPath(match.text)),
+				}];
+			});
+			give(links.length ? links : undefined);
+		},
+	});
+
+	/** A path clicked: a page's file or the drive's opened; anything else, said it cannot be. */
+	function openPath(text: string): void {
+		const { path } = pathAndPlace(text);
+		const absolute = shellFolder ? resolvedPath(path, shellFolder) : null;
+		const place = absolute ? placeOf(absolute, { blog: blogFolder, drive: driveRoot }) : null;
+		if (place && host.open) host.open(place);
+		else showToast(t('只能打开笔记和资料库里的文件：{path}', { path }), true);
+	}
+
+	// Lines selected: 问 AI beside where the selection ends, which sends them with what is said next.
+	const askButton = document.createElement('button');
+	askButton.type = 'button';
+	askButton.className = 'terminal-ask';
+	askButton.textContent = t('问 AI');
+	askButton.title = t('把选中的这几行带给 AI');
+	askButton.hidden = true;
+	screen.append(askButton);
+	askButton.addEventListener('mousedown', (event) => event.preventDefault());
+	askButton.addEventListener('click', () => {
+		const range = terminal.getSelectionPosition();
+		const text = terminal.getSelection();
+		askButton.hidden = true;
+		if (!range || !text.trim() || !host.askAI) return;
+		host.askAI(terminalPaste(text, range.start.y, range.end.y));
+		terminal.clearSelection();
+	});
+	terminal.onSelectionChange(() => {
+		const range = terminal.hasSelection() ? terminal.getSelectionPosition() : undefined;
+		const rows = screen.querySelector<HTMLElement>('.xterm-screen');
+		if (!range || !rows || !host.askAI || !terminal.getSelection().trim()) {
+			askButton.hidden = true;
+			return;
+		}
+		// Under the selection's last row (above it, at the bottom), at the right.
+		const box = rows.getBoundingClientRect();
+		const holder = screen.getBoundingClientRect();
+		const height = box.height / terminal.rows;
+		const shownRow = Math.min(terminal.rows - 1, Math.max(0, range.end.y - 1 - terminal.buffer.active.viewportY));
+		const below = box.top - holder.top + (shownRow + 1) * height + 4;
+		askButton.hidden = false;
+		askButton.style.top = `${below + 26 > holder.height ? below - height - 30 : below}px`;
+	});
 
 	const dim = (text: string) => terminal.writeln(`\x1b[2m${text}\x1b[0m`);
 
@@ -143,6 +223,9 @@ export function createTerminalPane(pane: HTMLElement) {
 		} finally {
 			window.clearTimeout(hint);
 		}
+		shellFolder = folder;
+		if (target === 'root') blogFolder = `${folder.replace(/\/+$/u, '')}/blog`;
+		else if (target === 'article') blogFolder = folder.replace(/\/+$/u, '').replace(/\/[^/]+$/u, '');
 		const connection = new WebSocket(url);
 		connection.binaryType = 'arraybuffer';
 		socket = connection;

@@ -390,7 +390,25 @@ watchInbox({
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
 chat.restoreLayout();
-const terminal = createTerminalPane(shell.querySelector<HTMLElement>('#side-terminal')!);
+const terminal = createTerminalPane(shell.querySelector<HTMLElement>('#side-terminal')!, {
+	// A path in what it printed clicked: a page's file opened as 设置 › 打开文件 says (the page, for its index.md), the
+	// drive's shown in 资料库.
+	open(place) {
+		if ('drive' in place) {
+			showView('drive');
+			void drive.page.reveal(place.drive);
+			return;
+		}
+		void pages.openAt(place.slug).then(() => {
+			if (place.path && place.path !== 'index.md' && session.slug === place.slug) openArticleFile(place.path);
+		});
+	},
+	// Lines selected in it, 问 AI: sent with what is said next.
+	askAI(paste) {
+		chat.showAi();
+		chat.aiPanel.attach(paste);
+	},
+});
 // A widget in the article asking the AI (note.ask, a button in it clicked): put in the AI's input, for the author to
 // send (one in an answer is said in its conversation: the panel takes it first).
 document.addEventListener(WIDGET_START, (event) => {

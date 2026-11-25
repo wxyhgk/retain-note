@@ -739,10 +739,11 @@ test('a picture the AI drew on this machine is shown, by its path', async ({ pag
 	// Small in the conversation, whole when clicked.
 	expect((await picture.boundingBox())!.height).toBeLessThanOrEqual(300);
 	await picture.click();
-	const whole = page.locator('.ai-picture-dialog');
+	const whole = page.locator('.ai-picture-viewer');
 	await expect(whole).toBeVisible();
-	await expect(whole.locator('img')).toHaveAttribute('alt', '势能曲线');
-	await whole.click();
+	await expect(whole.locator('.ai-picture-frame img')).toHaveAttribute('alt', '势能曲线');
+	// A click beside it closes it.
+	await whole.locator('.ai-picture-stage').click({ position: { x: 8, y: 8 } });
 	await expect(whole).toBeHidden();
 });
 
