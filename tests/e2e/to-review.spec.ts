@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openFunction, openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { editFixture, editor, openFunction, openStudio, removeArticle, resetFixture, slug as fixtureSlug, writeArticle } from './studio.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -20,6 +20,34 @@ async function tell(page: Page, text: string): Promise<void> {
 }
 
 test.beforeEach(() => resetFixture());
+
+test('an article changed during an AI turn is still offered for review after switching pages', async ({ page }) => {
+	const other = 'review-switch-destination';
+	writeArticle(other, '---\ntitle: 审阅切页测试\n---\n\n另一页的正文。\n');
+	try {
+		await openAi(page);
+		await tell(page, '慢慢来');
+		await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+		editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
+		await expect(page.locator('.studio-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
+
+		await page.locator(`.page-item[data-slug="${other}"] .page-row`).click();
+		await expect(editor(page)).toContainText('另一页的正文');
+		await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+		await pane(page).locator('.ai-send').click();
+		await expect(page.locator('#review-bar')).toBeHidden();
+		await expect(editor(page)).toContainText('另一页的正文');
+
+		await openFunction(page, '#open-to-review');
+		await page.locator(`#to-review [data-review="${fixtureSlug}"] button`).first().click();
+		await expect(editor(page)).toContainText('结尾段落，AI 改的。');
+		await expect(page.locator('#to-review-bar')).toContainText('AI 改过这一页，你还没看过');
+		await page.locator('#to-review-seen').click();
+		await expect(page.locator('#to-review-bar')).toHaveCount(0);
+	} finally {
+		removeArticle(other);
+	}
+});
 
 test('a page an AI changed: in 待看 with its file and its conversation, barred over when opened; 看过了 lets it go, after a reload too', async ({ page }) => {
 	const slug = `review-${test.info().workerIndex}-${Date.now()}`;
