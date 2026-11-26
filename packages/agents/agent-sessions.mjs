@@ -94,7 +94,7 @@ export class AgentSessions {
 	/**
 	 * The host's, told of each turn of a listed conversation once it is over (not of the editor's AI): the conversation
 	 * and the turn's items, from what the author said on. None: no one told.
-	 * @type {((session: AgentSession, turn: Array<Record<string, any>>) => void) | null}
+	 * @type {((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null}
 	 */
 	afterTurn = null;
 	/**
@@ -111,7 +111,7 @@ export class AgentSessions {
 	/**
 	 * The host's, told each change of a listed conversation as its followers are (`item`, `append`, `session`…; not the
 	 * first `all`): what it asks the author as it asks it (leave, a question), for one. None: no one.
-	 * @type {((session: AgentSession, event: Record<string, any>) => void) | null}
+	 * @type {((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null}
 	 */
 	changed = null;
 	/**
@@ -122,7 +122,7 @@ export class AgentSessions {
 	envOf = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: Array<Record<string, any>>) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Record<string, any>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -473,7 +473,17 @@ export class AgentSessions {
 		} else if (this.store) {
 			const { aiTitled, ...record } = await this.store.read(id);
 			if (by === 'ai' && record.named) return null;
-			await this.store.save(by === 'ai' ? { ...record, title: name, aiTitled: true } : { ...record, title: name, named: true });
+			await this.store.save({
+				...record,
+				title: name,
+				...(by === 'ai' ? { aiTitled: true } : { named: true }),
+				acpSessionId: record.acpSessionId ?? null,
+				slug: record.slug ?? null,
+				updated: record.updated ?? record.created,
+				service: record.service ?? null,
+				configOptions: record.configOptions ?? [],
+				pageThrough: record.pageThrough === undefined ? record.items.at(-1)?.id ?? null : record.pageThrough,
+			});
 		}
 		await this.store?.retitle(id, name);
 		return { id, title: name };
@@ -587,7 +597,7 @@ export class AgentSessions {
 		for (const [session, timer] of this.#saving) {
 			clearTimeout(timer);
 			try {
-				this.store?.save(session.record(), { sync: true });
+				this.store?.save(session.record(), { sync: true }).catch(() => {});
 			} catch {
 				// Kept as it was last written.
 			}

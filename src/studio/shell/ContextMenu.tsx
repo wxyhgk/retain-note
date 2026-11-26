@@ -32,7 +32,7 @@ function Menu({ ask }: { ask: MenuAsk }) {
 
 	// The keys on its first item, as the menu opens (Radix's on the menu itself).
 	useEffect(() => {
-		const frame = requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
+		const frame = requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }));
 		return () => cancelAnimationFrame(frame);
 	}, []);
 

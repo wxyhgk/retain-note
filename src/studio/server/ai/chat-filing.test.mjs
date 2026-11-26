@@ -55,6 +55,7 @@ const record = (id, { asks = ['看看这篇文章'], answer = '好的。', slug 
 	service: null,
 	configOptions: [],
 	items: [...asks.flatMap((text, n) => [{ kind: 'user', id: `u${n}`, text }]), { kind: 'message', id: 'm', text: answer }],
+	pageThrough: 'm',
 });
 
 /** The Studio's settings (a DeepSeek key at the stand-in, unless `key` false), chats/ with `records`, the library, the filing. */

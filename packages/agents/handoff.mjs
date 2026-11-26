@@ -1,3 +1,5 @@
+// @ts-check
+
 /**
  * What another agent is told of a conversation it goes on with (another AI chosen in the panel, or one whose own
  * session could not be loaded again), as vibex hands a conversation over: not only where the whole of it is kept
@@ -14,16 +16,23 @@ const COMMANDS = 4;
 const OUTPUT = 300;
 const MOST = 10_000;
 
-/** Its words, on one line, cut to `most` characters (the end kept for an answer: its conclusion). */
+/** Its words, on one line, cut to `most` characters (the end kept for an answer: its conclusion).
+ * @param {unknown} text
+ * @param {number} most
+ * @param {{ end?: boolean }} [options]
+ */
 function cut(text, most, { end = false } = {}) {
 	const flat = String(text ?? '').replace(/\s+/gu, ' ').trim();
 	if (flat.length <= most) return flat;
 	return end ? `…${flat.slice(flat.length - most)}` : `${flat.slice(0, most)}…`;
 }
 
-/** What a command it ran was (the adapters give it as `rawInput.command`, a string or its words), else its title. */
+/** What a command it ran was (the adapters give it as `rawInput.command`, a string or its words), else its title.
+ * @param {Extract<import('@blog/agent-protocol/conversation.ts').ConversationItem, { kind: 'tool' }>} tool
+ */
 function commandOf(tool) {
-	const command = tool.rawInput?.command;
+	const input = tool.rawInput;
+	const command = typeof input === 'object' && input !== null && 'command' in input ? input.command : undefined;
 	const text = Array.isArray(command) ? command.join(' ') : typeof command === 'string' ? command : tool.title;
 	// `cd <the folder> && …`: the folder is the conversation's, and only the rest says what was run.
 	return String(text ?? '').replace(/^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*&&\s*/u, '');
@@ -32,14 +41,18 @@ function commandOf(tool) {
 /**
  * The gist of the conversation so far (its `items`, as agent-sessions.mjs keeps them), for the agent that goes on with
  * it, with where the whole is (`history`); empty when nothing was said yet.
- * @param {any[]} items
+ * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
  * @param {string} [history]
  */
 export function handoffOf(items, history = '') {
+	/** @type {Array<{ said: string, answered: string[] }>} */
 	const turns = [];
 	for (const item of items) {
-		if (item.kind === 'user' && !item.steer) turns.push({ said: item.text ?? '', answered: [] });
-		else if (item.kind === 'message' && turns.length) turns.at(-1).answered.push(item.text ?? '');
+		if (item.kind === 'user' && !item.steer) turns.push({ said: item.text, answered: [] });
+		else if (item.kind === 'message' && turns.length) {
+			const turn = turns.at(-1);
+			if (turn) turn.answered.push(item.text);
+		}
 	}
 	if (!turns.length) return '';
 	const lines = [`这是接着之前的对话说的：之前和你说话的是另一个 AI（或者你那边接不上之前的会话了）。下面是要点${history ? `；完整的记录在 ${history}，要细节就去读` : ''}。`]; // i18n-ignore: for the AI

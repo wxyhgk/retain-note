@@ -458,13 +458,13 @@ test('tell_author: what the AI tells the author, given to the Studio running (it
 	const items = [
 		{ kind: 'user', id: 'u1', text: '先算 opt' },
 		{ kind: 'message', id: 'm1', text: '好，开始。' },
-		{ kind: 'tool', id: 't1', title: 'xtb' },
+		{ kind: 'tool', id: 't1', title: 'xtb', toolKind: 'execute', status: 'completed', content: [], locations: [], rawInput: { command: 'xtb' }, output: '', exitCode: 0 },
 		{ kind: 'message', id: 'm2', text: '能量 -76.4' },
 		{ kind: 'notified', id: 'n1', notice: 'job', title: '计算完成：opt', body: '用时 2 分', at: Date.parse('2026-11-23T09:05:00Z'), page: 'hf' },
 		{ kind: 'user', id: 'u2', text: '再算频率' },
 		{ kind: 'error', id: 'e1', message: 'xtb 没找到\n细节' },
 	];
-	writeFileSync(join(chat, 'conversation.json'), JSON.stringify({ id: 'chat-20261123-090000', title: '算能垒', agent: { id: 'pi', name: 'pi' }, created: '2026-11-23T09:00:00Z', updated: '2026-11-23T09:10:00Z', items }));
+	writeFileSync(join(chat, 'conversation.json'), JSON.stringify({ id: 'chat-20261123-090000', title: '算能垒', agent: { id: 'pi', name: 'pi' }, cwd: blog, created: '2026-11-23T09:00:00Z', updated: '2026-11-23T09:10:00Z', items }));
 	const read = (await createStudioOps({ root }).readConversation({ id: 'chat-20261123-090000', turns: 5 })) as { title: string; total: number; turns: Array<Record<string, unknown>> };
 	assert.equal(read.title, '算能垒');
 	assert.equal(read.total, 2);

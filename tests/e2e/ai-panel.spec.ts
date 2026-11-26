@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
+
+import type { ConversationItem, ConversationRecordRead } from '@blog/agent-protocol/conversation.ts';
 
 import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openStudio, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './studio.ts';
 
@@ -672,33 +675,26 @@ test('a long stretch of work opened: its row stays at the top as it is scrolled 
 	await page.mouse.wheel(0, 200);
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
 
-	// Closed from the top: the row there, on the screen (not left above it, the conversation after it shown instead:
-	// another turn, its steps open, after it, so that there is more of the conversation than the screen once closed).
-	await tell(page, '查很多');
-	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
-	// The turn before, folded once this was said: opened again (its stretch still open).
-	await pane(page).locator('.ai-turn-head').first().click();
-	await expect(work).toHaveCount(2);
-	await work.nth(1).click();
-	await expect(body).toHaveCount(2);
-	// Its thoughts opened too (folded at first), for there to be more after the first than the screen.
-	for (const head of await body.nth(1).locator('.ai-thought-head').all()) await head.click();
-	await expect(body.nth(1).locator('.ai-thought-text')).toHaveCount(2);
-	// At the top first: the first stretch drawn (only the rows near the screen are on the page), then 300px down into it.
+	// Leave enough content below the closed row for it to stay at the top of the viewport.
+	const firstIndex = await head.locator('xpath=ancestor::*[@data-index][1]').getAttribute('data-index');
+	await tell(page, '慢慢想');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('这是很长的一段回答');
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	// The earlier turn folded when the new turn started. Open it to bring its work row back.
 	await scroller.evaluate((element) => (element.scrollTop = 0));
-	await expect(head.first()).toBeVisible();
-	await scroller.evaluate((element) => {
-		const row = element.querySelector('.ai-work-row')!;
-		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;
+	await pane(page).locator('.ai-turn-head[aria-expanded="false"]').first().click();
+	const row = scroller.locator(`[data-index="${firstIndex}"] .ai-work-row`);
+	const firstHead = row.locator('.ai-work-head');
+	await row.evaluate((element) => {
+		const list = element.closest<HTMLElement>('.ai-transcript')!;
+		list.scrollTop += element.getBoundingClientRect().top - list.getBoundingClientRect().top + 300;
 	});
-	await expect(head.first()).toHaveClass(/is-stuck/u);
-	await work.first().click();
-	await expect(body).toHaveCount(1);
-	await expect(head.first()).not.toHaveClass(/is-stuck/u);
-	const row = pane(page).locator('.ai-work-row').first();
-	const shown = (await top(row)) - (await top(scroller));
-	expect(shown).toBeGreaterThanOrEqual(0);
-	expect(shown).toBeLessThan(40);
+	await expect(firstHead).toHaveClass(/is-stuck/u);
+	const firstWork = row.locator('.ai-work');
+	await firstWork.click();
+	await expect(firstWork).toHaveAttribute('aria-expanded', 'false');
+	await expect(firstHead).not.toHaveClass(/is-stuck/u);
+	await expect.poll(async () => Math.abs((await top(row)) - (await top(scroller)) - 8)).toBeLessThan(2);
 });
 
 test('a run of steps opened while it goes on is kept at its end as steps come, unless scrolled up in', async ({ page }) => {
@@ -1101,18 +1097,19 @@ test('keys: Shift+Tab how hard it thinks, ⌘/ the model picker, Esc stops it; �
 
 /** A long conversation of before, kept in the tests' chats/ (words, formulas, code, thinking, commands); its id. */
 function keptConversation(turns: number): string {
-	const items: object[] = [];
+	const items: ConversationItem[] = [];
 	for (let turn = 0; turn < turns; turn += 1) {
 		items.push({ kind: 'user', id: `u${turn}`, text: `第 ${turn} 个问题`, context: { article: null, selection: null, mentions: [] } });
 		items.push({ kind: 'thought', id: `t${turn}`, text: '先看看要做什么。' });
-		items.push({ kind: 'tool', id: `c${turn}`, toolKind: 'execute', title: `cat run-${turn}.out`, status: 'completed', locations: [], content: [{ type: 'content', content: { type: 'text', text: 'line\n'.repeat(20) } }], rawInput: { command: 'cat out' } });
+		items.push({ kind: 'tool', id: `c${turn}`, toolKind: 'execute', title: `cat run-${turn}.out`, status: 'completed', locations: [], content: [{ type: 'content', content: { type: 'text', text: 'line\n'.repeat(20) } }], rawInput: { command: 'cat out' }, output: '', exitCode: 0 });
 		items.push({ kind: 'message', id: `m${turn}`, text: `第 ${turn} 个回答：$E = mc^2$。\n\n\`\`\`python\nprint(${turn})\n\`\`\`\n\n${'说明这一步做了什么。'.repeat(8)}` });
 	}
 	const id = 'chat-20261117-120000';
 	const folder = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id);
 	mkdirSync(join(folder, 'ai'), { recursive: true });
 	writeFileSync(join(folder, 'index.md'), "---\ntitle: '长对话'\npubDate: '2026-11-17'\ndraft: true\n---\n");
-	writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify({ id, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null, cwd: '/tmp', slug: null, title: '长对话', named: true, created: '2026-11-17T04:00:00.000Z', updated: '2026-11-17T04:00:00.000Z', service: null, configOptions: [], items }));
+	const record: ConversationRecordRead = { id, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null, cwd: '/tmp', slug: null, title: '长对话', named: true, created: '2026-11-17T04:00:00.000Z', updated: '2026-11-17T04:00:00.000Z', service: null, configOptions: [], items };
+	writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify(record));
 	return id;
 }
 
@@ -1313,26 +1310,28 @@ test('a formula with its $$ written against it (as answers write it) is drawn, a
 
 test('what a turn changed listed under it, looked at, undone; gone back to before something said, its files too; another conversation from an answer; conversations searched', async ({ page }) => {
 	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
+	const searchKey = `turn-${randomUUID().slice(0, 8)}`;
+	const filename = `${searchKey}.md`;
 	const made = (name: string) => join(blog, name);
 	await openAi(page);
-	await tell(page, '写文件 turn-a.md：第一版');
+	await tell(page, `写文件 ${filename}：第一版`);
 	const changes = pane(page).locator('.ai-changes');
 	await expect(changes).toHaveCount(1);
 	await expect(changes.first().locator('.ai-changes-head')).toHaveText(/改了 1 个文件\s*\+1/u);
 	// Opened: each file; its change looked at.
 	await changes.first().locator('.ai-changes-head').click();
-	await changes.first().locator('.ai-change-path', { hasText: 'turn-a.md' }).click();
+	await changes.first().locator('.ai-change-path', { hasText: filename }).click();
 	await expect(changes.first().locator('.ai-diff-line')).toHaveText(['1+第一版']);
 
 	// Changed again, undone: as it was before that turn.
-	await tell(page, '写文件 turn-a.md：第二版');
+	await tell(page, `写文件 ${filename}：第二版`);
 	await expect(changes).toHaveCount(2);
-	await expect.poll(() => readFileSync(made('turn-a.md'), 'utf8')).toBe('第二版\n');
+	await expect.poll(() => readFileSync(made(filename), 'utf8')).toBe('第二版\n');
 	await changes.nth(1).locator('.ai-changes-head').click();
 	await changes.nth(1).getByRole('button', { name: '撤销', exact: true }).click();
 	await expect(changes.nth(1).locator('.ai-change-undone')).toHaveText('已撤销');
 	await expect(changes.nth(1).locator('.ai-changes-head')).toContainText('撤销了 1 个');
-	expect(readFileSync(made('turn-a.md'), 'utf8')).toBe('第一版\n');
+	expect(readFileSync(made(filename), 'utf8')).toBe('第一版\n');
 
 	// Gone back to before the second thing said: it and what came after taken out, the file made since taken away,
 	// what was said there back in the input.
@@ -1346,9 +1345,9 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	await dialog.getByRole('button', { name: '对话和文件一起退回' }).click();
 	await expect(said).toHaveCount(1);
 	await expect(changes).toHaveCount(1);
-	await expect(input(page)).toHaveText('写文件 turn-a.md：第二版');
+	await expect(input(page)).toHaveText(`写文件 ${filename}：第二版`);
 	expect(existsSync(made('turn-b.md'))).toBe(false);
-	expect(readFileSync(made('turn-a.md'), 'utf8')).toBe('第一版\n');
+	expect(readFileSync(made(filename), 'utf8')).toBe('第一版\n');
 	await input(page).fill('');
 
 	// Another conversation from the first answer: shown, the first left as it was.
@@ -1372,15 +1371,15 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	// Searched by their words (≡ › 搜索对话…): both found, the first opened again.
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await page.getByRole('menuitem', { name: '搜索对话…' }).click();
-	await page.locator('#chat-search-input').fill('TURN-A 第一版');
+	await page.locator('#chat-search-input').fill(`${searchKey.toUpperCase()} 第一版`);
 	const found = page.locator('#chat-search-results .chat-search-result');
 	await expect(found).toHaveCount(2);
-	await expect(found.first().locator('mark').first()).toHaveText(/turn-a|第一版/u);
+	await expect(found.first().locator('mark').first()).toHaveText(new RegExp(`${searchKey}|第一版`, 'u'));
 	await found.filter({ hasNotText: '（分支）' }).click();
 	await expect(page.locator('#chat-search-dialog')).toHaveCount(0);
 	await expect(pane(page).locator('.ai-title')).toHaveText(first ?? '');
 	await page.locator('#chat-search-input').waitFor({ state: 'detached' });
-	rmSync(made('turn-a.md'), { force: true });
+	rmSync(made(filename), { force: true });
 });
 
 test('问问: words selected in an answer asked of beside the conversation, in a card; asked again there; put into the conversation; nothing said in it meanwhile', async ({ page }) => {

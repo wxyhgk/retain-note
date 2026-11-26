@@ -223,6 +223,61 @@ test('kept in chats/ as a page; read back after the Studio restarts, as it was; 
 	assert.deepEqual(await third.list(), []);
 });
 
+test('an older conversation record reads back with newer defaults and keeps its imported-session metadata', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const id = 'chat-20261101-120000';
+	const created = '2026-11-01T12:00:00.000Z';
+	const oldItems = [
+		{ kind: 'user', id: 'old-user', text: '旧格式里的问题', quotes: ['保留的引用'] },
+		{ kind: 'message', id: 'old-answer', text: '旧格式里的回答' },
+	];
+	const imported = { from: 'pi', session: 'pi-session', model: 'gpt-5.5' };
+	await mkdir(join(cwd, 'chats', id, 'ai'), { recursive: true });
+	await writeFile(join(cwd, 'chats', id, 'ai', 'conversation.json'), JSON.stringify({ id, agent, cwd, title: '旧格式', created, items: oldItems, imported }));
+
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => sessions.closeAll());
+	const restored = await sessions.find(id);
+	assert.equal(restored.state, 'saved');
+	assert.deepEqual(restored.items, oldItems);
+
+	await store.save(restored.record());
+	const saved = await store.read(id);
+	assert.equal(saved.updated, created);
+	assert.equal(saved.acpSessionId, null);
+	assert.equal(saved.slug, null);
+	assert.equal(saved.service, null);
+	assert.deepEqual(saved.configOptions, []);
+	assert.equal(saved.pageThrough, 'old-answer');
+	assert.deepEqual(saved.items, oldItems);
+	assert.deepEqual(saved.imported, imported);
+});
+
+test('renaming an unopened older conversation fills in the current record metadata', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: cwd, store });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const id = 'chat-20261101-120000';
+	const created = '2026-11-01T12:00:00.000Z';
+	const items = [{ kind: 'user', id: 'u', text: '之前的话' }];
+	const folder = join(store.root, id, 'ai');
+	await mkdir(folder, { recursive: true });
+	await writeFile(join(folder, 'conversation.json'), JSON.stringify({ agent: { id: agent.id, name: agent.name }, cwd, title: '旧标题', created, items }));
+	await writeFile(store.page(id), '---\ntitle: 旧标题\n---\n\n> 之前的话\n');
+	await sessions.rename(id, '新标题');
+	assert.deepEqual(await store.read(id), {
+		id, agent: { id: agent.id, name: agent.name }, cwd, title: '新标题', named: true, created, updated: created,
+		items, acpSessionId: null, slug: null, service: null, configOptions: [], pageThrough: 'u',
+	});
+	assert.equal(await readFile(store.page(id), 'utf8'), '---\ntitle: "新标题"\n---\n\n> 之前的话\n');
+});
+
 /** Where the notes are (the agent works there), with turns kept (turn-checkpoints.mjs) and conversations (chats/). */
 async function notes(t) {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-turns-')));

@@ -138,6 +138,10 @@ export class ArticleSession {
 	readonly #host: SessionHost;
 	/** Bumped by every load: a load that finds it changed was overtaken. */
 	#sequence = 0;
+	/** A new page request supersedes the last one even while it waits for a save. */
+	#openRequest = 0;
+	/** The active navigation belongs to this load until the new article is shown. */
+	#fetchingPage: number | null = null;
 	/** Checks against the disk, one after the other. */
 	#diskCheck: Promise<void> = Promise.resolve();
 	#properties: ArticleProperties | null = null;
@@ -189,25 +193,37 @@ export class ArticleSession {
 	}
 
 	async open(slug: string, { discard = false } = {}): Promise<void> {
-		if (this.slug === slug) return;
-		if (!discard && !(await this.saveBeforeLeaving())) return;
+		const request = ++this.#openRequest;
+		const stay = () => {
+			if (request !== this.#openRequest || this.#fetchingPage !== this.#sequence) return;
+			this.#fetchingPage = null;
+			if (this.#state === 'loading') this.#setState({ kind: this.#store.current.dirty ? 'dirty' : 'loaded' });
+		};
+		if (this.slug === slug || (!discard && !(await this.saveBeforeLeaving()))) {
+			stay();
+			return;
+		}
+		if (request !== this.#openRequest) return;
 		const sequence = ++this.#sequence;
+		this.#fetchingPage = sequence;
 		this.#setState({ kind: 'loading' });
 		let article: ArticlePayload;
 		try {
 			article = await this.#api.getArticle(slug);
 		} catch (error) {
-			if (sequence !== this.#sequence) return;
+			if (request !== this.#openRequest || sequence !== this.#sequence) return;
+			this.#fetchingPage = null;
 			// The article open before stays open, as it was.
 			this.#host.toast(t('打不开「{slug}」：{error}', { slug, error: error instanceof Error ? error.message : String(error) }));
 			const { article: open, dirty } = this.#store.current;
 			this.#setState(open ? { kind: dirty ? 'dirty' : 'loaded' } : { kind: 'failed', message: t('没有打开页面') });
 			return;
 		}
-		if (sequence !== this.#sequence) return;
+		if (request !== this.#openRequest || sequence !== this.#sequence) return;
 		// Typed while the article was on its way: saved before it goes.
 		if (!discard && this.hasUnsavedEdits()) await this.#autosave.flush();
-		if (sequence !== this.#sequence) return;
+		if (request !== this.#openRequest || sequence !== this.#sequence) return;
+		this.#fetchingPage = null;
 		await this.#present(article, sequence, false);
 	}
 

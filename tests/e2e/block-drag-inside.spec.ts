@@ -26,13 +26,20 @@ for (const direction of ['up', 'down'] as const) {
 	test(`a drag begun inside the article (${direction}) selects every block it goes over`, async ({ page }) => {
 		await page.goto('/studio?article=drag-blocks');
 		await expect(editor(page).locator('.pm-display-math')).toBeVisible();
-		const first = (await editor(page).locator('p', { hasText: '代码' }).boundingBox())!;
-		const last = (await editor(page).locator('p', { hasText: '结尾' }).boundingBox())!;
-		const [from, to] = direction === 'up' ? [[last.x + 300, last.y + last.height / 2], [first.x + 300, first.y + 4]] : [[first.x + 10, first.y + first.height / 2], [last.x + 300, last.y + last.height / 2]];
-		await page.mouse.move(from[0]!, from[1]!);
+		await expect.poll(() => editor(page).locator('figure img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+		const first = editor(page).getByText('代码', { exact: true });
+		const last = editor(page).getByText('结尾', { exact: true });
+		const [start, end] = direction === 'up' ? [last, first] : [first, last];
+		await start.hover({ position: { x: 10, y: 12 } });
 		await page.mouse.down();
-		await page.mouse.move(to[0]!, to[1]!, { steps: 20 });
-		await page.mouse.up();
+		try {
+			const to = (await end.boundingBox())!;
+			await page.mouse.move(to.x + 300, to.y + to.height / 2, { steps: 20 });
+			await end.hover({ position: { x: 298, y: 12 } });
+			await expect(selected(page)).toHaveCount(6);
+		} finally {
+			await page.mouse.up();
+		}
 		await expect(selected(page)).toHaveCount(6);
 		await expect(editor(page).locator('.milkdown-code-block.pm-block-range, figure.pm-block-range, .pm-display-math.pm-block-range')).toHaveCount(3);
 		await expect(editor(page)).toHaveClass(/pm-has-block-range/u);

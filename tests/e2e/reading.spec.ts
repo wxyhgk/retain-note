@@ -80,7 +80,9 @@ test('a block is marked from its margin and by ⇧⌘D, listed in the outline, k
 	await expect(paragraph(page, '要回来看的段落')).toHaveClass(/is-bookmark-flash/u);
 
 	// Named from its menu; × takes it away.
-	await page.locator('.editor-scroll').evaluate((element) => element.scrollTo(0, 0));
+	const scroll = page.locator('.editor-scroll');
+	await scroll.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
+	await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBe(0);
 	await (await bookmarkList(page)).locator('.outline-bookmark', { hasText: '结尾段落' }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '重命名…' }).click();
 	await page.locator('.outline-bookmark-name').fill('结尾');

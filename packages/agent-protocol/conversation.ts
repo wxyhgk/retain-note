@@ -47,7 +47,7 @@ export type Conversation = {
 	/** Whether its agent takes pictures; null till it has said (as it starts). */
 	seesPictures?: boolean | null;
 	/** Its goal (/goal), told its agent with each thing said; paused, told not to go on with it; null for none. */
-	goal?: { objective: string; status: 'active' | 'paused'; updated: string } | null;
+	goal?: ConversationGoal | null;
 	/** What it waits for the author to answer while it works (@blog/agents/progress.mjs); none kept before 2026-11-25. */
 	waiting?: 'permission' | 'question' | null;
 	/** How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25). */
@@ -56,6 +56,35 @@ export type Conversation = {
 };
 
 export type ForkOrigin = { conversationId: string; itemId: string };
+
+export type ConversationGoal = { objective: string; status: 'active' | 'paused'; updated: string };
+
+/** The current shape written to chats/<id>/ai/conversation.json. */
+export type ConversationRecord = {
+	id: string;
+	agent: { id: string; name: string };
+	acpSessionId: string | null;
+	cwd: string;
+	slug: string | null;
+	title: string;
+	named?: true;
+	aiTitled?: true;
+	created: string;
+	updated: string;
+	service: string | null;
+	configOptions: ConversationOption[];
+	items: ConversationItem[];
+	pageThrough: string | null;
+	asides?: AsideRecord[];
+	goal?: ConversationGoal;
+	forkOrigin?: ForkOrigin;
+	restarts?: number[];
+	imported?: { from: ImportableSession['source']; session: string; model: string | null };
+};
+
+/** Older stored conversations predate some of the optional metadata and page-through tracking. */
+export type ConversationRecordRead = Pick<ConversationRecord, 'id' | 'agent' | 'cwd' | 'title' | 'created' | 'items'> &
+	Partial<Omit<ConversationRecord, 'id' | 'agent' | 'cwd' | 'title' | 'created' | 'items'>>;
 
 /** A tool call's content: words, a change to a file, or a terminal. */
 export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string; line?: number } | { type: 'terminal'; terminalId: string };

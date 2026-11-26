@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * What an agent is told besides the author's words, and how: the host's to say (its conventions: where an article's
  * writing rules are, how titles become links, how what it adds is marked), given to AgentSessions as `tell`, used by
@@ -54,9 +55,11 @@ import { goalSaid } from './goal.mjs';
  */
 
 /** The lines `start`–`end`, as an agent is told them. */
+/** @param {{ start: number, end: number }} range */
 const linesTold = ({ start, end }) => (start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`); // i18n-ignore: for the AI
 
 /** A fence long enough for `text`, of `at least` backticks. */
+/** @param {string} text @param {number} [least] */
 const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
 
 /**
@@ -109,7 +112,15 @@ export function opinionsSaid(opinions) {
 	return lines;
 }
 
-/** What the author said, then what `tell` adds of where they are (`part` of it). */
+/** @typedef {Pick<Extract<import('@blog/agent-protocol/conversation.ts').ConversationItem, { kind: 'user' }>, 'text' | 'quotes' | 'pastes'>} SaidWholeInput */
+
+/**
+ * What the author said, then what `tell` adds of where they are (`part` of it).
+ * @param {string} text
+ * @param {PromptContext} [where]
+ * @param {'all' | 'standing' | 'message'} [part]
+ * @param {Tell} [tell]
+ */
 export function withContext(text, where = {}, part = 'all', tell = plainTell) {
 	const block = tell.context(where, part);
 	return block ? `${text}\n\n${block}` : text;
@@ -118,9 +129,9 @@ export function withContext(text, where = {}, part = 'all', tell = plainTell) {
 /**
  * What the author said, whole: what they quoted of the conversation (as quotes) before their words, what they pasted
  * at length (each in a ```text block) after them.
- * @param {{ text: string, quotes?: string[], pastes?: string[] }} said
  */
-export function saidWhole({ text, quotes = [], pastes = [] }) {
+export function saidWhole(/** @type {SaidWholeInput} */ said) {
+	const { text, quotes = [], pastes = [] } = said;
 	const quoted = quotes.map((quote) => quote.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'));
 	const pasted = pastes.map((paste) => {
 		const fence = fenceFor(paste);

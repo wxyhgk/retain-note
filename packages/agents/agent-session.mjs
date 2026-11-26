@@ -16,6 +16,7 @@ import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going
 import { cutOff, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { ConversationEvents } from './conversation-events.ts';
+import { persistentConversationRecord } from './conversation-record.ts';
 import { refusedByService } from './refused.mjs';
 import { redacted } from './redact.mjs';
 import { usageLimitOf } from './usage-limits.mjs';
@@ -79,6 +80,8 @@ export class AgentSession {
 	goal = null;
 	/** @type {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
 	forkOrigin = undefined;
+	/** @type {import('@blog/agent-protocol/conversation.ts').ConversationRecord['imported']} */
+	imported = undefined;
 	/**
 	 * When it was gone on with on its own after RetainNote restarted (AgentSessions.goOnAfterRestart), the latest few:
 	 * no more than so many in a while, so a turn that brings the server down each time is not gone on with forever.
@@ -136,7 +139,10 @@ export class AgentSession {
 	#turnFrom = null;
 	/** Stopped while the notes were being kept, before the agent was told anything: not told then. */
 	#stoppedEarly = false;
-	/** Told of each turn over, ended as it should (AgentSessions' `afterTurn`): its items, from what the author said on. */
+	/**
+	 * Told of each turn over, ended as it should (AgentSessions' `afterTurn`): its items, from what the author said on.
+	 * @type {((turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null}
+	 */
 	afterTurn = null;
 	/** Asked as each turn begins what more to tell its agent (AgentSessions' `beforeTurn`). */
 	beforeTurn = null;
@@ -178,12 +184,17 @@ export class AgentSession {
 		this.stopWait = STOP_WAIT;
 	}
 
-	/** @type {Array<Record<string, any>>} what was said, in order (its transcript's). */
+	/** @type {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} what was said, in order (its transcript's). */
 	get items() {
 		return this.#transcript.items;
 	}
 
-	/** A conversation of chats/, as it was left: shown, not going on until it is woken (AgentSessions.wake). */
+	/**
+	 * A conversation of chats/, as it was left: shown, not going on until it is woken (AgentSessions.wake).
+	 * @param {import('@blog/agent-protocol/conversation.ts').ConversationRecordRead} record
+	 * @param {string | null} page
+	 * @param {import('./telling.mjs').Tell} [tell]
+	 */
 	static kept(record, page, tell = plainTell) {
 		const session = new AgentSession({ agent: record.agent, cwd: record.cwd, slug: record.slug ?? null, id: record.id, tell });
 		session.state = 'saved';
@@ -199,6 +210,7 @@ export class AgentSession {
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
 		session.forkOrigin = forkOriginOf(record);
+		session.imported = record.imported;
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
@@ -270,6 +282,7 @@ export class AgentSession {
 	}
 
 	/** It as kept in chats/ (chat-store.mjs): leave still asked, refused, as it will be once it is read back. */
+	/** @returns {import('@blog/agent-protocol/conversation.ts').ConversationRecord} */
 	record() {
 		// Only when something new was said: opening it, waking it, choosing its model must not move it in the list.
 		const said = saidKey(this);
@@ -278,7 +291,27 @@ export class AgentSession {
 			this.updated = new Date().toISOString();
 		}
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.forkOrigin ? { forkOrigin: this.forkOrigin } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
+		return persistentConversationRecord({
+			id: this.id,
+			agent: this.agent,
+			acpSessionId: this.#acpId,
+			cwd: this.cwd,
+			slug: this.slug,
+			title: this.#title(),
+			created: this.created,
+			updated: this.updated,
+			service: this.models?.name ?? null,
+			configOptions: this.configOptions,
+			items,
+			pageThrough: this.pageThrough,
+			named: this.named,
+			aiTitled: this.aiTitled,
+			asides: this.asides,
+			goal: this.goal,
+			forkOrigin: this.forkOrigin,
+			restarts: this.restarts,
+			imported: this.imported,
+		});
 	}
 
 	/**

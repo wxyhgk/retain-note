@@ -62,18 +62,19 @@ test('structura popups open inside the sheet, above its backdrop, and take click
 	await scienceBlock(page, 'SDF').locator('.science-block-preview').dblclick();
 	const editor = editorIn(page);
 	await expect(editor).toBeVisible();
-	// A header menu: its content portals into the sheet (not document.body behind the modal backdrop)…
-	await editor.getByText('查看', { exact: true }).click();
+	// The header menu opens inside the sheet, above the modal backdrop.
+	const view = editor.getByText('查看', { exact: true });
+	await view.click();
 	const overlay = blockSheet(page).locator('.chem-overlay');
 	await expect(overlay).not.toHaveCount(0);
-	// …and its items take clicks (a checkbox item toggles in place, by design staying open)…
-	// (Role queries stay away: Radix hides the sheet from the access tree while its menu is open.)
+	// Selecting the checkbox closes the Radix menu. Reopen it to verify the setting changed.
 	const hetero = blockSheet(page).locator('.chem-overlay div[role="menuitemcheckbox"]', { hasText: '杂原子着色' });
+	await expect(hetero).toHaveAttribute('aria-checked', 'true');
 	await hetero.click();
+	await expect(overlay).toHaveCount(0);
+	await view.click();
 	await expect(hetero).toHaveAttribute('aria-checked', 'false');
-	await expect(overlay).not.toHaveCount(0);
-	// …Escape shuts the menu, and the sheet stays. (Not its trigger clicked again: with the machine busy, the click outside
-	// the menu that shuts it and the trigger's own that opens it come as shut-then-open.)
+	// Escape shuts the menu and leaves the sheet open.
 	await page.keyboard.press('Escape');
 	await expect(overlay).toHaveCount(0);
 	await expect(editor).toBeVisible();

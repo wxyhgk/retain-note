@@ -12,6 +12,7 @@
     "@blog/i18n": "*",
     "@blog/process": "*",
     "@earendil-works/pi-ai": "1.4.0",
-    "@earendil-works/pi-coding-agent": "1.4.0"
+    "@earendil-works/pi-coding-agent": "1.4.0",
+    "zod": "^4.6.7"
   }
 }

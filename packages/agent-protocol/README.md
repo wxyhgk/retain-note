@@ -3,6 +3,7 @@
 AI 面板里一段对话的数据长什么样：**只有类型**，服务器（记下对话、发给页面）和页面（显示对话）共用这一份。
 
 `Conversation.forkOrigin` identifies the source conversation and item for a forked conversation.
+`ConversationRecord` is the current persistent format. `ConversationRecordRead` allows the metadata absent from older saved conversations to remain optional.
 
 | 文件 | 内容 |
 |---|---|

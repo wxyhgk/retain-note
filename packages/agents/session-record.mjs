@@ -1,3 +1,4 @@
+// @ts-check
 import { progressOf } from './progress.mjs';
 import { titleFrom, trimmedDiff } from './item-text.mjs';
 
@@ -6,27 +7,38 @@ import { titleFrom, trimmedDiff } from './item-text.mjs';
  * when it is not read back, who titled it, its goal.
  */
 
-/** Whether the author has said something in it (one never spoken to is not kept, nor listed once over). */
+/** Whether the author has said something in it (one never spoken to is not kept, nor listed once over).
+ * @param {{ items: import('@blog/agent-protocol/conversation.ts').ConversationItem[] }} session
+ */
 export const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
 
-/** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides. */
+/** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides.
+ * @param {{ items: import('@blog/agent-protocol/conversation.ts').ConversationItem[], asides?: import('@blog/agent-protocol/conversation.ts').AsideRecord[] }} session
+ */
 export function saidKey(session) {
 	const last = session.items.at(-1);
 	return `${session.items.length}|${last?.id ?? ''}|${last ? JSON.stringify(last).length : 0}|${session.asides?.length ?? 0}`;
 }
 
 /** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither.
+ * @param {{ named?: boolean, aiTitled?: boolean }} from
  * @returns {Pick<import('@blog/agent-protocol/conversation.ts').Conversation, 'titledBy'>}
  */
 export const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});
 
-/** @returns {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
+/**
+ * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead, 'forkOrigin'>} record
+ * @returns {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined}
+ */
 export function forkOriginOf(record) {
 	const origin = record.forkOrigin;
 	if (typeof origin?.conversationId === 'string' && typeof origin.itemId === 'string') return origin;
 }
 
-/** The goal kept with a conversation of chats/ (one kept wrong: none). */
+/** The goal kept with a conversation of chats/ (one kept wrong: none).
+ * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead, 'goal'> | null | undefined} record
+ * @returns {import('@blog/agent-protocol/conversation.ts').ConversationGoal | null}
+ */
 export function goalOf(record) {
 	const goal = record?.goal;
 	return goal && typeof goal.objective === 'string' && goal.objective.trim() && (goal.status === 'active' || goal.status === 'paused') ? { objective: goal.objective, status: goal.status, updated: String(goal.updated ?? '') } : null;
@@ -38,17 +50,22 @@ export const TRIED_AGAIN = /^模型没回应，\d+ 秒后再试/u; // i18n-ignor
 /**
  * An item still going when its turn is over (stopped, failed, the Studio gone): cut off (`interrupted`; a subagent
  * still going too), not left turning; null for one that is not.
+ * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem} item
+ * @returns {import('@blog/agent-protocol/conversation.ts').ConversationItem | null}
  */
 export function cutOff(item) {
 	if (item.kind === 'tool' && (item.status === 'pending' || item.status === 'in_progress')) {
-		const subagents = item.subagents?.map((agent) => (agent.status === 'running' || agent.status === 'waiting' ? { ...agent, status: 'interrupted', doing: '' } : agent));
+		const subagents = item.subagents?.map((agent) => (agent.status === 'running' || agent.status === 'waiting' ? { ...agent, status: /** @type {'interrupted'} */ ('interrupted'), doing: '' } : agent));
 		return { ...item, status: 'interrupted', ...(subagents ? { subagents } : {}) };
 	}
 	if (item.kind === 'compaction' && item.status === 'in_progress') return { ...item, status: 'cancelled' };
 	return null;
 }
 
-/** Its items as read back: what was going when it was left (RetainNote closed or gone mid-turn) not going now. */
+/** Its items as read back: what was going when it was left (RetainNote closed or gone mid-turn) not going now.
+ * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[] | null | undefined} items
+ * @returns {import('@blog/agent-protocol/conversation.ts').ConversationItem[]}
+ */
 export function keptItems(items) {
 	return (items ?? []).map((item) => {
 		const kept = cutOff(item) ?? item;
@@ -59,7 +76,10 @@ export function keptItems(items) {
 	});
 }
 
-/** What the list says of a conversation of chats/ not read back. */
+/** What the list says of a conversation of chats/ not read back.
+ * @param {import('@blog/agent-protocol/conversation.ts').ConversationRecordRead} record
+ * @returns {import('@blog/agent-protocol/conversation.ts').Conversation}
+ */
 export function summaryOf(record) {
 	const forkOrigin = forkOriginOf(record);
 	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...(forkOrigin ? { forkOrigin } : {}), ...progressOf(record.items ?? []) };
