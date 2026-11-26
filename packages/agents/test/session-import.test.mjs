@@ -3,7 +3,7 @@
 // fixtures/session-home are ReinAgent's fixtures (made up, of no one's; ReinAgent took them from Wake's tests, MIT).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -341,6 +341,38 @@ test('imported: a conversation of chats/ with an id of where it came from, linke
 	} finally {
 		await rm(notes, { recursive: true, force: true });
 	}
+});
+
+test('a failed page write can be retried from the saved record after reopening the importer', async (t) => {
+	const notes = await mkdtemp(join(tmpdir(), 'session-import-'));
+	t.after(() => rm(notes, { recursive: true, force: true }));
+	const store = new ChatStore(join(notes, 'chats'));
+	const agents = { pi: { id: 'pi', name: 'pi', own: true } };
+	const makeImporter = () => new SessionImport({ store, roots, agents, cwd: notes });
+	const first = makeImporter();
+	const [source] = (await first.list()).sessions;
+	const picked = [{ source: source.source, externalId: source.externalId }];
+	const id = importedChatId(source.source, source.externalId, source.createdAt);
+	const page = store.page(id);
+	await mkdir(page, { recursive: true });
+
+	await assert.rejects(first.import(picked));
+	const saved = await store.read(id);
+	await rm(page, { recursive: true });
+
+	const reopened = makeImporter();
+	assert.equal((await reopened.list()).sessions[0].imported, null);
+	const [retry, repeated] = await Promise.all([reopened.import(picked), reopened.import(picked)]);
+	assert.deepEqual(retry.conversations, [{ id, title: saved.title, imported: true }]);
+	assert.deepEqual(repeated.conversations, [{ id, title: saved.title, imported: false }]);
+	assert.match(await readFile(page, 'utf8'), /找到泄漏点/u);
+	assert.deepEqual(await store.list(), [saved]);
+	assert.equal((await reopened.list()).sessions[0].imported, id);
+
+	const edited = '用户编辑过的内容\n';
+	await writeFile(page, edited);
+	await reopened.import(picked);
+	assert.equal(await readFile(page, 'utf8'), edited);
 });
 
 test('imported where the folder it was had in is there: linked to its agent’s session, gone on with there; OpenCode’s with the agent given for it, not linked', async () => {

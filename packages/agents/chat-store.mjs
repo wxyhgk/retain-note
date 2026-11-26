@@ -1,6 +1,6 @@
 // @ts-check
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
@@ -144,15 +144,34 @@ export class ChatStore {
 	/**
 	 * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecord, 'id' | 'title' | 'created'>} record
 	 * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
+	 * @param {{ onlyIfMissing?: boolean }} [options] Keep an existing page when retrying an import.
 	 */
-	async rewrite(record, items) {
+	async rewrite(record, items, { onlyIfMissing = false } = {}) {
 		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
 		const page = this.page(record.id);
-		const before = existsSync(page) ? await readFile(page, 'utf8') : '';
+		if (onlyIfMissing && await this.hasPage(record.id)) return false;
+		const before = !onlyIfMissing && existsSync(page) ? await readFile(page, 'utf8') : '';
 		const front = /^---\n[\s\S]*?\n---\n/u.exec(before)?.[0] ?? this.format.front(record);
 		const blocks = this.format.said(items);
-		await mkdir(join(this.root, record.id, 'ai'), { recursive: true });
-		await atomicWriteText(page, blocks ? `${front.replace(/\s*$/u, '')}\n\n${blocks}\n` : front);
+		if (!onlyIfMissing) await mkdir(join(this.root, record.id, 'ai'), { recursive: true });
+		try {
+			await atomicWriteText(page, blocks ? `${front.replace(/\s*$/u, '')}\n\n${blocks}\n` : front, { replace: !onlyIfMissing });
+			return true;
+		} catch (error) {
+			// The page can appear after the first check, including through an editor save.
+			if (onlyIfMissing && /** @type {NodeJS.ErrnoException} */ (error)?.code === 'EEXIST' && await this.hasPage(record.id)) return false;
+			throw error;
+		}
+	}
+
+	/** @param {string} id */
+	async hasPage(id) {
+		try {
+			return (await stat(this.page(id))).isFile();
+		} catch (error) {
+			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') return false;
+			throw error;
+		}
 	}
 
 	/** The order the author dragged the conversations into (`order.json`): their ids; none when never dragged. */

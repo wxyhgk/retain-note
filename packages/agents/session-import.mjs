@@ -264,6 +264,9 @@ export function chatItemsOf(messages) {
  * - `leftOut(summary)`: sessions not to list (the host's own, made for something else than a conversation).
  */
 export class SessionImport {
+	// Run imports in order so each request sees the records saved by the previous one.
+	#importing = Promise.resolve();
+
 	/**
 	 * @param {{ store: import('./chat-store.mjs').ChatStore, roots: ReturnType<typeof sessionRoots>, agents: Record<string, { id: string, name: string, own?: boolean }>, cwd: string, leftOut?: (summary: import('./session-importers.mjs').ExternalSessionSummary) => boolean, fs?: any, db?: () => any }} options
 	 */
@@ -294,10 +297,11 @@ export class SessionImport {
 			const listed = [];
 			for (const session of sessions) {
 				if (!this.agents[session.source] || this.leftOut(session)) continue;
-				const before = imported.get(numberOf(session.source, session.externalId))?.id ?? null;
+				const before = imported.get(numberOf(session.source, session.externalId));
 				if (!before && own.has(session.externalId)) continue;
 				const { filePath: _path, ...shown } = session;
-				listed.push({ ...shown, imported: before });
+				const hasPage = before && await this.store.hasPage(before.id).catch(() => false);
+				listed.push({ ...shown, imported: hasPage ? before.id : null });
 			}
 			return { sessions: listed, truncated };
 		} finally {
@@ -306,13 +310,19 @@ export class SessionImport {
 	}
 
 	/**
-	 * Those picked (`{ source, externalId }` each) kept as conversations, those imported before left as they are (they may
-	 * have been gone on with since). Resolves with the conversations (`{ id, title, imported }`: imported now, or before)
+	 * Those picked (`{ source, externalId }` each) kept as conversations, with missing pages of earlier imports completed.
+	 * Resolves with the conversations (`{ id, title, imported }`: imported or completed now, or imported before)
 	 * and those that could not be (`{ key, why }`); none could: refused with why.
 	 */
 	async import(picked) {
 		if (!Array.isArray(picked) || !picked.length) throw Object.assign(new Error(t('要选几个对话')), { statusCode: 400 });
 		const keys = picked.map((entry) => `${entry?.source}:${entry?.externalId}`);
+		const importing = this.#importing.then(() => this.#import(keys));
+		this.#importing = importing.then(() => {}, () => {});
+		return importing;
+	}
+
+	async #import(keys) {
 		if (keys.some((key) => !this.found.has(key))) await this.list();
 		const db = this.db();
 		try {
@@ -339,8 +349,12 @@ export class SessionImport {
 		if (!summary) throw Object.assign(new Error(t('没有找到这个对话：{key}', { key })), { statusCode: 404 });
 		const agent = this.agents[summary.source];
 		if (!agent) throw Object.assign(new Error(t('不能导入这种对话：{key}', { key })), { statusCode: 400 });
-		const before = imported.get(numberOf(summary.source, summary.externalId));
-		if (before) return { id: before.id, title: before.title, imported: false };
+		const number = numberOf(summary.source, summary.externalId);
+		const before = imported.get(number);
+		if (before) {
+			const completed = await this.store.rewrite(before, before.items, { onlyIfMissing: true });
+			return { id: before.id, title: before.title, imported: completed };
+		}
 		const importer = importers.filter((each) => each.source === summary.source).find((each) => each.owns?.(summary) ?? true);
 		let converted;
 		try {
@@ -375,8 +389,8 @@ export class SessionImport {
 			imported: { from: summary.source, session: summary.externalId, model: session.modelId ?? summary.model ?? null },
 		});
 		await this.store.save(record);
-		await this.store.rewrite(record, items);
-		imported.set(numberOf(summary.source, summary.externalId), record);
+		imported.set(number, record);
+		await this.store.rewrite(record, items, { onlyIfMissing: true });
 		return { id: record.id, title: record.title, imported: true };
 	}
 }

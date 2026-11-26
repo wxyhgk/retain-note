@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { importedChatId } from '@blog/agents/session-import.mjs';
 import { openStudio, resetFixture } from './studio.ts';
 
 // 导入其他 AI 的对话: the sessions of Claude Code, Codex and pi in the fixtures' made-up home (RETAINNOTE_SESSIONS_HOME,
@@ -92,4 +93,28 @@ test('导入其他 AI 的对话: listed by project with their AI, model, count; 
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await expect(page.getByRole('menuitem', { name: /^QR login revamp/u })).toHaveCount(1);
 	await page.keyboard.press('Escape');
+});
+
+test('a failed import can be retried after closing and reopening the dialog', async ({ page }) => {
+	const id = importedChatId('pi', '66666666-aaaa-bbbb-cccc-000000000006', '2026-08-06T10:00:00.000Z');
+	const file = join(chats(), id, 'index.md');
+	mkdirSync(file, { recursive: true });
+	await openStudio(page);
+	await page.locator('#side-tab-ai').click();
+	await openImport(page);
+	const choice = session(page, 'Pi 查一下二维码组件').locator('input');
+	await choice.check();
+	await dialog(page).locator('#import-chats-apply').click();
+	await expect(dialog(page).locator('#import-chats-status')).toContainText('EEXIST');
+	rmSync(file, { recursive: true });
+	await page.keyboard.press('Escape');
+	await expect(dialog(page)).toHaveCount(0);
+
+	await openImport(page);
+	await expect(choice).toBeEnabled();
+	await choice.check();
+	await dialog(page).locator('#import-chats-apply').click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect(pane(page).locator('.ai-title')).toHaveText('Pi 查一下二维码组件的 useEffect() 清理');
+	expect(readFileSync(file, 'utf8')).toContain('找到泄漏点');
 });
