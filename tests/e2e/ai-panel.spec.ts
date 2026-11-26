@@ -47,11 +47,12 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ⚙ 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: RETAINNOTE_AGENTS_ON), then
+ * ··· › 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: RETAINNOTE_AGENTS_ON), then
  * Codex's account.
  */
 async function openModels(page: Page) {
-	await pane(page).getByRole('button', { name: '模型和账号' }).click();
+	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
+	await page.getByRole('menuitem', { name: '模型和账号' }).click();
 	const sheet = page.locator('#settings-ai-models .ai-sheet');
 	await expect(sheet).toBeVisible();
 	return {

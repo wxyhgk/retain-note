@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type MouseEvent } from 'react';
 
-import { History, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
+import { Ellipsis, History, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { useStore, type Store } from '../../common/store';
@@ -11,6 +11,7 @@ import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
 import { typeToInput } from './type-to-input';
 import { type PanelActions, type PanelState } from './panel-state';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 
 function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const title = state.conversation?.title || t('新对话');
@@ -25,12 +26,30 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 				{title}
 			</span>
 			<span className="ai-where">{state.conversation?.service ?? ''}</span>
+			{/* As Notion AI's: where it is shown, its conversations, a new one; the rest under ···. */}
 			<div className="pane-actions">
 				{button(t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏'))}
-				{button(t('模型和账号'), Settings2, actions.openModels, t('模型和账号：设置 › AI'))}
-				{state.items.some((item) => item.kind === 'user') && button(t('整理成笔记'), NotebookPen, actions.organize, t('整理成笔记：AI 把这段对话写成一篇笔记'))}
 				{button(t('对话记录'), History, (event) => actions.history(event.currentTarget))}
 				{button(t('新对话'), SquarePen, actions.newConversation)}
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<button type="button" title={t('更多')} aria-label={t('更多')}>
+							<Ellipsis aria-hidden />
+						</button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44">
+						{state.items.some((item) => item.kind === 'user') && (
+							<DropdownMenuItem onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
+								<NotebookPen aria-hidden />
+								{t('整理成笔记')}
+							</DropdownMenuItem>
+						)}
+						<DropdownMenuItem onSelect={actions.openModels} title={t('设置 › AI')}>
+							<Settings2 aria-hidden />
+							{t('模型和账号')}
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</div>
 		</header>
 	);

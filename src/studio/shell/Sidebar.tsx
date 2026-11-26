@@ -12,14 +12,20 @@ import { Inbox } from './Inbox';
 import { ToReviewItem } from './ToReview';
 import { useActions, useShell } from './shell-state';
 
-/** A line of the left column: an icon, what it does, how many there are (`count`); `href` makes it a link. */
-function Item({ icon: Icon, href, count, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; children: ReactNode } & ComponentProps<'button'>) {
-	const look = cn('h-8 w-full justify-start gap-2.5 rounded-lg px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--studio-fill)] aria-pressed:bg-[var(--studio-fill-2)]', className);
+/**
+ * A line of the left column, as Notion's: an icon, what it does, how many there are (`count`) or what is at its end
+ * (`end`: a key, shown on hover); `href` makes it a link. 30px high, 6px round, its icon a quiet gray.
+ */
+const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--studio-fill)] aria-pressed:bg-[var(--studio-fill-2)] aria-selected:bg-[var(--studio-fill-2)] aria-selected:text-[rgb(var(--black))]';
+
+function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
+	const look = cn(ROW, className);
 	const inside = (
 		<>
-			<Icon aria-hidden className="size-4 text-muted-foreground" />
+			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
 			<span className="min-w-0 flex-1 truncate text-left">{children}</span>
 			{count !== undefined && count > 0 && <span className="text-[12px] text-muted-foreground tabular-nums">{count}</span>}
+			{end}
 		</>
 	);
 	if (href)
@@ -88,20 +94,12 @@ function Favorites({ hidden }: { hidden: boolean }) {
 	);
 }
 
-/** 页面 or AI 问答, as Notion's icons under its search: what the column lists, and the middle shows. */
+/** 页面 or AI 问答: what the column lists, and the middle shows; a line as Notion's 主页 and AI are. */
 function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
 	return (
-		<button
-			id={id}
-			role="tab"
-			type="button"
-			aria-selected={selected}
-			aria-label={label}
-			title={label}
-			className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--studio-fill)] hover:text-foreground aria-selected:bg-[var(--studio-fill-2)] aria-selected:text-foreground"
-			onClick={onClick}
-		>
-			<Icon aria-hidden className="size-4" />
+		<button id={id} role="tab" type="button" aria-selected={selected} aria-label={label} className={cn('inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-ring/40', ROW)} onClick={onClick}>
+			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
+			<span className="min-w-0 flex-1 truncate text-left">{label}</span>
 		</button>
 	);
 }
@@ -167,20 +165,13 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
 	return (
 		<>
-			<div className="flex items-center gap-1 px-[9px] pt-2.5 pb-1">
-				{/* Looks like a search box, as Notion's: opens ⌘K. */}
-				<button
-					id="open-search"
-					type="button"
-					className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-[var(--studio-fill-2)] px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--studio-fill-3)] hover:text-foreground"
-					onClick={act.search}
-				>
-					<Search aria-hidden className="size-4" />
-					<span className="flex-1 truncate text-left">{t('搜索')}</span>
-					<Kbd className="h-[18px] rounded-[5px] bg-[var(--surface)] px-1.5 text-xs text-muted-foreground shadow-xs">⌘K</Kbd>
-				</button>
-				<Button id="new-article-secondary" type="button" variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground" title={t('新建页面')} aria-label={t('新建页面')} onClick={act.newPage}>
-					<SquarePen aria-hidden className="size-4" />
+			<div className="flex items-center gap-1 px-[7px] pt-2 pb-px">
+				{/* 搜索, a line as Notion's: opens ⌘K (its key shown on hover). */}
+				<Item id="open-search" icon={Search} className="flex-1" onClick={act.search} end={<Kbd className="h-[18px] rounded-[5px] px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100">⌘K</Kbd>}>
+					{t('搜索')}
+				</Item>
+				<Button id="new-article-secondary" type="button" variant="ghost" size="icon-sm" className="size-[30px] flex-none rounded-md text-muted-foreground hover:bg-[var(--studio-fill)] hover:text-foreground" title={t('新建页面')} aria-label={t('新建页面')} onClick={act.newPage}>
+					<SquarePen aria-hidden className="size-[18px]" strokeWidth={1.75} />
 				</Button>
 			</div>
 			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
@@ -192,13 +183,13 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
-			<div className="flex items-center gap-0.5 px-[9px] pb-1.5" role="tablist" aria-label={t('侧边栏')}>
+			<div className="grid gap-px px-[7px]" role="tablist" aria-orientation="vertical" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
 				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
-				{/* 消息: what the Studio told the author of (common/inbox.ts), at the row's end. */}
-				<Inbox />
 			</div>
 			<div className="grid gap-px px-[7px] pb-2">
+				{/* 消息: what the Studio told the author of (common/inbox.ts), as Notion's 收件箱. */}
+				<Inbox />
 				<Item id="open-table" icon={Table2} count={count} aria-pressed={view === 'table'} onClick={toggle('table')}>
 					{t('全部页面')}
 				</Item>

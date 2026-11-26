@@ -85,22 +85,24 @@ export function Inbox() {
 	return (
 		<Popover open={open} onOpenChange={(next) => inbox.set({ open: next })}>
 			<PopoverTrigger asChild>
+				{/* A line of the left column (Sidebar's look): its bell, 消息, how many are unread at its end. */}
 				<button
 					id="open-inbox"
 					type="button"
 					aria-label={label}
 					title={label}
-					className="relative ml-auto grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--studio-fill)] hover:text-foreground data-[state=open]:bg-[var(--studio-fill-2)] data-[state=open]:text-foreground"
+					className="flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-[14px] text-foreground transition-colors hover:bg-[var(--studio-fill)] data-[state=open]:bg-[var(--studio-fill-2)]"
 				>
-					{unread ? <BellRing aria-hidden className="size-4" /> : <Bell aria-hidden className="size-4" />}
+					{unread ? <BellRing aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} /> : <Bell aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />}
+					<span className="min-w-0 flex-1 truncate text-left">{t('消息')}</span>
 					{unread > 0 && (
-						<span id="inbox-unread" className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-xs leading-none font-semibold text-background tabular-nums">
+						<span id="inbox-unread" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1.5 text-xs leading-none font-medium text-background tabular-nums">
 							{unread > 99 ? '99+' : unread}
 						</span>
 					)}
 				</button>
 			</PopoverTrigger>
-			<PopoverContent id="inbox" align="start" side="bottom" sideOffset={4} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
+			<PopoverContent id="inbox" align="start" side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center justify-between border-b border-border pr-2 pl-3">
 					<h2 className="text-[13px] font-semibold text-foreground">{t('消息')}</h2>
 					<button id="inbox-read-all" type="button" disabled={!unread} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-[var(--studio-fill)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40" onClick={() => markRead()}>

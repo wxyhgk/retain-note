@@ -82,13 +82,17 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 	removeArticle('organized-note');
 	try {
 		await openAi(page);
-		// Not offered before anything is said.
-		await expect(pane(page).getByRole('button', { name: '整理成笔记' })).toHaveCount(0);
+		// Not offered (under ···) before anything is said.
+		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
+		await expect(page.getByRole('menuitem', { name: '模型和账号' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: '整理成笔记' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await tell(page, '你好');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
 		const first = await page.evaluate(() => localStorage.getItem('studio.ai.conversation'));
 
-		await pane(page).getByRole('button', { name: '整理成笔记' }).click();
+		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
+		await page.getByRole('menuitem', { name: '整理成笔记' }).click();
 		const dialog = page.locator('#organize-dialog');
 		await expect(dialog).toBeVisible();
 		// Under the page the conversation is about (open when it was spoken in), by default.
