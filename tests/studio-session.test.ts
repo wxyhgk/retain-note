@@ -162,6 +162,27 @@ test('opening an article mounts its body and reports it loaded, kept byte for by
 	assert.equal(session.current.dirty, false);
 });
 
+test('returning to the current article cancels a pending navigation', async () => {
+	const api = fakeApi();
+	const original = api.api.getArticle;
+	const { promise: fetching, resolve: started } = Promise.withResolvers<void>();
+	const { promise: response, resolve: finish } = Promise.withResolvers<ArticlePayload>();
+	api.api.getArticle = (slug) => {
+		if (slug === 'note') return original(slug);
+		started();
+		return response;
+	};
+	const { session, page } = await opened(api);
+	const switching = session.open('other');
+	await fetching;
+	await session.open('note');
+	finish(await original('other'));
+	await switching;
+	assert.equal(session.slug, 'note');
+	assert.equal(page.states.at(-1), '已载入');
+	assert.equal(page.mounted.length, 1);
+});
+
 test('an edit is saved by itself, and blocks it did not touch keep their bytes', async () => {
 	const { session, api, page } = await opened();
 	// The editor writes the first paragraph its own way: that is not an edit.

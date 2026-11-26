@@ -15,7 +15,7 @@ let service: FakeEmbeddings;
 
 test.beforeEach(async () => {
 	resetFixture();
-	service = await new FakeEmbeddings().start();
+	service = await new FakeEmbeddings({ dims: 2048 }).start();
 	writeArticle(
 		PAGE,
 		[

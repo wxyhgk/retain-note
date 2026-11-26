@@ -692,7 +692,26 @@ test('the gallery, as Notion’s: cards with the page’s picture or a 网址 co
 	await expect(block(p).locator('[data-gallery-card="db-row-a"]')).not.toContainText('B3LYP');
 
 	// 丙 dragged before 甲: there, and so in the pages.
-	await block(p).locator('[data-gallery-card="db-row-c"]').dragTo(block(p).locator('[data-gallery-card="db-row-a"]'), { targetPosition: { x: 10, y: 40 } });
+	const sourceCard = block(p).locator('[data-gallery-card="db-row-c"]');
+	const targetCard = block(p).locator('[data-gallery-card="db-row-a"]');
+	// Keep both cards on screen so the browser never scrolls the drag source away.
+	await p.setViewportSize({ width: 1400, height: 1500 });
+	await block(p).locator('[data-database-gallery]').scrollIntoViewIfNeeded();
+	const title = sourceCard.getByText('丙', { exact: true });
+	await expect(title).toBeInViewport({ ratio: 1 });
+	await expect(targetCard).toBeInViewport({ ratio: 1 });
+	await title.hover();
+	const start = (await title.boundingBox())!;
+	const target = (await targetCard.boundingBox())!;
+	await p.mouse.down();
+	try {
+		await p.mouse.move(start.x + start.width / 2 - 16, start.y + start.height / 2, { steps: 4 });
+		await p.mouse.move(target.x + 12, target.y + 40, { steps: 8 });
+		await p.mouse.move(target.x + 10, target.y + 40);
+		await expect(targetCard).toHaveClass(/is-drop-before/u);
+	} finally {
+		await p.mouse.up();
+	}
 	await expect.poll(cards).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
 	await expect.poll(pagesOrder).toEqual(['db-row-c', 'db-row-a', 'db-row-b']);
 

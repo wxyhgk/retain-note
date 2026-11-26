@@ -667,13 +667,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	useLayoutEffect(() => () => stopFlash.current?.(), [conversation?.id]);
 
 	/** Scroll to the row and highlight it even if the virtual list remounts it while measuring. */
-	function goTo(index: number, selector: string): void {
+	function goTo(index: number, selector: string, behavior: 'auto' | 'smooth' = 'smooth'): void {
 		const log = root.current;
 		if (!log) return;
 		stopFlash.current?.();
 		for (const before of log.querySelectorAll('.is-flashed')) before.classList.remove('is-flashed');
 		sticking.current?.leave();
-		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
+		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior });
 		const flash = () => {
 			const target = log.querySelector(selector);
 			if (target && !target.classList.contains('is-flashed')) target.classList.add('is-flashed');
@@ -728,7 +728,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			event.preventDefault();
 			const at = marks.findIndex((mark) => mark.id === here);
 			const to = marks[Math.min(marks.length - 1, Math.max(0, at + (event.code === 'BracketLeft' ? -1 : 1)))];
-			if (to) goTo(to.index, `.ai-user[data-said="${CSS.escape(to.id)}"]`);
+			if (to) goTo(to.index, `.ai-user[data-said="${CSS.escape(to.id)}"]`, 'auto');
 		};
 		panel.addEventListener('keydown', key);
 		return () => panel.removeEventListener('keydown', key);

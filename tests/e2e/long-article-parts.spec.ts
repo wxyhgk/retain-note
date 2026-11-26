@@ -72,22 +72,24 @@ test('an article shown a part at a time is the document shown whole', async ({ p
 test('what is typed while the rest of the article comes in is saved, and nothing else', async ({ page }) => {
 	test.setTimeout(120_000);
 	// Long enough to take seconds to come in.
-	appendToFixture(`\n${sections(100)}\n`);
+	const count = 50;
+	editFixture((markdown) => markdown.replace('开头段落，', '正在编辑的段落。\n\n开头段落，'));
+	appendToFixture(`\n${sections(count)}\n`);
 	const before = savedMarkdown();
-	await openInParts(page, { from: 0, first: 300, rest: 150 });
-	const first = editor(page).locator('h2', { hasText: '第 1 节' });
-	await first.click();
-	await page.keyboard.press('End');
+	await openInParts(page, { from: 0, first: 1500, rest: 450 });
+	const first = editor(page).locator('> p').first();
+	await first.click({ position: { x: 2, y: 12 } });
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 	await page.keyboard.type('甲');
-	await expect(editor(page).locator('h2', { hasText: '第 100 节' })).toBeVisible({ timeout: 60_000 });
+	await expect(first).toHaveText('甲正在编辑的段落。');
+	await expect(editor(page).getByRole('heading', { name: `第 ${count} 节`, exact: true })).toBeVisible({ timeout: 60_000 });
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 	await page.keyboard.type('乙');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toBe(before.replace('## 第 1 节\n', '## 第 1 节甲乙\n'));
+	expect(savedMarkdown()).toBe(before.replace('正在编辑的段落。', '甲乙正在编辑的段落。'));
 	// The rest came in after what was typed, in order.
-	await expect(editor(page).locator('> h2')).toHaveCount(100);
+	await expect(editor(page).locator('> h2')).toHaveCount(count);
 });
 
 test('an empty line at the end of a part is written back as it was', async ({ page }) => {

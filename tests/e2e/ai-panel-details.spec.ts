@@ -1,4 +1,8 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import type { ConversationRecord } from '@blog/agent-protocol/conversation.ts';
 
 import { editor, openStudio, resetFixture } from './studio.ts';
 
@@ -256,31 +260,46 @@ test('while an answer comes in, a dot after its last words and each new word fad
 });
 
 test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
+	const id = 'chat-20261118-080000';
+	const title = '消息定位测试';
+	const folder = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id);
+	try {
+		const now = new Date().toISOString();
+		const record: ConversationRecord = {
+			id, title, agent: { id: 'claude', name: 'Claude' }, created: now, updated: now, cwd: process.env.RETAINNOTE_BLOG_DIR!,
+			named: true, acpSessionId: null, slug: null, service: null, configOptions: [], pageThrough: null,
+			items: Array.from({ length: 22 }, (_, index): ConversationRecord['items'] => [
+				{ kind: 'user', id: `user-${index}`, text: `你好 第 ${index + 1} 句` },
+				{ kind: 'message', id: `answer-${index}`, text: '你好。' },
+			]).flat(),
+		};
+		mkdirSync(join(folder, 'ai'), { recursive: true });
+		writeFileSync(join(folder, 'ai', 'conversation.json'), JSON.stringify(record));
+		await exerciseRail(page, title);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+async function exerciseRail(page: Page, title: string): Promise<void> {
 	await openAi(page);
 	// Short, so that the marks do not all fit.
 	await page.setViewportSize({ width: 1280, height: 400 });
-	for (let at = 1; at <= 22; at += 1) {
-		await tell(page, `你好 第 ${at} 句`);
-		// Answered (only the rows near the screen are on the page: counted by what the log says, and its last row).
-		await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', String(at));
-		await expect(pane(page).locator('.ai-row').last().locator('.ai-message')).toHaveText('你好。');
-		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
-	}
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: new RegExp(title, 'u') }).click();
 	const marks = pane(page).locator('.ai-rail-mark');
 	await expect(marks).toHaveCount(22);
-	const first = (await marks.nth(0).boundingBox())!;
-	const second = (await marks.nth(1).boundingBox())!;
-	expect(Math.round(second.y - first.y)).toBe(10);
+	const pitch = await marks.evaluateAll(([first, second]) => Math.round(second!.getBoundingClientRect().top - first!.getBoundingClientRect().top));
+	expect(pitch).toBe(10);
 	// More than fit: it scrolls in itself, the one where one is (the last, at the end) in sight, faded above.
 	const scroller = pane(page).locator('.ai-rail-scroll');
 	expect(await scroller.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
 	await expect(scroller).toHaveClass(/is-fade-top/u);
-	const inSight = await scroller.evaluate((node) => {
-		const mark = node.querySelector('.is-here')!.getBoundingClientRect();
+	await expect.poll(() => scroller.evaluate((node) => {
+		const mark = node.querySelector('.is-here')?.getBoundingClientRect();
 		const box = node.getBoundingClientRect();
-		return mark.top >= box.top && mark.bottom <= box.bottom;
-	});
-	expect(inSight).toBe(true);
+		return !!mark && mark.top >= box.top && mark.bottom <= box.bottom;
+	})).toBe(true);
 	// Its words as the pointer rests on one, not cut off by the scrolling.
 	await pane(page).locator('.ai-rail-mark.is-here').hover();
 	await expect(pane(page).locator('.ai-rail-tip')).toBeVisible();
@@ -292,7 +311,7 @@ test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘�
 	const flashed = await pane(page).locator('.ai-user[data-said].is-flashed .ai-bubble').textContent();
 	expect(flashed).not.toBe(here);
 	expect(Number(/第 (\d+) 句/u.exec(flashed ?? '')?.[1])).toBe(Number(/第 (\d+) 句/u.exec(here ?? '')?.[1]) - 1);
-});
+}
 
 test('the actions under answers before the latest show on hover; the latest’s always', async ({ page }) => {
 	await openAi(page);
