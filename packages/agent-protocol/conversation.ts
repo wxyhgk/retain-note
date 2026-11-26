@@ -29,6 +29,8 @@ export type Conversation = {
 	created: string;
 	updated: string;
 	configOptions: ConversationOption[];
+	/** The agent's currently available permission modes, when its ACP adapter reports them. */
+	modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string | null }> } | null;
 	/** Its slash commands (/compact…), as its agent offers them; `hint`: what to write after one. */
 	commands: Array<{ name: string; description: string; hint?: string }>;
 	usage: { used: number; size: number; cost: { amount: number; currency: string } | null } | null;
@@ -50,7 +52,10 @@ export type Conversation = {
 	waiting?: 'permission' | 'question' | null;
 	/** How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25). */
 	lastTurn?: { ended: 'done' | 'stopped' | 'failed' | null; endedAt: number | null } | null;
+	forkOrigin?: ForkOrigin;
 };
+
+export type ForkOrigin = { conversationId: string; itemId: string };
 
 /** A tool call's content: words, a change to a file, or a terminal. */
 export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string; line?: number } | { type: 'terminal'; terminalId: string };

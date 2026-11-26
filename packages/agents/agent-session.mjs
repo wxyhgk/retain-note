@@ -8,12 +8,12 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 import { endWithServer } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
-import { progressOf } from './progress.mjs';
+import { liveConversationSummary } from './conversation-summary.ts';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom } from './item-text.mjs';
 import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
 import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going-on.mjs';
-import { cutOff, goalOf, keptItems, saidKey, spokenTo, summaryOf, titledBy } from './session-record.mjs';
+import { cutOff, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { ConversationEvents } from './conversation-events.ts';
 import { refusedByService } from './refused.mjs';
@@ -54,7 +54,7 @@ const STOP_WAIT = 10_000;
 
 /** One conversation: its adapter, its ACP session, its transcript, who follows it. */
 export class AgentSession {
-	/** 'starting' | 'idle' | 'running' | 'closed' | 'failed' | 'saved' (read back from chats/, no adapter) */
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['state']} */
 	state = 'starting';
 	title = '';
 	/** Named by the author (renamed): the agent's own title is no longer put over it. */
@@ -77,6 +77,8 @@ export class AgentSession {
 	 * @type {import('./goal.mjs').Goal | null}
 	 */
 	goal = null;
+	/** @type {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
+	forkOrigin = undefined;
 	/**
 	 * When it was gone on with on its own after RetainNote restarted (AgentSessions.goOnAfterRestart), the latest few:
 	 * no more than so many in a while, so a turn that brings the server down each time is not gone on with forever.
@@ -93,11 +95,14 @@ export class AgentSession {
 	/** Whether its adapter takes words while it works over ACP's steering extension (Claude Code's, Codex's). */
 	#steering = false;
 	/** Whether its agent takes pictures in what it is told. */
-	/** Whether its agent takes pictures: null till it has said (as it starts), so a picture given meanwhile is not refused. */
+	/** @type {boolean | null} Whether its agent takes pictures, null till it has said. */
 	#seesPictures = null;
 	configOptions = [];
+	/** @type {import('@agentclientprotocol/sdk/unstable').SessionModeState | null} */
 	modes = null;
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['commands']} */
 	commands = [];
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['usage']} */
 	usage = null;
 	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
 	usageLog = null;
@@ -165,7 +170,7 @@ export class AgentSession {
 		this.#said = saidKey(this);
 		/** Where it is kept as a page (chats/…/index.md), if it is. */
 		this.page = null;
-		/** The last item put on that page (null: none yet). */
+		/** @type {string | null} The last item put on that page. */
 		this.pageThrough = null;
 		/** Begun as a page (AgentSessions.makePage), before anything was said. */
 		this.madePage = false;
@@ -193,6 +198,7 @@ export class AgentSession {
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
+		session.forkOrigin = forkOriginOf(record);
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
@@ -208,7 +214,14 @@ export class AgentSession {
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), ...titledBy(this), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal, ...progressOf(this.items, { running: this.state === 'running' }) };
+		return liveConversationSummary(this, {
+			title: this.#title(),
+			configOptions: this.#shownOptions(),
+			service: this.models?.name ?? null,
+			serviceId: this.models?.id ?? null,
+			canSteer: this.#here !== null || this.#steering,
+			seesPictures: this.#seesPictures,
+		});
 	}
 
 	/**
@@ -265,7 +278,7 @@ export class AgentSession {
 			this.updated = new Date().toISOString();
 		}
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.forkOrigin ? { forkOrigin: this.forkOrigin } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
 	}
 
 	/**

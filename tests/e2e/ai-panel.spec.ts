@@ -1353,10 +1353,21 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 
 	// Another conversation from the first answer: shown, the first left as it was.
 	const first = await pane(page).locator('.ai-title').textContent();
-	await pane(page).locator('.ai-answer').first().getByRole('button', { name: '从这里另开对话' }).click();
+	const firstAnswer = pane(page).locator('.ai-answer').first();
+	const sourceItem = await firstAnswer.getAttribute('data-item');
+	expect(sourceItem).toBeTruthy();
+	await firstAnswer.getByRole('button', { name: '从这里另开对话' }).click();
 	await expect(pane(page).locator('.ai-title')).toHaveText(`${first}（分支）`);
 	await expect(pane(page).locator('.ai-user')).toHaveCount(1);
 	await expect(pane(page).locator('.ai-changes')).toHaveCount(1);
+	const origin = pane(page).getByRole('button', { name: '查看另开对话的原消息' });
+	await expect(origin).toBeVisible();
+	await page.reload();
+	await expect(origin).toBeVisible();
+	await origin.click();
+	await expect(pane(page).locator('.ai-title')).toHaveText(first ?? '');
+	await expect(pane(page).locator(`.ai-answer[data-item="${sourceItem}"]`)).toHaveClass(/is-flashed/u);
+	await expect(origin).toHaveCount(0);
 
 	// Searched by their words (≡ › 搜索对话…): both found, the first opened again.
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
