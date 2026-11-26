@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { ArrowUpToLine, ChevronRight, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, Plus, Star, Table2, Trash2 } from 'lucide-react';
 
@@ -13,6 +13,7 @@ import type { TreeActions, TreeState } from './tree-state';
 type DropZone = 'before' | 'into' | 'after';
 /** What a page dragged in the list carries: its folder name. */
 import { PAGE_DRAG_TYPE as DRAGGED_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
+import { arriveNew } from '../../ui/arrive';
 
 /** A page being dragged, and the pages that go with it (the pages chosen, when it is one of them). */
 type Drag = { slug: string; group: string[] };
@@ -262,6 +263,9 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 	const state = kept.current;
 	// The same each draw: the rows are drawn again only when what they show changes (sameRow).
 	const overPage = useCallback(() => setDropTop(false), []);
+	// A page come since the list was drawn (made, moved here, its parent unfolded): its row rising in (ui/arrive.ts).
+	const rowsSeen = useRef<Set<string> | null>(null);
+	useLayoutEffect(() => arriveNew(root, '.page-item > .page-row', (row) => row.parentElement?.dataset.slug, rowsSeen));
 
 	useEffect(() => {
 		root.classList.toggle('is-dragging-page', Boolean(drag));

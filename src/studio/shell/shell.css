@@ -168,3 +168,10 @@
 	}
 }
 
+/*
+ * A menu, a pop-over, a tooltip, a card, a dialog and its shade going (motion plays it out, ui/motion.tsx; Radix has it
+ * closed meanwhile): not in the way of the pointer, what is under it clicked or dragged at once.
+ */
+[data-state='closed']:is([data-slot$='-content'], [data-slot='dialog-overlay'], [data-slot='anchored-card']) {
+	pointer-events: none;
+}

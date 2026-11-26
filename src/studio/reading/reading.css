@@ -128,14 +128,7 @@ html[data-theme='dark'] .annotation-mark[data-tone='silver'] .is-fill { fill-opa
 /* A highlighter: under the words' ink, not over it. */
 .annotation-mark.is-under { mix-blend-mode: multiply; }
 html[data-theme='dark'] .annotation-mark.is-under { mix-blend-mode: screen; }
-/* Drawn in (550 ms, a cubic ease-out), one after another as the article opens. */
-.annotation-mark.is-drawing .is-stroke { stroke-dasharray: 1; animation: annotation-draw 550ms cubic-bezier(0.33, 1, 0.68, 1) var(--draw-delay, 0ms) both; }
-.annotation-mark.is-drawing .is-swept { animation: annotation-sweep 550ms cubic-bezier(0.33, 1, 0.68, 1) var(--draw-delay, 0ms) both; }
-@keyframes annotation-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes annotation-sweep { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px -4px -4px -4px); } }
-@media (prefers-reduced-motion: reduce) {
-	.annotation-mark.is-drawing .is-stroke, .annotation-mark.is-drawing .is-swept { animation: none; }
-}
+/* Drawn in one after another as the article opens: motion's (annotation-layer.ts drawIn). */
 
 /* The panel the toolbar's 手绘标注 opens: the looks, each drawn on its name; the tones; 移除标注. */
 .annotation-panel { position: fixed; z-index: 70; box-sizing: border-box; width: 300px; padding: 4px 10px 12px; border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop, var(--box-shadow)); color: rgb(var(--gray-dark)); font-size: 12px; }

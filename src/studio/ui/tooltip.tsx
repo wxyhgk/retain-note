@@ -1,11 +1,14 @@
 import * as React from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
 import { cn, uiLayer } from "@studio/lib/utils"
+import { OpenContext, POP, useOpenState } from "@studio/ui/motion"
 
 /**
  * shadcn/ui's Tooltip (Radix): words for a button that is only an icon, shown a moment after the pointer rests on it
- * or it is focused by the keyboard, gone with Esc. Each with a provider of its own, as shadcn's is.
+ * or it is focused by the keyboard, gone with Esc. Each with a provider of its own, as shadcn's is. Springing in and
+ * out with motion (ui/motion.tsx).
  */
 function TooltipProvider({
   delayDuration = 300,
@@ -21,11 +24,17 @@ function TooltipProvider({
 }
 
 function Tooltip({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+  const [shown, change] = useOpenState(open, defaultOpen, onOpenChange)
   return (
     <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+      <OpenContext value={shown}>
+        <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={change} {...props} />
+      </OpenContext>
     </TooltipProvider>
   )
 }
@@ -42,20 +51,27 @@ function TooltipContent({
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  const open = React.useContext(OpenContext)
   return (
-    <TooltipPrimitive.Portal container={uiLayer()}>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "z-[70] w-fit max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-balance text-background animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
+    <AnimatePresence>
+      {open && (
+        <TooltipPrimitive.Portal forceMount container={uiLayer()}>
+          <TooltipPrimitive.Content
+            forceMount
+            asChild
+            data-slot="tooltip-content"
+            sideOffset={sideOffset}
+            className={cn(
+              "z-[70] w-fit max-w-64 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-2 py-1 text-xs text-balance text-background",
+              className
+            )}
+            {...props}
+          >
+            <motion.div {...POP}>{children}</motion.div>
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      )}
+    </AnimatePresence>
   )
 }
 

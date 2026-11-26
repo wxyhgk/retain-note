@@ -1,7 +1,10 @@
 import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
-import { Popover as PopoverPrimitive, Tabs as TabsPrimitive } from 'radix-ui';
+import { Virtuoso, type ItemProps, type VirtuosoHandle } from 'react-virtuoso';
+import { motion } from 'motion/react';
+import { SPRING } from '../../ui/motion';
+import { Tabs as TabsPrimitive } from 'radix-ui';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
 import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQuestion, ScanSearch, TextQuote, type LucideIcon } from 'lucide-react';
 
@@ -306,9 +309,46 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
 	return <div {...props} ref={ref} className="ai-items" />;
 });
+/**
+ * When each row came while the conversation was looked at, by its key (noteArrivals): a row come just now (a step, an
+ * answer, a card) rises into place as it is first drawn (motion); one drawn again (scrolled back to, the conversation
+ * opened again) is where it is at once.
+ */
+const arrivals = new Map<string, number>();
+/** How long after it came a row first drawn still rises in. */
+const ARRIVING_FOR = 700;
+
+/** The rows of a conversation known so far, and when those new since came (only while it is looked at). */
+function noteArrivals(known: { current: { id: string | undefined; keys: Set<string> } | null }, id: string | undefined, rows: Row[]): void {
+	const seen = known.current;
+	if (seen?.id !== id || !seen) {
+		known.current = { id, keys: new Set(rows.map(rowKey)) };
+		return;
+	}
+	const now = performance.now();
+	for (const [key, at] of arrivals) if (now - at > ARRIVING_FOR) arrivals.delete(key);
+	for (const row of rows) {
+		const key = rowKey(row);
+		if (seen.keys.has(key)) continue;
+		seen.keys.add(key);
+		arrivals.set(key, now);
+	}
+}
+
+/** A row: one come just now rising in, from a little below and clear (the same element either way: drawn again, kept). */
+function RowItem({ item, context: _context, children, ...props }: ItemProps<Row> & { context?: unknown }) {
+	const at = arrivals.get(rowKey(item));
+	const fresh = at !== undefined && performance.now() - at < ARRIVING_FOR;
+	return (
+		<motion.div {...props} className="ai-row" initial={fresh ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0, transition: SPRING }}>
+			{children}
+		</motion.div>
+	);
+}
+
 const ROW_PARTS = {
 	List: RowList,
-	Item: (props: HTMLAttributes<HTMLDivElement>) => <div {...props} className="ai-row" />,
+	Item: RowItem,
 	Header: () => <div className="ai-items-start" />,
 	// While a turn goes on, how long so far; its place kept after (TurnChrome.tsx).
 	Footer: ({ context }: { context?: { since: number | null } }) => <RunningClock since={context?.since ?? null} />,
@@ -496,6 +536,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
 	const rows = useMemo(() => laidOut(items, (id, latest) => turnsOpen.get(id) ?? latest), [items, turnsOpen]);
+	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
+	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
 	const ended = useMemo(() => turnsEnded(items), [items]);
 	/** While a turn goes on: when it began (the clock at the end). */
@@ -822,14 +864,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 				)}
 				{(asked.said.length > 0 || asked.asides.length > 0 || asked.questions.length > 0) && (
 					// Above its button, to its left edge; shut by Esc or a press elsewhere (Radix Popover).
-					<PopoverPrimitive.Root open={askedOpen} onOpenChange={setAskedOpen}>
-						<PopoverPrimitive.Trigger asChild>
+					<Popover open={askedOpen} onOpenChange={setAskedOpen}>
+						<PopoverTrigger asChild>
 							<button type="button" className={cn('ai-asked-button', askedOpen && 'is-open')} aria-label={t('这段对话里的提问')} title={t('这段对话里的提问')}>
 								<MessagesSquare aria-hidden />
 							</button>
-						</PopoverPrimitive.Trigger>
-						<PopoverPrimitive.Portal container={uiLayer()}>
-							<PopoverPrimitive.Content className="ai-asked" side="top" align="end" sideOffset={8} collisionPadding={12} aria-label={t('这段对话里的提问')}>
+						</PopoverTrigger>
+						<PopoverContent bare className="ai-asked" side="top" align="end" sideOffset={8} collisionPadding={12} aria-label={t('这段对话里的提问')}>
 								<AskedList
 									lists={asked}
 									onGo={(tab, entry) => {
@@ -841,9 +882,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 										actions.openAside({ item: entry.aside.item, selected: entry.aside.selected, rect: { top: rect.top, bottom: rect.bottom, left: rect.left }, kept: entry.aside });
 									}}
 								/>
-							</PopoverPrimitive.Content>
-						</PopoverPrimitive.Portal>
-					</PopoverPrimitive.Root>
+						</PopoverContent>
+					</Popover>
 				)}
 			</div>
 			{marks.length >= RAIL_LEAST && (

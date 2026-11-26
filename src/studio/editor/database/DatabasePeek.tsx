@@ -9,6 +9,8 @@ import { TYPE_ICONS } from './database-parts';
 import { Cell } from './DatabaseTable';
 import type { Row } from '@blog/database/config.ts';
 import type { Database } from './DatabaseView';
+import { motion } from 'motion/react';
+import { SPRING } from '../../ui/motion';
 
 /**
  * A row opened beside the table (as Notion's side peek), the table still there: its title, typed in place; each of
@@ -70,7 +72,8 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	};
 	const commitTitle = () => title.trim() !== row.title && void database.setTitle(row, title.trim());
 	return createPortal(
-		<div className="db db-peek" data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug}>
+		// Sliding in from the right as it opens (motion: ui/motion-tokens.ts).
+		<motion.div className="db db-peek" data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
 			<div className="db-peek-bar">
 				<button type="button" className="db-icon-button" aria-label={t('上一行')} disabled={at <= 0} onClick={() => go(-1)} data-database-peek-prev>
 					<ChevronUp aria-hidden />
@@ -169,7 +172,7 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 					</>
 				)}
 			</div>
-		</div>,
+		</motion.div>,
 		document.body,
 	);
 }

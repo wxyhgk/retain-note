@@ -96,9 +96,24 @@ test('a copy button pops when clicked; a key is drawn as a keycap and inline cod
 	const block = editor(page).locator('.milkdown-code-block', { hasText: 'print(1)' });
 	await block.hover();
 	const copy = block.locator('.copy-button');
+	// How large it is drawn, frame by frame for half a second from the click (motion's swell: 1 → 1.08 → 1).
+	const scales = copy.evaluate(
+		(node) =>
+			new Promise<number[]>((done) => {
+				const seen: number[] = [];
+				const start = performance.now();
+				const look = () => {
+					seen.push(new DOMMatrix(getComputedStyle(node).transform).a);
+					if (performance.now() - start < 500) requestAnimationFrame(look);
+					else done(seen);
+				};
+				node.addEventListener('click', () => requestAnimationFrame(look), { once: true });
+			}),
+	);
 	await copy.click();
-	await expect(copy).toHaveClass(/is-popping/u);
-	await expect(copy).not.toHaveClass(/is-popping/u);
+	const drawn = await scales;
+	expect(Math.max(...drawn)).toBeGreaterThan(1.02);
+	expect(drawn.at(-1)).toBeCloseTo(1, 3);
 });
 
 test('two columns dragged near equal widths snap there, a 50% · 50% pill over the gap; written as equal', async ({ page }) => {

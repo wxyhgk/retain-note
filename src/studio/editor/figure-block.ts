@@ -9,6 +9,8 @@ import { figureAlign, figureCaption, figureLabel, figureWidth, standaloneImage, 
 import '@blog/markdown/figures/figures.css';
 import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
+import { animate } from 'motion';
+import { OUT, SPRING } from '../ui/motion-tokens';
 
 /**
  * Pictures as the blog shows them (`src/figures/`): an image alone in its
@@ -194,9 +196,12 @@ function showLarge(src: string, alt: string): void {
 	image.src = src;
 	image.alt = alt;
 	cover.append(image);
+	// Fading in, the picture springing to its size (motion); going, fading out.
+	animate(cover, { opacity: [0, 1] }, { duration: 0.18, ease: [0.16, 1, 0.3, 1] });
+	animate(image, { scale: [0.96, 1] }, SPRING);
 	const close = () => {
-		cover.remove();
 		document.removeEventListener('keydown', onKey, true);
+		void animate(cover, { opacity: 0 }, OUT).finished.then(() => cover.remove());
 	};
 	const onKey = (event: KeyboardEvent) => {
 		if (event.key !== 'Escape') return;
@@ -355,12 +360,16 @@ class FigureView implements NodeView {
 		this.caption.setSelectionRange(end, end);
 	}
 
-	/** Just put in: springs to its size (editor-touches.css); `focus`, its caption takes the caret, all of it selected. */
+	/**
+	 * Just put in: springs to its size from a tilted card (motion: −4° and 0.82 to upright and whole); its empty caption
+	 * shown to be written meanwhile (`is-arriving`, editor-touches.css). `focus`, its caption takes the caret, all of it
+	 * selected.
+	 */
 	arrive(focus: boolean): void {
-		this.dom.classList.remove('is-arriving');
-		void this.dom.offsetWidth;
 		this.dom.classList.add('is-arriving');
 		window.setTimeout(() => this.dom.classList.remove('is-arriving'), 300);
+		const frame = this.dom.querySelector<HTMLElement>('.pm-figure-frame');
+		if (frame) animate(frame, { rotate: [-4, 0], scale: [0.82, 1] }, SPRING);
 		if (!focus) return;
 		this.caption.focus();
 		this.caption.select();

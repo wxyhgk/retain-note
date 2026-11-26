@@ -10,6 +10,7 @@ import { SideTabs } from './SideTabs';
 import { Sidebar } from './Sidebar';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
+import { columnsMotion } from '../panels/columns-motion';
 
 /**
  * The shell drawn by React from here on (page/render.tsx has the server's drawing of it until then): the left column,
@@ -35,6 +36,12 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 	});
 
 	// The column folded, as the grid has it (page/studio-page.css); folded at first on a narrow window.
-	shell.subscribe(() => root.classList.toggle('sidebar-collapsed', shell.get().sidebarCollapsed));
+	// Folded or unfolded: the column springs to it (columns-motion.ts).
+	shell.subscribe(() => {
+		const collapsed = shell.get().sidebarCollapsed;
+		if (root.classList.contains('sidebar-collapsed') === collapsed) return;
+		const sidebar = root.querySelector<HTMLElement>('.article-sidebar');
+		columnsMotion(root).change(() => root.classList.toggle('sidebar-collapsed', collapsed), sidebar ? { element: sidebar, shown: !collapsed } : undefined);
+	});
 	if (window.matchMedia('(max-width: 720px)').matches) shell.set({ sidebarCollapsed: true });
 }

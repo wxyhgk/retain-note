@@ -1,11 +1,23 @@
 import * as React from "react"
 import { cn, uiLayer } from "@studio/lib/utils"
+import { AnimatePresence, motion } from "motion/react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+import { OpenContext, POP, useOpenState } from "@studio/ui/motion"
+
+/** shadcn/ui's Popover (Radix), its content springing in and out with motion (ui/motion.tsx). */
 function Popover({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const [shown, change] = useOpenState(open, defaultOpen, onOpenChange)
+  return (
+    <OpenContext value={shown}>
+      <PopoverPrimitive.Root data-slot="popover" open={shown} onOpenChange={change} {...props} />
+    </OpenContext>
+  )
 }
 
 function PopoverTrigger({
@@ -14,25 +26,38 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
+/** `bare`: none of shadcn's look (its width, padding, border, shadow), the caller's class alone. */
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  bare = false,
+  children,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & { bare?: boolean }) {
+  const open = React.useContext(OpenContext)
   return (
-    <PopoverPrimitive.Portal container={uiLayer()}>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <AnimatePresence>
+      {open && (
+        <PopoverPrimitive.Portal forceMount container={uiLayer()}>
+          <PopoverPrimitive.Content
+            forceMount
+            asChild
+            data-slot="popover-content"
+            align={align}
+            sideOffset={sideOffset}
+            className={cn(
+              "origin-(--radix-popover-content-transform-origin)",
+              !bare && "z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden",
+              className
+            )}
+            {...props}
+          >
+            <motion.div {...POP}>{children}</motion.div>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      )}
+    </AnimatePresence>
   )
 }
 

@@ -1,4 +1,7 @@
 import './editor-touches.css';
+import { animate } from 'motion';
+// The system's "reduce motion" heeded (motion-tokens.ts sets it for all of motion).
+import '../ui/motion-tokens';
 
 /**
  * The Studio's small touches of motion, after ArcMD (MIT, Copyright (c) 2026 ArcMD contributors;
@@ -15,7 +18,7 @@ const COPY_BUTTONS = '.copy-button, .ai-copy, .code-file-copy, .link-copy-button
 
 let popping = false;
 
-/** Copy buttons anywhere in the Studio pop when clicked (once for the window). */
+/** Copy buttons anywhere in the Studio pop when clicked (once for the window), with motion. */
 export function popCopyButtons(): void {
 	if (popping) return;
 	popping = true;
@@ -24,10 +27,8 @@ export function popCopyButtons(): void {
 		(event) => {
 			const button = (event.target as Element | null)?.closest?.<HTMLElement>(COPY_BUTTONS);
 			if (!button) return;
-			button.classList.remove('is-popping');
-			void button.offsetWidth;
-			button.classList.add('is-popping');
-			window.setTimeout(() => button.classList.remove('is-popping'), 220);
+			// A small swell and back (motion: 1 → 1.08 → 1, 0.16 s).
+			animate(button, { scale: [1, 1.08, 1] }, { duration: 0.16, ease: 'easeInOut' });
 		},
 		true,
 	);

@@ -2,6 +2,7 @@ import { STUDIO_PANELS, type StudioPanel } from '@blog/kernel/ui.ts';
 import { shell as shellState, type SideTab } from '../shell/shell-state.ts';
 import { keep, kept, STORED } from '../common/kept.ts';
 import { t } from '@blog/i18n/index.mjs';
+import { columnsMotion } from './columns-motion';
 
 type PanelLayout = { open: boolean; tab: string; width: number };
 
@@ -94,10 +95,21 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 		}
 	}
 
+	/** Whether the panel has been placed once (the first time at once, not moved to). */
+	let laidOut = false;
+
 	function applyLayout(): void {
 		const open = layout.open && !folded.now;
-		shell.style.setProperty('--panel-width', `${layout.width}px`);
-		shell.classList.toggle('panel-collapsed', !open);
+		const width = `${layout.width}px`;
+		const place = () => {
+			shell.style.setProperty('--panel-width', width);
+			shell.classList.toggle('panel-collapsed', !open);
+		};
+		// Opened or shut: the column springs to it (columns-motion.ts); as the page is first laid out, at once; else (a
+		// tab shown) nothing to read or move.
+		if (!laidOut) place();
+		else if (shell.classList.contains('panel-collapsed') === open || shell.style.getPropertyValue('--panel-width') !== width) columnsMotion(shell).change(place, { element: panel, shown: open });
+		laidOut = true;
 		panel.inert = !open;
 		const current = shown();
 		const listed = [...tabs].filter(([name]) => !lent.has(name)).map(([, entry]) => entry.tab);

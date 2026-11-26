@@ -3,7 +3,7 @@
  * drawn in them that has no stylesheet of its own.
  */
 body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
-.studio-shell { --sidebar: var(--studio-sidebar-width); --panel: var(--panel-width, var(--studio-panel-width)); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0; transition: grid-template-columns 180ms ease; }
+.studio-shell { --sidebar: var(--studio-sidebar-width); --panel: var(--panel-width, var(--studio-panel-width)); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0; }
 .studio-shell.sidebar-collapsed { --sidebar: 0px; }
 /* The page as it was left, over the page while the editor loads (page-snapshot.ts); until then the page shows no empty fields. */
 .studio-shell.studio-snapshot { position: fixed; inset: 0; z-index: 30; }
@@ -11,7 +11,7 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .studio-shell.panel-collapsed { --panel: 0px; }
 .studio-shell.is-resizing { transition: none; cursor: col-resize; user-select: none; }
 .article-sidebar, .workspace-main, .editor-panel, .side-panel { min-width: 0; overflow: hidden; background: var(--surface); }
-.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--studio-sidebar); transition: opacity 120ms ease; }
+.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--studio-sidebar); }
 /* The left column's words a shade quieter than the page's, as Notion's sidebar (its open page's row the strong one). */
 .article-sidebar { --gray-dark: 95, 94, 91; }
 [data-theme='dark'] .article-sidebar { --gray-dark: 175, 175, 173; }
@@ -214,9 +214,8 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .pm-figure-tools-line { width: 1px; height: 16px; margin: 0 3px; background: rgb(var(--gray-light)); }
 .crepe-host .pm-figure-badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: 5px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 12px; line-height: 20px; visibility: hidden; }
 /* 看大图: the picture as large as the window holds it, on a dark ground; a click anywhere or Esc closes it. */
-.pm-figure-large { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: rgb(0 0 0 / 82%); cursor: zoom-out; animation: pm-figure-large-in 120ms ease-out; }
+.pm-figure-large { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: rgb(0 0 0 / 82%); cursor: zoom-out; }
 .pm-figure-large img { max-width: 100%; max-height: 100%; border-radius: 6px; object-fit: contain; box-shadow: 0 10px 40px rgb(0 0 0 / 40%); }
-@keyframes pm-figure-large-in { from { opacity: 0; } }
 .crepe-host .pm-figure.is-resizing .pm-figure-badge { visibility: visible; }
 .crepe-host .pm-figure.is-resizing { cursor: ew-resize; user-select: none; }
 .crepe-host .pm-figure figcaption { display: flex; justify-content: center; align-items: baseline; }
@@ -280,7 +279,7 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-link-preview .button { display: flex; align-items: center; height: 26px; padding: 0 6px; border-radius: var(--studio-radius-xs); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 26px; cursor: pointer; }
 .crepe-host .milkdown .milkdown-link-preview .button svg { width: 15px; height: 15px; color: currentColor; fill: none; }
 .crepe-host .milkdown .milkdown-link-preview .button:hover { background: var(--surface-soft); }
-.side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--studio-hairline); background: var(--surface); transition: opacity 120ms ease; }
+.side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--studio-hairline); background: var(--surface); }
 .studio-shell.panel-collapsed .side-panel { opacity: 0; pointer-events: none; }
 .side-panel-resizer { position: absolute; z-index: 5; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
 .side-panel-resizer:hover, .side-panel-resizer:focus-visible, .studio-shell.is-resizing .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }

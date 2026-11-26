@@ -38,6 +38,7 @@ function Lines({ markdown }: { markdown: string }) {
 
 export function CitePeek({ open }: { open(slug: string, from: number, to: number): void }) {
 	const [shown, setShown] = useState<Shown | null>(null);
+	const last = useRef<Shown | null>(null);
 	const timer = useRef(0);
 	const card = useRef<HTMLDivElement>(null);
 	const pointed = useRef<HTMLElement | null>(null);
@@ -128,14 +129,16 @@ export function CitePeek({ open }: { open(slug: string, from: number, to: number
 		};
 	}, []);
 
-	if (!shown) return null;
-	const { cited, found } = shown;
+	// The last one shown kept, drawn as its card goes (AnchoredCard's motion).
+	if (shown) last.current = shown;
+	if (!last.current) return null;
+	const { cited, found } = last.current;
 	const lines = typeof found === 'object' ? found?.lines : null;
 	const title = typeof found === 'object' && found ? found.title : cited.slug;
 	// Under the chip, or over it when there is no room below; kept within the window (AnchoredCard).
 	return (
 		<AnchoredCard
-			anchor={shown.chip}
+			anchor={shown?.chip ?? null}
 			onClose={() => setShown(null)}
 			ref={card}
 			className="cite-peek"

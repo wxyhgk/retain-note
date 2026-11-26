@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { dragAndDropFeature, hotkeysCoreFeature, renamingFeature, selectionFeature, syncDataLoaderFeature, type ItemInstance } from '@headless-tree/core';
 import { useTree } from '@headless-tree/react';
 import { Archive, ArchiveRestore, ChevronRight, Ellipsis, Folder, FolderInput, FolderOpen, FolderPlus, PencilLine, Pin, PinOff, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
@@ -6,6 +6,7 @@ import { Archive, ArchiveRestore, ChevronRight, Ellipsis, Folder, FolderInput, F
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@studio/lib/utils';
+import { arriveNew } from '@studio/ui/arrive';
 import type { ChatLibraryShown } from '../api/library';
 import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
@@ -641,6 +642,10 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		);
 	}
 
+	// A conversation, a folder or what a folder holds come since it was drawn: rising in (ui/arrive.ts).
+	const treeBox = useRef<HTMLDivElement>(null);
+	const rowsSeen = useRef<Set<string> | null>(null);
+	useLayoutEffect(() => arriveNew(treeBox.current, '[data-key]', (row) => row.dataset.key, rowsSeen));
 	if (!chats) return null;
 	const empty = !filtering && !chats.length && !library?.folders.length;
 	const container = tree.getContainerProps(t('对话列表'));
@@ -683,7 +688,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 					)}
 				</div>
 			</div>
-			<div className={cn('chat-tree', filtering && 'chat-found')}>
+			<div ref={treeBox} className={cn('chat-tree', filtering && 'chat-found')}>
 				<div
 					{...container}
 					className="flex flex-col"

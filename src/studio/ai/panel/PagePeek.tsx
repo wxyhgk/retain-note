@@ -38,6 +38,7 @@ function above(page: PageInfo, pages: PageInfo[]): string[] {
  */
 export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () => PageInfo[]; open(slug: string): void }) {
 	const [shown, setShown] = useState<{ page: PageInfo; link: HTMLElement } | null>(null);
+	const last = useRef<{ page: PageInfo; link: HTMLElement } | null>(null);
 	const timer = useRef(0);
 	const card = useRef<HTMLDivElement>(null);
 	/** The link the pointer is on (its card shown, or about to be). */
@@ -104,14 +105,16 @@ export function PagePeek({ root, pages, open }: { root: HTMLElement; pages: () =
 		};
 	}, [root]);
 
-	if (!shown) return null;
-	const { page } = shown;
+	// The last one shown kept, drawn as its card goes (AnchoredCard's motion).
+	if (shown) last.current = shown;
+	if (!last.current) return null;
+	const { page } = last.current;
 	const path = above(page, pages());
 	const facts = [page.draft ? t('草稿') : '', page.pubDate ?? '', ...(page.tags ?? []).map((tag) => `#${tag}`)].filter(Boolean);
 	// Under the link, or over it when there is no room below; kept within the window (AnchoredCard).
 	return (
 		<AnchoredCard
-			anchor={shown.link}
+			anchor={shown?.link ?? null}
 			onClose={() => setShown(null)}
 			ref={card}
 			className="page-peek"

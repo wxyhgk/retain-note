@@ -1,15 +1,26 @@
 import * as React from "react"
 import { cn, uiLayer } from "@studio/lib/utils"
 import { XIcon } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { t } from "@blog/i18n/index.mjs"
 import { Button } from "@studio/ui/button"
+import { FADE, OpenContext, RISE, useOpenState } from "@studio/ui/motion"
 
+/** shadcn/ui's Dialog (Radix): its shade fading, itself rising in and out with motion (ui/motion.tsx). */
 function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const [shown, change] = useOpenState(open, defaultOpen, onOpenChange)
+  return (
+    <OpenContext value={shown}>
+      <DialogPrimitive.Root data-slot="dialog" open={shown} onOpenChange={change} {...props} />
+    </OpenContext>
+  )
 }
 
 function DialogTrigger({
@@ -36,14 +47,9 @@ function DialogOverlay({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-        className
-      )}
-      {...props}
-    />
+    <DialogPrimitive.Overlay forceMount asChild data-slot="dialog-overlay" className={cn("fixed inset-0 z-50 bg-black/30", className)} {...props}>
+      <motion.div {...FADE} />
+    </DialogPrimitive.Overlay>
   )
 }
 
@@ -55,29 +61,38 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const open = React.useContext(OpenContext)
   return (
-    <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        data-slot="dialog-content"
-        className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+    <AnimatePresence>
+      {open && (
+        <DialogPortal forceMount data-slot="dialog-portal">
+          <DialogOverlay />
+          <DialogPrimitive.Content
+            forceMount
+            asChild
+            data-slot="dialog-content"
+            className={cn(
+              "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg outline-none sm:max-w-lg",
+              className
+            )}
+            {...props}
           >
-            <XIcon />
-            <span className="sr-only">{t('关闭')}</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
-    </DialogPortal>
+            <motion.div {...RISE}>
+              {children}
+              {showCloseButton && (
+                <DialogPrimitive.Close
+                  data-slot="dialog-close"
+                  className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                >
+                  <XIcon />
+                  <span className="sr-only">{t('关闭')}</span>
+                </DialogPrimitive.Close>
+              )}
+            </motion.div>
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      )}
+    </AnimatePresence>
   )
 }
 

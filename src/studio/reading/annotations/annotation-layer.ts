@@ -4,6 +4,8 @@ import { $prose } from '@milkdown/utils';
 import { reducedMotion } from '../glide.ts';
 import { ANNOTATION, annotationType, bringsAnnotations, hasAnnotations } from './annotation-mark.ts';
 import { annotationBox, drawLook, lineBoxes, lookOf, seedOf, type Rect } from './looks.ts';
+import { animate } from 'motion';
+import '../../ui/motion-tokens';
 
 /**
  * 手绘标注 drawn: an SVG over each marked stretch of text, in a layer of its own in the box that scrolls the editor
@@ -19,6 +21,27 @@ import { annotationBox, drawLook, lineBoxes, lookOf, seedOf, type Rect } from '.
 
 /** How long a mark takes to draw itself; the delay between one and the next as an article opens, and at most. */
 export const DRAW_IN = 550;
+
+/** How a mark is drawn in: a cubic ease-out, as a pen slows at the end of a stroke. */
+const DRAW_EASE = [0.33, 1, 0.68, 1] as const;
+
+/**
+ * A mark drawn in after `delay` ms (one after another as the article opens), with motion: its strokes drawn along
+ * their length, its fills swept across from the left; then left as any other mark (nothing of it to start again).
+ */
+function drawIn(svg: SVGSVGElement, delay: number): void {
+	const timing = { duration: DRAW_IN / 1000, delay: delay / 1000, ease: DRAW_EASE };
+	for (const stroke of svg.querySelectorAll<SVGElement>('.is-stroke')) {
+		Object.assign(stroke.style, { strokeDasharray: '1', strokeDashoffset: '1' });
+		void animate(stroke, { strokeDashoffset: [1, 0] }, timing).finished.then(() => Object.assign(stroke.style, { strokeDasharray: '', strokeDashoffset: '' }));
+	}
+	for (const swept of svg.querySelectorAll<SVGElement>('.is-swept')) {
+		swept.style.clipPath = 'inset(-4px 100% -4px -4px)';
+		void animate(swept, { clipPath: ['inset(-4px 100% -4px -4px)', 'inset(-4px 0% -4px -4px)'] }, timing).finished.then(() => {
+			swept.style.clipPath = '';
+		});
+	}
+}
 export const STAGGER = 120;
 export const STAGGER_MAX = 1500;
 
@@ -234,12 +257,7 @@ class AnnotationLayer {
 		svg.setAttribute('width', String(right - left));
 		svg.setAttribute('height', String(bottom - top));
 		svg.style.transform = `translate(${left}px, ${top}px)`;
-		if (delay !== null) {
-			svg.classList.add('is-drawing');
-			svg.style.setProperty('--draw-delay', `${Math.round(delay)}ms`);
-			// The drawing over, the mark as any other (its animation would start again if it were drawn anew).
-			window.setTimeout(() => svg.classList.remove('is-drawing'), delay + DRAW_IN + 50);
-		}
+
 		boxes.forEach((box, index) => {
 			const group = document.createElementNS(SVG, 'g');
 			group.setAttribute('transform', `translate(${(box.x - left).toFixed(1)} ${(box.y - top).toFixed(1)})`);
@@ -275,6 +293,7 @@ class AnnotationLayer {
 			}
 			svg.append(group);
 		});
+		if (delay !== null) drawIn(svg, delay);
 		return svg;
 	}
 
