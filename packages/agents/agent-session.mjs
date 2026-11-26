@@ -8,13 +8,14 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 import { endWithServer } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
-import { progressOf } from './progress.mjs';
+import { liveConversationSummary } from './conversation-summary.ts';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom } from './item-text.mjs';
 import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
 import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going-on.mjs';
-import { cutOff, goalOf, keptItems, saidKey, spokenTo, summaryOf, titledBy } from './session-record.mjs';
+import { cutOff, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
+import { ConversationEvents } from './conversation-events.ts';
 import { refusedByService } from './refused.mjs';
 import { redacted } from './redact.mjs';
 import { usageLimitOf } from './usage-limits.mjs';
@@ -33,8 +34,7 @@ import { t } from '@blog/i18n/index.mjs';
  * What the items are (`user`, `message`, `thought`, `tool`, `plan`, `compaction`, `question`, `permission`, `notice`,
  * `stop`, `error`, `changes`), what a conversation's summary is, and the events a follower is sent (`all`, `item`,
  * `append`, `gone`, `session`, `aside`): the types of @blog/agent-protocol/conversation.ts (`ConversationItem`,
- * `Conversation`, `ConversationEvent`), which the page is checked against. This file is not type-checked: what it
- * sends is kept to them by hand.
+ * `Conversation`, `ServerConversationEvent`), checked in conversation-events.ts where updates are sent.
  *
  * What the author said is kept with the notes as they were just before (`checkpoint` of a user item), so that the
  * conversation can go back to before it (回退), its files too; what a turn changed (turn-checkpoints.mjs) is its
@@ -54,7 +54,7 @@ const STOP_WAIT = 10_000;
 
 /** One conversation: its adapter, its ACP session, its transcript, who follows it. */
 export class AgentSession {
-	/** 'starting' | 'idle' | 'running' | 'closed' | 'failed' | 'saved' (read back from chats/, no adapter) */
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['state']} */
 	state = 'starting';
 	title = '';
 	/** Named by the author (renamed): the agent's own title is no longer put over it. */
@@ -63,7 +63,7 @@ export class AgentSession {
 	aiTitled = false;
 	error = '';
 	/** Its items, found by id, and what its agent says made into them (transcript.mjs); each change told its followers. */
-	#transcript = new Transcript((event) => this.#tell(event));
+	#transcript = new Transcript((event) => this.#events.transcript(event));
 	/**
 	 * 问问 asked beside it (ai-aside.mjs), kept with it but not in it (its AI never told): each its id, the answer it
 	 * was asked of (`item`) and the words selected, its questions and answers (`turns`). Another AI's look at an answer
@@ -77,6 +77,8 @@ export class AgentSession {
 	 * @type {import('./goal.mjs').Goal | null}
 	 */
 	goal = null;
+	/** @type {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
+	forkOrigin = undefined;
 	/**
 	 * When it was gone on with on its own after RetainNote restarted (AgentSessions.goOnAfterRestart), the latest few:
 	 * no more than so many in a while, so a turn that brings the server down each time is not gone on with forever.
@@ -85,8 +87,7 @@ export class AgentSession {
 	restarts = [];
 	/** What its agent left running in the background, as AgentSessions last found it (background-work.mjs): kept awake for it. */
 	background = [];
-	/** @type {Set<(event: Record<string, any>) => void>} */
-	#listeners = new Set();
+	#events = new ConversationEvents(() => { this.activeAt = Date.now(); });
 	/** Leave asked, or a question, not yet answered: the item's id → how to answer. */
 	#asked = new Map();
 	/** Its turns, counted: one ended by force is not ended again when its answer comes after all. */
@@ -94,11 +95,14 @@ export class AgentSession {
 	/** Whether its adapter takes words while it works over ACP's steering extension (Claude Code's, Codex's). */
 	#steering = false;
 	/** Whether its agent takes pictures in what it is told. */
-	/** Whether its agent takes pictures: null till it has said (as it starts), so a picture given meanwhile is not refused. */
+	/** @type {boolean | null} Whether its agent takes pictures, null till it has said. */
 	#seesPictures = null;
 	configOptions = [];
+	/** @type {import('@agentclientprotocol/sdk/unstable').SessionModeState | null} */
 	modes = null;
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['commands']} */
 	commands = [];
+	/** @type {import('@blog/agent-protocol/conversation.ts').Conversation['usage']} */
 	usage = null;
 	/** Where what its turns used is noted (AgentSessions' `usageLog`); none: not noted. */
 	usageLog = null;
@@ -166,7 +170,7 @@ export class AgentSession {
 		this.#said = saidKey(this);
 		/** Where it is kept as a page (chats/…/index.md), if it is. */
 		this.page = null;
-		/** The last item put on that page (null: none yet). */
+		/** @type {string | null} The last item put on that page. */
 		this.pageThrough = null;
 		/** Begun as a page (AgentSessions.makePage), before anything was said. */
 		this.madePage = false;
@@ -194,6 +198,7 @@ export class AgentSession {
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
+		session.forkOrigin = forkOriginOf(record);
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
@@ -209,7 +214,14 @@ export class AgentSession {
 	}
 
 	summary() {
-		return { id: this.id, agent: this.agent, slug: this.slug, cwd: this.cwd, title: this.#title(), ...titledBy(this), state: this.state, error: this.error, created: this.created, updated: this.updated, configOptions: this.#shownOptions(), modes: this.modes, commands: this.commands, usage: this.usage, service: this.models?.name ?? null, serviceId: this.models?.id ?? null, pageThrough: this.pageThrough, onPage: this.madePage || spokenTo(this), canSteer: this.#here !== null || this.#steering, seesPictures: this.#seesPictures, goal: this.goal, ...progressOf(this.items, { running: this.state === 'running' }) };
+		return liveConversationSummary(this, {
+			title: this.#title(),
+			configOptions: this.#shownOptions(),
+			service: this.models?.name ?? null,
+			serviceId: this.models?.id ?? null,
+			canSteer: this.#here !== null || this.#steering,
+			seesPictures: this.#seesPictures,
+		});
 	}
 
 	/**
@@ -232,7 +244,7 @@ export class AgentSession {
 	/** Its page has what was said up to the item `id`: its followers told (a page open in the editor reads it again). */
 	pageWrote(id) {
 		this.pageThrough = id;
-		this.#tell({ type: 'session', session: this.summary() });
+		this.#events.session(this.summary());
 	}
 
 	/** Named by the author (`you`), or titled by the host's AI (`ai`): followers told (`tell`; else by `announce`). */
@@ -248,7 +260,7 @@ export class AgentSession {
 	 * it was last spoken in).
 	 */
 	announce() {
-		this.#tell({ type: 'session', session: this.summary(), titled: true });
+		this.#events.session(this.summary(), true);
 	}
 
 	/** The title its agent gave it, or (Codex gives none) the start of what the author said first. */
@@ -266,7 +278,7 @@ export class AgentSession {
 			this.updated = new Date().toISOString();
 		}
 		const items = this.items.map((item) => (item.kind === 'permission' && !item.chosen ? { ...item, chosen: 'cancelled' } : item));
-		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
+		return { id: this.id, agent: this.agent, acpSessionId: this.#acpId, cwd: this.cwd, slug: this.slug, title: this.#title(), ...(this.named ? { named: true } : this.aiTitled ? { aiTitled: true } : {}), created: this.created, updated: this.updated, service: this.models?.name ?? null, configOptions: this.configOptions, items, pageThrough: this.pageThrough, ...(this.asides.length ? { asides: this.asides } : {}), ...(this.goal ? { goal: this.goal } : {}), ...(this.forkOrigin ? { forkOrigin: this.forkOrigin } : {}), ...(this.restarts.length ? { restarts: this.restarts } : {}) };
 	}
 
 	/**
@@ -275,7 +287,7 @@ export class AgentSession {
 	 */
 	setGoal(command) {
 		this.goal = goalAfter(this.goal, command);
-		this.#tell({ type: 'session', session: this.summary() });
+		this.#events.session(this.summary());
 		return this.summary();
 	}
 
@@ -294,11 +306,12 @@ export class AgentSession {
 		});
 	}
 
-	/** Follows the conversation: told it whole at once, then each change. Returns how to stop. */
+	/**
+	 * Follows the conversation: told it whole at once, then each change. Returns how to stop.
+	 * @param {import('./conversation-events.ts').ConversationListener} listener
+	 */
 	subscribe(listener) {
-		listener({ type: 'all', session: this.summary(), items: this.items, asides: this.asides });
-		this.#listeners.add(listener);
-		return () => this.#listeners.delete(listener);
+		return this.#events.subscribe(listener, this.summary(), this.items, this.asides);
 	}
 
 	/**
@@ -647,7 +660,7 @@ export class AgentSession {
 			this.#acpId = null;
 			this.#forgot = false;
 		}
-		this.#tell({ type: 'session', session: this.summary() });
+		this.#events.session(this.summary());
 		return { text: said.text, quotes: said.quotes ?? [], restored: put.restored, failed: put.failed };
 	}
 
@@ -724,7 +737,7 @@ export class AgentSession {
 	keepAside(aside) {
 		const at = this.asides.findIndex((entry) => entry.id === aside.id);
 		this.asides = at >= 0 ? this.asides.map((entry, index) => (index === at ? aside : entry)) : [...this.asides, aside];
-		this.#tell({ type: 'aside', aside });
+		this.#events.aside(aside);
 	}
 
 	/** Items taken out of the conversation (what said a turn went wrong, gone on with now); its page still had them up to before. */
@@ -739,7 +752,7 @@ export class AgentSession {
 		this.#transcript.remove(ids);
 		// What was asked beside the answers taken out goes with them.
 		this.asides = this.asides.filter((aside) => !ids.has(aside.item));
-		this.#tell({ type: 'gone', ids: [...ids] });
+		this.#events.gone([...ids]);
 	}
 
 	/**
@@ -944,7 +957,7 @@ export class AgentSession {
 		this.configOptions = done.configOptions ?? this.configOptions;
 		const mode = this.configOptions.find((option) => option.category === 'mode');
 		if (mode && this.modes) this.modes = { ...this.modes, currentModeId: mode.currentValue };
-		this.#tell({ type: 'session', session: this.summary() });
+		this.#events.session(this.summary());
 		return this.summary();
 	}
 
@@ -1085,7 +1098,7 @@ export class AgentSession {
 			default:
 				return;
 		}
-		this.#tell({ type: 'session', session: this.summary() });
+		this.#events.session(this.summary());
 	}
 
 	#noteUsage(entry) {
@@ -1158,18 +1171,7 @@ export class AgentSession {
 
 	#setState(state) {
 		this.state = state;
-		this.#tell({ type: 'session', session: this.summary() });
-	}
-
-	#tell(event) {
-		this.activeAt = Date.now();
-		for (const listener of this.#listeners) {
-			try {
-				listener(event);
-			} catch {
-				// A page gone: its stream is closed by the route.
-			}
-		}
+		this.#events.session(this.summary());
 	}
 }
 

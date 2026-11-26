@@ -1,0 +1,18 @@
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
+import type { AgentSession } from './agent-session.mjs';
+import { progressOf } from './progress.mjs';
+import { spokenTo, titledBy } from './session-record.mjs';
+
+type SummaryDetails = Pick<Conversation, 'title' | 'configOptions' | 'service' | 'serviceId' | 'canSteer' | 'seesPictures'>;
+
+export function liveConversationSummary(session: AgentSession, details: SummaryDetails): Conversation {
+	const { id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal, forkOrigin } = session;
+	return {
+		id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal,
+		...details,
+		...titledBy(session),
+		...(forkOrigin ? { forkOrigin } : {}),
+		onPage: session.madePage || spokenTo(session),
+		...progressOf(session.items, { running: state === 'running' }),
+	};
+}

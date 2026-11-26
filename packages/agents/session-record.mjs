@@ -15,8 +15,16 @@ export function saidKey(session) {
 	return `${session.items.length}|${last?.id ?? ''}|${last ? JSON.stringify(last).length : 0}|${session.asides?.length ?? 0}`;
 }
 
-/** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither. */
+/** Who titled a conversation (a session, or its record), as the list says it: the author, the host's AI, or neither.
+ * @returns {Pick<import('@blog/agent-protocol/conversation.ts').Conversation, 'titledBy'>}
+ */
 export const titledBy = (from) => (from.named ? { titledBy: 'you' } : from.aiTitled ? { titledBy: 'ai' } : {});
+
+/** @returns {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
+export function forkOriginOf(record) {
+	const origin = record.forkOrigin;
+	if (typeof origin?.conversationId === 'string' && typeof origin.itemId === 'string') return origin;
+}
 
 /** The goal kept with a conversation of chats/ (one kept wrong: none). */
 export function goalOf(record) {
@@ -53,5 +61,6 @@ export function keptItems(items) {
 
 /** What the list says of a conversation of chats/ not read back. */
 export function summaryOf(record) {
-	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...progressOf(record.items ?? []) };
+	const forkOrigin = forkOriginOf(record);
+	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...(forkOrigin ? { forkOrigin } : {}), ...progressOf(record.items ?? []) };
 }

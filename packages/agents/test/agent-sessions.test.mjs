@@ -293,7 +293,9 @@ test('gone back to before something said (回退): it and what came after taken 
 	const fork = await sessions.fork(session.id, answer.id);
 	assert.notEqual(fork.id, session.id);
 	assert.match(fork.title, /（分支）$/u);
+	assert.deepEqual(fork.forkOrigin, { conversationId: session.id, itemId: answer.id });
 	const forked = await sessions.find(fork.id);
+	assert.deepEqual(forked.summary().forkOrigin, fork.forkOrigin);
 	assert.deepEqual(forked.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'changes']);
 	assert.equal(forked.state, 'saved');
 	assert.equal((await readFile(join(root, 'chats', fork.id, 'index.md'), 'utf8')).match(/^> /gmu).length, 2);

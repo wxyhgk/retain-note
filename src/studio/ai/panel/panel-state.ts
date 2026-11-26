@@ -88,6 +88,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		agent: '',
 		conversation: null,
 		items: [],
+		jumpToItem: null,
 		starting: false,
 		status: { text: '', error: false },
 		full: false,
@@ -230,14 +231,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	/** Shows `next` (or nothing yet), following it. */
-	function follow(next: Conversation | null): void {
+	function follow(next: Conversation | null, itemToShow?: string): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], asides: [], aside: null });
+		set({ conversation: next, items: [], asides: [], aside: null, jumpToItem: null });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
-		if (next) unfollow = api.followConversation(next.id, receive);
+		if (next) unfollow = api.followConversation(next.id, (event) => {
+			receive(event);
+			if (event.type !== 'all' || !itemToShow) return;
+			const item = itemToShow;
+			itemToShow = undefined;
+			if (event.items.some((entry) => entry.id === item)) set({ jumpToItem: item });
+			else host.toast(t('原消息已不在这段对话里'));
+		});
 	}
 
 	/** Words streaming in, by item: drawn once a frame, not once a piece. */
@@ -465,6 +473,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 	}
 
+	async function openForkOrigin(): Promise<void> {
+		const shown = get().conversation;
+		const origin = shown?.forkOrigin;
+		if (!origin) return;
+		try {
+			const { conversations } = await api.listConversations();
+			if (get().conversation?.id !== shown.id) return;
+			const source = conversations.find((entry) => entry.id === origin.conversationId);
+			if (source) follow(source, origin.itemId);
+			else host.toast(t('找不到原对话（可能已经删了）'));
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('读不到原对话'));
+		}
+	}
+
 	/** What a turn changed put back (`paths`, or all of it); those changed again since, asked about first. */
 	async function undoChanges(item: string, paths: string[] | null): Promise<void> {
 		const shown = get().conversation;
@@ -682,6 +705,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		rewind: (item: string) => void rewind(item),
 		/** 另开对话: a conversation of its own through the turn of `item`. */
 		fork: (item: string) => void fork(item),
+		openForkOrigin: () => void openForkOrigin(),
 		/** What a turn changed put back: some files, or all (null). */
 		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
 		/** A file a turn changed, before and after. */

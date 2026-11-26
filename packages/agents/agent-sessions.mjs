@@ -526,7 +526,7 @@ export class AgentSessions {
 		const summary = source.summary();
 		const kept = new Set(items.map((entry) => entry.id));
 		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
-		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, forkOrigin: { conversationId: source.id, itemId: item }, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		return (await this.find(record.id)).summary();
@@ -610,7 +610,7 @@ export class AgentSessions {
 	#keep(session) {
 		if (!this.store) return;
 		session.subscribe((event) => {
-			if (event.type === 'all' || event.titled || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
+			if (event.type === 'all' || (event.type === 'session' && event.titled) || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
 			// After this event has reached every follower: the page written tells them after it, not before.
 			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && !this.#removed.has(session) && this.#page(session));
 			clearTimeout(this.#saving.get(session));

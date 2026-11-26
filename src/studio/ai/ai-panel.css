@@ -9,6 +9,7 @@
 .ai-pane .pane-actions button:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
 
 .ai-log { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.ai-fork-origin { flex: none; padding: 4px 16px; font-size: 12px; }
 /*
  * The conversation's scroller (react-virtuoso's when it has rows). No padding of its own: its rows' layer is as wide as
  * it, and padding beside it made it wider than its box (WebKit then drew a bar under it, and its end fell 10px short);

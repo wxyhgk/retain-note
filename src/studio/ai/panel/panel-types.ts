@@ -106,6 +106,7 @@ export type PanelState = {
 	agent: string;
 	conversation: Conversation | null;
 	items: ConversationItem[];
+	jumpToItem: string | null;
 	/** A conversation being begun (said by `status` meanwhile). */
 	starting: boolean;
 	/** `retry`: what 重试 does after it (said again what failed, the last thing said, the AI started again). */

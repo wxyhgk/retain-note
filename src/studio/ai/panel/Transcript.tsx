@@ -659,13 +659,19 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	function goTo(index: number, selector: string): void {
 		sticking.current?.leave();
 		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
-		setTimeout(() => {
+		const deadline = Date.now() + 2000;
+		const flash = () => {
 			const found = root.current?.querySelector(selector);
+			if (!found) {
+				if (Date.now() < deadline) requestAnimationFrame(flash);
+				return;
+			}
 			// Shown alone: what was shown before not marked still.
 			for (const before of root.current?.querySelectorAll('.is-flashed') ?? []) before.classList.remove('is-flashed');
-			void (found as HTMLElement | undefined)?.offsetWidth;
+			void (found as HTMLElement).offsetWidth;
 			found?.classList.add('is-flashed');
-		}, 400);
+		};
+		setTimeout(flash, 400);
 	}
 	/** A line of the 要点 clicked: the item it is from scrolled to and shown (a step of work: its row). */
 	/** What is to be gone to once its turn, folded, is open. */
@@ -690,6 +696,9 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		const item = 'item' in row ? row.item : null;
 		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
+	useEffect(() => {
+		if (scroller && state.jumpToItem) goToItem(state.jumpToItem);
+	}, [scroller, state.jumpToItem]);
 	// ⌘⌥[ and ⌘⌥] (opencode's): to what the author said before, and after, where one is; with focus in the panel.
 	useEffect(() => {
 		const panel = root.current?.parentElement;
@@ -783,6 +792,11 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			onMouseUp={() => requestAnimationFrame(offerQuote)}
 			onKeyUp={(event) => event.shiftKey && offerQuote()}
 		>
+			{conversation?.forkOrigin && (
+				<div className="ai-fork-origin">
+					<button type="button" className="ai-digest-link" onClick={actions.openForkOrigin}>{t('查看另开对话的原消息')}</button>
+				</div>
+			)}
 			{items.length === 0 ? (
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">

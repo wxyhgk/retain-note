@@ -1,6 +1,17 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 
 import { trimmedDiff } from './item-text.mjs';
+
+/** @typedef {import('@blog/agent-protocol/conversation.ts').ConversationItem} ConversationItem */
+/** @typedef {import('./conversation-events.ts').TranscriptEvent} TranscriptEvent */
+/** @typedef {Extract<ConversationItem, { kind: 'tool' }>} ToolItem */
+/** @typedef {Extract<ConversationItem, { kind: 'compaction' }>} CompactionItem */
+/** @typedef {import('@agentclientprotocol/sdk/unstable').SessionUpdate} SessionUpdate */
+/** @typedef {Omit<import('@agentclientprotocol/sdk').ToolCallUpdate, '_meta' | 'status'> & {
+ *   status?: ToolItem['status'] | null,
+ *   _meta?: { terminal_output_delta?: { data?: unknown }, terminal_exit?: { exit_code?: number | null }, studio?: { subagents?: ToolItem['subagents'] } } | null
+ * }} ToolUpdate */
 
 /**
  * A conversation's transcript (AgentSession, agent-session.mjs, has one): its items in order, found by id, and what
@@ -12,12 +23,12 @@ import { trimmedDiff } from './item-text.mjs';
  * what it used) is the session's.
  */
 export class Transcript {
-	/** @type {Array<Record<string, any>>} */
+	/** @type {ConversationItem[]} */
 	items = [];
-	/** @type {Map<string, Record<string, any>>} */
+	/** @type {Map<string, ConversationItem>} */
 	#byId = new Map();
 
-	/** @param {(event: Record<string, any>) => void} tell */
+	/** @param {(event: TranscriptEvent) => void} tell */
 	constructor(tell) {
 		this.tell = tell;
 	}
@@ -32,34 +43,45 @@ export class Transcript {
 		return this.#byId.has(id);
 	}
 
-	/** These items, as kept (a conversation read back): no follower told. */
+	/** These items, as kept (a conversation read back): no follower told.
+	 * @param {ConversationItem[]} items
+	 */
 	reset(items) {
 		this.items = items;
 		this.#byId = new Map(items.map((item) => [item.id, item]));
 	}
 
-	/** Those with these ids taken out: no follower told (the session says what went, `gone`). */
+	/** Those with these ids taken out: no follower told (the session says what went, `gone`).
+	 * @param {Set<string>} ids
+	 */
 	remove(ids) {
 		this.items = this.items.filter((item) => !ids.has(item.id));
 		for (const id of ids) this.#byId.delete(id);
 	}
 
+	/** @param {ConversationItem} item */
 	add(item) {
 		this.items.push(item);
 		this.#byId.set(item.id, item);
 		this.tell({ type: 'item', item });
 	}
 
-	/** `item` put just after the one with the id `after` (followers told where), or at the end. */
+	/** `item` put just after the one with the id `after` (followers told where), or at the end.
+	 * @param {string | null | undefined} after
+	 * @param {ConversationItem} item
+	 */
 	addAfter(after, item) {
 		const at = after ? this.items.findIndex((entry) => entry.id === after) : -1;
-		if (at < 0 || at === this.items.length - 1) return this.add(item);
+		if (!after || at < 0 || at === this.items.length - 1) return this.add(item);
 		this.items.splice(at + 1, 0, item);
 		this.#byId.set(item.id, item);
 		this.tell({ type: 'item', item, after });
 	}
 
-	/** `item` in place of the one with its id (`known`), or added. */
+	/** `item` in place of the one with its id (`known`), or added.
+	 * @param {ConversationItem} item
+	 * @param {boolean} known
+	 */
 	put(item, known) {
 		const at = known ? this.items.findIndex((entry) => entry.id === item.id) : -1;
 		if (at < 0) return this.add(item);
@@ -71,6 +93,7 @@ export class Transcript {
 	/**
 	 * An ACP `session/update` that is of the transcript, made into items: true; one that is not (its title, its options,
 	 * what it used; a picture, which the session keeps first): false, left to the session.
+	 * @param {SessionUpdate} update
 	 */
 	update(update) {
 		switch (update.sessionUpdate) {
@@ -88,20 +111,26 @@ export class Transcript {
 			case 'plan':
 				this.put({ kind: 'plan', id: 'plan', entries: update.entries ?? [] }, true);
 				return true;
-			case 'notice':
-				this.add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(update._meta?.studio?.passing ? { passing: true } : {}), ...(retryOf(update._meta?.studio?.retry) ?? {}) });
+			case 'notice': {
+				const meta = /** @type {{ passing?: unknown, retry?: unknown } | undefined} */ (update._meta?.studio);
+				this.add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(meta?.passing ? { passing: true } : {}), ...(retryOf(meta?.retry) ?? {}) });
 				return true;
+			}
 			// Its context compacted (what was said before made a summary): a line, the summary under it.
 			case 'compaction_update': {
 				const id = `compaction-${update.compactionId}`;
 				const before = this.#byId.get(id);
-				this.put({ kind: 'compaction', id, status: update.status ?? 'in_progress', error: update.error ?? '', summary: before?.summary ?? '' }, Boolean(before));
+				this.put({ kind: 'compaction', id, status: update.status ?? 'in_progress', error: update.error ?? '', summary: before?.kind === 'compaction' ? before.summary : '' }, Boolean(before));
 				return true;
 			}
 			case 'compaction_summary_chunk': {
 				const id = `compaction-${update.compactionId}`;
-				const before = this.#byId.get(id) ?? { kind: 'compaction', id, status: 'in_progress', error: '', summary: '' };
-				this.put({ ...before, summary: before.summary + (update.content?.text ?? '') }, this.#byId.has(id));
+				const existing = this.#byId.get(id);
+				/** @type {CompactionItem} */
+				const before = existing?.kind === 'compaction' ? existing : { kind: 'compaction', id, status: 'in_progress', error: '', summary: '' };
+				const content = update.content;
+				const text = content && 'text' in content ? content.text ?? '' : '';
+				this.put({ ...before, summary: before.summary + text }, Boolean(existing));
 				return true;
 			}
 			default:
@@ -109,7 +138,10 @@ export class Transcript {
 		}
 	}
 
-	/** Its words or thinking: added to the last item if that is the same (the same message), else a new one. */
+	/** Its words or thinking: added to the last item if that is the same (the same message), else a new one.
+	 * @param {'message' | 'thought'} kind
+	 * @param {import('@agentclientprotocol/sdk/unstable').ContentChunk} update
+	 */
 	words(kind, update) {
 		const text = update.content?.type === 'text' ? update.content.text : '';
 		if (!text) return;
@@ -122,13 +154,20 @@ export class Transcript {
 		this.add({ kind, id: randomUUID(), messageId: update.messageId ?? null, text });
 	}
 
-	/** A tool call, made or changed: its fields as they now are; what a command prints added to its output. */
+	/** A tool call, made or changed: its fields as they now are; what a command prints added to its output.
+	 * @param {ToolUpdate} update
+	 */
 	tool(update) {
 		const known = this.#byId.get(update.toolCallId);
-		const item = known ? { ...known } : { kind: 'tool', id: update.toolCallId, title: '', toolKind: 'other', status: 'pending', content: [], locations: [], rawInput: null, output: '', exitCode: null };
-		for (const [field, key] of [['title', 'title'], ['toolKind', 'kind'], ['status', 'status'], ['content', 'content'], ['locations', 'locations'], ['rawInput', 'rawInput'], ['rawOutput', 'rawOutput']]) {
-			if (update[key] !== undefined && update[key] !== null) item[field] = update[key];
-		}
+		/** @type {ToolItem} */
+		const item = known?.kind === 'tool' ? { ...known } : { kind: 'tool', id: update.toolCallId, title: '', toolKind: 'other', status: 'pending', content: [], locations: [], rawInput: null, output: '', exitCode: null };
+		if (update.title != null) item.title = update.title;
+		if (update.kind != null) item.toolKind = update.kind;
+		if (update.status != null) item.status = update.status;
+		if (update.content != null) item.content = update.content;
+		if (update.locations != null) item.locations = update.locations;
+		if (update.rawInput != null) item.rawInput = update.rawInput;
+		if (update.rawOutput != null) item.rawOutput = update.rawOutput;
 		// A change kept as the change, not the whole file twice (a long article's every edit was its text, before and after).
 		if (Array.isArray(update.content)) item.content = item.content.map(trimmedDiff);
 		// Codex streams what a command prints beside the update, the client having no terminal of its own.
@@ -149,9 +188,10 @@ export class Transcript {
 /**
  * A model tried again, as pi tells it (pi-agent.mjs auto_retry_start, in _meta): which try, of how many, after how long,
  * from when; kept on the notice for the panel to count down. Nothing when it is not told so.
+ * @param {unknown} told
  */
 function retryOf(told) {
-	const { attempt, max, delayMs, at } = told ?? {};
-	if (![attempt, max, delayMs, at].every((value) => Number.isFinite(value))) return null;
+	const { attempt, max, delayMs, at } = /** @type {Partial<Record<'attempt' | 'max' | 'delayMs' | 'at', unknown>>} */ (told ?? {});
+	if (typeof attempt !== 'number' || typeof max !== 'number' || typeof delayMs !== 'number' || typeof at !== 'number' || ![attempt, max, delayMs, at].every(Number.isFinite)) return null;
 	return { retry: { attempt, max, delayMs, at } };
 }
