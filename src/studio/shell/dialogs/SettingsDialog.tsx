@@ -115,7 +115,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					if (why) event.preventDefault();
 				}}
 			>
-				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto border-r border-border bg-[var(--studio-fill)] p-2.5" aria-label={t('设置')}>
+				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-[var(--studio-sidebar)] p-2.5" aria-label={t('设置')}>
 					<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input

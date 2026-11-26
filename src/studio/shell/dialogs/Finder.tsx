@@ -5,6 +5,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
 import { Command, CommandItem, CommandList } from '@studio/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@studio/ui/dialog';
+import { GlyphIcon } from '@studio/ui/glyph-icon';
 
 /**
  * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
@@ -85,7 +86,7 @@ export function Finder({
 			<DialogContent
 				id={id}
 				showCloseButton={false}
-				className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[620px]"
+				className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[720px]"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
 					input.current?.focus();
@@ -96,7 +97,7 @@ export function Finder({
 				<Command shouldFilter={false} loop value={selected} onValueChange={onSelected} className="rounded-none">
 					<label className="flex items-center gap-2.5 border-b px-4">
 						<span aria-hidden className="text-lg text-muted-foreground">
-							{icon}
+							<GlyphIcon icon={icon} className="size-[18px] align-[-4px]" />
 						</span>
 						{/* Not cmdk's own field, which takes its own id: the arrows and ↵ reach the list all the same. */}
 						<input
@@ -108,7 +109,7 @@ export function Finder({
 							role="combobox"
 							aria-expanded
 							aria-controls={`${id}-results`}
-							className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+							className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
 							placeholder={placeholder}
 							value={query}
 							onChange={(event) => onQuery(event.target.value)}
@@ -120,11 +121,11 @@ export function Finder({
 						/>
 						{aside}
 					</label>
-					<CommandList id={`${id}-results`} className="max-h-[min(56vh,440px)] p-1.5">
+					<CommandList id={`${id}-results`} className="max-h-[min(60vh,520px)] p-1.5">
 						{rows.map((row) => (
 							<CommandItem key={row.key} value={row.key} className="quick-find-item items-start gap-2.5 rounded-md px-2.5 py-2" onSelect={() => onChoose(row.key)}>
 								<span className={cn('quick-find-icon w-5 flex-none text-center text-muted-foreground', row.drive && 'is-drive')} title={row.drive ? t('资料库') : undefined}>
-									{row.icon || '▤'}
+									<GlyphIcon icon={row.icon || '▤'} />
 								</span>
 								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-accent-foreground">
 									<span className="quick-find-title truncate text-sm">

@@ -11,12 +11,15 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .studio-shell.panel-collapsed { --panel: 0px; }
 .studio-shell.is-resizing { transition: none; cursor: col-resize; user-select: none; }
 .article-sidebar, .workspace-main, .editor-panel, .side-panel { min-width: 0; overflow: hidden; background: var(--surface); }
-.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid var(--studio-hairline); background: var(--studio-sidebar); transition: opacity 120ms ease; }
+.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--studio-sidebar); transition: opacity 120ms ease; }
+/* The left column's words a shade quieter than the page's, as Notion's sidebar (its open page's row the strong one). */
+.article-sidebar { --gray-dark: 95, 94, 91; }
+[data-theme='dark'] .article-sidebar { --gray-dark: 175, 175, 173; }
 .studio-shell.sidebar-collapsed .article-sidebar { opacity: 0; pointer-events: none; }
 .chat-view { display: flex; flex: 1; min-height: 0; flex-direction: column; background: var(--surface); }
 .chat-view[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
-.studio-bar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; border-bottom: 1px solid var(--studio-hairline); background: var(--surface); }
+.studio-bar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
 /* 全宽: the page as wide as the editor allows, as on the blog. */
 .editor-panel.is-wide .crepe-host .milkdown .ProseMirror { width: min(100%, 1180px); }
 .panel-label { display: none; }
@@ -277,11 +280,11 @@ body.studio-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-link-preview .button { display: flex; align-items: center; height: 26px; padding: 0 6px; border-radius: var(--studio-radius-xs); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 26px; cursor: pointer; }
 .crepe-host .milkdown .milkdown-link-preview .button svg { width: 15px; height: 15px; color: currentColor; fill: none; }
 .crepe-host .milkdown .milkdown-link-preview .button:hover { background: var(--surface-soft); }
-.side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid rgb(var(--gray-light)); background: var(--surface-soft); transition: opacity 120ms ease; }
+.side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--studio-hairline); background: var(--surface); transition: opacity 120ms ease; }
 .studio-shell.panel-collapsed .side-panel { opacity: 0; pointer-events: none; }
 .side-panel-resizer { position: absolute; z-index: 5; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
 .side-panel-resizer:hover, .side-panel-resizer:focus-visible, .studio-shell.is-resizing .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
-.side-tabs { display: flex; flex: none; align-items: center; gap: 2px; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid rgb(var(--gray-light)); background: var(--surface); }
+.side-tabs { display: flex; flex: none; align-items: center; gap: 2px; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
 .side-pane { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .side-pane[hidden] { display: none; }
 /* A text file of the article being edited (file-editor.ts): the editor fills the sheet. */

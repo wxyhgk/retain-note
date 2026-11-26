@@ -1,6 +1,6 @@
 /* The AI tab (ai-panel.ts): what an agent says and does, then the input. Black, white and gray; red for what failed. */
 .ai-pane { color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 12px; border-bottom: 1px solid rgb(var(--gray-light)); }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--studio-hairline); }
 .ai-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-where { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--studio-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-pane .pane-actions { display: flex; gap: 2px; }

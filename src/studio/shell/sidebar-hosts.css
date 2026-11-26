@@ -60,8 +60,8 @@
 #article-list .page-icon.is-emoji { font-size: 15px; line-height: 1; text-align: center; }
 #article-list .page-count { color: rgb(var(--gray)); font-size: var(--studio-fs-caption); font-variant-numeric: tabular-nums; }
 #article-list .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--studio-fs-body); font-weight: 400; color: rgb(var(--gray-dark)); }
-#article-list .page-row.active .page-title { font-weight: 500; }
-#article-list .page-row.active .page-title { color: rgb(var(--black)); font-weight: 600; }
+/* The page open: its row a shade darker, its title a little stronger (Notion's 500, not bold). */
+#article-list .page-row.active .page-title { color: rgb(var(--black)); font-weight: 500; }
 #article-list .article-list-empty { margin: 28px 12px; color: rgb(var(--gray)); font-size: 12px; line-height: 1.6; text-align: center; }
 /* Until the editor has the article (page-snapshot.ts), as the editor's: no empty list. */
 .studio-shell:not([data-ready]) #article-list { visibility: hidden; }

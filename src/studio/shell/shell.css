@@ -26,7 +26,7 @@
 	--color-foreground: rgb(var(--gray-dark));
 	--color-card: var(--surface);
 	--color-card-foreground: rgb(var(--gray-dark));
-	--color-popover: var(--surface);
+	--color-popover: var(--surface-raised);
 	--color-popover-foreground: rgb(var(--gray-dark));
 	--color-primary: var(--accent);
 	--color-primary-foreground: var(--on-accent);

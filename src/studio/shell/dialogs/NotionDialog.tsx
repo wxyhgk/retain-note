@@ -6,6 +6,7 @@ import { Button } from '@studio/ui/button';
 import { notionShown, searchNotion, type NotionFound } from '../../api/client';
 import { openSettings } from './ask';
 import { errorText, Frame, Status } from './Frame';
+import { DatabaseIcon, PageIcon } from '@studio/ui/glyph-icon';
 
 /**
  * What 从 Notion 导入 and 发送到 Notion ask: a page (or database) of those shared with the Studio's integration,
@@ -88,7 +89,7 @@ export function NotionDialog({ mode, pick, onClose }: NotionAsk & { onClose(): v
 							<li key={each.id}>
 								<button type="button" className="notion-result flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none" onClick={() => choose(each)}>
 									<span aria-hidden className="w-5 flex-none text-center text-[15px]">
-										{each.icon || (each.kind === 'database' ? '▦' : '📄')}
+										{each.icon || (each.kind === 'database' ? <DatabaseIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" /> : <PageIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" />)}
 									</span>
 									<span className="min-w-0 flex-1 truncate">{each.title || t('无标题')}</span>
 									{each.kind === 'database' && <span className="flex-none text-xs text-muted-foreground">{t('数据库')}</span>}

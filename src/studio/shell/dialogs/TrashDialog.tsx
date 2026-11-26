@@ -7,6 +7,7 @@ import { trackWrite } from '../../state/writes';
 import type { TrashEntry } from '../../types';
 import { timeAgo } from '../../common/time-ago';
 import { errorText, Frame, Status } from './Frame';
+import { GlyphIcon } from '@studio/ui/glyph-icon';
 
 /** What the trash needs from the Studio around it. */
 export type TrashHost = {
@@ -20,7 +21,9 @@ export type TrashHost = {
 export function Row({ icon, name, where, children }: { icon: string; name: string; where: string; children: ReactNode }) {
 	return (
 		<li className="trash-item grid grid-cols-[22px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
-			<span className="trash-icon text-center text-[15px] text-muted-foreground">{icon}</span>
+			<span className="trash-icon text-center text-[15px] text-muted-foreground">
+				<GlyphIcon icon={icon} />
+			</span>
 			<span className="grid min-w-0 gap-px">
 				<span className="trash-name truncate text-[13px]">{name}</span>
 				<span className="trash-where truncate text-xs text-muted-foreground">{where}</span>
