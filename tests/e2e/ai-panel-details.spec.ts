@@ -204,6 +204,57 @@ test.describe('copies said by a check', () => {
 	});
 });
 
+test.describe('a table copied', () => {
+	test.use({ permissions: async ({ browserName }, use) => use(browserName === 'webkit' ? [] : ['clipboard-read', 'clipboard-write']) });
+
+	test('its button at its top right on hover: as Markdown, CSV or TSV, its formulas as their TeX, a check a moment', async ({ page, browserName }) => {
+		test.skip(browserName === 'webkit', 'Playwright’s WebKit grants no clipboard permissions');
+		await openAi(page);
+		const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+		await tell(page, '表格');
+		const answer = pane(page).locator('.ai-answer').last();
+		await expect(answer.locator('.ai-message')).toContainText('就这些');
+		const table = answer.locator('.ai-table');
+		const button = table.locator('.ai-table-copy');
+		await expect(button).toHaveCSS('opacity', '0');
+		await table.hover();
+		await expect(button).toHaveCSS('opacity', '1');
+		const copyAs = async (format: string) => {
+			await table.hover();
+			await button.click();
+			await page.getByRole('menuitem', { name: `复制为 ${format}` }).click();
+			// The menu gone (its fade out) before it is opened again.
+			await expect(page.getByRole('menu')).toHaveCount(0);
+		};
+		await copyAs('Markdown');
+		await expect.poll(clipboard).toBe('| 构象 | 能量 $E$ / Hartree | 备注 |\n| --- | --- | --- |\n| c0 | -76.40 | 最低 |\n| c1 | -76.38 | a\\|b, c |');
+		await expect(button).toHaveAttribute('aria-label', '已复制');
+		await copyAs('CSV');
+		await expect.poll(clipboard).toBe('构象,能量 $E$ / Hartree,备注\nc0,-76.40,最低\nc1,-76.38,"a|b, c"');
+		await copyAs('TSV');
+		await expect.poll(clipboard).toBe('构象\t能量 $E$ / Hartree\t备注\nc0\t-76.40\t最低\nc1\t-76.38\ta|b, c');
+		await expect(page.locator('.studio-toast', { hasText: '已复制' })).toHaveCount(0);
+	});
+});
+
+test('while an answer comes in, a dot after its last words and each new word fading in; done, neither', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '长回答');
+	const message = pane(page).locator('.ai-message').last();
+	await expect(message).toHaveAttribute('data-streaming', '');
+	const caret = () =>
+		message.evaluate((element) => {
+			const last = [...element.querySelectorAll('p, li')].at(-1);
+			return last ? getComputedStyle(last, '::after').content : 'none';
+		});
+	await expect.poll(caret).toBe('" ●"');
+	await expect.poll(() => message.locator('[data-sd-animate]').count()).toBeGreaterThan(0);
+	await expect(message).toContainText('要点二', { timeout: 30000 });
+	await expect(message).not.toHaveAttribute('data-streaming');
+	await expect.poll(caret).toBe('none');
+	await expect(message.locator('[data-sd-animate]')).toHaveCount(0);
+});
+
 test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
 	await openAi(page);
 	// Short, so that the marks do not all fit.

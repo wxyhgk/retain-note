@@ -1,7 +1,9 @@
 import { cloneElement, createContext, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { Element as HastElement, ElementContent, Root as HastRoot, RootContent } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
-import { Block, defaultRemarkPlugins, defaultUrlTransform, Streamdown, useIsCodeFenceIncomplete, type BlockProps } from 'streamdown';
+import { Check, Copy } from 'lucide-react';
+import { Block, defaultRemarkPlugins, defaultUrlTransform, Streamdown, tableDataToCSV, tableDataToMarkdown, tableDataToTSV, useIsCodeFenceIncomplete, type AnimateOptions, type BlockProps } from 'streamdown';
+import 'streamdown/styles.css';
 import type { Pluggable, PluggableList } from 'unified';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -9,7 +11,9 @@ import { articleParser, articleSyntax } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
-import { CHIP_TITLE_MOST, decoded, indexOf, pageAt, pictureUrl, refWords, type PageIndex, type PageRef } from './ai-markdown';
+import { CHIP_TITLE_MOST, cellText, decoded, indexOf, pageAt, pictureUrl, refWords, tableRows, type PageIndex, type PageRef } from './ai-markdown';
+import { useCopied } from './panel/copy-button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { STUDIO_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
 
@@ -29,8 +33,8 @@ import { codeBlockPreview, drawsLanguage } from '../plugins';
 
 type Meta = { className: string; source: string };
 
-/** Each block's class and Markdown (blocks), by its place; and what a handle does with it. */
-const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void } | null>(null);
+/** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied. */
+const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean> } | null>(null);
 
 /** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
 function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
@@ -347,10 +351,62 @@ const plain = (tag: string) =>
 	function Plain({ node: _node, ...props }: { node?: unknown; [key: string]: unknown }) {
 		return createElement(tag, props);
 	};
-const PLAIN_TAGS = ['ol', 'li', 'ul', 'hr', 'strong', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'img', 'sup', 'sub', 'p', 'section'];
+const PLAIN_TAGS = ['ol', 'li', 'ul', 'hr', 'strong', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'img', 'sup', 'sub', 'p', 'section'];
+
+/** A table's copies: as Streamdown's controls make them (its tableDataTo…), its cells' formulas as their TeX (ours). */
+const TABLE_COPIES = [
+	{ name: 'Markdown', made: tableDataToMarkdown },
+	{ name: 'CSV', made: (data: Parameters<typeof tableDataToCSV>[0]) => tableDataToCSV(data) },
+	{ name: 'TSV', made: tableDataToTSV },
+] as const;
+
+/**
+ * A table, scrolled across when wider than the panel; at its top right on hover, a button to copy it as Markdown, CSV
+ * or TSV (a menu, Radix's), a check a moment once copied, as a code block's.
+ */
+function Table({ node: _node, ...props }: { node?: unknown; [key: string]: unknown }) {
+	const context = useContext(BlocksContext);
+	const holder = useRef<HTMLDivElement>(null);
+	const made = useRef<(typeof TABLE_COPIES)[number]['made']>(tableDataToMarkdown);
+	const { copied, onCopy } = useCopied(async () => {
+		const table = holder.current?.querySelector('table');
+		if (!table || !context) return false;
+		const [head = [], ...rows] = tableRows(table).map((row) => [...row.children].filter((cell) => cell.tagName === 'TD' || cell.tagName === 'TH').map(cellText));
+		return context.copy(made.current({ headers: head, rows }));
+	});
+	const said = copied ? t('已复制') : t('复制表格');
+	return (
+		<div ref={holder} className="ai-table">
+			<div className="ai-table-scroll">{createElement('table', props)}</div>
+			{context && (
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<button type="button" className={`ai-table-copy${copied ? ' is-copied' : ''}`} aria-label={said} title={said}>
+							{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+						</button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="ai-table-menu">
+						{TABLE_COPIES.map((copy) => (
+							<DropdownMenuItem
+								key={copy.name}
+								onSelect={() => {
+									made.current = copy.made;
+									onCopy();
+								}}
+							>
+								{t('复制为 {format}', { format: copy.name })}
+							</DropdownMenuItem>
+						))}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			)}
+		</div>
+	);
+}
 
 const COMPONENTS = {
 	...Object.fromEntries(PLAIN_TAGS.map((tag) => [tag, plain(tag)])),
+	table: Table,
 	// A block of code marked as one (Streamdown's way), for Code.
 	pre: ({ children }: { children?: ReactNode }) => (isValidElement(children) ? cloneElement(children as ReactElement<{ 'data-block'?: string }>, { 'data-block': 'true' }) : children),
 	code: Code,
@@ -388,10 +444,18 @@ function AnswerBlock(props: BlockProps) {
 }
 
 /**
- * An answer's Markdown drawn (above). `streaming`: words still coming in (what is not closed yet drawn as if it were, a
- * plugin's block not closed waited for). `insert`: what a block's handle puts in the article.
+ * While words come in, each new one fades in (Streamdown's animate plugin and its styles.css: 150 ms; what was there
+ * already stays as it is), and a dot follows the last of them (its `caret`, drawn by ai-panel.css), not after a code
+ * block or a table still being written.
  */
-export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void }) {
+const ANIMATED: AnimateOptions = { animation: 'fadeIn', duration: 150, easing: 'ease-out' };
+
+/**
+ * An answer's Markdown drawn (above). `streaming`: words still coming in (what is not closed yet drawn as if it were, a
+ * plugin's block not closed waited for, the new words faded in, a dot after them). `insert`: what a block's handle puts
+ * in the article; `copy`: how a table is copied.
+ */
+export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean> }) {
 	const key = pagesKey(pages);
 	const rehypePlugins = useMemo((): PluggableList => [[rehypeAnswer, { pages: key }]], [key]);
 	const metas = useRef<Meta[]>([]);
@@ -404,15 +468,18 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 		},
 		[blocks],
 	);
-	const context = useMemo(() => ({ metas, insert }), [insert]);
+	const context = useMemo(() => ({ metas, insert, copy }), [insert, copy]);
 	return (
 		<BlocksContext.Provider value={context}>
 			<Streamdown
 				className={className}
 				data-host=""
 				data-pages={key}
+				data-streaming={streaming ? '' : undefined}
 				mode="streaming"
 				isAnimating={streaming}
+				animated={ANIMATED}
+				caret="circle"
 				parseIncompleteMarkdown={streaming}
 				remend={REMEND}
 				controls={false}

@@ -48,7 +48,8 @@ export function Act({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
  */
 export function Markdown({ text, blocks = false, className, streaming = false }: { text: string; blocks?: boolean; className: string; streaming?: boolean }) {
 	const { actions } = useItems();
-	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} />;
+	const copy = useMemo(() => (words: string) => actions.copy(words, null), [actions]);
+	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} copy={copy} />;
 }
 
 /** An article told with what was said, as a link to it (PagePeek opens it); as words, one no longer there. */

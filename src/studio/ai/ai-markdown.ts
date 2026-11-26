@@ -439,7 +439,12 @@ export function tableRows(node: Element): Element[] {
 
 /** A cell's words as Markdown on one line (its formulas as their TeX, a | in it escaped). */
 export function cellMarkdown(cell: Element): string {
-	return markdownOf(cell).replace(/\s*\n+\s*/gu, ' ').replace(/\|/gu, '\\|').trim();
+	return cellText(cell).replace(/\|/gu, '\\|');
+}
+
+/** A cell's words as Markdown on one line, as they are (a | in it too): for a table copied as CSV, TSV. */
+export function cellText(cell: Element): string {
+	return markdownOf(cell).replace(/\s*\n+\s*/gu, ' ').trim();
 }
 
 /** Rows as a Markdown table: the first the head, under it the line of ---, each row as wide as the widest. */

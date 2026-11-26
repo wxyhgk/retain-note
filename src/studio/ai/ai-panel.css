@@ -52,6 +52,26 @@
 .ai-message blockquote { padding-left: 10px; border-left: 3px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
 .ai-message table { border-collapse: collapse; font-size: var(--studio-fs-ui); }
 .ai-message th, .ai-message td { padding: 3px 8px; border: 1px solid rgb(var(--gray-light)); }
+/* A table (ai-streamdown.tsx Table): scrolled across when wider than the panel; at its top right on hover, a button to
+   copy it as Markdown, CSV or TSV (a menu), as a code block's copy button. */
+.ai-message .ai-table { position: relative; margin: 0 0 8px; }
+.ai-message .ai-table-scroll { overflow-x: auto; }
+.ai-message .ai-table table { margin: 0; }
+.ai-table-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-table-copy svg { width: 14px; height: 14px; }
+.ai-table:hover .ai-table-copy, .ai-table-copy:focus-visible, .ai-table-copy[data-state='open'], .ai-table-copy.is-copied { opacity: 1; }
+.ai-table-copy:hover, .ai-table-copy[data-state='open'] { color: rgb(var(--gray-dark)); }
+.ai-table-copy.is-copied { color: rgb(var(--black)); }
+/* While words come in (Streamdown's caret, its --streamdown-caret on what holds them): a dot after the last of them, not
+   after a code block or a table still being written (data-sd-caret-hidden). */
+[data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(p, h1, h2, h3, h4, h5, h6, blockquote):last-child::after,
+[data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(ul, ol) > li:last-child::after,
+[data-host][data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child:not([data-sd-caret-hidden])::after { content: var(--streamdown-caret, ''); color: rgb(var(--gray)); font-size: 0.75em; animation: ai-caret 1s ease-in-out infinite; }
+@keyframes ai-caret { 50% { opacity: 0.35; } }
+/* The new words fading in (streamdown/styles.css), and the dot's pulse: none when motion is to be kept down. */
+@media (prefers-reduced-motion: reduce) {
+	[data-sd-animate], [data-sd-animate-marker]::marker, [data-host][data-streaming] *::after { animation: none !important; }
+}
 .ai-message a { color: inherit; }
 /* A picture in what is said: small in the conversation (as it fits), whole when clicked. */
 .ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 6px 0; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; object-fit: contain; cursor: zoom-in; }
