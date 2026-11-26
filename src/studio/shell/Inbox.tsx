@@ -4,10 +4,12 @@ import { Bell, BellRing, CalendarClock, CircleHelp, Cpu, MessageSquareText, News
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
+import { Tip } from '@studio/ui/tooltip';
 import type { InboxItem } from '../api/notices';
 import { timeAgo } from '../common/time-ago';
 import { goTo, inbox, markRead, noticeKindName } from '../common/inbox';
 import { useStore } from '../common/store';
+import { TILE, TILE_ICON, TileBadge } from './Tile';
 
 /** Each kind's icon. */
 const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText };
@@ -76,7 +78,7 @@ function Row({ item }: { item: InboxItem }) {
 }
 
 /**
- * 消息: the bell beside 页面 and AI 问答, with how many are not read; opened, the notices the Studio told the author of
+ * 消息: the bell tile of the row under the search, with how many are not read; opened, the notices the Studio told the author of
  * (common/inbox.ts), the latest first, each opened at what it is about; 全部已读.
  */
 export function Inbox() {
@@ -84,24 +86,15 @@ export function Inbox() {
 	const label = unread ? t('消息（{count} 条未读）', { count: unread }) : t('消息');
 	return (
 		<Popover open={open} onOpenChange={(next) => inbox.set({ open: next })}>
-			<PopoverTrigger asChild>
-				{/* A line of the left column (Sidebar's look): its bell, 消息, how many are unread at its end. */}
-				<button
-					id="open-inbox"
-					type="button"
-					aria-label={label}
-					title={label}
-					className="flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-[14px] text-foreground transition-colors hover:bg-[var(--studio-fill)] data-[state=open]:bg-[var(--studio-fill-2)]"
-				>
-					{unread ? <BellRing aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} /> : <Bell aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />}
-					<span className="min-w-0 flex-1 truncate text-left">{t('消息')}</span>
-					{unread > 0 && (
-						<span id="inbox-unread" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1.5 text-xs leading-none font-medium text-background tabular-nums">
-							{unread > 99 ? '99+' : unread}
-						</span>
-					)}
-				</button>
-			</PopoverTrigger>
+			<Tip label={t('消息')} side="bottom">
+				<PopoverTrigger asChild>
+					{/* A tile of the row under the search (Tile.tsx): its bell, how many are unread in its corner. */}
+					<button id="open-inbox" type="button" aria-label={label} className={TILE}>
+						{unread ? <BellRing aria-hidden className={TILE_ICON} strokeWidth={1.75} /> : <Bell aria-hidden className={TILE_ICON} strokeWidth={1.75} />}
+						{unread > 0 && <TileBadge id="inbox-unread">{unread > 99 ? '99+' : unread}</TileBadge>}
+					</button>
+				</PopoverTrigger>
+			</Tip>
 			<PopoverContent id="inbox" align="start" side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center justify-between border-b border-border pr-2 pl-3">
 					<h2 className="text-[13px] font-semibold text-foreground">{t('消息')}</h2>

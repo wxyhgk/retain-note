@@ -49,7 +49,12 @@ export function showPluginUi(host: PluginUiHost): void {
 			const icon = document.createElement('span');
 			icon.setAttribute('aria-hidden', 'true');
 			setIcon(icon, command.icon);
-			button.append(icon, command.label);
+			// Only the icon shows (a tile of the row under the search); the label is its name, and its tooltip.
+			const label = document.createElement('span');
+			label.className = 'plugin-label';
+			label.textContent = command.label;
+			button.title = command.label;
+			button.append(icon, label);
 			button.addEventListener('click', () => runCommand(command, 'sidebar'));
 			return button;
 		});

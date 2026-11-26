@@ -2,10 +2,12 @@ import { Eye } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
+import { Tip } from '@studio/ui/tooltip';
 import type { ReviewFile, ReviewPage } from '../api/to-review';
 import { timeAgo } from '../common/time-ago';
 import { markSeen, openToReview, reviewHost, toReview } from '../common/to-review';
 import { shell } from './shell-state';
+import { TILE, TILE_ICON, TileBadge } from './Tile';
 import { useStore } from '../common/store';
 
 /** The files changed, as the author knows them: the page's text as 正文, the others by their path in it. */
@@ -82,7 +84,7 @@ function Row({ page }: { page: ReviewPage }) {
 }
 
 /**
- * 待看 in the left column, with how many: there only while there is one. Opened, the pages an AI made or changed that
+ * 待看, a tile of the row under the search, with how many: there only while there is one. Opened, the pages an AI made or changed that
  * the author has not looked at, the latest first; each opened, or let go (看过了).
  */
 export function ToReviewItem() {
@@ -91,17 +93,14 @@ export function ToReviewItem() {
 	if (!pages.length) return null;
 	return (
 		<Popover open={open} onOpenChange={(next) => toReview.set({ open: next })}>
-			<PopoverTrigger asChild>
-				<button
-					id="open-to-review"
-					type="button"
-					className="inline-flex h-8 w-full items-center justify-start gap-2.5 rounded-lg px-2 text-[14px] font-normal text-foreground hover:bg-[var(--studio-fill)] data-[state=open]:bg-[var(--studio-fill-2)]"
-				>
-					<Eye aria-hidden className="size-4 text-muted-foreground" />
-					<span className="min-w-0 flex-1 truncate text-left">{t('待看')}</span>
-					<span className="text-[12px] text-muted-foreground tabular-nums">{pages.length}</span>
-				</button>
-			</PopoverTrigger>
+			<Tip label={t('待看')} side="bottom">
+				<PopoverTrigger asChild>
+					<button id="open-to-review" type="button" aria-label={t('待看')} className={TILE}>
+						<Eye aria-hidden className={TILE_ICON} strokeWidth={1.75} />
+						<TileBadge>{pages.length > 99 ? '99+' : pages.length}</TileBadge>
+					</button>
+				</PopoverTrigger>
+			</Tip>
 			<PopoverContent id="to-review" align="start" side="right" sideOffset={6} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center border-b border-border px-3">
 					<h2 className="text-[13px] font-semibold text-foreground">{t('待看')}</h2>

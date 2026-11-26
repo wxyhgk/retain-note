@@ -1,11 +1,14 @@
 /* What the rest of the Studio draws in the left column (React draws the column itself: shell/Sidebar.tsx): the page
  * tree (article-list.ts) and the plugins' commands (plugin-ui.ts). */
-.plugin-commands { display: grid; gap: 1px; }
+/* Each command a tile of the row under the search (Sidebar.tsx's grid; shell/Tile.tsx's look): the icon alone, the label there for screen readers and as the title. */
+.plugin-commands { display: contents; }
 .plugin-commands[hidden] { display: none; }
-.plugin-commands button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--studio-h-md); padding: 0 8px; border: 0; border-radius: var(--studio-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--studio-fs-body); text-align: left; cursor: pointer; }
-.plugin-commands button:hover { background: var(--studio-fill); }
-.plugin-commands button > span { display: grid; flex: none; width: 16px; place-items: center; color: rgb(var(--gray)); }
-.plugin-commands button > span svg { width: 16px; height: 16px; }
+.plugin-commands button { position: relative; display: grid; place-items: center; min-width: 0; height: 40px; padding: 0; border: 0; border-radius: 10px; background: var(--studio-fill); color: rgb(var(--gray)); font: inherit; cursor: pointer; transition: background-color 0.15s; }
+.plugin-commands button:hover { background: var(--studio-fill-2); }
+.plugin-commands button:focus-visible { outline: 0; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring, currentColor) 40%, transparent); }
+.plugin-commands button > span:first-child { display: grid; place-items: center; width: 18px; height: 18px; font-size: 15px; line-height: 1; }
+.plugin-commands button > span:first-child svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.plugin-commands .plugin-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #article-list { flex: 1; padding: 1px 7px 32px; overflow-y: auto; }
 #article-list .page-list { display: grid; gap: 1px; }
 #article-list .page-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; min-height: var(--studio-h-md); padding: 0 8px; border: 0; border-radius: var(--studio-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }

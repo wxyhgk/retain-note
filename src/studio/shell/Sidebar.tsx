@@ -1,30 +1,32 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Blocks, ChevronDown, FolderUp, Newspaper, Upload, FileText, Globe, House, Library, MessageCircle, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Blocks, ChevronDown, FolderUp, Newspaper, Upload, FileText, Globe, Library, Plus, Search, Settings, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
 import { Button } from '@studio/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@studio/ui/dropdown-menu';
 import { Kbd } from '@studio/ui/kbd';
+import { SPRING } from '@studio/ui/motion';
 import { showContextMenu } from '../common/context-menu';
 import { ChatList } from './ChatList';
 import { Inbox } from './Inbox';
+import { Tile } from './Tile';
 import { ToReviewItem } from './ToReview';
 import { useActions, useShell } from './shell-state';
 
 /**
- * A line of the left column, as Notion's: an icon, what it does, how many there are (`count`) or what is at its end
- * (`end`: a key, shown on hover); `href` makes it a link. 30px high, 6px round, its icon a quiet gray.
+ * A line of the left column, as Notion's: an icon, what it does, what is at its end (`end`: a key, shown on
+ * hover); `href` makes it a link. 30px high, 6px round, its icon a quiet gray.
  */
 const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--studio-fill)] aria-pressed:bg-[var(--studio-fill-2)] aria-selected:bg-[var(--studio-fill-2)] aria-selected:text-[rgb(var(--black))]';
 
-function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
+function Item({ icon: Icon, href, end, children, className, ...props }: { icon: LucideIcon; href?: string; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
 	const look = cn(ROW, className);
 	const inside = (
 		<>
 			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
 			<span className="min-w-0 flex-1 truncate text-left">{children}</span>
-			{count !== undefined && count > 0 && <span className="text-[12px] text-muted-foreground tabular-nums">{count}</span>}
 			{end}
 		</>
 	);
@@ -94,12 +96,23 @@ function Favorites({ hidden }: { hidden: boolean }) {
 	);
 }
 
-/** 页面 or AI 问答: what the column lists, and the middle shows; a line as Notion's 主页 and AI are. */
-function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
+/**
+ * 页面 or AI 问答: what the column lists, and the middle shows; one segment of a two-segment switch, the chosen one a
+ * raised pill that slides to the other (the one `layoutId`).
+ */
+function Mode({ id, label, selected, onClick }: { id: string; label: string; selected: boolean; onClick(): void }) {
 	return (
-		<button id={id} role="tab" type="button" aria-selected={selected} aria-label={label} className={cn('inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-ring/40', ROW)} onClick={onClick}>
-			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
-			<span className="min-w-0 flex-1 truncate text-left">{label}</span>
+		<button
+			id={id}
+			role="tab"
+			type="button"
+			aria-selected={selected}
+			aria-label={label}
+			className={cn('relative h-7 min-w-0 flex-1 rounded-[7px] text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'font-medium text-[rgb(var(--black))]' : 'font-normal text-muted-foreground hover:text-foreground')}
+			onClick={onClick}
+		>
+			{selected && <motion.span layoutId="sidebar-mode-pill" transition={SPRING} className="absolute inset-0 rounded-[7px] bg-[var(--surface)] shadow-[var(--studio-shadow-sm)] dark:bg-[var(--studio-fill-3)]" />}
+			<span className="relative truncate">{label}</span>
 		</button>
 	);
 }
@@ -183,28 +196,27 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
-			<div className="grid gap-px px-[7px]" role="tablist" aria-orientation="vertical" aria-label={t('侧边栏')}>
-				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
-				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
-			</div>
-			<div className="grid gap-px px-[7px] pb-2">
-				{/* 消息: what the Studio told the author of (common/inbox.ts), as Notion's 收件箱. */}
-				<Inbox />
-				<Item id="open-table" icon={Table2} count={count} aria-pressed={view === 'table'} onClick={toggle('table')}>
-					{t('全部页面')}
-				</Item>
-				{/* 待看: the pages an AI made or changed, not yet looked at (common/to-review.ts); there while there is one. */}
-				<ToReviewItem />
-				<Item id="open-drive" icon={Library} aria-pressed={view === 'drive'} onClick={toggle('drive')}>
-					{t('资料库')}
-				</Item>
+			{/* The other views, as tiles (Arc's pinned ones); the plugins' commands and 待看 join them. */}
+			<div className="grid grid-cols-[repeat(auto-fit,minmax(40px,1fr))] gap-1 px-[7px] pt-1.5">
+				{/* How many pages, said on hover, not a badge: a badge is for what is new to look at (消息, 待看). */}
+				<Tile id="open-table" icon={Table2} name={t('全部页面')} tip={count ? t('全部页面 · {count} 页', { count }) : undefined} aria-pressed={view === 'table'} onClick={toggle('table')} />
+				<Tile id="open-drive" icon={Library} name={t('资料库')} aria-pressed={view === 'drive'} onClick={toggle('drive')} />
 				{/* The 小程序 page: their list, or the one open there (mini-apps.ts). */}
 				{/* Not a toggle: from elsewhere to the app left open there, and there to their list. */}
-				<Item id="open-apps" icon={Blocks} aria-pressed={view === 'apps'} onClick={() => act.showView('apps')}>
-					{t('小程序')}
-				</Item>
-				{/* The plugins' commands (ctx.commands, places: ['sidebar']): plugin-ui.ts draws them. */}
+				<Tile id="open-apps" icon={Blocks} name={t('小程序')} aria-pressed={view === 'apps'} onClick={() => act.showView('apps')} />
+				{/* 消息: what the Studio told the author of (common/inbox.ts), as Notion's 收件箱. */}
+				<Inbox />
+				{/* 待看: the pages an AI made or changed, not yet looked at (common/to-review.ts); there while there is one. */}
+				<ToReviewItem />
+				{/* The plugins' commands (ctx.commands, places: ['sidebar']): plugin-ui.ts draws them, as tiles of this grid. */}
 				<div id="plugin-commands" className="plugin-commands" data-host hidden />
+			</div>
+			{/* 页面 / AI 问答: a two-segment switch. */}
+			<div className="px-[7px] pt-2 pb-1">
+				<div className="flex gap-0.5 rounded-[9px] bg-[var(--studio-fill)] p-0.5" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
+					<Mode id="sidebar-pages" label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
+					<Mode id="sidebar-chats" label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
+				</div>
 			</div>
 			<Favorites hidden={chatting} />
 			<Heading title={t('页面')} add="new-article" label={t('新建页面')} onAdd={act.newPage} hidden={chatting} />
