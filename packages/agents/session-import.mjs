@@ -5,6 +5,8 @@ import { join } from 'node:path';
 
 import { CODEX_SCAN_MAX_FILES, createSessionImporters, scanCodexSessionsResult } from './session-importers.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { persistentConversationRecord } from './conversation-record.ts';
+import { parseConversationItems, parseImportedSession } from './conversation-validation.ts';
 
 /**
  * 导入其他 AI 的对话: the sessions Claude Code, Codex, pi and OpenCode kept on this machine (session-importers.mjs reads
@@ -340,27 +342,38 @@ export class SessionImport {
 		const before = imported.get(numberOf(summary.source, summary.externalId));
 		if (before) return { id: before.id, title: before.title, imported: false };
 		const importer = importers.filter((each) => each.source === summary.source).find((each) => each.owns?.(summary) ?? true);
-		const { session, messages } = await importer.convert(summary);
-		const items = chatItemsOf(messages);
+		let converted;
+		try {
+			converted = parseImportedSession(await importer.convert(summary));
+		} catch (error) {
+			throw Object.assign(new Error(t('「{title}」的会话记录格式不正确', { title: summary.title })), { statusCode: 422, cause: error });
+		}
+		const { session, messages } = converted;
+		let items;
+		try {
+			items = parseConversationItems(chatItemsOf(messages));
+		} catch (error) {
+			throw Object.assign(new Error(t('「{title}」转换后的对话记录格式不正确', { title: summary.title })), { statusCode: 422, cause: error });
+		}
 		if (!items.some((item) => item.kind === 'user')) throw Object.assign(new Error(t('「{title}」里没有能导入的话', { title: summary.title })), { statusCode: 422 });
 		// Gone on with where it was had, its agent loading its session there; where that is gone, here, told the gist.
 		const there = summary.projectPath && (await stat(summary.projectPath).catch(() => null))?.isDirectory();
-		const record = {
+		const record = persistentConversationRecord({
 			id: importedChatId(summary.source, summary.externalId, summary.createdAt),
 			agent: { id: agent.id, name: agent.name },
 			acpSessionId: agent.own && there ? summary.externalId : null,
 			cwd: there ? summary.projectPath : this.cwd,
 			slug: null,
 			title: session.title || summary.title,
-			named: true,
-			created: summary.createdAt,
-			updated: summary.updatedAt,
 			service: null,
 			configOptions: [],
+			created: summary.createdAt,
+			updated: summary.updatedAt,
 			items,
 			pageThrough: items.at(-1)?.id ?? null,
+			named: true,
 			imported: { from: summary.source, session: summary.externalId, model: session.modelId ?? summary.model ?? null },
-		};
+		});
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		imported.set(numberOf(summary.source, summary.externalId), record);

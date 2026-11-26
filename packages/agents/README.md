@@ -16,6 +16,8 @@
 | `usage-meter.mjs` | `UsageMeter`：一段对话用了多少（每一轮的 token、AI 说的累计花费涨了多少），交给宿主的用量记录；`addTurnUsage`：一轮用了多少，记在这一轮上（`turn.usage`） |
 | `telling.mjs` | 除了作者的话，还告诉 AI 什么、怎么说：`Tell`（宿主注入的说法）、默认的 `plainTell`、`withContext`；`saidWhole`（作者说的整句：引用在前、长贴在后） |
 | `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
+| `conversation-record.ts` | 生成当前存盘格式，并统一可选元数据的省略规则 |
+| `conversation-validation.ts` | 运行时校验存盘记录、外部导入结果和转换后的会话条目；保留未知字段 |
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（RetainNote 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
 | `goal.mjs` | 对话的目标（`/goal`）：`parseGoalCommand`（`/goal` 后面的话是什么命令）、`goalAfter`（设定、暂停、继续、清除后的目标）、`goalSaid`（每一轮怎么告诉 AI：`tell.context` 的 standing 部分）。改自 ReinAgent（MIT） |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |

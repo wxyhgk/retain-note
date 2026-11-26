@@ -297,7 +297,7 @@ test('imported: a conversation of chats/ with an id of where it came from, linke
 		const store = new ChatStore(join(notes, 'chats'));
 		const agents = { 'claude-code': { id: 'claude', name: 'Claude', own: true }, codex: { id: 'codex', name: 'Codex', own: true }, pi: { id: 'pi', name: 'pi', own: true } };
 		// One the store had in the panel, with Codex: its session not listed.
-		await store.save({ id: 'chat-20260101-000000', agent: { id: 'codex', name: 'Codex' }, acpSessionId: '33333333-aaaa-bbbb-cccc-000000000003', cwd: notes, title: '面板里的', created: '2026-01-01', updated: '2026-01-01', items: [{ kind: 'user', id: 'u', text: '你好' }] });
+		await store.save({ id: 'chat-20260101-000000', agent: { id: 'codex', name: 'Codex' }, acpSessionId: '33333333-aaaa-bbbb-cccc-000000000003', cwd: notes, slug: null, title: '面板里的', created: '2026-01-01', updated: '2026-01-01', service: null, configOptions: [], items: [{ kind: 'user', id: 'u', text: '你好' }], pageThrough: 'u' });
 		const sessions = new SessionImport({ store, roots, agents, cwd: notes, leftOut: (summary) => summary.title.startsWith('QR') });
 		const listed = await sessions.list();
 		const keys = listed.sessions.map((session) => `${session.source}:${session.externalId}`);

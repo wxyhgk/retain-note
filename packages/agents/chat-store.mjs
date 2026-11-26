@@ -1,8 +1,10 @@
+// @ts-check
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
+import { parseConversationRecordRead, validateConversationRecord } from './conversation-validation.ts';
 import { saidWhole } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -30,8 +32,11 @@ export class ChatStore {
 		this.given = new Set();
 	}
 
-	/** An id for a conversation begun at `date`, not one there is. */
+	/** An id for a conversation begun at `date`, not one there is.
+	 * @param {Date} [date]
+	 */
 	newId(date = new Date()) {
+		/** @param {number} value */
 		const pad = (value) => String(value).padStart(2, '0');
 		const base = `chat-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 		let taken = new Set();
@@ -47,6 +52,7 @@ export class ChatStore {
 	}
 
 	/** The conversations kept, as `ai/conversation.json` has them; the latest first. One that cannot be read is left out. */
+	/** @returns {Promise<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead[]>} */
 	async list() {
 		let names = [];
 		try {
@@ -55,37 +61,62 @@ export class ChatStore {
 			return [];
 		}
 		const read = await Promise.all(names.map((id) => this.read(id).catch(() => null)));
-		return read.filter(Boolean).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+		return read.filter((record) => record !== null).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
 	}
 
-	/** @returns {Promise<ChatRecord>} */
+	/**
+	 * @param {string} id
+	 * @returns {Promise<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead>}
+	 */
 	async read(id) {
 		if (!isId(id)) throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
+		let content;
 		try {
-			return { ...JSON.parse(await readFile(this.#record(id), 'utf8')), id };
+			content = await readFile(this.#record(id), 'utf8');
 		} catch (error) {
-			if (error?.code === 'ENOENT') throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
+			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
 			throw error;
+		}
+		try {
+			return parseConversationRecordRead(JSON.parse(content), id);
+		} catch (error) {
+			throw Object.assign(new Error(t('对话「{id}」的记录格式不正确', { id })), { statusCode: 500, cause: error });
 		}
 	}
 
 	/** Writes `record` (ai/conversation.json); `sync`, as the server stops. */
+	/**
+	 * @param {import('@blog/agent-protocol/conversation.ts').ConversationRecord} record
+	 * @param {{ sync?: boolean }} [options]
+	 */
 	async save(record, { sync = false } = {}) {
-		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
-		const json = `${JSON.stringify(record, null, '\t')}\n`;
-		if (sync) {
-			mkdirSync(join(this.root, record.id, 'ai'), { recursive: true });
-			writeAtOnce(this.#record(record.id), json);
-		} else {
-			await mkdir(join(this.root, record.id, 'ai'), { recursive: true });
-			await atomicWriteText(this.#record(record.id), json);
+		const { id } = record;
+		if (!isId(id)) throw new Error(t('对话的名字不对：{id}', { id }));
+		let json;
+		try {
+			json = `${JSON.stringify(record, null, '\t')}\n`;
+			validateConversationRecord(JSON.parse(json));
+		} catch (cause) {
+			throw new Error(t('对话「{id}」的记录格式不正确', { id }), { cause });
 		}
-		this.given.delete(record.id);
+		if (sync) {
+			mkdirSync(join(this.root, id, 'ai'), { recursive: true });
+			writeAtOnce(this.#record(id), json);
+		} else {
+			await mkdir(join(this.root, id, 'ai'), { recursive: true });
+			await atomicWriteText(this.#record(id), json);
+		}
+		this.given.delete(id);
 	}
 
 	/**
 	 * What was said in a turn (`items`: the author's words, the AI's answers) added at the end of the page, as it is
 	 * now (edited in the editor, perhaps); the page begun if there is none (`record`: its title and date).
+	 */
+	/**
+	 * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecord, 'id' | 'title' | 'created'>} record
+	 * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
+	 * @param {{ sync?: boolean }} [options]
 	 */
 	async append(record, items, { sync = false } = {}) {
 		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
@@ -93,7 +124,9 @@ export class ChatStore {
 		const page = this.page(record.id);
 		const read = () => (existsSync(page) ? readFileSync(page, 'utf8') : this.format.front(record));
 		// A page begun before anything was said is titled 新对话 until the conversation has a title (the author's, if retitled).
+		/** @param {string} before */
 		const titled = (before) => (record.title ? before.replace(/^(---\n(?:[^\n]*\n)*?)title: "新对话"\n/u, `$1title: ${JSON.stringify(record.title)}\n`) : before);
+		/** @param {string} before */
 		const next = (before) => titled(blocks ? `${before.replace(/\s*$/u, '')}\n\n${blocks}\n` : before);
 		if (sync) {
 			mkdirSync(join(this.root, record.id, 'ai'), { recursive: true });
@@ -107,6 +140,10 @@ export class ChatStore {
 	/**
 	 * The page written anew with what was said in `items` (a conversation gone back to: what was taken out of it no
 	 * longer on it); its properties kept as they are.
+	 */
+	/**
+	 * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecord, 'id' | 'title' | 'created'>} record
+	 * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
 	 */
 	async rewrite(record, items) {
 		if (!isId(record.id)) throw new Error(t('对话的名字不对：{id}', { id: record.id }));
@@ -128,12 +165,17 @@ export class ChatStore {
 		}
 	}
 
+	/** @param {string[]} ids */
 	async setOrder(ids) {
 		await mkdir(this.root, { recursive: true });
 		await atomicWriteText(join(this.root, 'order.json'), `${JSON.stringify(ids.filter(isId), null, '\t')}\n`);
 	}
 
 	/** The page of a conversation titled anew (the author named it): its `title:`. */
+	/**
+	 * @param {string} id
+	 * @param {string} title
+	 */
 	async retitle(id, title) {
 		if (!isId(id)) throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
 		const page = this.page(id);
@@ -143,38 +185,31 @@ export class ChatStore {
 		if (next !== before) await atomicWriteText(page, next);
 	}
 
+	/** @param {string} id */
 	async remove(id) {
 		if (!isId(id)) throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
 		await rm(join(this.root, id), { recursive: true, force: true });
 	}
 
 	/** Where a conversation is written as a page. */
+	/** @param {string} id */
 	page(id) {
 		return join(this.root, id, 'index.md');
 	}
 
+	/** @param {string} id */
 	#record(id) {
 		return join(this.root, id, 'ai', 'conversation.json');
 	}
 }
 
-/**
- * @typedef {object} ChatRecord a conversation as kept
- * @property {string} id
- * @property {{ id: string, name: string }} agent
- * @property {string | null} acpSessionId the agent's own session, to go on with
- * @property {string} title
- * @property {string} created
- * @property {string} updated
- * @property {string | null} slug the article open when it began
- * @property {string | null} service
- * @property {Array<Record<string, any>>} configOptions
- * @property {Array<Record<string, any>>} items
- * @property {string | null} [pageThrough] the last item put on the page (none: all of them are, as they were before)
- */
-
+/** @param {string} id */
 const isId = (id) => typeof id === 'string' && /^chat-\d{8}-\d{6}(-\d+)?$/u.test(id);
 
+/**
+ * @param {string} path
+ * @param {string} content
+ */
 function writeAtOnce(path, content) {
 	const temporary = `${path}.tmp`;
 	writeFileSync(temporary, content, 'utf8');
@@ -185,9 +220,9 @@ function writeAtOnce(path, content) {
  * How a conversation is written as a page (`index.md`), the host's to say: how one is begun, how what was said is put
  * on it. The page is the author's to edit; the store keeps its frontmatter as it is and adds each turn at its end.
  * @typedef {object} ChatPage
- * @property {(record: { title: string, created: string }) => string} front a page begun: its YAML frontmatter, with a
+ * @property {(record: Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecord, 'title' | 'created'>) => string} front a page begun: its YAML frontmatter, with a
  *   `title:` line (written `"新对话"` till the conversation has a title, then put over), no text yet
- * @property {(items: Array<Record<string, any>>) => string} said what was said in `items` (a turn, or all of them):
+ * @property {(items: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => string} said what was said in `items` (a turn, or all of them):
  *   the author's words and the AI's answers as Markdown blocks; empty for nothing to show
  */
 
