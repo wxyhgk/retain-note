@@ -1,11 +1,10 @@
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, Fragment, useContext, useMemo, useState } from 'react';
 
 import { type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { STUDIO_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
-import { renderAiBlocks, renderAiMarkdown } from '../ai-markdown';
+import { AnswerMarkdown } from '../ai-streamdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
 import { fileDiff } from './tool-output';
@@ -43,58 +42,13 @@ export function Act({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
 }
 
 /**
- * Markdown as the panel draws it (ai-markdown.ts: formulas, code, the plugins' blocks); `blocks`, each top block with a
- * handle at its left to drag it into the article (or click, to put it where the caret is). Drawn by that renderer in
- * an element of its own, out of reach of the shell's reset (data-host).
+ * Markdown as the panel draws it (ai-streamdown.tsx: Streamdown with our Markdown, formulas, code, the plugins'
+ * blocks); `blocks`, each top block with a handle at its left to drag it into the article (or click, to put it where
+ * the caret is). In an element out of reach of the shell's reset (data-host).
  */
 export function Markdown({ text, blocks = false, className, streaming = false }: { text: string; blocks?: boolean; className: string; streaming?: boolean }) {
 	const { actions } = useItems();
-	const node = useRef<HTMLDivElement>(null);
-	const pages = actions.articles();
-	useEffect(() => {
-		const words = node.current!;
-		if (!blocks) {
-			words.replaceChildren(renderAiMarkdown(text, { pages }));
-			return;
-		}
-		// As words stream in, only the blocks that changed are drawn again: those done (a molecule's 3D view…) stay as they
-		// are, where they are (taken out and put back, what is selected in them would be lost).
-		const unused = new Map(([...words.children] as HTMLElement[]).map((block) => [`${block.className}\n${block.dataset.markdown}`, block]));
-		const drawnBefore = (markdown: string, className: string) => {
-			const key = `${className}\n${markdown}`;
-			const old = unused.get(key) ?? null;
-			unused.delete(key);
-			return old;
-		};
-		const kept = renderAiBlocks(text, { pages, drawnBefore, streaming });
-		kept.forEach((block, at) => {
-			const there = words.children[at];
-			if (there !== block) words.insertBefore(block, there ?? null);
-		});
-		while (words.children.length > kept.length) words.lastElementChild!.remove();
-		for (const block of kept) {
-			const markdown = block.dataset.markdown;
-			if (markdown === undefined || block.querySelector(':scope > .ai-block-handle')) continue;
-			const handle = document.createElement('button');
-			handle.className = 'ai-block-handle';
-			handle.type = 'button';
-			handle.draggable = true;
-			handle.title = t('拖到页面里；点一下插入到光标处');
-			handle.setAttribute('aria-label', t('插入这一块到页面'));
-			handle.addEventListener('dragstart', (event) => {
-				if (!event.dataTransfer) return;
-				event.dataTransfer.setData(STUDIO_MARKDOWN_DRAG_TYPE, markdown);
-				event.dataTransfer.setData('text/plain', markdown);
-				event.dataTransfer.effectAllowed = 'copy';
-				event.dataTransfer.setDragImage(block, 0, 0);
-				block.classList.add('is-dragged');
-			});
-			handle.addEventListener('dragend', () => block.classList.remove('is-dragged'));
-			handle.addEventListener('click', () => actions.insert(markdown));
-			block.prepend(handle);
-		}
-	}, [text, blocks, pages, streaming]);
-	return <div ref={node} className={className} data-host />;
+	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} />;
 }
 
 /** An article told with what was said, as a link to it (PagePeek opens it); as words, one no longer there. */

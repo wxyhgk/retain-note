@@ -13,10 +13,11 @@ import { checkCited } from './cited-lines.ts';
 /** A text's formulas drawn as they come on the screen, and half a screen around it (each 6 ms of WebKit's laying out). */
 const NEAR_TEXT: Reach = { look: [0, 1], draw: [-0.5, 1.5] };
 
-import { codeBlockPreview, drawsLanguage } from '../plugins';
+import { codeBlockPreview } from '../plugins';
 
 /**
- * What an AI says in the AI panel, drawn: its Markdown read as articles are (GFM, formulas), formulas drawn with
+ * Markdown as the AI panel draws it, without React (a cited note's lines, CitePeek; a database's row beside its table,
+ * DatabasePeek); the panel's answers are drawn by ai-streamdown.tsx, after the same rules: its Markdown read as articles are (GFM, formulas), formulas drawn with
  * KaTeX as in the editor, the plugins' blocks (an energy diagram, a molecule) as they draw them there, pictures on
  * this machine shown by their path. Raw HTML in it is dropped, and links go only to the web or within the page,
  * opened elsewhere. The blog's articles it names (《标题》, a link to one, its index.md) are links to them, as Notion's
@@ -53,7 +54,7 @@ export function pictureUrl(path: string): string {
 export const isPicture = (path: string): boolean => /\.(png|jpe?g|gif|webp|svg)$/iu.test(path);
 
 /** A path as written in Markdown (spaces as %20), as it is on disk. */
-function decoded(path: string): string {
+export function decoded(path: string): string {
 	try {
 		return decodeURI(path);
 	} catch {
@@ -62,57 +63,10 @@ function decoded(path: string): string {
 }
 
 type Tree = ReturnType<typeof articleParser.parse>;
-type TopNode = Tree['children'][number];
 
-/**
- * `blocks`: each block of it (a paragraph, each item of a list, a formula, a code block, a table…) in its own
- * `.ai-block`, as the editor has them, with the Markdown it was written as in `data-markdown`, to be put in an
- * article as it is (renderAiBlocks).
- */
-export function renderAiMarkdown(markdown: string, { blocks = false, pages = [] }: { blocks?: boolean; pages?: PageRef[] } = {}): DocumentFragment {
-	if (!blocks) return drawnWithPages(articleParser.runSync(articleParser.parse(markdown)) as Tree, pages);
-	const fragment = document.createDocumentFragment();
-	fragment.append(...renderAiBlocks(markdown, { pages }));
-	return fragment;
-}
-
-/**
- * Markdown as blocks (renderAiMarkdown's `blocks`). `drawnBefore`: a block drawn already, by its Markdown and class,
- * used as it is: words streaming in draw only the blocks that changed (all of them and their formulas at every frame
- * made a long answer crawl).
- */
-export function renderAiBlocks(markdown: string, { pages = [], drawnBefore, streaming = false }: { pages?: PageRef[]; drawnBefore?: (markdown: string, className: string) => HTMLElement | null; streaming?: boolean } = {}): HTMLElement[] {
-	const tree = articleParser.runSync(articleParser.parse(markdown)) as Tree;
-	const drawn: HTMLElement[] = [];
-	// Link definitions drawn with each block, as its links may need them.
-	const definitions = tree.children.filter((node) => node.type === 'definition');
-	const last = tree.children.at(-1);
-	const block = (node: TopNode, className = 'ai-block'): HTMLElement => {
-		const source = sourceOf(markdown, node);
-		const before = source ? drawnBefore?.(source, className) : null;
-		if (before) return before;
-		const holder = document.createElement('div');
-		holder.className = className;
-		if (source) holder.dataset.markdown = source;
-		// A plugin's block still being written (its fence not closed yet): not drawn from half of it (a widget's script
-		// run at every word), a place kept for it till it is whole, as ChatGPT's and Claude's apps wait for their input.
-		if (streaming && node === last && node.type === 'code' && node.lang && drawsLanguage(node.lang) && !closedFence(source)) holder.append(beingWritten(node.lang, node.meta ?? ''));
-		else holder.append(drawnWithPages({ ...tree, children: [node, ...definitions] }, pages));
-		return holder;
-	};
-	for (const node of tree.children) {
-		if (node.type === 'definition') continue;
-		if (node.type !== 'list') {
-			drawn.push(block(node));
-			continue;
-		}
-		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
-		node.children.forEach((item, at) => {
-			const one = { ...node, start: node.ordered ? (node.start ?? 1) + at : node.start, children: [item], position: item.position } as TopNode;
-			drawn.push(block(one, `ai-block is-item${at === node.children.length - 1 ? ' is-last-item' : ''}`));
-		});
-	}
-	return drawn;
+/** Markdown drawn (CitePeek's lines). What the AI says in the panel is drawn by ai-streamdown.tsx, with the same rules. */
+export function renderAiMarkdown(markdown: string, { pages = [] }: { pages?: PageRef[] } = {}): DocumentFragment {
+	return drawnWithPages(articleParser.runSync(articleParser.parse(markdown)) as Tree, pages);
 }
 
 /**
@@ -128,25 +82,6 @@ export function drawAiMarkdownNear(markdown: string, into: HTMLElement, { pictur
 	for (const node of tree.children) if (node.type !== 'definition') into.append(...drawnWithPages({ ...tree, children: [node, ...definitions] }, [], picture, into).children);
 }
 
-/** Whether a fenced code block's Markdown ends with its closing fence. */
-function closedFence(source: string): boolean {
-	const lines = source.split('\n');
-	const fence = /^\s{0,3}(`{3,}|~{3,})/u.exec(lines[0] ?? '')?.[1];
-	if (!fence || lines.length < 2) return false;
-	const end = lines.at(-1)!.trim();
-	return end.length >= fence.length && [...end].every((character) => character === fence[0]);
-}
-
-/** The place kept for a plugin's block being written: as tall as it says it will be (`height=`), saying what it is. */
-function beingWritten(language: string, meta: string): HTMLElement {
-	const holder = document.createElement('div');
-	holder.className = 'ai-preview ai-preview-pending';
-	const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
-	if (height) holder.style.minHeight = `${Math.min(Number(height), 600)}px`;
-	holder.textContent = language.toLowerCase() === 'widget' ? t('正在写交互模块…') : t('正在写 {language}…', { language });
-	return holder;
-}
-
 function drawnWithPages(tree: Tree, pages: PageRef[], picture: (src: string) => string = pictureUrl, near: HTMLElement | null = null): DocumentFragment {
 	const fragment = drawnTree(tree, picture, near);
 	if (pages.length) {
@@ -154,11 +89,6 @@ function drawnWithPages(tree: Tree, pages: PageRef[], picture: (src: string) => 
 		linkPages(fragment, indexOf(pages));
 	}
 	return fragment;
-}
-
-function sourceOf(markdown: string, node: TopNode): string {
-	const { start, end } = node.position ?? {};
-	return start?.offset === undefined || end?.offset === undefined ? '' : markdown.slice(start.offset, end.offset).trim();
 }
 
 /** `near`: the element its formulas are drawn in as they come near the screen (none: at once). */
@@ -240,10 +170,10 @@ function drawnTree(tree: Tree, picture: (src: string) => string, near: HTMLEleme
 	return fragment;
 }
 
-type PageIndex = { bySlug: Map<string, PageRef>; byTitle: Map<string, PageRef> };
+export type PageIndex = { bySlug: Map<string, PageRef>; byTitle: Map<string, PageRef> };
 const indexes = new WeakMap<PageRef[], PageIndex>();
 
-function indexOf(pages: PageRef[]): PageIndex {
+export function indexOf(pages: PageRef[]): PageIndex {
 	let index = indexes.get(pages);
 	if (!index) {
 		index = { bySlug: new Map(pages.map((page) => [page.slug, page])), byTitle: new Map() };
@@ -322,10 +252,10 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 }
 
 /** The most of a title a citation's chip shows. */
-const CHIP_TITLE_MOST = 12;
+export const CHIP_TITLE_MOST = 12;
 
 /** One article's lines cited, as written (one of several in a pair of brackets, by itself). */
-const refWords = (ref: NoteRef) => `[${ref.path}#L${ref.from}${ref.to === ref.from ? '' : `-L${ref.to}`}]`;
+export const refWords = (ref: NoteRef) => `[${ref.path}#L${ref.from}${ref.to === ref.from ? '' : `-L${ref.to}`}]`;
 
 /** A citation of lines that are not there (no such article, no such lines), as the muted words it was written as. */
 function citeAsWords(words: string, why: string): HTMLElement {

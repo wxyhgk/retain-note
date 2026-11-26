@@ -1,0 +1,430 @@
+import { cloneElement, createContext, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import type { Element as HastElement, ElementContent, Root as HastRoot, RootContent } from 'hast';
+import type { Root as MdastRoot } from 'mdast';
+import { Block, defaultRemarkPlugins, defaultUrlTransform, Streamdown, useIsCodeFenceIncomplete, type BlockProps } from 'streamdown';
+import type { Pluggable, PluggableList } from 'unified';
+
+import { t } from '@blog/i18n/index.mjs';
+import { articleParser, articleSyntax } from '@blog/markdown/syntax.mjs';
+import { renderMathHtml } from '@blog/math/render.ts';
+import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
+import { checkCited } from './cited-lines.ts';
+import { CHIP_TITLE_MOST, decoded, indexOf, pageAt, pictureUrl, refWords, type PageIndex, type PageRef } from './ai-markdown';
+import { STUDIO_MARKDOWN_DRAG_TYPE } from '../files/article-files';
+import { codeBlockPreview, drawsLanguage } from '../plugins';
+
+/**
+ * What an AI says in the AI panel, drawn by Streamdown (Vercel's, Apache-2.0: as words stream in, only the blocks that
+ * changed drawn again, a `**` or a `[` not closed yet drawn as if it were) with our own Markdown in it: read as articles
+ * are (articleSyntax: GFM, formulas, CJK emphasis), formulas drawn with KaTeX as in the editor, the plugins' blocks (an
+ * energy diagram, a molecule, a widget) as they draw them there, a place kept for one still being written, code with its
+ * copy button, pictures on this machine by their path, the blog's articles it names and its citations of the notes'
+ * lines as links and chips (as ai-markdown.ts drew them, which CitePeek and a database's row still draw with). Nothing of
+ * Streamdown's own look: each tag drawn plain, as before, our CSS on it (ai-panel.css); the few Tailwind classes it puts
+ * on what holds it (space-y-4…) none of ours, never made by our Tailwind (shell.css @source). Raw HTML in it is dropped.
+ *
+ * `blocks`: each block (a paragraph, each item of a list, a formula, a code block, a table…) in its own `.ai-block`,
+ * its Markdown in `data-markdown`, a handle at its left to drag it into the article (or click: where the caret is).
+ */
+
+type Meta = { className: string; source: string };
+
+/** Each block's class and Markdown (blocks), by its place; and what a handle does with it. */
+const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void } | null>(null);
+
+/** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
+function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
+	const tree = articleParser.parse(markdown) as MdastRoot;
+	const sourceOf = (node: { position?: { start: { offset?: number }; end: { offset?: number } } }) => {
+		const { start, end } = node.position ?? {};
+		return start?.offset === undefined || end?.offset === undefined ? '' : markdown.slice(start.offset, end.offset).trim();
+	};
+	const definitions = tree.children.filter((node) => node.type === 'definition').map(sourceOf).join('\n');
+	const contents: string[] = [];
+	const metas: Meta[] = [];
+	const add = (source: string, className: string, content = source) => {
+		if (!source) return;
+		contents.push(definitions ? `${content}\n\n${definitions}` : content);
+		metas.push({ className, source });
+	};
+	for (const node of tree.children) {
+		if (node.type === 'definition') continue;
+		if (node.type !== 'list' || !items) {
+			add(sourceOf(node), 'ai-block');
+			continue;
+		}
+		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
+		node.children.forEach((item, at) => {
+			const source = sourceOf(item);
+			const content = node.ordered ? source.replace(/^\d+(?=[.)])/u, String((node.start ?? 1) + at)) : source;
+			add(source, `ai-block is-item${at === node.children.length - 1 ? ' is-last-item' : ''}`, content);
+		});
+	}
+	return { contents, metas };
+}
+
+/** The blog's articles, by a key a plugin's options can carry (Streamdown keeps a processor by its plugins' options). */
+const pagesByKey = new Map<string, PageRef[]>();
+const keys = new WeakMap<PageRef[], string>();
+let lastKey = 0;
+function pagesKey(pages: PageRef[]): string {
+	let key = keys.get(pages);
+	if (!key) {
+		key = String(++lastKey);
+		keys.set(pages, key);
+		pagesByKey.set(key, pages);
+		// The few lists before it kept (an answer not drawn again since may still draw a block with one).
+		for (const old of pagesByKey.keys()) if (pagesByKey.size > 4) pagesByKey.delete(old);
+	}
+	return key;
+}
+
+/** Raw HTML in an answer dropped (as before: never drawn, nor shown as its tags). */
+function remarkDropHtml() {
+	return (tree: MdastRoot) => {
+		const drop = (node: { children?: unknown[] }) => {
+			if (!node.children) return;
+			node.children = node.children.filter((child) => (child as { type: string }).type !== 'html');
+			for (const child of node.children) drop(child as { children?: unknown[] });
+		};
+		drop(tree as never);
+	};
+}
+
+/** What is closed of what is not yet: not a `$$` (a formula's block runs on to the end, as before). */
+const REMEND = { katex: false };
+
+const REMARK_PLUGINS: PluggableList = [...(articleSyntax as PluggableList), defaultRemarkPlugins.codeMeta as Pluggable, remarkDropHtml];
+
+const element = (tagName: string, properties: HastElement['properties'], children: ElementContent[] = []): HastElement => ({ type: 'element', tagName, properties, children });
+const text = (value: string): ElementContent => ({ type: 'text', value });
+const classes = (node: HastElement): string[] => {
+	const name: unknown = node.properties?.className;
+	return Array.isArray(name) ? name.map(String) : typeof name === 'string' ? name.split(/\s+/u) : [];
+};
+/** What words in are left as they are: links, code, formulas, citations already made. */
+const KEPT = new Set(['a', 'code', 'pre', 'ai-math', 'ai-cite']);
+
+/** Each element's children, adjacent words joined (as the browser's parser would: a citation may be cut over two). */
+function joinWords(node: HastRoot | HastElement): void {
+	const out: (RootContent | ElementContent)[] = [];
+	for (const child of node.children) {
+		const last = out.at(-1);
+		if (child.type === 'text' && last?.type === 'text') last.value += child.value;
+		else out.push(child);
+		if (child.type === 'element') joinWords(child);
+	}
+	node.children = out as never;
+}
+
+/** Each run of words not in a link, code or formula: `replace` it with what it returns (null: kept). */
+function eachWords(node: HastRoot | HastElement, replace: (value: string) => ElementContent[] | null): void {
+	node.children = (node.children as (RootContent | ElementContent)[]).flatMap((child): (RootContent | ElementContent)[] => {
+		if (child.type === 'element') {
+			if (!KEPT.has(child.tagName) && !classes(child).includes('ai-cites')) eachWords(child, replace);
+			return [child];
+		}
+		if (child.type !== 'text') return [child];
+		return replace(child.value) ?? [child];
+	}) as never;
+}
+
+/** A link to an article, as the panel shows one (its icon unless not `marked`, then `words`: its title unless given). */
+function pageLink(page: PageRef, words?: ElementContent[], marked = true): HastElement {
+	const title = element('span', { className: ['ai-page-title'] }, words ?? [text(page.title)]);
+	const icon = element('span', { className: ['ai-page-icon'], ariaHidden: 'true' }, page.icon ? [text(page.icon)] : []);
+	return element('a', { className: ['ai-page-link'], dataPage: page.slug, tabIndex: 0, role: 'link' }, marked ? [icon, title] : [title]);
+}
+
+/** The whole tree's elements, each with what holds it. */
+function eachElement(node: HastRoot | HastElement, visit: (child: HastElement, parent: HastRoot | HastElement, at: number) => void): void {
+	node.children.forEach((child, at) => {
+		if (child.type !== 'element') return;
+		visit(child, node, at);
+		eachElement(child, visit);
+	});
+}
+
+/**
+ * What remark-rehype made of an answer, made what the panel shows (ai-markdown.ts drawnTree, linkPages, citeLines, on
+ * the tree): formulas, links, pictures; with the blog's articles (`pages`, by its key), links to them and chips of
+ * their lines.
+ */
+function rehypeAnswer(options: { pages?: string } = {}) {
+	return (tree: HastRoot) => {
+		joinWords(tree);
+		eachElement(tree, (node, parent, at) => {
+			// A formula, its TeX kept to be drawn (MathView) and for what is copied of it.
+			if (node.tagName === 'code' && classes(node).includes('language-math')) {
+				const display = classes(node).includes('math-display');
+				const tex = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('');
+				const math = element('ai-math', { dataTex: tex, dataDisplay: display ? 'true' : undefined });
+				if (display && parent.type === 'element' && parent.tagName === 'pre') Object.assign(parent, math);
+				else parent.children[at] = math;
+				return;
+			}
+			if (node.tagName === 'a') {
+				const href = String(node.properties?.href ?? '');
+				if (/^https?:\/\//iu.test(href)) Object.assign(node.properties!, { target: '_blank', rel: 'noopener noreferrer' });
+				else if (!href.startsWith('#')) {
+					// Kept to be read: it may be one of the blog's articles (below).
+					node.properties!.dataTarget = href;
+					delete node.properties!.href;
+				}
+				return;
+			}
+			// A picture on this machine (a plot the AI drew: ai/work/plot.png, by its path) through the Studio.
+			if (node.tagName === 'img') {
+				const src = String(node.properties?.src ?? '');
+				const alt = String(node.properties?.alt ?? '');
+				if (!/^https?:\/\//iu.test(src)) {
+					if (/^[a-z][a-z0-9+.-]*:/iu.test(src) && !src.startsWith('file://')) {
+						parent.children[at] = text(alt ? `[${alt}]` : '') as never;
+						return;
+					}
+					node.properties!.src = pictureUrl(decoded(src));
+				}
+				// Its width as the editor writes it after it (`![图](./img/a.png){width=60%}`), not shown as words.
+				const after = parent.children[at + 1];
+				const size = after?.type === 'text' ? /^\{width=(\d+(?:\.\d+)?(?:%|px)?)\}/u.exec(after.value) : null;
+				if (size && after?.type === 'text') {
+					node.properties!.style = `width: ${/\d$/u.test(size[1]!) ? `${size[1]}px` : size[1]}`;
+					after.value = after.value.slice(size[0].length);
+				}
+			}
+		});
+		const pages = options.pages ? pagesByKey.get(options.pages) : undefined;
+		if (!pages?.length) return;
+		const index = indexOf(pages);
+		citeLines(tree, index);
+		linkPages(tree, index);
+	};
+}
+
+/** Each citation of the notes' lines a chip (CiteChip), as written kept for a copy. */
+function citeLines(tree: HastRoot, index: PageIndex): void {
+	eachWords(tree, (value) => {
+		if (!value.includes('#L')) return null;
+		const found = citationsInText(value);
+		if (!found.length) return null;
+		const parts: ElementContent[] = [];
+		let last = 0;
+		for (const citation of found) {
+			parts.push(text(value.slice(last, citation.start)));
+			const chips = citation.refs.map((ref): ElementContent => {
+				const page = ref.slug ? index.bySlug.get(ref.slug) : undefined;
+				if (page) return element('ai-cite', { dataCite: page.slug, dataFrom: String(ref.from), dataTo: String(ref.to), dataTitle: page.title, dataWritten: refWords(ref) });
+				const written = citation.refs.length === 1 ? citation.source : refWords(ref);
+				return element('span', { className: ['ai-cite-unknown'], title: ref.slug ? t('没有这篇笔记：{slug}', { slug: ref.slug }) : t('不是笔记里的文章：{path}', { path: ref.path }) }, [text(written)]);
+			});
+			parts.push(element('span', { className: ['ai-cites'], dataSource: citation.source }, chips));
+			last = citation.end;
+		}
+		if (last < value.length) parts.push(text(value.slice(last)));
+		return parts;
+	});
+}
+
+/** Links to articles, their paths in code, 《title》 of one: each a link to it. */
+function linkPages(tree: HastRoot, index: PageIndex): void {
+	eachElement(tree, (node, parent, at) => {
+		if (node.tagName === 'a' && node.properties?.dataPage === undefined) {
+			const page = pageAt(String(node.properties?.href ?? node.properties?.dataTarget ?? ''), index);
+			if (page) parent.children[at] = pageLink(page, node.children);
+			return;
+		}
+		if (node.tagName === 'code' && !(parent.type === 'element' && parent.tagName === 'pre')) {
+			const words = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('').trim();
+			const page = /index\.md$|^\/(?:blog|wiki)\//u.test(words) ? pageAt(words, index) : null;
+			if (page) parent.children[at] = pageLink(page, [{ ...node }]);
+		}
+	});
+	eachWords(tree, (value) => {
+		if (!value.includes('《')) return null;
+		const parts: ElementContent[] = [];
+		let last = 0;
+		// The title linked, its 《》 kept: as said, no icon in them.
+		for (const found of value.matchAll(/《([^《》\n]+)》/gu)) {
+			const page = index.byTitle.get(found[1]!.trim());
+			if (!page) continue;
+			parts.push(text(value.slice(last, found.index + 1)));
+			parts.push(pageLink(page, [text(found[1]!)], false));
+			last = found.index + found[0].length - 1;
+		}
+		if (!parts.length) return null;
+		if (last < value.length) parts.push(text(value.slice(last)));
+		return parts;
+	});
+}
+
+/** A formula drawn with KaTeX (and its MathML: copied out, its TeX goes with it, smart-paste.ts); its TeX as written. */
+const MathView = memo(function MathView(props: { 'data-tex'?: string; 'data-display'?: string }) {
+	const tex = props['data-tex'] ?? '';
+	const display = props['data-display'] === 'true';
+	const drawn = useMemo(() => renderMathHtml(tex, display, undefined, { mathml: true }), [tex, display]);
+	return createElement(display ? 'div' : 'span', {
+		className: display ? 'ai-math-display' : 'ai-math',
+		'data-tex': tex,
+		...(drawn.error ? { title: drawn.error, children: tex } : { dangerouslySetInnerHTML: { __html: drawn.html } }),
+	});
+	// Drawn again only for another formula (the block being written drawn again at each word, its tree each time new).
+}, (before, after) => before['data-tex'] === after['data-tex'] && before['data-display'] === after['data-display']);
+
+/** One article's lines cited, as a chip: its short title and the lines; checked once drawn (lines it has not: words). */
+function CiteChip(props: { 'data-cite'?: string; 'data-from'?: string; 'data-to'?: string; 'data-title'?: string; 'data-written'?: string }) {
+	const slug = props['data-cite'] ?? '';
+	const from = Number(props['data-from']);
+	const to = Number(props['data-to']);
+	const title = props['data-title'] ?? slug;
+	const [there, setThere] = useState(true);
+	useEffect(() => {
+		let live = true;
+		void checkCited(slug, from, to).then((found) => live && setThere(found));
+		return () => {
+			live = false;
+		};
+	}, [slug, from, to]);
+	if (!there) return <span className="ai-cite-unknown" title={t('《{title}》没有这几行', { title })}>{props['data-written']}</span>;
+	const lines = from === to ? t('第 {from} 行', { from }) : t('第 {from}–{to} 行', { from, to });
+	const letters = Array.from(title);
+	return (
+		<a className="ai-cite" data-cite={slug} data-from={from} data-to={to} tabIndex={0} role="link" aria-label={t('《{title}》{lines}', { title, lines })}>
+			<span className="ai-cite-title">{letters.length > CHIP_TITLE_MOST ? `${letters.slice(0, CHIP_TITLE_MOST - 1).join('')}…` : title}</span>
+			<span className="ai-cite-lines">{linesLabel(from, to)}</span>
+		</a>
+	);
+}
+
+/** A plugin's block (```energy, ```smiles, ```widget…) drawn as the editor draws it, once (its element kept as it is). */
+function PluginPreview({ language, code, meta, drawn }: { language: string; code: string; meta: string; drawn: HTMLElement }) {
+	const holder = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		holder.current!.replaceChildren(drawn);
+	}, [drawn]);
+	return <div ref={holder} className="ai-preview" data-source={`\`\`\`${language}${meta ? ` ${meta}` : ''}\n${code}\n\`\`\``} />;
+}
+
+const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+
+type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string };
+
+/**
+ * Code: in a line, as it is; a block, a plugin's (drawn by it, a place kept while its fence is not closed: a widget's
+ * script not run at every word, as ChatGPT's and Claude's apps wait for their input) or code with its copy button
+ * (`.ai-copy`, the panel copies it).
+ */
+function Code({ node, className, children, ...props }: CodeProps) {
+	const block = 'data-block' in props;
+	const incomplete = useIsCodeFenceIncomplete();
+	const language = /language-([\w+-]+)/u.exec(className ?? '')?.[1] ?? '';
+	const code = typeof children === 'string' ? children.replace(/\n$/u, '') : '';
+	const meta = String(node?.properties?.metastring ?? '');
+	const plugin = block && language !== '' && drawsLanguage(language);
+	const drawn = useMemo(() => (plugin && !incomplete ? codeBlockPreview(language, code, meta) : null), [plugin, incomplete, language, code, meta]);
+	if (!block) return <code className={className}>{children}</code>;
+	if (plugin && incomplete) {
+		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
+		return (
+			<div className="ai-preview ai-preview-pending" style={height ? { minHeight: `${Math.min(Number(height), 600)}px` } : undefined}>
+				{language.toLowerCase() === 'widget' ? t('正在写交互模块…') : t('正在写 {language}…', { language })}
+			</div>
+		);
+	}
+	if (drawn) return <PluginPreview language={language} code={code} meta={meta} drawn={drawn} />;
+	const label = t('复制代码');
+	return (
+		<div className="ai-code">
+			<pre>
+				<code className={className}>{children}</code>
+			</pre>
+			<button type="button" className="ai-copy" data-copy={code} title={label} aria-label={label} dangerouslySetInnerHTML={{ __html: COPY_ICON }} />
+		</div>
+	);
+}
+
+/** Each tag as itself, none of Streamdown's look (its classes, its wrappers, its buttons) on it. */
+const plain = (tag: string) =>
+	function Plain({ node: _node, ...props }: { node?: unknown; [key: string]: unknown }) {
+		return createElement(tag, props);
+	};
+const PLAIN_TAGS = ['ol', 'li', 'ul', 'hr', 'strong', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'img', 'sup', 'sub', 'p', 'section'];
+
+const COMPONENTS = {
+	...Object.fromEntries(PLAIN_TAGS.map((tag) => [tag, plain(tag)])),
+	// A block of code marked as one (Streamdown's way), for Code.
+	pre: ({ children }: { children?: ReactNode }) => (isValidElement(children) ? cloneElement(children as ReactElement<{ 'data-block'?: string }>, { 'data-block': 'true' }) : children),
+	code: Code,
+	'ai-math': MathView,
+	'ai-cite': CiteChip,
+} as never;
+
+/** A block of an answer: its handle (drag it into the article, or click: where the caret is), then it. */
+function AnswerBlock(props: BlockProps) {
+	const context = useContext(BlocksContext)!;
+	const meta = context.metas.current[props.index];
+	if (!meta) return <Block {...props} />;
+	return (
+		<div className={meta.className} data-markdown={meta.source}>
+			<button
+				type="button"
+				className="ai-block-handle"
+				draggable
+				title={t('拖到页面里；点一下插入到光标处')}
+				aria-label={t('插入这一块到页面')}
+				onDragStart={(event) => {
+					const block = event.currentTarget.parentElement!;
+					event.dataTransfer.setData(STUDIO_MARKDOWN_DRAG_TYPE, meta.source);
+					event.dataTransfer.setData('text/plain', meta.source);
+					event.dataTransfer.effectAllowed = 'copy';
+					event.dataTransfer.setDragImage(block, 0, 0);
+					block.classList.add('is-dragged');
+				}}
+				onDragEnd={(event) => event.currentTarget.parentElement!.classList.remove('is-dragged')}
+				onClick={() => context.insert(meta.source)}
+			/>
+			<Block {...props} />
+		</div>
+	);
+}
+
+/**
+ * An answer's Markdown drawn (above). `streaming`: words still coming in (what is not closed yet drawn as if it were, a
+ * plugin's block not closed waited for). `insert`: what a block's handle puts in the article.
+ */
+export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void }) {
+	const key = pagesKey(pages);
+	const rehypePlugins = useMemo((): PluggableList => [[rehypeAnswer, { pages: key }]], [key]);
+	const metas = useRef<Meta[]>([]);
+	// Streamdown cuts what it is given (the words so far, closed) with this: our blocks, by our Markdown's rules.
+	const split = useMemo(
+		() => (words: string) => {
+			const { contents, metas: found } = splitBlocks(words, blocks);
+			metas.current = found;
+			return contents;
+		},
+		[blocks],
+	);
+	const context = useMemo(() => ({ metas, insert }), [insert]);
+	return (
+		<BlocksContext.Provider value={context}>
+			<Streamdown
+				className={className}
+				data-host=""
+				data-pages={key}
+				mode="streaming"
+				isAnimating={streaming}
+				parseIncompleteMarkdown={streaming}
+				remend={REMEND}
+				controls={false}
+				remarkPlugins={REMARK_PLUGINS}
+				rehypePlugins={rehypePlugins}
+				urlTransform={defaultUrlTransform}
+				components={COMPONENTS}
+				parseMarkdownIntoBlocksFn={split}
+				BlockComponent={blocks ? AnswerBlock : Block}
+			>
+				{markdown}
+			</Streamdown>
+		</BlocksContext.Provider>
+	);
+}
