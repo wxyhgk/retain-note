@@ -12,6 +12,8 @@ import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
 import { QuickFindDialog, type QuickFindAsk } from './QuickFindDialog';
 import { ReplaceDialog, type ReplaceAsk } from './ReplaceDialog';
 import { SettingsDialog, type SettingsAsk } from './SettingsDialog';
+import { customizing } from '../sidebar-layout';
+import { SidebarCustomDialog } from './SidebarCustomDialog';
 import { TrashDialog, type TrashHost } from './TrashDialog';
 
 /** The Studio's dialogs, each with what it is opened with. */
@@ -47,6 +49,7 @@ const closer = (kind: keyof Asks) => () => open.set({ [kind]: undefined });
 /** The dialogs open, drawn over the page (in #ui-layer, mount.tsx). */
 export function Dialogs() {
 	const asks = useStore(open);
+	const custom = useStore(customizing);
 	return (
 		<>
 			{asks.trash && <TrashDialog {...asks.trash} onClose={closer('trash')} />}
@@ -67,6 +70,7 @@ export function Dialogs() {
 			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
 			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
 			{asks.bookmarks && <BookmarksDialog key={asks.bookmarks.round} ask={asks.bookmarks} onClose={closer('bookmarks')} />}
+			{custom.open && <SidebarCustomDialog onClose={() => customizing.set({ open: false })} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
 		</>
 	);

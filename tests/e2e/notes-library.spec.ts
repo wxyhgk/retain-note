@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openStudio, removeArticle, resetFixture, writeArticle, writeFixtureFile, openFunction } from './studio.ts';
 
 /** A file of another note than the fixture. */
 function writeFileOf(folder: string, path: string, content: Buffer): void {
@@ -18,7 +18,7 @@ const frame = (page: Page, id: string) => page.frameLocator(`.mini-app-window[da
 
 /** An app opened from the 小程序 page, as the page. */
 async function openApp(page: Page, name: string): Promise<void> {
-	await page.locator('#open-apps').click();
+	await openFunction(page, '#open-apps');
 	await page.locator('.app-card', { has: page.locator('.app-card-name', { hasText: new RegExp(`^${name}$`, 'u') }) }).locator('.app-card-open').click();
 }
 
@@ -160,7 +160,7 @@ test('代码库: the code of every note, its scripts too, searched, filtered by 
 	await expect(editor(page).locator('.milkdown-code-block', { hasText: 'np.linalg.solve' })).toBeVisible();
 
 	// Back on the 小程序 page, it is as it was; a note changed: the list is asked again, by itself.
-	await page.locator('#open-apps').click();
+	await openFunction(page, '#open-apps');
 	await expect(app.locator('.detail .code')).toContainText('step = np.linalg.solve(H, -g)');
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n```fortran\nprogram hi\nend program\n```\n');
 	await expect(app.locator('.item', { hasText: 'program hi' })).toBeVisible();

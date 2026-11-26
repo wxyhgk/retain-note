@@ -33,6 +33,8 @@ export type ShellState = {
 	/** 常用: the pages starred, shown at the top of the left column; whether the open one is. */
 	favorites: Array<{ slug: string; title: string; icon?: string }>;
 	favorite: boolean;
+	/** The page open now (its folder name; empty for none): its tile among 常用 is the one on. */
+	slug: string;
 	/** How many articles there are (全部文章). */
 	count: number;
 	/** Whether there is a page to go back to, or forward to. */
@@ -92,6 +94,8 @@ export type ShellActions = {
 	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
+	/** 常用's tile dragged: this page now before that one (at the end for none). */
+	moveFavorite(slug: string, before: string | null): void;
 	forward(): void;
 	chooseTab(key: string): void;
 	togglePanel(): void;
@@ -111,6 +115,7 @@ function initialState(): ShellState {
 		path: [],
 		favorites: [],
 		favorite: false,
+		slug: '',
 		count: 0,
 		icon: '',
 		panelOpen: true,
@@ -163,6 +168,7 @@ export const ActionsContext = createContext<ShellActions>({
 	back: nothing,
 	openPage: nothing,
 	toggleFavorite: nothing,
+	moveFavorite: nothing,
 	pagesUnder: () => [],
 	forward: nothing,
 	chooseTab: nothing,

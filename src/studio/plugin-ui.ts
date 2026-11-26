@@ -2,6 +2,7 @@ import type { CommandContext, StudioCommand, StudioPanel } from '@blog/kernel/ui
 
 import { pluginCommands, pluginPanels } from './plugins';
 import { showToast } from './common/toast';
+import { pluginKey, sidebarPlugins } from './shell/sidebar-layout';
 
 /**
  * Where the plugins' tabs and commands (`ctx.panels`, `ctx.commands`) show
@@ -21,17 +22,9 @@ export function runCommand(command: StudioCommand, from: CommandContext['from'])
 		});
 }
 
-/** An icon of a command: an SVG (the plugin's own code, as trusted as the rest of it), or a character. */
-function setIcon(element: HTMLElement, icon: string | undefined): void {
-	if (icon?.trimStart().startsWith('<svg')) element.innerHTML = icon;
-	else element.textContent = icon || '•';
-}
-
 export type PluginUiHost = {
 	/** The right column: its tabs are these plugins' too. */
 	setPanels(panels: StudioPanel[]): void;
-	/** Where the commands shown in the left column go. */
-	sidebar: HTMLElement;
 };
 
 /** Once the plugins have started: follows their tabs and commands from then on. */
@@ -41,25 +34,9 @@ export function showPluginUi(host: PluginUiHost): void {
 	if (!panels || !commands) return;
 
 	const drawPanels = () => host.setPanels(panels.list());
+	// The commands shown in the left column: the column draws them itself (shell/Sidebar.tsx), pinned as rows or in its ⊞ menu.
 	const drawSidebar = () => {
-		const buttons = commands.list('sidebar').map((command) => {
-			const button = document.createElement('button');
-			button.type = 'button';
-			button.dataset.command = command.id;
-			const icon = document.createElement('span');
-			icon.setAttribute('aria-hidden', 'true');
-			setIcon(icon, command.icon);
-			// Only the icon shows (a tile of the row under the search); the label is its name, and its tooltip.
-			const label = document.createElement('span');
-			label.className = 'plugin-label';
-			label.textContent = command.label;
-			button.title = command.label;
-			button.append(icon, label);
-			button.addEventListener('click', () => runCommand(command, 'sidebar'));
-			return button;
-		});
-		host.sidebar.replaceChildren(...buttons);
-		host.sidebar.hidden = buttons.length === 0;
+		sidebarPlugins.set({ list: commands.list('sidebar').map((command) => ({ key: pluginKey(command.id), label: command.label, icon: command.icon, run: () => runCommand(command, 'sidebar') })) });
 	};
 	panels.watch(drawPanels);
 	commands.watch(drawSidebar);

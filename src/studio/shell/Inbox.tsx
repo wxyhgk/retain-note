@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Bell, BellRing, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Sparkles, Telescope, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, CircleHelp, Cpu, Inbox as InboxIcon, MessageSquareText, Newspaper, Sparkles, Telescope, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@studio/lib/utils';
@@ -9,7 +9,7 @@ import type { InboxItem } from '../api/notices';
 import { timeAgo } from '../common/time-ago';
 import { goTo, inbox, markRead, noticeKindName } from '../common/inbox';
 import { useStore } from '../common/store';
-import { TILE, TILE_ICON, TileBadge } from './Tile';
+import { CountBadge, ICON_BUTTON } from './SidebarButtons';
 
 /** Each kind's icon. */
 const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText };
@@ -78,7 +78,7 @@ function Row({ item }: { item: InboxItem }) {
 }
 
 /**
- * 消息: the bell tile of the row under the search, with how many are not read; opened, the notices the Studio told the author of
+ * 消息: the tray of the top row, with how many are not read; opened, the notices the Studio told the author of
  * (common/inbox.ts), the latest first, each opened at what it is about; 全部已读.
  */
 export function Inbox() {
@@ -86,12 +86,12 @@ export function Inbox() {
 	const label = unread ? t('消息（{count} 条未读）', { count: unread }) : t('消息');
 	return (
 		<Popover open={open} onOpenChange={(next) => inbox.set({ open: next })}>
-			<Tip label={t('消息')} side="bottom">
+			<Tip label={label} side="bottom">
 				<PopoverTrigger asChild>
-					{/* A tile of the row under the search (Tile.tsx): its bell, how many are unread in its corner. */}
-					<button id="open-inbox" type="button" aria-label={label} className={TILE}>
-						{unread ? <BellRing aria-hidden className={TILE_ICON} strokeWidth={1.75} /> : <Bell aria-hidden className={TILE_ICON} strokeWidth={1.75} />}
-						{unread > 0 && <TileBadge id="inbox-unread">{unread > 99 ? '99+' : unread}</TileBadge>}
+					{/* A button of the top row, as Notion's inbox (Sidebar.tsx): its tray, how many are unread in its corner. */}
+					<button id="open-inbox" type="button" aria-label={label} className={ICON_BUTTON}>
+						<InboxIcon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+						{unread > 0 && <CountBadge id="inbox-unread">{unread > 99 ? '99+' : unread}</CountBadge>}
 					</button>
 				</PopoverTrigger>
 			</Tip>

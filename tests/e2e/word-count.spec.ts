@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openSettings, openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openSettings, openStudio, removeArticle, resetFixture, runSidebarCommand, sidebarCommands, writeArticle } from './studio.ts';
 
 // 字数统计 (plugins/word-count): a tab that counts the open article as it is typed in, and a command that writes the count as a line.
 
@@ -17,7 +17,7 @@ const stat = (page: Page, key: string) => pane(page).locator(`[data-stat="${key}
 const main = (page: Page) => pane(page).locator('.word-count-card strong');
 
 async function openTab(page: Page): Promise<void> {
-	await page.locator('#plugin-commands button', { hasText: '字数统计' }).click();
+	await runSidebarCommand(page, '字数统计');
 	await expect(page.locator('.side-tabs [role="tab"][aria-label="字数"]')).toHaveAttribute('aria-selected', 'true');
 }
 
@@ -29,7 +29,7 @@ async function caretAtEnd(page: Page): Promise<void> {
 test('the tab counts the open article, follows the typing and the next article', async ({ page }) => {
 	appendToFixture('\n[另一篇](/wiki/word-count-other/)\n');
 	await openStudio(page);
-	await expect(page.locator('#plugin-commands')).toBeVisible();
+	await expect.poll(() => sidebarCommands(page)).toContain('字数统计');
 	await openTab(page);
 
 	// The fixture: 开头段落 行内公式 和 结尾段落 另一篇, two display formulas (one in \[…\]), three code blocks.
@@ -91,7 +91,7 @@ test('the plugins dialog says what it is, and turning it off takes the tab and t
 	await expect(row.locator('.plugin-state')).toHaveText('已关闭');
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.side-tabs [role="tab"][aria-label="字数"]')).toHaveCount(0);
-	await expect(page.locator('#plugin-commands')).toBeHidden();
+	await expect.poll(() => sidebarCommands(page)).not.toContain('字数统计');
 	// Turned on again, so that the settings file is as it was.
 	await openSettings(page, 'plugins');
 	await row.getByRole('switch').click({ force: true });

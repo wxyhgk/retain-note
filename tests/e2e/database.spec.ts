@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './studio.ts';
+import { openStudio, removeArticle, resetFixture, slug, writeArticle, openFunction } from './studio.ts';
 
 // As in Notion: the pages that link to this one, under its properties; all
 // the articles as a table that sorts and filters, or as a board.
@@ -47,7 +47,7 @@ test('all the articles as a table: sorted by a column, filtered, and opened', as
 	writeArticle('linker-one', article('甲 草稿', '正文', 'draft: true\ntags: [甲组]\n'));
 	writeArticle('linker-two', article('乙 维基', '正文', 'kind: wiki\ntags: [乙组]\n'));
 	await openStudio(page);
-	await page.locator('#open-table').click();
+	await openFunction(page, '#open-table');
 	await expect(page).toHaveURL(/[?&]pages/u);
 	const view = page.locator('#table-view');
 	await expect(view.locator('.table-heading')).toContainText('全部页面');
@@ -87,7 +87,7 @@ test('all the articles as a board, in columns by status or by kind', async ({ pa
 	writeArticle('linker-one', article('甲 草稿', '正文', 'draft: true\n'));
 	writeArticle('linker-two', article('乙 维基', '正文', 'kind: wiki\n'));
 	await openStudio(page);
-	await page.locator('#open-table').click();
+	await openFunction(page, '#open-table');
 	const view = page.locator('#table-view');
 	await view.locator('.table-layout[data-layout="board"]').click();
 	const column = (name: string) => view.locator('.board-column', { has: page.locator('.board-name', { hasText: name }) });

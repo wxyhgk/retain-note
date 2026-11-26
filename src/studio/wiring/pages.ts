@@ -6,7 +6,7 @@ import { articleGlance, clipWebPage, createArticle, createDatabase, importFromNo
 import { showContextMenu } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
-import { favoriteSlugs, toggleFavorite } from '../pages/favorites';
+import { favoriteSlugs, moveFavorite, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
 import { runCommand } from '../plugin-ui';
@@ -409,11 +409,18 @@ export function createPages(studio: Studio) {
 			icon: (session.slug && bySlug.get(session.slug)?.icon) || '',
 			count: articles.length,
 			favorite: Boolean(session.slug && starred.includes(session.slug)),
+			slug: session.slug ?? '',
 			favorites: starred.flatMap((slug) => {
 				const page = bySlug.get(slug);
 				return page ? [{ slug, title: page.title || slug, icon: page.icon }] : [];
 			}),
 		});
+	}
+
+	/** A tile of 常用 dragged: the page before another (at the end for none). */
+	function moveStar(slug: string, before: string | null): void {
+		moveFavorite(slug, before);
+		showPath();
 	}
 
 	/** ☆: a page starred in 常用, or no longer; said so. */
@@ -610,5 +617,5 @@ export function createPages(studio: Studio) {
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, publishAndName, openAt, openHeading, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
 }

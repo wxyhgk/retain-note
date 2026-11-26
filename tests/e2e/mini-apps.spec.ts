@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile, openFunction } from './studio.ts';
 import { picturePath } from '../../plugins/app-blocks/app-blocks.mjs';
 
 // 小程序: the tools of apps/ (two to begin with: energy-units, gaussian-input), each in a floating window, in a frame
@@ -15,7 +15,7 @@ const apps = () => join(process.env.E2E_ROOT_PARENT!, basename(fileURLToPath(new
 
 /** An app opened from the 小程序 page in a floating window (⧉), as it is used beside an article; back to the article. */
 async function openApp(page: Page, name: string): Promise<void> {
-	await page.locator('#open-apps').click();
+	await openFunction(page, '#open-apps');
 	await page.locator('.app-card', { has: page.locator('.app-card-name', { hasText: new RegExp(`^${name}$`, 'u') }) }).locator('.app-card-window').click();
 	await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
 	await untilFrameTakesPointer(page);
@@ -402,7 +402,7 @@ test('新建小程序: from a template, opened at once, the AI asked to write it
 	try {
 		await openStudio(page);
 		const create = async (name: string, template: string) => {
-			await page.locator('#open-apps').click();
+			await openFunction(page, '#open-apps');
 			await page.locator('#apps-new').click();
 			await page.locator('#new-app-name').fill(name);
 			await page.locator('#new-app-dialog').getByRole('radio', { name: new RegExp(template, 'u') }).click();
@@ -456,7 +456,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 		},
 		async () => {
 			await openStudio(page);
-			await page.locator('#open-apps').click();
+			await openFunction(page, '#open-apps');
 			// A page in the middle, as 全部文章 is: every app a card.
 			await expect(page.locator('#apps-view')).toBeVisible();
 			await expect(page.locator('.editor-panel')).toBeHidden();
@@ -495,10 +495,10 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			// To an article and back: the app left open there, not loaded again; 小程序 again, their list.
 			await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
 			await expect(page.locator('#apps-view')).toBeHidden();
-			await page.locator('#open-apps').click();
+			await openFunction(page, '#open-apps');
 			await expect(window).toBeVisible();
 			await expect(frame.locator('#out')).toHaveText('第二页');
-			await page.locator('#open-apps').click();
+			await openFunction(page, '#open-apps');
 			await expect(probe).toBeVisible();
 			await probe.locator('.app-card-open').click();
 			expect(await window.locator('iframe').evaluate((element: HTMLIFrameElement) => (element.contentWindow as Window & { loadedAt: number }).loadedAt)).toBe(loadedAt);

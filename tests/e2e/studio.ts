@@ -104,6 +104,33 @@ export async function openStudio(page: Page, { autosaveDelay = 600_000, settled 
 }
 
 /** An entry of the workspace's menu at the foot of the left column (回收站, 设置), by its id. */
+/**
+ * Goes to one of the left column's functions (全部页面 `#open-table`, 资料库 `#open-drive`, 小程序 `#open-apps`, 待看
+ * `#open-to-review`): its row if the author pinned it there, else its line in the ⊞ menu at the foot (nothing is pinned at first).
+ */
+export async function openFunction(page: Page, selector: '#open-table' | '#open-drive' | '#open-apps' | '#open-to-review'): Promise<void> {
+	const target = page.locator(selector);
+	// A menu just used is still springing out: waited for, or its line would be taken for a row.
+	await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+	if (!(await target.isVisible())) await page.locator('#open-apps-menu').click();
+	await target.click();
+}
+
+/** The plugin commands shown in the left column (`places: ['sidebar']`) now, by label: they are in the ⊞ menu at the foot unless pinned. */
+export async function sidebarCommands(page: Page): Promise<string[]> {
+	await page.locator('#open-apps-menu').click();
+	const labels = await page.locator('[role="menuitem"][data-command]').allTextContents();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+	return labels.map((label) => label.trim());
+}
+
+/** Runs a plugin's command of the left column, from the ⊞ menu. */
+export async function runSidebarCommand(page: Page, label: string): Promise<void> {
+	await page.locator('#open-apps-menu').click();
+	await page.locator('[role="menuitem"][data-command]', { hasText: label }).click();
+}
+
 export async function workspaceMenu(page: Page, id: string): Promise<void> {
 	await page.locator('#workspace-menu').click();
 	await page.locator(`#${id}`).click();

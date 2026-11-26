@@ -66,7 +66,7 @@ export function startPlugins(studio: Studio, { shown, safe, askAI, open }: { sho
 		}, off, present, { safe: safe.safe }))
 		.then((problems) => {
 			// Their tabs in the right column, their commands in the left one and on their keys.
-			showPluginUi({ setPanels: (panels) => sidePanel.setPanels(panels), sidebar: shell.querySelector<HTMLElement>('#plugin-commands')! });
+			showPluginUi({ setPanels: (panels) => sidePanel.setPanels(panels) });
 			if (problems.length) showToast(problems.join('；'), true);
 		});
 	// A file of the article a plugin's block shows (a structure file) is put in as that block, and marked in the file list.

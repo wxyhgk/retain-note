@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { driveHas, editor, fixtureHas, openStudio, removeArticle, resetDrive, resetFixture, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
+import { driveHas, editor, fixtureHas, openStudio, removeArticle, resetDrive, resetFixture, savedMarkdown, saveStatus, writeArticle, openFunction } from './studio.ts';
 
 // The drive (资料库): a folder of the author's, browsed in the Studio, its files previewed and copied into articles.
 
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the drive is a page of its own: folders opened, crumbs back, the article kept behind it', async ({ page }) => {
-	await page.locator('#open-drive').click();
+	await openFunction(page, '#open-drive');
 	await expect(page.locator('.crepe-host')).toBeHidden();
 	await expect(page_(page).locator('.drive-row:not(.drive-head) .drive-name')).toHaveText(['计算输出', '组会']);
 	await row(page_(page), '组会').dblclick();
@@ -47,7 +47,7 @@ test('the drive is a page of its own: folders opened, crumbs back, the article k
 });
 
 test('uploads, a new folder named, a file moved into it, trashed and put back', async ({ page }) => {
-	await page.locator('#open-drive').click();
+	await openFunction(page, '#open-drive');
 	const list = page_(page).locator('.drive-list');
 	await expect(row(page_(page), '组会')).toBeVisible();
 
@@ -87,7 +87,7 @@ test('a file of the drive goes into the article as a copy: from the menu, and dr
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 
-	await page.locator('#open-drive').click();
+	await openFunction(page, '#open-drive');
 	await row(page_(page), '计算输出').dblclick();
 	await row(page_(page), '计算输出/water opt.log').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '插入到《RetainNote 测试夹具》' }).click();
@@ -159,7 +159,7 @@ test('⌘K finds a file attached to a page by its words (its assets/), after the
 test('问 AI: the file and where its words are, typed into a shell in the drive', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'drive'));
 	await page.reload();
-	await page.locator('#open-drive').click();
+	await openFunction(page, '#open-drive');
 	await row(page_(page), '组会').dblclick();
 	await row(page_(page), '组会/第 3 次组会 (定稿).pptx').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '问 AI' }).click();

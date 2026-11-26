@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, resetFixture } from './studio.ts';
+import { editor, openStudio, resetFixture, runSidebarCommand, sidebarCommands } from './studio.ts';
 
 // A plugin's tab in the right column (ctx.panels) and its commands (ctx.commands): on their keys, in the slash menu, the ⋯ menu and the left column.
 
@@ -48,7 +48,6 @@ test.afterEach(() => {
 });
 
 const tab = (page: Page) => page.locator('.side-tabs [role="tab"]', { hasText: '便签' });
-const sidebarButton = (page: Page) => page.locator('#plugin-commands button', { hasText: '打开便签' });
 
 async function caretAtEnd(page: Page): Promise<void> {
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
@@ -60,7 +59,7 @@ test('a plugin’s tab and commands come with it and go with it', async ({ page 
 	await page.evaluate(() => {
 		(window as any).notReloaded = true;
 	});
-	await expect(sidebarButton(page)).toHaveCount(0);
+	await expect.poll(() => sidebarCommands(page)).not.toContain('打开便签');
 
 	mkdirSync(folder(), { recursive: true });
 	writeFileSync(join(folder(), 'studio.ts'), PLUGIN);
@@ -73,7 +72,7 @@ test('a plugin’s tab and commands come with it and go with it', async ({ page 
 	expect(tabs.slice(0, 4)).toEqual(['AI', '文件', '终端', '资料库']);
 	expect(tabs.at(-1)).toBe('便签');
 	await expect(page.locator('.test-notes')).toHaveCount(0);
-	await sidebarButton(page).click();
+	await runSidebarCommand(page, '打开便签');
 	await expect(tab(page)).toHaveAttribute('aria-selected', 'true');
 	await expect(page.locator('#side-plugin-notes .test-notes')).toHaveText('这是便签');
 	await expect(page.locator('#side-files')).toBeHidden();
@@ -116,7 +115,7 @@ test('a plugin’s tab and commands come with it and go with it', async ({ page 
 	await expect(tab(page)).toHaveCount(0, { timeout: 20_000 });
 	await expect(page.locator('#side-files')).toBeVisible();
 	expect(await page.evaluate(() => (window as any).notesUndrawn)).toBe(1);
-	await expect(sidebarButton(page)).toHaveCount(0);
+	await expect.poll(() => sidebarCommands(page)).not.toContain('打开便签');
 	await caretAtEnd(page);
 	await page.keyboard.press('Control+Alt+KeyY');
 	// The editor is drawn again without its slash command, which may close a menu opened meanwhile: opened until it stays.

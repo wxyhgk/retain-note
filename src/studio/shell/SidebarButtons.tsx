@@ -1,0 +1,72 @@
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { EyeOff, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+
+import { t } from '@blog/i18n/index.mjs';
+import { cn } from '@studio/lib/utils';
+import { Button } from '@studio/ui/button';
+import { showContextMenu } from '../common/context-menu';
+import { openCustom, setPinned } from './sidebar-layout';
+
+/**
+ * A line of the left column, as Notion's: an icon, what it does, how many there are (`count`) or what is at its end
+ * (`end`: a key, shown on hover); `href` makes it a link. 30px high, 6px round, its icon a quiet gray.
+ */
+export const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--studio-fill)] aria-pressed:bg-[var(--studio-fill-2)] aria-selected:bg-[var(--studio-fill-2)] aria-selected:text-[rgb(var(--black))]';
+
+export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
+	const look = cn(ROW, className);
+	const inside = (
+		<>
+			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
+			<span className="min-w-0 flex-1 truncate text-left">{children}</span>
+			{count !== undefined && count > 0 && <span className="text-[12px] text-muted-foreground tabular-nums">{count}</span>}
+			{end}
+		</>
+	);
+	if (href)
+		return (
+			<Button asChild variant="ghost" className={look}>
+				<a href={href}>{inside}</a>
+			</Button>
+		);
+	return (
+		<Button type="button" variant="ghost" className={look} {...props}>
+			{inside}
+		</Button>
+	);
+}
+
+/** A button of the top row (消息, 新建页面) or the foot (⊞): 28px, no box until it is pointed at, filled while its popover is open. */
+export const ICON_BUTTON =
+	'group/icon relative grid size-7 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors hover:bg-[var(--studio-fill)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-[var(--studio-fill-2)] data-[state=open]:bg-[var(--studio-fill-2)] data-[state=open]:text-foreground';
+
+/** How many, in a button's top-right corner: 16px high, a black dot with the number. */
+export function CountBadge({ children, ...props }: { children: ReactNode } & ComponentProps<'span'>) {
+	return (
+		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[11px] leading-none font-medium text-background tabular-nums">
+			{children}
+		</span>
+	);
+}
+
+/** A plugin command's icon: an SVG (the plugin's own code, as trusted as the rest of it), or a character. */
+export function PluginIcon({ icon, className }: { icon?: string; className?: string }) {
+	if (icon?.trimStart().startsWith('<svg')) return <span aria-hidden className={cn('grid place-items-center [&_svg]:size-full', className)} dangerouslySetInnerHTML={{ __html: icon }} />;
+	return (
+		<span aria-hidden className={cn('grid place-items-center leading-none', className)}>
+			{icon || '•'}
+		</span>
+	);
+}
+
+/** The menu of a pinned row (the right button): 从侧栏移除, and the dialog to choose which are pinned. */
+export function functionMenu(key: string, event: Pick<MouseEvent, 'preventDefault' | 'clientX' | 'clientY'>): void {
+	event.preventDefault();
+	showContextMenu(
+		[
+			{ label: t('从侧栏移除'), icon: EyeOff, action: () => setPinned(key, false) },
+			{ label: t('自定义侧栏…'), icon: SlidersHorizontal, action: openCustom },
+		],
+		{ x: event.clientX, y: event.clientY },
+	);
+}

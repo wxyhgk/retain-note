@@ -26,3 +26,14 @@ export function renameFavorite(from: string, to: string): void {
 	const now = favoriteSlugs();
 	if (now.includes(from)) keep(KEY, now.map((slug) => (slug === from ? to : slug)));
 }
+
+/** `slug` moved to stand before `before` (at the end for none): the order the tiles are in. */
+export function moveFavorite(slug: string, before: string | null): string[] {
+	const now = favoriteSlugs();
+	if (!now.includes(slug) || slug === before) return now;
+	const rest = now.filter((entry) => entry !== slug);
+	const at = before === null ? -1 : rest.indexOf(before);
+	const next = at < 0 ? [...rest, slug] : [...rest.slice(0, at), slug, ...rest.slice(at)];
+	keep(KEY, next);
+	return next;
+}

@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { openFunction, openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -32,9 +32,9 @@ test('a page an AI changed: in 待看 with its file and its conversation, barred
 		await expect(pane(page).locator('.ai-changes')).toHaveCount(1);
 
 		// In the left column, with how many; opened, the page with what changed and who.
-		const item = page.locator('#open-to-review');
-		await expect(item).toBeVisible();
-		await item.click();
+		// (a dot on ⊞ at the foot; the line in its menu, with the count).
+		await expect(page.locator('#open-apps-menu')).toBeVisible();
+		await openFunction(page, '#open-to-review');
 		const row = page.locator(`#to-review [data-review="${slug}"]`);
 		await expect(row).toContainText('待看测试页');
 		await expect(row).toContainText('fig.html');
@@ -50,7 +50,7 @@ test('a page an AI changed: in 待看 with its file and its conversation, barred
 		// 看改了什么: the conversation, its 改动 card; then back to the page from 待看.
 		await bar.locator('#to-review-look').click();
 		await expect(page.locator('.ai-changes').first()).toBeVisible();
-		await item.click();
+		await openFunction(page, '#open-to-review');
 		await row.locator('button').first().click();
 		await expect(bar).toBeVisible();
 

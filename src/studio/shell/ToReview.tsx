@@ -1,13 +1,12 @@
 import { Eye } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { Popover, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
-import { Tip } from '@studio/ui/tooltip';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@studio/ui/popover';
 import type { ReviewFile, ReviewPage } from '../api/to-review';
 import { timeAgo } from '../common/time-ago';
 import { markSeen, openToReview, reviewHost, toReview } from '../common/to-review';
 import { shell } from './shell-state';
-import { TILE, TILE_ICON, TileBadge } from './Tile';
+import { Item, functionMenu } from './SidebarButtons';
 import { useStore } from '../common/store';
 
 /** The files changed, as the author knows them: the page's text as 正文, the others by their path in it. */
@@ -84,24 +83,28 @@ function Row({ page }: { page: ReviewPage }) {
 }
 
 /**
- * 待看, a tile of the row under the search, with how many: there only while there is one. Opened, the pages an AI made or changed that
- * the author has not looked at, the latest first; each opened, or let go (看过了).
+ * 待看, with how many: there only while there is one. Pinned (自定义侧栏), a row of the left column; else it is opened
+ * from the ⊞ menu or ⌘K, over the foot of the column. Opened, the pages an AI made or changed that the author has not
+ * looked at, the latest first; each opened, or let go (看过了).
  */
-export function ToReviewItem() {
+export function ToReviewItem({ pinned }: { pinned: boolean }) {
 	const { pages, open } = useStore(toReview);
 	useStore(shell);
 	if (!pages.length) return null;
 	return (
 		<Popover open={open} onOpenChange={(next) => toReview.set({ open: next })}>
-			<Tip label={t('待看')} side="bottom">
+			{pinned ? (
 				<PopoverTrigger asChild>
-					<button id="open-to-review" type="button" aria-label={t('待看')} className={TILE}>
-						<Eye aria-hidden className={TILE_ICON} strokeWidth={1.75} />
-						<TileBadge>{pages.length > 99 ? '99+' : pages.length}</TileBadge>
-					</button>
+					<Item id="open-to-review" icon={Eye} count={pages.length} onContextMenu={(event) => functionMenu('review', event)}>
+						{t('待看')}
+					</Item>
 				</PopoverTrigger>
-			</Tip>
-			<PopoverContent id="to-review" align="start" side="right" sideOffset={6} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
+			) : (
+				<PopoverAnchor asChild>
+					<span aria-hidden className="pointer-events-none absolute right-2 bottom-2 size-0" />
+				</PopoverAnchor>
+			)}
+			<PopoverContent id="to-review" align={pinned ? 'start' : 'end'} side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center border-b border-border px-3">
 					<h2 className="text-[13px] font-semibold text-foreground">{t('待看')}</h2>
 					<span className="ml-2 text-xs text-muted-foreground">{t('AI 写的、改的，你还没看过')}</span>
