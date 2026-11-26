@@ -351,7 +351,8 @@ function ThoughtText({ text, thinking }: { text: string; thinking: boolean }) {
 
 /** Its context compacted: a line across; the summary it keeps of what was said before, opened from it. */
 function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compaction' }> }) {
-	const said = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') }[item.status];
+	const statuses: Partial<Record<string, string>> = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') };
+	const said = statuses[item.status];
 	if (!item.summary.trim()) return <div className={`ai-compaction is-${item.status}`}>{said}</div>;
 	return (
 		<details className={`ai-compaction is-${item.status}`}>

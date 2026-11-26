@@ -9,4 +9,4 @@ AI 面板里一段对话的数据长什么样：**只有类型**，服务器（�
 规矩：
 - 只放类型（`export type`），不放代码，不引用任何别的包。
 - 前台（`src/studio/`）从这里 `import type`；`src/studio/api/conversations.ts` 也把它们转出，老代码照旧能从那里拿。
-- 服务器（`@blog/agents` 的 `agent-sessions.mjs`、`ai-aside.mjs`）是 `.mjs`，**不做类型检查**（没开 `checkJs`）：这里的类型对服务器只是说明，它的注释指到这里。改了服务器发出去的东西，要自己记得改这里，反过来也一样；类型检查（`npx tsc --noEmit -p .`）只能查出页面这边对不上。
+- `ServerConversationEvent` 是服务器发出的事件。`ConversationEvent` 还包含浏览器断线时生成的 `lost`。运行 `npx tsc --noEmit -p .` 会检查服务端的事件构造（`packages/agents/conversation-events.ts`、`transcript.mjs`）和前端的消费代码。

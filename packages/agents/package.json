@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.0.2",
+    "@blog/agent-protocol": "*",
     "@blog/i18n": "*",
     "@blog/process": "*",
     "@earendil-works/pi-ai": "1.4.0",

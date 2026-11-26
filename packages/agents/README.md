@@ -2,7 +2,7 @@
 
 服务器上 AI 对话的核心：AI 面板里的对话（Claude Code、Codex、pi，经 Agent Client Protocol 和它们的适配器说话，一段对话一个适配器进程），对话记进 `chats/`、重启后接着说，每一轮前后的笔记快照（这一轮改了什么、能退回去），换 AI 时交接，编辑器里的 AI，对话旁边的「问问」，AI 自己不能做的命令。
 
-对话的数据长什么样（条目、事件、对话的摘要）见 [`@blog/agent-protocol`](../agent-protocol/README.md)；这里是 `.mjs`，不做类型检查，发出去的东西要自己对着那里的类型。
+对话的条目、事件和摘要共用 [`@blog/agent-protocol`](../agent-protocol/README.md) 的类型。`conversation-events.ts` 负责构造和发送会话事件，`transcript.mjs` 用 `@ts-check` 检查从 ACP 更新生成的条目和流式事件。
 
 | 文件 | 内容 |
 |---|---|
@@ -58,7 +58,7 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 
 ## 规矩
 
-- 只引用 `node:*`、`@blog/i18n`、`@blog/process`、`@agentclientprotocol/sdk` 和 pi 的包，**不引用 `src/studio`**。要 RetainNote 的东西，从构造参数传进来。
+- 只引用 `node:*`、`@blog/agent-protocol`（类型）、`@blog/i18n`、`@blog/process`、`@agentclientprotocol/sdk` 和 pi 的包。要 RetainNote 的东西，从构造参数传进来。
 - `atomic-write.mjs` 是 `src/studio/server/files/atomic-write.mjs` 的一份拷贝，只有 `atomicWriteText`，没有 `watchWrites`：那些监听者（disk-backups.mjs）只管 `blog/` 里的写入，`chats/` 从来不在 `blog/` 里（`chatsRootOf`），所以对话的写入不用告诉它们。
 
 ## 宿主注入什么

@@ -1,7 +1,7 @@
 /**
  * What a conversation of the AI panel is made of, as the server keeps it and sends it (@blog/agents/agent-sessions.mjs)
  * and the page shows it (src/studio/ai/panel/): the conversation, its items, the events it is followed by, the 问问
- * kept beside it. Types only: the server does not check them (its .mjs are not type-checked), they say what it sends.
+ * kept beside it. These types are shared by the server's event producer and the panel.
  */
 /** One of a conversation's options (model, mode, effort…), as its agent offers them (ACP's session config options). */
 export type ConversationOption = {
@@ -70,12 +70,12 @@ export type ConversationItem =
 	 */
 	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
-	| { kind: 'message'; id: string; text: string; quiet?: number }
-	| { kind: 'thought'; id: string; text: string }
-	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
+	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number }
+	| { kind: 'thought'; id: string; text: string; messageId?: string | null }
+	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; rawOutput?: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
 	| { kind: 'plan'; id: string; entries: Array<{ content: string; priority: string; status: 'pending' | 'in_progress' | 'completed' }> }
-	/** Its context compacted (what was said before made a summary). */
-	| { kind: 'compaction'; id: string; status: 'in_progress' | 'completed' | 'failed' | 'cancelled'; error: string; summary: string }
+	/** Its context compacted. ACP permits adapter-specific statuses alongside the standard ones. */
+	| { kind: 'compaction'; id: string; status: string; error: string; summary: string }
 	/** A question it asks (a form: its fields a JSON Schema's properties); `answer` once answered. */
 	| { kind: 'question'; id: string; toolCallId: string | null; message: string; schema: FormSchema; answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' } | null }
 	| { kind: 'permission'; id: string; title: string; toolCallId: string | null; options: Array<{ optionId: string; name: string; kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' }>; chosen: string | null }
@@ -140,7 +140,7 @@ export type AsideRecord = { id: string; item: string; selected: string; created:
 /** Who looked at an answer (让另一个 AI 看看): the AI (its id, its name), the model (its value, its name as its adapter gives it). */
 export type OpinionBy = { agentId: string; agent: string; value: string; model: string };
 
-export type ConversationEvent =
+export type ServerConversationEvent =
 	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[] }
 	/** A 问问 asked beside it, kept (asked again: in its place). */
 	| { type: 'aside'; aside: AsideRecord }
@@ -149,7 +149,11 @@ export type ConversationEvent =
 	| { type: 'append'; id: string; text: string }
 	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
 	| { type: 'gone'; ids: string[] }
-	| { type: 'session'; session: Conversation }
+	/** A title-only update has already been saved by the rename operation. */
+	| { type: 'session'; session: Conversation; titled?: true };
+
+export type ConversationEvent =
+	| ServerConversationEvent
 	/** Its connection to the server gone; followed again (it comes back as `all`). */
 	| { type: 'lost' };
 

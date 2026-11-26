@@ -610,7 +610,7 @@ export class AgentSessions {
 	#keep(session) {
 		if (!this.store) return;
 		session.subscribe((event) => {
-			if (event.type === 'all' || event.titled || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
+			if (event.type === 'all' || (event.type === 'session' && event.titled) || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
 			// After this event has reached every follower: the page written tells them after it, not before.
 			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && !this.#removed.has(session) && this.#page(session));
 			clearTimeout(this.#saving.get(session));
