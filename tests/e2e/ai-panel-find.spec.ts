@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 /**
  * After t3code (MIT; THIRD_PARTY_NOTICES.md): ⌘F in the conversation (the places marked, the current one gone to, a
@@ -14,7 +14,7 @@ const bar = (page: Page) => pane(page).locator('.ai-find-bar');
 const count = (page: Page) => bar(page).locator('.ai-find-count');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }

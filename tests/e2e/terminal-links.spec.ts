@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { blockSheet, openStudio, resetFixture, writeFixtureFile } from './studio.ts';
+import { blockSheet, openRetainNote, resetFixture, slug, writeFixtureFile } from './retainnote.ts';
 
 /**
  * The terminal after t3code's (MIT; THIRD_PARTY_NOTICES.md): a page's file it prints the path of, clicked, opened in
@@ -19,9 +19,9 @@ async function run(page: Page, command: string): Promise<void> {
 
 /** Where on the screen `text` is in the terminal's last row holding it (its middle, its start, its end). */
 async function placeOf(page: Page, text: string): Promise<{ x: number; y: number; left: number; right: number }> {
-	return page.evaluate((text) => {
-		const rows = [...document.querySelectorAll('#terminal-screen .xterm-rows > div')].filter((row) => row.textContent?.includes(text));
-		const row = rows.at(-1)!;
+	const row = page.locator('#terminal-screen .xterm-rows > div').filter({ hasText: text }).last();
+	await expect(row).toBeVisible();
+	return row.evaluate((row, text) => {
 		// The characters of the row's text, each in the element drawing it.
 		const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
 		const nodes: Text[] = [];
@@ -47,11 +47,11 @@ async function placeOf(page: Page, text: string): Promise<{ x: number; y: number
 }
 
 test.beforeEach(async ({ page }) => {
-	// The first run may compile tools/studio-terminal.
+	// The first run may compile tools/retainnote-terminal.
 	test.slow();
 	resetFixture();
 	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'root'));
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-terminal').click();
 	await expect(page.locator('#terminal-screen')).toHaveAttribute('data-state', 'running', { timeout: 120_000 });
 	// A new shell: what is typed before it has started can be lost on a busy machine.
@@ -60,9 +60,10 @@ test.beforeEach(async ({ page }) => {
 
 test('a page’s file printed by its path (and line), clicked: opened in RetainNote; one outside the notes, said not to be', async ({ page }) => {
 	writeFixtureFile('assets/plot.png', PLOT);
-	await run(page, 'clear; echo "图在 blog/studio-fixture/assets/plot.png:3 里"; echo "and /etc/hosts too"');
-	await expect(page.locator('#terminal-screen .xterm-rows')).toContainText('and /etc/hosts too');
-	const path = await placeOf(page, 'blog/studio-fixture/assets/plot.png:3');
+	const file = `blog/${slug}/assets/plot.png`;
+	// Keep the link on one terminal row and make it distinct from the echoed command.
+	await run(page, `clear; printf '%s:%s\\n' '${file}' 3; printf '%s%s\\n' /etc /hosts`);
+	const path = await placeOf(page, `${file}:3`);
 	// The pointer on it first: the terminal finds the link under it (and underlines it).
 	await page.mouse.move(path.x, path.y);
 	await page.waitForTimeout(300);
@@ -74,12 +75,11 @@ test('a page’s file printed by its path (and line), clicked: opened in RetainN
 	await page.mouse.move(outside.x, outside.y);
 	await page.waitForTimeout(200);
 	await page.mouse.click(outside.x, outside.y);
-	await expect(page.locator('.studio-toast')).toContainText('只能打开笔记和资料库里的文件：/etc/hosts');
+	await expect(page.locator('.retainnote-toast')).toContainText('只能打开笔记和资料库里的文件：/etc/hosts');
 });
 
 test('lines selected in the terminal, 问 AI: in the AI panel as 终端 · 第 N 行, sent with what is said next', async ({ page }) => {
-	await run(page, 'clear; echo "SCF failed to converge at cycle 128"');
-	await expect(page.locator('#terminal-screen .xterm-rows')).toContainText('SCF failed to converge at cycle 128');
+	await run(page, `clear; printf '%s %s\\n' 'SCF failed to converge' 'at cycle 128'`);
 	const line = await placeOf(page, 'SCF failed to converge at cycle 128');
 	await page.mouse.move(line.left, line.y);
 	await page.mouse.down();

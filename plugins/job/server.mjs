@@ -7,8 +7,8 @@ import { JobRuns } from './server/job-runs.mjs';
 import { runNotice } from './server/run-notice.mjs';
 
 /**
- * The Studio's dev server: the machines jobs run on (计算机器, kept in the
- * Studio's settings), and the runs going on them, taken up again from where
+ * The RetainNote's dev server: the machines jobs run on (计算机器, kept in the
+ * RetainNote's settings), and the runs going on them, taken up again from where
  * the last server left them (`.studio-jobs.json`). Under
  * /api/retainnote/plugins/job/:
  *
@@ -28,8 +28,8 @@ export async function apply(ctx) {
 	const programs = ctx.get('jobs');
 	const { server } = ctx;
 	const hosts = new ComputeHosts(server.settingsFile);
-	// Each run seen to end told the author where they are (the Studio's notifier: away from the Mac, their QQ), if the
-	// Studio has one to tell them by.
+	// Each run seen to end told the author where they are (the RetainNote's notifier: away from the Mac, their QQ), if the
+	// RetainNote has one to tell them by.
 	const ended = server.notify
 		? (slug, record, folder) =>
 				void (async () => {

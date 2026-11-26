@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { indentOfCode } from '../src/studio/editor/code-indent.ts';
+import { indentOfCode } from '../src/retainnote/editor/code-indent.ts';
 
 test('a code block indents by what its code uses: tabs, four or two spaces; else four for Python, CodeMirror’s own for the rest', () => {
 	assert.equal(indentOfCode('def f():\n    return 1\n'), '    ');

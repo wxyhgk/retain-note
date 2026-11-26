@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown } from './retainnote.ts';
 
 // The slash menu as Notion has it: opened by `、` too, found by English names and pinyin.
 
@@ -11,7 +11,7 @@ const shownItems = (page: Page) => menu(page).locator('.menu-groups [data-index]
 
 /** A new empty block after the fixture's last paragraph. */
 async function newBlock(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
@@ -87,7 +87,7 @@ test('Esc closes the menu till the trigger is typed again', async ({ page }) => 
 
 test('a block that begins with `/` is not the menu when the caret comes to it, nor after undo', async ({ page }) => {
 	appendToFixture('\n/abc\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '/abc' }).click();
 	await page.keyboard.press('End');
 	await page.waitForTimeout(100);

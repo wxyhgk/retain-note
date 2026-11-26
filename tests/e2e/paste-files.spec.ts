@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // Blocks copied from one page and pasted in another: the files they show (a PDF's card, a picture, a
 // structure's `@file`) come along into that page's folder, as SiYuan's do between notebooks.
@@ -45,14 +45,14 @@ test('a PDF’s card, a picture and a file block copied to another page: their f
 	writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
 	// Another file of the same name there already: kept, the one coming in named beside it.
 	writeOther('assets/paper.pdf', '%PDF-1.4\nother');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('前一段。', { exact: true }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Shift+ArrowDown');
 	await page.keyboard.press('Shift+ArrowDown');
 	await page.keyboard.press('Shift+ArrowDown');
 	const data = await copied(page);
-	expect(data['application/x-studio-copied-from']).toBe('studio-fixture');
+	expect(data['application/x-retainnote-copied-from']).toBe('retainnote-fixture');
 
 	await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
 	await expect(page.locator('#breadcrumb-title')).toHaveText('另一页');
@@ -80,7 +80,7 @@ test('a structure’s `@file` block copied to another page: its file goes along;
 	writeFixtureFile('assets/water.xyz', '3\nwater\nO 0 0 0\nH 0 0.757 0.586\nH 0 -0.757 0.586\n');
 	appendToFixture('\n前一段。\n\n```xyz\n@file ./assets/water.xyz\n```\n\n后面一段。\n');
 	writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('前一段。', { exact: true }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Shift+ArrowDown');

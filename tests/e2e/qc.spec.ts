@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
 // Calculation results (```qc, plugins/qc): a Gaussian or ORCA output of the article as a card, its details in a sheet.
 
@@ -33,7 +33,7 @@ async function drop(page: Page, files: Array<{ name: string; text: string }>): P
 }
 
 test('a Gaussian output dropped in becomes its card; another .log stays output', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await drop(page, [{ name: 'co2.log', text: output('co2-g16.log').toString('utf8') }]);
 	await expect(card(page).locator('.job-kind')).toHaveText('Gaussian 16');
 	await expect(card(page).locator('.job-card-line')).toHaveText('E −188.443037 Eh  ·  G −188.451964 Eh  ·  无虚频');
@@ -43,14 +43,14 @@ test('a Gaussian output dropped in becomes its card; another .log stays output',
 	expect(await save(page)).toContain('```qc\n@file ./assets/co2.log\n```');
 
 	await drop(page, [{ name: 'run.log', text: 'step 1 ok\nstep 2 ok\n' }]);
-	await expect(page.locator('.studio-toast')).toContainText('run.log');
+	await expect(page.locator('.retainnote-toast')).toContainText('run.log');
 	expect(await save(page)).toContain('```output\n@file ./assets/run.log\n```');
 });
 
 test('a double click opens what it found: numbers, the vibrations and IR spectrum, the output; 设置 retitles it', async ({ page }) => {
 	writeFixtureFile('assets/hcn-ts.out', output('hcn-ts-orca.out'));
 	appendToFixture('\n```qc\n@file ./assets/hcn-ts.out\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(card(page).locator('.job-kind')).toHaveText('ORCA 6.0.1');
 	await expect(card(page).locator('.job-card-line')).toContainText('1 个虚频（−1121.8 cm⁻¹）');
 	await card(page).dblclick();
@@ -82,7 +82,7 @@ test('a double click opens what it found: numbers, the vibrations and IR spectru
 });
 
 test('计算结果 from the slash menu takes an output chosen; one that did not end well says so', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');

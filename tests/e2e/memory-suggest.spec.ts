@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 记住这条？: a preference said in the AI panel, found after the turn by a cheap model (here a stand-in speaking
 // Anthropic's API, as DeepSeek's does), offered in a gray card; 记住 writes it into the notes' preferences
@@ -46,7 +46,7 @@ test.beforeEach(() => {
 test('a preference said: 记住这条？ after the turn, the author’s words under it; 记住 writes it into preferences.md', async ({ page }) => {
 	const model = await fakeModel();
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		// A DeepSeek key (Claude Code's), its address the stand-in's; Claude's account chosen again, as the tests have it.
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);

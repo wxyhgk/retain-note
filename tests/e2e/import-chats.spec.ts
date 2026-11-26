@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { importedChatId } from '@blog/agents/session-import.mjs';
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 导入其他 AI 的对话: the sessions of Claude Code, Codex and pi in the fixtures' made-up home (RETAINNOTE_SESSIONS_HOME,
 // tests/e2e/server.mjs: packages/agents/test/fixtures/session-home), imported as conversations of the AI panel. The
@@ -38,7 +38,7 @@ test.beforeEach(() => {
 test.afterEach(() => forgetImported());
 
 test('导入其他 AI 的对话: listed by project with their AI, model, count; those ticked imported and shown, gone on with; listed as imported after, not again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -99,7 +99,7 @@ test('a failed import can be retried after closing and reopening the dialog', as
 	const id = importedChatId('pi', '66666666-aaaa-bbbb-cccc-000000000006', '2026-08-06T10:00:00.000Z');
 	const file = join(chats(), id, 'index.md');
 	mkdirSync(file, { recursive: true });
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await openImport(page);
 	const choice = session(page, 'Pi 查一下二维码组件').locator('input');

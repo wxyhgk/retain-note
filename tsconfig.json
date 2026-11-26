@@ -9,13 +9,13 @@
     "third_party",
     ".retainnote-cache",
     ".studio-cache",
-    "src/studio/server/apps/templates"
+    "src/retainnote/server/apps/templates"
   ],
   "compilerOptions": {
     "strictNullChecks": true,
     "paths": {
-      "@studio/*": [
-        "./src/studio/*"
+      "@retainnote/*": [
+        "./src/retainnote/*"
       ]
     },
     "jsx": "react-jsx",

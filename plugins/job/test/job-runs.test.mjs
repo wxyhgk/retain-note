@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { articleBundlePaths, resolveInside } from '../../../src/articles/bundle-paths.mjs';
-import { ArticleRepository } from '../../../src/studio/server/articles/article-repository.mjs';
-import { atomicWriteText } from '../../../src/studio/server/files/atomic-write.mjs';
+import { ArticleRepository } from '../../../src/retainnote/server/articles/article-repository.mjs';
+import { atomicWriteText } from '../../../src/retainnote/server/files/atomic-write.mjs';
 import { ComputeHosts, readHost } from '../server/compute-hosts.mjs';
 import { JobShell, shellPath, shellWord } from '../server/job-shell.mjs';
 import { JobRuns, runScript } from '../server/job-runs.mjs';
@@ -71,7 +71,7 @@ kill "$(cat "$FAKE_SLURM/jobs/$1")"
 const WATER = '3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n';
 
 async function fixture(t) {
-	const project = await mkdtemp(join(tmpdir(), 'studio-jobs-'));
+	const project = await mkdtemp(join(tmpdir(), 'retainnote-jobs-'));
 	t.after(() => rm(project, { recursive: true, force: true }));
 	const blogRoot = join(project, 'blog');
 	await mkdir(blogRoot);
@@ -185,7 +185,7 @@ test('a run handed to Slurm: queued, then run, then done; and stopped with scanc
 	await until(() => record(article, 'queued', long.run), (value) => value.state === 'cancelled');
 });
 
-test('the Studio stopped and started again: a run still going is taken up; one whose process went is lost', async (t) => {
+test('the RetainNote stopped and started again: a run still going is taken up; one whose process went is lost', async (t) => {
 	const { runs, article, blogRoot, hosts, shellFor, stateFile, project } = await fixture(t);
 	const started = await runs.start('note', { id: 'resumed', program: 'xtb', args: '--steps 12 --sleep 0.05', host: 'local', body: WATER });
 	await until(() => record(article, 'resumed', started.run), (value) => value.state === 'running');
@@ -250,10 +250,10 @@ test('what a run is given is checked first', async (t) => {
 });
 
 test('the script a run executes, and the machines as written', () => {
-	const script = runScript({ folder: '~/studio-jobs/note/a/1', host: { programs: { xtb: '/opt/x tb/bin/xtb' }, setup: 'module load xtb' }, command: ['xtb', 'input.xyz', "--name=it's"], output: 'xtb.out', threads: 4 });
+	const script = runScript({ folder: '~/retainnote-jobs/note/a/1', host: { programs: { xtb: '/opt/x tb/bin/xtb' }, setup: 'module load xtb' }, command: ['xtb', 'input.xyz', "--name=it's"], output: 'xtb.out', threads: 4 });
 	assert.equal(script, [
 		'#!/bin/bash',
-		`cd "$HOME"/'studio-jobs/note/a/1' || exit 1`,
+		`cd "$HOME"/'retainnote-jobs/note/a/1' || exit 1`,
 		`export PATH='/opt/x tb/bin':"$PATH"`,
 		'module load xtb',
 		'export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_MAX_ACTIVE_LEVELS=1 OMP_STACKSIZE=4G',
@@ -268,7 +268,7 @@ test('the script a run executes, and the machines as written', () => {
 	assert.throws(() => readHost({ name: 'a', kind: 'ssh', ssh: '-oProxyCommand=x' }), /ssh 地址/u);
 	assert.throws(() => readHost({ name: 'a', workdir: 'relative' }), /完整路径/u);
 	assert.deepEqual(readHost({ name: 'q', kind: 'ssh', ssh: 'me@box', scheduler: 'slurm', partition: 'batch', time: '24:00:00', threads: 16 }), {
-		name: 'q', label: 'q', kind: 'ssh', scheduler: 'slurm', workdir: '~/studio-jobs', threads: 16, programs: {}, setup: '', ssh: 'me@box', partition: 'batch', time: '24:00:00',
+		name: 'q', label: 'q', kind: 'ssh', scheduler: 'slurm', workdir: '~/retainnote-jobs', threads: 16, programs: {}, setup: '', ssh: 'me@box', partition: 'batch', time: '24:00:00',
 	});
 });
 
@@ -286,7 +286,7 @@ test('a run goes on with its article renamed meanwhile (published, renamed by th
 	assert.match(await readFile(join(blogRoot, 'water', 'assets/jobs/water-opt', first.run, 'xtb.out'), 'utf8'), /normal termination of xtb/u);
 });
 
-test('told when a run ends, once, with what its output says; not of one that ended while the Studio was closed', async (t) => {
+test('told when a run ends, once, with what its output says; not of one that ended while the RetainNote was closed', async (t) => {
 	const { runs, article, blogRoot, hosts, shellFor, stateFile, project } = await fixture(t);
 	runs.close();
 	const told = [];
@@ -310,7 +310,7 @@ test('told when a run ends, once, with what its output says; not of one that end
 	assert.match(how, /^用时 \d+ 秒 · xtb · 本机$/u);
 	assert.deepEqual(facts, ['- E −5.085123 Eh', '- 结构优化收敛（3 步）']);
 
-	// Left running when the Studio stopped, over before it started again: not told.
+	// Left running when the RetainNote stopped, over before it started again: not told.
 	const missed = await first.start('note', { id: 'missed', program: 'xtb', args: '--steps 6 --sleep 0.05', host: 'local', body: WATER });
 	await until(() => record(article, 'missed', missed.run), (value) => value.state === 'running');
 	first.close();
@@ -321,7 +321,7 @@ test('told when a run ends, once, with what its output says; not of one that end
 
 	// Still going when it started again: told once it ends. It ends only once the server started again has seen it
 	// going (its output brought over: looked at, and running then); ended before that first look, it would be one
-	// that ended while the Studio was closed, and not told.
+	// that ended while the RetainNote was closed, and not told.
 	const going = await second.start('note', { id: 'going', program: 'xtb', args: '--steps 2 --sleep 0.05 --hold release', host: 'local', body: WATER });
 	await until(() => record(article, 'going', going.run), (value) => value.state === 'running');
 	second.close();
@@ -336,8 +336,8 @@ test('told when a run ends, once, with what its output says; not of one that end
 	assert.deepEqual(told.map((each) => [each.record.id, each.record.state]), [['water-opt', 'done'], ['going', 'done']]);
 });
 
-test('a notice of a run that failed: why, as the Studio wrote it or as its output says', async (t) => {
-	const folder = await mkdtemp(join(tmpdir(), 'studio-run-notice-'));
+test('a notice of a run that failed: why, as the RetainNote wrote it or as its output says', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-run-notice-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	const base = { id: 'water-opt', run: '20261122-080000', program: 'xtb', host: 'far', hostLabel: '远处', output: 'xtb.out', created: '2026-11-22T08:00:00.000Z', started: '2026-11-22T08:00:05.000Z', finished: '2026-11-22T09:02:10.000Z', exitCode: null, error: null };
 	const notStarted = await runNotice({ slug: 'note', article: null, record: { ...base, state: 'failed', started: null, finished: '2026-11-22T08:00:20.000Z', error: '没能开始：ssh: connect to host far port 22: Operation timed out' }, folder, program: xtb });

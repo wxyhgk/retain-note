@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, writeFixtureFile } from './retainnote.ts';
 
 // What an article fetches (its pictures, its 交互模块) is fetched as it comes near the screen, not before
 // (near-screen.ts `loadWhenNear`): what is not scrolled to is not downloaded, another device's over a phone's network
@@ -18,7 +18,7 @@ test('a picture and a widget far down the article are not fetched till scrolled 
 	page.on('request', (request) => {
 		if (request.url().includes('far.png')) asked.push(request.url());
 	});
-	await openStudio(page);
+	await openRetainNote(page);
 
 	const figure = editor(page).locator('.pm-figure').last();
 	const picture = figure.locator('img');

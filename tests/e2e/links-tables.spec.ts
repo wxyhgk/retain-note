@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, saveStatus, savedMarkdown, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
 
 // As Notion has them: a link opens with a click (a web address in the browser, a page here) and, pointed at, says
 // where it goes with 编辑 beside it; a table's columns are made wider or narrower by dragging their edges, the widths
@@ -14,7 +14,7 @@ test('a link opens with a click: a web address in a new window (the browser), an
 	await page.context().route(/example\.com/u, (route) => route.fulfill({ body: 'example' }));
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-01-01\n---\n\n另一篇的正文。\n');
 	appendToFixture('\n去 [示例网站](https://example.com/page) 看看，或者 [另一篇](/blog/other-note/)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const web = editor(page).locator('a', { hasText: '示例网站' });
 	await web.scrollIntoViewIfNeeded();
 
@@ -36,7 +36,7 @@ test('a link opens with a click: a web address in a new window (the browser), an
 
 test('编辑 in the link preview changes where it goes', async ({ page }) => {
 	appendToFixture('\n去 [示例网站](https://example.com/page) 看看。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const web = editor(page).locator('a', { hasText: '示例网站' });
 	await web.scrollIntoViewIfNeeded();
 	await web.hover();
@@ -57,7 +57,7 @@ const TABLE = '| 名字 | 说明 | 数 |\n| --- | --- | --- |\n| 甲 | 很长很
 
 test('a column dragged at its edge is made narrower; the widths are saved before the table and kept when it is opened again', async ({ page }) => {
 	appendToFixture(`\n${TABLE}`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const table = editor(page).locator('.milkdown-table-block table.children');
 	await table.scrollIntoViewIfNeeded();
 	const second = table.locator('th').nth(1);
@@ -89,7 +89,7 @@ test('a column dragged at its edge is made narrower; the widths are saved before
 
 test('a table with widths written before it shows its columns so, the comment not shown', async ({ page }) => {
 	appendToFixture(`\n<!-- colwidths: 100 200 80 -->\n${TABLE}`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const table = editor(page).locator('.milkdown-table-block table.children');
 	await table.scrollIntoViewIfNeeded();
 	const widths = await table.locator('th').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));

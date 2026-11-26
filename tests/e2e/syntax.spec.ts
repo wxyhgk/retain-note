@@ -8,14 +8,14 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
 import { gfmOptions } from '@blog/markdown/plugins/markdown-gfm.mjs';
-import { parseMarkdownBodyBlocks, parseStudioDocument } from '@blog/document/index.ts';
-import { saveStatus } from './studio.ts';
+import { parseMarkdownBodyBlocks, parseRetainNoteDocument } from '@blog/document/index.ts';
+import { saveStatus } from './retainnote.ts';
 
 // One block of each kind of Markdown an article may hold. A character typed
 // into any block may change that block only: every other one is saved as
 // it was written, byte for byte.
 
-const SLUG = 'studio-syntax';
+const SLUG = 'retainnote-syntax';
 const MARK = 'Ж';
 const fixture = fileURLToPath(new URL('./fixtures/syntax', import.meta.url));
 const articleDir = (): string => join(process.env.RETAINNOTE_BLOG_DIR!, SLUG);
@@ -33,7 +33,7 @@ function meaning(markdown: string): string {
 	return JSON.stringify(strip((parser.parse(markdown) as { children: unknown[] }).children));
 }
 
-const blocks = (source: string) => parseMarkdownBodyBlocks(parseStudioDocument(source).body.raw);
+const blocks = (source: string) => parseMarkdownBodyBlocks(parseRetainNoteDocument(source).body.raw);
 
 /** Puts the caret at the end of the last text the author can type into, inside the `index`th top-level block. */
 async function caretAtEndOf(page: Page, index: number): Promise<string | null> {
@@ -73,21 +73,21 @@ test.beforeEach(() => {
 test.afterAll(() => rmSync(articleDir(), { recursive: true, force: true }));
 
 test('the article opens with every block kept as written', async ({ page }) => {
-	await page.addInitScript(() => { (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY = 300; });
-	await page.goto(`/studio?article=${SLUG}`);
+	await page.addInitScript(() => { (window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 300; });
+	await page.goto(`/retainnote?article=${SLUG}`);
 	await expect(saveStatus(page)).toHaveText('已载入');
 	await expect(page.locator('#roundtrip-status')).toHaveText('Markdown 完整保留');
 });
 
 test('a character typed into a block changes that block only', async ({ page }) => {
 	test.setTimeout(240_000);
-	await page.addInitScript(() => { (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY = 300; });
+	await page.addInitScript(() => { (window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 300; });
 	const before = blocks(original);
 	const problems: string[] = [];
 	let tried = 0;
 	for (let index = 0; ; index += 1) {
 		writeFileSync(join(articleDir(), 'index.md'), original);
-		await page.goto(`/studio?article=${SLUG}`);
+		await page.goto(`/retainnote?article=${SLUG}`);
 		await expect(saveStatus(page)).toHaveText('已载入');
 		const where = await caretAtEndOf(page, index);
 		if (where === null) {
@@ -119,8 +119,8 @@ test('a character typed into a block changes that block only', async ({ page }) 
 });
 
 test('one tilde stays text as it is typed; two strike through', async ({ page }) => {
-	await page.addInitScript(() => { (window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY = 300; });
-	await page.goto(`/studio?article=${SLUG}`);
+	await page.addInitScript(() => { (window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 300; });
+	await page.goto(`/retainnote?article=${SLUG}`);
 	await expect(saveStatus(page)).toHaveText('已载入');
 	await caretAtEndOf(page, 0);
 	await page.keyboard.type('H~2~O 约 ~300 K，~~删~~');

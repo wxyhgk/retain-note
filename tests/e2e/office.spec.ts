@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
-// Office files in the Studio: shown in the page itself, as cards in the article, and a sheet or a CSV put into it as a table.
+// Office files in the RetainNote: shown in the page itself, as cards in the article, and a sheet or a CSV put into it as a table.
 
 const fileRow = (page: Page, path: string): Locator => page.locator(`#file-tree .file-row[data-path="${path}"]`);
 const viewer = (page: Page): Locator => page.locator('.office-viewer');
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }, info) => {
 	writeFixtureFile('assets/report.docx', fixture('report.docx'));
 	writeFixtureFile('assets/slides.pptx', fixture('slides.pptx'));
 	writeFixtureFile('assets/old.doc', 'not really a document');
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 async function putCaretAtEnd(page: Page): Promise<void> {
@@ -100,7 +100,7 @@ test('an office file dragged from the panel goes in as its card', async ({ page 
 	const box = (await paragraph.boundingBox())!;
 	await page.evaluate(({ x, y }) => {
 		const transfer = new DataTransfer();
-		transfer.setData('application/x-studio-file', 'assets/report.docx');
+		transfer.setData('application/x-retainnote-file', 'assets/report.docx');
 		document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, clientX: x, clientY: y, bubbles: true, cancelable: true }));
 	}, { x: box.x + box.width - 2, y: box.y + box.height / 2 });
 	const card = editor(page).locator('.office-card');

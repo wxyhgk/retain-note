@@ -4,7 +4,7 @@
  * of them at each layout: an article with a few dozen formulas had some two thousand, and opening another article,
  * dragging or scrolling waited on them. Here the rows of a `.vlist` stand in the same places by their margins instead
  * (`margin-top: top; margin-bottom: -top`: each row has no height, so the next one starts where this one would have
- * been), and the `.vlist` and its rows are not positioned (`.vlist-flat`, in the Studio's stylesheet): no layers.
+ * been), and the `.vlist` and its rows are not positioned (`.vlist-flat`, in the RetainNote's stylesheet): no layers.
  *
  * Only where every row is lifted, not lowered (`top` at most 0): the margins between two rows meet as one, which is
  * their sum when one is above 0 and the other below, as then, and not when both are. A `.vlist` with a row lowered is

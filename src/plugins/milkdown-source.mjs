@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { transformWithOxc } from 'vite';
-import { ownEnv } from '../studio/server/own-names.mjs';
+import { ownEnv } from '../retainnote/server/own-names.mjs';
 
 /**
- * The editor's entries the Studio imports, bundled with the other dependencies when `bundled` (the browser tests'
+ * The editor's entries the RetainNote imports, bundled with the other dependencies when `bundled` (the browser tests'
  * server, RETAINNOTE_MILKDOWN_BUNDLED=1): as source the editor is some 600 modules, each fetched by every page a test
  * opens. The author's own server keeps it as source, to be changed and seen at once.
  */
@@ -37,16 +37,16 @@ const ENTRIES = [
 ];
 
 /**
- * The Studio's editor from Milkdown's source in `third_party/milkdown` (a git
+ * The RetainNote's editor from Milkdown's source in `third_party/milkdown` (a git
  * submodule) instead of the npm packages, so a change to it shows on save.
  * Only the dev server does this; the blog's build never loads the editor, and
  * without the submodule the npm packages are used as before.
  *
  * Every `@milkdown/*` import goes to that package's source, as Milkdown's own
  * workspace resolves it. Anything else the source imports comes from this
- * project's node_modules when it is there, so the editor and the Studio share
+ * project's node_modules when it is there, so the editor and the RetainNote share
  * one ProseMirror, one Vue, one KaTeX.
- * The Studio built for other devices (client-build.mjs) is built from the same source: `build`.
+ * The RetainNote built for other devices (client-build.mjs) is built from the same source: `build`.
  * @param {{ root?: string, bundled?: boolean, build?: boolean }} [options]
  * @returns {import('vite').Plugin}
  */

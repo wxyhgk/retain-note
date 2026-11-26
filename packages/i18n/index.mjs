@@ -1,5 +1,5 @@
 /**
- * The Studio's words in the language chosen, as gettext has it: what is written in the code is the Chinese itself,
+ * The RetainNote's words in the language chosen, as gettext has it: what is written in the code is the Chinese itself,
  * `t('已移动到 {path}', { path })`, and a language is a catalog from those words to its own (locales/<id>.json).
  * Chinese is the source: it needs no catalog. Works the same in the page and on the server; the server says, per
  * request, which language that is (server.mjs).

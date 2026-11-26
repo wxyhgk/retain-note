@@ -1,7 +1,7 @@
 import { test } from '@playwright/test';
-import { editFixture, editor, openStudio, resetFixture, saveStatus } from './studio.ts';
+import { editFixture, editor, openRetainNote, resetFixture, saveStatus } from './retainnote.ts';
 
-// How the Studio does with a book in one article (a 500-page OCR, say): how long it takes to open, to show each key
+// How the RetainNote does with a book in one article (a 500-page OCR, say): how long it takes to open, to show each key
 // as typed, how long it is held up once the typing stops (the edit made into Markdown and merged), and to save.
 // It measures, it does not judge (the numbers depend on the machine): run it by itself, before and after a change,
 //   E2E_PERF=1 E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts long-article
@@ -25,7 +25,7 @@ for (const pages of [200, 500]) {
 		resetFixture();
 		editFixture((markdown) => markdown + Array.from({ length: pages }, (_, i) => page(i + 1)).join(''));
 		const started = Date.now();
-		await openStudio(browser);
+		await openRetainNote(browser);
 		await editor(browser).locator('h2', { hasText: `第 ${pages} 页` }).waitFor({ timeout: 600_000 });
 		const opened = Date.now() - started;
 		// Typing in the last paragraph, as a person does (a key every 120 ms): from each key to the frame that shows it.

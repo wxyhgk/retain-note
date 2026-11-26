@@ -17,9 +17,9 @@
 |---|---|---|
 | 量化输出解析 | `packages/compute/parsers/qc/`（`qc.mjs`、`gaussian.mjs`、`orca.mjs`，说明在 `README.md`） | 读 Gaussian `.log`、ORCA `.out`，得到 `QcOutput`：最终结构 `atoms`、每步能量 `steps`、振动 `vibrations`（频率、强度、每个原子的位移）、激发态 `excited`、热力学量等。单位见 `qc.mjs` 开头。**缺口：每一步的结构没有读，IRC 和扫描的反应坐标也没有读。** |
 | 计算结果块 | `plugins/qc/`（`qc-card.mjs`、`qc-block.ts`、`qc-sheet.ts`、`build.mjs`、`page.ts`） | ```qc 块用 `@file ./assets/x.log` 指向输出文件，显示成一张卡片，点开是详情。RetainNote 和博客用的是同一张卡。新功能最好长在这里：卡片或详情里多一个视图。 |
-| 能量图 | `plugins/energy/energy.mjs`（还有 `build.mjs`、`page.ts`、`studio.ts`） | ```energy 块：每行「名字 能量」，`# 名字` 开始另一条路径，画成 SVG，配色用页面的颜色。 |
+| 能量图 | `plugins/energy/energy.mjs`（还有 `build.mjs`、`page.ts`、`retainnote.ts`） | ```energy 块：每行「名字 能量」，`# 名字` 开始另一条路径，画成 SVG，配色用页面的颜色。 |
 | 3D 分子 | `packages/science/browser/fast-mol.ts` | `createMoleculeViewer(root)` 建一个 fast-mol 视图，配色跟随页面主题；振动箭头已经改成页面的灰色。fast-mol 本身是只读的构建，放在 `packages/science/third-party/fast-mol/`（`VERSION.md` 写着用的哪个提交）。 |
-| 插件的写法 | `plugins/README.md` | 一个插件是 `plugins/<名字>/`，里面有 `build.mjs`（博客构建时把代码块变成 HTML）、`page.ts`（让博客页面上的东西动起来）、`studio.ts`（编辑器里的块和斜杠菜单）。 |
+| 插件的写法 | `plugins/README.md` | 一个插件是 `plugins/<名字>/`，里面有 `build.mjs`（博客构建时把代码块变成 HTML）、`page.ts`（让博客页面上的东西动起来）、`retainnote.ts`（编辑器里的块和斜杠菜单）。 |
 | 组件块 | `plugins/widget/` | ```widget 块，可以当做参考：在 RetainNote 和博客上画同一个可交互的东西。 |
 
 ## 分几期
@@ -86,7 +86,7 @@
   - 在自己的分支或 worktree 上做，可以提交，**不要推送**。
   - 提交说明用中文，写清楚做了什么、怎么测的。
   - 仓库是公开的：不要写进本机路径、用户名、主机名。
-- **文档**：每期做完，在 `docs/studio.md` 里补用法，在 `plugins/` 相应的说明里补格式；在本文对应的那一期后面写上提交号。
+- **文档**：每期做完，在 `docs/retainnote.md` 里补用法，在 `plugins/` 相应的说明里补格式；在本文对应的那一期后面写上提交号。
 
 ## 问题
 

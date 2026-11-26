@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { JobNotices, RunsFollowed, sayEnded, type JobEnded } from '../studio/job-notices.ts';
+import { JobNotices, RunsFollowed, sayEnded, type JobEnded } from '../retainnote/job-notices.ts';
 
 const ended = (id: string, state: JobEnded['state'], more: Partial<JobEnded> = {}): JobEnded => ({ slug: 'note-a', id, run: '20261122-100000', state, title: '', molecule: '', page: '甲', ...more });
 

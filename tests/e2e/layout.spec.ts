@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Reading and layout as in Notion: an outline at the edge, a page menu, when it was edited.
 
@@ -8,7 +8,7 @@ test.beforeEach(() => resetFixture());
 
 test('the outline lists the headings and takes the editor to one', async ({ page }) => {
 	appendToFixture(`\n## 第一节\n\n${'段落。\n\n'.repeat(30)}## 第二节\n\n${'更多段落。\n\n'.repeat(30)}### 小节\n\n结尾。\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const outline = page.locator('#editor-outline');
 	await expect(outline.locator('.outline-marks i')).toHaveCount(3);
 	await outline.locator('.outline-marks').hover();
@@ -34,7 +34,7 @@ test('the outline lists the headings and takes the editor to one', async ({ page
 });
 
 test('the page menu makes the page full width, on the blog too, and says when it was edited', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(page.locator('#edited-at')).toHaveText(/^编辑于/u);
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '全宽' }).click();
@@ -56,13 +56,13 @@ test.describe('the right panel, never opened before', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test('starts closed, as Notion’s page is the page alone; opened, it stays open', async ({ page }) => {
-		await openStudio(page);
-		await expect(page.locator('.studio-shell')).toHaveClass(/panel-collapsed/);
+		await openRetainNote(page);
+		await expect(page.locator('.retainnote-shell')).toHaveClass(/panel-collapsed/);
 		await page.locator('#toggle-side-panel').click();
-		await expect(page.locator('.studio-shell')).not.toHaveClass(/panel-collapsed/);
+		await expect(page.locator('.retainnote-shell')).not.toHaveClass(/panel-collapsed/);
 		await page.reload();
 		await expect(page.locator('#crepe-editor .milkdown .ProseMirror')).toBeVisible();
-		await expect(page.locator('.studio-shell')).not.toHaveClass(/panel-collapsed/);
+		await expect(page.locator('.retainnote-shell')).not.toHaveClass(/panel-collapsed/);
 	});
 
 	test('one kept open before (an older layout) starts closed once', async ({ page }) => {
@@ -72,8 +72,8 @@ test.describe('the right panel, never opened before', () => {
 				sessionStorage.setItem('seeded', '1');
 			}
 		});
-		await openStudio(page);
-		await expect(page.locator('.studio-shell')).toHaveClass(/panel-collapsed/);
+		await openRetainNote(page);
+		await expect(page.locator('.retainnote-shell')).toHaveClass(/panel-collapsed/);
 		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('studio.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
 	});
 });

@@ -31,11 +31,11 @@ test('settings become one rule per mode, the later over the earlier', () => {
 	]);
 	assert.equal(css, [
 		"html:root:not([data-theme='dark']) {",
-		'\t--studio-editor-width: 760px;',
+		'\t--retainnote-editor-width: 760px;',
 		'\t--surface: #fafafa;',
 		'}',
 		"html:root[data-theme='dark'] {",
-		'\t--studio-editor-width: 760px;',
+		'\t--retainnote-editor-width: 760px;',
 		'\t--surface: #111111;',
 		'}',
 		'',
@@ -44,7 +44,7 @@ test('settings become one rule per mode, the later over the earlier', () => {
 });
 
 test('the defaults listed are the ones the stylesheets have', () => {
-	const sheets = ['../../ui/global.css', '../../../src/studio/tokens.css'].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
+	const sheets = ['../../ui/global.css', '../../../src/retainnote/tokens.css'].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
 	// The first (light, :root) value of each property.
 	const declared = new Map<string, string>();
 	for (const sheet of sheets) {
@@ -77,7 +77,7 @@ test('what a plugin set or added goes with it', async () => {
 		} } }]);
 		assert.equal(result.state, 'active');
 		assert.equal(head.length, 2);
-		assert.match(head[0].textContent, /--studio-editor-width: 700px/u);
+		assert.match(head[0].textContent, /--retainnote-editor-width: 700px/u);
 		assert.throws(() => (ctx as any).theme.set({ 'editor-widht': '1px' }), /没有叫/u);
 		await result.fiber!.dispose();
 		assert.equal(head.length, 1);

@@ -2,7 +2,7 @@
 // mode's messages (RetainMol's app/embed.ts) without starting RetainMol. It
 // shows what it was given (one frame is given molecule after molecule;
 // window.loads counts them); 改结构 sends back methanol as built (BUILT_XYZ,
-// BUILT_MOL in studio.ts); 保存 is ⌘S in its frame. The Studio is pointed at
+// BUILT_MOL in retainnote.ts); 保存 is ⌘S in its frame. The RetainNote is pointed at
 // it with RETAINNOTE_RETAINMOL_URL.
 import { createServer } from 'node:http';
 

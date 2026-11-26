@@ -1,7 +1,7 @@
 import { request as httpsRequest } from 'node:https';
 import { expect, test } from '@playwright/test';
 
-import { openSettings, openStudio, resetFixture, slug } from './studio.ts';
+import { openSettings, openRetainNote, resetFixture, slug } from './retainnote.ts';
 
 // 设置 › 其他设备访问 (server/remote/remote-access.mjs): on, a code to pair with (a QR code for the iPad app, typed into a
 // browser's page), the device paired listed and removed.
@@ -22,7 +22,7 @@ function pairAs(port: number, code: string, name: string): Promise<number> {
 }
 
 test('其他设备访问: turned on, a QR code to pair with; the device paired is listed, and removed; off again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const settings = await openSettings(page, 'remote');
 	await expect(settings.locator('#remote-pair')).toHaveCount(0);
 	await settings.locator('#remote-enabled').click();
@@ -46,14 +46,14 @@ test('其他设备访问: turned on, a QR code to pair with; the device paired i
 });
 
 test('其他设备访问 is set on the Mac only: asked through the door (from a device), refused', async ({ page }) => {
-	await openStudio(page);
-	const answer = await page.request.put('/api/retainnote/remote', { data: { enabled: true }, headers: { 'x-studio-remote': '1' } });
+	await openRetainNote(page);
+	const answer = await page.request.put('/api/retainnote/remote', { data: { enabled: true }, headers: { 'x-retainnote-remote': '1' } });
 	expect(answer.status()).toBe(403);
 	expect((await page.request.get('/api/retainnote/remote')).ok()).toBe(true);
 });
 
-test('a browser on another computer: shown a page to type the code into, then the Studio, as the Mac’s', async ({ page, browser }) => {
-	await openStudio(page);
+test('a browser on another computer: shown a page to type the code into, then the RetainNote, as the Mac’s', async ({ page, browser }) => {
+	await openRetainNote(page);
 	const settings = await openSettings(page, 'remote');
 	await settings.locator('#remote-enabled').click();
 	await expect(settings.locator('#remote-fingerprint')).toHaveText(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/u);
@@ -66,7 +66,7 @@ test('a browser on another computer: shown a page to type the code into, then th
 	const other = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: `https://127.0.0.1:${port}` });
 	try {
 		const away = await other.newPage();
-		const shown = await away.goto(`/studio?article=${slug}`);
+		const shown = await away.goto(`/retainnote?article=${slug}`);
 		expect(shown?.status()).toBe(401);
 		await expect(away.locator('h1')).toHaveText('RetainNote');
 		// Its name guessed from the browser, to be changed.
@@ -77,7 +77,7 @@ test('a browser on another computer: shown a page to type the code into, then th
 		await away.locator('#name').fill('办公室的电脑');
 		await away.locator('#code').fill(code.toLowerCase());
 		await away.locator('#go').click();
-		// The page asked for, the Studio's, with the article.
+		// The page asked for, the RetainNote's, with the article.
 		await expect(away.locator('#crepe-editor .milkdown .ProseMirror')).toBeVisible();
 		await expect(away.locator('#save-status')).toHaveText('已载入');
 		expect(new URL(away.url()).searchParams.get('article')).toBe(slug);

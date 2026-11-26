@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConversationItem, ConversationRecordRead } from '@blog/agent-protocol/conversation.ts';
 
-import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openStudio, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // The AI tab: a coding agent spoken to over the Agent Client Protocol (a stand-in here:
 // tests/e2e/fake-agents/fake-acp.mjs), which thinks, says what it will do, asks leave to run a command, runs it,
@@ -41,7 +41,7 @@ async function chooseAtFoot(page: Page, which: '程序' | '权限', name: string
 }
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	// Begun at once in the article's folder: its options under the input when it is ready (the model that of the
 	// service a test before may have saved).
@@ -230,7 +230,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 	await page.route('**/api/retainnote/conversations/*/cancel', (route) => route.abort('failed'));
 	await pane(page).locator('.ai-send').click();
-	await expect(page.locator('.studio-toast')).toContainText('连不上 RetainNote 的服务器');
+	await expect(page.locator('.retainnote-toast')).toContainText('连不上 RetainNote 的服务器');
 	await page.unroute('**/api/retainnote/conversations/*/cancel');
 	await pane(page).locator('.ai-send').click();
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
@@ -393,8 +393,8 @@ test('what is said is told where the author is: the article open (followed as an
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(answer).toContainText('当前打开的文章：《RetainNote 测试夹具》，文件 studio-fixture/index.md；它的写作要求在 studio-fixture/ai/brief.md，先读');
-		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（studio-fixture/index.md）的第');
+		await expect(answer).toContainText('当前打开的文章：《RetainNote 测试夹具》，文件 retainnote-fixture/index.md；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
+		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
 		// The whole paragraph selected: no words of it said apart.
 		await expect(answer).not.toContainText('其中用户选中的');
@@ -750,7 +750,7 @@ test('what the AI changes in the article open while it works is looked over once
 	await tell(page, '慢慢来');
 	await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
-	await expect(page.locator('.studio-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
+	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（AI 又改了）'));
 	await page.waitForTimeout(1500);
 	await expect(page.locator('#review-bar')).toBeHidden();
@@ -1062,7 +1062,7 @@ test('keys: Shift+Tab how hard it thinks, ⌘/ the model picker, Esc stops it; �
 	await expect(effort).toHaveAttribute('aria-label', '思考：中');
 	await input(page).press('Shift+Tab');
 	await expect(effort).toHaveAttribute('aria-label', '思考：高');
-	await expect(page.locator('.studio-toast')).toContainText('思考强度：高');
+	await expect(page.locator('.retainnote-toast')).toContainText('思考强度：高');
 	await input(page).press('Shift+Tab');
 	await expect(effort).toHaveAttribute('aria-label', '思考：低');
 	await expect(input(page)).toBeFocused();
@@ -1489,7 +1489,7 @@ test('让另一个 AI 看看: an answer looked at by a model picked, only readin
 	await expect(opinion.locator('.ai-opinion-text')).toHaveText('复核：看看这个回答有没有问题（plan 模式，large，看了回答）');
 	await expect(opinion.locator('.ai-opinion-told')).toHaveText('你下一句话会带给主 AI');
 	// What is said next: told it, once; marked on what was said. Each said once the turn before is over: said while it
-	// works, it would be a word in between (插话), which goes without what the Studio adds.
+	// works, it would be a word in between (插话), which goes without what the RetainNote adds.
 	const over = () => expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	await over();
 	await tell(page, '上下文');

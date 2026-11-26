@@ -24,7 +24,7 @@ export type PendingMoleculeRenderInput = {
 	block: MoleculeBlock;
 };
 
-/** Common input consumed by both the blog adapter and future Studio NodeViews. */
+/** Common input consumed by both the blog adapter and future RetainNote NodeViews. */
 export type MoleculeRenderInput = ReadyMoleculeRenderInput | PendingMoleculeRenderInput;
 
 /** UI-independent actions a renderer host may choose to expose. */

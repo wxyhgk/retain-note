@@ -1,7 +1,7 @@
 /**
  * Interactive widgets in an article: a ```widget fence holds a small HTML
  * page (markup, style, script) that runs in a sandboxed frame, on the blog
- * and in the Studio alike:
+ * and in the RetainNote alike:
  *
  *     ```widget title="Morse 势能" height=320
  *     <input type="range" id="de"> <canvas id="plot"></canvas>
@@ -22,7 +22,7 @@
  * `note.file('assets/opt.log')`, the text of a published file of the
  * article (in img/ or assets/), which the page fetches for it.
  *
- * In the Studio, as ChatGPT's and Claude's apps in a conversation, a widget
+ * In the RetainNote, as ChatGPT's and Claude's apps in a conversation, a widget
  * also speaks to the AI: `note.ask('…')` says something to it for the reader
  * (on a click: in a conversation it is said, in an article put in the AI's
  * input); `note.tell(value)` hands it what the widget is at now (the values

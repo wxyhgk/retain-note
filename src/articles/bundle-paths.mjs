@@ -4,7 +4,7 @@ import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 
 export function assertArticleSlug(slug) {
 	if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) {
-		throw new StudioPathError('slug 只能包含小写字母、数字和连字符');
+		throw new RetainNotePathError('slug 只能包含小写字母、数字和连字符');
 	}
 	return slug;
 }
@@ -14,7 +14,7 @@ export function resolveInside(root, ...segments) {
 	const target = resolve(resolvedRoot, ...segments);
 	const pathFromRoot = relative(resolvedRoot, target);
 	if (pathFromRoot === '..' || pathFromRoot.startsWith(`..${sep}`) || pathFromRoot.includes('\0')) {
-		throw new StudioPathError('路径超出允许的文章目录');
+		throw new RetainNotePathError('路径超出允许的文章目录');
 	}
 	return target;
 }
@@ -37,7 +37,7 @@ export function preferencesFileOf(blogRoot) {
 	return basename(root) === 'blog' ? resolve(dirname(root), '.agents', 'memory', 'preferences.md') : resolve(`${root}-agents`, 'memory', 'preferences.md');
 }
 
-/** The Studio's own code repositories (代码仓库): `repos/` beside blog/, out of its git as chats/ is. */
+/** The RetainNote's own code repositories (代码仓库): `repos/` beside blog/, out of its git as chats/ is. */
 export function reposRootOf(blogRoot) {
 	const root = resolve(blogRoot);
 	return basename(root) === 'blog' ? resolve(dirname(root), 'repos') : `${root}-repos`;
@@ -56,10 +56,10 @@ export function articleBundlePaths(blogRoot, slug) {
 	});
 }
 
-export class StudioPathError extends Error {
+export class RetainNotePathError extends Error {
 	constructor(message) {
 		super(message);
-		this.name = 'StudioPathError';
+		this.name = 'RetainNotePathError';
 		this.statusCode = 400;
 	}
 }

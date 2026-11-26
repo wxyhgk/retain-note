@@ -3,13 +3,13 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { editFixture, editor, openFunction, openStudio, removeArticle, resetFixture, slug as fixtureSlug, writeArticle } from './studio.ts';
+import { editFixture, editor, openFunction, openRetainNote, removeArticle, resetFixture, slug as fixtureSlug, writeArticle } from './retainnote.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }
@@ -29,7 +29,7 @@ test('an article changed during an AI turn is still offered for review after swi
 		await tell(page, '慢慢来');
 		await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
 		editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
-		await expect(page.locator('.studio-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
+		await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 
 		await page.locator(`.page-item[data-slug="${other}"] .page-row`).click();
 		await expect(editor(page)).toContainText('另一页的正文');

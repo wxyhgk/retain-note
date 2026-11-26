@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Display formulas wider than their line are shown in lines (at their relations, or a long sum at its + and −),
 // and smaller if still too wide, not scrolled sideways (line-breaks.mjs, fit-formulas.ts). The blog's pages use the same
@@ -29,9 +29,9 @@ async function shown(page: Page, within: Locator) {
 	);
 }
 
-test('in the Studio, formulas wider than the page are in lines, not scrolled; one that fits stays as written', async ({ page }) => {
+test('in the RetainNote, formulas wider than the page are in lines, not scrolled; one that fits stays as written', async ({ page }) => {
 	await page.setViewportSize({ width: 1000, height: 900 });
-	await openStudio(page);
+	await openRetainNote(page);
 	const editor = page.locator('.editor-scroll');
 	await editor.locator('.pm-display-math').last().scrollIntoViewIfNeeded();
 	const [chain, sum, short] = (await shown(page, editor)).slice(-3);

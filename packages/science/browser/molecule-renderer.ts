@@ -183,7 +183,7 @@ export function fastMolViewControl(viewer: FastMolViewer): ViewControl<unknown> 
 
 /**
  * The controls under a 3D molecule: the view the article saved (or the one turned to on this page)
- * shown first, 重置视角, and in the Studio 保存视角到文章 (with the display, when `getDisplay` says
+ * shown first, 重置视角, and in the RetainNote 保存视角到文章 (with the display, when `getDisplay` says
  * what it is: a cube's surfaces).
  */
 export function mountViewControls<View>(

@@ -6,7 +6,7 @@ import { WIDGET_MESSAGE, publicArticlePath, widgetDocument, widgetOptions } from
  * The page's side of the widgets (widgets.mjs): each frame says how tall it
  * is and is told the theme, now and whenever it changes; a frame that asks
  * for a file of the article (`note.file()`) is sent its text. The blog and
- * the Studio both use it; the Studio also makes its frames here, and tells
+ * the RetainNote both use it; the RetainNote also makes its frames here, and tells
  * it when the article's files change, so the widgets that use them start over.
  *
  * What a widget asks of the AI (`note.ask`) and tells it (`note.tell`) is an
@@ -79,7 +79,7 @@ async function answerFile(frame: HTMLIFrameElement, id: unknown, written: unknow
 	}
 }
 
-/** Whether what goes wrong in a widget is said under it (the Studio's, for the author; not the blog's readers). */
+/** Whether what goes wrong in a widget is said under it (the RetainNote's, for the author; not the blog's readers). */
 let showingErrors = false;
 
 /** Says what goes wrong in widgets under them, or not. */

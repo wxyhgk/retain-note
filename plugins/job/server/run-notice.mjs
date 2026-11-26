@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * What the Studio tells the author of a run that ended, wherever they are (主动告诉你: the server's notifier, so it is
+ * What the RetainNote tells the author of a run that ended, wherever they are (主动告诉你: the server's notifier, so it is
  * said with no page open): how it ended, its name, molecule and page, how long it took, and what its program says of
  * its output (`told`: the energy, converged or not, why it failed), as a notice of kind `job`, sent once (its key).
  */
@@ -58,7 +58,7 @@ export async function runNotice({ slug, article, record, folder, program = null 
 		const output = await tailOf(join(folder, record.output));
 		if (output) facts = await program.told(output, record).catch(() => []);
 	}
-	// Why it failed, as the Studio wrote it (not started, results not brought back, its process gone), when its program
+	// Why it failed, as the RetainNote wrote it (not started, results not brought back, its process gone), when its program
 	// had nothing to say of it.
 	if (record.error && (record.state !== 'failed' || !facts.length)) facts.unshift(String(record.error).split('\n')[0]);
 	if (record.state === 'failed' && !facts.length && record.exitCode !== null && record.exitCode !== undefined) facts.push(t('退出码 {code}', { code: record.exitCode }));

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { parseMarkdownBodyBlocks, parseStudioDocument } from '@blog/document/index.ts';
+import { parseMarkdownBodyBlocks, parseRetainNoteDocument } from '@blog/document/index.ts';
 import { bodyParts, reparseBodyBlocks } from '@blog/document/parse.ts';
 
-// A body's blocks cut again only round an edit (what the Studio does at every edit of a long article)
+// A body's blocks cut again only round an edit (what the RetainNote does at every edit of a long article)
 // are the blocks of the whole cut again, whatever the edit: tried on every article of tests/fixtures/articles (the
 // demo articles: formulas, molecules, widgets, code files, tables), at many places.
 
@@ -13,7 +13,7 @@ const articles = readdirSync(new URL('./fixtures/articles', import.meta.url), { 
 	.filter((entry) => entry.isDirectory())
 	.flatMap((entry) => {
 		try {
-			return [parseStudioDocument(readFileSync(new URL(`./fixtures/articles/${entry.name}/index.md`, import.meta.url), 'utf8')).body.raw];
+			return [parseRetainNoteDocument(readFileSync(new URL(`./fixtures/articles/${entry.name}/index.md`, import.meta.url), 'utf8')).body.raw];
 		} catch {
 			return [];
 		}
@@ -98,7 +98,7 @@ test('a body cut a part at a time gives the blocks of cutting it whole, and each
 
 test('the files an article names, read a block at a time, are those read from the whole, as it is edited', async () => {
 	const { referencedPaths } = await import('@blog/markdown/articles/article-references.mjs');
-	const { referencedFilesReader } = await import('../src/studio/files/referenced-files.ts');
+	const { referencedFilesReader } = await import('../src/retainnote/files/referenced-files.ts');
 	const next = random(13);
 	const names = ['\n\n![图](img/a.png)\n\n', '[x](assets/b.pdf)', '\n\n[r]: ./c.txt\n\n', '<img src="img/d.png">', '\n\n```xyz\n@file ./assets/e.xyz\n```\n\n', '```', 'x'];
 	for (const body of articles) {

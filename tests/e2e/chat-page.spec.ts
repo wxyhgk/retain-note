@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { editFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { editFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // AI 问答, as Notion's: the AI tab's panel itself, moved whole into the middle; the left column lists the conversations
 // (chats/) in place of the pages. The AI is a stand-in (fake-agents/fake-acp.mjs).
@@ -20,7 +20,7 @@ async function say(page: Page, text: string): Promise<void> {
 test.beforeEach(() => resetFixture());
 
 test('AI 问答: a conversation whole in the middle, listed on the left; there again once reloaded; 页面 back to the article; deleted', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(view(page)).toBeHidden();
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(view(page)).toBeVisible();
@@ -84,7 +84,7 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 });
 
 test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the side, as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const side = page.locator('#side-ai');
 	await side.locator('.ai-input .ProseMirror').fill('几块 侧边');
@@ -113,7 +113,7 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 });
 
 test('a conversation is renamed from its menu (its page’s title too); the newest listed first, kept so once reloaded', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(view(page)).toBeVisible();
 	const shown = () => new URL(page.url()).searchParams.get('chat');
@@ -158,7 +158,7 @@ test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by
 			localStorage.removeItem('studio.ai.float');
 		}
 	});
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const side = page.locator('#side-ai');
 	await side.getByRole('button', { name: '显示方式' }).click();
@@ -212,7 +212,7 @@ test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by
 });
 
 test('显示方式 › 新窗口: the AI in a window of its own, told of the article open, answering there; back here once it shuts', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const side = page.locator('#side-ai');
 	await side.locator('.ai-input .ProseMirror').fill('几块 侧边');
@@ -223,8 +223,8 @@ test('显示方式 › 新窗口: the AI in a window of its own, told of the art
 	await side.getByRole('button', { name: '显示方式' }).click();
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
-	expect(new URL(own.url()).pathname).toBe('/studio/window');
-	// Gone from the Studio meanwhile; the same conversation there, told of the article open here.
+	expect(new URL(own.url()).pathname).toBe('/retainnote/window');
+	// Gone from the RetainNote meanwhile; the same conversation there, told of the article open here.
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await expect(side).toBeHidden();
 	const there = own.locator('.ai-pane');
@@ -242,7 +242,7 @@ test('显示方式 › 新窗口: the AI in a window of its own, told of the art
 });
 
 test('the AI in a window of its own at work on the article open: its changes held in the RetainNote, looked over once its turn is over; 显示方式 there puts it back', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const popup = page.waitForEvent('popup');
 	await page.locator('#side-ai').getByRole('button', { name: '显示方式' }).click();
@@ -253,9 +253,9 @@ test('the AI in a window of its own at work on the article open: its changes hel
 	await there.locator('.ai-input .ProseMirror').fill('慢慢来');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-work.is-going')).toBeVisible();
-	// What it changes meanwhile: held in the Studio, as for the AI shown there.
+	// What it changes meanwhile: held in the RetainNote, as for the AI shown there.
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
-	await expect(page.locator('.studio-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
+	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（AI 又改了）'));
 	await page.waitForTimeout(1500);
 	await expect(page.locator('#review-bar')).toBeHidden();
@@ -264,7 +264,7 @@ test('the AI in a window of its own at work on the article open: its changes hel
 	await expect(page.locator('#review-count')).toHaveText('磁盘上的页面有 2 处改动');
 	await expect(editor(page)).toContainText('AI 又改了');
 
-	// 显示方式 there › 悬浮: back in the Studio floating, its window shut.
+	// 显示方式 there › 悬浮: back in the RetainNote floating, its window shut.
 	const shut = own.waitForEvent('close');
 	await there.getByRole('button', { name: '显示方式' }).click();
 	await own.getByRole('menuitem', { name: /^悬浮/u }).click();

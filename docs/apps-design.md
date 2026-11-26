@@ -6,7 +6,7 @@
 
 ## 作者眼里只有两种东西
 
-- **应用**（原来的「小程序」）：`apps/<名字>/` 下的一个文件夹，在悬浮窗里打开，能用 `studio.*`（读写文章和它的文件、往正文插内容、代发请求、跑命令）。它可以是
+- **应用**（原来的「小程序」）：`apps/<名字>/` 下的一个文件夹，在悬浮窗里打开，能用 `retainnote.*`（读写文章和它的文件、往正文插内容、代发请求、跑命令）。它可以是
   - 一页网页：`app.json` + `app.html`，改了保存，窗口自己重新加载；
   - 一个完整项目（React、TypeScript、npm 包、WASM、自己的后端）：`app.json` 里写 `dev`，RetainNote 用项目自己的开发服务器跑它，改了热更新。
 - **模块**：文章里的块。现有的 ```` ```widget ```` 不变；以后应用也能提供自己的块（第二阶段）。
@@ -29,7 +29,7 @@
 }
 ```
 
-- `dev.command`：启动它的开发服务器。`{port}` 换成 RetainNote 挑的空闲端口，`{base}` 换成 `/studio-apps/<名字>/`。
+- `dev.command`：启动它的开发服务器。`{port}` 换成 RetainNote 挑的空闲端口，`{base}` 换成 `/retainnote-apps/<名字>/`。
 - `dev.backend`：可选，它自己的后端，另起一个进程。
 - `dev.cwd`：在哪个文件夹里运行，默认是应用自己的文件夹。项目在仓库外面（structura 有自己的仓库）时，写在**不提交的** `app.local.json` 里：
 
@@ -42,7 +42,7 @@
 RetainNote 怎么跑它：
 
 - 打开它的窗口时才启动（文章里提到它不会让它自己跑起来），关掉 RetainNote 时一起停。程序在自己的进程组里，崩了不会带走 RetainNote；崩了窗口标题栏显示「已停止」，点「重启」再起。
-- 页面挂在 RetainNote 同源的 `/studio-apps/<名字>/` 下（反向代理，热更新的 WebSocket 也转过去），所以 `studio.*` 照样能用，React 版本和 RetainNote 的互不相干。RetainNote 在它的网页里加上 `studio` 桥和颜色变量。
+- 页面挂在 RetainNote 同源的 `/retainnote-apps/<名字>/` 下（反向代理，热更新的 WebSocket 也转过去），所以 `retainnote.*` 照样能用，React 版本和 RetainNote 的互不相干。RetainNote 在它的网页里加上 `retainnote` 桥和颜色变量。
 - 它自己的请求要带上 base：用 `import.meta.env.BASE_URL` 开头，不要写死 `/api/…`（写死的会打到 RetainNote 上）。
 - 输出留在窗口的「日志」里（最近几百行）。
 
@@ -59,7 +59,7 @@ RetainNote 怎么跑它：
 ```
 
 - 文章里是 ```` ```structura ````（info string 里可以写 `height=…`），**正文就是块的状态**（structura 的是它的文档 JSON），所以文章还是纯 Markdown。斜杠菜单里按 `title` 找得到。
-- 编辑器里，块显示成应用的页面 `entry`（同源 iframe，有 `studio`），页面用 `studio.block.get()` 读状态、`studio.block.set(状态)` 写回正文、`studio.block.picture(SVG 或 PNG 的 data: 地址)` 存博客上用的图。页面自己写回的改动不会让块重画（框不会重新加载）。项目型应用没启动时，块上是「启动」按钮，不会自己启动。
+- 编辑器里，块显示成应用的页面 `entry`（同源 iframe，有 `retainnote`），页面用 `retainnote.block.get()` 读状态、`retainnote.block.set(状态)` 写回正文、`retainnote.block.picture(SVG 或 PNG 的 data: 地址)` 存博客上用的图。页面自己写回的改动不会让块重画（框不会重新加载）。项目型应用没启动时，块上是「启动」按钮，不会自己启动。
 - 块下面一条：由哪个小程序画、↗ 在窗口里打开、「AI」让 AI 改它（出错时有红点）。
 - 博客上，块就是它的图：`assets/<块名>-<内容的哈希>.svg`（或 .png），由内容算出名字，内容一变就是另一张，旧的那张进回收站（别的块还用着就不动）。还没有图时块不显示，发布前检查会提醒（`app-block-picture`）。插件 `plugins/app-blocks/`。
 
@@ -70,24 +70,24 @@ RetainNote 怎么跑它：
 
 ## 新建、命令、AI 的工具、能运行的代码块（第三阶段）
 
-- **新建小程序**：「小程序」页面的「新建小程序」或 ⌘K `> 新建小程序`：起名、选模板（一页网页；Vite + React + TS 项目，用仓库已有的 React 和 Vite，建好就能跑），建好就打开，并把「做小程序……我想要：」放进 AI 面板。模板在 `src/studio/server/apps/templates/`。
-- **`studio.*` 清单**：`STUDIO_CALLS`（mini-apps.mjs）、技能 studio-mini-apps 的表、React 模板的 `studio.d.ts` 三处一致，测试管着。
+- **新建小程序**：「小程序」页面的「新建小程序」或 ⌘K `> 新建小程序`：起名、选模板（一页网页；Vite + React + TS 项目，用仓库已有的 React 和 Vite，建好就能跑），建好就打开，并把「做小程序……我想要：」放进 AI 面板。模板在 `src/retainnote/server/apps/templates/`。
+- **`retainnote.*` 清单**：`RETAINNOTE_CALLS`（mini-apps.mjs）、技能 retainnote-mini-apps 的表、React 模板的 `retainnote.d.ts` 三处一致，测试管着。
 - **AI 的工具**：`list_apps`（有哪些小程序、代码在哪、给了什么块）、`app_status`（开发服务器在不在跑、最近的输出、页面最近的错误：窗口和块里出的错都报给服务器）。
 - **命令（Emacs 的 M-x）**：⌘K 输入 `>` 列出所有命令：插件的、每个小程序的「打开」、小程序在 `app.json` 的 `commands` 里给的（打开窗口停在某个页面）、「新建小程序…」。
 - **能运行的代码块（org-babel）**：插件 `plugins/run-blocks/`。python、sh、js、R、julia 的代码块，⌘⇧↵（在块里）、块菜单「运行」或 ⌘K `> 运行` 就在文章的文件夹里跑（经登录 shell，最多 10 分钟），输出写在下面的 ```` ```output title="运行结果" ````，再跑就换掉。顺带：插件的块菜单可以叠加（每个插件拿到前面留下的再加），插件可以登记不认领代码块名的块（只加菜单）。
 
 ## 小程序页面
 
-小程序多了，菜单里找不到。左栏「小程序」是一整页（和「全部文章」「资料库」一样在中间）：每个小程序一张卡片（图标、名字、`description`、是网页还是项目、给文章的块、开着没有），上面能搜，能新建。点卡片，它就整页显示在这里（‹ 小程序 回到列表）；离开去写文章再回来，它还开着、停在原处，不重新加载。每个小程序窗口顶上的「显示方式」（和 AI 面板的一样）：**侧栏**（右栏多一个它的页签，文章在旁边）、**悬浮**（浮在 RetainNote 上面）、**全屏**（小程序页面），以及**新窗口**（电脑上一个单独的窗口，能拖到别的屏幕、和别的软件并排；它对 RetainNote 的调用照样有效，经 `src/studio/windows/studio-line.ts` 由 RetainNote 的主窗口回答；「放回 RetainNote」回来）。换的时候都停在原来那一页。卡片上的 ⧉ 直接悬浮打开。在 Mac 应用里新窗口由 RetainNote.app 开（`/studio/window`），在浏览器里是弹出窗口。
+小程序多了，菜单里找不到。左栏「小程序」是一整页（和「全部文章」「资料库」一样在中间）：每个小程序一张卡片（图标、名字、`description`、是网页还是项目、给文章的块、开着没有），上面能搜，能新建。点卡片，它就整页显示在这里（‹ 小程序 回到列表）；离开去写文章再回来，它还开着、停在原处，不重新加载。每个小程序窗口顶上的「显示方式」（和 AI 面板的一样）：**侧栏**（右栏多一个它的页签，文章在旁边）、**悬浮**（浮在 RetainNote 上面）、**全屏**（小程序页面），以及**新窗口**（电脑上一个单独的窗口，能拖到别的屏幕、和别的软件并排；它对 RetainNote 的调用照样有效，经 `src/retainnote/windows/retainnote-line.ts` 由 RetainNote 的主窗口回答；「放回 RetainNote」回来）。换的时候都停在原来那一页。卡片上的 ⧉ 直接悬浮打开。在 Mac 应用里新窗口由 RetainNote.app 开（`/retainnote/window`），在浏览器里是弹出窗口。
 
 ## 收拢笔记里散落的东西：代码库、图片库
 
 和 AI 一聊，代码、图就落进了笔记；几百篇以后没人会一篇篇翻。要的不是另建一个存代码的地方，而是一个把散落的东西**找出来、整理、能搜、能跳回去**的小程序。
 
 - **数据留在笔记里。** 代码块还在文章里，脚本还在文章的 `ai/work/`，图还在 `img/`；小程序只是看它们的一种方式，坏了、换了都不丢东西。不学 Notion 那种固定形式的数据库：每个人要的看法不一样，AI 当场造一个正合适的小程序比配置表格更顺手。
-- **RetainNote 是所有小程序共用的那一个后端。** 小程序是一页网页，不开端口、没有自己的后端；要跨所有笔记查东西，问 RetainNote：`studio.notes.code()`、`studio.notes.images()`（`src/studio/server/articles/notes-index.mjs`，只重读改过的笔记和文件），笔记一改 `studio.notes.onChange` 告诉它。要跑程序用 `studio.run`。只有真需要自己长期运行的重型后端（structura 那样）才做项目型应用，那是例外。
+- **RetainNote 是所有小程序共用的那一个后端。** 小程序是一页网页，不开端口、没有自己的后端；要跨所有笔记查东西，问 RetainNote：`retainnote.notes.code()`、`retainnote.notes.images()`（`src/retainnote/server/articles/notes-index.mjs`，只重读改过的笔记和文件），笔记一改 `retainnote.notes.onChange` 告诉它。要跑程序用 `retainnote.run`。只有真需要自己长期运行的重型后端（structura 那样）才做项目型应用，那是例外。
 - **同一样东西只算一条，列出每一处。** 同一段代码出现在三篇笔记里、同一张图 AI 存了一份文章里又放了一份，都是一条，带着它在的每一处（哪篇、哪个小标题、第几行或哪个文件）。
-- **能跳回原处。** `studio.openPage(slug, { find })`：代码给第一行，图和文件给路径，打开那篇并滚到那一块、闪一下。
+- **能跳回原处。** `retainnote.openPage(slug, { find })`：代码给第一行，图和文件给路径，打开那篇并滚到那一块、闪一下。
 - **看得见的规矩。** 图片经 `/api/retainnote/notes/pictures/…` 给小程序看：只给图片、只在文章自己的文件夹里、不跟符号链接、不碰历史版本；文章文件的接口（只开放会发布的 `img/`、`assets/`）不变。
 - 插件的块（分子、计算任务、能量图）和运行结果不算代码，默认不显示，勾上才有。
 
@@ -97,10 +97,10 @@ RetainNote 怎么跑它：
 
 - **两种仓库，一个列表。** RetainNote 自己的在 `repos/`（blog/ 旁边，像 chats/ 一样不进博客的 git，每个是自己的 git 仓库，新建时带 README 和第一次提交）；本机已有的（~/Code 里的）添加进来，只记它的路径（在 `.studio-settings.json`，不进 git），从列表移除不动文件夹。
 - **只在本机。** 不推送、不拉取；以后要再加，推送前都要作者确认。
-- **RetainNote 给的：** `studio.repos.*`（`src/studio/server/repos/repositories.mjs`）。只给 git 看得见的文件（不含忽略的、`.git/`、符号链接）；README 渲染成 HTML 时不放行它自己的 HTML 和 `javascript:` 链接，它链到仓库里的文件就在这里打开。
+- **RetainNote 给的：** `retainnote.repos.*`（`src/retainnote/server/repos/repositories.mjs`）。只给 git 看得见的文件（不含忽略的、`.git/`、符号链接）；README 渲染成 HTML 时不放行它自己的 HTML 和 `javascript:` 链接，它链到仓库里的文件就在这里打开。
 - 接下来（等用上了再定）：提交历史和改动对比；笔记和仓库互相链接（笔记里 @ 一个仓库、仓库页列出相关笔记、把笔记里的代码存进仓库）；在仓库里让 AI 干活。
 
-`apps/code-library`（代码仓库）和 `apps/image-library`（图片库）是第一批，也是给 AI 照着造别的的样子（技能 `studio-mini-apps`「所有笔记里的东西」）。接下来按需要加查询，比如 AI 对话（`chats/`）里的代码、所有笔记里的文献或公式，每加一种先有一个真用得上的小程序。
+`apps/code-library`（代码仓库）和 `apps/image-library`（图片库）是第一批，也是给 AI 照着造别的的样子（技能 `retainnote-mini-apps`「所有笔记里的东西」）。接下来按需要加查询，比如 AI 对话（`chats/`）里的代码、所有笔记里的文献或公式，每加一种先有一个真用得上的小程序。
 
 ## 最小启动
 

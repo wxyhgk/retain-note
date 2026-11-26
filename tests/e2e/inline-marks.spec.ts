@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Highlight, underline, superscript, subscript and keys (SiYuan's, Notion's): marks in the editor, their HTML tags in
 // the file (`H<sub>2</sub>O`), so the blog, GitHub and Typora show them too.
@@ -24,7 +24,7 @@ async function selectEnd(page: Page, words: string, count: number): Promise<void
 
 test('the tags written in the file are shown as marks, and kept as written when the paragraph is typed in', async ({ page }) => {
 	appendToFixture('\n水是 H<sub>2</sub>O，<mark>重点</mark>，10<sup>-6</sup>，按 <kbd>⌘</kbd> <u>下划线</u>为止，<kbd>⌘</kbd>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const line = editor(page).locator('p', { hasText: '水是' });
 	await expect(line.locator('sub')).toHaveText('2');
 	await expect(line.locator('mark')).toHaveText('重点');
@@ -39,7 +39,7 @@ test('the tags written in the file are shown as marks, and kept as written when 
 
 test('keys and the toolbar’s buttons put the marks on, 清除格式 takes them off', async ({ page }) => {
 	appendToFixture('\n单位 kcal mol-1\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await selectEnd(page, '单位', 2);
 	await page.keyboard.press('ControlOrMeta+Shift+.');
 	await expect(editor(page).locator('p sup')).toHaveText('-1');

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { openRetainNote, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
 // 设置 › AI › 记忆: the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
 // its day, whether it is confirmed, its source; 确认, 改, 归档 (put back), 删; a file whole as text; 改动记录, each undone;
@@ -52,7 +52,7 @@ test.afterAll(() => {
 });
 
 test('记忆 in 设置: entry by entry, each confirmed, changed, set aside and put back, deleted; 改动记录 undoes it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openMemory(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-memory"]')).toHaveAttribute('aria-current', 'page');
 	// The index first, how full it is; the preferences; what each is.
@@ -109,7 +109,7 @@ test('记忆 in 设置: entry by entry, each confirmed, changed, set aside and p
 });
 
 test('记忆 in 设置: a file whole as text (an AI wrote it meanwhile: not written over); 加一条; a new file; one deleted', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openMemory(page);
 	const card = fileCard(page, 'MEMORY.md');
 	await card.hover();
@@ -178,7 +178,7 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 	writeFileSync(join(chats(), CHAT, 'index.md'), '---\ntitle: "xtb"\n---\n\n```ask\n现在改用 xtb 6.7 了\n```\n\n好的。\n');
 	const model = await fakeModel();
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await openMemory(page);
@@ -224,7 +224,7 @@ test('整理 from a note: the notes changed lately read; its source called by th
 	// Evidence the note does not have: dropped.
 	const model = await fakeModel([fromNote, { ...fromNote, file: 'projects/solvation.md', evidence: '已经全部算完了，下周写论文' }]);
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await openMemory(page);

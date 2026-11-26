@@ -1,0 +1,550 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { ClipboardList, Goal, MessageCircle, Paperclip } from 'lucide-react';
+
+import { t } from '@blog/i18n/index.mjs';
+import { articleAddress } from '@blog/markdown/articles/rules.mjs';
+import { cn } from '@retainnote/lib/utils';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
+import { EffortMenu, ModelMenu } from './ModelMenu';
+import { recentPages } from '../../state/recent-pages';
+import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
+import { Markdown, PageChip, SettingsFix } from './Items';
+import { fuzzyFilter } from '../../common/fuzzy-find';
+import { Docks } from './Docks';
+import { shell } from '../../shell/shell-state';
+import type { ChatRef } from './panel-types';
+import { pasteLabel } from './paste-label.ts';
+import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
+
+/** The RetainNote's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
+const RETAINNOTE_COMMANDS: Conversation['commands'] = [{ name: 'goal', description: t('给这段对话定一个目标，每一轮都提醒 AI（pause、resume、clear）') }];
+/** How full its context is getting near: past this, it is said, with /compact (where it has it) to make room. */
+const NEARLY_FULL = 0.8;
+
+/**
+ * How much of its context is used, as a ring and a percentage; the numbers (and what it cost) said as the pointer
+ * rests on it. Nearly full, the ring dark and, clicked, /compact in the input.
+ */
+function Usage({ used, canCompact, onCompact }: { used: NonNullable<Conversation['usage']>; canCompact: boolean; onCompact(): void }) {
+	const share = Math.min(1, used.used / used.size);
+	const full = share >= NEARLY_FULL;
+	const size = (tokens: number) => (tokens >= 1_000_000 ? `${+(tokens / 1_000_000).toFixed(1)}M` : `${Math.round(tokens / 1000)}k`);
+	const detail = [
+		t('上下文用了 {used} / {size}（{share}%）', { used: size(used.used), size: size(used.size), share: Math.round(share * 100) }),
+		used.cost ? t('这次对话花了 ${amount}', { amount: used.cost.amount.toFixed(2) }) : '',
+		full ? (canCompact ? t('快满了：点一下用 /compact 压缩') : t('快满了：可以新开一个对话')) : '',
+	].filter(Boolean).join('\n');
+	const ring = 2 * Math.PI * 6;
+	return (
+		<button type="button" className={cn('ai-usage-ring', full && 'is-full')} title={detail} aria-label={detail} onClick={() => full && canCompact && onCompact()}>
+			<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
+				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
+			</svg>
+			<span>{Math.round(share * 100)}%</span>
+		</button>
+	);
+}
+
+/** What follows an @ before the caret, if the author is naming an article. */
+function naming(draft: string, caret: number): { from: number; query: string } | null {
+	const before = draft.slice(0, caret);
+	const found = /(^|\s)@([^\s@]*)$/u.exec(before);
+	return found ? { from: before.length - found[2]!.length - 1, query: found[2]! } : null;
+}
+
+/** What is told with what is said; an article's, a link to it. */
+function Chip({ label, title, page, onRemove }: { label: string; title: string; page?: PageInfo; onRemove(): void }) {
+	return (
+		<span className="ai-chip" title={page ? undefined : title}>
+			{page ? <PageChip page={page} label={label} title={title} /> : <span className="ai-chip-label">{label}</span>}
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} onClick={onRemove}>
+				×
+			</button>
+		</span>
+	);
+}
+
+/**
+ * The input: written as articles are (prompt-editor.ts: formulas drawn as they are typed), what is written the
+ * panel's `draft` (Markdown) both ways; what it tells, to `handlers` as they are now.
+ */
+function PromptInput({ draft, placeholder, editor, handlers }: { draft: string; placeholder: string; editor: React.MutableRefObject<PromptEditor | null>; handlers: React.RefObject<PromptEditorHost | null> }) {
+	const root = useRef<HTMLDivElement>(null);
+	const latest = useRef(draft);
+	latest.current = draft;
+	useEffect(() => {
+		let made: PromptEditor | null = null;
+		let gone = false;
+		const host: PromptEditorHost = {
+			changed: (markdown, caret) => handlers.current!.changed(markdown, caret),
+			key: (event, sends) => handlers.current!.key(event, sends),
+			paste: (event) => handlers.current!.paste(event),
+			drop: (event) => handlers.current!.drop(event),
+			focused: (focus) => handlers.current!.focused(focus),
+		};
+		void createPromptEditor(root.current!, host, latest.current).then((ready) => {
+			if (gone) return ready.destroy();
+			made = ready;
+			editor.current = ready;
+			// What was put in while it was being made.
+			ready.set(latest.current);
+		});
+		return () => {
+			gone = true;
+			made?.destroy();
+			editor.current = null;
+		};
+	}, []);
+	useEffect(() => editor.current?.set(draft), [draft]);
+	return (
+		<div className="ai-input math-editor">
+			<div ref={root} className="ai-input-editor" data-host />
+			{!draft.trim() && (
+				<div className="ai-input-placeholder" aria-hidden="true">
+					{placeholder}
+				</div>
+			)}
+		</div>
+	);
+}
+
+/** The goal of the conversation (/goal), a gray line over the input: paused or going on, paused or gone on with, cleared. */
+function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; actions: PanelActions }) {
+	const paused = goal.status === 'paused';
+	return (
+		<div className={cn('ai-goal', paused && 'is-paused')} title={goal.objective}>
+			<Goal aria-hidden />
+			<span className="ai-goal-text">
+				{paused ? t('目标（已暂停）：') : t('目标：')}
+				{goal.objective}
+			</span>
+			<button type="button" onClick={() => actions.goal(paused ? 'resume' : 'pause')}>
+				{paused ? t('继续') : t('暂停')}
+			</button>
+			<button type="button" className="ai-chip-remove" aria-label={t('清除目标')} title={t('清除目标')} onClick={() => actions.goal('clear')}>
+				×
+			</button>
+		</div>
+	);
+}
+
+/** MIME type of conversations dragged out of the chat list (shell/ChatList.tsx CHATS_DRAGGED): [{ id, title }]. */
+const CHATS_DRAGGED = 'application/x-retainnote-chats';
+
+/** Conversations dragged in from the chat list, as their ids and titles; none when it is not that. */
+function chatsDragged(transfer: DataTransfer | null): ChatRef[] {
+	if (!transfer || ![...transfer.types].includes(CHATS_DRAGGED)) return [];
+	try {
+		const given: unknown = JSON.parse(transfer.getData(CHATS_DRAGGED) || '[]');
+		return Array.isArray(given) ? given.filter((chat): chat is ChatRef => typeof chat?.id === 'string').map((chat) => ({ id: chat.id, title: String(chat.title ?? '') })) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** What @ offers: a page (a link to it written), or another conversation (a chip: what was said in it given with what is said). */
+type Choice = { kind: 'page'; entry: PageInfo } | { kind: 'chat'; chat: ChatRef };
+const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.entry.slug}` : `chat:${choice.chat.id}`);
+
+/**
+ * Where the author writes to the AI (AiPanel.tsx): the prompt with its chips (the article, the selection, pages named,
+ * pictures, files, quotes), the model and effort menus, the goal, what is queued, how much of the context is used.
+ */
+export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { conversation, article, leftOut, selected, selectionLeftOut, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
+	const editor = useRef<PromptEditor | null>(null);
+	const [caret, setCaret] = useState<PromptCaret>({ before: '', first: true });
+	const [mentionAt, setMentionAt] = useState(0);
+	const [mentionsClosed, setMentionsClosed] = useState(false);
+	const [dropping, setDropping] = useState(false);
+	const running = conversation?.state === 'running';
+	/**
+	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
+	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
+	 */
+	const recall = useRef<{ at: number; kept: string; shown: string } | null>(null);
+
+	// Asked to take the keys (focus, ask).
+	useEffect(() => {
+		if (state.focusAsked) editor.current?.focus();
+	}, [state.focusAsked]);
+
+	const open = article && leftOut !== article.slug ? article : null;
+	const pages = actions.articles();
+	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
+	const chips: ReactNode[] = [];
+	if (open) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('当前页面：说话时会告诉 AI 你在看这一页')} onRemove={actions.leaveOutArticle} />);
+	if (open && !selectionLeftOut && selected) chips.push(<Chip key="selection" label={t('选中的内容')} title={t('页面里选中的那几行会一起告诉 AI')} onRemove={actions.leaveOutSelection} />);
+	for (const picture of pictures) {
+		chips.push(
+			<span key={picture.id} className="ai-chip ai-picture-chip">
+				<img src={picture.url} alt={t('图片')} />
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上这张图')} onClick={() => actions.removePicture(picture.id)}>
+					×
+				</button>
+			</span>,
+		);
+	}
+
+	for (const attachment of files) {
+		chips.push(
+			<span key={attachment.id} className="ai-chip ai-paste-chip" title={t('随这句话交给 AI 的文件：它在本机读')}>
+				<Paperclip aria-hidden />
+				<span className="ai-chip-label">{attachment.file.name}</span>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上 {name}', { name: attachment.file.name })} onClick={() => actions.removeFile(attachment.id)}>
+					×
+				</button>
+			</span>,
+		);
+	}
+
+	pastes.forEach((paste, at) => {
+		const lines = paste.replace(/\n+$/u, '').split('\n');
+		chips.push(
+			<span key={`paste-${at}`} className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
+				<ClipboardList aria-hidden />
+				<span className="ai-chip-label">{pasteLabel(paste)}</span>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={() => actions.unpaste(at)}>
+					×
+				</button>
+			</span>,
+		);
+	});
+
+	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
+	for (const chat of chatsNamed) {
+		chips.push(
+			<span key={`chat-${chat.id}`} className="ai-chip ai-chat-chip" title={t('这个对话里说过的话会作为文件一起交给 AI')}>
+				<MessageCircle aria-hidden />
+				<span className="ai-chip-label">{t('对话：{title}', { title: chat.title || t('新对话') })}</span>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上对话「{title}」', { title: chat.title || t('新对话') })} onClick={() => actions.unnameChat(chat.id)}>
+					×
+				</button>
+			</span>,
+		);
+	}
+
+	const asked = mentionsClosed ? null : naming(caret.before, caret.before.length);
+	// Those named already (links in what is written): not offered again.
+	const named = asked ? mentionsIn(draft, pages) : [];
+	const needle = asked?.query.trim() ?? '';
+	// The pages opened last first (the one open is told already, as its chip), then those changed last, as Notion's 最近.
+	const recent = asked ? recentPages().filter((slug) => slug !== article?.slug) : [];
+	const recency = (entry: PageInfo) => {
+		const at = recent.indexOf(entry.slug);
+		return at < 0 ? recent.length : at;
+	};
+	// Something typed: those it matches best (by their letters or pinyin, fuzzy-find.ts) first, as found.
+	const unnamed = asked ? actions.articles().filter((entry) => !named.some((other) => other.slug === entry.slug)) : [];
+	const pageChoices = asked
+		? (needle
+				? fuzzyFilter(
+						[...unnamed].sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0)),
+						needle,
+						{ title: (entry) => entry.title, also: (entry) => entry.slug },
+					)
+				: unnamed.sort((one, other) => recency(one) - recency(other) || (other.modified ?? 0) - (one.modified ?? 0))
+			).slice(0, 8)
+		: [];
+	// Other conversations (the chat list's, the latest first), after the pages: a few, those typed for when something is.
+	const otherChats = asked ? (shell.get().chats ?? []).filter((chat) => chat.id !== conversation?.id && !chatsNamed.some((named) => named.id === chat.id)) : [];
+	const chatChoices = asked ? (needle ? fuzzyFilter(otherChats, needle, { title: (chat) => chat.title || t('新对话') }).slice(0, 4) : otherChats.slice(0, 3)) : [];
+	const choices: Choice[] = [...pageChoices.map((entry): Choice => ({ kind: 'page', entry })), ...chatChoices.map((chat): Choice => ({ kind: 'chat', chat: { id: chat.id, title: chat.title } }))];
+	// A slash command its agent offers (/compact), typed at the start: chosen from a list as an article is with @.
+	const slash = mentionsClosed || !caret.first ? null : /^\/(\S*)$/u.exec(caret.before);
+	const commands = slash ? [...RETAINNOTE_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !RETAINNOTE_COMMANDS.some((own) => own.name === command.name))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
+	const listed = choices.length || commands.length;
+	const current = Math.min(mentionAt, Math.max(0, (choices.length || commands.length) - 1));
+
+	/** The command `name` written at the start, what to write after it to follow. */
+	function command(name: string): void {
+		editor.current?.replaceBefore(caret.before.length, `/${name} `);
+		setMentionAt(0);
+	}
+
+	/** Pictures among what is pasted or dropped: given with what is said next. */
+	/** The files of a paste or drop: pictures, and any other (a PDF, a table, an output). */
+	function filesIn(transfer: DataTransfer): File[] {
+		return [...transfer.files];
+	}
+
+	/**
+	 * `choice` named: a page, the @ and what was typed after it a link to it in their place (as Notion's page mentions);
+	 * another conversation, they taken away and it a chip.
+	 */
+	function mention(choice: Choice): void {
+		const at = naming(caret.before, caret.before.length);
+		const typed = at ? caret.before.length - at.from : 0;
+		if (choice.kind === 'page') editor.current?.mention(typed, choice.entry.title, articleAddress(choice.entry.kind, choice.entry.slug));
+		else {
+			editor.current?.replaceBefore(typed, '');
+			actions.nameChats([choice.chat]);
+		}
+		setMentionAt(0);
+	}
+
+	/** A key in the input, before the editor: a menu's, or Enter to send (`sends`: not a formula's, nor in code). */
+	function keyDown(event: KeyboardEvent, sends: boolean): boolean {
+		const composing = event.isComposing || event.keyCode === 229;
+		if (composing) return false;
+		// Choosing an article to name, or a command.
+		if (listed) {
+			const count = choices.length || commands.length;
+			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+				setMentionAt((current + (event.key === 'ArrowDown' ? 1 : count - 1)) % count);
+				return true;
+			}
+			if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
+				if (choices.length) mention(choices[current]!);
+				else command(commands[current]!.name);
+				return true;
+			}
+			if (event.key === 'Escape') {
+				setMentionsClosed(true);
+				return true;
+			}
+		}
+		if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+			const said = state.items.flatMap((item) => (item.kind === 'user' && !item.steer && item.text.trim() ? [item.text] : []));
+			// As the input writes it back (its spaces and line ends may differ a little from what was said).
+			const same = (one: string, two: string) => one.replace(/\s+/gu, ' ').trim() === two.replace(/\s+/gu, ' ').trim();
+			const browsing = recall.current && same(recall.current.shown, draft) ? recall.current : null;
+			const bare = !draft.trim() && !pictures.length && !files.length && !quotes.length && !pastes.length;
+			if (event.key === 'ArrowUp' && said.length && (browsing || bare)) {
+				const at = browsing ? Math.max(0, browsing.at - 1) : said.length - 1;
+				recall.current = { at, kept: browsing ? browsing.kept : draft, shown: said[at]! };
+				actions.type(said[at]!);
+				return true;
+			}
+			if (event.key === 'ArrowDown' && browsing) {
+				const at = browsing.at + 1;
+				const text = at < said.length ? said[at]! : browsing.kept;
+				recall.current = at < said.length ? { ...browsing, at, shown: text } : null;
+				actions.type(text);
+				return true;
+			}
+		}
+		// How hard it thinks, the next level (as Claude Code's Shift+Tab goes through its modes).
+		if (event.key === 'Tab' && event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+			actions.cycleEffort();
+			return true;
+		}
+		// Esc stops it while it works (as Claude Code's and Codex's).
+		if (event.key === 'Escape' && running) {
+			actions.sendOrStop();
+			return true;
+		}
+		// Enter sends (⌘Enter too, from wherever it is); Shift+Enter is a new line. While it works, Enter is a word in
+		// between (to one that takes it), ⌘Enter said once it is done.
+		if (event.key !== 'Enter' || event.shiftKey || event.altKey || !(sends || event.metaKey || event.ctrlKey)) return false;
+		actions.submit(running && (event.metaKey || event.ctrlKey));
+		return true;
+	}
+
+	/** Pasted: pictures and files given with what is said; words at length (a log, an output) a chip, sent after it. */
+	function pasted(event: ClipboardEvent): boolean {
+		const transfer = event.clipboardData;
+		if (!transfer) return false;
+		const words = transfer.getData('text/plain');
+		if (words.split('\n').length >= PASTE_LINES || words.length >= PASTE_CHARACTERS) {
+			actions.paste(words);
+			return true;
+		}
+		const given = filesIn(transfer);
+		if (!given.length) return false;
+		void actions.addFiles(given);
+		// A picture copied with words (from a page): the words pasted too.
+		return !words;
+	}
+
+	const handlers = useRef<PromptEditorHost>(null);
+	handlers.current = {
+		changed(markdown, at) {
+			if (markdown !== draft) {
+				actions.type(markdown);
+				setMentionsClosed(false);
+			}
+			setCaret(at);
+		},
+		key: keyDown,
+		paste: pasted,
+		drop(event) {
+			const dragged = chatsDragged(event.dataTransfer);
+			if (dragged.length) {
+				setDropping(false);
+				actions.nameChats(dragged);
+				return true;
+			}
+			const given = event.dataTransfer ? filesIn(event.dataTransfer) : [];
+			if (!given.length) return false;
+			setDropping(false);
+			void actions.addFiles(given);
+			return true;
+		},
+		focused: (focus) => setMentionsClosed(!focus),
+	};
+
+	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
+	const used = conversation?.usage;
+	return (
+		<div
+			className={cn('ai-composer', dropping && 'is-dropping')}
+			onDragOver={(event) => {
+				if (![...event.dataTransfer.items].some((item) => item.kind === 'file') && ![...event.dataTransfer.types].includes(CHATS_DRAGGED)) return;
+				event.preventDefault();
+				event.dataTransfer.dropEffect = 'copy';
+				setDropping(true);
+			}}
+			onDragLeave={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+			}}
+			onDrop={(event) => {
+				setDropping(false);
+				// Taken by the input already.
+				if (event.defaultPrevented) return;
+				const dragged = chatsDragged(event.dataTransfer);
+				if (dragged.length) {
+					event.preventDefault();
+					actions.nameChats(dragged);
+					return;
+				}
+				const given = filesIn(event.dataTransfer);
+				if (!given.length) return;
+				event.preventDefault();
+				void actions.addFiles(given);
+			}}
+		>
+			<p className={cn('ai-status', status.error && 'is-error')} role="status">
+				{status.text}
+				{status.error && status.retry && (
+					<>
+						{' '}
+						<button type="button" className="ai-status-fix" onClick={actions.retryStatus}>
+							{t('重试')}
+						</button>
+					</>
+				)}
+				{status.error && (
+					<>
+						{' '}
+						<SettingsFix />
+					</>
+				)}
+			</p>
+			{/* What the AI waits for the author to answer, and its plan in a line: above the input, not scrolled away. */}
+			<Docks />
+			{/*
+			 * Said while it worked, to be said once it is done: each clicked, back in the input to be changed; said in
+			 * between (插话, to one that takes words while it works: what it does goes on); said now (what it does
+			 * stopped); taken back.
+			 */}
+			{queued.length > 0 && (
+				<div className="ai-queue" aria-label={t('排队要说的话')}>
+					{queued.map((said) => (
+						<div key={said.id} className="ai-queued">
+							<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
+								{said.text}
+							</button>
+							{conversation?.canSteer && conversation.state === 'running' && steerable(said) && (
+								<button type="button" title={t('现在就告诉它，不打断它正在做的事')} onClick={() => void actions.steerQueued(said.id)}>
+									{t('插话')}
+								</button>
+							)}
+							<button type="button" title={t('停下它正在做的事，先说这句')} onClick={() => actions.sayNow(said.id)}>
+								{t('立刻发')}
+							</button>
+							<button type="button" className="ai-chip-remove" aria-label={t('取回这句')} title={t('取回这句')} onClick={() => actions.unqueue(said.id)}>
+								×
+							</button>
+						</div>
+					))}
+				</div>
+			)}
+			{/* What was quoted of the conversation, said before what is said next. */}
+			{quotes.map((quote, at) => (
+				<div key={at} className="ai-quote-row">
+					<Markdown className="ai-quote" text={quote} />
+					<button type="button" className="ai-chip-remove" aria-label={t('不引用这段')} onClick={() => actions.unquote(at)}>
+						×
+					</button>
+				</div>
+			))}
+			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
+			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+			{/* What is told with what is said: the article open, what is selected in it, the articles named with @, pictures. */}
+			<div className="ai-context" hidden={!chips.length}>
+				{chips}
+			</div>
+			{commands.length > 0 && !choices.length && (
+				<div className="ai-mention-menu" role="listbox" aria-label={t('命令')}>
+					{commands.map((entry, index) => (
+						<button
+							key={entry.name}
+							type="button"
+							role="option"
+							aria-selected={index === current}
+							className={cn('ai-mention ai-command', index === current && 'is-current')}
+							onMouseDown={(event) => {
+								event.preventDefault();
+								command(entry.name);
+							}}
+						>
+							<span>/{entry.name}</span>
+							<span className="ai-mention-slug">{entry.description || entry.hint}</span>
+						</button>
+					))}
+				</div>
+			)}
+			{choices.length > 0 && (
+				<div className="ai-mention-menu" role="listbox" aria-label={needle ? t('页面') : t('最近')}>
+					{!needle && <div className="ai-mention-heading">{t('最近')}</div>}
+					{choices.map((choice, index) => (
+						<button
+							key={choiceKey(choice)}
+							type="button"
+							role="option"
+							aria-selected={index === current}
+							data-kind={choice.kind}
+							className={cn('ai-mention', choice.kind === 'chat' && 'ai-mention-chat', index === current && 'is-current')}
+							// Chosen before the input loses its caret.
+							onMouseDown={(event) => {
+								event.preventDefault();
+								mention(choice);
+							}}
+						>
+							{choice.kind === 'page' ? (
+								<>
+									<span>{choice.entry.title}</span>
+									<span className="ai-mention-slug">{choice.entry.slug}</span>
+								</>
+							) : (
+								<>
+									<span>{choice.chat.title || t('新对话')}</span>
+									<span className="ai-mention-slug">{t('对话')}</span>
+								</>
+							)}
+						</button>
+					))}
+				</div>
+			)}
+			<PromptInput
+				draft={draft}
+				editor={editor}
+				handlers={handlers}
+				// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
+				// article (a word in between goes alone), said once it is done.
+				placeholder={running ? (conversation?.canSteer && !(open && !selectionLeftOut && selected) ? t('插话：它会尽快看到（Enter）') : t('排队：它做完这一轮就发（Enter）')) : t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')}
+			/>
+			<div className="ai-composer-bar">
+				<span className="ai-usage">{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}</span>
+				{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+				<ModelMenu state={state} actions={actions} />
+				<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
+					{running ? '■' : '↑'}
+				</button>
+			</div>
+		</div>
+	);
+}

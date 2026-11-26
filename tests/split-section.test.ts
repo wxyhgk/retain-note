@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Schema } from 'prosemirror-model';
 
 import { filesNamed } from '@blog/document/files-named.ts';
-import { headingSection } from '../src/studio/editor/split-section.ts';
+import { headingSection } from '../src/retainnote/editor/split-section.ts';
 
 const schema = new Schema({
 	nodes: {

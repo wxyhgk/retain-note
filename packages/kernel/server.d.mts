@@ -1,10 +1,10 @@
 /**
- * `ctx.server`, the Studio's dev server (node.mjs `serverKernel`): what a
- * plugin's server.mjs may know of the Studio and do with its articles.
+ * `ctx.server`, the RetainNote's dev server (node.mjs `serverKernel`): what a
+ * plugin's server.mjs may know of the RetainNote and do with its articles.
  */
 
 /** The articles' folders, checked: a plugin never builds a path into them by hand. */
-export type StudioFiles = {
+export type RetainNoteFiles = {
 	/** The folder of an article (its name checked); it may not exist. */
 	articleFolder(slug: string): string;
 	/** A path inside `root`; throws (400) if the segments would leave it. */
@@ -13,23 +13,23 @@ export type StudioFiles = {
 	writeText(path: string, text: string): Promise<void>;
 };
 
-export type StudioServer = {
+export type RetainNoteServer = {
 	/** The project (this repository). */
 	projectRoot: string;
 	/** The articles' folder (blog/; the browser tests' copy when testing). */
 	blogRoot: string;
-	/** The Studio's settings (.studio-settings.json, kept out of git): a plugin keeps its own key in it. */
+	/** The RetainNote's settings (.studio-settings.json, kept out of git): a plugin keeps its own key in it. */
 	settingsFile: string;
-	/** Where a plugin keeps private state (`.studio-<name>.json`, kept out of git). */
+	/** Where a plugin keeps private state (`.retainnote-<name>.json`, kept out of git). */
 	privateFile(name: string): string;
 	/** The browser tests run this server: their own articles, nothing started for nothing. */
 	testing: boolean;
-	files: StudioFiles;
+	files: RetainNoteFiles;
 	/** The server's log. */
 	logger: { info(message: string): void; warn(message: string): void };
 	/**
 	 * Tells the author something of itself, where they are (主动告诉你: at the Mac the page says it; away, their
-	 * channels): sent once per `key`, as the Studio's settings say. None where nothing can be told (tests).
+	 * channels): sent once per `key`, as the RetainNote's settings say. None where nothing can be told (tests).
 	 */
 	notify?(notice: { kind: 'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found'; title: string; body?: string; key?: string | null; urgent?: boolean }): Promise<unknown>;
 	/** An article's title (null when it has none, or is not there). */
@@ -38,6 +38,6 @@ export type StudioServer = {
 
 declare module '@deepseek-ai/cordis' {
 	interface Context {
-		server: StudioServer;
+		server: RetainNoteServer;
 	}
 }

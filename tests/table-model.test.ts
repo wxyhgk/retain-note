@@ -8,8 +8,8 @@ import {
 	matchArticles,
 	readSettings,
 	sortArticles,
-} from '../src/studio/pages/table-model.ts';
-import type { ArticleSummary } from '../src/studio/types.ts';
+} from '../src/retainnote/pages/table-model.ts';
+import type { ArticleSummary } from '../src/retainnote/types.ts';
 
 const articles: ArticleSummary[] = [
 	{ slug: 'hf', title: 'Hartree–Fock 方程', draft: false, kind: 'post', tags: ['量子化学', 'HF'], pubDate: '2026-08-09', description: '从头推导', modified: 300 },

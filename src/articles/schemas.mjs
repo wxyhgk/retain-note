@@ -13,22 +13,22 @@ export function createArticleFrontmatterSchema(image = null) {
 		heroImage: heroImage.optional(),
 		// The page's icon: an emoji, shown above the title and in the lists.
 		icon: z.string().trim().min(1).max(16).optional(),
-		// The page uses the full width (tables, long formulas), on the blog and in the Studio.
+		// The page uses the full width (tables, long formulas), on the blog and in the RetainNote.
 		wide: z.boolean().optional(),
-		// Its headings numbered as the Studio shows them (1, 1.1…), never written in them.
+		// Its headings numbered as the RetainNote shows them (1, 1.1…), never written in them.
 		numbered: z.boolean().optional(),
 		tags: z.array(z.string()).default([]),
 		draft: z.boolean().default(false),
 		kind: z.enum(['wiki', 'post']).default('post'),
-		// The page it is under (its folder name), in the Studio's tree of pages and the blog's path to it: the
+		// The page it is under (its folder name), in the RetainNote's tree of pages and the blog's path to it: the
 		// pages are each in a folder of their own, side by side; this alone says what is under what.
 		parent: z.string().trim().min(1).optional(),
-		// Where it goes among the pages under the same page (smaller first), as it was dragged in the Studio's tree;
+		// Where it goes among the pages under the same page (smaller first), as it was dragged in the RetainNote's tree;
 		// pages without one come after, by title.
 		order: z.number().optional(),
 		// Formula macros of this article, over the site's (@blog/math/macros.json): `\\Ha: \\hat{H}`.
 		macros: z.record(z.string(), z.string()).optional(),
-		// A database (the Studio's 数据库, as Notion's): the pages under it its rows, its columns a ```database block in
+		// A database (the RetainNote's 数据库, as Notion's): the pages under it its rows, its columns a ```database block in
 		// it (@blog/database/blocks.mjs).
 		type: z.enum(['database']).optional(),
 		// Its values as a row of the database it is under: `{ "方法": "B3LYP", "能量": -76.4 }`.
@@ -44,7 +44,7 @@ export function createArticleFrontmatterSchema(image = null) {
 	});
 }
 
-export const studioArticleFrontmatterSchema = createArticleFrontmatterSchema();
+export const retainnoteArticleFrontmatterSchema = createArticleFrontmatterSchema();
 
 export function parseArticleSource(source) {
 	if (typeof source !== 'string') throw new TypeError('文章内容必须是文本');
@@ -121,7 +121,7 @@ export function articleMacros(source) {
 
 export function validateArticleSource(source) {
 	const { frontmatter } = parseArticleSource(source);
-	return studioArticleFrontmatterSchema.safeParse(frontmatter);
+	return retainnoteArticleFrontmatterSchema.safeParse(frontmatter);
 }
 
 /** What each property must be, said as the author needs to hear it. */
@@ -158,7 +158,7 @@ export function articleProblems(source) {
 		const reason = error instanceof Error ? error.message.split('\n', 1)[0] : '';
 		return [`属性的 YAML 写错了${reason ? `：${reason}` : ''}`];
 	}
-	const result = studioArticleFrontmatterSchema.safeParse(frontmatter);
+	const result = retainnoteArticleFrontmatterSchema.safeParse(frontmatter);
 	if (result.success) return [];
 	const fields = [...new Set(result.error.issues.map((issue) => String(issue.path[0] ?? '')))];
 	return fields.map((field) => PROPERTY_PROBLEMS[field] ?? `属性 ${field} 无效`);
@@ -168,7 +168,7 @@ export function isPublishedArticle(entry) {
 	return entry?.data?.draft !== true;
 }
 
-/** The day `date` is where the Studio runs (`2026-11-03`), not in UTC: a page made at 7 in the morning in China is of that day. */
+/** The day `date` is where the RetainNote runs (`2026-11-03`), not in UTC: a page made at 7 in the morning in China is of that day. */
 export function localDay(date = new Date()) {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }

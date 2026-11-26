@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // A block dragged by its handle with the mouse, and what is left after it is let go.
 
@@ -8,7 +8,7 @@ test.beforeEach(() => resetFixture());
 
 test('a block dropped elsewhere: the caret at its end, nothing left selected, no handle where it was', async ({ page }) => {
 	appendToFixture('\n第一段可以拖动。\n\n第二段在这里。\n\n第三段在下面。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const first = editor(page).getByText('第一段可以拖动。', { exact: true });
 	await editor(page).getByText('第三段在下面。', { exact: true }).scrollIntoViewIfNeeded();
 	const box = (await first.boundingBox())!;
@@ -36,7 +36,7 @@ test('a block dropped elsewhere: the caret at its end, nothing left selected, no
 
 test('a block dragged with the mouse to the right edge of another: the two side by side', async ({ page }) => {
 	appendToFixture('\n左边这一段。\n\n拖到右边去。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const moving = editor(page).getByText('拖到右边去。', { exact: true });
 	await moving.scrollIntoViewIfNeeded();
 	const box = (await moving.boundingBox())!;
@@ -59,7 +59,7 @@ test('a block dragged with the mouse to the right edge of another: the two side 
 
 test('moving down past blocks, the handle stays shown, going from block to block, not out between them', async ({ page }) => {
 	appendToFixture('\n第一段。\n\n第二段，长一点的文字。\n\n## 一个标题\n\n- 列表一\n- 列表二\n\n最后一段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const first = editor(page).getByText('第一段。', { exact: true });
 	await editor(page).getByText('最后一段。', { exact: true }).scrollIntoViewIfNeeded();
 	const a = (await first.boundingBox())!;
@@ -77,7 +77,7 @@ test('moving down past blocks, the handle stays shown, going from block to block
 
 test('in columns, the way from a block on the right to its handle keeps the handle there', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div>\n\n左栏一。\n\n</div>\n<div>\n\n右栏一。\n\n</div>\n</div>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const right = editor(page).getByText('右栏一。', { exact: true });
 	await right.scrollIntoViewIfNeeded();
 	const r = (await right.boundingBox())!;
@@ -99,7 +99,7 @@ test('in columns, the way from a block on the right to its handle keeps the hand
 
 test('the handle selects as Esc does; in blocks selected already, it keeps them all', async ({ page }) => {
 	appendToFixture('\n甲段。\n\n乙段。\n\n丙段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const jia = editor(page).getByText('甲段。', { exact: true });
 	await editor(page).getByText('丙段。', { exact: true }).scrollIntoViewIfNeeded();
 	const handle = page.locator('.milkdown-block-handle');
@@ -130,7 +130,7 @@ test('the handle selects as Esc does; in blocks selected already, it keeps them 
 
 test('blocks selected, dragged by the handle of one of them: they all move', async ({ page }) => {
 	appendToFixture('\n甲段。\n\n乙段。\n\n丙段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段。', { exact: true }).click();
 	await page.keyboard.press('Escape');
@@ -151,7 +151,7 @@ test('blocks selected, dragged by the handle of one of them: they all move', asy
 
 test('left of the handle there is room to drag and select blocks', async ({ page }) => {
 	appendToFixture('\n甲段。\n\n乙段。\n\n丙段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段。', { exact: true }).scrollIntoViewIfNeeded();
 	const jia = (await editor(page).getByText('甲段。', { exact: true }).boundingBox())!;
 	const bing = (await editor(page).getByText('丙段。', { exact: true }).boundingBox())!;

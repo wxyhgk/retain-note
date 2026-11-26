@@ -1,7 +1,7 @@
 /**
  * What a ```widget says to what it is in, as events on its figure (plugins/widget/widget-host.ts sends them): what it
  * asks the AI (`note.ask`), what it is at now (`note.tell`), and, as it starts, what it is given. The AI panel takes
- * them for its conversation, the Studio for the article's; on the blog no one does.
+ * them for its conversation, the RetainNote for the article's; on the blog no one does.
  */
 
 /** `WidgetAsk`: what a widget asks the AI, for the reader; cancelled when it is taken (said, or put in the AI's input). */

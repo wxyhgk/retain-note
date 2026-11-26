@@ -1,4 +1,4 @@
-/* Callouts (`> [!TIP]`) as Notion draws them, on the blog and in the Studio: gray, the icon telling the kinds apart. */
+/* Callouts (`> [!TIP]`) as Notion draws them, on the blog and in the RetainNote: gray, the icon telling the kinds apart. */
 .callout {
 	--callout-tint: 120, 119, 116;
 	display: flex;

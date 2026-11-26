@@ -10,7 +10,7 @@ import { trimmedDiff } from './item-text.mjs';
 /** @typedef {import('@agentclientprotocol/sdk/unstable').SessionUpdate} SessionUpdate */
 /** @typedef {Omit<import('@agentclientprotocol/sdk').ToolCallUpdate, '_meta' | 'status'> & {
  *   status?: ToolItem['status'] | null,
- *   _meta?: { terminal_output_delta?: { data?: unknown }, terminal_exit?: { exit_code?: number | null }, studio?: { subagents?: ToolItem['subagents'] } } | null
+ *   _meta?: { terminal_output_delta?: { data?: unknown }, terminal_exit?: { exit_code?: number | null }, retainnote?: { subagents?: ToolItem['subagents'] } } | null
  * }} ToolUpdate */
 
 /**
@@ -112,7 +112,7 @@ export class Transcript {
 				this.put({ kind: 'plan', id: 'plan', entries: update.entries ?? [] }, true);
 				return true;
 			case 'notice': {
-				const meta = /** @type {{ passing?: unknown, retry?: unknown } | undefined} */ (update._meta?.studio);
+				const meta = /** @type {{ passing?: unknown, retry?: unknown } | undefined} */ (update._meta?.retainnote);
 				this.add({ kind: 'notice', id: randomUUID(), severity: update.severity, title: update.title, description: update.description ?? '', ...(meta?.passing ? { passing: true } : {}), ...(retryOf(meta?.retry) ?? {}) });
 				return true;
 			}
@@ -176,7 +176,7 @@ export class Transcript {
 		const exit = update._meta?.terminal_exit;
 		if (exit) item.exitCode = exit.exit_code ?? null;
 		// Subagents it runs (pi-agent.mjs subagentsOf), each as it is now: shown apart, not folded in with the steps.
-		const subagents = update._meta?.studio?.subagents;
+		const subagents = update._meta?.retainnote?.subagents;
 		if (Array.isArray(subagents)) item.subagents = subagents;
 		// When it began and ended: how long a command took, said beside it (as vibex says it, of the long ones only).
 		item.startedAt ??= Date.now();

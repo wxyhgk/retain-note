@@ -301,7 +301,7 @@
 		};
 		button('复制', () => copy(item.text), true);
 		button('跳到笔记', () => jump(item, item.places[0]));
-		button('插入到当前文章', () => studio.insert(`\`\`\`${item.language || ''}\n${item.text.replace(/\n$/u, '')}\n\`\`\``).then(() => studio.toast('已插入'), (error) => studio.toast(error.message)));
+		button('插入到当前文章', () => retainnote.insert(`\`\`\`${item.language || ''}\n${item.text.replace(/\n$/u, '')}\n\`\`\``).then(() => retainnote.toast('已插入'), (error) => retainnote.toast(error.message)));
 		head.append(title, actions);
 		const places = document.createElement('div');
 		places.className = 'places';
@@ -323,7 +323,7 @@
 
 	function copy(text) {
 		navigator.clipboard.writeText(text).then(
-			() => studio.toast('已复制'),
+			() => retainnote.toast('已复制'),
 			() => {
 				const area = document.createElement('textarea');
 				area.value = text;
@@ -331,7 +331,7 @@
 				area.select();
 				document.execCommand('copy');
 				area.remove();
-				studio.toast('已复制');
+				retainnote.toast('已复制');
 			},
 		);
 	}
@@ -339,7 +339,7 @@
 	/** To the note it is in: at the block (its first line), or at where the file is named in it. */
 	function jump(item, place) {
 		const find = place.path ?? firstLine(item.text);
-		studio.openPage(place.slug, { find }).catch((error) => studio.toast(error.message));
+		retainnote.openPage(place.slug, { find }).catch((error) => retainnote.toast(error.message));
 	}
 
 	function select(id) {
@@ -363,7 +363,7 @@
 
 	async function load() {
 		try {
-			state.items = await studio.notes.code();
+			state.items = await retainnote.notes.code();
 		} catch (error) {
 			$('list').textContent = `读不到笔记里的代码：${error.message}`;
 			return;
@@ -423,6 +423,6 @@
 			if (item) jump(item, item.places[0]);
 		}
 	});
-	studio.notes.onChange(load);
+	retainnote.notes.onChange(load);
 	load();
 </script>

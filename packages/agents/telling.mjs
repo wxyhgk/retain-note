@@ -3,7 +3,7 @@
  * What an agent is told besides the author's words, and how: the host's to say (its conventions: where an article's
  * writing rules are, how titles become links, how what it adds is marked), given to AgentSessions as `tell`, used by
  * each conversation and by the AI in the editor (inline-ai.mjs). `plainTell` is what is told when the host gives
- * none: the plainest saying of it, no host's conventions. The Studio's is src/studio/server/ai/studio-agents.mjs.
+ * none: the plainest saying of it, no host's conventions. The RetainNote's is src/retainnote/server/ai/retainnote-agents.mjs.
  *
  * What the author said, whole (`saidWhole`: what they quoted before their words, what they pasted after) is this
  * package's: it is what a conversation tells its agent, what 问问 tells its own (ai-aside.mjs), and what a page of a
@@ -13,7 +13,7 @@ import { goalSaid } from './goal.mjs';
 
 /**
  * Where the author is, as a conversation is told it (paths from its folder). The host's tell may know more of it
- * (the Studio's: each article's ai/brief.md, the widgets in the answers).
+ * (the RetainNote's: each article's ai/brief.md, the widgets in the answers).
  * @typedef {object} PromptContext
  * @property {{ slug?: string, title: string, path: string, brief?: string | null }} [article] the article open (its ai/brief.md, or null for none)
  * @property {{ start: number, end: number, text: string, words?: string, cut?: boolean }} [selection] the lines of it selected, and the words selected of them
@@ -25,7 +25,7 @@ import { goalSaid } from './goal.mjs';
  *   (note.tell): each its title, and its value as JSON
  * @property {import('./goal.mjs').Goal} [goal] the conversation's goal (/goal), told each turn (goal.mjs goalSaid)
  * @property {boolean} [cite] the host asks each answer to say where in the notes what it says comes from (its words
- *   for it, if any: the Studio's, `[slug#L12-L18]`; plainTell: none)
+ *   for it, if any: the RetainNote's, `[slug#L12-L18]`; plainTell: none)
  * @property {Array<{ title: string, body?: string, at: number, conversation?: string | null, page?: string | null }>} [notices]
  *   what the host told the author (a phone's notice) since the conversation last spoke, put in it as it came: told once
  * @property {Array<{ by: string, answer: string, turns: Array<{ question: string, answer: string }> }>} [opinions]
@@ -43,14 +43,14 @@ import { goalSaid } from './goal.mjs';
  * How a host tells its agents what goes with what the author says.
  * @typedef {object} Tell
  * @property {(where: PromptContext, part?: 'all' | 'standing' | 'message') => string} context where the author is, as
- *   put after what was said (`all`); pi in the Studio's process takes `standing` (where the author is) into its
+ *   put after what was said (`all`); pi in the RetainNote's process takes `standing` (where the author is) into its
  *   system prompt and `message` (what goes with this one thing said) after it. Empty when there is nothing to tell.
  * @property {(told: string) => string} untold what an agent was told (a title it made of it), without what `context`
  *   added after the author's words
  * @property {(article: { title: string, path: string }) => string} editing how the AI in the editor is told what it
  *   helps change (inline-ai.mjs `promptFor`): its first line
  * @property {(text: string) => ({ title: string, kind?: string, input?: unknown, run: () => Promise<{ context?: Record<string, unknown>, output?: string, failed?: boolean }> } | null)} [before]
- *   what the host does before the agent is told `text`, if anything (the Studio: the page a link said alone is to,
+ *   what the host does before the agent is told `text`, if anything (the RetainNote: the page a link said alone is to,
  *   read): shown as a step (`title`, an ACP tool `kind`), what it found (`context`) told with what was said
  */
 

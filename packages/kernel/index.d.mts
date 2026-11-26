@@ -3,7 +3,7 @@ export { Context, Service } from '@deepseek-ai/cordis';
 
 export declare const PluginState: Readonly<{ PENDING: 0; LOADING: 1; ACTIVE: 2; FAILED: 3; DISPOSED: 4; UNLOADING: 5 }>;
 
-/** A plugin module of one environment (plugins/<name>/build.mjs, page.ts, studio.ts, server.mjs). */
+/** A plugin module of one environment (plugins/<name>/build.mjs, page.ts, retainnote.ts, server.mjs). */
 export type PluginModule = {
 	name?: string;
 	inject?: string[] | Record<string, unknown>;

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { locale, matchLocale, registerLocale, setLocale, setLocaleResolver, t } from '../index.mjs';
 import { translatable, untranslated } from '../scan.mjs';
-import { readWords, studioSources } from '../sources.mjs';
+import { readWords, retainnoteSources } from '../sources.mjs';
 
 const projectRoot = resolve(import.meta.dirname, '../../..');
 
@@ -52,9 +52,9 @@ test('scan: t() arguments, and Chinese outside t()', () => {
 	assert.throws(() => translatable('t(`第 ${n} 页`)'));
 });
 
-test("the Studio's code has no Chinese left outside t() (or marked i18n-ignore)", async () => {
+test("the RetainNote's code has no Chinese left outside t() (or marked i18n-ignore)", async () => {
 	const left: string[] = [];
-	for (const path of await studioSources(projectRoot)) {
+	for (const path of await retainnoteSources(projectRoot)) {
 		for (const piece of (await readWords(projectRoot, path)).untranslated) left.push(`${path}:${piece.line} ${piece.text}`);
 	}
 	assert.deepEqual(left, []);

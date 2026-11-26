@@ -1,6 +1,6 @@
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 
-import type { FrontmatterSlice, MarkdownBlockSlice, StudioDocument } from './types.ts';
+import type { FrontmatterSlice, MarkdownBlockSlice, RetainNoteDocument } from './types.ts';
 
 type SourceLine = {
 	start: number;
@@ -217,7 +217,7 @@ export function reparseBodyBlocks(before: { body: string; blocks: readonly Markd
  * Creates a lossless, raw-first document view. Parsing records source ranges but
  * never normalizes Markdown, YAML, HTML, whitespace, or line endings.
  */
-export function parseStudioDocument(source: string): StudioDocument {
+export function parseRetainNoteDocument(source: string): RetainNoteDocument {
 	const preambleRaw = source.startsWith('\uFEFF') ? '\uFEFF' : '';
 	const contentStart = preambleRaw.length;
 	const frontmatter = splitFrontmatter(source, contentStart);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { applyPreset, describeRule, inferPreset, type ScheduleRule } from '../src/studio/ai/automations/schedule-rules.ts';
+import { applyPreset, describeRule, inferPreset, type ScheduleRule } from '../src/retainnote/ai/automations/schedule-rules.ts';
 
 const daily: ScheduleRule = { unit: 'daily', interval: 1, hour: 8, minute: 5, weekdays: null, monthDays: null };
 

@@ -37,7 +37,7 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * For a formula being typed in the Studio (`marks`): the editor's own `\htmlClass{pm-math-…}` marks trusted too (the
+ * For a formula being typed in the RetainNote (`marks`): the editor's own `\htmlClass{pm-math-…}` marks trusted too (the
  * caret, the part it is in, the empty places), and not warned of as not standard.
  */
 const markOptions = {

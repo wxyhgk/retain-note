@@ -1,12 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, openStudio, resetFixture, scienceBlock, writeFixtureFile } from './studio.ts';
+import { appendToFixture, openRetainNote, resetFixture, scienceBlock, writeFixtureFile } from './retainnote.ts';
 
 // A 3D molecule (fast-mol) turned, its view saved in the article (article.views.json) and shown so when it opens again;
 // a view 3Dmol saved before is kept in the file but not read.
 
-const VIEWS = () => `${process.env.RETAINNOTE_BLOG_DIR}/studio-fixture/article.views.json`;
+const VIEWS = () => `${process.env.RETAINNOTE_BLOG_DIR}/retainnote-fixture/article.views.json`;
 const savedViews = () => JSON.parse(readFileSync(VIEWS(), 'utf8')).molecules as Record<string, { format: string; view: unknown; display?: Record<string, unknown> }>;
 
 test.beforeEach(() => resetFixture());
@@ -25,7 +25,7 @@ async function turn(page: Page): Promise<void> {
 }
 
 test('a turned molecule’s view is saved in the article and shown so when it opens again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const controls = water(page).locator('.chem-view-controls');
 	await expect(water(page).locator('.chem-stage canvas')).toBeVisible();
 	await expect(controls.locator('span')).toHaveText('使用自动视角');
@@ -50,7 +50,7 @@ test('a turned molecule’s view is saved in the article and shown so when it op
 });
 
 test('a view 3Dmol saved before is kept in the file, the molecule drawn from its own view', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await turn(page);
 	await water(page).getByRole('button', { name: '保存视角到页面' }).click();
 	await expect(water(page).locator('.chem-view-controls span')).toHaveText('视角已写入页面配置');
@@ -96,7 +96,7 @@ async function bluePixels(page: Page): Promise<number> {
 test('a cube’s surfaces follow its display (a phase hidden, the molecule drawn otherwise), saved with its view', async ({ page }) => {
 	writeFixtureFile('assets/p.cube', pOrbitalCube());
 	appendToFixture('\n```cube\n@file ./assets/p.cube\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const cube = scienceBlock(page, 'Cube');
 	await cube.locator('.chem-stage canvas').scrollIntoViewIfNeeded();
 	await expect(cube.locator('.chem-stage canvas')).toBeVisible();
@@ -122,7 +122,7 @@ test('a cube’s surfaces follow its display (a phase hidden, the molecule drawn
 });
 
 test('turned again once the block is selected (a still click selects it): it turns, the block is not dragged away', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const canvas = water(page).locator('.chem-stage canvas');
 	await expect(canvas).toBeVisible();
 	// Drags begun and let go on (not stopped by the time they reach the window): the block dragged away.

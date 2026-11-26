@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
-// Several Studios side by side, each with its own copy of everything a test writes to (the articles, the drive, the
+// Several RetainNotes side by side, each with its own copy of everything a test writes to (the articles, the drive, the
 // server's root), the test files shared out among them: each has its own dev server and browser, so a few less than the
 // cores (6 on this machine of 10: the whole suite in 4½ minutes, against 15 or more one at a time). E2E_WORKERS=n to choose.
 const workers = Math.max(1, Number(process.env.E2E_WORKERS ?? Math.min(6, Math.floor(availableParallelism() * 0.6))));
@@ -39,7 +39,7 @@ function headlessShell(): string | undefined {
 if (!process.env.E2E_SLOTS_READY) {
 	// One run at a time on these ports: a second one would empty the first one's folders under it.
 	for (let slot = 0; slot < workers; slot += 1) {
-		const lock = join(tmpdir(), `studio-e2e-${portOf(slot)}.lock`);
+		const lock = join(tmpdir(), `retainnote-e2e-${portOf(slot)}.lock`);
 		const holder = existsSync(lock) ? Number(readFileSync(lock, 'utf8')) : 0;
 		let alive = false;
 		try {
@@ -55,14 +55,14 @@ if (!process.env.E2E_SLOTS_READY) {
 	const named = process.argv.findIndex((arg) => arg === '--browser' || arg.startsWith('--browser='));
 	process.env.E2E_BROWSER = named < 0 ? 'chromium' : process.argv[named].includes('=') ? process.argv[named].split('=')[1] : process.argv[named + 1];
 	for (let slot = 0; slot < workers; slot += 1) {
-		process.env[`RETAINNOTE_BLOG_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-e2e-'));
-		// The drive (资料库) the Studio shows: a folder of its own, filled by the tests.
-		process.env[`RETAINNOTE_DRIVE_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'studio-drive-'));
+		process.env[`RETAINNOTE_BLOG_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'retainnote-e2e-'));
+		// The drive (资料库) the RetainNote shows: a folder of its own, filled by the tests.
+		process.env[`RETAINNOTE_DRIVE_DIR_${slot}`] = mkdtempSync(join(tmpdir(), 'retainnote-drive-'));
 		// With E2E_ISOLATED=1, where the server's own root is made (server.mjs): the tests write plugins into its copy,
 		// never into the repository. The same place at every run (one per port), emptied first: Vite keys its cache of
 		// bundled dependencies on the root's path, so a new one each run bundled them all again.
 		if (process.env.E2E_ISOLATED === '1') {
-			const parent = join(tmpdir(), `studio-e2e-root-${portOf(slot)}`);
+			const parent = join(tmpdir(), `retainnote-e2e-root-${portOf(slot)}`);
 			rmSync(parent, { recursive: true, force: true });
 			mkdirSync(parent, { recursive: true });
 			process.env[`E2E_ROOT_PARENT_${slot}`] = parent;
@@ -72,7 +72,7 @@ if (!process.env.E2E_SLOTS_READY) {
 }
 
 // In a worker, its slot's (Playwright numbers them from 0, and a worker started again after a failure keeps its
-// number): what the tests read (studio.ts, the specs) is that slot's.
+// number): what the tests read (retainnote.ts, the specs) is that slot's.
 const slot = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 process.env.RETAINNOTE_BLOG_DIR = process.env[`RETAINNOTE_BLOG_DIR_${slot}`];
 process.env.RETAINNOTE_DRIVE_DIR = process.env[`RETAINNOTE_DRIVE_DIR_${slot}`];
@@ -101,7 +101,7 @@ export default defineConfig({
 		...Array.from({ length: workers }, (_, slot) => ({
 			command: 'node tests/e2e/server.mjs',
 			cwd: fileURLToPath(new URL('../..', import.meta.url)),
-			url: `http://localhost:${portOf(slot)}/studio`,
+			url: `http://localhost:${portOf(slot)}/retainnote`,
 			env: {
 				E2E_PORT: String(portOf(slot)),
 				RETAINNOTE_BLOG_DIR: process.env[`RETAINNOTE_BLOG_DIR_${slot}`] ?? '',

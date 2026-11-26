@@ -7,7 +7,7 @@ import {
 	editFixture,
 	editor,
 	inlineFormulas,
-	openStudio,
+	openRetainNote,
 	popup,
 	popupInput,
 	removeArticle,
@@ -15,7 +15,7 @@ import {
 	savedMarkdown,
 	saveStatus,
 	writeArticle,
-} from './studio.ts';
+} from './retainnote.ts';
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 	}
 	// An article longer than the screen: what is far down it is drawn after it is shown (near-screen.ts).
 	if (test.info().title.includes('far down')) appendToFixture(`\n${Array.from({ length: 150 }, (_, index) => `第 ${index + 1} 段。`).join('\n\n')}\n\n最后 $y_{far}$。\n\n$$\nz_{far}\n$$\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('the article opens clean, with every formula drawn', async ({ page }) => {
@@ -297,7 +297,7 @@ test('formulas far down an article being opened are drawn after it is shown, wit
 test('an article with a formula whose $$ is written against it (as an AI writes it) opens with that formula drawn', async ({ page }) => {
 	writeArticle('glued-formula', '---\ntitle: 贴着写的公式\npubDate: 2026-10-27\ndraft: true\n---\n\n前面。\n\n$$\\begin{aligned}\na &= b \\\\\n&= c\n\\end{aligned}$$\n\n后面 $x$ 是正文。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.locator('#article-list').getByText('贴着写的公式', { exact: true }).click();
 		const body = page.locator('#crepe-editor .milkdown .ProseMirror');
 		await expect(body.locator('.pm-display-math .katex')).toHaveCount(1);

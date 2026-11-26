@@ -13,7 +13,7 @@ export default function remarkBlocks({ blocks = null } = {}) {
 	return (tree, file) => {
 		visit(tree, 'code', (node, index, parent) => {
 			if (!parent || index === undefined) return;
-			// A ```database (the Studio's: the pages under the page as a table) is not on the blog yet: left out, not
+			// A ```database (the RetainNote's: the pages under the page as a table) is not on the blog yet: left out, not
 			// shown as its settings.
 			if (node.lang === 'database') {
 				parent.children.splice(index, 1);

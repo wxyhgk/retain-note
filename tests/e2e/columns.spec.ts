@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Columns, as Notion has them: made from the slash menu, written as `<div class="columns">` around Markdown.
 
@@ -18,7 +18,7 @@ async function save(page: Page): Promise<string> {
 const TWO = '<div class="columns">\n<div>\n\n左栏\n\n</div>\n<div>\n\n右栏\n\n- 一\n- 二\n\n</div>\n</div>\n';
 
 test('两栏 from the slash menu: two columns side by side, the caret in the first; written as HTML around Markdown', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
@@ -47,7 +47,7 @@ test('两栏 from the slash menu: two columns side by side, the caret in the fir
 
 test('columns in the file are drawn as columns; an edit in one leaves the rest of the file as it was', async ({ page }) => {
 	appendToFixture(`\n${TWO}`);
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(column(page, 1).locator('li')).toHaveCount(2);
 	await column(page, 0).getByText('左栏').click();
 	await page.keyboard.press('End');
@@ -57,7 +57,7 @@ test('columns in the file are drawn as columns; an edit in one leaves the rest o
 
 test('⌫ in an empty column takes it away; with one left, its blocks are back in the article', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div>\n\n甲\n\n</div>\n<div>\n\n</div>\n<div>\n\n丙\n\n</div>\n</div>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(columns(page).locator('> .column')).toHaveCount(3);
 	await column(page, 1).click();
 	await page.keyboard.press('Backspace');
@@ -105,7 +105,7 @@ const rightEdgeOf = (page: Page, text: string) => async () => {
 
 test('a block dropped on the right edge of another goes beside it: two columns, an upright line showing where', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await dragBlock(page, '乙段落。', rightEdgeOf(page, '甲段落'), async () => {
 		await expect(page.locator('.columns-drop-line')).toBeVisible();
 		// Not the line between blocks as well.
@@ -124,7 +124,7 @@ test('a block dropped on the right edge of another goes beside it: two columns, 
 
 test('the block of a column dragged out leaves no empty column behind', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div>\n\n甲\n\n</div>\n<div>\n\n乙\n\n</div>\n</div>\n\n尾段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await dragBlock(page, '甲', async () => {
 		const box = (await editor(page).getByText('尾段。', { exact: true }).boundingBox())!;
 		// In the margin left of the blocks, where a drag from the handle is.
@@ -136,7 +136,7 @@ test('the block of a column dragged out leaves no empty column behind', async ({
 
 test('the gap between two columns is dragged to make one wider; ＋ adds a column', async ({ page }) => {
 	appendToFixture(`\n${TWO}`);
-	await openStudio(page);
+	await openRetainNote(page);
 	await columns(page).scrollIntoViewIfNeeded();
 	const left = (await column(page, 0).boundingBox())!;
 	const right = (await column(page, 1).boundingBox())!;
@@ -199,7 +199,7 @@ const right = (locator: Locator) => async () => {
 
 test('code, a widget and a chemistry block go beside a line, and a line beside them', async ({ page }) => {
 	appendToFixture('\n```python\nprint(1)\n```\n\n```widget title="小" height=160\n<p>hi</p>\n```\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const code = editor(page).locator('.milkdown-code-block').filter({ hasText: 'print(1)' });
 	const widget = editor(page).locator('.milkdown-code-block').filter({ has: page.locator('.note-widget, iframe') }).last();
 	const line = (text: string) => editor(page).getByText(text, { exact: true });

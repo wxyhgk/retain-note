@@ -51,27 +51,27 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 // AgentSessions 还可以给 afterTurn：(session, turn) => void，面板里的对话每一轮正常说完时告诉宿主（turn 是这一轮的条目，从作者的话起）；
 // 宿主可以用 session.addItem / putItem / removeItem 在对话里放自己的条目（不告诉 AI），比如 RetainNote 的「记住这条？」（memory 条目）
 // beforeTurn：(session) => 要多告诉 AI 的（PromptContext 的字段，比如 memory），每一轮开头问一次；turnOver：(session) => void，每一轮结束（不管怎么结束）告诉宿主。
-// RetainNote 用这两个做「记忆」（src/studio/server/ai/agent-memory.mjs）：开头把记忆的目录带给 AI（自己留着会话的 AI 只说一次，变了再说），结束时看这一轮往记忆里写了什么（remembered 条目，能撤销）
-// changed：(session, event) => void，面板里的对话每一个变化（和跟随它的页面收到的一样，第一个 all 除外）告诉宿主；RetainNote 用它在作者不在电脑前时说 AI 在等他（src/studio/server/notify/session-notices.mjs）
+// RetainNote 用这两个做「记忆」（src/retainnote/server/ai/agent-memory.mjs）：开头把记忆的目录带给 AI（自己留着会话的 AI 只说一次，变了再说），结束时看这一轮往记忆里写了什么（remembered 条目，能撤销）
+// changed：(session, event) => void，面板里的对话每一个变化（和跟随它的页面收到的一样，第一个 all 除外）告诉宿主；RetainNote 用它在作者不在电脑前时说 AI 在等他（src/retainnote/server/notify/session-notices.mjs）
 ```
 
-- `inProcess`：RetainNote 在 `src/plugins/studio-dev.mjs` 里传 `src/studio/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_studio/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 RetainNote：它给 pi 的工具是 RetainNote 的页面操作（`src/studio/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
-- 要用 `@blog/agents/<文件>.mjs` 引用；RetainNote 的接口在 `src/studio/server/routes/conversations.mjs`。
+- `inProcess`：RetainNote 在 `src/plugins/retainnote-dev.mjs` 里传 `src/retainnote/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_retainnote/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 RetainNote：它给 pi 的工具是 RetainNote 的页面操作（`src/retainnote/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
+- 要用 `@blog/agents/<文件>.mjs` 引用；RetainNote 的接口在 `src/retainnote/server/routes/conversations.mjs`。
 
 ## 规矩
 
 - 只引用 `node:*`、`@blog/agent-protocol`（类型）、`@blog/i18n`、`@blog/process`、`@agentclientprotocol/sdk` 和 pi 的包。要 RetainNote 的东西，从构造参数传进来。
-- `atomic-write.mjs` 是 `src/studio/server/files/atomic-write.mjs` 的一份拷贝，只有 `atomicWriteText`，没有 `watchWrites`：那些监听者（disk-backups.mjs）只管 `blog/` 里的写入，`chats/` 从来不在 `blog/` 里（`chatsRootOf`），所以对话的写入不用告诉它们。
+- `atomic-write.mjs` 是 `src/retainnote/server/files/atomic-write.mjs` 的一份拷贝，只有 `atomicWriteText`，没有 `watchWrites`：那些监听者（disk-backups.mjs）只管 `blog/` 里的写入，`chats/` 从来不在 `blog/` 里（`chatsRootOf`），所以对话的写入不用告诉它们。
 
 ## 宿主注入什么
 
-包里不认识 RetainNote 的笔记约定（文章的写作要求在 `ai/brief.md`、标题用《》括起来变成链接、对话页面是文章草稿、` ```ask ` 块、`blog/AGENTS.md`）。这些由宿主从构造参数传进来；不传就用包里的默认，没有任何宿主的约定。RetainNote 的那一份在 `src/studio/server/ai/studio-agents.mjs`，在 `src/plugins/studio-dev.mjs`（`tell`、`page`）和 `src/studio/server/routes/conversations.mjs`（`helper`）传进来。
+包里不认识 RetainNote 的笔记约定（文章的写作要求在 `ai/brief.md`、标题用《》括起来变成链接、对话页面是文章草稿、` ```ask ` 块、`blog/AGENTS.md`）。这些由宿主从构造参数传进来；不传就用包里的默认，没有任何宿主的约定。RetainNote 的那一份在 `src/retainnote/server/ai/retainnote-agents.mjs`，在 `src/plugins/retainnote-dev.mjs`（`tell`、`page`）和 `src/retainnote/server/routes/conversations.mjs`（`helper`）传进来。
 
 | 注入点 | 接口 | 默认 | RetainNote 的 |
 |---|---|---|---|
-| `AgentSessions` 的 `tell` | `context(where, part)`：作者在哪里（打开的文章、选中的行、@ 的文章、附的文件、之前的对话在哪、交接的要点），说成一段话，放在作者的话后面（`part` 为 `all`）；进程内的 pi 分两段：`standing` 进系统提示，`message` 跟着这句话。没有要说的给空字符串。`untold(text)`：AI 拿说给它的话起的标题，去掉 `context` 加的部分。`editing(article)`：编辑器里的 AI 的提示词第一行（改的是什么） | `plainTell`：`<context>…</context>` 里平铺直叙（打开的文件、选中的行、提到的文件、附上的文件、交接的要点或之前的话在哪） | `studioTell`：`<retainnote-context>`（旧对话里的 `<studio-context>` 也认），文章的标题和文件、`ai/brief.md`、《》链接、交互模块的状态；「计算化学手记、写法见 blog/AGENTS.md」 |
-| `ChatStore` 的 `page` | `front(record)`：页面开头的 YAML 头，要有 `title:` 一行（还没标题时写 `"新对话"`，有了由包换掉；改名也由包改这一行）；`said(items)`：一轮（或全部）说的话写成 Markdown 块 | `plainPage`：`title`、`created`；作者的话用 `>` 引起来，回答原样 | `studioChatPage`：文章草稿（`pubDate`、`draft: true`），作者的话在 ` ```ask ` 块里，RetainNote 能把它当页面打开 |
-| `noPushEnv` 的 `helper` | git 的 remote helper 名字：推送都改去 `<helper>::`，git 找 PATH 上的 `git-remote-<helper>` | `ai-may-not-push`：PATH 上没有，git 找不到 helper，照样推不出去（只是说不清为什么） | `studio-ai-may-not-push`：仓库 `bin/` 里的脚本，说明推送由作者做（`bin/` 在 AI 程序的 PATH 上） |
+| `AgentSessions` 的 `tell` | `context(where, part)`：作者在哪里（打开的文章、选中的行、@ 的文章、附的文件、之前的对话在哪、交接的要点），说成一段话，放在作者的话后面（`part` 为 `all`）；进程内的 pi 分两段：`standing` 进系统提示，`message` 跟着这句话。没有要说的给空字符串。`untold(text)`：AI 拿说给它的话起的标题，去掉 `context` 加的部分。`editing(article)`：编辑器里的 AI 的提示词第一行（改的是什么） | `plainTell`：`<context>…</context>` 里平铺直叙（打开的文件、选中的行、提到的文件、附上的文件、交接的要点或之前的话在哪） | `retainnoteTell`：`<retainnote-context>`（旧对话里的 `<studio-context>` 也认），文章的标题和文件、`ai/brief.md`、《》链接、交互模块的状态；「计算化学手记、写法见 blog/AGENTS.md」 |
+| `ChatStore` 的 `page` | `front(record)`：页面开头的 YAML 头，要有 `title:` 一行（还没标题时写 `"新对话"`，有了由包换掉；改名也由包改这一行）；`said(items)`：一轮（或全部）说的话写成 Markdown 块 | `plainPage`：`title`、`created`；作者的话用 `>` 引起来，回答原样 | `retainnoteChatPage`：文章草稿（`pubDate`、`draft: true`），作者的话在 ` ```ask ` 块里，RetainNote 能把它当页面打开 |
+| `noPushEnv` 的 `helper` | git 的 remote helper 名字：推送都改去 `<helper>::`，git 找 PATH 上的 `git-remote-<helper>` | `ai-may-not-push`：PATH 上没有，git 找不到 helper，照样推不出去（只是说不清为什么） | `retainnote-ai-may-not-push`：仓库 `bin/` 里的脚本，说明推送由作者做（`bin/` 在 AI 程序的 PATH 上） |
 
 留在包里的、是通用的：
 
@@ -79,10 +79,10 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 - `handoff.mjs` 的交接说明：只说之前的对话有什么（最近几轮、没做完的计划、改过的文件、最后的命令），完整记录在哪由包算出（对话页面相对于对话目录的路径），不提宿主的约定。
 - `ai-aside.mjs` 的问问提示词：只说「这是一段对话、选中了哪几个字、作者问什么、简短回答、不用工具」，不提文章、链接或 RetainNote 的写法。
 - `risky-commands.mjs` 的 `riskOf`：哪些命令要先问作者（推送、删文件夹、丢掉改动、起开发服务器、kill），规则是通用的。
-- 进程内的 pi 用的协议扩展名（`_meta.studioContext`、`_studio/again`、`_studio/steer`）：这是 `AgentSessions` 和 `inProcess` 之间的约定，名字带 studio，但内容是 `tell.context(where, 'standing')`，不是 RetainNote 的写法。
+- 进程内的 pi 用的协议扩展名（`_meta.retainnoteContext`、`_retainnote/again`、`_retainnote/steer`）：这是 `AgentSessions` 和 `inProcess` 之间的约定，名字带 retainnote，但内容是 `tell.context(where, 'standing')`，不是 RetainNote 的写法。
 
 ## 测试
 
-`test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`RETAINNOTE_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 RetainNote 那边（`src/studio/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。包里的测试用假的 `tell`、`page` 和默认的；RetainNote 那一份的文字（给 AI 的话、页面格式、推送 helper）在 `src/studio/server/ai/studio-agents.test.mjs` 里测。
+`test/`，`npm run test:server` 会跑。对话、编辑器里的 AI、问问的测试用浏览器测试的假 AI（`tests/e2e/fake-agents/claude-agent-acp`，按相对路径引用）：它也是 Playwright 配置（`RETAINNOTE_TERMINAL_AGENT_DIR`）和 pdf-ocr 测试要用的，所以留在原处，不搬进包里。pi 在进程里跑的测试在 RetainNote 那边（`src/retainnote/server/ai/pi-agent.test.mjs`），它自己传 `inProcess`。包里的测试用假的 `tell`、`page` 和默认的；RetainNote 那一份的文字（给 AI 的话、页面格式、推送 helper）在 `src/retainnote/server/ai/retainnote-agents.test.mjs` 里测。
 
-导入其他 AI 的对话的测试用 `test/fixtures/session-home`（编出来的会话，来自 ReinAgent 的测试）当作家目录；浏览器测试的服务器也用它（`tests/e2e/server.mjs` 设 `RETAINNOTE_SESSIONS_HOME`），测试不读真的 `~/.claude` 这些。pi 的会话导入后接着说（pi 自己载入原来的会话）在 RetainNote 那边测（`src/studio/server/ai/session-import.test.mjs`）。
+导入其他 AI 的对话的测试用 `test/fixtures/session-home`（编出来的会话，来自 ReinAgent 的测试）当作家目录；浏览器测试的服务器也用它（`tests/e2e/server.mjs` 设 `RETAINNOTE_SESSIONS_HOME`），测试不读真的 `~/.claude` 这些。pi 的会话导入后接着说（pi 自己载入原来的会话）在 RetainNote 那边测（`src/retainnote/server/ai/session-import.test.mjs`）。

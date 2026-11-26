@@ -5,19 +5,18 @@
 #
 #   RETAINNOTE_TEST_HOST=<ssh host> scripts/remote-e2e.sh            the whole suite, split
 #   RETAINNOTE_TEST_HOST=<ssh host> scripts/remote-e2e.sh <args…>    only there: spec files, --repeat-each, -g …
-#   (STUDIO_TEST_HOST, its name before, is read too)
 #
-#   E2E_WORKERS   Studios side by side there (default 24); 6 here, as the config says
+#   E2E_WORKERS   RetainNotes side by side there (default 24); 6 here, as the config says
 #
-# Needs there: node in ~/.local/studio-node, Playwright's headless Chromium with its system libraries, and inotify
-# limits raised (fs.inotify.max_user_instances, max_user_watches): two dozen Studios each watch their folders.
+# Needs there: node in ~/.local/retainnote-node, Playwright's headless Chromium with its system libraries, and inotify
+# limits raised (fs.inotify.max_user_instances, max_user_watches): two dozen RetainNotes each watch their folders.
 # WebKit stays on the Mac: Linux's WebKit is not the one RetainNote.app shows.
 set -uo pipefail
-host=${RETAINNOTE_TEST_HOST:-${STUDIO_TEST_HOST:-}}
+host=${RETAINNOTE_TEST_HOST:-}
 [[ -n $host ]] || { echo 'set RETAINNOTE_TEST_HOST to the ssh host to run on' >&2; exit 2; }
 workers=${E2E_WORKERS:-24}
 root=$(git rev-parse --show-toplevel)
-dir=notes-studio-test
+dir=retainnote-test
 cd "$root"
 
 # What only passes on the Mac: changes on disk seen by its file events (Linux's recursive fs.watch misses them), ⌘
@@ -30,13 +29,13 @@ mac_only=(
 
 remote() {
 	rsync -az --delete \
-		--exclude=node_modules --exclude=.retainnote-cache --exclude=.studio-cache --exclude=.studio-local.json --exclude=.studio-settings.json \
+		--exclude=node_modules --exclude=.retainnote-cache --exclude=.studio-cache --exclude=.retainnote-local.json --exclude=.studio-local.json --exclude=.studio-settings.json \
 		--exclude=test-results --exclude=test-results-remote --exclude=playwright-report \
-		--exclude='tools/*/target' --exclude=tools/studio-app/gen --exclude=third_party/siyuan --exclude=.DS_Store \
+		--exclude='tools/*/target' --exclude=tools/retainnote-app/gen --exclude=third_party/siyuan --exclude=.DS_Store \
 		--exclude=.deps-sum --exclude=e2e.log \
 		"$root/" "$host:$dir/" || return 1
 	local args=${(j: :)${(q)@}}
-	ssh "$host" "set -o pipefail; export PATH=\$HOME/.local/studio-node/bin:\$PATH; cd ~/$dir || exit 1
+	ssh "$host" "set -o pipefail; export PATH=\$HOME/.local/retainnote-node/bin:\$PATH; cd ~/$dir || exit 1
 		# Dependencies again only when the lockfiles changed.
 		sum=\$(cat package-lock.json third_party/milkdown/pnpm-lock.yaml | sha1sum)
 		if [ \"\$sum\" != \"\$(cat .deps-sum 2>/dev/null)\" ]; then
@@ -45,7 +44,7 @@ remote() {
 			echo \"\$sum\" > .deps-sum || exit 1
 		fi
 		rm -rf test-results
-		# Two dozen Studios, each with its watchers and a Vite: more open files than the 1024 a shell is given.
+		# Two dozen RetainNotes, each with its watchers and a Vite: more open files than the 1024 a shell is given.
 		ulimit -n 65536
 		E2E_ISOLATED=1 E2E_WORKERS=$workers nice -n 10 npx playwright test -c tests/e2e/playwright.config.ts --reporter=line $args > e2e.log 2>&1 && exit 0
 		# What failed, again a few at a time: what only fails under the load of the whole run passes then.

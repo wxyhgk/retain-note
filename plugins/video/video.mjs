@@ -13,8 +13,8 @@ import { isLocalOnly, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mj
  *     ```
  *
  * A video of the article (`./assets/…`, rules.mjs) stays on the author's
- * machine: the Studio plays it, the blog shows its cover. A link to a video on
- * Bilibili or YouTube is shown by their player, in the Studio and on the blog.
+ * machine: the RetainNote plays it, the blog shows its cover. A link to a video on
+ * Bilibili or YouTube is shown by their player, in the RetainNote and on the blog.
  */
 
 export const VIDEO_LANGUAGE = 'video';
@@ -92,7 +92,7 @@ function seconds(text) {
 /**
  * The player of a video on Bilibili or YouTube, from its address as copied from the browser
  * (`bilibili.com/video/BV…?p=2&t=30`, `youtube.com/watch?v=…&t=90`, `youtu.be/…`, `/shorts/…`);
- * null for any other address. Bilibili's short links (b23.tv) are opened in the Studio first.
+ * null for any other address. Bilibili's short links (b23.tv) are opened in the RetainNote first.
  * @returns {OnlineVideo | null}
  */
 export function onlineVideo(src) {
@@ -139,7 +139,7 @@ export function onlineVideo(src) {
 export function videoProblem(video) {
 	if (!video.src) return t('视频还没有选文件或填链接');
 	if (onlineVideo(video.src)) return '';
-	if (/^https?:\/\/b23\.tv\//iu.test(video.src)) return t('B 站的短链接要先打开成完整链接（在 Studio 里填一次就好）：{src}', { src: video.src });
+	if (/^https?:\/\/b23\.tv\//iu.test(video.src)) return t('B 站的短链接要先打开成完整链接（在 RetainNote 里填一次就好）：{src}', { src: video.src });
 	if (/^https?:/iu.test(video.src)) return t('只认 B 站和 YouTube 的视频链接：{src}', { src: video.src });
 	if (!localVideo(video.src)) return t('视频文件要放在页面的 assets/ 里（mp4、mov、webm…）：{src}', { src: video.src });
 	return '';
@@ -149,9 +149,9 @@ const text = (value) => ({ type: 'text', value });
 const element = (tagName, properties, children = []) => ({ type: 'element', tagName, properties, children });
 
 /**
- * The video, as a HAST tree: the build puts it in the page, the Studio draws it in the editor.
+ * The video, as a HAST tree: the build puts it in the page, the RetainNote draws it in the editor.
  * A player for a video online; for a video of the article, its cover (the blog: `play` off) or
- * the video itself (the Studio: `play` on). `fileUrl` gives where a file of the article is served.
+ * the video itself (the RetainNote: `play` on). `fileUrl` gives where a file of the article is served.
  *
  * @param {Video} video
  * @param {{ fileUrl: (path: string) => string, play?: boolean }} options

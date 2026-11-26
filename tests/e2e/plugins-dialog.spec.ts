@@ -2,9 +2,9 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openSettings, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
-// 插件: each plugin turned on or off in the Studio, at once, and kept so.
+// 插件: each plugin turned on or off in the RetainNote, at once, and kept so.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 
@@ -24,7 +24,7 @@ async function openPlugins(page: Page): Promise<void> {
 }
 
 test('the plugins are listed, with what each is and how it is doing', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openPlugins(page);
 	await expect(row(page, 'job')).toContainText('计算块');
 	await expect(row(page, 'job')).toContainText('构建 · 博客页面 · RetainNote · 开发服务器');
@@ -33,8 +33,8 @@ test('the plugins are listed, with what each is and how it is doing', async ({ p
 	await expect(toggle(page, 'job')).toBeChecked();
 });
 
-test('a plugin turned off leaves the Studio at once, stays off, and comes back when turned on', async ({ page }) => {
-	await openStudio(page);
+test('a plugin turned off leaves the RetainNote at once, stays off, and comes back when turned on', async ({ page }) => {
+	await openRetainNote(page);
 	await page.evaluate(() => {
 		(window as any).notReloaded = true;
 	});

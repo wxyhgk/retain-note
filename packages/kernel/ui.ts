@@ -2,10 +2,10 @@ import { t } from '@blog/i18n/index.mjs';
 import { Context, Service } from './index.mjs';
 
 /**
- * The Studio's own places for plugins: a tab in the right column
+ * The RetainNote's own places for plugins: a tab in the right column
  * (`ctx.panels`) and commands (`ctx.commands`) run from a shortcut, the
  * slash menu, the page's ⋯ menu or a button in the left column. Both are
- * lists the Studio draws (src/studio/plugin-ui.ts) and is told of
+ * lists the RetainNote draws (src/retainnote/plugin-ui.ts) and is told of
  * when they change; what a plugin registered goes with it.
  */
 
@@ -26,14 +26,14 @@ const KEY_NAME = /^[a-z][\w-]*$/u;
  * leaves it (another tab chosen, the column shut): what only matters on
  * screen can wait meanwhile.
  */
-export type StudioPanel = {
-	/** Its name (lowercase letters, digits, - and _); `ctx.studio.showPanel(key)` opens it. */
+export type RetainNotePanel = {
+	/** Its name (lowercase letters, digits, - and _); `ctx.retainnote.showPanel(key)` opens it. */
 	key: string;
 	/** The tab's name (shown on hover when it has an icon). */
 	label: string;
 	/** An SVG, or a character, for its tab; none, the tab shows its label. */
 	icon?: string;
-	/** Among the plugins' tabs, after the Studio's own (files, terminal, drive): the smaller first. */
+	/** Among the plugins' tabs, after the RetainNote's own (files, terminal, drive): the smaller first. */
 	order?: number;
 	draw(pane: HTMLElement): void | (() => void);
 	/** The pane is on screen now (also right after the first `draw`). */
@@ -42,8 +42,8 @@ export type StudioPanel = {
 	hidden?(pane: HTMLElement): void;
 };
 
-/** The Studio's own tabs: no plugin's can be called so. */
-export const STUDIO_PANELS = ['ai', 'files', 'terminal', 'drive'] as const;
+/** The RetainNote's own tabs: no plugin's can be called so. */
+export const RETAINNOTE_PANELS = ['ai', 'files', 'terminal', 'drive'] as const;
 
 /** Calls each listener; one that throws does not keep the others from hearing. */
 function tell(listeners: Set<() => void>): void {
@@ -58,7 +58,7 @@ function tell(listeners: Set<() => void>): void {
 
 /** `ctx.panels`: the plugins' tabs in the right column. */
 export class Panels extends Service {
-	readonly panels: StudioPanel[] = [];
+	readonly panels: RetainNotePanel[] = [];
 	readonly listeners = new Set<() => void>();
 
 	constructor(ctx: Context) {
@@ -66,9 +66,9 @@ export class Panels extends Service {
 	}
 
 	/** Adds this tab until the plugin goes; a wrong or taken key throws at once. */
-	register(panel: StudioPanel): () => Promise<void> {
+	register(panel: RetainNotePanel): () => Promise<void> {
 		if (!KEY_NAME.test(panel?.key ?? '')) throw new UiError(t('面板的 key 要用小写字母开头，只含字母、数字、- 和 _：{key}', { key: panel?.key }));
-		if ((STUDIO_PANELS as readonly string[]).includes(panel.key)) throw new UiError(t('面板 {key} 是 RetainNote 自己的', { key: panel.key }));
+		if ((RETAINNOTE_PANELS as readonly string[]).includes(panel.key)) throw new UiError(t('面板 {key} 是 RetainNote 自己的', { key: panel.key }));
 		if (this.panels.some((entry) => entry.key === panel.key)) throw new UiError(t('已经有叫 {key} 的面板了', { key: panel.key }));
 		if (typeof panel.label !== 'string' || !panel.label.trim()) throw new UiError(t('面板 {key} 要有 label', { key: panel.key }));
 		if (typeof panel.draw !== 'function') throw new UiError(t('面板 {key} 要有 draw(pane)', { key: panel.key }));
@@ -84,7 +84,7 @@ export class Panels extends Service {
 	}
 
 	/** The tabs, in their order (then in the order they came). */
-	list(): StudioPanel[] {
+	list(): RetainNotePanel[] {
 		return this.panels.map((panel, index) => ({ panel, index })).sort((a, b) => (a.panel.order ?? 0) - (b.panel.order ?? 0) || a.index - b.index).map(({ panel }) => panel);
 	}
 
@@ -102,7 +102,7 @@ export const COMMAND_PLACES: readonly CommandPlace[] = ['slash', 'page-menu', 's
 /** What a command was run from: its keys, one of its places, or another plugin (`ctx.commands.run`). */
 export type CommandContext = { from: 'keys' | CommandPlace | 'call' };
 
-export type StudioCommand = {
+export type RetainNoteCommand = {
 	/** Its name (lowercase letters, digits, . - and _), unique: `plugin.action` is a good one. */
 	id: string;
 	/** What it shows as (in the slash menu, the ⋯ menu, the left column). */
@@ -115,16 +115,16 @@ export type StudioCommand = {
 	keys?: string;
 	/** Where it shows, besides its keys. */
 	places?: CommandPlace[];
-	/** In the slash menu, the `/…` typed is taken away first; the editor is `ctx.studio.editor`. */
+	/** In the slash menu, the `/…` typed is taken away first; the editor is `ctx.retainnote.editor`. */
 	run(context: CommandContext): void | Promise<void>;
 };
 
 /** A shortcut, read: the key (a letter or digit in lowercase, or a name as `KeyboardEvent.key` has it) and what is held. */
 export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
 
-/** The Studio's and the editor's own shortcuts, and the browser's everyone knows: no plugin gets them. */
+/** The RetainNote's and the editor's own shortcuts, and the browser's everyone knows: no plugin gets them. */
 export const RESERVED_KEYS: readonly string[] = [
-	// The Studio: find, find, save, save, ask AI.
+	// The RetainNote: find, find, save, save, ask AI.
 	'Mod-k', 'Mod-p', 'Mod-s', 'Mod-Enter', 'Mod-j',
 	// The editor: bold, italic, inline code, strikethrough, undo, redo, select all; a block copied, moved;
 	// Milkdown's headings, lists, code block, quote, indent.
@@ -186,7 +186,7 @@ const COMMAND_NAME = /^[a-z][\w.-]*$/u;
 
 /** `ctx.commands`: commands of plugins, run from their keys or their places. */
 export class Commands extends Service {
-	readonly commands: Array<{ command: StudioCommand; shortcut: Shortcut | null }> = [];
+	readonly commands: Array<{ command: RetainNoteCommand; shortcut: Shortcut | null }> = [];
 	readonly listeners = new Set<() => void>();
 
 	constructor(ctx: Context) {
@@ -194,7 +194,7 @@ export class Commands extends Service {
 	}
 
 	/** Adds this command until the plugin goes; a wrong or taken id or shortcut throws at once. */
-	register(command: StudioCommand): () => Promise<void> {
+	register(command: RetainNoteCommand): () => Promise<void> {
 		const id = command?.id;
 		if (!COMMAND_NAME.test(id ?? '')) throw new UiError(t('命令的 id 要用小写字母开头，只含字母、数字、.、- 和 _：{id}', { id }));
 		if (this.commands.some((entry) => entry.command.id === id)) throw new UiError(t('已经有叫 {id} 的命令了', { id }));
@@ -222,17 +222,17 @@ export class Commands extends Service {
 		}, `commands.register(${id})`);
 	}
 
-	get(id: string): StudioCommand | null {
+	get(id: string): RetainNoteCommand | null {
 		return this.commands.find((entry) => entry.command.id === id)?.command ?? null;
 	}
 
 	/** The commands, in the order they came; those shown in `place` only, if it is given. */
-	list(place?: CommandPlace): StudioCommand[] {
+	list(place?: CommandPlace): RetainNoteCommand[] {
 		return this.commands.map((entry) => entry.command).filter((command) => !place || (command.places ?? []).includes(place));
 	}
 
 	/** The command this key press is the shortcut of, if any. */
-	forKey(event: KeyPress): StudioCommand | null {
+	forKey(event: KeyPress): RetainNoteCommand | null {
 		return this.commands.find((entry) => entry.shortcut && matchesShortcut(entry.shortcut, event))?.command ?? null;
 	}
 

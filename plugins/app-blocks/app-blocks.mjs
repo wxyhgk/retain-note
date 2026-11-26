@@ -1,6 +1,6 @@
 /**
  * The blocks the author's apps give the articles (apps/<id>/app.json's `blocks`: docs/apps-design.md): a fence of their
- * own (```structura), its state the fence's body. In the Studio an app's page shows and changes it; on the blog it is the
+ * own (```structura), its state the fence's body. In the RetainNote an app's page shows and changes it; on the blog it is the
  * picture the page kept for it, in the article's assets/, named by what the block holds (so a block changed has another
  * picture, and one the same has the same).
  */

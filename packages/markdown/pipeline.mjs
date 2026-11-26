@@ -13,7 +13,7 @@ import { articleSyntax } from './syntax.mjs';
 
 /**
  * How an article's Markdown becomes its page: the blog's build, and the
- * Studio's check before publishing, run these plugins, so what they report
+ * RetainNote's check before publishing, run these plugins, so what they report
  * there is what the page would show.
  */
 

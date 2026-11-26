@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { blockSheet, BUILT_MOL, closeSheet, openSource, openStudio, resetFixture, retainmolFrame, savedMarkdown, scienceBlock, sheetTab } from './studio.ts';
+import { blockSheet, BUILT_MOL, closeSheet, openSource, openRetainNote, resetFixture, retainmolFrame, savedMarkdown, scienceBlock, sheetTab } from './retainnote.ts';
 
 // A flat structure (SMILES, a 2D SDF) is drawn in its sheet, in the structure
 // editor (chem-structura); what is drawn is written back a moment later.
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 const editorIn = (page: Page) => blockSheet(page).locator('.science-sheet-editor .chem-app');
@@ -99,7 +99,7 @@ test('a SMILES made 3D: RetainMol is given its flat structure, and the block bec
 	await expect.poll(savedMarkdown).toContain(`\`\`\`sdf\n${BUILT_MOL}\n\`\`\``);
 });
 
-test('everything deleted, ⌫ once more is not "back": the Studio stays (WebKit, the Mac app’s browser, would go back)', async ({ page }) => {
+test('everything deleted, ⌫ once more is not "back": the RetainNote stays (WebKit, the Mac app’s browser, would go back)', async ({ page }) => {
 	await scienceBlock(page, 'SDF').locator('.science-block-preview').dblclick();
 	const editor = editorIn(page);
 	await expect(editor).toBeVisible();

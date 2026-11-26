@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+
+import { t } from '@blog/i18n/index.mjs';
+import { cn } from '@retainnote/lib/utils';
+import { setTheme, themeChoice, type ThemeChoice } from '../../common/theme';
+import { DEFAULT_TEXT_SIZE, setTextSize, TEXT_SIZES, textSize } from '../../common/text-size';
+
+/** 设置 › 外观: light, dark, or the system's (followed as it changes); the article's text size; shown at once. */
+export function ThemeSettings() {
+	const [chosen, setChosen] = useState(themeChoice);
+	const [size, setSize] = useState(textSize);
+	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
+		{ id: 'system', label: t('跟随系统'), icon: Monitor },
+		{ id: 'light', label: t('亮色'), icon: Sun },
+		{ id: 'dark', label: t('暗色'), icon: Moon },
+	];
+	return (
+		<div className="flex flex-col gap-6">
+			<div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('外观')}>
+				{choices.map((choice) => (
+					<button
+						key={choice.id}
+						type="button"
+						role="radio"
+						data-theme-choice={choice.id}
+						aria-checked={chosen === choice.id}
+						className={cn(
+							'flex h-20 flex-col items-center justify-center gap-2 rounded-lg border border-border text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
+							chosen === choice.id && 'border-foreground font-medium text-foreground',
+						)}
+						onClick={() => {
+							setTheme(choice.id);
+							setChosen(choice.id);
+						}}
+					>
+						<choice.icon aria-hidden className="size-5" />
+						{choice.label}
+					</button>
+				))}
+			</div>
+			<section className="flex flex-col gap-2">
+				<h3 className="text-[13px] font-medium text-foreground">{t('正文字号')}</h3>
+				<p className="text-xs text-muted-foreground">{t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}</p>
+				<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('正文字号')}>
+					{TEXT_SIZES.map((each) => (
+						<button
+							key={each}
+							type="button"
+							role="radio"
+							data-text-size={each}
+							aria-checked={size === each}
+							className={cn(
+								'h-8 min-w-12 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
+								size === each && 'border-foreground font-medium text-foreground',
+							)}
+							onClick={() => {
+								setTextSize(each);
+								setSize(each);
+							}}
+						>
+							{each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : each}
+						</button>
+					))}
+				</div>
+			</section>
+		</div>
+	);
+}

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { RetainmolHost } from '../retainmol-host.mjs';
 
 async function fixture(t) {
-	const folder = await mkdtemp(join(tmpdir(), 'studio-retainmol-'));
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-retainmol-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	const checkout = join(folder, 'RetainMol');
 	await mkdir(join(checkout, 'apps', 'retainmol'), { recursive: true });
@@ -48,7 +48,7 @@ test('RetainMol is found where the settings say, or beside the repository; a fol
 	assert.equal(await host.root(), checkout);
 });
 
-test('built once into the Studio’s cache and served from there; built again only when its code changed', async (t) => {
+test('built once into the RetainNote’s cache and served from there; built again only when its code changed', async (t) => {
 	const { project, settingsFile, cacheDir } = await fixture(t);
 	const code = { commit: 'abc\n', status: '', diff: '' };
 	const tools = fakeTools(code);

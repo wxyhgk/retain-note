@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Where the block handle is as the pointer goes about, as SiYuan has it: in the room around blocks it
 // stays where it is, with a button held there is none, with blocks selected it is only theirs.
@@ -18,7 +18,7 @@ async function expectHandleAt(page: Page, box: { y: number; height: number }) {
 
 test('in the gap between columns, and beside the items of a list, the handle stays on the block it was on', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div>\n\n左栏甲\n\n左栏乙\n\n</div>\n<div>\n\n右栏\n\n</div>\n</div>\n\n- 第一项\n- 第二项\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const left = editor(page).getByText('左栏乙', { exact: true });
 	await left.scrollIntoViewIfNeeded();
 	const leftBox = (await left.boundingBox())!;
@@ -41,7 +41,7 @@ test('in the gap between columns, and beside the items of a list, the handle sta
 
 test('with the button held (text being selected) there is no handle; let go, it is back at once', async ({ page }) => {
 	appendToFixture('\n一段可以选中的文字。\n\n下一段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const text = editor(page).getByText('一段可以选中的文字。', { exact: true });
 	await text.scrollIntoViewIfNeeded();
 	const box = (await text.boundingBox())!;
@@ -56,7 +56,7 @@ test('with the button held (text being selected) there is no handle; let go, it 
 
 test('with blocks selected, the handle is only on them', async ({ page }) => {
 	appendToFixture('\n甲段。\n\n乙段。\n\n丙段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段。', { exact: true }).click();
 	await page.keyboard.press('Escape');

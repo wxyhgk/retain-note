@@ -16,8 +16,8 @@
  */
 
 import { knownBodyBlocks } from './merge.ts';
-import { parseMarkdownBodyBlocks, parseStudioDocument, reparseBodyBlocks } from './parse.ts';
-import { replaceStudioDocumentBody } from './serialize.ts';
+import { parseMarkdownBodyBlocks, parseRetainNoteDocument, reparseBodyBlocks } from './parse.ts';
+import { replaceRetainNoteDocumentBody } from './serialize.ts';
 import { commonLengths } from './text-diff.ts';
 import type { MarkdownBlockSlice } from './types.ts';
 
@@ -304,7 +304,7 @@ export type SourceMerge = BodyMerge & {
 
 /** Merges three versions of an article's file. */
 export function mergeSources(base: string, mine: string, theirs: string): SourceMerge {
-	const [b, m, t] = [base, mine, theirs].map(parseStudioDocument) as [ReturnType<typeof parseStudioDocument>, ReturnType<typeof parseStudioDocument>, ReturnType<typeof parseStudioDocument>];
+	const [b, m, t] = [base, mine, theirs].map(parseRetainNoteDocument) as [ReturnType<typeof parseRetainNoteDocument>, ReturnType<typeof parseRetainNoteDocument>, ReturnType<typeof parseRetainNoteDocument>];
 	const head = (document: typeof b) => document.preambleRaw + (document.frontmatter?.raw ?? '');
 	const [hb, hm, ht] = [head(b), head(m), head(t)];
 	const properties = hm === ht ? (hm === hb ? 'same' : 'mine') : hm === hb ? 'theirs' : ht === hb ? 'mine' : 'theirs-over-mine';
@@ -313,7 +313,7 @@ export function mergeSources(base: string, mine: string, theirs: string): Source
 	return {
 		...body,
 		properties,
-		source: (choices) => replaceStudioDocumentBody(document, body.result(choices)),
-		sourceWithoutIncoming: (choices) => replaceStudioDocumentBody(document, body.withoutIncoming(choices)),
+		source: (choices) => replaceRetainNoteDocumentBody(document, body.result(choices)),
+		sourceWithoutIncoming: (choices) => replaceRetainNoteDocumentBody(document, body.withoutIncoming(choices)),
 	};
 }

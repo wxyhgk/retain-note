@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { FakeEmbeddings } from '../../src/studio/server/semantic/fake-embeddings.mjs';
-import { editor, openSettings, openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { FakeEmbeddings } from '../../src/retainnote/server/semantic/fake-embeddings.mjs';
+import { editor, openSettings, openRetainNote, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
 // 按意思搜 (server/semantic/): ⌘K's 按意思, no model set and then one set in 设置 › AI › 按意思搜, the notes indexed in the
 // background, a passage found by its meaning and opened at its heading. The embeddings service is a stand-in on this
@@ -45,7 +45,7 @@ test.afterEach(async () => {
 });
 
 test('⌘K 按意思: with no model set it says so and leads to the setting; set, a passage found by meaning opens at its heading', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#open-search').click();
 	const find = page.locator('#quick-find-dialog');
 	await expect(find.locator('#quick-find-meaning')).toHaveAttribute('aria-pressed', 'false');

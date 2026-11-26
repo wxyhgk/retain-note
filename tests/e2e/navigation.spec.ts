@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { blogHasArticle, fixtureHas, openStudio, removeArticle, resetFixture, slug, workspaceMenu, writeArticle, writeFixtureFile } from './studio.ts';
+import { blogHasArticle, fixtureHas, openRetainNote, removeArticle, resetFixture, slug, workspaceMenu, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // Getting about as in Notion: ⌘K finds titles and text, ⋯ on a row, the trash.
 
@@ -21,7 +21,7 @@ test.afterAll(() => {
 });
 
 test('⌘K finds an article by its text, and opening it shows where', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.keyboard.press('ControlOrMeta+k');
 	const dialog = page.locator('#quick-find-dialog');
 	await expect(dialog).toBeVisible();
@@ -50,7 +50,7 @@ test('⌘K finds a page by its pinyin, whole, by initials or cut short, a word a
 	writeArticle('pinyin-weekly', '---\ntitle: 周报\nparent: pinyin-parent\npubDate: 2026-10-01\ndraft: true\n---\n\n这周算了过渡态，\n\n虚频只有一个的才是过渡态。\n');
 	writeArticle('pinyin-hf', '---\ntitle: HF 推导\npubDate: 2026-10-01\ndraft: true\n---\n\n自洽场。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.keyboard.press('ControlOrMeta+k');
 		const dialog = page.locator('#quick-find-dialog');
 		const first = dialog.locator('.quick-find-item').first();
@@ -77,7 +77,7 @@ test('⌘K finds a page by its pinyin, whole, by initials or cut short, a word a
 });
 
 test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const item = row(page, TITLE);
 	await item.hover();
 	await item.locator('.page-more').click();
@@ -88,7 +88,7 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }) => {
 	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-trash'), { recursive: true, force: true });
 	writeFixtureFile('img/plot.png', PLOT);
-	await openStudio(page);
+	await openRetainNote(page);
 	page.on('dialog', (dialog) => void dialog.accept(dialog.defaultValue()));
 
 	await page.locator('.file-row', { hasText: 'plot.png' }).click({ button: 'right' });
@@ -116,7 +116,7 @@ test('the trash lists deleted files and articles, puts them back, or deletes the
 test('‹ and › in the bar go back to the page open before, and forward again', async ({ page }) => {
 	writeArticle('nav-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		const title = page.locator('#breadcrumb-title');
 		await expect(page.locator('#go-back')).toBeDisabled();
 		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
@@ -137,7 +137,7 @@ test('an article gone back to is where it was read, not at its top (kept after a
 	writeArticle('nav-long', `---\ntitle: 长文\npubDate: 2026-10-01\ndraft: true\n---\n\n${paragraphs}\n`);
 	writeArticle('nav-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n\n| 甲 | 乙 |\n| --- | --- |\n| 一 | 二 |\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		const title = page.locator('#breadcrumb-title');
 		const scroller = page.locator('.editor-scroll');
 		const fifty = page.locator('.ProseMirror p', { hasText: /^第 50 段。$/u });
@@ -178,7 +178,7 @@ test('an article gone back to is where it was read, not at its top (kept after a
 		await expect(title).toHaveText('长文');
 		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
 
-		await page.goto('/studio?article=nav-long');
+		await page.goto('/retainnote?article=nav-long');
 		await expect(title).toHaveText('长文');
 		await expect.poll(async () => Math.abs((await fromTop()) - left)).toBeLessThan(4);
 	} finally {

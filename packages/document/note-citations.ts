@@ -1,6 +1,6 @@
 /**
  * Where in the notes what an AI says comes from: `[slug#L12-L18]` (or `[slug#L12]`) right after a claim, the lines of
- * that article's index.md it read. The AIs are told to write them (studio-agents.mjs `CITE_RULE`); the panel draws each
+ * that article's index.md it read. The AIs are told to write them (retainnote-agents.mjs `CITE_RULE`); the panel draws each
  * as a chip that shows the lines and goes to them (ai-markdown.ts, CitePeek.tsx); what sums a conversation up, or
  * remembers from it, reads the answers without them (`withoutCitations`).
  *

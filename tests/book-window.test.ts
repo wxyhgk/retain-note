@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BookText, CHUNK, formulaCount, isBook } from '../src/studio/editor/book-window.ts';
+import { BookText, CHUNK, formulaCount, isBook } from '../src/retainnote/editor/book-window.ts';
 
 /** A book of `pages` pages: a heading, paragraphs with formulas, a display formula, a list. */
 function book(pages: number): string {

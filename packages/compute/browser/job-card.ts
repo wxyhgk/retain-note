@@ -7,11 +7,11 @@ import { formatDuration, isFinished, runDuration, structureThumbnail, type RunRe
  * A job as the page shows it, in two lines: its name, how its run is going
  * or how it ended; then a few numbers (or where a run is, or why it failed)
  * beside its structure drawn small. Everything else is in its sheet. The
- * blog and the Studio draw the same card.
+ * blog and the RetainNote draw the same card.
  */
 export type JobCard = {
 	root: HTMLElement;
-	/** Where the Studio puts its buttons (运行, ⋯). */
+	/** Where the RetainNote puts its buttons (运行, ⋯). */
 	actions: HTMLElement;
 	/** `reading`: its summary is still being read (not there yet, rather than nothing found). */
 	paint(state: { title: string; describe: string; record: RunRecord | null; summary: RunSummary | null; reading?: boolean }): void;

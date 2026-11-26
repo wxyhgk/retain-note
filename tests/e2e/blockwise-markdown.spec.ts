@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, caretAfter, editor, openStudio, resetFixture, saveStatus, savedMarkdown } from './studio.ts';
+import { appendToFixture, caretAfter, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown } from './retainnote.ts';
 
-// The editor writes its Markdown a block at a time, remembered by block (blockwise-markdown.ts), and the Studio merges
+// The editor writes its Markdown a block at a time, remembered by block (blockwise-markdown.ts), and the RetainNote merges
 // only round the change (merge.ts): an edit saved changes the characters typed, and nothing else, however the blocks
 // beside it are written, in an article of any length.
 
@@ -48,7 +48,7 @@ test.beforeEach(() => resetFixture());
 test('an edit between lists, code, HTML and a table saves the characters typed and nothing else', async ({ page }) => {
 	appendToFixture(NEIGHBOURS);
 	const before = savedMarkdown();
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretAfter(page, '改这里');
 	await page.keyboard.type('一');
 	await caretAfter(page, '也改这里');
@@ -62,7 +62,7 @@ test('in a long article, a formula is drawn once it comes near the screen, and a
 	const paragraphs = Array.from({ length: 450 }, (_, index) => `第 ${index + 1} 段，$x_{${index}}$ 在这里。`);
 	appendToFixture(`\n${paragraphs.join('\n\n')}\n`);
 	const before = savedMarkdown();
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(editor(page)).toHaveClass(/\bis-long\b/u);
 	// Far down, its LaTeX till then (near-screen.ts).
 	const last = editor(page).locator('p', { hasText: '第 450 段' });

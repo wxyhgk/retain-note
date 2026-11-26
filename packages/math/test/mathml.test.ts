@@ -15,7 +15,7 @@ test('a formula as MathML alone, its TeX kept as alttext', () => {
 
 test('a display formula is a block; mhchem and the macros in use work; \\label goes', () => {
 	assert.match(formulaMathml(String.raw`\int_0^1 x\,dx \label{eq:a}`, true)!, /^<math [^>]*display="block"/u);
-	// The TeX as written stays in alttext (pasted back into the Studio it is the formula again); not drawn.
+	// The TeX as written stays in alttext (pasted back into the RetainNote it is the formula again); not drawn.
 	assert.equal(formulaMathml(String.raw`x \label{eq:a}`, true)!.replace(/^<math[^>]*>/u, ''), '<mrow><mi>x</mi></mrow></math>');
 	assert.match(formulaMathml(String.raw`\ce{H2O}`, false)!, /<mi mathvariant="normal">H<\/mi>/u);
 	useMacros({ '\\E': '\\mathcal{E}' });

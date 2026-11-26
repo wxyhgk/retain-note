@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { isFolded, pageTree, visibleOrder } from '../src/studio/pages/tree/page-tree.ts';
-import type { ArticleSummary } from '../src/studio/types.ts';
+import { isFolded, pageTree, visibleOrder } from '../src/retainnote/pages/tree/page-tree.ts';
+import type { ArticleSummary } from '../src/retainnote/types.ts';
 
 const page = (slug: string, extra: Partial<ArticleSummary> = {}): ArticleSummary => ({ slug, title: slug, ...extra });
 

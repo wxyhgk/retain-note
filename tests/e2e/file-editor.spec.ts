@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, blockSheet, editor, openSettings, openStudio, resetFixture, sheetTab, slug, writeFixtureFile } from './studio.ts';
+import { appendToFixture, blockSheet, editor, openSettings, openRetainNote, resetFixture, sheetTab, slug, writeFixtureFile } from './retainnote.ts';
 
-// A text file of the article (a script, data) read and changed in the Studio (files/file-editor.ts): from its block in
+// A text file of the article (a script, data) read and changed in the RetainNote (files/file-editor.ts): from its block in
 // the article (编辑, a double-click) and from the 文件 tab; saved back to the file, its preview drawn again.
 
 const onDisk = (path: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, path), 'utf8');
 const code = (page: Page) => blockSheet(page).locator('.file-editor .cm-content');
-/** The Studio asked to open a file with its program (`open`), or to show it in Finder (`reveal`): what it named. */
+/** The RetainNote asked to open a file with its program (`open`), or to show it in Finder (`reveal`): what it named. */
 const asked = (page: Page, action: 'open' | 'reveal') =>
 	page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/api/retainnote/articles/${slug}/${action}`)).then((request) => request.postDataJSON().path as string);
 
@@ -18,7 +18,7 @@ test.beforeEach(() => resetFixture());
 test('a script in the article is a link; a click on it opens it to read and edit, ⌘S saves it to the file', async ({ page }) => {
 	writeFixtureFile('assets/opt.py', 'def step(g):\n    return -g\n');
 	appendToFixture('\n优化器见 [opt.py](./assets/opt.py)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByRole('link', { name: 'opt.py' }).click();
 	await expect(blockSheet(page)).toContainText('assets/opt.py');
 	await expect(code(page)).toContainText('return -g');
@@ -46,7 +46,7 @@ test('how a link to a file opens is chosen for each click: ⌘ with its program,
 	writeFixtureFile('assets/opt.py', 'x = 1\n');
 	writeFixtureFile('assets/paper.pdf', '%PDF-1.4\n');
 	appendToFixture('\n优化器见 [opt.py](./assets/opt.py)，论文见 [paper.pdf](./assets/paper.pdf)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const script = editor(page).getByRole('link', { name: 'opt.py' });
 	let opened = asked(page, 'open');
 	await script.click({ modifiers: ['ControlOrMeta'] });
@@ -54,7 +54,7 @@ test('how a link to a file opens is chosen for each click: ⌘ with its program,
 	const shown = asked(page, 'reveal');
 	await script.click({ modifiers: ['Alt'] });
 	expect(await shown).toBe('assets/opt.py');
-	// A PDF: seen in the Studio too (file-preview.ts).
+	// A PDF: seen in the RetainNote too (file-preview.ts).
 	await editor(page).getByRole('link', { name: 'paper.pdf' }).click();
 	await expect(blockSheet(page).locator('iframe.file-preview-frame')).toHaveAttribute('src', /assets\/paper\.pdf/u);
 	await page.keyboard.press('Escape');
@@ -73,7 +73,7 @@ test('how a link to a file opens is chosen for each click: ⌘ with its program,
 test('closed with changes, they are kept', async ({ page }) => {
 	writeFixtureFile('assets/data.csv', 'x,y\n1,2\n');
 	appendToFixture('\n数据：[data.csv](./assets/data.csv)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByRole('link', { name: 'data.csv' }).click();
 	// A table seen as one first (file-preview.ts); its text a button away.
 	await blockSheet(page).getByRole('button', { name: '编辑文本' }).click();
@@ -87,7 +87,7 @@ test('closed with changes, they are kept', async ({ page }) => {
 
 test('a text file in the 文件 tab opens in the RetainNote to edit, not in a browser tab', async ({ page }) => {
 	writeFixtureFile('assets/run.sh', 'xtb mol.xyz --opt\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const row = page.locator('#file-tree .file-row[data-path="assets/run.sh"]');
 	await row.dblclick();
 	await expect(code(page)).toContainText('xtb mol.xyz --opt');
@@ -102,7 +102,7 @@ test('a text file in the 文件 tab opens in the RetainNote to edit, not in a br
 test('a file written over keeps what it was: 历史版本 shows it, 恢复这个版本 brings it back (what was there kept too)', async ({ page }) => {
 	writeFixtureFile('assets/opt.py', 'v1\n');
 	appendToFixture('\n见 [opt.py](./assets/opt.py)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByRole('link', { name: 'opt.py' }).click();
 	await expect(code(page)).toContainText('v1');
 	await code(page).click();
@@ -128,7 +128,7 @@ test('a file written over keeps what it was: 历史版本 shows it, 恢复这个
 
 test('a file not edited here has its history from the 文件 tab’s menu', async ({ page }) => {
 	writeFixtureFile('assets/paper.pdf', '%PDF-1.4\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#file-tree .file-row[data-path="assets/paper.pdf"]').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '历史版本…' }).click();
 	await expect(blockSheet(page)).toContainText('还没有历史版本');

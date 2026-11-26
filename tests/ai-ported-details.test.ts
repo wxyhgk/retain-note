@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { compositionGuard, permissionKey, questionKey, recommended } from '../src/studio/ai/panel/question-keys.ts';
-import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi } from '../src/studio/ai/panel/tool-output.ts';
-import { followedAfter, planBefore, type Followed } from '../src/studio/ai/panel/panel-events.ts';
-import { steerable } from '../src/studio/ai/panel/panel-state.ts';
+import { compositionGuard, permissionKey, questionKey, recommended } from '../src/retainnote/ai/panel/question-keys.ts';
+import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi } from '../src/retainnote/ai/panel/tool-output.ts';
+import { followedAfter, planBefore, type Followed } from '../src/retainnote/ai/panel/panel-events.ts';
+import { steerable } from '../src/retainnote/ai/panel/panel-state.ts';
 
 const key = (fields: Partial<KeyboardEvent> & { key: string }) => ({ keyCode: 0, repeat: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, ...fields });
 

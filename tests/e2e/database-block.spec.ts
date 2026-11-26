@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, savedMarkdown, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle } from './retainnote.ts';
 
 // 数据库 (editor/database/, server/articles/databases.mjs), as Notion's: a page of its own, the pages under it its rows,
 // shown in another page by a block naming it; columns of kinds, named in their menu; values in the rows' own pages;
@@ -14,10 +14,10 @@ const page = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_D
 const DB = 'db-table';
 /** A row of it; with `parent` null, a page under the fixture. */
 const row = (slug: string, title: string, props = '', order = 0, parent: string | null = DB) =>
-	writeArticle(slug, `---\ntitle: ${title}\npubDate: 2026-10-01\ndraft: true\nparent: ${parent ?? 'studio-fixture'}\n${order ? `order: ${order}\n` : ''}${props ? `props: ${props}\n` : ''}---\n\n正文。\n`);
+	writeArticle(slug, `---\ntitle: ${title}\npubDate: 2026-10-01\ndraft: true\nparent: ${parent ?? 'retainnote-fixture'}\n${order ? `order: ${order}\n` : ''}${props ? `props: ${props}\n` : ''}---\n\n正文。\n`);
 /** The database, of these settings, shown at the end of the fixture. */
 const database = (config: object) => {
-	writeArticle(DB, `---\ntitle: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: studio-fixture\n---\n\n\`\`\`database\n${JSON.stringify(config, null, 2)}\n\`\`\`\n`);
+	writeArticle(DB, `---\ntitle: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: retainnote-fixture\n---\n\n\`\`\`database\n${JSON.stringify(config, null, 2)}\n\`\`\`\n`);
 	appendToFixture(`\n\`\`\`database\n{"source":"${DB}"}\n\`\`\`\n`);
 };
 const ROWS = ['db-row-a', 'db-row-b', 'db-row-c', DB];
@@ -52,7 +52,7 @@ async function addColumn(p: Page, name: string, type: string): Promise<void> {
 
 test('/数据库: a database of its own made under this page, shown here; columns added and named; rows made under it, their values in their pages; sorted; its whole page', async ({ page: p }) => {
 	row('db-row-a', '一个子页面', '', 0, null);
-	await openStudio(p);
+	await openRetainNote(p);
 	await insertDatabase(p);
 	await expect(block(p)).toHaveAttribute('data-database', /^note-/u);
 	// As Notion's: the keys in its name to be typed, the block not chosen (framed).
@@ -60,7 +60,7 @@ test('/数据库: a database of its own made under this page, shown here; column
 	await expect(block(p)).not.toHaveClass(/is-selected/u);
 	const made = (await block(p).getAttribute('data-database'))!;
 	expect(page(made)).toMatch(/^type: database$/mu);
-	expect(page(made)).toMatch(/^parent: studio-fixture$/mu);
+	expect(page(made)).toMatch(/^parent: retainnote-fixture$/mu);
 	await expect(block(p).locator('.database-row')).toHaveCount(0);
 	await addColumn(p, '能量', 'number');
 	await addColumn(p, '方法', 'select');
@@ -128,12 +128,12 @@ test('/数据库: a database of its own made under this page, shown here; column
 
 test('a block from before databases were pages: made one as it is shown (a page under this one), its rows under it, the block naming it', async ({ page: p }) => {
 	const legacy = (slug: string, title: string, props: string, order: number) =>
-		writeArticle(slug, `---\ntitle: ${title}\npubDate: 2026-10-01\ndraft: true\nparent: studio-fixture\norder: ${order}\ndatabase: olddb001\n${props ? `props: ${props}\n` : ''}---\n\n正文。\n`);
+		writeArticle(slug, `---\ntitle: ${title}\npubDate: 2026-10-01\ndraft: true\nparent: retainnote-fixture\norder: ${order}\ndatabase: olddb001\n${props ? `props: ${props}\n` : ''}---\n\n正文。\n`);
 	legacy('db-row-a', 'A', '{ "能量": -1 }', 10);
 	legacy('db-row-b', 'B', '', 20);
 	row('db-row-c', '普通页面', '', 0, null);
 	appendToFixture('\n```database\n' + JSON.stringify({ id: 'olddb001', title: '旧的', columns: [{ name: '能量', type: 'number' }], view: 'table' }, null, 2) + '\n```\n');
-	await openStudio(p, { settled: false });
+	await openRetainNote(p, { settled: false });
 	await expect(block(p).locator('.database-row')).toHaveCount(2);
 	await expect(block(p).locator('[data-row="db-row-a"] [data-column="能量"]')).toHaveText('-1');
 	const made = (await block(p).getAttribute('data-database'))!;
@@ -141,7 +141,7 @@ test('a block from before databases were pages: made one as it is shown (a page 
 	expect(page(made)).toContain("title: '旧的'");
 	expect(page('db-row-a')).toMatch(new RegExp(`^parent: "?${made}"?$`, 'mu'));
 	expect(page('db-row-a')).not.toMatch(/^database:/mu);
-	expect(page('db-row-c')).toMatch(/^parent: studio-fixture$/mu);
+	expect(page('db-row-c')).toMatch(/^parent: retainnote-fixture$/mu);
 	await expect(block(p).locator('[data-database-title]')).toHaveValue('旧的');
 	await p.keyboard.press('ControlOrMeta+s');
 	await expect.poll(savedMarkdown).toContain(`{"source":"${made}"}`);
@@ -149,8 +149,8 @@ test('a block from before databases were pages: made one as it is shown (a page 
 });
 
 test('a whole-page database made from the tree: its columns and rows made in it, its settings an edit of its page; a block naming one gone says so', async ({ page: p }) => {
-	await openStudio(p);
-	const fixture = p.locator('#article-list .page-item[data-slug="studio-fixture"]');
+	await openRetainNote(p);
+	const fixture = p.locator('#article-list .page-item[data-slug="retainnote-fixture"]');
 	await fixture.hover();
 	await fixture.locator('.page-more').click();
 	await p.getByRole('menuitem', { name: '在下面新建数据库' }).click();
@@ -175,12 +175,12 @@ test('a whole-page database made from the tree: its columns and rows made in it,
 	expect(page(made)).toMatch(/^type: database$/mu);
 	await expect.poll(() => page(made)).toMatch(/"name": "年份",\n\s+"type": "number"/u);
 	// Not shown in the page it is under: only in the tree, there.
-	expect(page('studio-fixture')).not.toContain(made);
+	expect(page('retainnote-fixture')).not.toContain(made);
 	await expect(p.locator(`#article-list .page-item.is-database[data-slug="${made}"]`)).toContainText('文献');
 
 	// A block naming a database not there.
 	appendToFixture('\n```database\n{"source":"no-such-db"}\n```\n');
-	await openStudio(p);
+	await openRetainNote(p);
 	await expect(block(p).locator('[data-database-missing]')).toContainText('no-such-db');
 });
 
@@ -188,7 +188,7 @@ test('a column renamed, of another kind, a choice renamed, hidden, taken away: t
 	row('db-row-a', 'A', '{ "方法": "PBE0", "能量": "-1.5", "备注": "x" }');
 	row('db-row-b', 'B', '{ "方法": "B3LYP", "能量": "很低" }');
 	database({ columns: [{ name: '方法', type: 'select', options: ['PBE0', 'B3LYP'] }, { name: '能量', type: 'text' }, { name: '备注', type: 'text' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await expect(block(p).locator('.database-row')).toHaveCount(2);
 
 	await block(p).locator('[data-column-head="方法"]').click();
@@ -232,7 +232,7 @@ test('filtered by a chip (a choice, a number), searched', async ({ page: p }) =>
 	row('db-row-b', 'IM1', '{ "方法": "PBE0", "能量": -76.5 }');
 	row('db-row-c', 'TS2', '{ "方法": "B3LYP" }');
 	database({ columns: [{ name: '方法', type: 'select', options: ['B3LYP', 'PBE0'] }, { name: '能量', type: 'number' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await expect(block(p).locator('.database-row')).toHaveCount(3);
 
 	await block(p).locator('[data-database-filter]').click();
@@ -266,7 +266,7 @@ test('the board: lists by a choice; a card dragged to another list takes its cho
 	row('db-row-a', 'TS1', '{ "状态": "在算" }');
 	row('db-row-b', 'IM1', '{ "状态": "完成" }');
 	database({ columns: [{ name: '状态', type: 'select', options: ['在算', '完成'] }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	// The view's layout made a board (its menu, from its tab).
 	await block(p).locator('[data-database-view-tab="表格"]').click();
 	await p.locator('[data-database-view-layout="board"]').click();
@@ -288,7 +288,7 @@ test('a row dragged by its ⋮⋮ to another place; deleted from its menu', asyn
 	row('db-row-b', 'B', '', 20);
 	row('db-row-c', 'C', '', 30);
 	database({ columns: [], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
 	await expect.poll(order).toEqual(['db-row-a', 'db-row-b', 'db-row-c']);
 	await block(p).locator('[data-row="db-row-c"]').hover();
@@ -313,7 +313,7 @@ function pagesOrder(): string[] {
 test('a press in the database leaves the page where it is (the editor not focused, not scrolled back to its caret)', async ({ page: p }) => {
 	row('db-row-a', 'A', '{ "状态": "在算" }');
 	database({ columns: [{ name: '状态', type: 'select', options: ['在算'] }], view: 'board', group: '状态' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await editor(p).locator('p', { hasText: '开头段落' }).click();
 	const card = block(p).locator('[data-board-card="db-row-a"]');
 	await card.scrollIntoViewIfNeeded();
@@ -330,7 +330,7 @@ test('a press in the database leaves the page where it is (the editor not focuse
 test('a row’s own page: the database’s columns under its title, a value changed there saved with the page, a choice added to the database', async ({ page: p }) => {
 	row('db-row-a', 'TS1 优化', '{ "方法": "B3LYP", "能量": -76.4, "收敛": true }');
 	database({ columns: [{ name: '方法', type: 'select', options: ['B3LYP'] }, { name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }, { name: '藏起来', type: 'text', hidden: true }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-row="db-row-a"]').hover();
 	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
 	// Beside the table first (its side peek); its whole page from there.
@@ -360,7 +360,7 @@ test('a row’s own page: the database’s columns under its title, a value chan
 test('the title column and a column made wider by their right edge dragged, kept in the settings', async ({ page: p }) => {
 	row('db-row-a', 'A', '{ "备注": "x" }');
 	database({ columns: [{ name: '备注', type: 'text' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const drag = async (name: string, by: number) => {
 		const cell = block(p).locator(`[data-row="db-row-a"] [data-column="${name}"]`);
 		const before = (await cell.boundingBox())!.width;
@@ -386,7 +386,7 @@ test('the title column and a column made wider by their right edge dragged, kept
 test('a column on as many lines as its values take, from its menu; the titles too', async ({ page: p }) => {
 	row('db-row-a', '一个很长很长的标题，长到一行放不下，看它是不是换行显示出来', '{ "备注": "也很长的一段备注文字，一行放不下，要换行才能看全" }');
 	database({ columns: [{ name: '备注', type: 'text' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const cell = block(p).locator('[data-row="db-row-a"] [data-column="备注"]');
 	const before = (await cell.boundingBox())!.height;
 	await block(p).locator('[data-column-head="备注"]').click();
@@ -403,7 +403,7 @@ test('the table from the keys, as a spreadsheet: moved through, typed in, a box 
 	row('db-row-a', 'A', '{ "能量": -1 }', 10);
 	row('db-row-b', 'B', '', 20);
 	database({ columns: [{ name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }, { name: '方法', type: 'select', options: ['PBE0'] }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const cell = (slug: string, column: string) => block(p).locator(`[data-row="${slug}"] > [data-column="${column}"]`);
 	// A cell clicked: typed in; Esc: chosen, the keys the table's.
 	await cell('db-row-a', '能量').locator('[data-database-cell]').click();
@@ -462,7 +462,7 @@ test('under each column, what is worked out of it: chosen from its kind’s, kep
 	row('db-row-a', 'A', '{ "能量": -76.4, "方法": "PBE0" }', 10);
 	row('db-row-b', 'B', '{ "能量": -76.6, "方法": "B3LYP" }', 20);
 	database({ columns: [{ name: '能量', type: 'number' }, { name: '方法', type: 'select', options: ['PBE0', 'B3LYP'] }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await expect(block(p).locator('[data-database-count]')).toHaveText(/^计数\s*2$/u);
 	await block(p).locator('[data-database-calc="能量"]').click();
 	await expect(p.locator('[data-database-calc-kind]')).toHaveText(['不计算', '计数', '已填', '为空', '不重复', '已填占比', '为空占比', '求和', '平均', '中位数', '最小', '最大', '范围']);
@@ -477,7 +477,7 @@ test('rows chosen by their boxes (⇧, a run of them): a value set in all, delet
 	row('db-row-b', 'B', '', 20);
 	row('db-row-c', 'C', '', 30);
 	database({ columns: [{ name: '方法', type: 'select', options: ['PBE0', 'B3LYP'] }, { name: '备注', type: 'text' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-row="db-row-a"]').hover();
 	await block(p).locator('[data-database-choose-row="db-row-a"]').click();
 	await block(p).locator('[data-database-choose-row="db-row-c"]').click({ modifiers: ['Shift'] });
@@ -507,7 +507,7 @@ test('the table grouped by a choice: each group its rows, folded, its 新建 wit
 	row('db-row-b', 'B', '{ "状态": "进行中" }', 20);
 	row('db-row-c', 'C', '{ "状态": "完成" }', 30);
 	database({ columns: [{ name: '状态', type: 'select', options: ['进行中', '完成'] }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-database-settings]').click();
 	await p.locator('[data-database-table-group-menu]').click();
 	await p.locator('[data-database-table-group="状态"]').click();
@@ -531,7 +531,7 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	writeArticle('db-row-a', '---\ntitle: TS1 优化\npubDate: 2026-10-01\ndraft: true\nparent: db-table\norder: 10\nprops: { "能量": -76.4 }\n---\n\n用 **B3LYP** 优化，$E = -76.4$。\n');
 	row('db-row-b', 'IM1 优化', '', 20);
 	database({ columns: [{ name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-row="db-row-a"]').hover();
 	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
 	const peek = p.locator('[data-database-peek="db-row-a"]');
@@ -580,7 +580,7 @@ test('a long row beside the table, in its editor: its formulas drawn, its pictur
 	const formulas = Array.from({ length: 80 }, (_, at) => `第 ${at + 1} 段：\n\n$$\n\\sum_{i=1}^{${at + 2}} \\frac{1}{i^2} = S_{${at}}\n$$`).join('\n\n');
 	writeArticle('db-row-a', `---\ntitle: 长的\npubDate: 2026-10-01\ndraft: true\nparent: db-table\n---\n\n![图](./img/a.png){width=50%}\n\n\`\`\`bash\necho 代码\n\`\`\`\n\n${formulas}\n`);
 	database({ columns: [], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-row="db-row-a"]').hover();
 	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
 	const text = p.locator('[data-database-peek-editor] .ProseMirror');
@@ -608,7 +608,7 @@ test('several views, as Notion’s tabs: a board added beside the table, each it
 	row('db-row-a', 'TS1', '{ "状态": "在算", "能量": -1 }');
 	row('db-row-b', 'IM1', '{ "状态": "完成", "能量": -2 }');
 	database({ columns: [{ name: '状态', type: 'select', options: ['在算', '完成'] }, { name: '能量', type: 'number' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const tabs = () => block(p).locator('[data-database-view-tab]').evaluateAll((each) => each.map((tab) => `${tab.getAttribute('data-database-view-tab')}:${tab.getAttribute('aria-selected')}`));
 	await expect.poll(tabs).toEqual(['表格:true']);
 
@@ -661,7 +661,7 @@ test('the gallery, as Notion’s: cards with the page’s picture or a 网址 co
 	row('db-row-b', '乙', '{ "方法": "PBE0" }', 20);
 	row('db-row-c', '丙', '', 30);
 	database({ columns: [{ name: '图', type: 'url' }, { name: '方法', type: 'text' }], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	await block(p).locator('[data-database-add-view]').click();
 	await p.locator('[data-database-new-view="gallery"]').click();
 	const cards = () => block(p).locator('[data-gallery-card]').evaluateAll((each) => each.map((card) => card.getAttribute('data-gallery-card')));
@@ -732,7 +732,7 @@ test('pages dragged into a database, as Notion’s: a page’s line by its handl
 	writeArticle('db-row-c', '---\ntitle: 树上的页\npubDate: 2026-10-01\ndraft: true\n---\n\n正文。\n');
 	database({ columns: [], view: 'table' });
 	appendToFixture('\n[外面的页](/blog/db-row-b/)\n');
-	await openStudio(p);
+	await openRetainNote(p);
 	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
 	await expect.poll(order).toEqual(['db-row-a']);
 
@@ -775,7 +775,7 @@ test('several page lines selected (from the margin), dragged in together by the 
 	row('db-row-c', '乙页', '', 0, null);
 	database({ columns: [], view: 'table' });
 	appendToFixture('\n[甲页](/blog/db-row-b/)\n\n[乙页](/blog/db-row-c/)\n');
-	await openStudio(p);
+	await openRetainNote(p);
 	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
 	await expect.poll(order).toEqual(['db-row-a']);
 	const jia = editor(p).locator('.pm-page-link', { hasText: '甲页' });
@@ -810,7 +810,7 @@ test('several pages chosen in the tree (⌘-click), dragged in together: under t
 	row('db-row-b', '甲页', '', 0, null);
 	row('db-row-c', '乙页', '', 0, null);
 	database({ columns: [], view: 'table' });
-	await openStudio(p);
+	await openRetainNote(p);
 	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
 	await expect.poll(order).toEqual(['db-row-a']);
 	await p.locator('.page-item[data-slug="db-row-b"]').click({ modifiers: ['ControlOrMeta'] });
@@ -831,7 +831,7 @@ test('blocks selected, dragged from one of them (not its handle), as Notion’s:
 	row('db-row-c', '乙页', '', 0, null);
 	database({ columns: [], view: 'table' });
 	appendToFixture('\n[甲页](/blog/db-row-b/)\n\n[乙页](/blog/db-row-c/)\n');
-	await openStudio(p);
+	await openRetainNote(p);
 	const order = () => block(p).locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
 	await expect.poll(order).toEqual(['db-row-a']);
 	const jia = editor(p).locator('.pm-page-link', { hasText: '甲页' });
@@ -864,7 +864,7 @@ test('blocks selected, dragged from one of them (not its handle), as Notion’s:
 
 test('blocks selected: a click on one of them puts the caret there (they are let go of)', async ({ page: p }) => {
 	appendToFixture('\n甲段。\n\n乙段。\n');
-	await openStudio(p);
+	await openRetainNote(p);
 	const jia = editor(p).getByText('甲段。', { exact: true });
 	await jia.scrollIntoViewIfNeeded();
 	await jia.click();
@@ -883,8 +883,8 @@ test('a page of only a database: opened, not framed as chosen (the editor chose 
 	writeArticle(DB, `---\ntitle: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: db-host\n---\n\n\`\`\`database\n{"columns":[],"view":"table"}\n\`\`\`\n`);
 	writeArticle('db-host', `---\ntitle: 博客\npubDate: 2026-10-01\ndraft: true\n---\n\n\`\`\`database\n{"source":"${DB}"}\n\`\`\`\n`);
 	try {
-		await openStudio(p);
-		await p.goto('/studio?article=db-host');
+		await openRetainNote(p);
+		await p.goto('/retainnote?article=db-host');
 		await expect(block(p).locator('[data-database-cell], .db-title').first()).toBeVisible();
 		const framed = () => block(p).evaluate((element) => getComputedStyle(element).boxShadow);
 		// The editor put its selection on it as the page opened: chosen, not shown so.

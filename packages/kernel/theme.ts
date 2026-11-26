@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { Context, Service } from './index.mjs';
 
 /**
- * How the Studio looks, for plugins: its design tokens (`ctx.theme`), and
+ * How the RetainNote looks, for plugins: its design tokens (`ctx.theme`), and
  * stylesheets of their own (`ctx.styles`). Both are undone when the plugin
  * goes. The tokens are a fixed list: a name not in it is refused, so that a
  * plugin (or an AI writing one) cannot think it changed something it did not.
@@ -26,7 +26,7 @@ export type DesignToken = {
 	/** The CSS custom property it is. */
 	css: string;
 	kind: TokenKind;
-	/** Its value in light mode when no plugin changes it (global.css, src/studio/tokens.css). */
+	/** Its value in light mode when no plugin changes it (global.css, src/retainnote/tokens.css). */
 	default: string;
 	label: string;
 };
@@ -51,14 +51,14 @@ export const DESIGN_TOKENS: readonly DesignToken[] = [
 	// Fonts (global.css).
 	token('font-text', '--font-text', 'font', 'var(--font-atkinson), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif', t('正文字体')),
 	token('font-mono', '--font-mono', 'font', 'ui-monospace, SFMono-Regular, Menlo, monospace', t('等宽字体（代码、路径）')),
-	// The Studio (src/studio/tokens.css).
-	token('editor-width', '--studio-editor-width', 'length', '926px', t('正文区宽度')),
-	token('editor-padding', '--studio-editor-padding', 'length', '96px', t('正文左右留白')),
-	token('editor-font-size', '--studio-editor-font-size', 'length', '16px', t('正文字号')),
-	token('editor-line-height', '--studio-editor-line-height', 'number', '1.72', t('正文行高')),
-	token('title-size', '--studio-title-size', 'length', 'clamp(32px, 3.2vw, 44px)', t('标题字号')),
-	token('sidebar-width', '--studio-sidebar-width', 'length', '250px', t('左栏宽度')),
-	token('panel-width', '--studio-panel-width', 'length', '340px', t('右栏宽度（拖动过就按拖动的）')),
+	// The RetainNote (src/retainnote/tokens.css).
+	token('editor-width', '--retainnote-editor-width', 'length', '926px', t('正文区宽度')),
+	token('editor-padding', '--retainnote-editor-padding', 'length', '96px', t('正文左右留白')),
+	token('editor-font-size', '--retainnote-editor-font-size', 'length', '16px', t('正文字号')),
+	token('editor-line-height', '--retainnote-editor-line-height', 'number', '1.72', t('正文行高')),
+	token('title-size', '--retainnote-title-size', 'length', 'clamp(32px, 3.2vw, 44px)', t('标题字号')),
+	token('sidebar-width', '--retainnote-sidebar-width', 'length', '250px', t('左栏宽度')),
+	token('panel-width', '--retainnote-panel-width', 'length', '340px', t('右栏宽度（拖动过就按拖动的）')),
 ];
 
 export type TokenName = (typeof DESIGN_TOKENS)[number]['name'];
@@ -161,7 +161,7 @@ export class Theme extends Service {
 	}
 }
 
-/** `ctx.styles`: stylesheets of plugins, after the Studio's own. */
+/** `ctx.styles`: stylesheets of plugins, after the RetainNote's own. */
 export class Styles extends Service {
 	constructor(ctx: Context) {
 		super(ctx, 'styles');
@@ -169,7 +169,7 @@ export class Styles extends Service {
 
 	/**
 	 * Adds this CSS to the page until the plugin goes. It comes after the
-	 * Studio's sheets; a rule that does not win needs a more specific selector.
+	 * RetainNote's sheets; a rule that does not win needs a more specific selector.
 	 */
 	add(css: string): () => Promise<void> {
 		if (typeof css !== 'string') throw new ThemeError(t('样式要是 CSS 文字'));

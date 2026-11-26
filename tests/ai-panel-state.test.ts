@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import type { ConversationApi } from '../src/studio/ai/panel/conversation-api.ts';
-import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
+import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
+import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/retainnote/ai/panel/panel-state.ts';
 
-// The AI panel's state (ai/panel/panel-state.ts) in node: the server, the Studio around it, its dialogs and the browser
+// The AI panel's state (ai/panel/panel-state.ts) in node: the server, the RetainNote around it, its dialogs and the browser
 // all stand-ins, so that what each action asks of them, and what the panel then shows, can be looked at.
 
 const conversation = (state: Conversation['state'] = 'idle', more: Partial<Conversation> = {}): Conversation => ({

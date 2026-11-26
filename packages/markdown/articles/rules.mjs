@@ -1,7 +1,7 @@
 /**
  * What makes an article an article, in one place: its folder's name, its
  * folders, which of them are published with it, and its address on the
- * blog. The blog's build, the Studio's server and the Studio's page all
+ * blog. The blog's build, the RetainNote's server and the RetainNote's page all
  * follow these; change one here and they change together.
  */
 
@@ -18,7 +18,7 @@ export const PUBLISHED_FOLDERS = Object.freeze(['img', 'assets']);
 
 /**
  * Files kept on the author's machine only, wherever they are in the article: videos (too big for
- * git). The Studio shows and plays them; git ignores them (.gitignore) and the build publishes
+ * git). The RetainNote shows and plays them; git ignores them (.gitignore) and the build publishes
  * nothing of them (a ```video block shows its cover instead).
  */
 export const LOCAL_ONLY_EXTENSIONS = Object.freeze(['mp4', 'm4v', 'mov', 'webm', 'mkv']);

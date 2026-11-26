@@ -7,7 +7,7 @@ import { visitParents } from 'unist-util-visit-parents';
  * `_` and `*` inside into emphasis, so the formula is recognised while
  * parsing, as one span, and becomes the same `inlineMath` / `math` node that
  * remark-math makes for `$…$` and `$$…$$`. Everything after parsing (KaTeX,
- * the Studio's formula nodes) sees no difference.
+ * the RetainNote's formula nodes) sees no difference.
  *
  * A `\[…\]` that sits on its own lines becomes a block formula, splitting
  * the paragraph around it, since answers rarely leave blank lines there.

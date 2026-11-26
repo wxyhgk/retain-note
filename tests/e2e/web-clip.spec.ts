@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { startFakeWeb } from '../../src/studio/server/web/fixtures/fake-web.mjs';
-import { editor, openStudio, resetFixture, workspaceMenu } from './studio.ts';
+import { startFakeWeb } from '../../src/retainnote/server/web/fixtures/fake-web.mjs';
+import { editor, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 剪藏网页 (server/web/): an address asked for, the article there made a page and opened, where it is from in its
 // properties; a page with nothing to read said so. The web is a stand-in on this machine (fixtures/fake-web.mjs).
@@ -30,7 +30,7 @@ test.afterEach(async () => {
 });
 
 test('剪藏网页: the article at an address made a page and opened, its formulas, table and picture link kept; one that cannot be read, why', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	page.once('dialog', (asked) => {
 		expect(asked.type()).toBe('prompt');
 		void asked.accept(`${web.base}/moved`);

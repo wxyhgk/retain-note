@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createArticleSource, localDay } from './schemas.mjs';
 
-test('a new page is dated by the day where the Studio runs, not UTC’s, and holds no text of its own', () => {
+test('a new page is dated by the day where the RetainNote runs, not UTC’s, and holds no text of its own', () => {
 	// 7 in the morning in China is still yesterday in UTC.
 	const morning = new Date(2026, 10, 2, 7, 30);
 	assert.equal(localDay(morning), '2026-11-02');

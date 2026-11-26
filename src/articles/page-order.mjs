@@ -1,7 +1,7 @@
 /**
  * The order of the pages under one page (or at the top): those given an
  * `order:` first, by it; then the rest by title, numbers in it read as
- * numbers (第2章 before 第10章). The Studio's tree and the blog's 下面的页面
+ * numbers (第2章 before 第10章). The RetainNote's tree and the blog's 下面的页面
  * list use it alike.
  *
  * @param {{ title: string, order?: number | null }} left

@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { editFixture, editor, openStudio, removeArticle, resetFixture, saveStatus, writeArticle } from './studio.ts';
+import { editFixture, editor, openRetainNote, removeArticle, resetFixture, saveStatus, writeArticle } from './retainnote.ts';
 
 // A page as Notion has it: it need not be named (无标题, in grey); Enter in its title starts a new block at the top of
-// it; the Studio opens again on the page open last.
+// it; the RetainNote opens again on the page open last.
 
 const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 const title = (page: import('@playwright/test').Page) => page.locator('#article-title-input');
@@ -17,18 +17,18 @@ test.afterEach(() => {
 	for (const folder of made.splice(0)) removeArticle(folder);
 });
 
-test('opened again, the Studio shows the page open last', async ({ page }) => {
+test('opened again, the RetainNote shows the page open last', async ({ page }) => {
 	writeArticle('opened-last', '---\ntitle: 上次看的\ndescription: \'\'\npubDate: 2026-10-27\ndraft: true\n---\n\n正文。\n');
 	made.push('opened-last');
-	await openStudio(page);
-	await page.goto('/studio?article=opened-last');
+	await openRetainNote(page);
+	await page.goto('/retainnote?article=opened-last');
 	await expect(page.locator('#breadcrumb-title')).toHaveText('上次看的');
-	await page.goto('/studio');
+	await page.goto('/retainnote');
 	await expect(page.locator('#breadcrumb-title')).toHaveText('上次看的');
 });
 
 test('a new page need not be named: it is saved with no title and listed as 无标题', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = new Set(readdirSync(blog()));
 	await page.locator('#new-article').click();
 	await expect(title(page)).toBeFocused();
@@ -49,7 +49,7 @@ test('a new page need not be named: it is saved with no title and listed as 无�
 });
 
 test('Enter in the title starts a new block at the top; what was after the caret goes into it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const first = await editor(page).locator('> p').first().textContent();
 	// The caret at the title's end: End does not move it on a Mac (it scrolls), where a click puts it in the middle.
 	const toEnd = () => title(page).evaluate((field: HTMLInputElement | HTMLTextAreaElement) => field.setSelectionRange(field.value.length, field.value.length));
@@ -76,7 +76,7 @@ test('a long title wraps onto as many lines as it takes, none of it cut off; ↓
 	const long = '一个很长很长的标题，长到一行放不下，要换到第二行甚至第三行才能看全，不能在右边被挡住或者被裁掉一截看不见';
 	editFixture((markdown) => markdown.replace(/^title:.*$/mu, `title: ${long}`));
 	await page.setViewportSize({ width: 1000, height: 800 });
-	await openStudio(page);
+	await openRetainNote(page);
 	const field = title(page);
 	await expect(field).toHaveValue(long);
 	const lineHeight = await field.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
@@ -107,7 +107,7 @@ test('a long title wraps onto as many lines as it takes, none of it cut off; ↓
 });
 
 test('a title pasted on several lines is one line', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await title(page).click();
 	await page.keyboard.press('ControlOrMeta+a');
 	await page.keyboard.insertText('第一行\n第二行\r\n  第三行');

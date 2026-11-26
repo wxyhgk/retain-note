@@ -10,13 +10,13 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const count = Number(process.argv[2] ?? 2000);
-const module = process.argv[3] ? pathToFileURL(resolve(process.argv[3])).href : new URL('../src/studio/server/articles/article-repository.mjs', import.meta.url).href;
+const module = process.argv[3] ? pathToFileURL(resolve(process.argv[3])).href : new URL('../src/retainnote/server/articles/article-repository.mjs', import.meta.url).href;
 const { ArticleRepository } = await import(module);
 
 const WORDS = ['密度泛函', '过渡态', '虚频', '基组', '收敛', '自洽场', '波函数', '分子轨道', '溶剂化', '振动频率', 'Gaussian', 'ORCA', 'B3LYP', 'def2-TZVP', '能量', '几何优化', '电荷', '激发态', '周报', '组会'];
 const pick = (seed, at) => WORDS[(seed * 31 + at * 17) % WORDS.length];
 
-const root = await mkdtemp(join(tmpdir(), 'studio-bench-search-'));
+const root = await mkdtemp(join(tmpdir(), 'retainnote-bench-search-'));
 const blog = join(root, 'blog');
 try {
 	await mkdir(blog);
@@ -40,7 +40,7 @@ try {
 	await writeFile(join(blog, 'note-7', 'index.md'), "---\ntitle: '改过'\n---\n\n新写的过渡态。\n");
 	await time('search after one note changed', () => repository.search('新写的'));
 	if (repository.textIndex) {
-		// As in the Studio: told of changes by the folder's watcher, so a search looks at no file unless told.
+		// As in the RetainNote: told of changes by the folder's watcher, so a search looks at no file unless told.
 		let tell = () => {};
 		const stop = repository.textIndex.watch({ subscribe: (listener) => ((tell = listener), () => {}) });
 		await repository.search('过渡态');

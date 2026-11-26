@@ -1,4 +1,4 @@
-// The Studio for browser tests: a dev server of its own, on a copy of the
+// The RetainNote for browser tests: a dev server of its own, on a copy of the
 // fixture articles (RETAINNOTE_BLOG_DIR), so a test can save without touching blog/.
 //
 // With E2E_ISOLATED=1 it also runs from a folder of its own (src/ and the
@@ -11,11 +11,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, 
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startStudio } from '../../src/studio/serve.mjs';
-import { ownEnv } from '../../src/studio/server/own-names.mjs';
+import { startRetainNote } from '../../src/retainnote/serve.mjs';
+import { ownEnv } from '../../src/retainnote/server/own-names.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
-const articles = ownEnv('BLOG_DIR') || mkdtempSync(join(tmpdir(), 'studio-e2e-'));
+const articles = ownEnv('BLOG_DIR') || mkdtempSync(join(tmpdir(), 'retainnote-e2e-'));
 cpSync(fileURLToPath(new URL('./fixtures/blog', import.meta.url)), articles, { recursive: true });
 process.env.RETAINNOTE_BLOG_DIR = articles;
 
@@ -23,7 +23,7 @@ process.env.RETAINNOTE_BLOG_DIR = articles;
 function isolatedRoot() {
 	// The folder by its real name: on macOS the temporary ones are under a link (/var → /private/var), which Astro would see as two places.
 	// Named as the repository is: the terminal shows its folder's name.
-	const parent = process.env.E2E_ROOT_PARENT || mkdtempSync(join(tmpdir(), 'studio-e2e-root-'));
+	const parent = process.env.E2E_ROOT_PARENT || mkdtempSync(join(tmpdir(), 'retainnote-e2e-root-'));
 	const root = join(realpathSync(parent), basename(repository));
 	mkdirSync(root);
 	// Copied: what the server reads and the tests may write in (a 小程序 of apps/ made by a test stays in the copy).
@@ -43,8 +43,8 @@ const port = Number(process.env.E2E_PORT ?? 4400);
 if (process.env.E2E_MILKDOWN_SOURCE !== '1') process.env.RETAINNOTE_MILKDOWN_BUNDLED = '1';
 // The terminal's shell without the author's own startup files (ZDOTDIR, for zsh): a conda or a prompt theme there took
 // it ten seconds and more to start with other test servers beside it, and the tests are the same on every machine.
-process.env.ZDOTDIR = mkdtempSync(join(tmpdir(), 'studio-e2e-zsh-'));
-// 剪藏网页 and the AI's web tools read the tests' stand-in for the web (src/studio/server/web/fixtures/fake-web.mjs), on this machine.
+process.env.ZDOTDIR = mkdtempSync(join(tmpdir(), 'retainnote-e2e-zsh-'));
+// 剪藏网页 and the AI's web tools read the tests' stand-in for the web (src/retainnote/server/web/fixtures/fake-web.mjs), on this machine.
 process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 // 导入其他 AI 的对话 looks for sessions in the fixtures' made-up home (packages/agents/test/fixtures), not the author's.
 process.env.RETAINNOTE_SESSIONS_HOME = fileURLToPath(new URL('../../packages/agents/test/fixtures/session-home', import.meta.url));
@@ -68,15 +68,15 @@ function forkStamp() {
 // Its own Vite cache too, kept between runs so that only the first one waits for the dependencies to be bundled.
 // One per port: servers run side by side (playwright.config.ts), and two bundling into one cache would clash; and one
 // per state of the fork (the ones of before taken away).
-const cacheName = `.vite-e2e-studio-${port}-${forkStamp()}`;
+const cacheName = `.vite-e2e-retainnote-${port}-${forkStamp()}`;
 for (const name of readdirSync(join(repository, 'node_modules'))) {
-	if ((name === `.vite-e2e-studio-${port}` || name.startsWith(`.vite-e2e-studio-${port}-`)) && name !== cacheName) rmSync(join(repository, 'node_modules', name), { recursive: true, force: true });
+	if ((name === `.vite-e2e-retainnote-${port}` || name.startsWith(`.vite-e2e-retainnote-${port}-`)) && name !== cacheName) rmSync(join(repository, 'node_modules', name), { recursive: true, force: true });
 }
 const vite = { cacheDir: join(repository, 'node_modules', cacheName), ...(isolated ? { server: { fs: { allow: [root, repository] } } } : {}) };
-// The Studio's own server (src/studio/serve.mjs), as RetainNote.app runs it.
-// The sources, as the tests change them; the built Studio when asked (RETAINNOTE_CLIENT=built, docs/development.md).
-const server = await startStudio({ root, port, logLevel: 'warn', strictPort: true, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
-console.log(`studio e2e server on http://localhost:${port}, articles in ${articles}${isolated ? `, root ${root}` : ''}`);
+// The RetainNote's own server (src/retainnote/serve.mjs), as RetainNote.app runs it.
+// The sources, as the tests change them; the built RetainNote when asked (RETAINNOTE_CLIENT=built, docs/development.md).
+const server = await startRetainNote({ root, port, logLevel: 'warn', strictPort: true, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
+console.log(`retainnote e2e server on http://localhost:${port}, articles in ${articles}${isolated ? `, root ${root}` : ''}`);
 
 const stop = async () => {
 	await server.stop();

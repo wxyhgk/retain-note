@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { onlineVideo } from './video.mjs';
 
 /**
- * The Studio's dev server: a Bilibili short link (b23.tv, what its app shares) opened to the video
+ * The RetainNote's dev server: a Bilibili short link (b23.tv, what its app shares) opened to the video
  * it stands for, once, when the link is put in: the blog's build never fetches it.
  * Under /api/retainnote/plugins/video/:
  *

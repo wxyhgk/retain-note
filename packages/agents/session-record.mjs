@@ -48,7 +48,7 @@ export function goalOf(record) {
 export const TRIED_AGAIN = /^模型没回应，\d+ 秒后再试/u; // i18n-ignore: matches words kept in conversations
 
 /**
- * An item still going when its turn is over (stopped, failed, the Studio gone): cut off (`interrupted`; a subagent
+ * An item still going when its turn is over (stopped, failed, the RetainNote gone): cut off (`interrupted`; a subagent
  * still going too), not left turning; null for one that is not.
  * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem} item
  * @returns {import('@blog/agent-protocol/conversation.ts').ConversationItem | null}

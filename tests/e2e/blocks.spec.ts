@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './retainnote.ts';
 
 // Notion's blocks in Markdown: callouts (`> [!TIP]`), toggles (`<details>`), links to other articles.
 
@@ -20,7 +20,7 @@ test.afterAll(() => removeArticle(OTHER));
 
 test('a callout shows as a box with its icon; a click on the icon changes its kind', async ({ page }) => {
 	appendToFixture('\n> [!TIP]\n> 先用小基组跑通。\n\n> [!WARNING]\n> 不动的提示块原样保留。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const tip = editor(page).locator('aside.callout').first();
 	await expect(tip).toHaveClass(/callout-tip/);
 	await expect(tip.locator('.callout-icon')).toHaveText('💡');
@@ -35,7 +35,7 @@ test('a callout shows as a box with its icon; a click on the icon changes its ki
 
 test('a toggle folds the blocks under its title; the title is typed in place and written back', async ({ page }) => {
 	appendToFixture('\n<details>\n<summary>推导过程</summary>\n\n第一步。\n\n第二步。\n\n</details>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const toggle = editor(page).locator('.toggle-block');
 	await expect(toggle.locator('.toggle-summary')).toHaveValue('推导过程');
 	await expect(toggle.locator('.toggle-body p')).toHaveText(['第一步。', '第二步。']);
@@ -53,7 +53,7 @@ test('a toggle folds the blocks under its title; the title is typed in place and
 });
 
 test('[[ links another article by its title, at its address; it shows as a page and a click opens it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type(' 参见 [[');
@@ -78,7 +78,7 @@ test('[[ links another article by its title, at its address; it shows as a page 
 });
 
 test('[[ given up leaves the two brackets as typed', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('[[');
@@ -89,7 +89,7 @@ test('[[ given up leaves the two brackets as typed', async ({ page }) => {
 });
 
 test('the slash menu makes a callout and a toggle', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
@@ -120,7 +120,7 @@ test('a toggle whose title has HTML, or no title, is written back as it was when
 	const tagged = '<details>\n<summary><b>推导</b> 过程</summary>\n\n藏起来的推导。\n\n</details>';
 	const untitled = '<details>\n\n没有标题的折叠内容。\n\n</details>';
 	appendToFixture(`\n${tagged}\n\n${untitled}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('改了别处');

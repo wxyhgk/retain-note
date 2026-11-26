@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { forget, keep, kept, keepText, keptText, STORED } from '../src/studio/common/kept.ts';
+import { forget, keep, kept, keepText, keptText, STORED } from '../src/retainnote/common/kept.ts';
 
 /** A browser's storage, as a map; `refusing`, one that throws at every touch (a private window, storage turned off). */
 function storage(refusing = false): Map<string, string> {
@@ -57,5 +57,5 @@ test('storage refused: the fallback, and nothing thrown', () => {
 });
 
 test('the keys the page reads before anything loads are the ones kept so far', () => {
-	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'studio.side-panel', lastArticle: 'studio.lastArticle', snapshot: 'studio.snapshot' });
+	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'studio.side-panel', lastArticle: 'studio.lastArticle', snapshot: 'retainnote.snapshot' });
 });

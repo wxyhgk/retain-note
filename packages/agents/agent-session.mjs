@@ -41,7 +41,7 @@ import { t } from '@blog/i18n/index.mjs';
  * conversation can go back to before it (回退), its files too; what a turn changed (turn-checkpoints.mjs) is its
  * `changes` item, at its end.
  *
- * Given a store (chat-store.mjs), each conversation is kept in `chats/` as it goes, and is there after the Studio
+ * Given a store (chat-store.mjs), each conversation is kept in `chats/` as it goes, and is there after the RetainNote
  * restarts: shown as it was (state `saved`, no adapter running), and gone on with when it is next spoken to, the
  * agent's own session loaded again (ACP `session/resume` or `session/load`), so that it remembers what was said.
  */
@@ -204,7 +204,7 @@ export class AgentSession {
 		session.created = record.created;
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
-		// What was going when it was left (the Studio closed or gone mid-turn) is not going now.
+		// What was going when it was left (the RetainNote closed or gone mid-turn) is not going now.
 		session.#transcript.reset(keptItems(record.items));
 		session.#acpId = record.acpSessionId ?? null;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
@@ -363,7 +363,7 @@ export class AgentSession {
 		}
 		// A new adapter says what the conversation cost from nothing.
 		this.#meter.restart();
-		const app = client({ name: 'studio' })
+		const app = client({ name: 'retainnote' })
 			.onNotification('session/update', ({ params }) => this.#update(params.update))
 			.onRequest('session/request_permission', ({ params, signal }) => this.#askLeave(params, signal))
 			.onRequest('elicitation/create', ({ params, signal }) => this.#askForm(params, signal));
@@ -509,7 +509,7 @@ export class AgentSession {
 		const quoted = quotes.filter((quote) => typeof quote === 'string' && quote.trim()).map((quote) => quote.trim());
 		const pasted = pastes.filter((paste) => typeof paste === 'string' && paste.trim());
 		const said = saidWhole({ text, quotes: quoted, pastes: pasted });
-		// A slash command (/compact) as it is: what the Studio adds after it would be taken for its arguments.
+		// A slash command (/compact) as it is: what the RetainNote adds after it would be taken for its arguments.
 		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length;
 		// What other AIs said of its answers since it was last told (让另一个 AI 看看), told with this, once.
 		const opinions = command ? [] : this.#opinions();
@@ -546,7 +546,7 @@ export class AgentSession {
 						else this.#citeTold = true;
 					}
 					return this.#here
-						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { studioContext: this.tell.context(told, 'standing') } })
+						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { retainnoteContext: this.tell.context(told, 'standing') } })
 						: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
 				},
 				before,
@@ -627,7 +627,7 @@ export class AgentSession {
 	/**
 	 * The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): what said so taken away (the error, the
 	 * notices of tries, the stop), the agent asked to finish it, nothing said again. pi in this process leaves its broken
-	 * answer out and is told so in a message of its own (`_studio/again`); another agent is told so in words.
+	 * answer out and is told so in a message of its own (`_retainnote/again`); another agent is told so in words.
 	 */
 	again({ why = null } = {}) {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
@@ -656,7 +656,7 @@ export class AgentSession {
 		this.#follow(
 			this.#kept(null, () =>
 				this.#here
-					? this.#connection.agent.request('_studio/again', { sessionId: this.#acpId, ...(plain ? {} : { text: told }) })
+					? this.#connection.agent.request('_retainnote/again', { sessionId: this.#acpId, ...(plain ? {} : { text: told }) })
 					: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: told }] }),
 			),
 		);
@@ -685,7 +685,7 @@ export class AgentSession {
 		this.#drop(since);
 		let wentBack = false;
 		if (this.state === 'idle' && this.#here) {
-			const done = await this.#connection.agent.request('_studio/rewind', { sessionId: this.#acpId, keep, text: said.text }).catch(() => null);
+			const done = await this.#connection.agent.request('_retainnote/rewind', { sessionId: this.#acpId, keep, text: said.text }).catch(() => null);
 			wentBack = done?.done === true;
 		}
 		if (!wentBack) {
@@ -898,7 +898,7 @@ export class AgentSession {
 		const missed = (error) => this.#add({ kind: 'error', id: randomUUID(), message: t('插话没送到：{error}', { error: this.#why(error) }) });
 		// Said before the turn was told it (the notes still being kept): after it, not to an agent with nothing going.
 		void this.#told.then(() => {
-			if (this.#here) return void this.#connection.agent.request('_studio/steer', { sessionId: this.#acpId, text }).catch(missed);
+			if (this.#here) return void this.#connection.agent.request('_retainnote/steer', { sessionId: this.#acpId, text }).catch(missed);
 			// Its turn over meanwhile: said to be sent again (as something said, not words in between).
 			void this.#connection.agent
 				.request('_session/steering', { sessionId: this.#acpId, prompt: [{ type: 'text', text }], _meta: { steering: { idleBehavior: 'promptRequired' } } })
@@ -1215,14 +1215,14 @@ export class AgentSession {
 const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
 
 /**
- * pi served in this process (the Studio's pi-agent.mjs `piInProcess`): given the environment it would have had as a
+ * pi served in this process (the RetainNote's pi-agent.mjs `piInProcess`): given the environment it would have had as a
  * process, the ACP stream to speak to it over, and how to stop it.
  * @typedef {{ stream: ReturnType<typeof ndJsonStream>, stop: () => void }} PiServed
  * @typedef {(env: Record<string, string>) => PiServed | Promise<PiServed>} InProcess
  */
 
 /**
- * Where what the agents say their turns used is noted (the Studio's ai-usage.mjs): a turn's tokens (`turn`), or what a
+ * Where what the agents say their turns used is noted (the RetainNote's ai-usage.mjs): a turn's tokens (`turn`), or what a
  * conversation's cost grew by; what an agent did not say is left out.
  * @typedef {{ record(entry: { conversation: string, agent: string, agentName?: string, model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cost?: number, currency?: string, turn?: boolean }): void }} UsageLog
  */

@@ -71,7 +71,7 @@ test('commands come and go with their plugin, and are found by id, place and key
 	assert.equal(ctx.commands.forKey(press('D', 'KeyD', { meta: true, shift: true })), null);
 });
 
-test('a command is refused for a taken id or shortcut, the Studio’s keys, or a place there is not', async () => {
+test('a command is refused for a taken id or shortcut, the RetainNote’s keys, or a place there is not', async () => {
 	const ctx = await kernel();
 	const run = () => {};
 	ctx.commands.register({ id: 'a.one', label: '一', keys: 'Mod-Shift-d', run });
@@ -104,7 +104,7 @@ test('a panel is a tab of its own, in order, gone with its plugin', async () => 
 	assert.equal(heard, 4);
 });
 
-test('a panel is refused for a taken key, the Studio’s own tabs, or no way to draw it', async () => {
+test('a panel is refused for a taken key, the RetainNote’s own tabs, or no way to draw it', async () => {
 	const ctx = await kernel();
 	const draw = () => {};
 	ctx.panels.register({ key: 'chat', label: '对话', draw });

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, savedMarkdown, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle } from './retainnote.ts';
 
 // 查找替换: ⌘F in the article (find-in-article.ts), ⌘⇧F in all of them (ReplaceDialog). Never in code or formulas.
 
@@ -12,7 +12,7 @@ test.beforeEach(() => resetFixture());
 
 test('⌘F finds in the article, not in its code; ↩ goes to the next; one replaced, then all; Esc closes', async ({ page }) => {
 	appendToFixture('\nQQXYZ 算一次，再 QQXYZ 一次，最后 qqxyz。\n\n```text\nQQXYZ\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('ControlOrMeta+f');
 	const bar = page.locator('.find-bar');
@@ -43,7 +43,7 @@ test('⌘⇧F: every place in every article listed first; only those ticked chan
 	appendToFixture('\n用 QQXYZ-D3 优化。\n');
 	writeArticle('find-other', '---\ntitle: 另一篇\npubDate: 2026-10-01\ndraft: true\n---\n\nQQXYZ-D3 算能量，QQXYZ-D3 算频率。\n\n$QQXYZ-D3$\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.keyboard.press('ControlOrMeta+Shift+f');
 		const dialog = page.locator('#replace-dialog');
 		await expect(dialog).toBeVisible();

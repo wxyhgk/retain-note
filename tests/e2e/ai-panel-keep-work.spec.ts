@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * Work kept going, after t3code (MIT; THIRD_PARTY_NOTICES.md): a turn its usage limit stopped, said above the input
@@ -15,7 +15,7 @@ const card = (page: Page) => pane(page).locator('.ai-dock .ai-limit');
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }
@@ -64,7 +64,7 @@ test('its usage limit reached for a moment: gone on with on its own once it rese
 });
 
 test('设置 › AI › 高级: 重启后接着做, on unless turned off', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
 	await dialog.locator('nav [data-section="ai-advanced"]').click();

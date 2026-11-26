@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openSettings, openStudio, resetFixture, slug } from './studio.ts';
+import { openSettings, openRetainNote, resetFixture, slug } from './retainnote.ts';
 
 // 设置 › AI › 对话整理: its switches kept; 现在整理所有对话 run against DeepSeek's stand-in on this machine (the test
 // server asks no other) over conversations seeded in chats/: each titled, filed into a folder there or a new one, one
@@ -18,7 +18,7 @@ const MEETING = 'chat-20261101-091000';
 const IDLE = 'chat-20261101-092000';
 const SEEDED = [SCF, MEETING, IDLE];
 
-/** A conversation kept in chats/ as the Studio keeps one. */
+/** A conversation kept in chats/ as the RetainNote keeps one. */
 function seed(id: string, asked: string, { article = null as string | null } = {}): void {
 	const at = '2026-11-01T09:00:00.000Z';
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
@@ -75,7 +75,7 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 	const stand = await standIn();
 	const made: string[] = [];
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.url, apiKey: 'test-key' });
 		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'claude-account' });
 		const hf = (await call(page, 'POST', '/api/retainnote/library/folders', { name: 'HF 推导' })) as { id: string };

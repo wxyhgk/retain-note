@@ -51,7 +51,7 @@ const LONGEST_WAIT = 2 ** 31 - 1;
 export class AgentSessions {
 	/** @type {Map<string, AgentSession>} */
 	#sessions = new Map();
-	/** Those of the Studio's own (inline-ai.mjs): not the panel's conversations, ended with them. */
+	/** Those of the RetainNote's own (inline-ai.mjs): not the panel's conversations, ended with them. */
 	#unlisted = new Set();
 	/** All closed (the server going away): one that comes up after is closed at once. */
 	#closed = false;
@@ -71,7 +71,7 @@ export class AgentSessions {
 	 */
 	#spare = null;
 	#tidying = null;
-	/** How an agent is served in this process instead of started (pi, by the Studio's pi-agent.mjs); none: always started. */
+	/** How an agent is served in this process instead of started (pi, by the RetainNote's pi-agent.mjs); none: always started. */
 	#inProcess = null;
 	/** How what goes with what the author says is told (telling.mjs), the host's; given to each conversation. */
 	tell = plainTell;
@@ -643,7 +643,7 @@ export class AgentSessions {
 			this.store.append(session.record(), turn, { sync: true });
 			session.pageWrote(turn.at(-1).id);
 		} catch (error) {
-			console.warn(`[studio] 没能把对话写进 ${session.id}/index.md：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
+			console.warn(`[retainnote] 没能把对话写进 ${session.id}/index.md：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
 		}
 	}
 
@@ -658,9 +658,9 @@ export class AgentSessions {
 	 */
 	async #loginPath() {
 		this.#path ??= new Promise((resolve) => {
-			execFile(loginShell(this.shell), ['-lc', 'printf "\\n__studio_path__%s\\n" "$PATH"'], { env: this.env, timeout: 5000 }, (_error, stdout) => {
-				const line = String(stdout ?? '').split('\n').find((text) => text.startsWith('__studio_path__'));
-				resolve(line ? line.slice('__studio_path__'.length) : this.env.PATH ?? '');
+			execFile(loginShell(this.shell), ['-lc', 'printf "\\n__retainnote_path__%s\\n" "$PATH"'], { env: this.env, timeout: 5000 }, (_error, stdout) => {
+				const line = String(stdout ?? '').split('\n').find((text) => text.startsWith('__retainnote_path__'));
+				resolve(line ? line.slice('__retainnote_path__'.length) : this.env.PATH ?? '');
 			});
 		});
 		return this.#path;

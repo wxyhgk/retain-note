@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConversationRecord } from '@blog/agent-protocol/conversation.ts';
 
-import { editor, openStudio, resetFixture } from './studio.ts';
+import { editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 /**
  * The AI panel's details taken from opencode and DeepSeek Harness (both MIT; THIRD_PARTY_NOTICES.md): what it asks
@@ -19,7 +19,7 @@ const placeholder = (page: Page) => pane(page).locator('.ai-input-placeholder');
 const modelButton = (page: Page) => pane(page).locator('.ai-model');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);
@@ -193,7 +193,7 @@ test.describe('copies said by a check', () => {
 		await answer.getByRole('button', { name: '复制', exact: true }).click();
 		await expect(answer.getByRole('button', { name: '已复制' })).toBeVisible();
 		await expect.poll(clipboard).toContain('print(1)');
-		await expect(page.locator('.studio-toast', { hasText: '已复制' })).toHaveCount(0);
+		await expect(page.locator('.retainnote-toast', { hasText: '已复制' })).toHaveCount(0);
 
 		await tell(page, '跑一下');
 		await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
@@ -237,7 +237,7 @@ test.describe('a table copied', () => {
 		await expect.poll(clipboard).toBe('构象,能量 $E$ / Hartree,备注\nc0,-76.40,最低\nc1,-76.38,"a|b, c"');
 		await copyAs('TSV');
 		await expect.poll(clipboard).toBe('构象\t能量 $E$ / Hartree\t备注\nc0\t-76.40\t最低\nc1\t-76.38\ta|b, c');
-		await expect(page.locator('.studio-toast', { hasText: '已复制' })).toHaveCount(0);
+		await expect(page.locator('.retainnote-toast', { hasText: '已复制' })).toHaveCount(0);
 	});
 });
 

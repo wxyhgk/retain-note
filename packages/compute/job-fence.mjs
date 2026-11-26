@@ -3,7 +3,7 @@ import { t } from '@blog/i18n/index.mjs';
 /**
  * A calculation in an article: a ```job fence names the program and how it
  * is run, and holds the structure it starts from, so that without the
- * Studio (or without scripts) the fence still reads as the molecule:
+ * RetainNote (or without scripts) the fence still reads as the molecule:
  *
  *     ```job id=water-opt program=xtb args="--opt tight --alpb water" host=local title="水的结构优化" run=20261019-153012
  *     3

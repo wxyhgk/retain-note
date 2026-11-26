@@ -1,7 +1,7 @@
 {
   "name": "@blog/math",
   "private": true,
-  "description": "Formulas in notes: KaTeX with mhchem and the options both the blog and the Studio draw with, the author's \\tag numbers and \\eqref links, long display formulas broken into lines or made smaller, \\(…\\) brackets, and the site's macros.",
+  "description": "Formulas in notes: KaTeX with mhchem and the options both the blog and the RetainNote draw with, the author's \\tag numbers and \\eqref links, long display formulas broken into lines or made smaller, \\(…\\) brackets, and the site's macros.",
   "type": "module",
   "exports": {
     "./*": "./*"

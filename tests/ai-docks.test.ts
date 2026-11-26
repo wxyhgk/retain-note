@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fileDiff, lineCounts } from '../src/studio/ai/panel/tool-output.ts';
-import { currentStep, planPill } from '../src/studio/ai/panel/plan-pill.ts';
-import { readGroups, readNames } from '../src/studio/ai/panel/read-groups.ts';
+import { fileDiff, lineCounts } from '../src/retainnote/ai/panel/tool-output.ts';
+import { currentStep, planPill } from '../src/retainnote/ai/panel/plan-pill.ts';
+import { readGroups, readNames } from '../src/retainnote/ai/panel/read-groups.ts';
 
 const lines = (n: number, prefix = 'l') => Array.from({ length: n }, (_, at) => `${prefix}${at + 1}`);
 

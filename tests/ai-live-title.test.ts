@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
-import { LIVE_DETAIL_MAX, oneLine, reasoningHeading, thoughtLine, toolDetail } from '../src/studio/ai/panel/live-title.ts';
-import { createPacedTextState, TEXT_RENDER_IMMEDIATE, transitionPacedText, type PacedTextEvent, type PacedTextState } from '../src/studio/ai/panel/paced-text.ts';
-import { doneLabel, goingLabel } from '../src/studio/ai/panel/work-label.ts';
+import { LIVE_DETAIL_MAX, oneLine, reasoningHeading, thoughtLine, toolDetail } from '../src/retainnote/ai/panel/live-title.ts';
+import { createPacedTextState, TEXT_RENDER_IMMEDIATE, transitionPacedText, type PacedTextEvent, type PacedTextState } from '../src/retainnote/ai/panel/paced-text.ts';
+import { doneLabel, goingLabel } from '../src/retainnote/ai/panel/work-label.ts';
 
 const tool = (id: string, toolKind: string, rawInput: unknown = {}, extra: Record<string, unknown> = {}) =>
 	({ kind: 'tool', id, title: id, toolKind, status: 'completed', content: [], locations: [], rawInput, output: '', exitCode: null, ...extra }) as unknown as ConversationItem;

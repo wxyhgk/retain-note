@@ -1,0 +1,65 @@
+import { jsonOptions, request } from './http.ts';
+
+/** The 小程序 (server/routes/tasks.mjs, server/apps/). */
+
+/** A 小程序 (server/apps/mini-apps.mjs): what it is, how big its window opens, what it may do (`problem`: its app.json is wrong). */
+export type MiniApp = { id: string; name: string; icon: string; description: string; width: number; height: number; permissions: string[]; kind: 'page' | 'project'; blocks: AppBlock[]; commands: AppCommand[]; problem?: string };
+
+/** A command an app gives ⌘K: its window opened at `entry`. */
+export type AppCommand = { id: string; title: string; entry: string };
+
+/** A block an app gives the articles (its app.json's `blocks`): its fence, the page of the app showing it, how tall it starts. */
+export type AppBlock = { fence: string; entry: string; height: number; title: string };
+
+/** A project app's development server: how it is, and what it wrote last. */
+export type AppStatus = { state: 'stopped' | 'starting' | 'running' | 'failed'; port: number | null; error: string | null; log: string };
+
+/** An app's code as it was (before an AI changed it): kept now (`why`), listed, or brought back. */
+export type AppCheckpoint = { stamp: string; when: string; why: string; files: number };
+
+export function keepAppCheckpoint(id: string, why: string): Promise<AppCheckpoint> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/checkpoints`, jsonOptions('POST', { why }));
+}
+
+export async function appCheckpoints(id: string): Promise<AppCheckpoint[]> {
+	return (await request<{ checkpoints: AppCheckpoint[] }>(`/api/retainnote/apps/${encodeURIComponent(id)}/checkpoints`)).checkpoints;
+}
+
+export function restoreAppCheckpoint(id: string, stamp: string): Promise<{ stamp: string; files: number }> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(stamp)}/restore`, jsonOptions('POST', {}));
+}
+
+/** What went wrong in an app's page, told the server (an AI reads it: app_status). */
+export function reportAppError(id: string, message: string): void {
+	void request(`/api/retainnote/apps/${encodeURIComponent(id)}/errors`, jsonOptions('POST', { message })).catch(() => {});
+}
+
+/** An app's code shown in the Finder: where it is. */
+export function revealApp(id: string): Promise<{ path: string }> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/reveal`, jsonOptions('POST', {}));
+}
+
+/** A new app from a template (新建小程序): as listed, and its folder. */
+export function createApp(name: string, template: 'page' | 'react'): Promise<MiniApp & { folder: string }> {
+	return request('/api/retainnote/apps', jsonOptions('POST', { name, template }));
+}
+
+/** A project app's development server started (`start`, answered once it answers or has failed), started again, or how it is. */
+export function appServer(id: string, action: 'start' | 'restart' | 'status'): Promise<AppStatus> {
+	const path = `/api/retainnote/apps/${encodeURIComponent(id)}/${action}`;
+	return action === 'status' ? request(path) : request(path, jsonOptions('POST', {}));
+}
+
+export async function listMiniApps(): Promise<MiniApp[]> {
+	return (await request<{ apps: MiniApp[] }>('/api/retainnote/apps')).apps;
+}
+
+/** A 小程序's request to the network (its `net`), made by the RetainNote: no limit of the browser's on where to. */
+export function appFetch(id: string, init: { url: string; method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; text: string }> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/fetch`, jsonOptions('POST', init));
+}
+
+/** A 小程序's command (its `run`), as a background task, in the article's folder (`slug`) or the repository's. */
+export async function appRun(id: string, argv: string[], slug: string | null): Promise<string> {
+	return (await request<{ id: string }>(`/api/retainnote/apps/${encodeURIComponent(id)}/run`, jsonOptions('POST', { argv, slug }))).id;
+}

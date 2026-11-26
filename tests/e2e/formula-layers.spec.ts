@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // A formula's parts put in place by their margins, not positioned (flat-formulas.mjs): no layer each in WebKit, and
 // every part where KaTeX's positioning put it.
@@ -19,7 +19,7 @@ const FORMULAS = [
 test.beforeEach(async ({ page }) => {
 	resetFixture();
 	appendToFixture(`\n${FORMULAS.map((formula) => `式 $${formula}$ 完。`).join('\n\n')}\n\n$$\n\\int_0^\\infty \\frac{x^3}{e^x - 1}\\,dx = \\frac{\\pi^4}{15}\n$$\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('a formula has no positioned parts but the ones that need it, and they stand where KaTeX put them', async ({ page }) => {

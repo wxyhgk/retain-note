@@ -24,7 +24,7 @@ const shape = (node: Node): string => (node.children ? `${node.type}[${node.chil
 
 const two = '<div class="columns">\n<div>\n\n左栏\n\n</div>\n<div>\n\n右栏\n\n- 一\n- 二\n\n</div>\n</div>\n';
 
-test('columns as the Studio writes them are read as columns, and written back the same', () => {
+test('columns as the RetainNote writes them are read as columns, and written back the same', () => {
 	const tree = read(`前\n\n${two}\n后\n`);
 	assert.equal(shape(tree), 'root[paragraph[text] columns[column[paragraph[text]] column[paragraph[text] list[listItem[paragraph[text]] listItem[paragraph[text]]]]] paragraph[text]]');
 	assert.equal(write(tree), `前\n\n${two}\n后\n`);

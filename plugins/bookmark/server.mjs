@@ -1,7 +1,7 @@
 import { previewPage } from './preview.mjs';
 
 /**
- * The Studio's dev server: what a bookmark shows of a page, read when the
+ * The RetainNote's dev server: what a bookmark shows of a page, read when the
  * bookmark is made (or read again), so the blog's build never fetches it.
  * Under /api/retainnote/plugins/bookmark/:
  *

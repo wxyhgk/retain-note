@@ -14,7 +14,7 @@ function molecule(language: string, source: string): MoleculeBlock {
 	return block;
 }
 
-test('prepares the same RDKit input for blog and Studio adapters', () => {
+test('prepares the same RDKit input for blog and RetainNote adapters', () => {
 	const input = prepareMoleculeRenderInput(molecule('smiles', ' CCO '));
 	assert.equal(input.status, 'ready');
 	assert.equal(input.renderer, 'rdkit');

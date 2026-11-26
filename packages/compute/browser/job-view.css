@@ -1,4 +1,4 @@
-/* A run's results (job-view.ts), on the blog and in the Studio. Black, white and gray; red only for what failed. */
+/* A run's results (job-view.ts), on the blog and in the RetainNote. Black, white and gray; red only for what failed. */
 .job-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: 13px; }
 .job-state { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; color: rgb(var(--gray-dark)); font-size: 12px; line-height: 18px; white-space: nowrap; }
 .job-state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

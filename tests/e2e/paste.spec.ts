@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { caretAfter, displayFormulas, editor, inlineFormulas, openStudio, paste, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
+import { caretAfter, displayFormulas, editor, inlineFormulas, openRetainNote, paste, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './retainnote.ts';
 
 const markdown = '这张文献能量图非常关键：\n\n\\[ \\ce{F + CH3OH -> HF + CH2OH} \\]\n\n也就是 `RC2 → TS2 → PC2`，其中 \\(E_a\\) 很小。';
 const html =
@@ -9,7 +9,7 @@ const html =
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretAfter(page, '结尾段落。');
 });
 

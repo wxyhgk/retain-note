@@ -1,6 +1,6 @@
 /**
  * Counting an article's Markdown: its words and its parts. Pure: no browser,
- * no Studio, so that it is tested on its own (test/count.test.ts).
+ * no RetainNote, so that it is tested on its own (test/count.test.ts).
  */
 
 export type Stats = {

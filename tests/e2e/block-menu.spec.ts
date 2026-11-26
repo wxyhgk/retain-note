@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus, scienceBlock } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, scienceBlock } from './retainnote.ts';
 
 // A click on a block's drag handle opens its menu; a chemistry block's ⋯
 // button opens the same one.
@@ -24,7 +24,7 @@ async function reload(page: Page): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('the drag handle opens the block menu; an entry turns the block into another kind', async ({ page }) => {

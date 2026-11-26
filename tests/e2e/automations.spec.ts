@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 定时任务 (the AI panel's 对话记录 menu): a task made, run now (立即运行): the AI (the stand-in,
 // tests/e2e/fake-agents/fake-acp.mjs) told its prompt in a conversation named after it; the run in its history, its
@@ -18,7 +18,7 @@ test.beforeEach(() => {
 });
 
 test('a task made and run now: the AI told its prompt; the run in its history; its conversation opened in the panel; paused, deleted', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -66,7 +66,7 @@ test('a task made and run now: the AI told its prompt; the run in its history; i
 });
 
 test('a run that found nothing new ([quiet]): its answer one gray line with when it ended, opened to what it said', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await pane(page).getByRole('button', { name: '对话记录' }).click();

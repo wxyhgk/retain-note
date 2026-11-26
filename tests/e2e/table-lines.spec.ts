@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // A table's cells as Notion's: a press puts the caret where it was pressed (the cell's words not chosen whole, to be
 // typed over); ↩ and ⇧↩ make another line in the cell, written `<br>`; one written so read back as a line.
@@ -28,7 +28,7 @@ async function caretAtEnd(page: import('@playwright/test').Page, words: string):
 
 test('a cell pressed takes the caret there: what is typed goes in with its words, not over them', async ({ page }) => {
 	appendToFixture('\n| 方法 | 说明 |\n| --- | --- |\n| B3LYP | 杂化泛函 |\n| PBE0 | 一句话 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretAtEnd(page, '一句话');
 	await page.keyboard.type('，再一句');
 	await expect(editor(page).locator('td p', { hasText: '一句话' })).toHaveText('一句话，再一句');
@@ -41,7 +41,7 @@ test('a cell pressed takes the caret there: what is typed goes in with its words
 
 test('↩ and ⇧↩ in a cell: another line in it, written <br>; one written so shown as a line and kept as written', async ({ page }) => {
 	appendToFixture('\n| 方法 | 说明 |\n| --- | --- |\n| B3LYP | 第一行<br>第二行 |\n| PBE0 | 一句话 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(editor(page).locator('td p', { hasText: '第一行' }).locator('br')).toHaveCount(1);
 
 	await caretAtEnd(page, '一句话');
@@ -63,7 +63,7 @@ test('↩ and ⇧↩ in a cell: another line in it, written <br>; one written so
 
 test('a row’s handle inserts a row above or below it, a column’s left or right of it; its buttons say so', async ({ page }) => {
 	appendToFixture('\n| 方法 | 说明 |\n| --- | --- |\n| B3LYP | 杂化泛函 |\n| PBE0 | 一句话 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const table = editor(page).locator('table').last();
 	const cell = table.locator('td', { hasText: 'B3LYP' });
 	await cell.scrollIntoViewIfNeeded();
@@ -90,7 +90,7 @@ test('a row’s handle inserts a row above or below it, a column’s left or rig
 
 test('the table’s block menu turns it over its diagonal (行列互换)', async ({ page }) => {
 	appendToFixture('\n| 方法 | 能量 |\n| --- | --- |\n| B3LYP | -76.4 |\n| PBE0 | -76.3 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const table = editor(page).locator('table').last();
 	await table.scrollIntoViewIfNeeded();
 	await table.locator('td', { hasText: 'B3LYP' }).hover();

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * How the Studio reaches a machine that runs jobs: a shell here, or one
+ * How the RetainNote reaches a machine that runs jobs: a shell here, or one
  * through ssh. Both run a bash script and give what it prints; files go
  * over as a tar stream, so the other end needs only bash and tar (and
  * Slurm's commands for a Slurm machine). Nothing here knows about articles.
@@ -16,7 +16,7 @@ export function shellWord(value) {
 	return `'${String(value).replaceAll("'", `'\\''`)}'`;
 }
 
-/** A folder on the machine as bash should read it: `~/studio-jobs/a` is `"$HOME"/'studio-jobs/a'`. */
+/** A folder on the machine as bash should read it: `~/retainnote-jobs/a` is `"$HOME"/'retainnote-jobs/a'`. */
 export function shellPath(path) {
 	const text = String(path);
 	if (text === '~') return '"$HOME"';
@@ -32,7 +32,7 @@ export function sshOptions(controlDirectory = join(homedir(), '.ssh')) {
 		'-o', 'ServerAliveInterval=20',
 		'-o', 'ServerAliveCountMax=3',
 		'-o', 'ControlMaster=auto',
-		'-o', `ControlPath=${join(controlDirectory, 'studio-%C')}`,
+		'-o', `ControlPath=${join(controlDirectory, 'retainnote-%C')}`,
 		'-o', 'ControlPersist=120',
 	];
 }

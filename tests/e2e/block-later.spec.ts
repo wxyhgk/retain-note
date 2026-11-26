@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // The rest of SiYuan's keyboard: ⌘C and ⌘X with nothing selected take the block, ⇧↑ grows a text
 // selection into blocks, the slash menu works in a list item, the arrows go through a toggle's title
@@ -26,7 +26,7 @@ async function caretIn(page: Page, text: string, at: number) {
 
 test('⌘C or ⌘X with nothing selected takes the block being written in', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	// What the editor puts on the clipboard (the test's browser cannot paste from the system's).
 	await page.evaluate(() => {
 		const keep = (event: ClipboardEvent) => ((window as unknown as { taken: string }).taken = event.clipboardData?.getData('text/plain') ?? '');
@@ -47,7 +47,7 @@ test('⌘C or ⌘X with nothing selected takes the block being written in', asyn
 
 test('⇧↑ takes the selection to the start of the line, then makes it blocks, then grows them', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落比甲长一点。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretIn(page, '乙段落比甲长一点。', 0.5);
 	await page.keyboard.press('Shift+ArrowUp');
 	await expect(ranges(page)).toHaveCount(0);
@@ -60,7 +60,7 @@ test('⇧↑ takes the selection to the start of the line, then makes it blocks,
 
 test('the slash menu works in a list item, its pick taking the line out of the list', async ({ page }) => {
 	appendToFixture('\n- 第一项\n- 第二项\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretIn(page, '第二项', 0.99);
 	await page.keyboard.press(mac ? 'Meta+ArrowRight' : 'End');
 	await page.keyboard.press('Enter');
@@ -75,7 +75,7 @@ test('the slash menu works in a list item, its pick taking the line out of the l
 
 test('↓ from the line above a toggle goes into its title, ↓ again into it, ↑ back to the title and above', async ({ page }) => {
 	appendToFixture('\n上一行。\n\n<details>\n<summary>推导</summary>\n\n第一步。\n\n</details>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const title = page.locator('.toggle-summary').last();
 	await caretIn(page, '上一行。', 0.5);
 	await page.keyboard.press('ArrowDown');
@@ -92,7 +92,7 @@ test('↓ from the line above a toggle goes into its title, ↓ again into it, �
 
 test('the arrows go through a figure: the picture, its caption, the line under it, and back', async ({ page }) => {
 	appendToFixture('\n上一行。\n\n![图注文字](./img/none.png)\n\n下一行。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const caption = page.locator('.pm-figure-caption').last();
 	await caretIn(page, '下一行。', 0.5);
 	await page.keyboard.press('ArrowUp');
@@ -109,7 +109,7 @@ test('the arrows go through a figure: the picture, its caption, the line under i
 
 test('↑ and ↓ through code keep the caret about as far across as it was', async ({ page }) => {
 	appendToFixture('\n上面一行文字比较长ABCDEFGHIJ。\n\n```js\nlet alpha = 100000;\nlet beta = 200000;\n```\n\n下面一行文字比较长ABCDEFGHIJ。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretIn(page, '下面一行文字比较长ABCDEFGHIJ。', 0.4);
 	// Its code editor made (it is, once the block is in sight; on a busy machine a moment later).
 	const code = editor(page).locator('.cm-content').last();

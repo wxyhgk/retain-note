@@ -1,6 +1,6 @@
 /**
  * What a conversation of the AI panel is made of, as the server keeps it and sends it (@blog/agents/agent-sessions.mjs)
- * and the page shows it (src/studio/ai/panel/): the conversation, its items, the events it is followed by, the 问问
+ * and the page shows it (src/retainnote/ai/panel/): the conversation, its items, the events it is followed by, the 问问
  * kept beside it. These types are shared by the server's event producer and the panel.
  */
 /** One of a conversation's options (model, mode, effort…), as its agent offers them (ACP's session config options). */
@@ -41,7 +41,7 @@ export type Conversation = {
 	pageThrough: string | null;
 	/** Whether it has a page (opened in the editor as one): spoken to, or begun as one. */
 	onPage: boolean;
-	/** Whether it can be spoken to while it works (pi in the Studio's process, Claude Code, Codex). */
+	/** Whether it can be spoken to while it works (pi in the RetainNote's process, Claude Code, Codex). */
 	canSteer?: boolean;
 	/** Whether its agent takes pictures with what it is told. */
 	/** Whether its agent takes pictures; null till it has said (as it starts). */
@@ -130,13 +130,13 @@ export type ConversationItem =
 	 */
 	| { kind: 'memory'; id: string; text: string; quote: string; kept?: true }
 	/**
-	 * What the turn before wrote into the AIs' memory (the host's, src/studio/server/ai/agent-memory.mjs): each file of
+	 * What the turn before wrote into the AIs' memory (the host's, src/retainnote/server/ai/agent-memory.mjs): each file of
 	 * it added to, changed or taken out (its path in the memory folder, its text before and after: null for none, the
 	 * lines added and taken out, `more` those not listed; `large`: too large to keep, not undone); `undone` once put back (撤销), `kept` those changed since, left.
 	 */
 	| { kind: 'remembered'; id: string; changes: RememberedFile[]; undone?: true; kept?: string[] }
 	/**
-	 * A notice the Studio sent the author (to their phone: src/studio/server/notify/qq-link.mjs), put in 「QQ 上的对话」
+	 * A notice the RetainNote sent the author (to their phone: src/retainnote/server/notify/qq-link.mjs), put in 「QQ 上的对话」
 	 * as it came (the host's, not the author's words): `notice` its kind (job, ai-done…), what it is about (another
 	 * conversation, a page); `told` once its AI has been told of it (with what was said next).
 	 */

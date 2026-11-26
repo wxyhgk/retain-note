@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { editor, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { editor, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
 // As Notion has it: a drag begun inside the article selects text in its block only; into another block, it selects
 // the blocks, whole, whatever they are (code, a picture, a formula), up or down; the browser's highlight not shown in
@@ -24,7 +24,7 @@ const selected = (page: import('@playwright/test').Page) => editor(page).locator
 
 for (const direction of ['up', 'down'] as const) {
 	test(`a drag begun inside the article (${direction}) selects every block it goes over`, async ({ page }) => {
-		await page.goto('/studio?article=drag-blocks');
+		await page.goto('/retainnote?article=drag-blocks');
 		await expect(editor(page).locator('.pm-display-math')).toBeVisible();
 		await expect.poll(() => editor(page).locator('figure img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 		const first = editor(page).getByText('代码', { exact: true });
@@ -50,7 +50,7 @@ for (const direction of ['up', 'down'] as const) {
 }
 
 test('in one block a drag selects its text; from the margin, a box is drawn while the blocks are selected', async ({ page }) => {
-	await page.goto('/studio?article=drag-blocks');
+	await page.goto('/retainnote?article=drag-blocks');
 	await expect(editor(page).locator('.pm-display-math')).toBeVisible();
 	const line = (await editor(page).locator('p', { hasText: '结尾' }).boundingBox())!;
 	await page.mouse.move(line.x + 1, line.y + line.height / 2);

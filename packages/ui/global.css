@@ -142,7 +142,7 @@ code {
 	background-color: rgba(var(--gray-dark), 0.06);
 	border-radius: 4px;
 }
-/* A key in an article, as a keycap: its face over its edge 1.5px below, outlined (as the Studio's editor draws it). */
+/* A key in an article, as a keycap: its face over its edge 1.5px below, outlined (as the RetainNote's editor draws it). */
 .prose kbd {
 	padding: 1px 3.5px;
 	border: 1px solid rgba(var(--gray), 0.28);
@@ -197,7 +197,7 @@ hr {
 	border: none;
 	border-top: 1px solid rgb(var(--gray-light));
 }
-/* Columns (`<div class="columns">` around Markdown, written by the Studio): side by side, each as wide as its share
+/* Columns (`<div class="columns">` around Markdown, written by the RetainNote): side by side, each as wide as its share
    (`<div style="flex: 1.5">`, one when none); one under another on a phone. */
 .columns {
 	display: flex;

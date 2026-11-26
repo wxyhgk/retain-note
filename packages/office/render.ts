@@ -5,7 +5,7 @@ import type { OfficeKind } from './kinds.mjs';
  * Word, PowerPoint and Excel files drawn in the page, by libraries loaded
  * only when one is: docx-preview draws a document as its pages,
  * pptx-preview a deck's slides, SheetJS a workbook's sheets as tables.
- * The Studio and the blog draw them alike (office-viewer.ts, office-card.ts).
+ * The RetainNote and the blog draw them alike (office-viewer.ts, office-card.ts).
  */
 
 type SheetLibrary = typeof import('xlsx');

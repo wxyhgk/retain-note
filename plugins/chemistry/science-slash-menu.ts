@@ -1,7 +1,7 @@
 import type { EditorView } from 'prosemirror-view';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { SlashEntry } from '@blog/kernel/studio.ts';
+import type { SlashEntry } from '@blog/kernel/retainnote.ts';
 
 import { dispatchScienceAction, placeCursorInScienceBlock } from './science-block-menu.ts';
 import { SCIENCE_BLOCK_KINDS, SCIENCE_FENCE_TYPE } from './science-block.ts';

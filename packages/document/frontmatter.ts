@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { parseStudioDocument } from './parse.ts';
+import { parseRetainNoteDocument } from './parse.ts';
 import type { ArticleProperties } from './types.ts';
 
 type SourceLine = {
@@ -114,7 +114,7 @@ function validateProperties(properties: ArticleProperties): void {
  * rest of the text byte for byte as it was (the tree's moves change nothing else).
  */
 export function setFrontmatterField(source: string, key: 'parent' | 'order' | 'database' | 'type' | 'source' | 'site', value: string | number | null): string {
-	const document = parseStudioDocument(source);
+	const document = parseRetainNoteDocument(source);
 	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
 	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';
 	const yaml = value === null || value === ''
@@ -128,7 +128,7 @@ export function setFrontmatterField(source: string, key: 'parent' | 'order' | 'd
  * for byte as it was.
  */
 export function setFrontmatterProps(source: string, props: Record<string, unknown> | null): string {
-	const document = parseStudioDocument(source);
+	const document = parseRetainNoteDocument(source);
 	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
 	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';
 	const yaml = !props || Object.keys(props).length === 0 ? removeYamlField(document.frontmatter.yamlRaw, 'props') : replaceYamlField(document.frontmatter.yamlRaw, 'props', props, defaultEol);
@@ -148,7 +148,7 @@ export function setFrontmatterDatabase(source: string, id: string | null): strin
  * the text byte for byte as it was.
  */
 export function setFrontmatterRetainpdf(source: string, value: { document?: string; job?: string; books?: boolean }): string {
-	const document = parseStudioDocument(source);
+	const document = parseRetainNoteDocument(source);
 	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
 	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';
 	const yaml = replaceYamlField(document.frontmatter.yamlRaw, 'retainpdf', value, defaultEol);
@@ -156,9 +156,9 @@ export function setFrontmatterRetainpdf(source: string, value: { document?: stri
 }
 
 /** Updates only supported top-level fields while retaining all other YAML bytes. */
-export function updateStudioFrontmatter(source: string, properties: ArticleProperties): string {
+export function updateRetainNoteFrontmatter(source: string, properties: ArticleProperties): string {
 	validateProperties(properties);
-	const document = parseStudioDocument(source);
+	const document = parseRetainNoteDocument(source);
 	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
 	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';
 	let yaml = document.frontmatter.yamlRaw;

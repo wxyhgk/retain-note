@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ImportableSession } from '@blog/agent-protocol/conversation.ts';
-import { groupImportCandidates, projectNameOf } from '../src/studio/shell/dialogs/import-groups.ts';
+import { groupImportCandidates, projectNameOf } from '../src/retainnote/shell/dialogs/import-groups.ts';
 
 const session = (externalId: string, source: ImportableSession['source'], projectPath: string | null, updatedAt: string): ImportableSession => ({ source, externalId, title: externalId, projectPath, model: null, messageCount: 1, createdAt: updatedAt, updatedAt, imported: null });
 

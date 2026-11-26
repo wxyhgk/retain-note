@@ -1,8 +1,8 @@
 import { visit } from 'unist-util-visit';
 
 /**
- * A passage quoted from a book in RetainPDF (the Studio's 读书笔记): the note's own paragraphs, a link to where it is
- * before them (`[书 · 第 12 页](retainpdf:<job>/<block>?page=12)`). The Studio shows the link as RetainPDF's mark; a
+ * A passage quoted from a book in RetainPDF (the RetainNote's 读书笔记): the note's own paragraphs, a link to where it is
+ * before them (`[书 · 第 12 页](retainpdf:<job>/<block>?page=12)`). The RetainNote shows the link as RetainPDF's mark; a
  * page has no RetainPDF to open, so the link becomes where the passage is from, said at the end of its paragraph
  * (`<cite>`), or where it stood when the paragraph holds nothing else.
  */

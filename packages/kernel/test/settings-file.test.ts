@@ -7,7 +7,7 @@ import test from 'node:test';
 import { readSettings, updateSettings } from '../settings-file.mjs';
 
 async function file(t: { after(fn: () => unknown): void }) {
-	const folder = await mkdtemp(join(tmpdir(), 'studio-settings-'));
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-settings-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	return join(folder, '.studio-settings.json');
 }

@@ -67,17 +67,17 @@ export function listPlugins(root) {
 		.sort((left, right) => left.id.localeCompare(right.id));
 }
 
-const ENTRIES = ['build.mjs', 'page.ts', 'studio.ts', 'server.mjs'];
+const ENTRIES = ['build.mjs', 'page.ts', 'retainnote.ts', 'server.mjs'];
 
 /**
- * The Studio's dev server: `ctx.routes`, and `ctx.server` (what the server
+ * The RetainNote's dev server: `ctx.routes`, and `ctx.server` (what the server
  * knows: the project, the articles, where private state is kept), filled
  * by every plugin's server.mjs but those `disabled`. `setDisabled(ids)`
  * takes those out (all they registered undone) and puts the others back;
  * `status(id)` says how one is doing; `dispose()` stops them all (when the
  * server closes).
  * @param {string} root the project
- * @param {import('./server.mjs').StudioServer} server
+ * @param {import('./server.mjs').RetainNoteServer} server
  * @param {{ warn?: (message: string) => void, disabled?: string[] }} [options]
  */
 export async function serverKernel(root, server, { warn = (message) => console.warn(`[plugins] ${message}`), disabled = [] } = {}) {

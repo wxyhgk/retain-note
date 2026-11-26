@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 
 /**
  * A web bookmark, written in the article as a fence: the address on its
- * first line, then what the Studio read of the page, one `key: value` a line.
+ * first line, then what the RetainNote read of the page, one `key: value` a line.
  *
  *     ```bookmark
  *     https://example.com/paper
@@ -70,7 +70,7 @@ export function writeBookmark(bookmark) {
 }
 
 /**
- * The card, as a HAST tree: the build puts it in the page, the Studio draws
+ * The card, as a HAST tree: the build puts it in the page, the RetainNote draws
  * it in the editor. A link to the page, its title (the address when there is
  * none), what it says of itself, its site, its picture on the right.
  *

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, slug, writeArticle, openFunction } from './studio.ts';
+import { openRetainNote, removeArticle, resetFixture, slug, writeArticle, openFunction } from './retainnote.ts';
 
 // As in Notion: the pages that link to this one, under its properties; all
 // the articles as a table that sorts and filters, or as a board.
@@ -24,7 +24,7 @@ const breadcrumb = (page: Page) => page.locator('#breadcrumb-title');
 
 test('the articles that link here, and the words around each link; new ones as they are written', async ({ page }) => {
 	writeArticle('linker-one', article('先读这篇', `开始前先看 [夹具](/blog/${slug}/) 的写法。`, 'draft: true\n'));
-	await openStudio(page);
+	await openRetainNote(page);
 	const backlinks = page.locator('#page-backlinks');
 	await expect(backlinks.locator('.backlinks-toggle')).toHaveText('↗ 1 个页面链接到这里');
 	await expect(backlinks.locator('.backlinks-list')).toBeHidden();
@@ -46,7 +46,7 @@ test('the articles that link here, and the words around each link; new ones as t
 test('all the articles as a table: sorted by a column, filtered, and opened', async ({ page }) => {
 	writeArticle('linker-one', article('甲 草稿', '正文', 'draft: true\ntags: [甲组]\n'));
 	writeArticle('linker-two', article('乙 维基', '正文', 'kind: wiki\ntags: [乙组]\n'));
-	await openStudio(page);
+	await openRetainNote(page);
 	await openFunction(page, '#open-table');
 	await expect(page).toHaveURL(/[?&]pages/u);
 	const view = page.locator('#table-view');
@@ -86,7 +86,7 @@ test('all the articles as a table: sorted by a column, filtered, and opened', as
 test('all the articles as a board, in columns by status or by kind', async ({ page }) => {
 	writeArticle('linker-one', article('甲 草稿', '正文', 'draft: true\n'));
 	writeArticle('linker-two', article('乙 维基', '正文', 'kind: wiki\n'));
-	await openStudio(page);
+	await openRetainNote(page);
 	await openFunction(page, '#open-table');
 	const view = page.locator('#table-view');
 	await view.locator('.table-layout[data-layout="board"]').click();

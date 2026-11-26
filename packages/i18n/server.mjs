@@ -5,7 +5,7 @@ import { registerLocales } from './locales/index.mjs';
 
 registerLocales();
 
-/** The language of the request being answered (the page says it: its cookie, studio-locale), for what the server says. */
+/** The language of the request being answered (the page says it: its cookie, retainnote-locale), for what the server says. */
 const requests = new AsyncLocalStorage();
 setLocaleResolver(() => requests.getStore());
 
@@ -15,11 +15,11 @@ export function askedLocales(header) {
 }
 
 /** The cookie the page says its language by (every request it makes carries it: fetch, uploads, event streams). */
-export const LOCALE_COOKIE = 'studio-locale';
+export const LOCALE_COOKIE = 'retainnote-locale';
 
 /** Answers `request` (by `answer`) with what the server says in its language: the page's, else its Accept-Language. */
 export function inRequestLocale(request, answer) {
-	const said = /(?:^|;\s*)studio-locale=([\w-]+)/u.exec(String(request.headers.cookie ?? ''))?.[1];
+	const said = /(?:^|;\s*)retainnote-locale=([\w-]+)/u.exec(String(request.headers.cookie ?? ''))?.[1];
 	const spoken = matchLocale(said ? [said] : askedLocales(request.headers['accept-language']));
 	// What the server says outside a request (a task's progress, a terminal's) is in the page's last.
 	setLocale(spoken);

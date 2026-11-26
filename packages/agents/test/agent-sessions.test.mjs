@@ -157,7 +157,7 @@ function until(session, holds) {
 	});
 }
 
-test('kept in chats/ as a page; read back after the Studio restarts, as it was; gone on with, its agent’s session loaded again', async (t) => {
+test('kept in chats/ as a page; read back after the RetainNote restarts, as it was; gone on with, its agent’s session loaded again', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const store = new ChatStore(join(cwd, 'chats'));
@@ -457,7 +457,7 @@ test('one made ready is taken by the next begun with the same (no adapter starte
 	assert.equal(first.items.some((item) => item.kind === 'error'), false, 'put to sleep is not a failure');
 });
 
-test('a step still going when its turn is over is cut off, not left turning: its end not told, a turn stopped by force, the Studio gone', async (t) => {
+test('a step still going when its turn is over is cut off, not left turning: its end not told, a turn stopped by force, the RetainNote gone', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('漏掉');
 	await until((s) => s.state === 'idle');
@@ -473,7 +473,7 @@ test('a step still going when its turn is over is cut off, not left turning: its
 	assert.match(session.items.at(-1).title, /停不下来，已经强制停下/u);
 });
 
-test('read back after the Studio went mid-turn: what was going is cut off, a subagent too', async (t) => {
+test('read back after the RetainNote went mid-turn: what was going is cut off, a subagent too', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const store = new ChatStore(join(cwd, 'chats'));

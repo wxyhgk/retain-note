@@ -3,7 +3,7 @@
  * ```gaussian, ```orca, ```incar, ```poscar, ```kpoints, ```cp2k, ```output.
  *
  * Each is a CodeMirror stream parser, so the one definition colours the
- * Studio's code blocks (`StreamLanguage.define`) and the blog's, at build
+ * RetainNote's code blocks (`StreamLanguage.define`) and the blog's, at build
  * time (`highlight.mjs` runs it over each line). Token names are Lezer
  * highlight tags.
  *

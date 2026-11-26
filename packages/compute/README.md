@@ -37,7 +37,7 @@ H   0.000000  -0.757200  -0.469200
 
 - `build.mjs`：构建时把 ```job 变成页面上的 figure，读 `run.json`。
 - `page.ts`：博客页面上的卡片和详情窗口，读其余文件。
-- `studio.ts` 和 `studio/`：编辑器里的块、斜杠菜单、计算机器窗口。
+- `retainnote.ts` 和 `retainnote/`：编辑器里的块、斜杠菜单、计算机器窗口。
 - `server.mjs` 和 `server/`：RetainNote 开发服务器上真正去跑计算的部分（`job-runs.mjs` 开始、跟进、停止、取回结果；`compute-hosts.mjs` 管计算机器：本机、SSH、Slurm）。
 
 测试：`node --experimental-strip-types --test packages/compute/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）。`test/fixtures/` 里是 xtb 6.7.1 和 CREST 3.0.2 的真实输出。

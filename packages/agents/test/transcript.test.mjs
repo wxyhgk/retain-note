@@ -48,7 +48,7 @@ test('its plan, one item put over; a notice; its context compacted, the summary 
 	const { transcript: t } = transcript();
 	t.update({ sessionUpdate: 'plan', entries: [{ content: '一', status: 'pending' }] });
 	t.update({ sessionUpdate: 'plan', entries: [{ content: '一', status: 'completed' }] });
-	t.update({ sessionUpdate: 'notice', severity: 'warning', title: '模型没回应', _meta: { studio: { passing: true } } });
+	t.update({ sessionUpdate: 'notice', severity: 'warning', title: '模型没回应', _meta: { retainnote: { passing: true } } });
 	t.update({ sessionUpdate: 'compaction_summary_chunk', compactionId: 'k', content: { text: '前面' } });
 	t.update({ sessionUpdate: 'compaction_summary_chunk', compactionId: 'k', content: { text: '说了' } });
 	t.update({ sessionUpdate: 'compaction_update', compactionId: 'k', status: 'completed' });
@@ -60,8 +60,8 @@ test('its plan, one item put over; a notice; its context compacted, the summary 
 
 test('a retry told with how long it waits (pi): kept on its notice, to be counted down; one told otherwise, not', () => {
 	const { transcript: t } = transcript();
-	t.update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'overloaded', _meta: { studio: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: 1000 } } } });
-	t.update({ sessionUpdate: 'notice', severity: 'info', title: '别的', _meta: { studio: { passing: true, retry: { attempt: '1' } } } });
+	t.update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'overloaded', _meta: { retainnote: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: 1000 } } } });
+	t.update({ sessionUpdate: 'notice', severity: 'info', title: '别的', _meta: { retainnote: { passing: true, retry: { attempt: '1' } } } });
 	assert.deepEqual(t.items[0].retry, { attempt: 1, max: 3, delayMs: 3000, at: 1000 });
 	assert.equal('retry' in t.items[1], false);
 });

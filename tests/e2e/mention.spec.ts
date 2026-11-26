@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { editor, openStudio, resetDrive, resetFixture, savedMarkdown, writeArticle, removeArticle, writeFixtureFile } from './studio.ts';
+import { editor, openRetainNote, resetDrive, resetFixture, savedMarkdown, writeArticle, removeArticle, writeFixtureFile } from './retainnote.ts';
 
 // `@` (article-links.ts mentionAt, QuickFindDialog's 插入): a page, a file of the article, a file of the drive copied
 // into it, put where it was typed, in the sentence.
@@ -16,7 +16,7 @@ async function typeAt(page: import('@playwright/test').Page, words: string): Pro
 test('@ in a sentence: the article’s files offered first; the one chosen put in, in the sentence, marked by its icon', async ({ page }) => {
 	writeFixtureFile('assets/opt.py', 'x = 1\n');
 	writeFixtureFile('assets/energies.csv', 'a,b\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await typeAt(page, '用 ');
 	await page.keyboard.type('@');
 	const finder = page.locator('#quick-find-dialog');
@@ -36,7 +36,7 @@ test('@ in a sentence: the article’s files offered first; the one chosen put i
 test('@ puts in a page too; given up, the @ stays as typed; in an address it is only an @', async ({ page }) => {
 	writeArticle('mention-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n正文。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await typeAt(page, '见 ');
 		await page.keyboard.type('@');
 		await page.locator('#quick-find-input').fill('另一页');
@@ -57,7 +57,7 @@ test('@ puts in a page too; given up, the @ stays as typed; in an address it is 
 
 test('@ finds a file of the drive too: copied into the article, linked there', async ({ page }) => {
 	resetDrive({ '论文/BSSE 校正.pdf': '%PDF-1.4 counterpoise' });
-	await openStudio(page);
+	await openRetainNote(page);
 	await typeAt(page, '参考 ');
 	await page.keyboard.type('@');
 	await page.locator('#quick-find-input').fill('BSSE');

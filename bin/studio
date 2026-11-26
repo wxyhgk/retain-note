@@ -1,4 +1,0 @@
-#!/bin/sh
-# `studio …`: `retainnote …` (bin/retainnote) by its name before 2026-11-23, which the author's notes and skills still
-# say. The same command: bin/studio.mjs.
-exec node "$(dirname "$0")/studio.mjs" "$@"

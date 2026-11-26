@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { putBack, stuckAfter } from '../src/studio/ai/panel/stick-to-end.ts';
+import { putBack, stuckAfter } from '../src/retainnote/ai/panel/stick-to-end.ts';
 
 const NEAR = 40;
 

@@ -10,7 +10,7 @@ import { markdownPlugins } from '../pipeline.mjs';
 
 const { remarkPlugins, rehypePlugins } = markdownPlugins();
 
-test('a ```database (the Studio’s table of sub-pages) is left out of the blog, not shown as its settings', async () => {
+test('a ```database (the RetainNote’s table of sub-pages) is left out of the blog, not shown as its settings', async () => {
 	const html = String(
 		await unified()
 			.use(remarkParse)

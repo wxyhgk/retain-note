@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openSettings, openStudio, resetFixture } from './studio.ts';
+import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
 // 外观: light, dark, or the system's, followed as it changes (common/theme.ts); kept as the blog keeps it.
 
@@ -10,7 +10,7 @@ test.beforeEach(() => resetFixture());
 
 test('设置 › 外观: dark at once and after a reload; the system’s followed as it changes; ⌘K switches', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
-	await openStudio(page);
+	await openRetainNote(page);
 	expect(await theme(page)).toBe('light');
 	const settings = await openSettings(page, 'theme');
 	await settings.locator('[data-theme-choice="dark"]').click();
@@ -40,7 +40,7 @@ test('设置 › 外观: dark at once and after a reload; the system’s followe
 });
 
 test('设置 › 外观 › 正文字号: the article’s words larger at once and after a reload, the rest of the window as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const words = page.locator('#crepe-editor .milkdown .ProseMirror');
 	const size = (locator: import('@playwright/test').Locator) => locator.evaluate((element) => getComputedStyle(element).fontSize);
 	expect(await size(words)).toBe('16px');

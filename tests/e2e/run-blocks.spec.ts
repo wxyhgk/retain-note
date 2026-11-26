@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Code blocks that run where they are, as org-babel's (plugins/run-blocks): ⌘⇧↵ in one, or 运行 in its menu; its
 // output written under it, and replaced when it is run again.
@@ -8,8 +8,8 @@ import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveS
 test.beforeEach(() => resetFixture());
 
 test('a code block runs in its article’s folder; its output goes under it, replaced when it runs again', async ({ page }) => {
-	appendToFixture('\n```sh\necho 结果 $((6 * 7))\npwd | grep -c studio-fixture\n```\n');
-	await openStudio(page);
+	appendToFixture('\n```sh\necho 结果 $((6 * 7))\npwd | grep -c retainnote-fixture\n```\n');
+	await openRetainNote(page);
 	const code = editor(page).locator('.milkdown-code-block', { hasText: 'echo 结果' });
 	await code.scrollIntoViewIfNeeded();
 	await code.locator('.cm-content').click();
@@ -28,13 +28,13 @@ test('a code block runs in its article’s folder; its output goes under it, rep
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
 	// (The line typed after the first one, where the caret was.)
-	expect(savedMarkdown()).toMatch(/```sh\necho 结果 \$\(\(6 \* 7\)\)\necho 第二次\npwd \| grep -c studio-fixture\n```\n+```output title="运行结果"\n结果 42\n第二次\n1\n```/u);
+	expect(savedMarkdown()).toMatch(/```sh\necho 结果 \$\(\(6 \* 7\)\)\necho 第二次\npwd \| grep -c retainnote-fixture\n```\n+```output title="运行结果"\n结果 42\n第二次\n1\n```/u);
 	expect(savedMarkdown().match(/运行结果/gu)).toHaveLength(1);
 });
 
 test('a block that fails says how it ended, under it; ⌘K finds the command', async ({ page }) => {
 	appendToFixture('\n```python\nraise SystemExit(3)\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const code = editor(page).locator('.milkdown-code-block', { hasText: 'raise SystemExit' });
 	await code.scrollIntoViewIfNeeded();
 	await code.locator('.cm-content').click();

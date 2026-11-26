@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, saveStatus, savedMarkdown } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown } from './retainnote.ts';
 
 // The outline at the editor's right edge, as SiYuan's: a heading dragged in it takes all under it along; dropped
 // between two headings it goes there at their level, onto one it goes under it a level lower, its sub-headings too.
@@ -37,7 +37,7 @@ async function drag(page: Page, from: string, to: string, at: number) {
 
 test('a heading dragged in the outline moves with its section; onto another it goes under it; its menu changes its level; one undo each', async ({ page }) => {
 	appendToFixture(SECTIONS);
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect.poll(() => headings(page)).toEqual(['## 甲节', '### 甲一', '## 乙节', '## 丙节']);
 
 	// 甲节 (with 甲一 and their words) between 乙节 and 丙节: dropped on the upper edge of 丙节.
@@ -67,7 +67,7 @@ test('a heading dragged in the outline moves with its section; onto another it g
 
 test('a click on an outline entry still goes to its heading', async ({ page }) => {
 	appendToFixture(SECTIONS + Array.from({ length: 60 }, (_, index) => `\n填充 ${index + 1}。\n`).join(''));
-	await openStudio(page);
+	await openRetainNote(page);
 	await (await entry(page, '丙节')).click();
 	await expect(editor(page).locator('h2', { hasText: '丙节' })).toBeInViewport();
 	await expect(page.locator('#editor-outline a[aria-current]')).toHaveText('丙节');

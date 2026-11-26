@@ -1,0 +1,986 @@
+/* The AI tab (ai-panel.ts): what an agent says and does, then the input. Black, white and gray; red for what failed. */
+.ai-pane { color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--retainnote-hairline); }
+.ai-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-where { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-pane .pane-actions { display: flex; gap: 2px; }
+.ai-pane .pane-actions button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-pane .pane-actions button svg { width: 15px; height: 15px; }
+.ai-pane .pane-actions button:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
+
+.ai-log { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.ai-fork-origin { flex: none; padding: 4px 16px; font-size: 12px; }
+/*
+ * The conversation's scroller (react-virtuoso's when it has rows). No padding of its own: its rows' layer is as wide as
+ * it, and padding beside it made it wider than its box (WebKit then drew a bar under it, and its end fell 10px short);
+ * the space beside the rows is the list's, above them theirs (.ai-items-start).
+ */
+.ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; }
+.ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; padding: 14px 14px 8px; }
+.ai-empty[hidden] { display: none; }
+.ai-empty-title { margin: 0 0 4px; color: rgb(var(--black)); font-size: 17px; font-weight: 600; }
+.ai-empty-hint { margin: 0 0 12px; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
+.ai-suggestions { display: flex; flex-direction: column; gap: 2px; }
+/* As Notion's: a line each, its icon before it. */
+.ai-suggestion { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
+.ai-suggestion svg { flex: none; width: 16px; height: 16px; color: rgb(var(--gray)); }
+.ai-suggestion:hover { background: rgba(var(--black), 0.05); }
+.ai-items { padding-right: 14px; padding-left: 14px; }
+/* Each row lays out its own (an author's words to the right); the space between rows theirs, measured with them. */
+.ai-row { display: flex; flex-direction: column; padding-bottom: 10px; }
+.ai-items-start { height: 14px; }
+
+.ai-user { display: flex; justify-content: flex-end; }
+.ai-bubble { max-width: 88%; padding: 7px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-fill-2); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); overflow-wrap: anywhere; }
+/* What was said, drawn from its Markdown: its lines as they were written. */
+.ai-bubble p { margin: 0; white-space: pre-wrap; }
+/* Not `> * + *`: a rule whose last part is `* + *` makes the browser style again, whenever anything anywhere is put in
+   or changed, all that comes after it and all inside that (the whole of a long article, at each edit). */
+.ai-bubble > :not(:first-child) { margin-top: 6px; }
+.ai-bubble ul, .ai-bubble ol { padding-left: 18px; }
+.ai-bubble pre { margin: 4px 0 0; padding: 6px 8px; overflow: auto; border-radius: 6px; background: rgba(var(--black), 0.05); font-size: 12px; }
+.ai-bubble code { font-family: var(--font-mono); font-size: 12px; }
+
+.ai-message { font-size: var(--retainnote-fs-body); line-height: 1.7; overflow-wrap: anywhere; }
+.ai-message > :first-child, .ai-block > :first-child { margin-top: 0; }
+.ai-message > :last-child, .ai-block > :last-child { margin-bottom: 0; }
+.ai-message p, .ai-message ul, .ai-message ol, .ai-message pre, .ai-message table, .ai-message blockquote { margin: 0 0 8px; }
+.ai-message ul, .ai-message ol { padding-left: 20px; }
+.ai-message h1, .ai-message h2, .ai-message h3, .ai-message h4 { margin: 14px 0 6px; color: rgb(var(--black)); font-size: 15px; font-weight: 600; }
+.ai-message code { padding: 1px 4px; border-radius: 4px; background: var(--retainnote-fill-2); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); }
+.ai-message pre, .ai-tool-text pre { padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.5; }
+.ai-message pre code, .ai-tool-text pre code { padding: 0; background: none; }
+.ai-message blockquote { padding-left: 10px; border-left: 3px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-message table { border-collapse: collapse; font-size: var(--retainnote-fs-ui); }
+.ai-message th, .ai-message td { padding: 3px 8px; border: 1px solid rgb(var(--gray-light)); }
+/* A table (ai-streamdown.tsx Table): scrolled across when wider than the panel; at its top right on hover, a button to
+   copy it as Markdown, CSV or TSV (a menu), as a code block's copy button. */
+.ai-message .ai-table { position: relative; margin: 0 0 8px; }
+.ai-message .ai-table-scroll { overflow-x: auto; }
+.ai-message .ai-table table { margin: 0; }
+.ai-table-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-table-copy svg { width: 14px; height: 14px; }
+.ai-table:hover .ai-table-copy, .ai-table-copy:focus-visible, .ai-table-copy[data-state='open'], .ai-table-copy.is-copied { opacity: 1; }
+.ai-table-copy:hover, .ai-table-copy[data-state='open'] { color: rgb(var(--gray-dark)); }
+.ai-table-copy.is-copied { color: rgb(var(--black)); }
+/* While words come in (Streamdown's caret, its --streamdown-caret on what holds them): a dot after the last of them, not
+   after a code block or a table still being written (data-sd-caret-hidden). */
+[data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(p, h1, h2, h3, h4, h5, h6, blockquote):last-child::after,
+[data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(ul, ol) > li:last-child::after,
+[data-host][data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child:not([data-sd-caret-hidden])::after { content: var(--streamdown-caret, ''); color: rgb(var(--gray)); font-size: 0.75em; animation: ai-caret 1s ease-in-out infinite; }
+@keyframes ai-caret { 50% { opacity: 0.35; } }
+/* The new words fading in (streamdown/styles.css), and the dot's pulse: none when motion is to be kept down. */
+@media (prefers-reduced-motion: reduce) {
+	[data-sd-animate], [data-sd-animate-marker]::marker, [data-host][data-streaming] *::after { animation: none !important; }
+}
+.ai-message a { color: inherit; }
+/* A picture in what is said: small in the conversation (as it fits), whole when clicked. */
+.ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 6px 0; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; object-fit: contain; cursor: zoom-in; }
+/* Each block of what the AI said: a handle at its left on hover, to drag it into the article or click to put it there. */
+.ai-message .ai-block { position: relative; margin-bottom: 8px; }
+.ai-message .ai-block:last-of-type { margin-bottom: 0; }
+/* A list's items, a block each: one list still to look at. */
+.ai-message .ai-block.is-item { margin-bottom: 2px; }
+.ai-message .ai-block.is-item.is-last-item { margin-bottom: 8px; }
+.ai-message .ai-block.is-item > ul, .ai-message .ai-block.is-item > ol { margin: 0; }
+.ai-block-handle { position: absolute; top: 1px; left: -14px; width: 13px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font-size: 10px; letter-spacing: -2px; line-height: 20px; opacity: 0; cursor: grab; }
+.ai-block-handle::before { content: '⋮⋮'; }
+.ai-block:hover > .ai-block-handle, .ai-block-handle:focus-visible { opacity: 1; }
+.ai-block-handle:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
+.ai-block:hover { border-radius: 4px; background: var(--surface-soft); }
+.ai-block.is-dragged { opacity: 0.5; }
+/* Under what the AI said, always there (found without a pointer); under what the author said, as the pointer rests on it. */
+.ai-message-actions { display: flex; gap: 2px; margin-top: 2px; }
+.ai-message-actions button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-message-actions button svg { width: 14px; height: 14px; }
+.ai-message-actions button:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-user-actions { height: 20px; margin-top: 0; opacity: 0; }
+.ai-user-actions button { width: 20px; height: 20px; }
+.ai-user-actions button svg { width: 13px; height: 13px; }
+.ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
+.ai-math-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+
+.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: 12px; }
+.ai-thought-text { margin-top: 4px; padding-left: 10px; border-left: 2px solid rgb(var(--gray-light)); line-height: var(--retainnote-lh-text); }
+
+.ai-tool { border-radius: 6px; }
+.ai-tool-row { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-tool:not(.has-detail) .ai-tool-row { cursor: default; }
+.ai-tool.has-detail .ai-tool-row:hover { background: var(--surface-soft); }
+.ai-tool-icon { flex: none; width: 18px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: center; }
+.ai-tool-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-tool-title.is-command { font-family: var(--font-mono); font-size: 12px; }
+.ai-tool-state { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-tool-took { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-tool[data-status='in_progress'] .ai-tool-state::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-tool[data-status='failed'] .ai-tool-state { color: var(--danger); }
+/* Ran and exited other than 0 (tool-words.ts exitedOnly): information, not a failure. */
+.ai-tool.is-exited .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
+/* Folded (Radix Collapsible, ui/collapsible.tsx): what is under the head is taken out, its box kept hidden; hidden even where
+   the box says how it is laid out. */
+[data-slot="collapsible-content"][hidden] { display: none; }
+.ai-tool-detail { display: none; margin: 2px 0 4px 31px; }
+.ai-tool.is-open .ai-tool-detail { display: block; }
+.ai-tool-paths, .ai-tool-exit { margin: 2px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
+.ai-tool-exit { color: var(--danger); }
+.ai-tool-text { font-size: 12px; }
+.ai-tool-text p { margin: 0 0 6px; }
+.ai-tool-output { max-height: 280px; margin: 4px 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+.ai-diff { margin: 4px 0; }
+
+.ai-plan { padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; }
+/* Subagents a tool call runs (Items.tsx Subagents): a card, a row each; what it is doing under it; opened, its steps. */
+.ai-subagents { padding: 6px 4px 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; }
+.ai-subagents-title { display: flex; align-items: baseline; gap: 8px; margin: 0 6px 4px; color: rgb(var(--gray-dark)); font-size: 12px; font-weight: 600; }
+.ai-subagents-count { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; }
+.ai-subagent { border-radius: 6px; }
+.ai-subagent-row { display: grid; gap: 1px; width: 100%; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-subagent-line { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 20px; }
+.ai-subagent-time { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-subagent-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 21px; }
+.ai-subagent-row:hover { background: var(--surface-soft); }
+.ai-subagent-mark { display: grid; flex: none; place-items: center; width: 14px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-subagent[data-status='completed'] .ai-subagent-mark { color: rgb(var(--gray-dark)); }
+.ai-subagent[data-status='failed'] .ai-subagent-mark { color: var(--danger); }
+.ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-subagent-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-subagent-task { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
+.ai-subagent-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-subagent-doing { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-subagent-error { flex: 1; min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-subagent-output > :first-child { margin-top: 0; }
+.ai-subagent-output > :last-child { margin-bottom: 0; }
+pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap; }
+.ai-subagent-detail { display: grid; gap: 6px; margin: 2px 6px 8px 27px; font-size: 12px; }
+.ai-subagent-given { margin: 0; color: rgb(var(--gray-dark)); white-space: pre-wrap; }
+.ai-subagent-model, .ai-subagent-more { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-subagent-steps { display: grid; gap: 1px; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.ai-subagent-steps li { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ai-subagent-steps li.is-failed .ai-subagent-step { color: var(--danger); }
+.ai-subagent-step { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-subagent-output { padding: 6px 8px; border-radius: 6px; background: var(--surface-soft); font-size: 12px; }
+.ai-plan-title { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
+.ai-plan ul { margin: 0; padding: 0; list-style: none; }
+.ai-plan li { display: flex; gap: 6px; padding: 1px 0; font-size: 12px; }
+.ai-plan li.is-completed { color: rgb(var(--gray)); }
+.ai-plan li.is-in_progress { color: rgb(var(--black)); font-weight: 600; }
+.ai-plan-mark { flex: none; width: 14px; text-align: center; }
+
+.ai-permission { padding: 10px 12px; border: 1px solid rgb(var(--gray-dark)); border-radius: 8px; }
+.ai-permission.is-answered { border-color: rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-permission-ask { margin: 0 0 4px; font-weight: 600; }
+.ai-permission.is-answered .ai-permission-ask { font-weight: 400; }
+.ai-permission-what { display: block; max-height: 120px; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--surface-soft); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-permission-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ai-permission-choices button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-permission-choices button.is-allow:first-child { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-permission-choices button:hover:not(:disabled) { border-color: rgb(var(--gray)); }
+.ai-permission-choices button:disabled { opacity: 0.5; cursor: default; }
+.ai-permission-answer { margin: 6px 0 0; font-size: 12px; }
+
+.ai-notice { color: rgb(var(--gray)); font-size: 12px; }
+.ai-stop { color: rgb(var(--gray)); font-size: 12px; text-align: center; }
+/* A scheduled task's answer with nothing new ([quiet]): one gray line, opened to what it said. */
+.ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-quiet-line:hover { color: rgb(var(--gray-dark)); }
+.ai-quiet .ai-message { margin-top: 4px; color: rgb(var(--gray-dark)); }
+.ai-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+/* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 模型和账号). */
+.ai-failed { padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }
+.ai-failed-title { margin: 0 0 2px; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; }
+.ai-failed-why { margin: 0 0 4px; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
+.ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ai-failed-actions > button:not(.ai-status-fix) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-failed-actions > button.ai-failed-again { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-failed-actions > button:hover:not(.ai-failed-again):not(.ai-status-fix) { border-color: rgb(var(--gray)); }
+.ai-failed-actions svg { width: 12px; height: 12px; }
+.ai-picker-purpose { margin: 0; padding: 8px 10px 0; color: rgb(var(--gray-dark)); font-size: 12px; }
+
+.ai-composer { flex: none; padding: 6px 10px 10px; }
+.ai-status { min-height: 0; margin: 0 2px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-status:empty { display: none; }
+.ai-status.is-error { color: var(--danger); }
+/* The input: an editor as articles' (prompt-editor.ts), in the panel's size; its words while it is empty over it. */
+.ai-input { position: relative; box-sizing: border-box; width: 100%; border: 1px solid rgb(var(--gray-light)); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); }
+/* Not a scroller of its own: a formula's preview pops out over it (a long one is a chip: PASTE_LINES). */
+.ai-input-editor { cursor: text; }
+.ai-input .milkdown { --crepe-base-font-size: 14px; --crepe-font-default: inherit; --crepe-color-background: transparent; background: transparent; color: inherit; font-size: var(--retainnote-fs-body); }
+.ai-input .milkdown .ProseMirror { min-height: 54px; padding: 10px 12px 6px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.ai-input .milkdown .ProseMirror p { margin: 0; padding: 0; font-size: var(--retainnote-fs-body); line-height: 1.55; }
+.ai-input .milkdown .ProseMirror ul, .ai-input .milkdown .ProseMirror ol { padding-left: 4px; }
+.ai-input .milkdown .ProseMirror li p { padding: 0; }
+.ai-input .milkdown .ProseMirror pre, .ai-input .milkdown .milkdown-code-block { margin: 4px 0; }
+.ai-input-placeholder { position: absolute; top: 10px; right: 12px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ai-composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; border: 1px solid rgb(var(--gray-light)); border-top: 0; border-radius: 0 0 12px 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-sm); }
+.ai-composer:focus-within .ai-input, .ai-composer:focus-within .ai-composer-bar { border-color: rgb(var(--gray)); }
+/* The model and how hard it thinks, as Notion's: a name and bars under the input, each a menu (ModelMenu.tsx). */
+.ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
+.ai-model { gap: 3px; max-width: 170px; padding: 0 6px 0 8px; color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-model > svg { flex: none; width: 12px; height: 12px; color: rgb(var(--gray)); }
+.ai-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-effort { justify-content: center; width: 26px; }
+.ai-model:hover, .ai-effort:hover, .ai-model[data-state='open'], .ai-effort[data-state='open'] { background: rgba(var(--black), 0.05); color: rgb(var(--gray-dark)); }
+.ai-menu .ai-menu-label { padding: 6px 8px 2px; color: rgb(var(--gray)); font-size: 12px; font-weight: 500; }
+.ai-menu .ai-menu-item { min-height: 28px; font-size: 13px; }
+.ai-usage { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: right; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ai-send { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--black)); color: var(--surface); font-size: 13px; cursor: pointer; }
+.ai-send.is-stop { font-size: 9px; }
+
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
+}
+
+/* 模型和账号 (shell/dialogs/ModelsSettings.tsx): its form, in 设置 › AI. */
+.ai-sheet { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 16px; }
+.ai-sheet[hidden] { display: none; }
+/* 设置 › AI › 模型和账号: the same form in the settings' page, its room theirs. */
+.ai-sheet.is-in-settings { flex: none; padding: 0; overflow: visible; font-size: 13px; }
+.ai-sheet.is-in-settings h4:first-child { margin-top: 0; }
+.ai-sheet h4 { margin: 16px 0 6px; color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-sheet select, .ai-sheet input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; outline: none; }
+.ai-sheet select:focus, .ai-sheet input:focus { border-color: rgb(var(--gray)); }
+.ai-sheet-field { display: block; margin-top: 10px; }
+.ai-sheet-label { display: block; margin-bottom: 3px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-sheet-link { display: inline-block; margin-top: 3px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-sheet-note { margin: 10px 0 0; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
+.ai-sheet-keyed[hidden], .ai-sheet-account[hidden], .ai-sheet button[hidden] { display: none; }
+.ai-sheet-account { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ai-sheet-account p { flex: 1 1 100%; margin: 0; font-size: 13px; }
+.ai-sheet button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-sheet button:disabled { opacity: 0.5; cursor: default; }
+.ai-sheet-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.ai-sheet-result { min-height: 0; margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.ai-sheet-result:empty { display: none; }
+.ai-sheet-result[data-tone='ok'] { color: rgb(var(--gray-dark)); }
+.ai-sheet-result[data-tone='error'] { color: var(--danger); }
+.ai-status-fix { padding: 0 4px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* What is told with what is said: the article open, what is selected, the articles named with @ (ai-panel.ts). */
+.ai-composer { position: relative; }
+.ai-context { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 2px 6px; }
+.ai-context[hidden] { display: none; }
+.ai-chip { display: inline-flex; align-items: center; max-width: 100%; height: 22px; padding: 0 2px 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-chip-remove { flex: none; width: 18px; height: 18px; margin-left: 2px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 12px; line-height: 1; cursor: pointer; }
+.ai-chip-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-user { flex-direction: column; align-items: flex-end; gap: 3px; }
+.ai-user-context { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 88%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-mention-menu { position: absolute; z-index: 5; right: 10px; bottom: calc(100% - 4px); left: 10px; max-height: 260px; padding: 4px; overflow: auto; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-mention-menu[hidden] { display: none; }
+.ai-mention { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ai-mention span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-mention.is-current, .ai-mention:hover { background: var(--surface-soft); }
+.ai-mention-slug { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.ai-mention-heading { padding: 4px 8px 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+
+/* The AI in the editor (inline-ai.ts): a box under what is asked about, like a menu. */
+.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; }
+.inline-ai[hidden] { display: none; }
+.inline-ai-input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: var(--surface); color: inherit; font: inherit; outline: none; }
+.inline-ai-input:focus { border-color: rgb(var(--gray)); }
+.inline-ai-status { margin: 6px 4px 2px; color: rgb(var(--gray)); font-size: 12px; }
+.inline-ai-status:empty { display: none; }
+.inline-ai-status.is-error { color: var(--danger); }
+.inline-ai-list { display: flex; flex-direction: column; margin-top: 4px; max-height: 260px; overflow: auto; }
+.inline-ai-choice { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inline-ai-choice.is-current, .inline-ai-choice:hover { background: var(--surface-soft); }
+
+/* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
+.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+
+/* A stretch of work (thinking, tools, the plan): one quiet row; its detail in a dialog, to keep to what is said. */
+.ai-work { display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; min-height: 26px; padding: 2px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-work:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-work-icon { flex: none; width: 14px; text-align: center; }
+.ai-work.is-going .ai-work-icon::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-work-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-work-failed { flex: none; color: var(--danger); }
+.ai-work-more { flex: none; transition: transform 0.15s ease; }
+/* A stretch opened: its steps under its row, a line down their left (as the steps of a plan). */
+.ai-work-row { display: flex; flex-direction: column; min-width: 0; }
+.ai-work[aria-expanded="true"] .ai-work-more { transform: rotate(90deg); }
+.ai-work-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 4px 0 6px 14px; padding: 4px 0 4px 12px; border-left: 1px solid rgb(var(--gray-light)); }
+/*
+ * An opened stretch scrolled down in: its row stays at the top of the conversation (as far as the stretch goes), 收起
+ * on it, a line under it; over what scrolls under it, the panel's own colour.
+ */
+/* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
+.side-panel { --ai-log-bg: var(--surface-soft); }
+.ai-float { --ai-log-bg: var(--surface); }
+.ai-work-head { min-width: 0; }
+.ai-work-row.is-open > .ai-work-head { position: sticky; top: 0; z-index: 2; margin: 0 -14px; padding: 0 14px; background: var(--ai-log-bg, var(--surface)); }
+.ai-work-head.is-stuck { box-shadow: 0 1px 0 rgb(var(--gray-light)); }
+.ai-work-head.is-stuck .ai-work { color: rgb(var(--gray-dark)); }
+.ai-work-fold { flex: none; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+/*
+ * What is long in it, a height of its own (two-fifths of the conversation's), scrolled in: a thought, a run of tool
+ * calls; the next step a little way down. At its end, the wheel goes on to the conversation.
+ */
+.ai-work-tools { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+.ai-work-tools, .ai-work-body .ai-thought-text { scrollbar-width: thin; }
+.ai-work-body .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+
+/* Pictures the AI looked at: on its row small, in the dialog whole. */
+.ai-work-picture { flex: none; width: 34px; height: 24px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); object-fit: cover; }
+.ai-tool-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; margin: 6px 0; border-radius: 6px; object-fit: contain; cursor: zoom-in; }
+/* A plugin's block in what is said: at a size to read beside the words; a molecule's view not saved into any article. */
+.ai-preview { max-width: 560px; margin: 6px 0; }
+/* A plugin's block still being written (ai-markdown.ts beingWritten): its place, till it is whole. */
+.ai-preview-pending { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 64px; padding: 12px; border: 1px dashed var(--retainnote-hairline, rgb(var(--gray-light))); border-radius: 8px; color: rgb(var(--gray)); font-size: 13px; }
+.ai-preview figure svg { max-height: 280px; }
+.ai-preview .chem-view-buttons .primary, .ai-preview .chem-view-controls > span { display: none; }
+
+/* The blog's articles the conversation names: links to them, as Notion's page mentions (ai-markdown.ts, PagePeek.tsx). */
+.ai-page-link { padding: 0 2px; border-radius: 4px; color: inherit; cursor: pointer; }
+.ai-page-link:hover, .ai-page-link:focus-visible { background: var(--surface-soft); outline: none; }
+.ai-page-link .ai-page-title { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.ai-page-icon { display: inline-block; margin-right: 3px; line-height: 1; vertical-align: -0.1em; }
+.ai-page-icon:empty, .page-peek-icon:empty { width: 1em; height: 1em; background: currentColor; opacity: 0.55; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ai-page-chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ai-page-chip .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-page-chip:hover .ai-page-title, .ai-page-chip:focus-visible .ai-page-title { text-decoration: underline; text-underline-offset: 2px; }
+.page-peek { z-index: 60; width: 280px; padding: 14px 16px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; cursor: pointer; }
+.page-peek-icon { display: block; margin-bottom: 8px; font-size: 26px; line-height: 1; }
+.page-peek-path { overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.page-peek-title { color: rgb(var(--black)); font-size: 14px; font-weight: 600; }
+.page-peek-description { display: -webkit-box; margin-top: 6px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.page-peek-facts { margin-top: 8px; color: rgb(var(--gray)); font-size: 12px; }
+
+/* Where in the notes what the AI says comes from (`[slug#L12-L18]`, ai-markdown.ts, CitePeek.tsx): a small gray chip,
+   its article's short title and the lines, after ArcMD's sources (chip look after Kokonut UI's ai-citations). */
+.ai-cites { white-space: nowrap; }
+.ai-cite { display: inline-flex; align-items: baseline; gap: 4px; max-width: 16em; margin: 0 1px 0 3px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, rgb(var(--gray)) 12%, transparent); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.6; vertical-align: 0.08em; cursor: pointer; transition: background 0.12s ease; }
+.ai-cite + .ai-cite { margin-left: 2px; }
+.ai-cite:hover, .ai-cite:focus-visible { background: color-mix(in srgb, rgb(var(--gray)) 22%, transparent); color: rgb(var(--black)); outline: none; }
+.ai-cite-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-cite-lines { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+/* One of lines not there (no such article, no such lines): the words as written, muted. */
+.ai-cite-unknown { color: rgb(var(--gray)); font-size: 12px; white-space: nowrap; }
+.cite-peek { z-index: 60; width: 340px; padding: 12px 14px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; cursor: pointer; }
+.cite-peek-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cite-peek-title { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cite-peek-section { flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cite-peek-lines { position: relative; max-height: 168px; margin-top: 8px; padding-left: 10px; overflow: hidden; border-left: 2px solid rgb(var(--gray-light)); overflow-wrap: anywhere; }
+.cite-peek-lines.is-cut::after { position: absolute; right: 0; bottom: 0; left: 0; height: 28px; background: linear-gradient(transparent, var(--surface)); content: ''; pointer-events: none; }
+.cite-peek-lines > :first-child { margin-top: 0; }
+.cite-peek-lines > :last-child { margin-bottom: 0; }
+.cite-peek-lines p, .cite-peek-lines ul, .cite-peek-lines ol { margin: 0 0 6px; }
+.cite-peek-lines h1, .cite-peek-lines h2, .cite-peek-lines h3, .cite-peek-lines h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.cite-peek-lines pre { margin: 0; font-size: 12px; white-space: pre-wrap; }
+.cite-peek-lines .ai-math-display { margin: 4px 0; overflow-x: hidden; }
+.cite-peek-lines .katex-display { margin: 0; }
+.cite-peek-note { margin-top: 8px; color: rgb(var(--gray)); }
+.cite-peek-foot { margin-top: 8px; color: rgb(var(--gray)); font-size: 12px; }
+
+/* What was quoted of what the AI said: a quote, its formulas drawn; 引用 over a selection of it. */
+.ai-quote { padding: 2px 0 2px 10px; border-left: 3px solid rgb(var(--gray-light)); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; }
+.ai-quote p { margin: 0 0 4px; }
+.ai-quote > :last-child { margin-bottom: 0; }
+.ai-quote-row { display: flex; align-items: flex-start; gap: 4px; max-height: 120px; margin: 0 2px 6px; overflow: auto; }
+.ai-quote-row .ai-quote { flex: 1; min-width: 0; }
+.ai-user-quote { max-width: 88%; margin-bottom: 2px; color: rgb(var(--gray)); }
+/* Over what is selected of an answer: 引用 and 问问. */
+.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: 2px; padding: 2px; transform: translateX(-50%); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-selection-bar > button:hover { background: var(--surface-soft); }
+.ai-selection-bar svg { width: 14px; height: 14px; }
+
+/* 问问: a card over the conversation, its questions and answers; the input at its foot. */
+.ai-aside { position: fixed; z-index: 61; display: flex; flex-direction: column; min-height: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-modal); color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-aside-head { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 8px 6px 12px; border-bottom: 1px solid rgb(var(--gray-light)); }
+.ai-aside-title { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-aside-selected { color: rgb(var(--gray-dark)); }
+.ai-aside-close, .ai-aside-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); cursor: pointer; }
+.ai-aside-close:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-aside-close svg, .ai-aside-send svg { width: 15px; height: 15px; }
+.ai-aside-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.ai-aside-turn { display: flex; flex-direction: column; min-width: 0; }
+.ai-aside-question { align-self: flex-end; max-width: 88%; margin: 0 0 6px; padding: 4px 10px; border-radius: 10px; background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-aside-answer { line-height: 1.6; overflow-wrap: anywhere; }
+.ai-aside-answer > :first-child { margin-top: 0; }
+.ai-aside-answer > :last-child { margin-bottom: 0; }
+.ai-aside-waiting { margin: 0; color: rgb(var(--gray)); }
+.ai-aside-actions { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 0 10px 6px; }
+.ai-aside-actions button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-aside-actions button:hover { border-color: rgb(var(--gray)); }
+.ai-aside-actions svg { width: 13px; height: 13px; }
+.ai-aside-input { display: flex; flex: none; align-items: flex-end; gap: 4px; margin: 0 8px 8px; padding: 4px 4px 4px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 9px; }
+.ai-aside-input:focus-within { border-color: rgb(var(--gray)); }
+.ai-aside-input textarea { flex: 1; min-height: 24px; max-height: 120px; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.45; resize: none; outline: none; field-sizing: content; }
+.ai-aside-send { background: rgb(var(--black)); color: var(--surface); }
+.ai-aside-send:disabled { opacity: 0.35; cursor: default; }
+
+/* Pictures given with what is said: small in the input's row, and over what was said. */
+.ai-picture-chip { height: 44px; padding: 2px 2px 2px 2px; border-radius: 8px; }
+.ai-picture-chip img { width: 40px; height: 38px; border-radius: 6px; object-fit: cover; }
+.ai-composer.is-dropping .ai-input, .ai-composer.is-dropping .ai-composer-bar { border-color: rgb(var(--gray-dark)); border-style: dashed; }
+.ai-user-pictures { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 88%; }
+/* The files given with it, by name. */
+.ai-user-files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 88%; }
+.ai-user-picture { width: auto; max-width: 160px; height: 90px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; object-fit: cover; cursor: zoom-in; }
+
+/* Said while it worked, waiting for its turn to be over. */
+.ai-queue { display: flex; flex-direction: column; gap: 3px; margin: 0 2px 6px; }
+.ai-queued { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 13px; }
+.ai-queued-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-queued > button:not(.ai-chip-remove) { flex: none; padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-command > span:first-child { font-family: var(--font-mono); }
+
+/* The conversation's goal (/goal): a quiet line over the input; paused, lighter. */
+.ai-goal { display: flex; align-items: center; gap: 6px; margin: 0 2px 6px; padding: 0 2px 0 4px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-goal > svg { flex: none; width: 13px; height: 13px; }
+.ai-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-goal.is-paused .ai-goal-text { opacity: 0.7; }
+.ai-goal > button:not(.ai-chip-remove) { flex: none; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
+.ai-goal > button:not(.ai-chip-remove):hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+
+/* A question it asks: its choices as buttons, words of one's own; answered, in a line. */
+.ai-question { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }
+.ai-question-ask { margin: 0; color: rgb(var(--black)); font-size: 13px; font-weight: 500; }
+.ai-question-label { margin: 0 0 4px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-question-choices { display: flex; flex-direction: column; gap: 4px; }
+.ai-question-choices button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ai-question-choices button:hover:not(:disabled) { background: var(--surface-soft); }
+.ai-question-choices button.is-chosen { border-color: rgb(var(--black)); color: rgb(var(--black)); box-shadow: inset 0 0 0 1px rgb(var(--black)); }
+.ai-question-note { color: rgb(var(--gray)); font-size: 12px; }
+.ai-question-words { width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; }
+.ai-question-actions { display: flex; gap: 6px; }
+.ai-question-actions button { padding: 3px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-question-actions button.is-answer { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-question-actions button:disabled { opacity: 0.5; cursor: default; }
+.ai-question.is-answered { gap: 2px; background: transparent; }
+.ai-question-answer { margin: 0; color: rgb(var(--gray)); font-size: 12px; }
+
+/* Away from the end: ↓ back to it, a dot when something came meanwhile. */
+/* Back to the latest: at the log's right corner, not over the middle of what is being read. */
+/* At the bottom right of the conversation: back to the latest, and what was asked in it (AiPanel.tsx AskedList). */
+.ai-corner { position: absolute; right: 18px; bottom: 10px; z-index: 3; display: flex; gap: 8px; align-items: center; }
+.ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-latest svg, .ai-asked-button svg { width: 15px; height: 15px; }
+.ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); border-color: rgb(var(--gray)); }
+.ai-asked { z-index: 60; display: flex; flex-direction: column; width: min(340px, var(--radix-popover-content-available-width)); max-height: min(420px, var(--radix-popover-content-available-height)); border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-asked-body, .ai-asked-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.ai-asked-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid rgb(var(--gray-light)); }
+.ai-asked-tab { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px 7px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-asked-tab:hover { color: rgb(var(--gray-dark)); }
+.ai-asked-tab.is-on, .ai-asked-tab[data-state="active"] { border-bottom-color: rgb(var(--black)); color: rgb(var(--black)); }
+.ai-asked-count { color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+.ai-asked-rows { flex: 1; min-height: 0; margin: 0; padding: 4px; overflow: auto; list-style: none; }
+.ai-asked-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; text-align: left; cursor: pointer; }
+.ai-asked-row:hover, .ai-asked-row:focus-visible { background: rgba(var(--black), 0.05); }
+.ai-asked-text { overflow: hidden; font-size: var(--retainnote-fs-body); text-overflow: ellipsis; white-space: nowrap; }
+.ai-asked-detail { overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-asked-none { margin: 0; padding: 14px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
+.ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
+/* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
+/* The rail of what was said (Transcript.tsx SaidRail): marks 10px apart, centred down the side; more than fit, it
+   scrolls in itself, no scrollbar, faded at an end it can scroll to (after DeepSeek Harness's turn rail). */
+.ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; display: flex; align-items: center; width: 14px; pointer-events: none; }
+.ai-rail-scroll { width: 14px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+.ai-rail-scroll::-webkit-scrollbar { display: none; }
+.ai-rail-scroll.is-fade-top { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
+.ai-rail-scroll.is-fade-bottom { mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
+.ai-rail-scroll.is-fade-top.is-fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
+.ai-rail-marks { position: relative; }
+.ai-rail-mark { position: absolute; right: 0; width: 14px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ai-rail-mark::before { content: ''; position: absolute; top: 4px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: rgb(var(--gray-light)); transition: width 0.12s, background-color 0.12s; }
+.ai-rail-mark.is-here::before { width: 10px; background: rgb(var(--gray-dark)); }
+.ai-rail-mark:hover::before, .ai-rail-mark:focus-visible::before { width: 12px; background: rgb(var(--black)); }
+.ai-rail-mark:focus-visible { outline: none; }
+.ai-rail-tip { position: absolute; right: 18px; max-width: 260px; padding: 3px 8px; overflow: hidden; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-rail-mark::before { transition: none; }
+}
+.ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
+@keyframes ai-said-flash { from { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 2px transparent; } }
+
+/* How full its context is: a ring and a percentage; dark when nearly full. */
+.ai-usage-ring { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: default; }
+.ai-usage-ring.is-full { color: rgb(var(--black)); cursor: pointer; }
+.ai-usage-ring.is-full:hover { background: rgba(var(--black), 0.05); }
+
+/* What it asks leave for, to be read before it is allowed. */
+.ai-permission-detail { max-height: 280px; margin-top: 6px; overflow: auto; }
+.ai-permission-detail .ai-diff { margin: 0; }
+
+/* 记住这条？ after a turn: quiet, gray, small; the author's words under the entry. */
+.ai-memory { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-memory p { margin: 0; }
+.ai-memory-text { color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-memory-quote { overflow-wrap: anywhere; }
+.ai-memory-actions { display: flex; gap: 6px; margin-top: 6px; }
+.ai-memory-actions button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-memory-actions button.is-keep { border-color: rgb(var(--gray-dark)); }
+.ai-memory-actions button:hover:not(:disabled) { border-color: rgb(var(--gray)); background: var(--surface-soft); }
+.ai-memory-actions button:disabled { opacity: 0.5; cursor: default; }
+.ai-memory.is-kept { padding: 0; border: 0; }
+/* 记下了: what a turn wrote into the AIs' memory, quiet; added lines plain, those taken out struck through. */
+/* A notice sent to the author's phone, kept in 「QQ 上的对话」 (Items.tsx Notified): the RetainNote's, gray, apart. */
+.ai-notified { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); color: rgb(var(--gray)); font-size: 12px; }
+.ai-notified p { margin: 0; }
+.ai-notified-head { display: flex; align-items: center; gap: 6px; }
+.ai-notified-head svg { flex: none; width: 13px; height: 13px; }
+.ai-notified-kind { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-notified-head time { flex: none; font-variant-numeric: tabular-nums; }
+.ai-notified-title { margin-top: 3px !important; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.ai-notified-body { margin-top: 2px; color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.55; }
+.ai-notified-body > :first-child { margin-top: 0; }
+.ai-notified-body > :last-child { margin-bottom: 0; }
+.ai-notified-body ul, .ai-notified-body ol { margin: 2px 0; padding-left: 18px; }
+.ai-notified-open { margin-top: 4px; }
+
+.ai-remembered { margin: 0; padding: 6px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-remembered > summary { display: flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; }
+.ai-remembered > summary::-webkit-details-marker { display: none; }
+.ai-remembered-title { flex: none; color: rgb(var(--gray-dark)); }
+.ai-remembered-files { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-remembered p { margin: 0; }
+.ai-remembered-file { margin-top: 4px; }
+.ai-remembered-path { color: rgb(var(--gray)); }
+.ai-remembered-line { padding-left: 10px; color: rgb(var(--gray-dark)); font-size: 13px; overflow-wrap: anywhere; }
+.ai-remembered-line.is-removed { color: rgb(var(--gray)); text-decoration: line-through; }
+.ai-remembered-more { color: rgb(var(--gray)); }
+.ai-remembered.is-undone { padding: 0; border: 0; }
+
+/* Its context compacted: a line across, the summary opened from it. */
+.ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: 12px; text-align: center; }
+.ai-compaction > summary, div.ai-compaction { display: flex; align-items: center; gap: 8px; cursor: default; list-style: none; }
+details.ai-compaction > summary { cursor: pointer; }
+.ai-compaction > summary::before, .ai-compaction > summary::after, div.ai-compaction::before, div.ai-compaction::after { content: ''; flex: 1; height: 1px; background: rgb(var(--gray-light)); }
+.ai-compaction-summary { margin-top: 6px; text-align: left; }
+
+/* Code: a copy button as the pointer rests on it. (Formulas none: selecting in them is for quoting.) */
+.ai-code { position: relative; }
+.ai-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-code:hover .ai-copy, .ai-copy:focus-visible { opacity: 1; }
+.ai-copy:hover { color: rgb(var(--gray-dark)); }
+
+/* What was pasted at length: a chip in the input's row; folded under what was said, opened to be read. */
+.ai-paste-chip { gap: 4px; padding-left: 7px; }
+.ai-paste-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
+.ai-paste { max-width: 88%; color: rgb(var(--gray)); font-size: 12px; }
+.ai-paste > summary { cursor: pointer; text-align: right; }
+.ai-paste > pre { max-height: 240px; margin: 4px 0 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; white-space: pre; }
+
+/* An article named with @ in the input: a link to it, drawn as its mention (its page, its title). */
+.ai-input .ProseMirror a[href^="/blog/"], .ai-input .ProseMirror a[href^="/wiki/"] { padding: 0 2px 0 1.2em; border-radius: 4px; background: rgba(var(--black), 0.04) no-repeat 0.2em center / 0.9em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23908f8b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E"); color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+
+/* The makers' logos (logos.ts): one colour under the input, their own in the picker. */
+.ai-logo { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; font-size: 15px; line-height: 1; }
+.ai-logo svg { display: block; width: 1em; height: 1em; }
+.ai-logo.is-none { width: 15px; height: 15px; color: rgb(var(--gray)); }
+.ai-model .ai-logo { color: rgb(var(--gray-dark)); font-size: 14px; }
+
+/* The model picker: the search and the foot stay, the models between them scroll. */
+.ai-picker.ai-picker { display: flex; flex-direction: column; width: 300px; max-width: calc(100vw - 24px); max-height: min(460px, 70vh); padding: 0; overflow: hidden; }
+.ai-picker-search { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-picker-search svg { flex: none; width: 14px; height: 14px; }
+.ai-picker-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: rgb(var(--black)); font: inherit; font-size: 13px; outline: none; }
+.ai-picker-list { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.ai-picker-label { margin: 0; padding: 8px 8px 3px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-picker-empty { margin: 0; padding: 14px 8px; color: rgb(var(--gray)); font-size: 13px; text-align: center; }
+.ai-pick, .ai-picker-keyless { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ai-pick.is-active, .ai-picker-keyless:hover { background: var(--surface-soft); }
+.ai-pick[aria-disabled='true'] { cursor: default; opacity: 0.55; }
+.ai-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-pick-via { flex: none; padding: 0 5px; border-radius: 4px; background: rgba(var(--black), 0.05); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.ai-pick-check { flex: none; width: 14px; height: 14px; visibility: hidden; }
+.ai-pick.is-current .ai-pick-check { visibility: visible; }
+.ai-pick-star { display: grid; flex: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-pick-star svg { width: 13px; height: 13px; }
+.ai-pick.is-active .ai-pick-star, .ai-pick-star.is-starred, .ai-pick-star:focus-visible { opacity: 1; }
+.ai-pick-star.is-starred svg { fill: currentColor; }
+.ai-pick-star:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-picker-keyless { margin-top: 4px; color: rgb(var(--gray)); }
+.ai-picker-keyless svg { flex: none; width: 14px; height: 14px; }
+.ai-picker-foot { display: flex; flex: none; gap: 2px; padding: 4px; border-top: 1px solid rgb(var(--gray-light)); }
+.ai-picker-foot-item { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-picker-foot-item:hover:not(:disabled), .ai-picker-foot-item[data-state='open'] { background: var(--surface-soft); }
+.ai-picker-foot-item:disabled { cursor: default; opacity: 0.55; }
+.ai-picker-foot-label { flex: none; color: rgb(var(--gray)); }
+.ai-picker-foot-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-picker-foot-item > svg { flex: none; width: 12px; height: 12px; margin-left: auto; color: rgb(var(--gray)); }
+/* In the AI panel's input (at the panel's foot): the preview over the formula, its arrow under it. */
+.ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body { top: auto; bottom: 1.25em; }
+.ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { top: auto; bottom: -6px; border-width: 6px 6px 0; border-color: #1c1c1c transparent transparent; }
+html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { border-color: #f3f3f3 transparent transparent; }
+
+/* The AI wants the author (it waits for leave, or is done) while its panel is out of sight: a dot on its tab (ai-chat.ts). */
+#side-tab-ai[data-attention] { position: relative; }
+#side-tab-ai[data-attention]::after { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--gray-dark)); content: ''; }
+
+/* What a turn changed, at its end: a quiet line (改了 3 个文件 +12 −3 ›); opened, each file with its change and 撤销. */
+.ai-changes { min-width: 0; }
+.ai-changes-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-changes-head:hover { color: rgb(var(--gray-dark)); }
+.ai-changes-head .is-added { color: rgb(var(--black)); font-weight: 500; }
+.ai-changes-head .is-removed { color: rgb(var(--gray)); }
+.ai-changes-chevron { transition: transform 0.12s; }
+.ai-changes-head[aria-expanded='true'] .ai-changes-chevron { transform: rotate(90deg); }
+.ai-changes-body { margin: 4px 0 0; padding: 6px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); }
+.ai-changes-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; font-size: 12px; }
+.ai-change-mark { color: rgb(var(--gray)); text-align: center; }
+.ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-change-path:hover { text-decoration: underline; }
+.ai-change.is-undone .ai-change-path { color: rgb(var(--gray)); text-decoration: line-through; }
+.ai-change-lines, .ai-change-undone, .ai-change-note { color: rgb(var(--gray)); font-size: 12px; }
+.ai-change-note { margin: 2px 0 4px 24px; }
+.ai-change-undo, .ai-changes-undo-all { padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-change-undo:hover:not(:disabled), .ai-changes-undo-all:hover:not(:disabled) { border-color: rgb(var(--gray)); }
+.ai-change-undo:disabled, .ai-changes-undo-all:disabled { opacity: 0.45; cursor: default; }
+.ai-changes-undo-all { margin-top: 6px; }
+.ai-change .ai-diff { margin-left: 24px; }
+/* The card moved by its bar, sized from its edges and corners, folded to its bar. */
+.ai-aside-head { cursor: grab; user-select: none; touch-action: none; }
+.ai-aside.is-moving, .ai-aside.is-moving * { user-select: none; }
+.ai-aside.is-moving .ai-aside-head { cursor: grabbing; }
+.ai-aside.is-folded { height: auto !important; }
+.ai-aside.is-folded .ai-aside-head { border-bottom: 0; }
+.ai-aside-going { color: rgb(var(--gray)); }
+.ai-aside-input[hidden] { display: none; }
+.ai-aside-grip { position: absolute; z-index: 2; touch-action: none; }
+.ai-aside-grip[data-edge='n'], .ai-aside-grip[data-edge='s'] { right: 12px; left: 12px; height: 6px; cursor: ns-resize; }
+.ai-aside-grip[data-edge='e'], .ai-aside-grip[data-edge='w'] { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.ai-aside-grip[data-edge='n'] { top: -3px; }
+.ai-aside-grip[data-edge='s'] { bottom: -3px; }
+.ai-aside-grip[data-edge='e'] { right: -3px; }
+.ai-aside-grip[data-edge='w'] { left: -3px; }
+.ai-aside-grip[data-edge='ne'], .ai-aside-grip[data-edge='se'], .ai-aside-grip[data-edge='sw'], .ai-aside-grip[data-edge='nw'] { width: 12px; height: 12px; }
+.ai-aside-grip[data-edge='ne'] { top: -3px; right: -3px; cursor: nesw-resize; }
+.ai-aside-grip[data-edge='sw'] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.ai-aside-grip[data-edge='se'] { right: -3px; bottom: -3px; cursor: nwse-resize; }
+.ai-aside-grip[data-edge='nw'] { top: -3px; left: -3px; cursor: nwse-resize; }
+/* 问问 kept under the answer it was asked of: opened again with a click. */
+.ai-asides { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ai-aside-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 22px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-aside-chip:hover { border-color: rgb(var(--gray)); color: rgb(var(--gray-dark)); }
+.ai-aside-chip svg { flex: none; width: 13px; height: 13px; }
+.ai-aside-chip-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-aside-chip-count { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+/* 让另一个 AI 看看, kept under the answer looked at: who looked, what it said (a few lines, 展开 for all), 接着问 in its card. */
+.ai-opinion { margin-top: 6px; padding: 6px 10px 4px; border: 1px solid rgb(var(--gray-light)); border-left-width: 3px; border-radius: 6px; background: var(--surface); font-size: 13px; }
+.ai-opinion-head { display: flex; align-items: center; gap: 6px; min-height: 20px; color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-opinion-head svg { flex: none; width: 13px; height: 13px; }
+.ai-opinion-by { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-opinion-told { flex: none; margin-left: auto; color: rgb(var(--gray)); }
+.ai-opinion-text { max-height: 7.5em; margin: 4px 0 0; overflow: hidden; color: rgb(var(--gray-dark)); line-height: 1.55; }
+.ai-opinion.is-open .ai-opinion-text { max-height: none; }
+.ai-opinion-text > :first-child { margin-top: 0; }
+.ai-opinion-foot { display: flex; gap: 10px; }
+.ai-opinion-foot button { padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-opinion-foot button:hover { color: rgb(var(--black)); }
+.ai-aside-note { align-self: center; color: rgb(var(--gray)); font-size: 12px; }
+
+/* 要点 (panel/DigestCard.tsx): what the conversation came to, above it; a line each, tagged by its kind, clicked to go there. */
+.ai-digest { flex: none; margin: 10px 14px 4px; padding: 6px 8px 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); font-size: 12px; }
+.ai-pane.is-full .ai-digest, .ai-pane.is-full .ai-digest-hint { box-sizing: border-box; width: min(calc(100% - 28px), 792px); margin-right: auto; margin-left: auto; }
+.ai-digest-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.ai-digest-title { flex: none; color: rgb(var(--black)); font-weight: 600; }
+/* Its parts a dot between them; one that wraps begins its line with none (the dot falls in the margin cut off). */
+.ai-digest-when { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ai-digest-parts { display: flex; flex-wrap: wrap; margin-left: -13px; }
+.ai-digest-parts > span { position: relative; padding-left: 13px; }
+.ai-digest-parts > span::before { position: absolute; left: 4px; content: '·'; }
+.ai-digest-update svg { width: 11px; height: 11px; }
+.ai-digest-update { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 1px 7px 1px 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-digest-update:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
+.ai-digest-icon { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-digest-icon svg { width: 13px; height: 13px; }
+.ai-digest-icon:hover:not(:disabled) { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-digest-icon:disabled { opacity: 0.5; cursor: default; }
+.ai-digest-icon .is-spinning { animation: ai-spin 0.9s linear infinite; }
+.ai-digest-lines { margin: 2px 0 0; padding: 0; list-style: none; }
+.ai-digest.is-open .ai-digest-lines { max-height: 45vh; overflow-y: auto; overscroll-behavior: contain; }
+.ai-digest-line { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
+.ai-digest-line:not(:first-child):has(.ai-digest-tag:not(:empty)) { margin-top: 3px; }
+.ai-digest-tag { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 20px; white-space: nowrap; }
+.ai-digest-go { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-left: -4px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; line-height: 20px; text-align: left; cursor: pointer; }
+.ai-digest-go:hover, .ai-digest-go:focus-visible { background: rgba(var(--black), 0.05); color: rgb(var(--black)); outline: none; }
+.ai-digest-text, .ai-digest-code, .ai-digest-fix { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-digest-text { flex: 0 1 auto; }
+.ai-digest-code { flex: 0 1 auto; padding: 0 4px; border-radius: 3px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.ai-digest-fix { flex: 0 2 auto; color: rgb(var(--gray)); }
+.ai-digest.is-open .ai-digest-go { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+.ai-digest.is-open :is(.ai-digest-text, .ai-digest-fix) { white-space: normal; overflow-wrap: anywhere; }
+.ai-digest.is-open .ai-digest-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-digest-more { display: block; margin: 2px 0 0 38px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); line-height: 18px; cursor: pointer; }
+.ai-digest-more:hover { color: rgb(var(--black)); }
+.ai-digest-none { margin: 2px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-digest-hint { flex: none; margin: 8px 14px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.ai-digest-link { padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 3px; cursor: pointer; }
+.ai-digest-link:hover { color: rgb(var(--black)); text-decoration-color: currentColor; }
+.ai-digest-error { display: block; margin: 2px 0 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+/* Where a line of it is from, shown a moment. */
+.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed { border-radius: 4px; animation: ai-answer-flash 1.6s ease-out; }
+@keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: 0 0 0 6px rgba(var(--black), 0.07); } to { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
+}
+
+/*
+ * Going on, thought rows, boxes of a height of their own: after opencode and DeepSeek Harness (MIT; THIRD_PARTY_NOTICES.md).
+ *
+ * Something going on, a light passing over its words (Shimmer.tsx), not the whole of them fading in and out: a copy of
+ * the words a shade darker, seen through a window that crosses them; window and copy moving the opposite ways by the
+ * same amount, transforms only (the copy stays on the words). After DeepSeek Harness's TextShimmer.module.css.
+ */
+.ai-shimmer { position: relative; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-shimmer-light { position: absolute; inset: 0; overflow: clip; pointer-events: none; user-select: none; }
+.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); transform: translateX(-100%); animation: ai-shimmer-window 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-copy { display: block; width: 100%; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(100%); animation: ai-shimmer-copy 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-copy::after { content: attr(data-text); }
+@keyframes ai-shimmer-window { 0% { transform: translateX(-100%); } 66.6667%, 100% { transform: translateX(100%); } }
+@keyframes ai-shimmer-copy { 0% { transform: translateX(100%); } 66.6667%, 100% { transform: translateX(-100%); } }
+/* Words drawn elsewhere than in React (a subagent's step, the inline AI's status): the same light, as their colour. */
+.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: linear-gradient(105deg, rgb(var(--gray)) 0 40%, rgb(var(--black)) 50%, rgb(var(--gray)) 60% 100%) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep 1.5s steps(48, end) 0.3s infinite; }
+@keyframes ai-shimmer-sweep { 0% { background-position: 100% 0; } 66.6667%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-shimmer-light { display: none; }
+	.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: none; -webkit-text-fill-color: currentColor; animation: none; }
+}
+
+/*
+ * A thought, folded: 思考 · what it is about, in a line (as it is written, faded at its right end rather than cut with
+ * …); clicked, all of it under it as Markdown. After DeepSeek Harness's ReasoningRow.module.css.
+ */
+.ai-thought-head { display: flex; align-items: center; width: 100%; max-width: 100%; min-height: 22px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ai-thought-head:hover, .ai-thought.is-open .ai-thought-head { color: rgb(var(--gray-dark)); }
+.ai-thought-title { flex: none; }
+.ai-thought-dot { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: currentColor; }
+.ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.ai-thought-line[data-streaming] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.ai-thought-line[data-streaming] .ai-shimmer, .ai-thought-line[data-streaming] .ai-shimmer-copy { text-overflow: clip; }
+.ai-thought-more { flex: none; margin-left: 6px; transition: transform 0.15s ease; }
+.ai-thought.is-open .ai-thought-more { transform: rotate(90deg); }
+.ai-thought-markdown { color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-thought-markdown > :first-child { margin-top: 0; }
+.ai-thought-markdown > :last-child { margin-bottom: 0; }
+.ai-thought-markdown :is(p, ul, ol, pre, blockquote) { margin: 0 0 6px; }
+/* A model's thinking is written a line at a time: its line breaks kept, as it wrote them. */
+.ai-thought-markdown p { white-space: pre-line; }
+.ai-thought-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 8px 0 4px; font-size: 12px; font-weight: 600; }
+
+/*
+ * A box of a height of its own faded at the edge there is more of it beyond (use-scroll-edges.ts): at its top scrolled
+ * down in, at its bottom while there is more below. After DeepSeek Harness's ChatGroupSeat.module.css.
+ */
+.ai-work-tools[data-more-above], .ai-thought-text[data-more-above] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
+.ai-work-tools[data-more-below], .ai-thought-text[data-more-below] { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
+.ai-work-tools[data-more-above][data-more-below], .ai-thought-text[data-more-above][data-more-below] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
+
+/* ---- Ported details, group B (opencode and DeepSeek Harness, MIT; THIRD_PARTY_NOTICES.md) ---- */
+
+/* Copy buttons that say they copied by a check (copy-button.tsx), not a toast. */
+.ai-message-actions button.is-copied, .ai-copy.is-copied { color: rgb(var(--black)); }
+.ai-copy.is-copied { opacity: 1; }
+
+/* Actions always under the latest answer; under those before, as the pointer is on it or focus in it. Without a
+   pointer that hovers (touch), always. */
+@media (hover: hover) {
+	.ai-answer:not(.is-latest) > .ai-message-actions { opacity: 0; transition: opacity 80ms ease; }
+	.ai-answer:not(.is-latest):hover > .ai-message-actions, .ai-answer:not(.is-latest) > .ai-message-actions:focus-within { opacity: 1; }
+}
+
+/* A long thing said, folded (Items.tsx UserText, after opencode): 8 lines, faded into 展开. */
+.ai-fold { display: contents; }
+.ai-fold[data-folded] .ai-bubble { max-height: var(--ai-fold-height); overflow: hidden; mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+.ai-fold-toggle { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-fold-toggle:hover { color: rgb(var(--gray-dark)); }
+.ai-fold-toggle svg { width: 13px; height: 13px; transition: transform 0.12s; }
+.ai-fold-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+/* A command and what it printed: two blocks, each with its copy button beside it (ToolItems.tsx ConsoleBlocks). */
+.ai-console { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.ai-console-part { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.ai-console-part > .ai-console-text { flex: 1; min-width: 0; margin: 0; }
+.ai-console-part.is-command > .ai-console-text { max-height: 160px; padding: 6px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--black)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-console-text a { color: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 2px; }
+.ai-console-text a:hover { text-decoration-color: currentColor; }
+.ai-block-copy { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); opacity: 0.6; cursor: pointer; }
+.ai-block-copy svg { width: 13px; height: 13px; }
+.ai-console-part:hover .ai-block-copy, .ai-block-copy:focus-visible, .ai-block-copy.is-copied { opacity: 1; }
+.ai-block-copy:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-block-copy.is-copied { color: rgb(var(--black)); }
+
+/* An edit's +N −M beside it (after DeepSeek Harness's tool rows): gray, darker as it is pointed at or open. */
+.ai-tool-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-tool-row:hover .ai-tool-counts, .ai-tool.is-open .ai-tool-counts { color: rgb(var(--gray-dark)); }
+
+/* What the plan's latest update changed (ToolItems.tsx Plan). */
+.ai-plan-title { display: flex; align-items: baseline; gap: 8px; }
+.ai-plan-changed { color: rgb(var(--gray)); font-weight: 400; }
+.ai-plan-words { flex: 1; min-width: 0; }
+.ai-plan-change { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; }
+.ai-plan li[data-change='added'] .ai-plan-change, .ai-plan li[data-change='updated'] .ai-plan-change { color: rgb(var(--gray-dark)); }
+.ai-plan li.is-removed { color: rgb(var(--gray)); }
+.ai-plan li.is-removed .ai-plan-words { text-decoration: line-through; }
+
+/* Answered by keys too (AskingItems.tsx): the keys said, and the choices' numbers, while focus is in the card. */
+.ai-permission:focus, .ai-question:focus { outline: none; }
+.ai-permission:not(.is-answered):focus-within { border-color: rgb(var(--black)); }
+.ai-question-actions { flex-wrap: wrap; }
+.ai-question-actions button, .ai-permission-choices button { white-space: nowrap; }
+/* On a line of its own under the buttons: a narrow panel does not squeeze them. */
+.ai-keys-hint { display: none; flex-basis: 100%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-question-choices button:focus-visible, .ai-question-actions button:focus-visible, .ai-permission-choices button:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
+.ai-permission:focus-within .ai-keys-hint, .ai-question:focus-within .ai-keys-hint { display: block; }
+.ai-question-choice { display: inline-flex; align-items: center; gap: 6px; }
+.ai-question-key { display: none; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; text-align: center; }
+.ai-question:focus-within .ai-question-key { display: inline-block; }
+.ai-question-tag { padding: 0 5px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 16px; }
+
+/* What is queued: clicked, back in the input to be changed; 插话 beside it (Composer.tsx). */
+.ai-queued > button.ai-queued-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ai-queued > button.ai-queued-text:hover { color: rgb(var(--gray-dark)); text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); }
+
+/* ---- Turns: their row, clock, details and the line where the model changed (TurnChrome.tsx; after DeepSeek Harness
+   and opencode, MIT; THIRD_PARTY_NOTICES.md) ---- */
+
+/* Over a finished turn's work: 已完成 · 用时 1分3秒, folding it all. */
+.ai-turn-head { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px solid rgba(var(--black), 0.06); background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: color 0.1s ease; }
+.ai-turn-head:disabled { cursor: default; }
+.ai-turn-head:not(:disabled):hover { color: rgb(var(--gray-dark)); }
+.ai-turn-head-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-turn-head-chevron { flex: none; width: 13px; height: 13px; transition: transform 0.1s ease; }
+.ai-turn-head.is-open .ai-turn-head-chevron { transform: rotate(180deg); }
+/* Numbers of a time or a count: of even width (they do not jump as they tick). */
+.ai-turn-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* At the end, while a turn goes on: how long so far. Its height kept after, empty. */
+.ai-running-clock { height: 26px; padding: 4px 16px 0; color: rgb(var(--gray)); font-size: 12px; }
+.ai-running-clock-words { max-width: 100%; }
+
+/* Where the AI or its model changed: a thin line, what it is now in it. */
+.ai-switched { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-switched::before, .ai-switched::after { content: ''; flex: 1; height: 1px; background: rgba(var(--black), 0.08); }
+.ai-switched-words { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Under the answer that ends a turn: who, how long, how fast; what it used. */
+.ai-message-actions { flex-wrap: wrap; align-items: center; row-gap: 2px; min-width: 0; }
+.ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 4px; }
+.ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: pre; }
+.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: 22px; padding: 0 7px; border: 1px solid rgba(var(--black), 0.08); border-radius: 11px; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-message-actions button.ai-usage-pill svg { width: 12px; height: 12px; }
+.ai-message-actions button.ai-usage-pill[data-state='open'] { color: rgb(var(--black)); background: rgba(var(--black), 0.06); }
+.ai-usage-panel { font-size: 12px; }
+.ai-usage-title { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(var(--black), 0.08); font-weight: 600; }
+.ai-usage-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.ai-usage-list dt { color: rgb(var(--gray)); }
+.ai-usage-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-turn-head, .ai-turn-head-chevron { transition: none; }
+}
+
+/* ---- Batch 2, group D: diffs, the dock of what is asked, the plan's pill, reads as one, a retry counting down
+   (after opencode and DeepSeek Harness, MIT; THIRD_PARTY_NOTICES.md) ---- */
+
+/* A change to a file (item-base.tsx Diff): its head (folder dim, name, +N −M), stuck at the top of the box it scrolls
+   in while open; its lines with the old and new numbers at the left, − and + in two shades of gray. */
+.ai-diff { border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); }
+.ai-diff + .ai-diff { margin-top: 6px; }
+.ai-diff-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 8px; border: 0; border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
+.ai-diff.is-open .ai-diff-head { border-bottom: 1px solid rgb(var(--gray-light)); border-radius: 6px 6px 0 0; }
+.ai-diff-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.ai-diff-folder { color: rgb(var(--gray)); }
+.ai-diff-file { color: rgb(var(--black)); font-weight: 600; }
+.ai-diff-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ai-diff-head:hover .ai-diff-counts { color: rgb(var(--gray-dark)); }
+.ai-diff-more { flex: none; color: rgb(var(--gray)); transition: transform 0.12s; }
+.ai-diff.is-open .ai-diff-more { transform: rotate(90deg); }
+.ai-diff-body { max-height: 320px; overflow: auto; padding: 2px 0; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; }
+.ai-diff-line { display: grid; grid-template-columns: auto auto 14px minmax(0, 1fr); min-width: 0; }
+.ai-diff-number { min-width: 3ch; padding: 0 4px; color: rgb(var(--gray-light)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
+.ai-diff-sign { color: rgb(var(--gray)); text-align: center; user-select: none; }
+.ai-diff-text { padding-right: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-diff-line.is-added { background: rgba(var(--black), 0.075); color: rgb(var(--black)); }
+.ai-diff-line.is-added .ai-diff-sign { color: rgb(var(--black)); }
+.ai-diff-line.is-removed { background: rgba(var(--black), 0.03); color: rgb(var(--gray)); }
+.ai-diff-skip, .ai-diff-none { margin: 0; padding: 1px 8px; color: rgb(var(--gray)); font-family: var(--font-sans, inherit); font-size: var(--retainnote-fs-caption); }
+.ai-diff-skip { background: var(--surface-soft); }
+
+/* Reads one after another as one (ToolItems.tsx ReadGroupRow): opened, each read under it. */
+.ai-reads-list { margin: 0 0 2px 18px; padding-left: 6px; border-left: 1px solid rgb(var(--gray-light)); }
+.ai-reads-failed { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+
+/* Above the input (Docks.tsx): what it waits for the author to answer, its plan in a line. Tall ones scroll in it. */
+.ai-dock { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; margin: 0 0 6px; overflow: auto; overscroll-behavior: contain; }
+.ai-dock > .ai-permission, .ai-dock > .ai-question { flex: none; background: var(--surface); box-shadow: 0 1px 6px rgba(var(--black), 0.06); }
+.ai-permission-notes { margin: 6px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* In the conversation while it waits: a line saying where it is. */
+.ai-asking-note { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-asking-note:hover { border-color: rgb(var(--gray)); }
+/* Clear of the round button at the conversation's bottom right (the questions asked), which floats over its end. */
+.ai-asking-note { width: calc(100% - 40px); }
+.ai-asking-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-asking-where { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+
+/* The plan in a line: 2/5 · the step it is at; opened, all of it above. */
+.ai-plan-pill { flex: none; }
+.ai-plan-pill-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-plan-pill-row:hover, .ai-plan-pill.is-open .ai-plan-pill-row { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
+.ai-plan-pill-count { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ai-plan-pill-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-plan-pill-more { flex: none; color: rgb(var(--gray)); transform: rotate(-90deg); transition: transform 0.12s; }
+.ai-plan-pill.is-open .ai-plan-pill-more { transform: rotate(90deg); }
+.ai-plan-pill-list { margin-bottom: 4px; }
+.ai-plan-pill-list .ai-plan { background: var(--surface); }
+
+/* The model tried again, counting down (RetryNotice.tsx); opened, after how long and why. */
+.ai-retry { color: rgb(var(--gray)); font-size: 12px; }
+.ai-retry-row { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.ai-retry-row::-webkit-details-marker { display: none; }
+.ai-retry-text { font-variant-numeric: tabular-nums; }
+.ai-retry-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 4px 0 0 2px; font-size: var(--retainnote-fs-caption); }
+.ai-retry-detail dt { color: rgb(var(--gray)); }
+.ai-retry-detail dd { margin: 0; color: rgb(var(--gray-dark)); overflow-wrap: anywhere; }
+/* Above the input the card grows upward: the keys' hints keep their room there (shown as focus comes in, nothing moves
+   under the pointer between press and release). */
+.ai-dock .ai-keys-hint { display: block; visibility: hidden; }
+.ai-dock .ai-question-key { display: inline-block; visibility: hidden; }
+.ai-dock .ai-permission:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-question-key { visibility: visible; }
+
+/* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md), group B1: other conversations named, a plan made a page ---- */
+
+/* Another conversation named with @ (or dragged in from the list): a chip, as a file is. */
+.ai-chat-chip { gap: 4px; padding-left: 7px; }
+.ai-chat-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
+.ai-chat-chip .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the @ menu, a conversation: after the pages, said to be one. */
+.ai-mention-chat .ai-mention-slug { font-family: inherit; }
+
+/* 存成页面 on a plan: quiet, at the end of its title. */
+.ai-plan-save { margin-left: auto; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: rgb(var(--gray)); font: inherit; font-weight: 400; cursor: pointer; }
+.ai-plan-save:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+
+/* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md): ⌘F in the conversation, the picture viewer ---- */
+
+/* ⌘F's bar (FindBar.tsx), over the conversation's top right; the places found marked (the CSS Custom Highlight API,
+   chat-find.ts), the current one darker. */
+.ai-find-bar { position: absolute; top: 8px; right: 14px; z-index: 6; display: flex; align-items: center; gap: 2px; width: min(340px, calc(100% - 28px)); padding: 4px; border: 1px solid var(--retainnote-hairline); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12); }
+.ai-find-input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--retainnote-hairline); border-radius: 6px; background: var(--surface); color: rgb(var(--black)); font: inherit; font-size: 13px; outline: none; }
+.ai-find-input:focus { border-color: rgb(var(--gray)); }
+.ai-find-input.is-none { border-color: var(--danger); }
+.ai-find-count { min-width: 40px; color: rgb(var(--gray)); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-find-button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); cursor: pointer; }
+.ai-find-button svg { width: 15px; height: 15px; }
+.ai-find-button:hover:not(:disabled) { background: var(--retainnote-fill-2); color: rgb(var(--black)); }
+.ai-find-button:disabled { opacity: 0.4; cursor: default; }
+::highlight(ai-find) { background-color: rgba(var(--black), 0.14); }
+::highlight(ai-find-current) { background-color: rgba(var(--black), 0.36); }
+
+/* A picture large (PictureViewer.tsx: yet-another-react-lightbox): how large it is, beside its buttons at the top right. */
+.ai-picture-zoom { align-self: center; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* ---- t3code group A: a usage limit reached, above the input (Docks.tsx LimitCard; after t3code, MIT;
+   THIRD_PARTY_NOTICES.md) ---- */
+.ai-limit { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; border: 1px solid rgb(var(--gray-dark)); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 6px rgba(var(--black), 0.06); font-size: 12px; }
+.ai-limit-title { font-weight: 600; color: rgb(var(--black)); }
+.ai-limit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ai-limit-auto { display: inline-flex; align-items: center; gap: 5px; color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-limit-auto input { margin: 0; accent-color: rgb(var(--black)); }
+.ai-limit-actions button { padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.ai-limit-actions button:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }

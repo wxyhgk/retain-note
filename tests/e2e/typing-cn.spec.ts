@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, paste, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, paste, resetFixture } from './retainnote.ts';
 
 // Typing in Chinese and pasting, as SiYuan takes them: the Markdown shortcuts as a Chinese input method
 // types them, a shortcut or a menu pick a step of its own to undo, formulas copied from a page are
@@ -11,7 +11,7 @@ test.beforeEach(() => resetFixture());
 
 /** A new empty line after the fixture's last paragraph. */
 async function newLine(page: Page) {
-	await openStudio(page);
+	await openRetainNote(page);
 	const last = editor(page).locator('p', { hasText: '结尾段落' });
 	await last.scrollIntoViewIfNeeded();
 	await last.click();
@@ -104,7 +104,7 @@ test('Markdown copied from a chat app as bare HTML comes in as Markdown', async 
 
 test('the toolbar waits while text is being selected with the mouse, and shows once it is let go of', async ({ page }) => {
 	appendToFixture('\n一段可以选的文字，长一点好拖。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const line = editor(page).getByText('一段可以选的文字，长一点好拖。', { exact: true });
 	await line.scrollIntoViewIfNeeded();
 	const box = (await line.boundingBox())!;

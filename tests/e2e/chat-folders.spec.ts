@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 对话的整理 in the left column of AI 问答, one tree (Headless Tree): 置顶, 文件夹 (nested), 未归类, 已归档, each
 // conversation listed once; conversations put in folders by their menu (a small finder of folders), dragged, several
@@ -62,7 +62,7 @@ const chosen = (page: Page) => list(page).locator(`.chat-row.is-chosen[data-chat
 const seededIn = (page: Page, where: string) => list(page).locator(`.chat-row[data-section="${where}"][data-chat^="${SEEDED}"]`);
 
 async function openChats(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(list(page)).toBeVisible();
 }

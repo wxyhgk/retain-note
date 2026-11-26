@@ -14,7 +14,7 @@ const run = promisify(execFile);
  * listed under it (改了哪些文件), each change looked at and undone, a conversation gone back to where it was said
  * (回退) with its files as they were then.
  *
- * Kept as git trees in a repository of the Studio's own (its cache; never the notes' own git, never pushed): a
+ * Kept as git trees in a repository of the RetainNote's own (its cache; never the notes' own git, never pushed): a
  * snapshot is the notes' files written into its index and the index written as a tree, so only what changed since
  * the last one is read and kept (the first takes a second or two; the next ones, a few hundredths). Pictures,
  * videos, PDFs, archives and files over 1 MB are not copied: their size and when they changed are kept instead
@@ -31,9 +31,10 @@ const NOT_COPIED = new Set([
 	'pdf', 'zip', '7z', 'gz', 'tgz', 'bz2', 'xz', 'rar', 'tar', 'dmg',
 	'npz', 'npy', 'pkl', 'pyc', 'chk', 'docx', 'pptx', 'xlsx', 'doc', 'ppt', 'xls',
 ]);
-/** Folders never looked into: tools' own, and the Studio's own history of the files (ai/history). */
+/** Folders never looked into: tools' own, and the RetainNote's own history of the files (ai/history). */
 const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.retainnote-cache', '.studio-cache', '__pycache__']);
 /** Where a snapshot notes the files not copied (path → [size, mtime ms]). */
+// This filename is part of the format of existing checkpoint trees.
 const SKIPPED_FILE = '.studio-not-copied.json';
 
 /**
@@ -45,7 +46,7 @@ const SKIPPED_FILE = '.studio-not-copied.json';
 export class TurnCheckpoints {
 	/**
 	 * @param {string} root the folder whose files are kept (blog/)
-	 * @param {string} folder where the repository goes (the Studio's cache); one for each root, by its path
+	 * @param {string} folder where the repository goes (the RetainNote's cache); one for each root, by its path
 	 */
 	constructor(root, folder) {
 		this.root = root;
@@ -245,7 +246,7 @@ async function walk(root, under = '', found = new Map()) {
 	for (const entry of entries) {
 		if (entry.name === '.DS_Store' || SKIPPED_FOLDERS.has(entry.name)) continue;
 		const path = under ? `${under}/${entry.name}` : entry.name;
-		// The Studio's own copies of a page's files (ai/history), and of its versions.
+		// The RetainNote's own copies of a page's files (ai/history), and of its versions.
 		if (entry.isDirectory()) {
 			if (entry.name === 'history' && under.split('/').at(-1) === 'ai') continue;
 			await walk(root, path, found);

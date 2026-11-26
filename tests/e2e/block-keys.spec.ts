@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Notion's keys for blocks: Esc selects one, ⌘⇧↑↓ move it, ⌘D copies it; ⌘K links selected text, `[] ` is a to-do.
 
@@ -14,7 +14,7 @@ async function save(page: Page): Promise<string> {
 
 /** Three paragraphs after the fixture's last one, the caret at the end of the third. */
 async function threeParagraphs(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	for (const text of ['甲段', '乙段', '丙段']) {
@@ -104,7 +104,7 @@ async function clickBelowEnd(page: Page): Promise<void> {
 }
 
 test('a click below the last block opens an empty line at the end to write on', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await clickBelowEnd(page);
 	await page.keyboard.type('新的一段');
 	await expect(editor(page).locator('> p').last()).toHaveText('新的一段');
@@ -121,7 +121,7 @@ test('a click below the last block opens an empty line at the end to write on', 
 });
 
 test('a click below the last block, with nothing typed, leaves the file as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = savedMarkdown();
 	await clickBelowEnd(page);
 	// An Enter or two more: still nothing written, no `<br />` at the end.
@@ -134,7 +134,7 @@ test('a click below the last block, with nothing typed, leaves the file as it wa
 });
 
 test('dragging from below the last block still selects blocks', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const last = editor(page).locator('> *').last();
 	await last.scrollIntoViewIfNeeded();
 	const box = (await last.boundingBox())!;

@@ -108,7 +108,7 @@ export function nodeImportDb() {
 				db.prepare('SELECT 1 FROM sqlite_master LIMIT 1').all();
 				return db;
 			} catch {
-				const folder = await mkdtemp(join(tmpdir(), 'studio-import-'));
+				const folder = await mkdtemp(join(tmpdir(), 'retainnote-import-'));
 				copies.push(folder);
 				const copy = join(folder, 'copy.db');
 				await copyFile(path, copy);
