@@ -43,7 +43,7 @@ export const ICON_BUTTON =
 /** How many, in a button's top-right corner: 16px high, a black dot with the number. */
 export function CountBadge({ children, ...props }: { children: ReactNode } & ComponentProps<'span'>) {
 	return (
-		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[11px] leading-none font-medium text-background tabular-nums">
+		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-xs leading-none font-medium text-background tabular-nums">
 			{children}
 		</span>
 	);
