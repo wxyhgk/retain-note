@@ -190,8 +190,8 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	const text = useStableTitle(summary.text, going);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
 	const row = useRef<HTMLDivElement>(null);
-	/** Closed while scrolled past its top: by how much, to scroll back up to it once closed. */
-	const above = useRef<number | null>(null);
+	/** Bring the row back into view if it was closed while scrolled into it. */
+	const closedFromBelow = useRef(false);
 	const [stuck, setStuck] = useState(false);
 	const scroller = () => row.current?.closest<HTMLElement>('.ai-transcript') ?? null;
 	useEffect(() => {
@@ -216,16 +216,24 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	}, [open]);
 	useLayoutEffect(() => {
 		const list = scroller();
-		if (open || above.current === null || !list) return;
-		list.scrollTop -= above.current;
-		above.current = null;
+		const element = row.current;
+		if (open || !closedFromBelow.current || !list || !element) return;
+		closedFromBelow.current = false;
+		const placeAtTop = () => {
+			const offset = element.getBoundingClientRect().top - list.getBoundingClientRect().top;
+			list.scrollTop += offset - 8;
+		};
+		placeAtTop();
+		// The virtual list may adjust the row position after measuring its new height.
+		const frame = requestAnimationFrame(placeAtTop);
+		return () => cancelAnimationFrame(frame);
 	}, [open]);
 	function toggle(): void {
 		const list = scroller();
 		if (open && list && row.current) {
 			const past = list.getBoundingClientRect().top - row.current.getBoundingClientRect().top;
 			// A little of what came before it shown too.
-			if (past > 0) above.current = past + 8;
+			closedFromBelow.current = past > 0;
 		}
 		onToggle();
 	}
@@ -655,23 +663,33 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	}
 	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => !restoring.current && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
 
-	/** The row `index` scrolled to, and what `selector` finds there shown a moment (once it is on the page). */
+	const stopFlash = useRef<(() => void) | null>(null);
+	useLayoutEffect(() => () => stopFlash.current?.(), [conversation?.id]);
+
+	/** Scroll to the row and highlight it even if the virtual list remounts it while measuring. */
 	function goTo(index: number, selector: string): void {
+		const log = root.current;
+		if (!log) return;
+		stopFlash.current?.();
+		for (const before of log.querySelectorAll('.is-flashed')) before.classList.remove('is-flashed');
 		sticking.current?.leave();
 		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
-		const deadline = Date.now() + 2000;
 		const flash = () => {
-			const found = root.current?.querySelector(selector);
-			if (!found) {
-				if (Date.now() < deadline) requestAnimationFrame(flash);
-				return;
-			}
-			// Shown alone: what was shown before not marked still.
-			for (const before of root.current?.querySelectorAll('.is-flashed') ?? []) before.classList.remove('is-flashed');
-			void (found as HTMLElement).offsetWidth;
-			found?.classList.add('is-flashed');
+			const target = log.querySelector(selector);
+			if (target && !target.classList.contains('is-flashed')) target.classList.add('is-flashed');
 		};
-		setTimeout(flash, 400);
+		const observer = new MutationObserver(flash);
+		const start = setTimeout(() => {
+			observer.observe(log, { childList: true, subtree: true, attributeFilter: ['class'] });
+			flash();
+		}, 400);
+		const stop = setTimeout(() => stopFlash.current?.(), 2400);
+		stopFlash.current = () => {
+			clearTimeout(start);
+			clearTimeout(stop);
+			observer.disconnect();
+			stopFlash.current = null;
+		};
 	}
 	/** A line of the 要点 clicked: the item it is from scrolled to and shown (a step of work: its row). */
 	/** What is to be gone to once its turn, folded, is open. */
@@ -697,7 +715,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
 	useEffect(() => {
-		if (scroller && state.jumpToItem) goToItem(state.jumpToItem);
+		if (scroller && root.current?.contains(scroller) && state.jumpToItem) goToItem(state.jumpToItem);
 	}, [scroller, state.jumpToItem]);
 	// ⌘⌥[ and ⌘⌥] (opencode's): to what the author said before, and after, where one is; with focus in the panel.
 	useEffect(() => {
