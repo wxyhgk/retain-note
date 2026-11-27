@@ -283,10 +283,23 @@ test('a database made and its rows changed through the operations: create_databa
 	assert.match(readFileSync(join(blog, table, 'index.md'), 'utf8'), /^type: database$/mu);
 	assert.ok(readFileSync(join(blog, project, 'index.md'), 'utf8').includes(`\`\`\`database\n{"source":"${table}"}\n\`\`\``));
 	assert.equal(((await ops.listPages({ parent: project })) as Array<{ slug: string; type?: string }>).find((page) => page.slug === table)?.type, 'database');
-	const made = await ops.createPage({ title: 'H2O', parent: table, props: { 方法: 'B3LYP', 能量: -76.41, 收敛: true, 备注: '' } });
+	const made = await ops.createPage({ title: 'H2O', parent: table, description: '计算结果', tags: ['科研'], props: { 方法: 'B3LYP', 能量: -76.41, 收敛: true } });
 	const row = made.slug;
+	for (const props of [{ 能: -76.4 }, ['B3LYP'], { 备注: null }]) {
+		await assert.rejects(ops.createPage({ title: 'x', slug: 'invalid-row', parent: table, props: props as Record<string, unknown> }), /没有列|props 要写成/u);
+		assert.equal(existsSync(join(blog, 'invalid-row')), false);
+	}
+	const projectBefore = readFileSync(join(blog, project, 'index.md'), 'utf8');
+	await assert.rejects(ops.updatePage({ slug: project, title: 'wrong', props: { description: 'wrong' } }), /只有数据库的行有 props/u);
+	assert.equal(readFileSync(join(blog, project, 'index.md'), 'utf8'), projectBefore);
+
 	const written = () => readFileSync(join(blog, row, 'index.md'), 'utf8');
 	assert.doesNotMatch(written(), /^database:/mu);
+	assert.match(written(), /^description: "计算结果"$/mu);
+	assert.match(written(), /^tags: \["科研"\]$/mu);
+	const before = written();
+	await assert.rejects(ops.updatePage({ slug: row, title: 'wrong', props: { 能: -76.4 } }), /没有列/u);
+	assert.equal(written(), before);
 	assert.match(written(), /^props: \{ "方法": "B3LYP", "能量": -76\.41, "收敛": true \}$/mu);
 	// Values only for a row: the page above a database.
 	await assert.rejects(ops.createPage({ title: 'x', parent: project, props: { 方法: 'PBE0' } }), /只有数据库的行有 props/u);
