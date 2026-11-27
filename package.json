@@ -12,6 +12,7 @@
     "test:terminal": "cargo test --release --manifest-path tools/retainnote-terminal/Cargo.toml",
     "terminal:build": "cargo build --release --manifest-path tools/retainnote-terminal/Cargo.toml",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "test:ai-capabilities": "node scripts/check-ai-capabilities.mjs",
     "milkdown:setup": "git submodule update --init third_party/milkdown && pnpm --dir third_party/milkdown install --frozen-lockfile && pnpm --dir third_party/milkdown --filter @milkdown/prose build",
     "retainnote": "node bin/retainnote.mjs",
     "retainnote:serve": "node src/retainnote/serve.mjs",

@@ -107,6 +107,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 | `npm test` | 单元测试和后端测试 |
 | `npm run test:unit` | 单元测试（`tests/`、`packages/*/test/`、`plugins/*/test/`） |
 | `npm run test:server` | RetainNote 后端的测试 |
+| `npm run test:ai-capabilities` | AI 能力基线回归，含后端、Chromium 和 WebKit，输出机器可读报告 |
 | `npm run test:terminal` | 终端后台程序的测试（Rust） |
 | `npm run retainnote -- <命令>` | 页面操作的命令行（见 docs/ai-tools.md） |
 | `npm run i18n:strings` | 列出要翻译的文字；`-- --left` 列出还没交给 `t()` 的中文，`-- --locale en` 更新英文的翻译表 |
@@ -205,7 +206,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 能力注册表在 `src/retainnote/server/capabilities/registry.mjs`。注册时声明包的 `id`、整数 `version` 和 `operations`。每项操作声明 `description`、`access`、JSON Schema 格式的 `inputSchema` 和处理函数 `execute(args, context)`。需要单次确认时使用 `permission: 'confirm'`，由宿主提供确认。只读操作默认允许，写操作默认确认。Pi 每轮读取当前已启用的操作，执行前再次校验。
 
-可信服务端插件可声明 `inject: ['capabilities']` 并在 `apply` 里调用 `ctx.capabilities.register(packageDefinition)`。更新插件的 `server.mjs` 会重新加载入口，停用或卸载时撤销注册。给能力升级时递增版本号。能撤销的操作由对应服务记录旧值，例如常规设置从本机「消息」撤销。注册表的授权审计使用操作 ID，不保留参数或返回值。
+可信服务端插件可声明 `inject: ['capabilities']` 并在 `apply` 里调用 `ctx.capabilities.register(packageDefinition)`。更新插件的 `server.mjs` 会重新加载入口，停用或卸载时撤销注册。给能力升级时递增版本号。能撤销的操作由对应服务记录旧值，例如常规设置从本机「消息」撤销。注册表的授权审计使用操作 ID，不保留参数或返回值。验收用例及第一期通过条件见 [AI 能力架构与验收标准](plans/ai-capability-acceptance.md)。
 
 ### 命令隔离
 

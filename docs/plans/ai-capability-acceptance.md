@@ -43,53 +43,35 @@
 
 ## 怎么运行
 
-在独立开发 worktree 中按仓库开发文档安装依赖。Pi 集成用真实适配器与本地假模型，脚本控制工具调用顺序。并发场景用显式等待点和测试时钟。浏览器使用 `E2E_ISOLATED=1` 和独立端口；命令清除可能重定向到个人笔记的目录环境变量。 [开发与测试](../development.md)
-
-### 现有基线命令
+首次在独立 worktree 安装依赖和浏览器。Pi 集成使用真实适配器和本地模型替身。并发用例使用可控等待点和测试时钟。 [开发与测试](../development.md)
 
 ```sh
-node --test \
-  src/retainnote/server/capabilities/registry.test.mjs \
-  src/retainnote/server/capabilities/settings.test.mjs \
-  src/retainnote/server/capabilities/package-settings.test.mjs \
-  src/retainnote/server/capabilities/files.test.mjs \
-  src/retainnote/server/notify/notice-inbox.test.mjs \
-  src/retainnote/server/ai/pi-agent.test.mjs
-
-env -u RETAINNOTE_NOTES_DIR -u RETAINNOTE_BLOG_DIR -u STUDIO_NOTES_DIR -u STUDIO_BLOG_DIR \
-  E2E_ISOLATED=1 E2E_WORKERS=1 E2E_PORT=4460 \
-  npm run test:e2e -- tests/e2e/theme.spec.ts tests/e2e/chat-attachment.spec.ts
-
-env -u RETAINNOTE_NOTES_DIR -u RETAINNOTE_BLOG_DIR -u STUDIO_NOTES_DIR -u STUDIO_BLOG_DIR \
-  E2E_ISOLATED=1 E2E_WORKERS=1 E2E_PORT=4480 \
-  npm run test:e2e -- --browser=webkit tests/e2e/theme.spec.ts tests/e2e/chat-attachment.spec.ts
+npm ci
+npm run milkdown:setup
+npx playwright install chromium webkit
 ```
 
-本轮在 `08a5728` 实跑通过后端与 Pi 30 项、Chromium 4 项、WebKit 4 项。Pi 基线已验证通过旧入口设置写入、撤销、发布 PDF 与 CSV 和从已保存的会话记录取回产物。浏览器基线验证手动外观修改、双窗同步、现有附件恢复、预览与下载。
-
-### 实现后执行的第一期命令
-
-将纯虚拟路径用例放进新增的 `virtual-paths.test.mjs`。已有注册表、设置和 Pi 用例优先扩展来覆盖对应编号。桌面设置闭环放进新增的 `ai-capability-settings.spec.ts`，使用真实桌面聊天入口和本地模型替身。
+### 日常回归与分期验收
 
 ```sh
-node --test \
-  src/retainnote/server/capabilities/virtual-paths.test.mjs \
-  src/retainnote/server/capabilities/registry.test.mjs \
-  src/retainnote/server/capabilities/settings.test.mjs \
-  src/retainnote/server/capabilities/package-settings.test.mjs \
-  src/retainnote/server/notify/notice-inbox.test.mjs \
-  src/retainnote/server/ai/pi-agent.test.mjs
-
-env -u RETAINNOTE_NOTES_DIR -u RETAINNOTE_BLOG_DIR -u STUDIO_NOTES_DIR -u STUDIO_BLOG_DIR \
-  E2E_ISOLATED=1 E2E_WORKERS=1 E2E_PORT=4460 \
-  npm run test:e2e -- tests/e2e/ai-capability-settings.spec.ts
-
-env -u RETAINNOTE_NOTES_DIR -u RETAINNOTE_BLOG_DIR -u STUDIO_NOTES_DIR -u STUDIO_BLOG_DIR \
-  E2E_ISOLATED=1 E2E_WORKERS=1 E2E_PORT=4480 \
-  npm run test:e2e -- --browser=webkit tests/e2e/ai-capability-settings.spec.ts
+npm run test:ai-capabilities
+npm run test:ai-capabilities -- phase1
+npm run test:ai-capabilities -- phase2
 ```
 
-第二期在现有 Pi 和附件浏览器测试中加上 FILE-01、FILE-02，再复用基线命令执行。重连使用真实 HTTP 事件流，配合本地模型替身的等待点控制发布顺序。真实 macOS 验收记录隔离版 RetainNote.app 构建提交、系统版本、两窗口的设置和撤销结果，以及实际 PDF 打开结果。使用测试笔记和独立服务。Playwright WebKit 与真机 WKWebView 各记一条证据。
+| 命令模式 | 运行内容 | 通过条件 |
+| --- | --- | --- |
+| 默认 `baseline` | 注册表、设置、消息盒、文件和 Pi 的后端测试，以及 Chromium 和 WebKit 的附件、插件开关和外观测试 | 每个指定文件都有实际结果，全部通过 |
+| `phase1` | 同一组基线，加上虚拟路径测试和桌面 AI 设置闭环 | 后端发现并通过 VFS-01、VFS-02、AUTH-01、AUTH-02、HOT-01、SET-02、SET-03，两种浏览器分别发现并通过 SET-01。缺文件、缺用例编号、跳过或失败均返回非零退出码 |
+| `phase2` | 第一期全部检查，加上文件交付验收 | 后端另须通过 FILE-01、FILE-02，两种浏览器分别另须通过 FILE-01 |
+
+第一期新增 `src/retainnote/server/capabilities/virtual-paths.test.mjs` 和 `tests/e2e/ai-capability-settings.spec.ts`。已有注册表、设置和 Pi 测试优先扩展。在测试名中加方括号编号（如 `[VFS-01]`），覆盖验收表中的断言；一个编号可以出现在多个测试中。
+
+命令启动隔离测试服务器和单个浏览器 worker，使用临时笔记和设置。默认端口为 4460，并行跑时用 `E2E_PORT=4480` 等独立端口区分。每轮结果写入独立的 `test-results/ai-capabilities/run-*/summary.json`，包含提交、是否有未提交改动、每个测试的文件和状态、缺失文件及未验证编号。两种浏览器的原始报告和可用的失败 trace 放在同一目录。正式验收时用已提交的工作区运行，以便复查提交号。
+
+本轮基线实跑通过后端与 Pi 30 项、Chromium 7 项、WebKit 7 项。第一期模式实跑返回退出码 1，报告列出缺失测试文件和 8 个尚未验证的编号。现有 Pi 测试覆盖设置写入、撤销和 PDF 与 CSV 发布，浏览器测试覆盖手动外观修改、双窗同步、插件开关和附件恢复。
+
+第二期在现有 Pi 和附件浏览器测试中加入 FILE-01，在文件能力测试中加入 FILE-02，再运行 `phase2`。重连使用真实 HTTP 事件流，配合本地模型替身的等待点控制发布顺序。真实 macOS 验收记录隔离版 RetainNote.app 构建提交、系统版本、两窗口的设置和撤销结果，以及实际 PDF 打开结果。使用测试笔记和独立服务。Playwright WebKit 与真机 WKWebView 各记一条证据。
 
 ## 通过条件与开发顺序
 
