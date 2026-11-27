@@ -106,6 +106,48 @@ async function withApp(files: Record<string, string>, run: () => Promise<void>):
 // What a page out on the web could do once in the frame (another origin: here a data: address): say it is ready, and ask.
 const ELSEWHERE = `data:text/html,${encodeURIComponent('<p id="out">…</p><script>let heard = false; addEventListener("message", (e) => { heard = true; out.textContent = "answered " + JSON.stringify(e.data); }); parent.postMessage({ kind: "retainnote-app", type: "ready" }, "*"); parent.postMessage({ kind: "retainnote-app", type: "call", id: 1, method: "article", args: [] }, "*"); setTimeout(() => { if (!heard) out.textContent = "silent"; }, 1500);</script>')}`;
 
+test('app data survives moving to a detached window, with binary bytes and revision conflicts intact', async ({ page }) => {
+	const data = join(process.env.RETAINNOTE_BLOG_DIR!, 'app-data', 'probe');
+	try {
+		await withApp({
+			'app.json': JSON.stringify({ name: '探针' }),
+			'app.html': `
+				<button id="save">保存</button><p id="out">…</p>
+				<script>
+					const data = window.retainnote.data;
+					save.onclick = async () => {
+						await data.writeJson('state.json', { filter: '样品' }, null);
+						await data.writeFile('raw.bin', new Uint8Array([0, 128, 255]).buffer, null);
+						out.textContent = 'saved';
+					};
+					(async () => {
+						const state = await data.readJson('state.json');
+						if (!state) { out.textContent = 'empty'; return; }
+						const file = await data.readFile('raw.bin');
+						const conflict = await data.writeJson('state.json', {}, null).catch((error) => error.code);
+						out.textContent = [state.value.filter, ...new Uint8Array(file.bytes), conflict].join(',');
+					})().catch((error) => { out.textContent = String(error); });
+				</script>`,
+		}, async () => {
+			await openRetainNote(page);
+			await openApp(page, '探针');
+			const frame = appFrame(page, 'probe');
+			await expect(frame.locator('#out')).toHaveText('empty');
+			await frame.locator('#save').click();
+			await expect(frame.locator('#out')).toHaveText('saved');
+
+			const popup = page.waitForEvent('popup');
+			await page.locator('.mini-app-window[data-app="probe"] .mini-app-layout').click();
+			await page.getByRole('menuitem', { name: /^新窗口/u }).click();
+			const detached = await popup;
+			await expect(detached.frameLocator('.window-frame').locator('#out')).toHaveText('样品,0,128,255,changed');
+			await detached.close();
+		});
+	} finally {
+		rmSync(data, { recursive: true, force: true });
+	}
+});
+
 test('a page the app’s frame goes to (a link clicked) gets nothing of the RetainNote; the app’s own files load', async ({ page }) => {
 	await withApp(
 		{

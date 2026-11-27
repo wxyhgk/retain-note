@@ -1,5 +1,7 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
+import { readAppFile, readAppJson, writeAppFile, writeAppJson } from '../api/apps';
+import { bridgeError } from '../windows/retainnote-line';
 import { showContextMenu } from '../common/context-menu';
 import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
 import { kept } from '../common/kept';
@@ -559,7 +561,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			const reply = (message: Record<string, unknown>) => channel.port1.postMessage({ type: 'answer', id: data.id, ...message });
 			answer(app, String(data.method), Array.isArray(data.args) ? data.args : [], link).then(
 				(result) => reply({ result }),
-				(error: unknown) => reply({ error: error instanceof Error ? error.message : String(error) }),
+				(error: unknown) => reply(bridgeError(error)),
 			);
 		};
 		// The port goes to whatever page is in the frame, which is the app's (just ready).
@@ -792,6 +794,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			if (!shown) throw new Error(t('还没有打开页面'));
 			return shown;
 		};
+		const dataName = () => {
+			if (typeof args[0] !== 'string') throw new Error(t('小程序数据文件名无效'));
+			return args[0];
+		};
 		switch (method) {
 			case 'article':
 				return article();
@@ -845,6 +851,15 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			case 'storage.set':
 				localStorage.setItem(`retainnote.app.${app.id}.${String(args[0])}`, JSON.stringify(args[1] ?? null));
 				return true;
+			case 'data.readJson':
+				return readAppJson(app.id, dataName());
+			case 'data.writeJson':
+				return writeAppJson(app.id, dataName(), args[1], args[2]);
+			case 'data.readFile':
+				return readAppFile(app.id, dataName());
+			case 'data.writeFile':
+				if (!(args[1] instanceof ArrayBuffer)) throw new Error(t('小程序数据必须是二进制文件'));
+				return writeAppFile(app.id, dataName(), args[1], args[2]);
 			case 'openPage': {
 				const options = (args[1] ?? {}) as { find?: unknown };
 				host.openPage(String(args[0] ?? ''), typeof options.find === 'string' ? options.find : undefined);

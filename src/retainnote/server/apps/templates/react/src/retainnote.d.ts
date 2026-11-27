@@ -36,6 +36,13 @@ interface RetainNote {
 		get<T = unknown>(key: string): Promise<T | null>;
 		set(key: string, value: unknown): Promise<boolean>;
 	};
+	/** Files in this app's data directory. Writes use null to create or the revision from the last read to replace. */
+	data: {
+		readJson<T = unknown>(name: string): Promise<{ value: T; revision: string } | null>;
+		writeJson(name: string, value: unknown, expectedRevision: string | null): Promise<{ revision: string }>;
+		readFile(name: string): Promise<{ bytes: ArrayBuffer; revision: string } | null>;
+		writeFile(name: string, bytes: ArrayBuffer, expectedRevision: string | null): Promise<{ revision: string }>;
+	};
 	/** Opens an article, at the first block holding `find` (a line of code, a picture's path) when given. */
 	openPage(slug: string, options?: { find?: string }): Promise<boolean>;
 	/** What is scattered in all the notes, gathered by the RetainNote. */

@@ -26,6 +26,7 @@ import { TerminalHost } from '../retainnote/server/system/terminal-host.mjs';
 import { AgentSettings } from '../retainnote/server/ai/agent-settings.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
 import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
+import { AppData } from '../retainnote/server/apps/app-data.mjs';
 import { ProjectApps } from '../retainnote/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../retainnote/server/apps/app-checkpoints.mjs';
 import { forwardUpgrade, proxyToApp } from '../retainnote/server/apps/app-proxy.mjs';
@@ -83,7 +84,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 		// apps/ is the apps' own: a page app is reloaded in its window when its files change (below), a project app by its
 		// own server; the RetainNote's page is not reloaded for them (an .html outside its modules would reload it all).
 		// .retainnote-cache/ is the RetainNote's own (the last good version's copy among it), not its source.
-		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.retainnote-cache/**'] } } }),
+		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/app-data/**', '**/.retainnote-cache/**'] } } }),
 		// A plugin's file that nothing imports any more (its plugin was removed, and now it is written
 		// again) is no dead end that would load the page again: the plugins' list (src/retainnote/plugin-modules.ts)
 		// takes it in, and the RetainNote puts the plugin in without loading the page (src/retainnote/plugins.ts).
@@ -170,6 +171,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appsFolder = resolve(notes, 'apps');
 			const builtInApps = resolve(server.config.root, 'apps');
 			const miniApps = new MiniApps(appsFolder, { builtIn: builtInApps });
+			const appData = new AppData(resolve(privateRoot, 'app-data'));
 			// Those that are projects of their own, each run by its own development server (docs/apps-design.md).
 			const projectApps = new ProjectApps({ env: () => programEnv(null, null) });
 			// Their code as it was before an AI changed it, in the RetainNote's cache (out of git).
@@ -349,6 +351,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				terminals,
 				tasks,
 				miniApps,
+				appData,
 				projectApps,
 				appCheckpoints,
 				pluginSettings,

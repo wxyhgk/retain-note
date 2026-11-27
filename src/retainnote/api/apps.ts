@@ -1,4 +1,4 @@
-import { jsonOptions, request } from './http.ts';
+import { jsonOptions, request, RetainNoteApiError } from './http.ts';
 
 /** The 小程序 (server/routes/tasks.mjs, server/apps/). */
 
@@ -62,4 +62,30 @@ export function appFetch(id: string, init: { url: string; method?: string; heade
 /** A 小程序's command (its `run`), as a background task, in the article's folder (`slug`) or the repository's. */
 export async function appRun(id: string, argv: string[], slug: string | null): Promise<string> {
 	return (await request<{ id: string }>(`/api/retainnote/apps/${encodeURIComponent(id)}/run`, jsonOptions('POST', { argv, slug }))).id;
+}
+
+const appDataUrl = (id: string, kind: 'json' | 'file', name: string) => `/api/retainnote/apps/${encodeURIComponent(id)}/data/${kind}/${encodeURIComponent(name)}`;
+
+export function readAppJson(id: string, name: string): Promise<{ value: unknown; revision: string } | null> {
+	return request(appDataUrl(id, 'json', name));
+}
+
+export function writeAppJson(id: string, name: string, value: unknown, expectedRevision: unknown): Promise<{ revision: string }> {
+	return request(appDataUrl(id, 'json', name), jsonOptions('PUT', { value, expectedRevision }));
+}
+
+export async function readAppFile(id: string, name: string): Promise<{ bytes: ArrayBuffer; revision: string } | null> {
+	const response = await fetch(appDataUrl(id, 'file', name));
+	if (response.status === 204) return null;
+	if (!response.ok) {
+		const body = await response.json() as { error: string; code?: string };
+		throw new RetainNoteApiError(body.error, response.status, body.code);
+	}
+	return { bytes: await response.arrayBuffer(), revision: response.headers.get('X-RetainNote-Revision')! };
+}
+
+export function writeAppFile(id: string, name: string, bytes: ArrayBuffer, expectedRevision: unknown): Promise<{ revision: string }> {
+	const revision = expectedRevision === null ? 'new' : typeof expectedRevision === 'string' ? expectedRevision : '';
+	const query = new URLSearchParams({ revision });
+	return request(`${appDataUrl(id, 'file', name)}?${query}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
 }

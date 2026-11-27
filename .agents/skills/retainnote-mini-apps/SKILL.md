@@ -118,6 +118,8 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 | `retainnote.toast(text)` | 在 RetainNote 底部提示一句话 |
 | `retainnote.appFile(name)` | 读自己文件夹里的一个文件，返回文字（也可以直接 `fetch('./name')`） |
 | `retainnote.storage.get(key)`、`retainnote.storage.set(key, value)` | 存自己的设置（只在这台电脑上）；也可以直接用 `localStorage` |
+| `retainnote.data.readJson(name)`、`retainnote.data.writeJson(name, value, revision)` | 读写当前小程序独立的数据目录中的 JSON（每份最多 1 MiB）。读返回 `{ value, revision }` 或 `null` |
+| `retainnote.data.readFile(name)`、`retainnote.data.writeFile(name, bytes, revision)` | 读写该目录中的二进制文件（每份最多 16 MiB）。读返回 `{ bytes: ArrayBuffer, revision }` 或 `null` |
 | `retainnote.openPage(slug, { find })` | 打开一篇文章；给了 `find`（一行代码、一个图片路径）就滚到第一个含它的块并闪一下 |
 | `retainnote.notes.code()` | 所有笔记里的代码，RetainNote 统一收集好：文章里的代码块，加上文章文件夹里的脚本和计算输入（`ai/work/opt.py`、`.gjf`）。同一段代码只算一条，`places` 列出它在哪几篇、哪个小标题下、第几行（文件是 `path`）。见下面「所有笔记里的东西」 |
 | `retainnote.notes.images()` | 所有笔记里的图片：文章里显示的（包括网上的），加上只放在文件夹里没用上的（`referenced: false`）。同一张图只算一条，`url` 能直接放进 `<img>` |
@@ -126,6 +128,8 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 | `retainnote.repos.found()`、`retainnote.repos.add(path)`、`retainnote.repos.create(name, description)`、`retainnote.repos.remove(id)` | 找本机常见位置（~/Code 等，往下两层）里还没加的仓库；加一个；在 `repos/` 里新建一个（git、README、第一次提交）；把加进来的从列表拿掉（文件夹不动）。只在本机，不推送 |
 | `retainnote.block.get()`、`retainnote.block.set(state)`、`retainnote.block.picture(data, type)` | 画文章里的块时：读、写块的状态，存博客上用的图（见上面「文章里的块」）；在窗口里 get 是 null |
 | `retainnote.theme`、`retainnote.onTheme(fn)`、`retainnote.color('ink')` | 深浅色和颜色 |
+
+小程序数据随笔记库保存在 `app-data/<id>/`，打开其他文章或窗口也能读取。使用单层文件名（英文字母、数字、点、连字符、下划线，以字母或数字开头）。首次写入传 `null`，覆盖时传上次读出的 `revision`，成功会返回新的 `{ revision }`。收到 `error.code === 'changed'` 时重新读取再处理冲突。代码检查点只恢复小程序源码。
 
 ### 所有笔记里的东西
 
