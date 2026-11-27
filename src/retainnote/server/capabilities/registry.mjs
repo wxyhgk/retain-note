@@ -44,7 +44,7 @@ function registration({ id, version, operations }) {
 		const metadata = Object.freeze({ id: operationId, packageId: id, version, name, description, access, permission, inputSchema: schema });
 		registered.set(operationId, { metadata, validate: z.fromJSONSchema(schema), execute });
 	}
-	return { id, version, operations: registered };
+	return { id, version, operations: registered, activation: Symbol() };
 }
 
 /**
@@ -53,16 +53,18 @@ function registration({ id, version, operations }) {
  */
 export class CapabilityRegistry {
 	#packages = new Map();
+	#disabled;
 	#grants = new Map();
 	#events = [];
 	#approve;
 	#audit;
 	#now;
 
-	constructor({ approve, audit, now = Date.now } = {}) {
+	constructor({ approve, audit, now = Date.now, disabled = [] } = {}) {
 		this.#approve = approve;
 		this.#audit = audit;
 		this.#now = now;
+		this.#disabled = new Set(disabled);
 	}
 
 	/** Swap in a package atomically, and return a disposer for this registration only. */
@@ -78,13 +80,31 @@ export class CapabilityRegistry {
 		return this.#packages.delete(id);
 	}
 
+	packages() {
+		return [...this.#packages.values()].map(({ id, version }) => ({ id, version, enabled: !this.#disabled.has(id) }))
+			.sort((a, b) => a.id.localeCompare(b.id));
+	}
+
+	setEnabled(id, enabled) {
+		if (enabled === !this.#disabled.has(id)) return;
+		if (enabled) this.#disabled.delete(id);
+		else this.#disabled.add(id);
+		const entry = this.#packages.get(id);
+		if (entry) entry.activation = Symbol();
+		this.#record({ kind: enabled ? 'enable' : 'disable', id, version: entry?.version ?? null, at: this.#now() });
+	}
+
 	list() {
-		return [...this.#packages.values()].flatMap((entry) => [...entry.operations.values()].map(({ metadata }) => metadata));
+		return [...this.#packages.values()].flatMap(({ id, operations }) =>
+			this.#disabled.has(id) ? [] : [...operations.values()].map(({ metadata }) => metadata),
+		);
 	}
 
 	#operation(id) {
 		if (typeof id !== 'string') return undefined;
-		return this.#packages.get(id.slice(0, id.lastIndexOf('.')))?.operations.get(id);
+		const packageId = id.slice(0, id.lastIndexOf('.'));
+		if (this.#disabled.has(packageId)) return undefined;
+		return this.#packages.get(packageId)?.operations.get(id);
 	}
 
 	/** An explicit grant can outlive disable/enable of the same ID, up to its expiry. */
@@ -140,10 +160,13 @@ export class CapabilityRegistry {
 			const input = freezeJson(json.data);
 			if (metadata.permission === 'grant' && !this.granted(id)) throw new CapabilityError('denied', t('这项能力没有有效授权'));
 			if (metadata.permission === 'confirm') {
+				const activation = this.#packages.get(metadata.packageId)?.activation;
 				const approved = await this.#approve?.({ ...metadata, args: input, context, requestId });
 				if (approved !== true) throw new CapabilityError('denied', t('这次能力调用未获批准'));
 				if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
-				if (this.#operation(id) !== operation) throw new CapabilityError('unavailable', t('这项能力在等待批准时已发生变化'));
+				if (this.#operation(id) !== operation || this.#packages.get(metadata.packageId)?.activation !== activation) {
+					throw new CapabilityError('unavailable', t('这项能力在等待批准时已发生变化'));
+				}
 			}
 			return await operation.execute(input, context);
 		} catch (error) {

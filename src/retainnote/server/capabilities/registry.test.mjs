@@ -58,6 +58,34 @@ test('validates arguments before confirming, and passes the approved input snaps
 	assert.deepEqual(await pending, { value: 'approved', context });
 });
 
+test('a package switch hides its tools, preserves grants, and invalidates pending approvals', async () => {
+	const id = 'example.settings';
+	const approval = Promise.withResolvers();
+	const work = Promise.withResolvers();
+	const registry = new CapabilityRegistry({ disabled: [id], approve: () => approval.promise, now: () => 100 });
+	const dispose = registry.register(define(1, {
+		read: operation(() => work.promise, { permission: 'grant' }),
+		write: operation(() => assert.fail('The stale approval must not run'), { access: 'write' }),
+	}));
+	assert.deepEqual(registry.packages(), [{ id, version: 1, enabled: false }]);
+	assert.deepEqual(registry.list(), []);
+	await assert.rejects(registry.invoke(`${id}.read`), { code: 'unavailable' });
+	registry.setEnabled(id, true);
+	registry.grant(`${id}.read`, { expiresAt: 200 });
+	const running = registry.invoke(`${id}.read`);
+	const waiting = registry.invoke(`${id}.write`);
+	registry.setEnabled(id, false);
+	assert.equal(registry.granted(`${id}.read`), false);
+	await assert.rejects(registry.invoke(`${id}.read`), { code: 'unavailable' });
+	registry.setEnabled(id, true);
+	assert.equal(registry.granted(`${id}.read`), true);
+	approval.resolve(true);
+	await assert.rejects(waiting, { code: 'unavailable' });
+	work.resolve('done');
+	assert.equal(await running, 'done');
+	assert.equal(dispose(), true);
+});
+
 test('grants are keyed by operation ID and respect expiry, disable and revoke', async () => {
 	let now = 100;
 	const registry = new CapabilityRegistry({ now: () => now });

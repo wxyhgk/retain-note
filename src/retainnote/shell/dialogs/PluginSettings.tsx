@@ -4,7 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { PluginStatus } from '@blog/kernel/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
-import { listPlugins, setPluginEnabled, type PluginEntry } from '../../api/client';
+import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPluginEnabled, type PluginEntry } from '../../api/plugins';
 import { errorText, Status } from './Frame';
 
 /** What 设置 › 插件 asks of the RetainNote's plugins (plugins.ts). */
@@ -39,6 +39,7 @@ function stateOf(plugin: PluginEntry, retainnote: PluginStatus | null): { text: 
 export function PluginSettings({ host }: { host: PluginsHost }) {
 	const [plugins, setPlugins] = useState<PluginEntry[] | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
+	const [capabilitiesRevision, setCapabilitiesRevision] = useState(0);
 	const [status, setStatus] = useState({ text: '', error: false });
 	const say = (text: string, error = false) => setStatus({ text, error });
 
@@ -51,6 +52,7 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 		say(enabled ? t('正在打开 {id}…', { id: plugin.id }) : t('正在关闭 {id}…', { id: plugin.id }));
 		try {
 			const listed = await setPluginEnabled(plugin.id, enabled);
+			setCapabilitiesRevision((now) => now + 1);
 			await host.setEnabled(plugin.id, enabled);
 			setPlugins(listed);
 			say(enabled ? t('已打开 {id}', { id: plugin.id }) : t('已关闭 {id}；它在 RetainNote 里注册的东西都撤掉了', { id: plugin.id }));
@@ -83,6 +85,54 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 				{plugins?.length === 0 && <li className="px-2 py-3.5 text-xs text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
 			</ul>
 			<Status id="plugins-status" {...status} />
+			<CapabilitySettings revision={capabilitiesRevision} />
 		</>
+	);
+}
+
+function CapabilitySettings({ revision }: { revision: number }) {
+	const [listed, setListed] = useState<Awaited<ReturnType<typeof listCapabilityPackages>> | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [status, setStatus] = useState({ text: '', error: false });
+
+	useEffect(() => {
+		let current = true;
+		listCapabilityPackages().then(
+			(result) => { if (current) setListed(result); },
+			(error: unknown) => { if (current) setStatus({ text: errorText(error, t('读不到能力包')), error: true }); },
+		);
+		return () => { current = false; };
+	}, [revision]);
+
+	async function turn(id: string, enabled: boolean): Promise<void> {
+		setBusy(true);
+		setStatus({ text: '', error: false });
+		try {
+			setListed(await setCapabilityPackageEnabled(id, enabled));
+		} catch (error) {
+			setStatus({ text: errorText(error, t('没能改成')), error: true });
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="mt-4 border-t pt-3" aria-label={t('AI 能力包')}>
+			<h3 className="px-2 text-[13px] font-medium">{t('AI 能力包')}</h3>
+			{listed && !listed.canManage && <p className="px-2 pt-1 text-xs text-muted-foreground">{t('能力包只能在这台 Mac 上设置')}</p>}
+			{listed?.packages.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">{t('没有已注册的能力包')}</p>}
+			<ul className="grid gap-0.5">
+				{listed?.packages.map(({ id, version, enabled }) => (
+					<li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+						<div className="grid min-w-0 gap-0.5">
+							<strong className="break-all font-mono text-[13px] font-semibold text-accent-foreground">{id}</strong>
+							<span className="text-xs text-muted-foreground">{t('版本 {version}', { version })}</span>
+						</div>
+						<Switch checked={enabled} disabled={busy || !listed.canManage} aria-label={t('启用能力包 {id}', { id })} onCheckedChange={(on) => void turn(id, on)} />
+					</li>
+				))}
+			</ul>
+			<Status id="capability-settings-status" {...status} />
+		</section>
 	);
 }
