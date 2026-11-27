@@ -52,7 +52,7 @@ test('安全模式 (?safe): no plugins, a bar says so; the article is written an
 
 test('after two starts that did not finish, the next is safe by itself', async ({ page }) => {
 	await openRetainNote(page);
-	await page.evaluate(() => localStorage.setItem('studio.unfinishedStarts', JSON.stringify({ count: 2, at: Date.now() })));
+	await page.evaluate(() => localStorage.setItem('retainnote.unfinishedStarts', JSON.stringify({ count: 2, at: Date.now() })));
 	await page.reload();
 	await expect(page.locator('#safe-mode-bar')).toContainText('前两次都没能启动完');
 	await expect(page.locator('#save-status')).toHaveText('已载入');

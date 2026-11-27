@@ -33,7 +33,7 @@ tools/retainnote-app/build.sh      # 需要 Rust（cargo）；生成 /Applicatio
 - 没有就由应用自己启动一个，它跟着应用走：退出应用（⌘Q），哪怕应用崩溃，它都会停掉。
 - 关掉窗口（红色按钮或 ⌘W）只是把窗口藏起来，像别的 Mac 应用一样：服务器还在，点程序坞里的图标马上回来，不用重新启动。真要退出用 ⌘Q。
 - ⌘= 放大、⌘- 缩小、⌘0 还原（菜单 View 里也有）：整个窗口一起变大变小，像浏览器的缩放；下次打开还是这个大小。只想把正文的字调大，用设置 › 外观 › 正文字号。
-- 窗口记得上次的大小和位置（AI、小程序的独立窗口也是），下次在原处打开；那块屏幕不在了就用默认大小。记在 `~/Library/Application Support/blog.studio.app/windows.json`。
+- 窗口记得上次的大小和位置（AI、小程序的独立窗口也是），下次在原处打开；那块屏幕不在了就用默认大小。记在 `~/Library/Application Support/blog.retainnote.app/windows.json`。
 - 服务器用的是你终端里的环境（登录 shell 的 PATH），所以 node、cargo、conda 里的程序都能找到，RetainNote 的终端里也一样。
 - 文章里 `target="_blank"` 的链接、「打开博客」、打开文件，都在默认浏览器里打开。下载的文件放进「下载」文件夹。
 - 应用记住的是生成它时的博客文件夹。博客挪了地方就重新运行一次 `build.sh`；也可以 `build.sh <博客文件夹>` 指定，或者 `RETAINNOTE_APP_DIR=~/Applications tools/retainnote-app/build.sh` 换个安装的地方。
@@ -105,7 +105,7 @@ tools/retainnote-app/build.sh      # 需要 Rust（cargo）；生成 /Applicatio
 **连上**：设置 › 连接 › Notion。
 
 1. 在 Notion 的「设置 › 连接 › 开发或管理集成」（notion.so/profile/integrations）新建一个「内部」集成，复制它的密钥（`ntn_` 开头）。
-2. 填进来保存，下面会说连上了哪个工作区。密钥只存在这台电脑上（`.studio-settings.json`，不进 git），页面上看不到。
+2. 填进来保存，下面会说连上了哪个工作区。密钥只存在这台电脑上（`.retainnote-settings.json`，不进 git），页面上看不到。
 3. 在 Notion 里打开要给 RetainNote 用的页面，右上角 ⋯ ›「连接」› 选这个集成。它下面的子页面、数据库也一起能用；没分享的 RetainNote 看不到。
 
 **从 Notion 导入**：工作区菜单 →「从 Notion 导入…」（⌘K `>Notion` 也行）；放到某一页下面：那页的 ⋯ →「从 Notion 导入到这页下面…」。按标题找，点一下就导进来并打开。
@@ -193,7 +193,7 @@ title: '{{date}} 计算记录'
 
 - **改文件夹名…**：也就是改网址。别的页面里指向它的链接会一起改好。已经发布的页面改名后旧网址会失效。
 - **复制一份**：复制成一篇草稿。
-- **移到回收站**：页面下面还有页面时，会问你是连同它们一起删，还是只删这一篇、让下面的上移一级。有别的页面链接到它时会先列出来。删完点提示里的「撤销」可以全部恢复；回收站（项目的 `.studio-trash/`）保留 30 天。
+- **移到回收站**：页面下面还有页面时，会问你是连同它们一起删，还是只删这一篇、让下面的上移一级。有别的页面链接到它时会先列出来。删完点提示里的「撤销」可以全部恢复；回收站（项目的 `.retainnote-trash/`）保留 30 天。
 
 打开子页面时，标题上方显示它的上级路径（「项目 › 本篇」），点上级跳过去，点 › 列出那一级下面的所有页面。
 
@@ -475,7 +475,7 @@ props: { "方法": "B3LYP", "能量": -76.4, "状态": "完成" }
 - 第一次用会先弹出「设置 › AI 模型」（左栏底部菜单的「设置」也能打开）：
   - **Claude（Anthropic）**：模型默认 `claude-opus-5-5`；key 可以不填，用环境变量 `ANTHROPIC_API_KEY`（或 `ant auth login`）；用代理时填接口地址。key 如果属于整个组织、不属于某个工作区（报错说 not scoped to a workspace），在「工作区 ID」里填 `wrkspc_…`（Claude Console 的 Workspaces 页能看到；也可以设环境变量 `ANTHROPIC_WORKSPACE_ID`），或者换一个在工作区里建的 key。
   - **OpenAI 兼容接口**：通义千问、DeepSeek、智谱、OpenRouter 等都行，填接口地址（例如 `https://dashscope.aliyuncs.com/compatible-mode/v1`）和一个能看图的模型名（例如 `qwen-vl-max`）；key 可以用环境变量 `OPENAI_API_KEY`。
-- key 只存在这台电脑的 `.studio-settings.json` 里（不进 git，只有你自己能读），网页拿不到它。
+- key 只存在这台电脑的 `.retainnote-settings.json` 里（不进 git，只有你自己能读），网页拿不到它。
 - 只能识别 PNG、JPEG、GIF、WebP，SVG 不行。
 - 想加别的读法（图表取数、手写笔记……），见 `plugins/README.md` 的「加一种识别」。
 
@@ -544,7 +544,7 @@ props: { "方法": "B3LYP", "能量": -76.4, "状态": "完成" }
     - 换了以后新对话才用新的设置；输入框下面的模型就是这家的模型。
   - **pi 用哪家的模型**：pi 自带各家的接口和模型列表（DeepSeek、Kimi、智谱 GLM Coding、MiniMax、通义千问 Token Plan、小米 MiMo、OpenRouter、OpenAI、Gemini、Anthropic、xAI），选一家、填 key 就行，模型从输入框下面选（只列这一家的）；「检查」用一句话试一下，并列出这家的模型。也可以选「pi 自己的设置」，用这台电脑上 pi 的登录和设置（~/.pi）。pi 平常不问就运行命令、改文件；但会丢东西或停掉 RetainNote 的命令（删文件夹、`git reset --hard`、`git clean`、`kill`、再开开发服务器）先在面板里问你「允许这一次 / 不要」，推送直接拒绝。RetainNote 里的 AI（面板里的三家、⌘J）都推送不了：它们的环境里 git 把推送转到一个说「不能推送」的地方，拉取不受影响，你自己的终端照常推送。pi 的 subagent 扩展派出去的子代理是另起的 pi 进程，用的是 RetainNote 服务器自己的环境，这两条都管不到它们。
   - **Codex**：用 ChatGPT 账号登录。
-  - 两边都显示是否已登录。API key 只存在这台电脑的 `.studio-settings.json` 里（不进 git），页面上不会再显示出来。
+  - 两边都显示是否已登录。API key 只存在这台电脑的 `.retainnote-settings.json` 里（不进 git），页面上不会再显示出来。
 - **在哪里做**：AI 在 `blog/` 里工作（会读 `blog/AGENTS.md` 和技能），所有文章都能读、能改。切换文章不用开新对话：输入框上方的「📄 当前页面」标签跟着你打开的文章变，说话时会告诉 AI 你在看哪篇，以及这篇有没有写作要求 `ai/brief.md`（有就让它先读，没有它就不去找）；改了文章的标题，标签上的名字跟着变。文章里选中了内容，还会多一个「选中的内容」标签，把那几行一起告诉它；只选了一段里的几个字时，也告诉它是哪几个字。点进输入框以后，文章里选中的地方仍然淡淡地标着。AI 正在做事时，带着选中的内容说的话不插话，等它做完这一轮再连同选中的内容一起发。输入 `@` 可以从列表里选别的文章，也成为一个标签：列表先是最近打开过的页面（标着「最近」），然后是最近改过的；打了字就按字找。标签上的 × 是这次不带上它。「＋」开一个新对话，「≡」回到之前的对话，或删除正在看的这个。
 - **后台的 AI**：pi 直接在 RetainNote 里运行（用它的 SDK），不另起程序：新开对话、接上之前的对话都只要几十毫秒；它运行的命令照样是一个个短暂的进程。在 RetainNote 里的 pi 还多了几样：
   - RetainNote 的操作（读、搜、新建、移动、检查、发布、提交页面，看历史版本，搜资料库……）是它自己的工具，直接用，不用通过 `retainnote` 命令；面板里显示成「读页面 某篇」「搜资料库 某词」；

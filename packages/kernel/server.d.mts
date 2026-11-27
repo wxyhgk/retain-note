@@ -18,7 +18,7 @@ export type RetainNoteServer = {
 	projectRoot: string;
 	/** The articles' folder (blog/; the browser tests' copy when testing). */
 	blogRoot: string;
-	/** The RetainNote's settings (.studio-settings.json, kept out of git): a plugin keeps its own key in it. */
+	/** The RetainNote's settings (.retainnote-settings.json, kept out of git): a plugin keeps its own key in it. */
 	settingsFile: string;
 	/** Where a plugin keeps private state (`.retainnote-<name>.json`, kept out of git). */
 	privateFile(name: string): string;

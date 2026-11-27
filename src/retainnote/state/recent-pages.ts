@@ -1,7 +1,7 @@
 // The pages opened last on this machine, the latest first: what @ in the AI panel offers first (as Notion's 最近).
 import { keep, kept } from '../common/kept';
 
-const RECENT_KEY = 'studio.recentPages';
+const RECENT_KEY = 'retainnote.recentPages';
 const KEPT = 30;
 
 export function recentPages(): string[] {

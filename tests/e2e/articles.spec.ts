@@ -83,7 +83,7 @@ test.describe('with blog/ in a git repository', () => {
 		git('config', 'commit.gpgsign', 'false');
 		// The RetainNote's settings (written beside the tests' blog/, the AI panel's among them) are not the author's work, as
 		// the project's .gitignore has it.
-		writeFileSync(join(blog(), '.git', 'info', 'exclude'), '.studio-settings.json\n');
+		writeFileSync(join(blog(), '.git', 'info', 'exclude'), '.retainnote-settings.json\n');
 	});
 	test.afterAll(() => rmSync(join(blog(), '.git'), { recursive: true, force: true }));
 

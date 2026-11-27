@@ -144,7 +144,7 @@ async function retainnote(t) {
 	const articles = new ArticleRepository(blogRoot);
 	const manager = new ArticleFileManager(blogRoot);
 	const notion = new FakeNotion();
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	await writeFile(settingsFile, JSON.stringify({ notion: { token: notion.token, api: notion.base } }));
 	let count = 0;
 	const connector = new NotionConnector({

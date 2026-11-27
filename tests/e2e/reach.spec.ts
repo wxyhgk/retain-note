@@ -9,7 +9,7 @@ import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 // the author's QQ, a test message sent. QQ is a stand-in on this machine (qq-stand-in.mjs), its addresses in the
 // RetainNote's settings; the test server speaks to nothing else (localOnly).
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 let qq: Awaited<ReturnType<typeof qqStandIn>>;
 
 test.beforeEach(async () => {

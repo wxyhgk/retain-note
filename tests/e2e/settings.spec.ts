@@ -6,7 +6,7 @@ import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 设置: 语言, the AI's (模型和账号, 识别图片, 用量, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
 test.beforeEach(() => {
 	resetFixture();

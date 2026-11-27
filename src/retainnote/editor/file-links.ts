@@ -4,7 +4,7 @@ import type { FileClick } from '../files/file-open';
 
 /** A link's file of the article open, when it names one: `./assets/opt.py`, or the RetainNote's address of it. */
 export function linkedArticleFile(href: string): string | null {
-	const served = /^\/api\/(?:retainnote|studio)\/articles\/[^/]+\/files\/(.+)$/u.exec(href);
+	const served = /^\/api\/retainnote\/articles\/[^/]+\/files\/(.+)$/u.exec(href);
 	let path: string | null = null;
 	try {
 		path = served ? decodeURIComponent(served[1]!) : articlePath(href);

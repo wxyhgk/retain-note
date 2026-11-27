@@ -10,7 +10,7 @@ import { editor, openSettings, openRetainNote, resetFixture, workspaceMenu } fro
 // 连接 Notion (server/notion/): its key in 设置 › Notion; a page of Notion's brought in; a page sent there and sent
 // again. Notion is a stand-in on this machine (fake-notion.mjs), its address in the RetainNote's settings.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 let server: Server;
 let notion: FakeNotion;
 

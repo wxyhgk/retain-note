@@ -71,7 +71,7 @@ const deepseek = (url) => ({ panelModels: { provider: 'claude-account', services
 
 async function setUp(t, { settings = {}, arxivUrl, localOnly = false, fetch: fetchImpl } = {}) {
 	const root = await mkdtemp(join(tmpdir(), 'interest-finder-'));
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	const blogRoot = join(root, 'blog');
 	const chatsRoot = join(root, 'chats');
 	await writeFile(settingsFile, JSON.stringify({ notify: { always: true }, interestFinder: { on: true }, ...settings }));

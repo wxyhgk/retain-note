@@ -7,7 +7,7 @@ import { keep, kept } from './kept.ts';
  * (ai/panel/panel-drafts.ts); the chat list marks the conversations that have one (草稿).
  */
 
-const KEY = 'studio.chat-drafts';
+const KEY = 'retainnote.chat-drafts';
 /** At most this many conversations' words kept (the latest written). */
 const DRAFTS_MAX = 100;
 /** How long a draft's words may be kept (characters): a whole article pasted in is not kept in the browser. */

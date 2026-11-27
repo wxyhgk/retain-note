@@ -7,7 +7,7 @@ import { keep, kept } from '../../common/kept.ts';
  * the latest PLACES_MAX.
  */
 
-const KEY = 'studio.ai-reading';
+const KEY = 'retainnote.ai-reading';
 const PLACES_MAX = 60;
 
 export type ReadingPlace = { row: string; offset: number; count: number; at: number };

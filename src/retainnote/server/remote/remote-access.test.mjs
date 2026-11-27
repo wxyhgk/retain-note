@@ -110,7 +110,7 @@ test('a device not paired is let in to nothing; paired by the code shown, once, 
 	const paired = await pair(remote, code.toLowerCase());
 	assert.equal(paired.status, 200);
 	const { key } = JSON.parse(paired.text);
-	assert.match(paired.headers['set-cookie'][0], /^studio_device=[\w-]+; Path=\/; Max-Age=\d+; HttpOnly; Secure; SameSite=Strict$/u);
+	assert.match(paired.headers['set-cookie'][0], /^retainnote_device=[\w-]+; Path=\/; Max-Age=\d+; HttpOnly; Secure; SameSite=Strict$/u);
 	// The code is gone once used.
 	assert.equal((await pair(remote, code)).status, 403);
 	const devices = (await remote.shown()).devices;
@@ -118,7 +118,7 @@ test('a device not paired is let in to nothing; paired by the code shown, once, 
 	assert.equal(Object.hasOwn(devices[0], 'keyHash'), false);
 
 	// Its key, as a cookie: what it asks is the RetainNote's to answer, as asked by the RetainNote's own page, from another device.
-	const answer = await ask(remote, { path: '/api/retainnote/articles?x=1', headers: { Cookie: `theme=dark; studio_device=${key}`, Origin: 'https://192.168.1.5:4343' } });
+	const answer = await ask(remote, { path: '/api/retainnote/articles?x=1', headers: { Cookie: `theme=dark; retainnote_device=${key}`, Origin: 'https://192.168.1.5:4343' } });
 	assert.equal(answer.status, 200);
 	const seen = JSON.parse(answer.text);
 	assert.equal(seen.url, '/api/retainnote/articles?x=1');
@@ -127,12 +127,12 @@ test('a device not paired is let in to nothing; paired by the code shown, once, 
 	assert.equal(seen.headers['x-retainnote-remote'], '1');
 	assert.equal(seen.headers.cookie, 'theme=dark');
 	// Where the RetainNote sends itself (its own address in full): this door's.
-	const moved = await ask(remote, { path: '/go', headers: { Cookie: `studio_device=${key}`, Host: 'mac.tail.ts.net:4343' } });
+	const moved = await ask(remote, { path: '/go', headers: { Cookie: `retainnote_device=${key}`, Host: 'mac.tail.ts.net:4343' } });
 	assert.equal(moved.headers.location, 'https://mac.tail.ts.net:4343/retainnote');
 
 	// Removed: out.
 	await remote.removeDevice(devices[0].id);
-	assert.equal((await ask(remote, { path: '/retainnote', headers: { Cookie: `studio_device=${key}` } })).status, 401);
+	assert.equal((await ask(remote, { path: '/retainnote', headers: { Cookie: `retainnote_device=${key}` } })).status, 401);
 });
 
 test('a browser not paired is shown a page to type the code into; paired, it is a browser among the devices', async (t) => {
@@ -163,7 +163,7 @@ test('what the RetainNote sends goes on compressed, as the device takes it; what
 	await remote.setEnabled(true);
 	const { code } = await remote.pairingCode();
 	const { key } = JSON.parse((await pair(remote, code)).text);
-	const cookie = `studio_device=${key}`;
+	const cookie = `retainnote_device=${key}`;
 	const code5000 = 'export const x = 1;\n'.repeat(5000);
 
 	const br = await askRaw(remote, { path: '/big.js', headers: { Cookie: cookie, 'Accept-Encoding': 'gzip, deflate, br' } });
@@ -204,7 +204,7 @@ test('a WebSocket (the terminal, Vite’s) of a device paired is let through to 
 	const open = (cookie) =>
 		new Promise((done, failed) => {
 			const socket = tlsConnect({ host: '127.0.0.1', port: remote.server.address().port, rejectUnauthorized: false }, () => {
-				socket.write(`GET /ws HTTP/1.1\r\nHost: 192.168.1.5:4343\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n${cookie ? `Cookie: studio_device=${cookie}\r\n` : ''}\r\nhello`);
+				socket.write(`GET /ws HTTP/1.1\r\nHost: 192.168.1.5:4343\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n${cookie ? `Cookie: retainnote_device=${cookie}\r\n` : ''}\r\nhello`);
 			});
 			let said = '';
 			socket.on('data', (data) => {

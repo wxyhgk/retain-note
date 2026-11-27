@@ -9,7 +9,7 @@ import { PanelModels, PiModels } from './panel-models.mjs';
 async function settings(t, options) {
 	const folder = await mkdtemp(join(tmpdir(), 'panel-models-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
-	const file = join(folder, '.studio-settings.json');
+	const file = join(folder, '.retainnote-settings.json');
 	return { file, models: new PanelModels(file, options) };
 }
 

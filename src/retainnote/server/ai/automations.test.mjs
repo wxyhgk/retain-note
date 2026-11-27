@@ -187,7 +187,7 @@ test('dispatched to the AI panel (the stand-in agent): the prompt told it, each 
 	const blogRoot = join(root, 'blog');
 	const { mkdir } = await import('node:fs/promises');
 	await mkdir(blogRoot);
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	// The browser tests' stand-ins only (tests/e2e/fake-agents): never a real AI.
 	const standIns = fileURLToPath(new URL('../../../../tests/e2e/fake-agents', import.meta.url));
 	const agentSettings = new AgentSettings(settingsFile, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: standIns, RETAINNOTE_AGENTS_ON: 'claude' } });

@@ -17,9 +17,9 @@ export const STORED = {
 	/** `light`, `dark`, none for the system's (plain words; the blog keeps it so too). common/theme.ts. */
 	theme: 'theme',
 	/** The right column: open, its tab and width (JSON). panels/side-panel.ts. */
-	sidePanel: 'studio.side-panel',
+	sidePanel: 'retainnote.side-panel',
 	/** The article open last (plain words: its folder name). wiring/pages.ts. */
-	lastArticle: 'studio.lastArticle',
+	lastArticle: 'retainnote.lastArticle',
 	/** The page as it was left (JSON). pages/page-snapshot.ts. */
 	snapshot: 'retainnote.snapshot',
 } as const;

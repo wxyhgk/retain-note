@@ -154,8 +154,8 @@ test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by
 	await page.addInitScript(() => {
 		if (!sessionStorage.getItem('float-test')) {
 			sessionStorage.setItem('float-test', '1');
-			localStorage.removeItem('studio.ai.mode');
-			localStorage.removeItem('studio.ai.float');
+			localStorage.removeItem('retainnote.ai.mode');
+			localStorage.removeItem('retainnote.ai.float');
 		}
 	});
 	await openRetainNote(page);

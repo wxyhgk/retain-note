@@ -22,7 +22,7 @@ const KEPT = 12;
 const LARGEST = 5 * 1024 * 1024;
 const TOTAL = 100 * 1024 * 1024;
 /** Folders never in a checkpoint (dependencies, builds, tools' own). */
-const SKIPPED = new Set(['node_modules', '.git', 'dist', '.vite', '.astro', '.claude', '.retainnote-cache', '.studio-cache', 'test-results', 'playwright-report']);
+const SKIPPED = new Set(['node_modules', '.git', 'dist', '.vite', '.astro', '.claude', '.retainnote-cache', 'test-results', 'playwright-report']);
 
 export class AppCheckpoints {
 	/** @param {string} folder where they are kept (the RetainNote's cache) */

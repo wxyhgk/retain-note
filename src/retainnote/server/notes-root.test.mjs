@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { retainnoteBlogRoot } from './articles/page-version.mjs';
 import { retainnoteSettingsFile } from './locale-settings.mjs';
-import { LOCAL_FILE, notesRoot } from './notes-root.mjs';
+import { LEGACY_LOCAL_FILE, LOCAL_FILE, notesRoot } from './notes-root.mjs';
 
 test('the notes are where RETAINNOTE_NOTES_DIR says, else where the local configuration says, else with the code', (t) => {
 	const code = realpathSync(mkdtempSync(join(tmpdir(), 'retainnote-code-')));
@@ -29,7 +29,7 @@ test('the notes are where RETAINNOTE_NOTES_DIR says, else where the local config
 	writeFileSync(join(code, LOCAL_FILE), JSON.stringify({ notes: '../my-notes' }));
 	assert.equal(notesRoot(code), join(code, '..', 'my-notes'));
 	assert.equal(retainnoteBlogRoot(code), join(code, '..', 'my-notes', 'blog'));
-	assert.equal(retainnoteSettingsFile(code), join(code, '..', 'my-notes', '.studio-settings.json'));
+	assert.equal(retainnoteSettingsFile(code), join(code, '..', 'my-notes', '.retainnote-settings.json'));
 	// A copy of the code with the file linked in (RetainNote.app's rescue, .retainnote-cache/rescue): the same notes.
 	const rescue = join(code, '.retainnote-cache', 'rescue');
 	mkdirSync(rescue, { recursive: true });
@@ -47,8 +47,13 @@ test('the notes are where RETAINNOTE_NOTES_DIR says, else where the local config
 	writeFileSync(join(code, LOCAL_FILE), '{ not json');
 	assert.equal(notesRoot(code), code);
 
-	writeFileSync(join(code, '.studio-local.json'), JSON.stringify({ notes: '../legacy-notes' }));
+	writeFileSync(join(code, LEGACY_LOCAL_FILE), JSON.stringify({ notes: '../legacy-notes' }));
 	assert.equal(notesRoot(code), join(code, '..', 'legacy-notes'));
+	assert.ok(existsSync(join(code, LEGACY_LOCAL_FILE)));
+	rmSync(join(code, LOCAL_FILE));
+	assert.equal(notesRoot(code), join(code, '..', 'legacy-notes'));
+	assert.equal(existsSync(join(code, LEGACY_LOCAL_FILE)), false);
+	assert.ok(existsSync(join(code, LOCAL_FILE)));
 	writeFileSync(join(code, LOCAL_FILE), JSON.stringify({ notes: '../my-notes' }));
 	assert.equal(notesRoot(code), join(code, '..', 'my-notes'));
 });

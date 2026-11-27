@@ -55,9 +55,9 @@ export function when(iso: string | undefined, now = new Date()): string {
  * as they start: the parts open (but 已归档), folders, 更早 and 其他文件夹 folded. Before 2026-11-23 kept as two
  * (folders open, parts folded): read once from those.
  */
-const UNFOLDED_KEY = 'studio.chats.unfolded';
-const OPEN_KEY = 'studio.chats.open';
-const SECTIONS_KEY = 'studio.chats.sections';
+const UNFOLDED_KEY = 'retainnote.chats.unfolded';
+const OPEN_KEY = 'retainnote.chats.open';
+const SECTIONS_KEY = 'retainnote.chats.sections';
 type Unfolded = Record<string, boolean>;
 const isFlags = (value: unknown) => typeof value === 'object' && !Array.isArray(value);
 const startsOpen = (key: string) => key.startsWith('part:') && key !== partKey('archived');

@@ -200,7 +200,7 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 			forwardConsole: false,
 			// The articles, the conversations, the repositories: the RetainNote follows them itself (blog-watcher.mjs), they are
 			// no module of its; what the blog builds is the blog's.
-			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.studio-trash/**'] },
+			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**'] },
 		},
 		// Its dependencies bundled as it starts, found from its components as Astro looked for them (its scripts lead to
 		// stylesheets of the editor's, which the scan cannot read); the rest as they are first asked for.

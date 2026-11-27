@@ -51,7 +51,7 @@ struct PairedMac: Codable, Equatable {
 
 /// The device's key the Mac gave it when it was paired: the Keychain's, on this device only.
 enum Keychain {
-    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "blog.studio.ipad", kSecAttrAccount as String: "device-key"]
+    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "blog.retainnote.ipad", kSecAttrAccount as String: "device-key"]
 
     static func key() -> String? {
         var found: AnyObject?
@@ -128,7 +128,7 @@ enum MacLink {
                 group.addTask {
                     var asked = URLRequest(url: mac.address(host).appendingPathComponent("retainnote"), timeoutInterval: 4)
                     asked.httpMethod = "HEAD"
-                    asked.setValue("studio_device=\(key)", forHTTPHeaderField: "Cookie")
+                    asked.setValue("retainnote_device=\(key)", forHTTPHeaderField: "Cookie")
                     guard let (_, answer) = try? await pinned.session.data(for: asked), let status = (answer as? HTTPURLResponse)?.statusCode else { return nil }
                     return (mac.address(host), status)
                 }

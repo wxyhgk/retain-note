@@ -1,10 +1,23 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { ownEnv } from './own-names.mjs';
 
 /** This machine's own settings of the RetainNote's code (out of git): where the notes are. */
 export const LOCAL_FILE = '.retainnote-local.json';
-const LEGACY_LOCAL_FILE = '.studio-local.json';
+export const LEGACY_LOCAL_FILE = '.studio-local.json';
+
+function localFile(codeRoot) {
+	const current = resolve(codeRoot, LOCAL_FILE);
+	const legacy = resolve(codeRoot, LEGACY_LOCAL_FILE);
+	if (!existsSync(current) && existsSync(legacy)) {
+		try {
+			renameSync(legacy, current);
+		} catch {
+			return legacy;
+		}
+	}
+	return current;
+}
 
 /**
  * Where the author's notes are, the RetainNote's code being elsewhere: their articles (blog/), 小程序 (apps/), chats/,
@@ -16,13 +29,15 @@ const LEGACY_LOCAL_FILE = '.studio-local.json';
  */
 export function notesRoot(codeRoot) {
 	if (ownEnv('NOTES_DIR')) return resolve(ownEnv('NOTES_DIR'));
-	for (const name of [LOCAL_FILE, LEGACY_LOCAL_FILE]) {
+	const current = localFile(codeRoot);
+	for (const path of [current, resolve(codeRoot, LEGACY_LOCAL_FILE)]) {
+		if (path === current && !existsSync(path)) continue;
 		try {
-			const file = realpathSync(resolve(codeRoot, name));
+			const file = realpathSync(path);
 			const { notes } = JSON.parse(readFileSync(file, 'utf8'));
 			if (typeof notes === 'string' && notes.trim()) return isAbsolute(notes) ? notes : resolve(dirname(file), notes);
 		} catch {
-			// Try the next configuration file.
+			// Try the legacy file only if the new one is unusable.
 		}
 	}
 	return resolve(codeRoot);

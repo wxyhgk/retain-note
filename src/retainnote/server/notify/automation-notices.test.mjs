@@ -24,7 +24,7 @@ async function setUp(t) {
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const blogRoot = join(root, 'blog');
 	await mkdir(blogRoot);
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	await writeFile(settingsFile, JSON.stringify({ notify: { always: true } }));
 	const notifier = new Notifier({ settingsFile });
 	const got = [];

@@ -80,7 +80,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 		// apps/ is the apps' own: a page app is reloaded in its window when its files change (below), a project app by its
 		// own server; the RetainNote's page is not reloaded for them (an .html outside its modules would reload it all).
 		// .retainnote-cache/ is the RetainNote's own (the last good version's copy among it), not its source.
-		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.retainnote-cache/**', '**/.studio-cache/**'] } } }),
+		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.retainnote-cache/**'] } } }),
 		// A plugin's file that nothing imports any more (its plugin was removed, and now it is written
 		// again) is no dead end that would load the page again: the plugins' list (src/retainnote/plugin-modules.ts)
 		// takes it in, and the RetainNote puts the plugin in without loading the page (src/retainnote/plugins.ts).
@@ -111,7 +111,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 			});
 			const articleFiles = new ArticleFiles(articles, manager);
 			// Page templates: the notes' templates/; the browser tests' beside their copy of blog/.
-			const templates = new ArticleTemplates(testBlogRoot ? resolve(testBlogRoot, '.studio-templates') : resolve(notes, 'templates'));
+			const templates = new ArticleTemplates(testBlogRoot ? resolve(testBlogRoot, '.retainnote-templates') : resolve(notes, 'templates'));
 			const articleGit = new ArticleGit(blogRoot);
 			const library = new ArticleLibrary(blogRoot, articles);
 			const watcher = new BlogWatcher(blogRoot);

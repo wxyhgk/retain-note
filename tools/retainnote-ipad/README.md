@@ -9,7 +9,7 @@ App 很小：一个网页视图打开 Mac 上的 RetainNote，加上扫码配对
 需要 Xcode（16 以上）和一个 Apple ID（免费的就行）。
 
 1. 用 Xcode 打开 `tools/retainnote-ipad/RetainNote.swiftpm`（双击它，或 Xcode › Open）。
-2. 左边点最上面的 **RetainNote**，在 **Signing & Capabilities** 里，**Team** 选你的 Apple ID（没有就 Add Account…）。如果提示 Bundle Identifier 不可用，把 `blog.studio.ipad` 改成独一无二的，比如在后面加上你的名字。
+2. 左边点最上面的 **RetainNote**，在 **Signing & Capabilities** 里，**Team** 选你的 Apple ID（没有就 Add Account…）。如果提示 Bundle Identifier 不可用，把 `blog.retainnote.ipad` 改成独一无二的，比如在后面加上你的名字。
 3. 用线把 iPad 连到 Mac，iPad 上点「信任」。第一次还要在 iPad 的 **设置 › 隐私与安全性 › 开发者模式** 里打开开发者模式（会重启）。
 4. Xcode 顶上选你的 iPad，点 ▶︎ 运行。第一次 iPad 可能说「不受信任的开发者」：**设置 › 通用 › VPN 与设备管理**，信任你的 Apple ID。
 5. 打开 App，点「扫码配对」，扫 Mac 上 RetainNote「设置 › 其他设备访问 › 配对一台设备」出现的二维码。它会问能不能用相机、能不能访问本地网络，都要允许。
@@ -26,5 +26,5 @@ App 很小：一个网页视图打开 Mac 上的 RetainNote，加上扫码配对
 ## 开发
 
 - 代码在 `RetainNote.swiftpm/App/`：`Mac.swift`（配对、证书指纹、找 Mac 的地址）、`RetainNoteWebView.swift`（网页视图：认证书、带上钥匙、弹窗、下载）、`Scanner.swift`（扫码）、`RetainNoteApp.swift`（几个画面）。
-- 在模拟器里试（没有相机）：Debug 版启动时可以直接给配对码的文字，`xcrun simctl launch <模拟器> blog.studio.ipad -retainnotePairing '<二维码里的 JSON>'`。
+- 在模拟器里试（没有相机）：Debug 版启动时可以直接给配对码的文字，`xcrun simctl launch <模拟器> blog.retainnote.ipad -retainnotePairing '<二维码里的 JSON>'`。
 - 只编译不签名：`xcodebuild -scheme RetainNote -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build`（在 `RetainNote.swiftpm` 里）。

@@ -12,7 +12,7 @@ import { openSettings, openRetainNote, resetFixture, slug } from './retainnote.t
 // left where it was; what it did said, and seen in the library.
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 const SCF = 'chat-20261101-090000';
 const MEETING = 'chat-20261101-091000';
 const IDLE = 'chat-20261101-092000';

@@ -12,7 +12,7 @@ import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 const card = (page: Page) => pane(page).locator('.ai-dock .ai-limit');
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
 async function openAi(page: Page): Promise<void> {
 	await openRetainNote(page);

@@ -102,7 +102,7 @@ test('answers lose a fence put around them anyway', () => {
 });
 
 test('AI settings: the page sees no key, only that there is one; a saved key keeps the file private', async () => {
-	const file = join(mkdtempSync(join(tmpdir(), 'ai-settings-')), '.studio-settings.json');
+	const file = join(mkdtempSync(join(tmpdir(), 'ai-settings-')), '.retainnote-settings.json');
 	const settings = new AiSettings(file, { env: {} });
 	assert.deepEqual(await settings.config(), { provider: 'anthropic', model: 'claude-opus-5-5', baseUrl: '', apiKey: '', workspaceId: '' });
 	assert.equal((await settings.shown()).hasKey, false);

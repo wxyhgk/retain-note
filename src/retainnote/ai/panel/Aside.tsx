@@ -26,7 +26,7 @@ const FIRST_QUESTION = t('解释一下这个');
 /** What another AI is first asked of an answer (让另一个 AI 看看), at once. */
 const FIRST_OPINION = t('看看这个回答有没有问题');
 /** The size the author last gave a card (dragged at its edges): the next one opens so. */
-const SIZE_KEPT = 'studio.ai.aside.size';
+const SIZE_KEPT = 'retainnote.ai.aside.size';
 const SMALLEST = { width: 280, height: 160 };
 const MARGIN = 8;
 

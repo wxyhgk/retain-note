@@ -14,7 +14,7 @@ async function fixture(t) {
 	await writeFile(join(checkout, 'apps', 'retainmol', 'package.json'), '{}');
 	const project = join(folder, 'blog-repo');
 	await mkdir(project);
-	return { folder, checkout, project, settingsFile: join(project, '.studio-settings.json'), cacheDir: join(project, '.retainnote-cache', 'retainmol') };
+	return { folder, checkout, project, settingsFile: join(project, '.retainnote-settings.json'), cacheDir: join(project, '.retainnote-cache', 'retainmol') };
 }
 
 /**

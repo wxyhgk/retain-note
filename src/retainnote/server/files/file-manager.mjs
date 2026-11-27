@@ -11,6 +11,7 @@ import { toldMade } from './atomic-write.mjs';
 import { ArticleFileHistory } from './file-history.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from './safe-fs.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { moveLegacyDirectory } from '../own-names.mjs';
 
 export { FileConflictError, FileNotFoundError };
 
@@ -30,7 +31,7 @@ const MAX_NAME_BYTES = 255;
  * file moves it to the trash folder instead of deleting it.
  */
 /** The trash's folder: beside blog/ (the articles' and their files'), in the drive (its own). */
-export const TRASH_FOLDER = '.studio-trash';
+export const TRASH_FOLDER = '.retainnote-trash';
 
 export class ArticleFileManager {
 	constructor(blogRoot, { trashRoot = resolve(blogRoot, '..', TRASH_FOLDER), uploadSizeLimit = DEFAULT_UPLOAD_SIZE_LIMIT } = {}) {
@@ -38,6 +39,7 @@ export class ArticleFileManager {
 		/** What a file was before it was written over (file-history.mjs). */
 		this.history = new ArticleFileHistory(this.blogRoot);
 		this.trashRoot = resolve(trashRoot);
+		moveLegacyDirectory(resolve(dirname(this.trashRoot), '.studio-trash'), this.trashRoot);
 		this.uploadSizeLimit = uploadSizeLimit;
 	}
 

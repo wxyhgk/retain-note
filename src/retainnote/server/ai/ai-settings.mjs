@@ -23,7 +23,7 @@ const PROVIDERS = Object.keys(DEFAULT_MODELS);
  * environment; the page is told only whether there is one.
  */
 export class AiSettings {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile, { env = process.env } = {}) {
 		this.settingsFile = settingsFile;
 		this.env = env;

@@ -590,7 +590,7 @@ function Heading({ heading }: { heading: DatabaseHeading }) {
 	);
 }
 
-const VIEWS_KEY = 'studio.databaseView';
+const VIEWS_KEY = 'retainnote.databaseView';
 
 /** The view of the database `slug` chosen last in this browser (its id; '' : none). */
 function rememberedView(slug: string): string {

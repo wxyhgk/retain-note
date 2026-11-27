@@ -6,7 +6,7 @@ import { keep, kept } from '../common/kept.ts';
  * all marked at once. At most SEEN_MAX remembered, the latest kept.
  */
 
-const KEY = 'studio.chat-seen';
+const KEY = 'retainnote.chat-seen';
 const SEEN_MAX = 400;
 
 type Seen = { since: number; at: Record<string, number> };

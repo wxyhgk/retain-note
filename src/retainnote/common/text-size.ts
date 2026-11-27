@@ -7,7 +7,7 @@ import { forget, keep, kept } from './kept';
 export const TEXT_SIZES = [14, 15, 16, 17, 18, 20] as const;
 export const DEFAULT_TEXT_SIZE = 16;
 
-const KEY = 'studio.textSize';
+const KEY = 'retainnote.textSize';
 
 export function textSize(): number {
 	return kept(KEY, DEFAULT_TEXT_SIZE, (size) => (TEXT_SIZES as readonly unknown[]).includes(size));

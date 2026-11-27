@@ -75,7 +75,7 @@ test('the API answers only under /api/retainnote/', async (t) => {
 	const { response } = await get(middleware, '/api/retainnote/articles/api-note/files/assets/nested/water.xyz');
 	assert.equal(response.statusCode, 200);
 	assert.equal(response.body.toString('utf8'), '3\nwater\n');
-	for (const url of ['/api/studio/articles', '/api/retainnotex/articles']) {
+	for (const url of ['/api/retainnotex/articles', '/api/studio/articles']) {
 		let passed = false;
 		await middleware({ url, method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } }, fakeResponse(), () => { passed = true; });
 		assert.equal(passed, true, url);
@@ -409,7 +409,7 @@ test('plugins are listed, and one turned off in the RetainNote leaves the server
 	const off = await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: false }) });
 	assert.deepEqual(off.data.plugins.find((plugin) => plugin.id === 'job'), { id: 'job', entries: ['build.mjs', 'page.ts', 'retainnote.ts', 'server.mjs'], enabled: false, server: { state: 'off' } });
 	assert.equal((await call(middleware, { url: runs, method: 'GET' })).status, 404);
-	const settings = JSON.parse(await readFile(join(middleware.paths.directory, '..', '.studio-settings.json'), 'utf8'));
+	const settings = JSON.parse(await readFile(join(middleware.paths.directory, '..', '.retainnote-settings.json'), 'utf8'));
 	assert.deepEqual(settings.plugins, { disabled: ['job'] });
 
 	await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: true }) });

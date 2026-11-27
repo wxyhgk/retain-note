@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path';
 
 import { chatsRootOf, reposRootOf } from '../../../articles/bundle-paths.mjs';
 import { TEXT_FOLDER } from '../drive/drive-text.mjs';
-import { CACHE_FOLDER, OLD_CACHE_FOLDER, cacheFolderNow } from '../own-names.mjs';
+import { CACHE_FOLDER, LEGACY_CACHE_FOLDER, cacheFolderNow } from '../own-names.mjs';
 import { checkNoteFiles } from '../files/files-check.mjs';
 import { PageErrors } from '../system/page-errors.mjs';
 import { storageUse } from '../system/storage-use.mjs';
@@ -22,7 +22,7 @@ export function upkeepRoutes(api, { blogRoot, notesRoot, projectRoot, testing, m
 	api.get('/page-errors', async () => ({ errors: await pageErrors.list() }));
 	api.delete('/page-errors', () => pageErrors.clear());
 	api.get('/upkeep/files', () => checkNoteFiles(blogRoot));
-	const caches = (root) => [CACHE_FOLDER, OLD_CACHE_FOLDER].map((name) => join(resolve(root), name));
+	const caches = (root) => [CACHE_FOLDER, LEGACY_CACHE_FOLDER].map((name) => join(resolve(root), name));
 	api.get('/upkeep/storage', async () => {
 		const driveRoot = await drive.root().catch(() => null);
 		return storageUse({

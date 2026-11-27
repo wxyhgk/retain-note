@@ -33,12 +33,12 @@ import { pairingPage } from './pairing-page.mjs';
  */
 
 export const REMOTE_PORT = 4343;
-const COOKIE = 'studio_device';
+const COOKIE = 'retainnote_device';
 const CODE_LIFE = 5 * 60_000;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const hash = (text) => createHash('sha256').update(text).digest();
-const cookieOf = (header) => /(?:^|;\s*)studio_device=([A-Za-z0-9_-]{20,})/u.exec(header ?? '')?.[1] ?? null;
+const cookieOf = (header) => /(?:^|;\s*)retainnote_device=([A-Za-z0-9_-]{20,})/u.exec(header ?? '')?.[1] ?? null;
 
 /** This machine's addresses another device may reach it by: the Wi-Fi's (and the wire's), Tailscale's (100.64.0.0/10). */
 export function reachableAddresses(interfaces = networkInterfaces()) {

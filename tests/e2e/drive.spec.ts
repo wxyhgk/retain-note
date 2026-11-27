@@ -157,7 +157,7 @@ test('⌘K finds a file attached to a page by its words (its assets/), after the
 });
 
 test('问 AI: the file and where its words are, typed into a shell in the drive', async ({ page }) => {
-	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'drive'));
+	await page.addInitScript(() => localStorage.setItem('retainnote.terminal-cwd', 'drive'));
 	await page.reload();
 	await openFunction(page, '#open-drive');
 	await row(page_(page), '组会').dblclick();

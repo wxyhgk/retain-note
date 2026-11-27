@@ -257,15 +257,15 @@ export function createFilePanelState(host: FilePanelHost) {
 				? t('正文里有 {count} 处引用这个文件夹里的文件，删除后它们会失效。\n\n确定把文件夹「{name}」及其中所有文件移到回收站吗？', { count: uses, name })
 				: t('正文里有 {count} 处引用它，删除后它们会失效。\n\n确定把「{name}」移到回收站吗？', { count: uses, name })
 			: folder
-				? t('把文件夹「{name}」及其中所有文件移到回收站？\n删除后可以撤销；回收站（项目的 .studio-trash/）里的文件保留 30 天。', { name })
-				: t('把「{name}」移到回收站？\n删除后可以撤销；回收站（项目的 .studio-trash/）里的文件保留 30 天。', { name });
+				? t('把文件夹「{name}」及其中所有文件移到回收站？\n删除后可以撤销；回收站（项目的 .retainnote-trash/）里的文件保留 30 天。', { name })
+				: t('把「{name}」移到回收站？\n删除后可以撤销；回收站（项目的 .retainnote-trash/）里的文件保留 30 天。', { name });
 		if (!confirm(warning)) return;
 		const article = get().slug!;
 		void run(t('正在删除 {name}…', { name }), async () => {
 			const { trashed } = await trashArticleFile(article, entry.path);
 			if (get().selected === entry.path) store.set({ selected: parentPath(entry.path) || null });
 			showToast(t('已删除 {path}', { path: entry.path }), { action: { label: t('撤销'), run: () => restore(article, trashed, entry.path) } });
-			return t('已把 {path} 移到 .studio-trash/', { path: entry.path });
+			return t('已把 {path} 移到 .retainnote-trash/', { path: entry.path });
 		});
 	}
 

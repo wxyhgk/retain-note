@@ -42,6 +42,6 @@ apps/*/app.local.json
 /repos/
 /templates/
 .studio-trash/
-.studio-settings.json
+.retainnote-settings.json
 .studio-jobs.json
 .agents/memory/

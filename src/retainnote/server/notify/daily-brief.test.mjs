@@ -41,7 +41,7 @@ const deepseek = (url) => ({ panelModels: { provider: 'claude-account', services
  */
 async function setUp(t, { settings = {}, chat = true, memoryText = null, localOnly = false, clock = { now: MORNING }, waiting = async () => [], scheduled = async () => [] } = {}) {
 	const root = await mkdtemp(join(tmpdir(), 'daily-brief-'));
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	const blogRoot = join(root, 'blog');
 	const chatsRoot = join(root, 'chats');
 	// Told at the Mac too, so a notice reaches the channel.

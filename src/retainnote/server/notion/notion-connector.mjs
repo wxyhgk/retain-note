@@ -14,7 +14,7 @@ import { NotionApi, NotionError } from './notion-api.mjs';
 import { notionToMarkdown, plainText } from './notion-markdown.mjs';
 
 /**
- * 连接 Notion: with an internal integration's key (设置 › Notion, kept in .studio-settings.json, never sent to the page),
+ * 连接 Notion: with an internal integration's key (设置 › Notion, kept in .retainnote-settings.json, never sent to the page),
  * the pages and databases shared with it brought in as pages here (导入), and a page here sent there (发送到 Notion).
  * Which page here is which there is kept beside the key (`pages`: folder name → Notion's id, address, and when it was
  * last changed there by a send), so a page sent again changes the one it made, and a page brought in goes back where

@@ -10,7 +10,7 @@ import { previewKind } from './file-preview';
 export type FileOpenWay = 'retainnote' | 'app' | 'folder';
 export type FileClick = 'click' | 'mod' | 'alt';
 
-const KEY = 'studio.fileOpen';
+const KEY = 'retainnote.fileOpen';
 const DEFAULTS: Record<FileClick, FileOpenWay> = { click: 'retainnote', mod: 'app', alt: 'folder' };
 const WAYS: FileOpenWay[] = ['retainnote', 'app', 'folder'];
 

@@ -11,6 +11,7 @@ import { resourceContentType } from '../files/file-repository.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from '../files/safe-fs.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { moveLegacyDirectory } from '../own-names.mjs';
 
 /**
  * The drive (资料库): a folder of the author's, anywhere on the machine and
@@ -21,7 +22,7 @@ import { t } from '@blog/i18n/index.mjs';
  * the article under a name a Markdown link takes (file-manager.mjs).
  *
  * Which folder it is lives in `settingsFile`, outside git; `fixedRoot`
- * (the browser tests' copy) overrides it. Removed things go to `.studio-trash`
+ * (the browser tests' copy) overrides it. Removed things go to `.retainnote-trash`
  * in the drive, where `restore` finds them.
  */
 
@@ -105,7 +106,9 @@ export class Drive {
 		const root = this.fixedRoot ?? (await this.#settings()).driveRoot ?? null;
 		if (!root) return null;
 		const info = await lstat(root).catch(() => null);
-		return info?.isDirectory() ? root : null;
+		if (!info?.isDirectory()) return null;
+		moveLegacyDirectory(join(root, '.retainnote-trash'), join(root, TRASH_FOLDER));
+		return root;
 	}
 
 	/** What the RetainNote shows of the drive: where it is, by its folder's name. */
@@ -219,7 +222,7 @@ export class Drive {
 		return { path: target.join('/') };
 	}
 
-	/** Moves a file or folder into the drive's trash: `.studio-trash/<time>/<path>`; `trashed` names it there. */
+	/** Moves a file or folder into the drive's trash: `.retainnote-trash/<time>/<path>`; `trashed` names it there. */
 	async trash(path) {
 		const root = await this.#root();
 		const segments = driveSegments(path);

@@ -366,7 +366,7 @@ test('semantic_search: what the RetainNote indexed, searched by meaning; with no
 	const { SemanticIndex, semanticIndexFile } = await import('../src/retainnote/server/semantic/semantic-index.mjs');
 	const service = await new FakeEmbeddings().start();
 	t.after(() => service.stop());
-	const settings = new EmbeddingSettings(join(blog, '.studio-settings.json'));
+	const settings = new EmbeddingSettings(join(blog, '.retainnote-settings.json'));
 	await settings.set({ baseUrl: service.baseUrl, model: 'fake' });
 	const page = await ops.createPage({ title: '过渡态', body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
 	// As the RetainNote's server indexes them (the command never does).

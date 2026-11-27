@@ -12,7 +12,7 @@ import { PiModels } from './panel-models.mjs';
  * which fell over. So pi-agent.mjs names this one there, and this is pi, as the RetainNote's pi is:
  *
  * - the environment the RetainNote gives its AIs (`retainnote` and `retainnote` on PATH, the notes, the drive, git that pushes nowhere: what
- *   pi-agent.mjs leaves in RETAINNOTE_PI_CHILD_ENV), and the key of each service pi may use (.studio-settings.json, as
+ *   pi-agent.mjs leaves in RETAINNOTE_PI_CHILD_ENV), and the key of each service pi may use (.retainnote-settings.json, as
  *   panel-models.mjs reads it; never handed over in the environment, which every program the RetainNote starts sees);
  * - what may not be done refused (pi-child-guard.mjs): a subagent has no one to ask, so what the RetainNote's pi asks the
  *   author first (deleting folders, throwing changes away, stopping a server) it may not do at all;

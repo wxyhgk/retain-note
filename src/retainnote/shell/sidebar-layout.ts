@@ -4,11 +4,11 @@ import { createStore } from '../common/store';
 
 /**
  * Which of the functions the author pinned as rows under the two tabs of the left column (全部页面, 资料库, 小程序,
- * 待看, the plugins' commands), and in what order: their choice, kept on this machine (`studio.sidebar.layout`).
+ * 待看, the plugins' commands), and in what order: their choice, kept on this machine (`retainnote.sidebar.layout`).
  * Nothing is pinned at first, as Notion's column is; what is not pinned is in the ⊞ menu at the foot, and in ⌘K.
  */
 
-const KEY = 'studio.sidebar.layout';
+const KEY = 'retainnote.sidebar.layout';
 
 /** The RetainNote's own functions, in the order the menu lists them. */
 export const FUNCTIONS = ['table', 'drive', 'apps', 'review'] as const;

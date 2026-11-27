@@ -33,7 +33,7 @@ struct RetainNoteWebView: UIViewRepresentable {
         let cookie = HTTPCookie(properties: [
             .domain: address.host() ?? "",
             .path: "/",
-            .name: "studio_device",
+            .name: "retainnote_device",
             .value: key,
             .secure: "TRUE",
             .expires: Date(timeIntervalSinceNow: 10 * 365 * 24 * 3600),

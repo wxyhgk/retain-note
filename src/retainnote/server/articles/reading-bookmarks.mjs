@@ -3,7 +3,7 @@ import { t } from '@blog/i18n/index.mjs';
 
 /**
  * 书签 in the margin (reading/bookmarks.ts): places in articles the author wants to come back to, a top-level block
- * each. The reader's, not the article's: kept in the RetainNote's settings (.studio-settings.json, `readingBookmarks`),
+ * each. The reader's, not the article's: kept in the RetainNote's settings (.retainnote-settings.json, `readingBookmarks`),
  * never in the Markdown, so marking a place changes no file. Each is `{ slug, block, excerpt, label, created }`: the
  * block by its index among the article's top-level blocks, and its excerpt (the start of its text), which finds it
  * again when the article was edited elsewhere (reading/bookmark-model.ts). An article renamed takes its bookmarks along
@@ -33,7 +33,7 @@ function clean(entry, slug = entry?.slug) {
 }
 
 export class ReadingBookmarks {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile) {
 		this.settingsFile = settingsFile;
 	}

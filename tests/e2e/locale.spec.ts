@@ -7,7 +7,7 @@ import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
 // 语言: the RetainNote's, chosen in its settings (or the system's); the page and what the server says are in it.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 const savedLocale = () => {
 	try {
 		return JSON.parse(readFileSync(settingsFile(), 'utf8')).locale;

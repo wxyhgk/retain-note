@@ -12,7 +12,7 @@ import { t } from '@blog/i18n/index.mjs';
 type Cwd = 'root' | 'article' | 'drive';
 type State = 'idle' | 'starting' | 'running' | 'ended';
 
-const CWD_KEY = 'studio.terminal-cwd';
+const CWD_KEY = 'retainnote.terminal-cwd';
 const FIRST_BUILD_HINT_MS = 2500;
 const encoder = new TextEncoder();
 /** How long after it starts a shell that has printed nothing is taken to read what is typed. */

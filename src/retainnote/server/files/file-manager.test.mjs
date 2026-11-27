@@ -155,7 +155,7 @@ test('removing moves the file to the trash', async (t) => {
 
 	const result = await files.trash('note', 'assets/runs/out.log');
 	assert.equal(result.path, 'assets/runs/out.log');
-	assert.ok(result.trashedTo.startsWith(join(project, '.studio-trash')));
+	assert.ok(result.trashedTo.startsWith(join(project, '.retainnote-trash')));
 	assert.match(result.trashedTo, /-note\/assets\/runs\/out\.log$/u);
 	assert.equal(await readFile(result.trashedTo, 'utf8'), 'log');
 	assert.deepEqual(await readdir(join(bundle.assets, 'runs')), []);
@@ -247,7 +247,7 @@ test('a whole article goes to the trash and comes back under its name', async (t
 	const { project, paths: bundle, files } = await fixture(t);
 	const trashed = await files.trashArticle('note');
 	assert.match(trashed.trashed, /^articles\/[\d-]+T[\d-]+Z-note$/u);
-	assert.ok(trashed.trashedTo.startsWith(join(project, '.studio-trash', 'articles')));
+	assert.ok(trashed.trashedTo.startsWith(join(project, '.retainnote-trash', 'articles')));
 	await assert.rejects(readFile(bundle.markdown, 'utf8'));
 	assert.deepEqual(await files.restoreArticle(trashed.trashed), { slug: 'note' });
 	assert.match(await readFile(bundle.markdown, 'utf8'), /title/u);
@@ -256,7 +256,7 @@ test('a whole article goes to the trash and comes back under its name', async (t
 
 test('the trash forgets what it has kept for a month', async (t) => {
 	const { project, paths: bundle, files } = await fixture(t);
-	const trashRoot = join(project, '.studio-trash');
+	const trashRoot = join(project, '.retainnote-trash');
 	await mkdir(join(trashRoot, '2020-01-01T00-00-00-000Z-note', 'img'), { recursive: true });
 	await mkdir(join(trashRoot, 'articles', '2020-01-01T00-00-00-000Z-old'), { recursive: true });
 	await writeFile(join(bundle.img, 'a.png'), 'png');

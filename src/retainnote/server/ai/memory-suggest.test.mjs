@@ -45,7 +45,7 @@ async function fakeModel(t) {
 /** The RetainNote's settings and preferences (a fixture with a line already), conversations told of their turns. */
 async function setUp(t, { settings = {}, minInterval } = {}) {
 	const folder = await mkdtemp(join(tmpdir(), 'memory-suggest-'));
-	const settingsFile = join(folder, '.studio-settings.json');
+	const settingsFile = join(folder, '.retainnote-settings.json');
 	const preferencesFile = join(folder, '.agents', 'memory', 'preferences.md');
 	await writeFile(settingsFile, JSON.stringify(settings));
 	const memory = new MemorySuggest({ settingsFile, preferencesFile, ...(minInterval !== undefined ? { minInterval } : {}) });

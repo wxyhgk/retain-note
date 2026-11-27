@@ -13,7 +13,7 @@ import { annotationBox, DEFAULT_TONE, drawLook, LOOKS, lookLabel, TONE_NAMES, to
  * they have takes it off); a tone picked is kept for the next, and changes the mark the words have.
  */
 
-const TONE_KEY = 'studio.annotationTone';
+const TONE_KEY = 'retainnote.annotationTone';
 const SVG = 'http://www.w3.org/2000/svg';
 const ICON_MARK = 'data-annotate-icon';
 /** Lucide's pencil-line. */

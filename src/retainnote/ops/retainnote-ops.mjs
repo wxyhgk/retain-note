@@ -38,7 +38,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/pag
 import { filesNamed } from '@blog/document/files-named.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { CACHE_FOLDER, OLD_CACHE_FOLDER, ownEnv } from '../server/own-names.mjs';
+import { CACHE_FOLDER, LEGACY_CACHE_FOLDER, ownEnv, settingsFile } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -99,24 +99,23 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	const blogRoot = testBlog ?? retainnoteBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
 	// One command and done: links follow a new title at once.
-	const settingsFile = testBlog ? resolve(testBlog, '.studio-settings.json') : resolve(notes, '.studio-settings.json');
+	const settingsPath = settingsFile(testBlog ?? notes);
 	// An article renamed: its 书签 in the margin follow it (reading-bookmarks.mjs).
-	const readingBookmarks = new ReadingBookmarks(settingsFile);
+	const readingBookmarks = new ReadingBookmarks(settingsPath);
 	// Search reads only the pages changed since the words were kept (text-index.mjs), and keeps them before answering.
 	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), searchCache: textIndexFile(testBlog ?? notes), searchSaveAfter: 0, renamed: (from, to) => readingBookmarks.renamed(from, to) });
 	const manager = new ArticleFileManager(blogRoot, { trashRoot: testBlog ? resolve(testBlog, TRASH_FOLDER) : resolve(notes, TRASH_FOLDER) });
 	const git = new ArticleGit(blogRoot);
 	// 代码仓库: as the RetainNote has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
-	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlog ? `${blogRoot}-home` : undefined });
-	const drive = new Drive({ settingsFile, fixedRoot: ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null, forbidden: [projectRoot, notes, blogRoot] });
+	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile: settingsPath, home: testBlog ? `${blogRoot}-home` : undefined });
+	const drive = new Drive({ settingsFile: settingsPath, fixedRoot: ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null, forbidden: [projectRoot, notes, blogRoot] });
 
 	/**
-	 * Where the RetainNote running says it is: its own server's file (in .studio-cache/ by a server from before the
-	 * cache's new name, still running), or (one run by astro dev, as before) Astro's.
+	 * Where the RetainNote running says it is: its own server's file in .retainnote-cache/, or Astro's development server.
 	 */
 	const retainnoteUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${OLD_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
+		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${LEGACY_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
 	// 按意思搜: the index the RetainNote's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
@@ -251,7 +250,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** @param {{ query: string, limit?: number, kinds?: string[] }} args */
 		async semanticSearch({ query, limit = 10, kinds }) {
 			if (!String(query ?? '').trim()) throw new RetainNoteOpsError(t('要给出要找的意思（query）'));
-			meaning ??= new SemanticIndex({ file: semanticIndexFile(testBlog ?? notes), settings: new EmbeddingSettings(settingsFile) });
+			meaning ??= new SemanticIndex({ file: semanticIndexFile(testBlog ?? notes), settings: new EmbeddingSettings(settingsPath) });
 			let found;
 			try {
 				found = await meaning.search(query, { limit, kinds: Array.isArray(kinds) ? kinds : typeof kinds === 'string' ? kinds.split(',') : null });

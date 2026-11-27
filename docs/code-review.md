@@ -20,7 +20,7 @@
 | 3 | ~~小程序的桥只认「这个 iframe」，不管里面现在是哪个页面~~ 已修 27df566 | `src/retainnote/panels/mini-apps.ts` | 小程序里点开的外部网页，也能用这个小程序的权限调桥 |
 | 4 | ~~`/retainnote-apps/…` 和 RetainNote 同一个来源，又没有加沙盒的 CSP~~ 已修 27df566；2026-10-28 作者要小程序不用沙盒，改成按 `Sec-Fetch-Site` 拒绝别的网站打开 | `src/plugins/retainnote-dev.mjs`（小程序文件的路由） | 任何网站 `window.open` 这个地址，小程序代码就以 RetainNote 的身份运行，能调用全部接口 |
 | 5 | ~~来源检查放行任何端口的 `http://localhost`~~ 已修 27df566 | `retainnote-dev.mjs` 的安全检查 | 本机别的开发服务器上的页面，也能读、写 RetainNote 接口（终端、AI 助手、⌥↩ 都在其中） |
-| 6 | ~~`.studio-settings.json` 有五个模块各自读、改、写，没有统一的锁；AI 助手保存时还把文件权限从 600 改成了 644~~ 已修 27df566 | `agent-settings.mjs`、`ai-settings.mjs`、`drive.mjs`、`compute-hosts.mjs`、`plugin-settings.mjs` | 存着 API key 的文件变成谁都能读；两处同时保存，有一方的设置会丢（资料库路径、AI key、计算服务器） |
+| 6 | ~~`.retainnote-settings.json` 有五个模块各自读、改、写，没有统一的锁；AI 助手保存时还把文件权限从 600 改成了 644~~ 已修 27df566 | `agent-settings.mjs`、`ai-settings.mjs`、`drive.mjs`、`compute-hosts.mjs`、`plugin-settings.mjs` | 存着 API key 的文件变成谁都能读；两处同时保存，有一方的设置会丢（资料库路径、AI key、计算服务器） |
 
 ### P1：会丢数据或结果错
 

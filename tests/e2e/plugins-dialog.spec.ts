@@ -6,7 +6,7 @@ import { appendToFixture, editor, openSettings, openRetainNote, resetFixture } f
 
 // 插件: each plugin turned on or off in the RetainNote, at once, and kept so.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
 test.beforeEach(() => {
 	resetFixture();

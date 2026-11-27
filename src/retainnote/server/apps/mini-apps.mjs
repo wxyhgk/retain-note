@@ -410,7 +410,7 @@ const BRIDGE = `
 	root.dataset.theme = retainnote.theme;
 	window.retainnote = retainnote;
 	// Existing local mini apps use this browser global.
-	window.studio = retainnote;
+	window.retainnote = retainnote;
 	addEventListener('message', (event) => {
 		const data = event.data;
 		if (port || event.source !== parent || !data || data.kind !== KIND || data.type !== 'port' || !event.ports[0]) return;

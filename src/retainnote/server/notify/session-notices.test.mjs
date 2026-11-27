@@ -16,7 +16,7 @@ const agent = { id: 'claude', name: 'Claude', acp: standIn };
 /** Conversations whose turns and questions are told to a notifier sending to a channel of the test's (always: at the Mac too). */
 async function setUp(t) {
 	const folder = await mkdtemp(join(tmpdir(), 'session-notices-'));
-	const settingsFile = join(folder, '.studio-settings.json');
+	const settingsFile = join(folder, '.retainnote-settings.json');
 	await writeFile(settingsFile, JSON.stringify({ notify: { always: true } }));
 	const notifier = new Notifier({ settingsFile });
 	const got = [];

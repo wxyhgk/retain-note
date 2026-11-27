@@ -89,7 +89,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await page.keyboard.press('Escape');
 		await tell(page, '你好');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
-		const first = await page.evaluate(() => localStorage.getItem('studio.ai.conversation'));
+		const first = await page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'));
 
 		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
 		await page.getByRole('menuitem', { name: '整理成笔记' }).click();
@@ -102,7 +102,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await expect(dialog).toHaveCount(0);
 
 		// A new conversation, shown: what it was asked, the conversation pasted with it.
-		await expect.poll(() => page.evaluate(() => localStorage.getItem('studio.ai.conversation'))).not.toBe(first);
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'))).not.toBe(first);
 		await expect(pane(page).locator('.ai-user .ai-bubble')).toContainText('整理成一篇笔记，问答式');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('新页面是《HF 推导笔记》。');
 

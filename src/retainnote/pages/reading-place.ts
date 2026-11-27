@@ -6,7 +6,7 @@ import { keep, kept } from '../common/kept';
  * a long article is drawn a part at a time, and its formulas as they come near (a height is not where it was till the
  * whole is drawn). Kept in this browser, for the last `KEPT` articles read.
  */
-const KEY = 'studio.readingPlace';
+const KEY = 'retainnote.readingPlace';
 const KEPT = 200;
 
 /** `start`: a book's, where its window started (book-window.ts): the block is counted from there. */

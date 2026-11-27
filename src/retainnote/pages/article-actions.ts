@@ -56,7 +56,7 @@ function askDeletePage(article: ArticleSummary, under: ArticleSummary[], linking
 	const notes = [
 		...(article.draft === false ? [t('这篇已经发布，下次部署后网页会消失。')] : []),
 		...(linking.length ? [t('有 {count} 篇链接到它：{titles}，删除后这些链接会失效。', { count: linking.length, titles: `${linking.slice(0, 5).map((title) => `「${title}」`).join('')}${linking.length > 5 ? '…' : ''}` })] : []),
-		t('删除后可以撤销；回收站（项目的 .studio-trash/）里保留 30 天。'),
+		t('删除后可以撤销；回收站（项目的 .retainnote-trash/）里保留 30 天。'),
 	];
 	return askDelete(
 		t('删除「{title}」', { title: article.title }),
@@ -187,7 +187,7 @@ export function createArticleActions(host: ArticleActionsHost) {
 			const choice = await askDelete(
 				t('删除 {count} 个页面', { count: pages.length }),
 				under ? t('连同它们下面的 {count} 个页面', { count: under }) : pages.map((page) => `「${page.title}」`).join(''),
-				[...(pages.some((page) => page.draft === false) ? [t('其中有已经发布的，下次部署后网页会消失。')] : []), t('删除后可以撤销；回收站（项目的 .studio-trash/）里保留 30 天。')],
+				[...(pages.some((page) => page.draft === false) ? [t('其中有已经发布的，下次部署后网页会消失。')] : []), t('删除后可以撤销；回收站（项目的 .retainnote-trash/）里保留 30 天。')],
 				t('删除'),
 				false,
 			);

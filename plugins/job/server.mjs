@@ -1,3 +1,5 @@
+import { rename } from 'node:fs/promises';
+
 import { JobPrograms } from '@blog/compute/programs.mjs';
 import { created } from '@blog/kernel/routes.mjs';
 
@@ -9,7 +11,7 @@ import { runNotice } from './server/run-notice.mjs';
 /**
  * The RetainNote's dev server: the machines jobs run on (计算机器, kept in the
  * RetainNote's settings), and the runs going on them, taken up again from where
- * the last server left them (`.studio-jobs.json`). Under
+ * the last server left them (`.retainnote-jobs.json`). Under
  * /api/retainnote/plugins/job/:
  *
  *     GET  hosts                                    the machines
@@ -37,7 +39,11 @@ export async function apply(ctx) {
 					await server.notify(await runNotice({ slug, article, record, folder, program: programs.get(record.program) }));
 				})().catch((error) => server.logger.warn(`[job] ${error instanceof Error ? error.message : error}`))
 		: null;
-	const runs = new JobRuns(server.files, { programs, hosts, stateFile: server.privateFile('.studio-jobs.json'), ended });
+	const stateFile = server.privateFile('.retainnote-jobs.json');
+	await rename(server.privateFile('.studio-jobs.json'), stateFile).catch((error) => {
+		if (error?.code !== 'ENOENT' && error?.code !== 'EEXIST') throw error;
+	});
+	const runs = new JobRuns(server.files, { programs, hosts, stateFile, ended });
 	ctx.effect(() => {
 		void runs.resume();
 		return () => runs.close();

@@ -19,7 +19,7 @@ async function run(page: Page, command: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
-	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'root'));
+	await page.addInitScript(() => localStorage.setItem('retainnote.terminal-cwd', 'root'));
 	await openRetainNote(page);
 	await page.locator('#side-tab-terminal').click();
 	// The first run may compile tools/retainnote-terminal.

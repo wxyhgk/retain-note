@@ -21,7 +21,7 @@ const execFileAsync = promisify(execFile);
  * package-lock.json). The RetainNote gets it ready when it starts.
  *
  * Where the checkout is: `retainmolRoot` in the RetainNote's settings
- * (.studio-settings.json), absolute or from the repository; `../RetainMol`
+ * (.retainnote-settings.json), absolute or from the repository; `../RetainMol`
  * when not set.
  */
 
@@ -106,7 +106,7 @@ export class RetainmolHost {
 		}
 		const root = isAbsolute(written) ? written : resolve(this.projectRoot, written);
 		if (!existsSync(join(root, 'apps', 'retainmol', 'package.json'))) {
-			throw new RetainmolUnavailableError(t('找不到 RetainMol：{root} 里没有 apps/retainmol。在 .studio-settings.json 的 retainmolRoot 里写上它的位置', { root }));
+			throw new RetainmolUnavailableError(t('找不到 RetainMol：{root} 里没有 apps/retainmol。在 .retainnote-settings.json 的 retainmolRoot 里写上它的位置', { root }));
 		}
 		return root;
 	}

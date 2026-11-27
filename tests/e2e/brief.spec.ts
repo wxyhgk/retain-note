@@ -11,7 +11,7 @@ import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 const CHAT = 'chat-20261122-081500';
 const BRIEF = '**昨天做了什么**\n- 找到了苯加氢的过渡态。';
 

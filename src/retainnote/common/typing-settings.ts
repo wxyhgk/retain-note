@@ -7,7 +7,7 @@ import { keep, kept } from './kept';
  */
 export type TypingSettings = { pairs: boolean; autoSpace: boolean };
 
-const KEY = 'studio.typing';
+const KEY = 'retainnote.typing';
 
 export const TYPING_DEFAULTS: TypingSettings = { pairs: true, autoSpace: false };
 

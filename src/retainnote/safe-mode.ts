@@ -8,7 +8,7 @@ import { forget, keep, kept } from './common/kept';
  * and how to start as usual again.
  */
 
-const STARTS = 'studio.unfinishedStarts';
+const STARTS = 'retainnote.unfinishedStarts';
 /** Starts that did not finish, this many in a row and this recent: the next is safe. */
 const TRIES = 2;
 const RECENT = 5 * 60 * 1000;

@@ -86,7 +86,7 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 });
 
 test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }) => {
-	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-trash'), { recursive: true, force: true });
+	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash'), { recursive: true, force: true });
 	writeFixtureFile('img/plot.png', PLOT);
 	await openRetainNote(page);
 	page.on('dialog', (dialog) => void dialog.accept(dialog.defaultValue()));

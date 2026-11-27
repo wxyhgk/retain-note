@@ -72,7 +72,7 @@ function chemistryReply(content) {
 async function setUp(t, { settings, sessions = [], localOnly = false, max } = {}) {
 	const root = await mkdtemp(join(tmpdir(), 'chat-digest-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	await writeFile(settingsFile, JSON.stringify(settings ?? {}));
 	const library = new ChatLibrary({ file: join(root, 'library.json') });
 	const byId = new Map(sessions.map((session) => [session.id, session]));

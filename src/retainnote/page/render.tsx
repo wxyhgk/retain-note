@@ -18,6 +18,7 @@ import { PageHeader } from '../pages/header/PageHeader';
 import { createFilePanelState } from '../files/panel/file-panel-state';
 import { FilePanel } from '../files/panel/FilePanel';
 import { STORED } from '../common/kept';
+import { migrateStorageNames } from '../common/storage-migration.mjs';
 // KaTeX draws nothing until its fonts are in: the ones most formulas use, asked for with the page.
 import katexMain from 'katex/dist/fonts/KaTeX_Main-Regular.woff2?url';
 import katexMath from 'katex/dist/fonts/KaTeX_Math-Italic.woff2?url';
@@ -83,6 +84,7 @@ function head(title: string, description: string, where: 'retainnote' | 'window'
 		<title>${escape(title)}</title>
 		<meta name="description" content="${escape(description)}" />
 		<script>
+			(${migrateStorageNames.toString()})();
 			(() => {
 				const saved = localStorage.getItem(${stored('theme')});
 				const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');

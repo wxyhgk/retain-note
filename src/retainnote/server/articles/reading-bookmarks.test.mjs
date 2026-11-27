@@ -16,7 +16,7 @@ const mark = (fields) => ({ slug: 'a', block: 0, excerpt: '第一段。', label:
 
 test('an article’s bookmarks are kept in the settings beside the others’, never in the article; what is not one is left out', async (t) => {
 	const root = await folder(t);
-	const file = join(root, '.studio-settings.json');
+	const file = join(root, '.retainnote-settings.json');
 	await writeFile(file, JSON.stringify({ locale: 'zh-CN' }));
 	const bookmarks = new ReadingBookmarks(file);
 	assert.deepEqual(await bookmarks.list(), []);
@@ -43,7 +43,7 @@ test('an article’s bookmarks are kept in the settings beside the others’, ne
 
 test('an article renamed takes its bookmarks along', async (t) => {
 	const root = await folder(t);
-	const bookmarks = new ReadingBookmarks(join(root, '.studio-settings.json'));
+	const bookmarks = new ReadingBookmarks(join(root, '.retainnote-settings.json'));
 	await mkdir(join(root, 'blog'));
 	const articles = new ArticleRepository(join(root, 'blog'), { renamed: (from, to) => bookmarks.renamed(from, to) });
 	await articles.create({ slug: 'first-note', title: '第一篇' });

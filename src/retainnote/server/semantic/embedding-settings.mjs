@@ -3,7 +3,7 @@ import { t } from '@blog/i18n/index.mjs';
 
 /**
  * 设置 › AI › 按意思搜: the vector model the notes are indexed with, any service speaking OpenAI's `/embeddings` (a local
- * Ollama's bge-m3, SiliconFlow…): `embeddings` in the RetainNote's settings (.studio-settings.json), out of git with the
+ * Ollama's bge-m3, SiliconFlow…): `embeddings` in the RetainNote's settings (.retainnote-settings.json), out of git with the
  * rest of them. The key stays on this machine; the page is told only whether there is one.
  */
 export class EmbeddingSettings {

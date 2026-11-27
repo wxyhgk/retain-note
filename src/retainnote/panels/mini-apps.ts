@@ -57,7 +57,7 @@ export function appBlockFrame(id: string, entry: string, height: number, link: A
 	return waiting;
 }
 // Sizes kept before the windows could be sized from their edges (opened smaller) are let go.
-const PLACES = 'studio.mini-app-windows';
+const PLACES = 'retainnote.mini-app-windows';
 
 /** The smallest a window is made, opened or sized by hand; the least it opens at; the room kept around it. */
 const SMALLEST = { width: 280, height: 180 };
@@ -840,10 +840,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			}
 			// Its own settings (a key it asks for…), kept in this browser (its own `localStorage` is there too now).
 			case 'storage.get':
-				return kept(`studio.app.${app.id}.${String(args[0])}`, null);
+				return kept(`retainnote.app.${app.id}.${String(args[0])}`, null);
 			// Not kept (storage refused or full): the app is told, its call failing.
 			case 'storage.set':
-				localStorage.setItem(`studio.app.${app.id}.${String(args[0])}`, JSON.stringify(args[1] ?? null));
+				localStorage.setItem(`retainnote.app.${app.id}.${String(args[0])}`, JSON.stringify(args[1] ?? null));
 				return true;
 			case 'openPage': {
 				const options = (args[1] ?? {}) as { find?: unknown };

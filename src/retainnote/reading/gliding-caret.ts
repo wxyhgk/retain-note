@@ -13,7 +13,7 @@ import { glideShare, reducedMotion } from './glide.ts';
  * selected, outside the editor.
  */
 
-const KEY = 'studio.glidingCaret';
+const KEY = 'retainnote.glidingCaret';
 const TAU = 0.036;
 const SNAP = 640;
 

@@ -33,7 +33,7 @@ const ID = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 
 export class AgentSettings {
 	/**
-	 * @param {string} settingsFile the RetainNote's settings (.studio-settings.json)
+	 * @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json)
 	 * @param {{ env?: NodeJS.ProcessEnv }} [options] `RETAINNOTE_TERMINAL_AGENT_DIR`: the browser tests' stand-ins, by their full
 	 *   path; `RETAINNOTE_AGENTS_ON`: the AIs of 高级 on when the settings say nothing, the first the default (the tests talk
 	 *   to the Claude stand-in first)

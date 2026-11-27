@@ -34,7 +34,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <dict>
 	<key>CFBundleName</key><string>RetainNote</string>
 	<key>CFBundleDisplayName</key><string>RetainNote</string>
-	<key>CFBundleIdentifier</key><string>blog.studio.app</string>
+	<key>CFBundleIdentifier</key><string>blog.retainnote.app</string>
 	<key>CFBundleExecutable</key><string>RetainNote</string>
 	<key>CFBundleIconFile</key><string>icon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

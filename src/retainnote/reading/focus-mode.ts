@@ -21,7 +21,7 @@ import { glideTo } from './glide.ts';
 /** The caret's block (its start) and the one it left last (fading out), while focus mode is on. */
 type Focused = { at: number | null; left: number | null } | null;
 const key = new PluginKey<Focused>('retainnote-focus-mode');
-const TYPEWRITER = 'studio.typewriter';
+const TYPEWRITER = 'retainnote.typewriter';
 /** The typewriter's glide (ArcMD's 0.050 s). */
 const TYPEWRITER_TAU = 0.05;
 

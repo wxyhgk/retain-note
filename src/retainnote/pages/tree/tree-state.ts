@@ -57,8 +57,8 @@ export type TreeState = {
 };
 
 const REFRESH_DELAY_MS = 300;
-const FOLDED_KEY = 'studio.page-tree.folded';
-const OPENED_KEY = 'studio.page-tree.databases';
+const FOLDED_KEY = 'retainnote.page-tree.folded';
+const OPENED_KEY = 'retainnote.page-tree.databases';
 
 function readFolded(key = FOLDED_KEY): Set<string> {
 	return new Set(kept<unknown[]>(key, [], Array.isArray).filter((slug): slug is string => typeof slug === 'string'));

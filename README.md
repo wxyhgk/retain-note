@@ -36,7 +36,7 @@ my-notes/
 ├── apps/          你自己的小程序（RetainNote 自带的在这个文件夹的 apps/）
 ├── templates/     页面模板
 ├── AGENTS.md …    给 AI 的写作约定、技能（.agents/skills/），AI 在这里干活时读
-└── chats/ repos/ .studio-settings.json …   RetainNote 自己生成，别提交
+└── chats/ repos/ .retainnote-settings.json …   RetainNote 自己生成，别提交
 ```
 
 未指定路径时，RetainNote 会读取旧版的 `.studio-local.json`，再使用当前文件夹（`blog/` 等已在 `.gitignore`）。

@@ -6,7 +6,7 @@ import { keep, kept } from '../common/kept';
  * Which headings of each article are folded (heading-fold.ts), as SiYuan keeps them: the article opened again shows
  * them folded still. Never in the article: kept in this browser, by the headings' words, for the last `KEPT` articles.
  */
-const KEY = 'studio.headingFolds';
+const KEY = 'retainnote.headingFolds';
 const KEPT = 200;
 
 type Kept = Record<string, { headings: string[]; at: number }>;

@@ -13,7 +13,7 @@ import { appendToFixture, editor, fixtureHas, openRetainNote, removeArticle, res
 // is its stand-in (retainnote.ts), which speaks its embedded mode's messages.
 
 const FAKE_XTB = fileURLToPath(new URL('./fixtures/bin/xtb', import.meta.url));
-const settings = () => join(process.env.RETAINNOTE_BLOG_DIR as string, '.studio-settings.json');
+const settings = () => join(process.env.RETAINNOTE_BLOG_DIR as string, '.retainnote-settings.json');
 let work = '';
 
 const WATER = '3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692';

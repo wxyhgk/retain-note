@@ -14,7 +14,7 @@ async function assembled(t) {
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const blogRoot = join(root, 'blog');
 	await mkdir(blogRoot);
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	const warned = [];
 	const ai = assembleAi({
 		projectRoot: root,

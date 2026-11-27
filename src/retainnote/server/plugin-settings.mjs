@@ -9,7 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
  * blog's build and its pages use every plugin all the same.
  */
 export class PluginSettings {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile) {
 		this.settingsFile = settingsFile;
 	}

@@ -37,7 +37,7 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
  */
 
 export class PanelModels {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile, { fetch: fetchImpl = globalThis.fetch } = {}) {
 		this.settingsFile = settingsFile;
 		this.fetch = fetchImpl;

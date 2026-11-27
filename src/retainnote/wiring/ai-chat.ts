@@ -142,7 +142,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 
 	/** Where the panel is when not whole in the middle: in the right column, or floating over the RetainNote. Kept. */
 	type Mode = 'side' | 'float';
-	const MODE = 'studio.ai.mode';
+	const MODE = 'retainnote.ai.mode';
 	let mode: Mode = keptText(MODE) === 'float' ? 'float' : 'side';
 	const floatBox = shell.querySelector<HTMLElement>('#ai-float')!;
 	const floating = aiFloatingBox(floatBox, () => aiPane.querySelector<HTMLElement>('.ai-toolbar'));

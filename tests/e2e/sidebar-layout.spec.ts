@@ -72,7 +72,7 @@ test('the order chosen in 自定义侧栏 is the order of the pinned rows, and i
 test('the pages starred are rows under 常用, dragged into an order that is kept; the open one is on', async ({ page }) => {
 	await page.addInitScript(([first, second]) => {
 		try {
-			if (!localStorage.getItem('studio.favorites')) localStorage.setItem('studio.favorites', JSON.stringify([first, second]));
+			if (!localStorage.getItem('retainnote.favorites')) localStorage.setItem('retainnote.favorites', JSON.stringify([first, second]));
 		} catch {}
 	}, [slug, other]);
 	await openRetainNote(page);

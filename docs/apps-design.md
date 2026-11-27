@@ -95,7 +95,7 @@ RetainNote 怎么跑它：
 
 代码真正的单位是仓库（一个项目），不是片段：像 GitHub 那样，`apps/code-library`（代码仓库）先列仓库——说明（README 第一段）、语言、分支、最近一次提交、没提交的改动——点进去是 README、文件树、一个个文件（行号，关键字加粗、注释变灰，黑白的）。片段（上面说的，所有笔记里的代码块和脚本）是它的第二个页签。
 
-- **两种仓库，一个列表。** RetainNote 自己的在 `repos/`（blog/ 旁边，像 chats/ 一样不进博客的 git，每个是自己的 git 仓库，新建时带 README 和第一次提交）；本机已有的（~/Code 里的）添加进来，只记它的路径（在 `.studio-settings.json`，不进 git），从列表移除不动文件夹。
+- **两种仓库，一个列表。** RetainNote 自己的在 `repos/`（blog/ 旁边，像 chats/ 一样不进博客的 git，每个是自己的 git 仓库，新建时带 README 和第一次提交）；本机已有的（~/Code 里的）添加进来，只记它的路径（在 `.retainnote-settings.json`，不进 git），从列表移除不动文件夹。
 - **只在本机。** 不推送、不拉取；以后要再加，推送前都要作者确认。
 - **RetainNote 给的：** `retainnote.repos.*`（`src/retainnote/server/repos/repositories.mjs`）。只给 git 看得见的文件（不含忽略的、`.git/`、符号链接）；README 渲染成 HTML 时不放行它自己的 HTML 和 `javascript:` 链接，它链到仓库里的文件就在这里打开。
 - 接下来（等用上了再定）：提交历史和改动对比；笔记和仓库互相链接（笔记里 @ 一个仓库、仓库页列出相关笔记、把笔记里的代码存进仓库）；在仓库里让 AI 干活。

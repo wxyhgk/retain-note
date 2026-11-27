@@ -61,7 +61,7 @@ const record = (id, { asks = ['看看这篇文章'], answer = '好的。', slug 
 /** The RetainNote's settings (a DeepSeek key at the stand-in, unless `key` false), chats/ with `records`, the library, the filing. */
 async function setUp(t, { model = null, records = [], settings = {}, key = true, localOnly = true, pause = 0 } = {}) {
 	const folder = await mkdtemp(join(tmpdir(), 'chat-filing-'));
-	const settingsFile = join(folder, '.studio-settings.json');
+	const settingsFile = join(folder, '.retainnote-settings.json');
 	const panelModels = key ? { panelModels: { services: { deepseek: { apiKey: 'test-key', baseUrl: model?.url ?? 'https://api.deepseek.com/anthropic' } } } } : {};
 	await writeFile(settingsFile, JSON.stringify({ ...panelModels, ...settings }));
 	const store = new ChatStore(join(folder, 'chats'));

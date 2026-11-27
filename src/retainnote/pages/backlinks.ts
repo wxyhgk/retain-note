@@ -3,7 +3,7 @@ import { articleBacklinks } from '../api/client';
 import { keepText, keptText } from '../common/kept';
 import type { Backlink } from '../types';
 
-const OPEN_KEY = 'studio.backlinks-open';
+const OPEN_KEY = 'retainnote.backlinks-open';
 
 export type BacklinksHost = {
 	/** Opens an article, at the paragraph holding `text`. */

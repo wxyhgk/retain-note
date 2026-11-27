@@ -68,12 +68,12 @@ test.describe('the right panel, never opened before', () => {
 	test('one kept open before (an older layout) starts closed once', async ({ page }) => {
 		await page.addInitScript(() => {
 			if (!sessionStorage.getItem('seeded')) {
-				localStorage.setItem('studio.side-panel', JSON.stringify({ open: true, tab: 'files', width: 400 }));
+				localStorage.setItem('retainnote.side-panel', JSON.stringify({ open: true, tab: 'files', width: 400 }));
 				sessionStorage.setItem('seeded', '1');
 			}
 		});
 		await openRetainNote(page);
 		await expect(page.locator('.retainnote-shell')).toHaveClass(/panel-collapsed/);
-		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('studio.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
+		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('retainnote.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
 	});
 });

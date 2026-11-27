@@ -34,7 +34,7 @@ const deepseek = (url) => ({ panelModels: { provider: 'claude-account', services
 /** The notes' memory (its index), a conversation had (unless `chats` is false), the settings; the 整理 over them. */
 async function setUp(t, { settings = {}, chats = true, localOnly = false, now } = {}) {
 	const root = await mkdtemp(join(tmpdir(), 'memory-dream-'));
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	const chatsRoot = join(root, 'chats');
 	await writeFile(settingsFile, JSON.stringify(settings));
 	await mkdir(join(root, 'memory'), { recursive: true });
@@ -339,7 +339,7 @@ test('a run reads the notes changed since (the first time, a fortnight), the new
 	await writeNote(root, 'ocr-book', `---\ntitle: "识别出来的书"\n---\n\n${'识别出来的文字。'.repeat(20_000)}\n`, 2 * 60 * 60_000);
 	for (let index = 0; index < 12; index += 1) await writeNote(root, `long-${index}`, `---\ntitle: "长笔记 ${index}"\n---\n\n${'这是一段很长的笔记。'.repeat(1000)}\n`, (3 + index) * 60 * 60_000);
 	await writeNote(root, 'not-a-slug_', '不是笔记的文件夹。\n');
-	const settingsFile = join(root, '.studio-settings.json');
+	const settingsFile = join(root, '.retainnote-settings.json');
 	await writeFile(settingsFile, JSON.stringify(deepseek(model.url)));
 	const memory = new AgentMemory({ folder: join(root, 'memory') });
 	const dream = new MemoryDream({ settingsFile, memory, chatsRoot: join(root, 'chats'), notesRoot: join(root, 'blog'), file: join(root, 'chats', 'memory-dream.json') });

@@ -56,7 +56,7 @@ tests/                单元测试（tests/fixtures/articles 是它们用的示�
 
 ## 代码和笔记分开
 
-这个仓库只有代码。笔记（文章 `blog/`、作者的小程序 `apps/`、`chats/`、`repos/`、页面模板 `templates/`、回收站、`.studio-settings.json`、`.studio-jobs.json`、给 AI 的写作约定和技能）在笔记文件夹里，位置由 `src/retainnote/server/notes-root.mjs` 决定：环境变量 `RETAINNOTE_NOTES_DIR`，否则代码根目录的 `.retainnote-local.json`（`{ "notes": "../my-notes" }`，只在本机），都没有就是代码根目录自己。
+这个仓库只有代码。笔记（文章 `blog/`、作者的小程序 `apps/`、`chats/`、`repos/`、页面模板 `templates/`、回收站、`.retainnote-settings.json`、`.retainnote-jobs.json`、给 AI 的写作约定和技能）在笔记文件夹里，位置由 `src/retainnote/server/notes-root.mjs` 决定：环境变量 `RETAINNOTE_NOTES_DIR`，否则代码根目录的 `.retainnote-local.json`（`{ "notes": "../my-notes" }`，只在本机），都没有就是代码根目录自己。
 
 - 服务器里分两个根：`projectRoot` 是代码（`node_modules`、`bin`、`tools`、`plugins`、`.retainnote-cache`），`notesRoot` 是笔记。新功能要放作者的东西，放在 `notesRoot` 下面。
 - RetainNote 替 AI 起的程序（终端、AI 面板的 agent）环境里有 `RETAINNOTE_NOTES_DIR`，开着文章时还有 `RETAINNOTE_ARTICLE`、`RETAINNOTE_ARTICLE_DIR`、`RETAINNOTE_ARTICLE_FILE`，选了资料库时有 `RETAINNOTE_DRIVE_DIR`、`RETAINNOTE_DRIVE_TEXT`。PATH 里有这个仓库的 `bin/`（`retainnote` 命令）。终端的「仓库」和没开文章时跑的小程序，都在笔记文件夹里。
@@ -91,7 +91,7 @@ RetainNote 用到了只有 fork 里才有的扩展，`src/retainnote/editor/milk
 
 ## 多语言
 
-RetainNote 的界面、提示和服务器返回给界面的话，都已经交给 `t()`，可以换成别的语言。语言在左栏底部菜单的「设置 › 语言」里选，默认跟随系统，存在本机的 `.studio-settings.json`。现在只有中文一种。
+RetainNote 的界面、提示和服务器返回给界面的话，都已经交给 `t()`，可以换成别的语言。语言在左栏底部菜单的「设置 › 语言」里选，默认跟随系统，存在本机的 `.retainnote-settings.json`。现在只有中文一种。
 
 - **写法**：代码里直接写中文，交给 `t()`：`t('已移动到 {path}', { path })`（`@blog/i18n/index.mjs`）。参数用 `{名字}`，不要用模板字符串拼。中文就是原文，不需要翻译表；别的语言是 `packages/i18n/locales/<语言>.json`，从中文原文对到译文，在 `locales/index.mjs` 里登记。表里没有的句子照样显示中文。
 - **不要翻译的中文**：写进文章的内容（标题、图注、参考文献）、匹配用的正则、给 AI 的提示词。在这一行加注释 `i18n-ignore`。

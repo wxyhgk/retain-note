@@ -72,7 +72,7 @@ export function readHost(value) {
 }
 
 export class ComputeHosts {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile) {
 		this.settingsFile = settingsFile;
 	}

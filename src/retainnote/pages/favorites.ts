@@ -5,7 +5,7 @@ import { keep, kept } from '../common/kept';
  * (the page's storage), not in the articles: a matter of how the author works, not of what they write.
  */
 
-const KEY = 'studio.favorites';
+const KEY = 'retainnote.favorites';
 
 /** The pages starred, in the order they were. */
 export function favoriteSlugs(): string[] {

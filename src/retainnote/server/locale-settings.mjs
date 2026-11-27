@@ -3,11 +3,11 @@ import { resolve } from 'node:path';
 import { availableLocales, matchLocale, t } from '@blog/i18n/index.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { notesRoot } from './notes-root.mjs';
-import { ownEnv } from './own-names.mjs';
+import { ownEnv, settingsFile } from './own-names.mjs';
 
 /** The RetainNote's settings (out of git): in the notes' folder beside blog/ (notes-root.mjs), or beside the browser tests' copy of it. */
 export function retainnoteSettingsFile(projectRoot) {
-	return ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR'), '.studio-settings.json') : resolve(notesRoot(projectRoot), '.studio-settings.json');
+	return settingsFile(ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : notesRoot(projectRoot));
 }
 
 /**
@@ -15,7 +15,7 @@ export function retainnoteSettingsFile(projectRoot) {
  * (the default): the first of the browser's that there is.
  */
 export class LocaleSettings {
-	/** @param {string} settingsFile the RetainNote's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile) {
 		this.settingsFile = settingsFile;
 	}

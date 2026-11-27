@@ -34,7 +34,7 @@ async function place(t) {
 	// Not committed yet: a new file, a change.
 	await writeFile(join(existing, 'src', 'new.py'), 'print(1)\n');
 	await writeFile(join(existing, 'src', 'opt.py'), '# step\ndef rfo(g, H):\n    return -g * 2\n');
-	const repositories = new Repositories({ ownRoot: join(project, 'repos'), settingsFile: join(project, '.studio-settings.json'), home });
+	const repositories = new Repositories({ ownRoot: join(project, 'repos'), settingsFile: join(project, '.retainnote-settings.json'), home });
 	return { repositories, existing, project, home };
 }
 

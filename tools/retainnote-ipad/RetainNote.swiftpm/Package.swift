@@ -14,7 +14,7 @@ let package = Package(
         .iOSApplication(
             name: "RetainNote",
             targets: ["App"],
-            bundleIdentifier: "blog.studio.ipad",
+            bundleIdentifier: "blog.retainnote.ipad",
             displayVersion: "0.1",
             bundleVersion: "1",
             appIcon: .placeholder(icon: .pencil),

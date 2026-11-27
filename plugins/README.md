@@ -224,7 +224,7 @@ export function apply(ctx: Context) {
 RetainNote 左栏底部菜单里「设置 › 插件」列出 `plugins/` 里的每个插件：它在哪些环境里、现在怎么样（运行中、没能启动及原因、在等服务）、一个开关。
 
 - 关掉一个插件：它的 `retainnote.ts` 和 `server.mjs` 马上撤下（注册的一切都撤），不用刷新、不用重启；块插件关掉后，那种代码块在编辑器里显示成普通代码。
-- 开关记在 `.studio-settings.json` 的 `plugins.disabled`（不进 git）。博客构建和发布的页面不看它，照常用全部插件。
+- 开关记在 `.retainnote-settings.json` 的 `plugins.disabled`（不进 git）。博客构建和发布的页面不看它，照常用全部插件。
 - `retainnote.ts` 可以导出 `description`，一句话说明插件是做什么的，显示在这个面板里。
 
 ## 改了插件之后

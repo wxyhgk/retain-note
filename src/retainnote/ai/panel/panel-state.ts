@@ -52,7 +52,7 @@ async function fitted(file: Blob): Promise<Blob> {
 	}
 }
 
-const CONVERSATION_KEY = 'studio.ai.conversation';
+const CONVERSATION_KEY = 'retainnote.ai.conversation';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */

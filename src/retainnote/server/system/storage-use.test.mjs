@@ -28,7 +28,7 @@ test('the space taken, by kind, and the biggest files, each counted once', async
 		'chats/one/conversation.json': 800,
 		'apps/tool/index.html': 60,
 		'repos/r/.git/HEAD': 20,
-		'.studio-trash/2026-first/img/old.png': 2000,
+		'.retainnote-trash/2026-first/img/old.png': 2000,
 		'drive/.retainnote-text/paper.txt': 900,
 		'code/.retainnote-cache/client/main.js': 1200,
 	});
@@ -40,7 +40,7 @@ test('the space taken, by kind, and the biggest files, each counted once', async
 		chatsRoot: join(root, 'chats'),
 		appsRoot: join(root, 'apps'),
 		reposRoot: join(root, 'repos'),
-		trashRoot: join(root, '.studio-trash'),
+		trashRoot: join(root, '.retainnote-trash'),
 		notesCaches: [join(root, 'blog', '.retainnote-cache'), join(root, 'blog', '.studio-cache')],
 		driveText: join(root, 'drive', '.retainnote-text'),
 		codeCaches: [join(root, 'code', '.retainnote-cache'), join(root, 'blog', '.retainnote-cache')],

@@ -7,7 +7,7 @@ import { kept, keep } from '../common/kept';
 import { showToast } from '../common/toast';
 import { openMemory } from '../shell/dialogs/ask';
 
-const SEEN = 'studio.memory.dream-seen';
+const SEEN = 'retainnote.memory.dream-seen';
 /** How often it asks, and not sooner again when the window comes back to the front. */
 const EVERY = 15 * 60_000;
 const AGAIN_AFTER = 60_000;

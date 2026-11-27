@@ -50,7 +50,7 @@ test.beforeEach(async ({ page }) => {
 	// The first run may compile tools/retainnote-terminal.
 	test.slow();
 	resetFixture();
-	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'root'));
+	await page.addInitScript(() => localStorage.setItem('retainnote.terminal-cwd', 'root'));
 	await openRetainNote(page);
 	await page.locator('#side-tab-terminal').click();
 	await expect(page.locator('#terminal-screen')).toHaveAttribute('data-state', 'running', { timeout: 120_000 });

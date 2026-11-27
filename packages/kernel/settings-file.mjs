@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * The RetainNote's settings file (.studio-settings.json, out of git): each part of
+ * The RetainNote's settings file (.retainnote-settings.json, out of git): each part of
  * the RetainNote keeps its own key in it (the drive's folder, the AI's key, the
  * compute machines, the plugins turned off, the agents). Changed one change at
  * a time (a queue per file), each change a whole new file put in place of the

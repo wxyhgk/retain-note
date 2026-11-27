@@ -18,7 +18,7 @@ import { timeAgo } from '../common/time-ago';
 import { keep, kept } from '../common/kept';
 import { element } from '@blog/ui/dom.ts';
 
-const STORAGE_KEY = 'studio.article-table';
+const STORAGE_KEY = 'retainnote.article-table';
 
 export type ArticleTableHost = {
 	/** Every article, as the sidebar has them. */

@@ -6,7 +6,7 @@ import { floatingBox, type FloatingBox } from '../common/floating-box';
 
 /** The box `box` (holding the panel when it floats), moved by `handle()` (the panel's bar) and sized from its grips. */
 export function aiFloatingBox(box: HTMLElement, handle: () => HTMLElement | null): { place(): void } {
-	const floating: FloatingBox = floatingBox(box, { key: 'studio.ai.float', smallest: { width: 320, height: 280 }, margin: 12, handle, grip: 'ai-float-grip', moving: 'is-moving' });
+	const floating: FloatingBox = floatingBox(box, { key: 'retainnote.ai.float', smallest: { width: 320, height: 280 }, margin: 12, handle, grip: 'ai-float-grip', moving: 'is-moving' });
 	window.addEventListener('resize', () => {
 		if (!box.hidden) floating.fit();
 	});

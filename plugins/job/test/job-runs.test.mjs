@@ -86,7 +86,7 @@ async function fixture(t) {
 	process.env.PATH = `${bin}:${process.env.PATH}`;
 	process.env.FAKE_SLURM = join(project, 'slurm');
 	t.after(() => Object.assign(process.env, previous));
-	const hosts = new ComputeHosts(join(project, '.studio-settings.json'));
+	const hosts = new ComputeHosts(join(project, '.retainnote-settings.json'));
 	const programs = { xtb: join(bin, 'xtb') };
 	await hosts.save([
 		{ name: 'local', kind: 'local', workdir: join(project, 'work-local'), threads: 2, programs },
@@ -95,7 +95,7 @@ async function fixture(t) {
 		{ name: 'gone', kind: 'ssh', ssh: 'unreachable', workdir: join(project, 'work-gone'), programs },
 	]);
 	const shellFor = (host) => new JobShell(host, { ssh: join(bin, 'ssh') });
-	const stateFile = join(project, '.studio-jobs.json');
+	const stateFile = join(project, '.retainnote-jobs.json');
 	const runs = new JobRuns(filesOf(blogRoot), { programs: jobPrograms, hosts, stateFile, shellFor, intervals: { local: 30, ssh: 30, slurm: 30 }, limits: { live: 20_000, tail: 4_000, result: 50_000 } });
 	t.after(() => runs.close());
 	const article = join(blogRoot, 'note');
@@ -135,7 +135,7 @@ test('a run here: kept in the article with what was run, its output and results,
 	// The machine's own folder keeps the whole run, the script included.
 	assert.ok((await readdir(join(project, 'work-local/note/water-opt', started.run))).includes('xtbrestart'));
 	// Written down as over a moment after its run.json says so.
-	await until(async () => JSON.parse(await readFile(join(project, '.studio-jobs.json'), 'utf8')).runs, (value) => !Object.keys(value).length);
+	await until(async () => JSON.parse(await readFile(join(project, '.retainnote-jobs.json'), 'utf8')).runs, (value) => !Object.keys(value).length);
 	assert.deepEqual((await runs.list('note', 'water-opt')).map((run) => run.state), ['done']);
 });
 

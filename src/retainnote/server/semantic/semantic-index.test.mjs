@@ -54,7 +54,7 @@ async function setUp(t, { configured = true } = {}) {
 	const folder = notesFolder(t);
 	const service = await new FakeEmbeddings().start();
 	t.after(() => service.stop());
-	const settingsFile = join(folder.root, '.studio-settings.json');
+	const settingsFile = join(folder.root, '.retainnote-settings.json');
 	const settings = new EmbeddingSettings(settingsFile);
 	if (configured) await settings.set({ baseUrl: service.baseUrl, model: 'fake-bge' });
 	const driveText = new DriveText({ root: async () => folder.drive }, { pdftotext: null });

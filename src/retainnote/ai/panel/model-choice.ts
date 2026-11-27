@@ -4,11 +4,11 @@ import type { ConversationApi } from './conversation-api.ts';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { Store } from '../../common/create-store.ts';
 
-export const AGENT_KEY = 'studio.ai.agent';
+export const AGENT_KEY = 'retainnote.ai.agent';
 /** The options the author chose for an AI, given again to each conversation begun with it. */
-export const OPTIONS_KEY = (agent: string) => `studio.ai.options.${agent}`;
+export const OPTIONS_KEY = (agent: string) => `retainnote.ai.options.${agent}`;
 
-export const FAVORITES_KEY = 'studio.ai.favorites';
+export const FAVORITES_KEY = 'retainnote.ai.favorites';
 
 export function readFavorites(storage: ChoiceStorage): ModelChoice[] {
 	try {
