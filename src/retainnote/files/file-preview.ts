@@ -87,7 +87,7 @@ export function openFilePreview(host: PreviewHost): boolean {
 		kind: extension(host.path).toUpperCase() || t('文件'),
 		title: host.path,
 		tabs: [
-			{ key: 'preview', label: t('预览'), wide: true, draw: (panel) => drawPreview(panel, kind, url, host) },
+			{ key: 'preview', label: t('预览'), wide: true, draw: (panel) => drawPreview(panel, kind, url, host.path) },
 			{ key: 'history', label: t('历史版本'), wide: true, draw: (panel) => drawFileHistory(panel, { slug: host.slug, path: host.path, toast: host.toast, restored: host.restored }) },
 		],
 		actions: [
@@ -99,13 +99,30 @@ export function openFilePreview(host: PreviewHost): boolean {
 	return true;
 }
 
-function drawPreview(panel: HTMLElement, kind: PreviewKind, url: string, host: PreviewHost): (() => void) | void {
+const CHAT_TABLE_PREVIEW_BYTES = 256 * 1024;
+
+export function canPreviewChatFile(name: string, size: number): boolean {
+	const kind = previewKind(name);
+	return kind === 'pdf' || (kind === 'table' && size <= CHAT_TABLE_PREVIEW_BYTES);
+}
+
+export function openChatFilePreview(name: string, url: string): void {
+	const kind = previewKind(name);
+	if (kind !== 'pdf' && kind !== 'table') return;
+	openBlockSheet({
+		kind: extension(name).toUpperCase(),
+		title: name,
+		tabs: [{ key: 'preview', label: t('预览'), wide: true, draw: (panel) => drawPreview(panel, kind, kind === 'pdf' ? `${url}?inline=1` : url, name, true) }],
+	});
+}
+
+function drawPreview(panel: HTMLElement, kind: PreviewKind, url: string, path: string, bounded = false): (() => void) | void {
 	panel.classList.add('file-preview', `is-${kind}`);
 	// Each time it is opened, the file as it is now (not as the page has it kept).
 	const fresh = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
 	if (kind === 'pdf') {
 		// The page's own reader (WebKit's, Chrome's): pages, search, zoom.
-		const frame = Object.assign(document.createElement('iframe'), { src: fresh, title: host.path, className: 'file-preview-frame' });
+		const frame = Object.assign(document.createElement('iframe'), { src: fresh, title: path, className: 'file-preview-frame' });
 		panel.append(frame);
 		return;
 	}
@@ -115,8 +132,8 @@ function drawPreview(panel: HTMLElement, kind: PreviewKind, url: string, host: P
 		panel.append(player);
 		return () => player.pause();
 	}
-	if (kind === 'image') return drawPicture(panel, fresh, host.path);
-	if (kind === 'table') void drawTable(panel, fresh, host.path);
+	if (kind === 'image') return drawPicture(panel, fresh, path);
+	if (kind === 'table') void drawTable(panel, fresh, path, bounded);
 }
 
 /** A picture: whole in the window at first; − + and 100% to look closer (scrolled about), a double-click to switch. */
@@ -174,7 +191,7 @@ function drawPicture(panel: HTMLElement, url: string, path: string): void {
 }
 
 /** A table file as a table (its first 2000 rows), the first row as its heads. */
-async function drawTable(panel: HTMLElement, url: string, path: string): Promise<void> {
+async function drawTable(panel: HTMLElement, url: string, path: string, bounded: boolean): Promise<void> {
 	const note = Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('正在读 {path}…', { path }) });
 	panel.append(note);
 	let text: string;
@@ -186,17 +203,19 @@ async function drawTable(panel: HTMLElement, url: string, path: string): Promise
 		note.textContent = error instanceof Error ? error.message : String(error);
 		return;
 	}
-	const rows = tableRows(text, extension(path) === 'tsv' ? '\t' : ',');
+	const limit = bounded ? 200 : 2000;
+	const rows = tableRows(text, extension(path) === 'tsv' ? '\t' : ',', limit + 1);
+	const short = rows.length > limit || (bounded && rows.some((row) => row.length > 50));
 	const table = document.createElement('table');
 	table.className = 'file-preview-table';
-	rows.forEach((row, index) => {
+	rows.slice(0, limit).forEach((row, index) => {
 		const line = document.createElement('tr');
-		for (const value of row) line.append(Object.assign(document.createElement(index === 0 ? 'th' : 'td'), { textContent: value }));
+		for (const value of bounded ? row.slice(0, 50) : row) line.append(Object.assign(document.createElement(index === 0 ? 'th' : 'td'), { textContent: value }));
 		(index === 0 ? table.createTHead() : (table.tBodies[0] ?? table.createTBody())).append(line);
 	});
 	const scroller = document.createElement('div');
 	scroller.className = 'file-preview-scroll';
 	scroller.append(table);
 	note.replaceWith(scroller);
-	if (rows.length >= 2000) panel.append(Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('只显示了前 2000 行') }));
+	if (short) panel.append(Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: bounded ? t('预览最多显示 200 行、50 列') : t('只显示了前 2000 行') }));
 }

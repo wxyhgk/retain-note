@@ -25,6 +25,11 @@ const menuItem = (page: Page, name: string) => page.locator('.ai-menu [role^="me
 const picker = (page: Page) => page.locator('.ai-picker');
 const pick = (page: Page, name: string) => picker(page).locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: exactly(name) }) }).first();
 
+async function attachNote(page: Page, name: '问这篇' | '问选中内容'): Promise<void> {
+	await page.locator('#page-menu').click();
+	await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
 /** The model `name` chosen from the picker. */
 async function chooseModel(page: Page, name: string): Promise<void> {
 	await modelButton(page).click();
@@ -43,7 +48,7 @@ async function chooseAtFoot(page: Page, which: '程序' | '权限', name: string
 async function openAi(page: Page): Promise<void> {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
-	// Begun at once in the article's folder: its options under the input when it is ready (the model that of the
+	// Begun at once: its options under the input when it is ready (the model that of the
 	// service a test before may have saved).
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);
@@ -369,16 +374,19 @@ test('the model menu: another service or AI goes on with the same conversation; 
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['环境', '环境', '上下文']);
 });
 
-test('what is said is told where the author is: the article open (followed as another is opened), what is selected, the articles named with @', async ({ page }) => {
+test('a note and its selection are sent only when attached; switching notes preserves the attachment and @ references', async ({ page }) => {
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n另一篇的一段。\n');
-	// The fixture has its brief (blog/AGENTS.md: read it first), the other none: said of each, so none is tried for.
 	writeFixtureFile('ai/brief.md', '写给刚学量子化学的本科生。\n');
 	try {
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveText(['RetainNote 测试夹具']);
-		// Something selected in the article: a chip too.
+		await expect(chips).toHaveCount(0);
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
+		await expect(chips).toHaveCount(0);
+		await attachNote(page, '问选中内容');
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await page.locator('#article-list').getByText('另一篇笔记', { exact: true }).click();
+		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		// @ names another article, from the list: a link to it where the @ was, in what is written.
 		await input(page).fill('上下文 看看 @另一');
@@ -393,7 +401,7 @@ test('what is said is told where the author is: the article open (followed as an
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(answer).toContainText('当前打开的文章：《RetainNote 测试夹具》，文件 retainnote-fixture/index.md；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
+		await expect(answer).toContainText('《RetainNote 测试夹具》，文件 retainnote-fixture/index.md；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
 		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
 		// The whole paragraph selected: no words of it said apart.
@@ -405,21 +413,20 @@ test('what is said is told where the author is: the article open (followed as an
 		await expect(pane(page).locator('.ai-user .ai-bubble .ai-page-link')).toHaveText('另一篇笔记');
 		await expect(pane(page).locator('.ai-user-context')).not.toContainText('另一篇笔记');
 
-		// Another article opened: the same conversation, told of that one now.
-		await page.locator('#article-list').getByText('另一篇笔记', { exact: true }).click();
+		await expect(chips).toHaveCount(0);
+		await attachNote(page, '问这篇');
 		await expect(chips).toHaveText(['另一篇笔记']);
-		await expect(pane(page).locator('.ai-user')).toHaveCount(1);
-		// Left out by its ×.
-		await pane(page).getByRole('button', { name: '不带上另一篇笔记' }).click();
+		await pane(page).locator('.ai-context .ai-chip-remove').click();
 		await expect(pane(page).locator('.ai-context')).toBeHidden();
 		await tell(page, '上下文');
-		await expect(pane(page).locator('.ai-message').last()).not.toContainText('当前打开的文章');
+		await expect(pane(page).locator('.ai-message')).toHaveCount(2);
+		await expect(pane(page).locator('.ai-message').last()).not.toContainText(/retainnote-fixture\/index\.md|other-note\/index\.md/u);
 	} finally {
 		removeArticle('other-note');
 	}
 });
 
-test('some words of a paragraph selected: the AI told which, and they stay marked while the input has the keys', async ({ page }) => {
+test('an explicitly attached partial selection includes both the paragraph and the selected words', async ({ page }) => {
 	await openAi(page);
 	const ending = editor(page).locator('p', { hasText: '结尾段落' });
 	await ending.click();
@@ -427,46 +434,39 @@ test('some words of a paragraph selected: the AI told which, and they stay marke
 	// The last two characters (段落 of 结尾段落。, the full stop left).
 	await page.keyboard.press('ArrowLeft');
 	for (let index = 0; index < 2; index += 1) await page.keyboard.press('Shift+ArrowLeft');
+	await attachNote(page, '问选中内容');
 	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
-	await input(page).click();
-	await expect(editor(page).locator('.is-kept-selection')).toHaveText('段落');
 	await input(page).fill('上下文 这个词');
 	await input(page).press('Enter');
 	const answer = pane(page).locator('.ai-message').last();
 	await expect(answer).toContainText('结尾段落。');
 	await expect(answer).toContainText('其中用户选中的只是这几个字：「段落」');
-	// Back in the article: the browser's own selection again, the mark gone.
-	await ending.click();
-	await expect(editor(page).locator('.is-kept-selection')).toHaveCount(0);
 });
 
-test('the article open, retitled, is named anew in its chip; @ offers the pages opened last first (最近)', async ({ page }) => {
+test('@ offers recently opened pages in order, including the latest title of a renamed page', async ({ page }) => {
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n另一篇的一段。\n');
 	writeArticle('third-note', '---\ntitle: 第三篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n第三篇的一段。\n');
 	try {
 		await openAi(page);
-		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveText(['RetainNote 测试夹具']);
-		// Retitled: the chip follows, not left as it was till taken off and put back.
 		await page.locator('#article-title-input').fill('改过名的夹具');
-		await expect(chips).toHaveText(['改过名的夹具']);
 
-		// Opened one after the other: the one opened last first, the one open itself after them.
+		// Opened one after the other: the last one goes first.
 		const list = page.locator('#article-list');
 		await list.getByText('第三篇笔记', { exact: true }).click();
-		await expect(chips).toHaveText(['第三篇笔记']);
+		await expect(page.locator('#article-title-input')).toHaveValue('第三篇笔记');
 		await list.getByText('另一篇笔记', { exact: true }).click();
-		await expect(chips).toHaveText(['另一篇笔记']);
+		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 		await input(page).fill('@');
 		const menu = pane(page).locator('.ai-mention-menu');
 		await expect(menu.locator('.ai-mention-heading')).toHaveText('最近');
-		await expect(menu.locator('.ai-mention > span:first-child').nth(0)).toHaveText('第三篇笔记');
-		await expect(menu.locator('.ai-mention > span:first-child').nth(1)).toHaveText('改过名的夹具');
+		await expect(menu.locator('.ai-mention > span:first-child').nth(0)).toHaveText('另一篇笔记');
+		await expect(menu.locator('.ai-mention > span:first-child').nth(1)).toHaveText('第三篇笔记');
+		await expect(menu.locator('.ai-mention > span:first-child').nth(2)).toHaveText('改过名的夹具');
 		// Words typed: those that have them, the heading gone.
 		await input(page).pressSequentially('笔记');
 		await expect(menu.locator('.ai-mention-heading')).toHaveCount(0);
 		// The pages (other conversations, if their titles have the words, after them).
-		await expect(menu.locator('.ai-mention:not(.ai-mention-chat) > span:first-child')).toHaveText(['第三篇笔记', '另一篇笔记']);
+		await expect(menu.locator('.ai-mention:not(.ai-mention-chat) > span:first-child')).toHaveText(['另一篇笔记', '第三篇笔记']);
 	} finally {
 		removeArticle('other-note');
 		removeArticle('third-note');
@@ -477,6 +477,7 @@ test('the articles a conversation names are links to them, as Notion’s page me
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\ndescription: 另一篇的简介。\npubDate: 2026-10-01\ndraft: true\n---\n\n另一篇的一段。\n');
 	try {
 		await openAi(page);
+		await attachNote(page, '问这篇');
 		await tell(page, '提到');
 		// By title (its 《》 kept), by a link to its file, by its path in code; a title of none, as it is.
 		const answer = pane(page).locator('.ai-message').last();
@@ -494,7 +495,7 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await links.first().click();
 		await expect(card).toBeHidden();
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveText(['另一篇笔记']);
+		await expect(chips).toHaveCount(0);
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 
 		// What was told with what was said too: from AI 问答 whole, back in the editor.
@@ -502,7 +503,8 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await page.getByRole('menuitem', { name: /^全屏/u }).click();
 		await expect(page.locator('#chat-view')).toBeVisible();
 		await pane(page).locator('.ai-user-context').getByRole('button', { name: 'RetainNote 测试夹具' }).click();
-		await expect(chips).toHaveText(['RetainNote 测试夹具']);
+		await expect(chips).toHaveCount(0);
+		await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 		await expect(page.locator('#chat-view')).toBeHidden();
 	} finally {
 		removeArticle('other-note');
@@ -840,6 +842,7 @@ test('said while Claude Code works, with something selected in the article: not 
 	await tell(page, '慢慢来');
 	await expect(placeholder(page)).toHaveText('插话：它会尽快看到（Enter）');
 	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
+	await attachNote(page, '问选中内容');
 	await expect(placeholder(page)).toHaveText('排队：它做完这一轮就发（Enter）');
 	await tell(page, '上下文 这段');
 	const queued = pane(page).locator('.ai-queued');

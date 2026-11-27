@@ -22,6 +22,8 @@ import { onThisMachine } from '../on-this-machine.mjs';
 export const QQ_TOKEN_BASE = 'https://bots.qq.com';
 /** QQ's API: the one domain since 2026-08 (its changelog); the older one, which SDKs still use, if that cannot be reached. */
 export const QQ_API_BASES = ['https://api.sgroup.qq.com', 'https://api.bot.qq.com'];
+/** Local binary uploads over the C2C files endpoint. Larger files use a different API. */
+export const QQ_DIRECT_FILE_LIMIT = 5_000_000;
 /** GROUP_AND_C2C_EVENT: one-to-one and group messages. */
 const INTENTS = 1 << 25;
 /** Waits before connecting again, growing; the last one kept. */
@@ -44,6 +46,7 @@ export class QQError extends Error {
 
 /** QQ's error codes taken to mean the author turned off 允许主动发送 (not checked against QQ: its message is looked at too). */
 const PROACTIVE_OFF = new Set([40034025, 40034028]);
+const FILE_REPLY_EXPIRED = new Set([304103, 40034005, 40034128]);
 
 /** Markdown as plain text (what text messages show): marks taken off, the words kept. */
 export function plainOf(markdown) {
@@ -132,10 +135,11 @@ export class QQBot {
 	}
 
 	/** A request to QQ's API: the first base that answers, kept. */
-	async request(method, path, body) {
+	async request(method, path, body, { signal, file = false } = {}) {
 		const bases = this.#api ? [this.#api] : this.apiBases;
 		let failed = null;
 		for (const base of bases) {
+			signal?.throwIfAborted();
 			this.#allowed(base);
 			let response;
 			try {
@@ -143,9 +147,11 @@ export class QQBot {
 					method,
 					headers: { Authorization: `QQBot ${await this.token()}`, 'X-Union-Appid': this.appId, ...(body ? { 'Content-Type': 'application/json' } : {}) },
 					...(body ? { body: JSON.stringify(body) } : {}),
-					signal: AbortSignal.timeout(15_000),
+					...(file ? { redirect: 'error' } : {}),
+					signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
 				});
 			} catch (error) {
+				signal?.throwIfAborted();
 				// Not reached (a domain gone, no network): the next base.
 				if (error instanceof QQError) throw error;
 				failed = new QQError(t('连不上 QQ：{why}', { why: error instanceof Error ? error.message : String(error) }));
@@ -315,12 +321,16 @@ export class QQBot {
 		this.#last = { openid, id, at: this.now(), used: 0 };
 	}
 
+	#replyTo(openid) {
+		return this.#last?.openid === openid && this.now() - this.#last.at < REPLY_FOR && this.#last.used < REPLIES ? this.#last : null;
+	}
+
 	/**
 	 * `markdown` sent to `openid`: as a reply to their last message while it can be one (refused: as a message of the
 	 * bot's own), as Markdown unless the bot may not (refused, and text taken: text from then on).
 	 */
 	async send(openid, markdown) {
-		const last = this.#last?.openid === openid && this.now() - this.#last.at < REPLY_FOR && this.#last.used < REPLIES ? this.#last : null;
+		const last = this.#replyTo(openid);
 		const path = `/v2/users/${encodeURIComponent(openid)}/messages`;
 		let failed = null;
 		for (const reply of last ? [last, null] : [null]) {
@@ -335,6 +345,35 @@ export class QQBot {
 		this.error = failed instanceof Error ? failed.message : String(failed);
 		this.onState();
 		throw failed;
+	}
+
+	/** Upload local bytes and send the resulting QQ file card to the same private conversation. */
+	async sendFile(openid, { name, bytes }, { signal, checkBinding = () => {} } = {}) {
+		if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > QQ_DIRECT_FILE_LIMIT) throw new QQError(t('QQ 本地直传要求文件大于 0 字节且不超过 5 MB'));
+		const target = `/v2/users/${encodeURIComponent(openid)}`;
+		const options = { signal, file: true };
+		checkBinding();
+		const upload = await this.request('POST', `${target}/files`, {
+			file_type: 4,
+			file_name: name,
+			file_data: bytes.toString('base64'),
+			srv_send_msg: false,
+		}, options);
+		if (typeof upload.file_info !== 'string' || !upload.file_info) throw new QQError(t('QQ 没有返回可发送的文件信息'));
+		const last = this.#replyTo(openid);
+		const payload = { msg_type: 7, media: { file_info: upload.file_info } };
+		checkBinding();
+		let sent;
+		try {
+			sent = await this.request('POST', `${target}/messages`, last ? { ...payload, msg_id: last.id, msg_seq: ++last.used } : payload, options);
+		} catch (error) {
+			// An explicit expiry means nothing was sent. A network error can hide a successful delivery.
+			if (!last || !(error instanceof QQError) || !FILE_REPLY_EXPIRED.has(error.code)) throw error;
+			checkBinding();
+			sent = await this.request('POST', `${target}/messages`, payload, options);
+		}
+		if (typeof sent.id !== 'string' || !sent.id) throw new QQError(t('QQ 没有确认文件送达，请在手机上查看'));
+		return sent;
 	}
 
 	async #post(path, markdown, reply) {

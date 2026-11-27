@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { Blocks } from './blocks.mjs';
 import { applyPlugins, Context, pluginProblems, pluginStatus, syncPlugins } from './index.mjs';
 import { Routes } from './routes.mjs';
+import { Capabilities } from './server.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /** How long a plugin's file is waited for as it loads. */
@@ -16,23 +19,26 @@ const LOAD_PATIENCE = 10_000;
  * folder name. One that cannot be loaded comes with its `error`.
  * @param {string} root the project
  * @param {'build.mjs' | 'server.mjs'} entry
- * @param {{ patience?: number }} [options] how long a file is waited for as it loads
+ * @param {{ patience?: number, revisioned?: boolean, disabled?: string[] }} [options]
  */
-export async function pluginModules(root, entry, { patience = LOAD_PATIENCE } = {}) {
+export async function pluginModules(root, entry, { patience = LOAD_PATIENCE, revisioned = false, disabled = [] } = {}) {
 	const folder = join(root, 'plugins');
 	if (!existsSync(folder)) return [];
 	const names = readdirSync(folder, { withFileTypes: true })
-		.filter((item) => item.isDirectory() && !item.name.startsWith('.') && existsSync(join(folder, item.name, entry)))
+		.filter((item) => item.isDirectory() && !item.name.startsWith('.') && !disabled.includes(item.name) && existsSync(join(folder, item.name, entry)))
 		.map((item) => item.name)
 		.sort();
 	return Promise.all(names.map(async (name) => {
 		// One whose loading never ends (waiting on what does not come) is left out, not waited for.
 		let timer;
 		try {
+			const file = join(folder, name, entry);
+			const url = pathToFileURL(file);
+			if (revisioned) url.searchParams.set('revision', createHash('sha256').update(await readFile(file)).digest('hex'));
 			const late = new Promise((_, reject) => {
 				timer = setTimeout(() => reject(new Error(t('{seconds} 秒内没有载入完', { seconds: patience / 1000 }))), patience);
 			});
-			return { id: name, module: await Promise.race([import(pathToFileURL(join(folder, name, entry)).href), late]) };
+			return { id: name, module: await Promise.race([import(url.href), late]) };
 		} catch (error) {
 			return { id: name, error };
 		} finally {
@@ -70,35 +76,51 @@ export function listPlugins(root) {
 const ENTRIES = ['build.mjs', 'page.ts', 'retainnote.ts', 'server.mjs'];
 
 /**
- * The RetainNote's dev server: `ctx.routes`, and `ctx.server` (what the server
- * knows: the project, the articles, where private state is kept), filled
- * by every plugin's server.mjs but those `disabled`. `setDisabled(ids)`
- * takes those out (all they registered undone) and puts the others back;
- * `status(id)` says how one is doing; `dispose()` stops them all (when the
- * server closes).
+ * The RetainNote's server plugins, with routes, host services and optional capabilities.
+ * `refresh()` applies newly installed or changed server entries and disposes removed entries.
  * @param {string} root the project
  * @param {import('./server.mjs').RetainNoteServer} server
- * @param {{ warn?: (message: string) => void, disabled?: string[] }} [options]
+ * @param {{ warn?: (message: string) => void, disabled?: string[], capabilities?: import('./server.mjs').CapabilityRegistrar }} [options]
  */
-export async function serverKernel(root, server, { warn = (message) => console.warn(`[plugins] ${message}`), disabled = [] } = {}) {
+export async function serverKernel(root, server, { warn = (message) => console.warn(`[plugins] ${message}`), disabled = [], capabilities } = {}) {
 	const ctx = new Context();
 	ctx.provide('server', server);
 	await ctx.plugin(Routes);
-	const modules = await pluginModules(root, 'server.mjs');
+	if (capabilities) await ctx.plugin(Capabilities, capabilities);
 	/** @type {Map<string, any>} */
 	const loaded = new Map();
-	const setDisabled = async (off) => {
-		const { problems } = await syncPlugins(ctx, loaded, modules.filter((plugin) => !off.includes(plugin.id)));
+	let stopped = false;
+	let pending = Promise.resolve();
+	/** @template T @param {() => Promise<T>} run */
+	const schedule = (run) => {
+		const next = pending.then(run);
+		pending = next.then(() => {}, () => {});
+		return next;
+	};
+	const synchronize = async () => {
+		if (stopped) return [];
+		const modules = await pluginModules(root, 'server.mjs', { revisioned: true, disabled });
+		const { problems } = await syncPlugins(ctx, loaded, modules);
 		problems.forEach(warn);
 		return problems;
 	};
-	const problems = await setDisabled(disabled);
+	const refresh = () => schedule(synchronize);
+	const problems = await refresh();
 	return {
 		ctx,
 		routes: ctx.routes,
 		problems,
-		setDisabled,
+		refresh,
+		setDisabled(off) {
+			return schedule(() => {
+				disabled = off;
+				return synchronize();
+			});
+		},
 		status: (id) => pluginStatus(loaded.get(id)),
-		dispose: () => setDisabled(modules.map((plugin) => plugin.id)),
+		dispose() {
+			stopped = true;
+			return schedule(async () => (await syncPlugins(ctx, loaded, [])).problems);
+		},
 	};
 }

@@ -17,7 +17,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview }) {
+export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview, appearanceSettings }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -32,6 +32,7 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 			if (chatLibrary) stops.push(chatLibrary.subscribe(() => send({}, 'chat-library')));
 			// 消息 (notify/notice-inbox.mjs), `event: notice`: one added (`{"type":"added","item":{…},"unread":3}`) or read.
 			if (inbox) stops.push(inbox.subscribe((event) => send(event, 'notice')));
+			if (appearanceSettings) stops.push(appearanceSettings.subscribe((value) => send(value, 'appearance')));
 			// 待看 (articles/to-review.mjs), `event: review`: a page to look at, changed (`{"type":"page","slug":"…","page":{…}}`) or let go (`page: null`).
 			if (toReview) stops.push(toReview.subscribe((event) => send(event, 'review')));
 			return () => stops.forEach((stop) => stop());

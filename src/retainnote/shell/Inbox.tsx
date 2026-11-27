@@ -1,5 +1,5 @@
-import { Fragment, type ReactNode } from 'react';
-import { Bell, CalendarClock, CircleHelp, Cpu, Inbox as InboxIcon, MessageSquareText, Newspaper, Sparkles, Telescope, type LucideIcon } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Bell, CalendarClock, CircleHelp, Cpu, Inbox as InboxIcon, MessageSquareText, Newspaper, Settings, Sparkles, Telescope, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -7,12 +7,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover'
 import { Tip } from '@retainnote/ui/tooltip';
 import type { InboxItem } from '../api/notices';
 import { timeAgo } from '../common/time-ago';
-import { goTo, inbox, markRead, noticeKindName } from '../common/inbox';
+import { goTo, inbox, markRead, noticeKindName, undoSettingNotice } from '../common/inbox';
 import { useStore } from '../common/store';
 import { CountBadge, ICON_BUTTON } from './SidebarButtons';
 
 /** Each kind's icon. */
-const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText };
+const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText, 'settings-change': Settings };
 
 /** Where it went besides here, said quietly. */
 function whereText(item: InboxItem): string {
@@ -47,33 +47,57 @@ function Body({ text }: { text: string }) {
 	);
 }
 
-function Row({ item }: { item: InboxItem }) {
+function UndoSetting({ id }: { id: string }) {
+	const [saving, setSaving] = useState(false);
+	const label = t('撤销设置修改');
+	async function undo() {
+		setSaving(true);
+		try {
+			await undoSettingNotice(id);
+		} finally {
+			setSaving(false);
+		}
+	}
+	return (
+		<Tip label={label}>
+			<button type="button" aria-label={label} disabled={saving} onClick={() => void undo()} className="mt-1.5 mr-1 grid size-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-[var(--retainnote-fill)] hover:text-foreground disabled:opacity-40">
+				<Undo2 aria-hidden className="size-4" />
+			</button>
+		</Tip>
+	);
+}
+
+function Row({ item, canUndoSettings }: { item: InboxItem; canUndoSettings: boolean }) {
 	const Icon = ICONS[item.kind] ?? Bell;
 	const where = whereText(item);
 	const goes = Boolean(item.conversation || item.page);
+	const undo = item.settingUndo === 'undone' ? t('已撤销') : item.settingUndo === 'unavailable' ? t('无法撤销') : '';
 	return (
-		<button
-			type="button"
-			data-notice={item.id}
-			data-kind={item.kind}
-			data-unread={item.read ? undefined : ''}
-			className="inbox-item flex w-full gap-2.5 rounded-md px-2 py-2 text-left outline-none hover:bg-[var(--retainnote-fill)] focus-visible:bg-[var(--retainnote-fill)]"
-			title={goes ? (item.conversation ? t('打开这个对话') : t('打开这个页面')) : undefined}
-			onClick={() => goTo(item)}
-		>
-			<span className="relative mt-0.5 grid size-6 flex-none place-items-center rounded-md bg-[var(--retainnote-fill-2)] text-muted-foreground">
-				<Icon aria-hidden className="size-3.5" />
-				{!item.read && <span aria-label={t('未读')} className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground ring-2 ring-popover" />}
-			</span>
-			<span className="min-w-0 flex-1">
-				<span className="flex items-baseline gap-2">
-					<span className={cn('min-w-0 flex-1 truncate text-[13px] text-foreground', !item.read && 'font-semibold')}>{item.title}</span>
-					<span className="flex-none text-xs text-muted-foreground tabular-nums">{timeAgo(item.at)}</span>
+		<div className="flex items-start">
+			<button
+				type="button"
+				data-notice={item.id}
+				data-kind={item.kind}
+				data-unread={item.read ? undefined : ''}
+				className="inbox-item flex min-w-0 flex-1 gap-2.5 rounded-md px-2 py-2 text-left outline-none hover:bg-[var(--retainnote-fill)] focus-visible:bg-[var(--retainnote-fill)]"
+				title={goes ? (item.conversation ? t('打开这个对话') : t('打开这个页面')) : undefined}
+				onClick={() => goTo(item)}
+			>
+				<span className="relative mt-0.5 grid size-6 flex-none place-items-center rounded-md bg-[var(--retainnote-fill-2)] text-muted-foreground">
+					<Icon aria-hidden className="size-3.5" />
+					{!item.read && <span aria-label={t('未读')} className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground ring-2 ring-popover" />}
 				</span>
-				{item.body && <Body text={item.body} />}
-				<span className="mt-0.5 block text-xs text-muted-foreground">{[noticeKindName(item.kind), where].filter(Boolean).join(' · ')}</span>
-			</span>
-		</button>
+				<span className="min-w-0 flex-1">
+					<span className="flex items-baseline gap-2">
+						<span className={cn('min-w-0 flex-1 truncate text-[13px] text-foreground', !item.read && 'font-semibold')}>{item.title}</span>
+						<span className="flex-none text-xs text-muted-foreground tabular-nums">{timeAgo(item.at)}</span>
+					</span>
+					{item.body && <Body text={item.body} />}
+					<span className="mt-0.5 block text-xs text-muted-foreground">{[noticeKindName(item.kind), where, undo].filter(Boolean).join(' · ')}</span>
+				</span>
+			</button>
+			{canUndoSettings && item.kind === 'settings-change' && item.key && !item.settingUndo && <UndoSetting id={item.id} />}
+		</div>
 	);
 }
 
@@ -82,7 +106,7 @@ function Row({ item }: { item: InboxItem }) {
  * (common/inbox.ts), the latest first, each opened at what it is about; 全部已读.
  */
 export function Inbox() {
-	const { items, unread, open } = useStore(inbox);
+	const { items, unread, open, canUndoSettings } = useStore(inbox);
 	const label = unread ? t('消息（{count} 条未读）', { count: unread }) : t('消息');
 	return (
 		<Popover open={open} onOpenChange={(next) => inbox.set({ open: next })}>
@@ -104,7 +128,7 @@ export function Inbox() {
 				</div>
 				<div className="min-h-0 flex-1 overflow-y-auto p-1">
 					{items.length ? (
-						items.map((item) => <Row key={item.id} item={item} />)
+						items.map((item) => <Row key={item.id} item={item} canUndoSettings={canUndoSettings} />)
 					) : (
 						<p className="px-3 py-8 text-center text-xs text-muted-foreground">{t('还没有消息。算完的计算、AI 做完的事、定时任务的结果和 AI 主动告诉你的话，都会放在这里。')}</p>
 					)}

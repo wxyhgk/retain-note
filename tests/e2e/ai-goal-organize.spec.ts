@@ -87,6 +87,8 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await expect(page.getByRole('menuitem', { name: '模型和账号' })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: '整理成笔记' })).toHaveCount(0);
 		await page.keyboard.press('Escape');
+		await page.locator('#page-menu').click();
+		await page.getByRole('menuitem', { name: '问这篇', exact: true }).click();
 		await tell(page, '你好');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
 		const first = await page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'));
@@ -95,7 +97,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await page.getByRole('menuitem', { name: '整理成笔记' }).click();
 		const dialog = page.locator('#organize-dialog');
 		await expect(dialog).toBeVisible();
-		// Under the page the conversation is about (open when it was spoken in), by default.
+		// The explicitly attached page is the default destination.
 		await expect(dialog.locator('#organize-parent')).toHaveValue(slug);
 		await dialog.getByRole('radio', { name: /^问答/u }).click();
 		await dialog.locator('#organize-start').click();

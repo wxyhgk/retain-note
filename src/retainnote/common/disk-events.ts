@@ -13,6 +13,18 @@ export type DiskChange = { slug: string; paths: string[] };
 let line: EventSource | null = null;
 const news = () => (line ??= new EventSource('/api/retainnote/events'));
 
+export function watchAppearance(onUpdate: (value: unknown) => void, refresh: () => void): void {
+	const source = news();
+	source.addEventListener('open', refresh);
+	source.addEventListener('appearance', (event: MessageEvent) => {
+		try {
+			onUpdate(JSON.parse(event.data));
+		} catch {
+			// Ignore malformed events.
+		}
+	});
+}
+
 /**
  * Listens to the server for changes in `blog/`, from the terminal, Finder
  * or anything else.

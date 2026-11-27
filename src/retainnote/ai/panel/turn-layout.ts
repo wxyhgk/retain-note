@@ -13,13 +13,15 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
 export const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
 
 type UserItem = Extract<ConversationItem, { kind: 'user' }>;
+type Attachment = Extract<ConversationItem, { kind: 'attachment' }>;
 
 /** The row over a finished turn's work: what began it, its record, whether it can be folded, whether it is open. */
 export type TurnHead = { id: string; turn: TurnRecord; foldable: boolean; open: boolean };
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
-export type Row = { work: ConversationItem[] } | { item: ConversationItem } | { head: TurnHead } | { switched: SwitchLine };
+type ItemRow = { item: ConversationItem; attachments?: Attachment[] };
+export type Row = { work: ConversationItem[] } | ItemRow | { head: TurnHead } | { switched: SwitchLine };
 
 export const rowKey = (row: Row): string => ('work' in row ? row.work[0]!.id : 'item' in row ? row.item.id : 'head' in row ? `head:${row.head.id}` : `switched:${row.switched.id}`);
 
@@ -75,7 +77,34 @@ export function laidOut(items: ConversationItem[], open: (id: string, latest: bo
 		else if (last && 'work' in last) last.work.push(item);
 		else rows.push({ work: [item] });
 	}
-	return rows;
+	return placeAttachments(rows);
+}
+
+/** Keep live output visible. Once a turn ends, put its files beneath its last answer, when it has one. */
+function placeAttachments(rows: Row[]): Row[] {
+	let turn: UserItem | undefined;
+	let answer: ItemRow | undefined;
+	let files: Attachment[] = [];
+	const moved = new Set<Attachment>();
+	function finish(historical: boolean): void {
+		if (answer && files.length && (historical || turn?.turn?.endedAt || !turn?.turn)) {
+			answer.attachments = files;
+			for (const file of files) moved.add(file);
+		}
+		answer = undefined;
+		files = [];
+	}
+	for (const row of rows) {
+		if (!('item' in row)) continue;
+		const { item } = row;
+		if (begins(item)) {
+			finish(true);
+			turn = item;
+		} else if (turn && item.kind === 'message') answer = row;
+		else if (turn && item.kind === 'attachment') files.push(item);
+	}
+	finish(false);
+	return moved.size ? rows.filter((row) => !('item' in row && row.item.kind === 'attachment' && moved.has(row.item))) : rows;
 }
 
 /** The turn an item is of: what began it (its id), or null (said before any turn). */

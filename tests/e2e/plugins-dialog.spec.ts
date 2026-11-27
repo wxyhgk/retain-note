@@ -33,6 +33,20 @@ test('the plugins are listed, with what each is and how it is doing', async ({ p
 	await expect(toggle(page, 'job')).toBeChecked();
 });
 
+test('a capability package can be turned off and on from plugin settings', async ({ page }) => {
+	await openRetainNote(page);
+	await openPlugins(page);
+	const capability = dialog(page).getByRole('switch', { name: '启用能力包 settings' });
+	await expect(capability).toBeChecked();
+	await capability.click();
+	await expect(capability).not.toBeChecked();
+	await page.reload();
+	await openPlugins(page);
+	await expect(capability).not.toBeChecked();
+	await capability.click();
+	await expect(capability).toBeChecked();
+});
+
 test('a plugin turned off leaves the RetainNote at once, stays off, and comes back when turned on', async ({ page }) => {
 	await openRetainNote(page);
 	await page.evaluate(() => {

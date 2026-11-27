@@ -26,7 +26,7 @@ async function apiFixture(t, { plugins = false } = {}) {
 	let middleware;
 	process.env.RETAINNOTE_BLOG_DIR = blogRoot;
 	t.after(() => { delete process.env.RETAINNOTE_BLOG_DIR; });
-	retainnoteDev().configureServer({
+	await retainnoteDev().configureServer({
 		config: { root: projectRoot },
 		middlewares: { use(handler) { middleware = handler; } },
 	});

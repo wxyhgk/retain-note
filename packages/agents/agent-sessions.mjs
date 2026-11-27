@@ -4,6 +4,7 @@ import { delimiter } from 'node:path';
 
 import { commandWords, loginShell } from '@blog/process/tasks.mjs';
 import { AgentSession, ASLEEP, spokenTo } from './agent-session.mjs';
+import { copyGeneratedFile } from './attachments.mjs';
 import { leftRunning, listProcesses, shownCommand } from './background-work.mjs';
 import { dueToGoOn } from './usage-limits.mjs';
 import { passageOf, titleFrom } from './item-text.mjs';
@@ -537,6 +538,7 @@ export class AgentSessions {
 		const kept = new Set(items.map((entry) => entry.id));
 		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
 		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, forkOrigin: { conversationId: source.id, itemId: item }, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
+		for (const entry of items) if (entry.kind === 'attachment') await copyGeneratedFile(source.page, this.store.page(record.id), entry);
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
 		return (await this.find(record.id)).summary();

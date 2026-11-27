@@ -30,11 +30,6 @@ export function setTheme(choice: ThemeChoice): void {
 	show();
 }
 
-/** Light ⇄ dark, from what is shown now (⌘K). */
-export function toggleTheme(): void {
-	setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-}
-
 /** The system's light or dark followed while nothing is chosen, and what another window chose. */
 export function followTheme(): void {
 	system.addEventListener('change', show);

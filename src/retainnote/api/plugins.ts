@@ -23,3 +23,16 @@ export async function listPlugins(): Promise<PluginEntry[]> {
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<PluginEntry[]> {
 	return (await request<{ plugins: PluginEntry[] }>('/api/retainnote/plugins', jsonOptions('PUT', { id, enabled }))).plugins;
 }
+
+type CapabilityPackages = {
+	packages: Array<{ id: string; version: number; enabled: boolean }>;
+	canManage: boolean;
+};
+
+export function listCapabilityPackages(): Promise<CapabilityPackages> {
+	return request<CapabilityPackages>('/api/retainnote/capability-packages');
+}
+
+export function setCapabilityPackageEnabled(id: string, enabled: boolean): Promise<CapabilityPackages> {
+	return request<CapabilityPackages>('/api/retainnote/capability-packages', jsonOptions('PUT', { id, enabled }));
+}

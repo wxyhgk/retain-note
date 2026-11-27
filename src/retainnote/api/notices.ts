@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  */
 export type InboxItem = {
 	id: string;
-	kind: 'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found' | 'ai-message' | 'test' | string;
+	kind: 'job' | 'ai-done' | 'ai-waiting' | 'automation' | 'brief' | 'found' | 'ai-message' | 'settings-change' | 'test' | string;
 	title: string;
 	/** Markdown, short. */
 	body: string;
@@ -18,12 +18,13 @@ export type InboxItem = {
 	conversation: string | null;
 	/** The page (an article's folder) it is about. */
 	page: string | null;
+	settingUndo?: 'undone' | 'unavailable';
 };
 
-export type InboxShown = { items: InboxItem[]; unread: number };
+export type InboxShown = { items: InboxItem[]; unread: number; canUndoSettings: boolean };
 
 /** What the server says as it goes (`event: notice` of /api/retainnote/events). */
-export type InboxEvent = { type: 'added'; item: InboxItem; unread: number } | { type: 'read'; ids: string[]; unread: number };
+export type InboxEvent = { type: 'added'; item: InboxItem; unread: number } | { type: 'updated'; item: InboxItem; unread: number } | { type: 'read'; ids: string[]; unread: number };
 
 export function listNotices(): Promise<InboxShown> {
 	return request('/api/retainnote/notices');
@@ -32,4 +33,8 @@ export function listNotices(): Promise<InboxShown> {
 /** Read: these (`ids`), or all of them. */
 export function readNotices(ids?: string[]): Promise<{ read: string[]; unread: number }> {
 	return request('/api/retainnote/notices/read', jsonOptions('POST', ids ? { ids } : {}));
+}
+
+export function undoNoticeSetting(id: string): Promise<{ item: InboxItem | null; unread: number }> {
+	return request(`/api/retainnote/notices/${encodeURIComponent(id)}/undo-setting`, jsonOptions('POST', {}));
 }

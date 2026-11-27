@@ -71,7 +71,7 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 		if (words && words !== selection.text.trim()) lines.push(`其中用户选中的只是这几个字：「${words}」；「这句」「这里」「这个」说的是它们，上面几行是它们所在的段落`); // i18n-ignore: for the AI
 	}
 	if (message) for (const mention of mentions) lines.push(`用 @ 提到的文章：《${mention.title}》，文件 ${mention.path}${briefOf(mention)}`); // i18n-ignore: for the AI
-	if (message && files.length) lines.push('随这句话附上的文件（在本机，用读文件的工具或命令去读）：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
+	if (message && files.length) lines.push('用户随这条消息给你的文件（在本机，用读文件的工具或命令去读）：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
 	if (message && widgets.length) {
 		lines.push('对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note.tell 交给你的：'); // i18n-ignore: for the AI
 		for (const widget of widgets) lines.push(`- 「${widget.title || '交互模块'}」：${widget.state}`); // i18n-ignore: for the AI

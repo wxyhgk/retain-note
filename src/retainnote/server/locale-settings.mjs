@@ -10,6 +10,10 @@ export function retainnoteSettingsFile(projectRoot) {
 	return settingsFile(ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : notesRoot(projectRoot));
 }
 
+function chosenLocale(saved) {
+	return typeof saved === 'string' && availableLocales().some((entry) => entry.id === saved) ? saved : 'system';
+}
+
 /**
  * The language the RetainNote speaks: `locale` in its settings, one of the languages there are (@blog/i18n), or `system`
  * (the default): the first of the browser's that there is.
@@ -22,8 +26,7 @@ export class LocaleSettings {
 
 	/** What is chosen: a language's id, or `system`. */
 	async chosen() {
-		const saved = (await readSettings(this.settingsFile)).locale;
-		return typeof saved === 'string' && availableLocales().some((entry) => entry.id === saved) ? saved : 'system';
+		return chosenLocale((await readSettings(this.settingsFile)).locale);
 	}
 
 	/** The language spoken, for a browser asking for these (its Accept-Language, in order). */
@@ -37,9 +40,13 @@ export class LocaleSettings {
 		return { chosen: await this.chosen(), locales: availableLocales() };
 	}
 
-	async set(choice) {
+	/** `expected` guards an edit or undo against a concurrent change. */
+	async set(choice, { expected } = {}) {
 		if (choice !== 'system' && !availableLocales().some((entry) => entry.id === choice)) throw Object.assign(new Error(t('没有这种语言')), { statusCode: 400 });
 		await updateSettings(this.settingsFile, (settings) => {
+			if (expected !== undefined && chosenLocale(settings.locale) !== expected) {
+				throw Object.assign(new Error(t('语言设置已被修改，请重新查看')), { statusCode: 409 });
+			}
 			const { locale: _, ...rest } = settings;
 			return choice === 'system' ? rest : { ...rest, locale: choice };
 		});

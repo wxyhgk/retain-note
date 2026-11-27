@@ -22,10 +22,6 @@ export type AiPanelHost = {
 	newPage?(title: string, body: string): Promise<void>;
 	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
 	openLines?(slug: string, from: number, to: number): void;
-	/** Whether something is selected in the article open. */
-	hasSelection(): boolean;
-	/** The lines of the article selected (the article saved first, so they are the file's), and the words selected of them; null when none. */
-	selection(): Promise<{ start: number; end: number; text: string; words?: string } | null>;
 	/** `action`: a button in it (打开). */
 	toast(message: string, action?: { label: string; run(): void }): void;
 	/** Runs a command in the 终端 tab (an account's login). */
@@ -87,8 +83,6 @@ export type PanelServices = {
 	/** Asked yes or no (window.confirm: a dialog of the system's in the Mac app). */
 	confirm(message: string): boolean;
 	storage: ChoiceStorage;
-	/** Told each time the selection in the page changes (the document's selectionchange). */
-	onSelectionChange(listener: () => void): void;
 	/** `run` before the next frame is drawn (requestAnimationFrame). */
 	nextFrame(run: () => void): void;
 	/** `run` every `ms` until the function returned is called (setInterval). */
@@ -96,6 +90,8 @@ export type PanelServices = {
 };
 
 export type ArticleRef = { slug: string; title: string };
+export type NoteSelection = { start: number; end: number; text: string; words?: string };
+export type NoteAttachment = { article: ArticleRef; selection?: NoteSelection };
 /** An article as the panel shows one it names: its link, and what its card says of it as the pointer rests on it. */
 export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'description' | 'pubDate' | 'tags' | 'draft' | 'kind' | 'modified'>;
 
@@ -115,11 +111,8 @@ export type PanelState = {
 	full: boolean;
 	/** Floating over the RetainNote (显示方式 › 悬浮). */
 	floating: boolean;
-	/** What is told with what is said: the article open (unless left out), whether something is selected in it (and not left out); the articles named with @ are links in what is written. */
-	article: ArticleRef | null;
-	leftOut: string | null;
-	selected: boolean;
-	selectionLeftOut: boolean;
+	/** The note explicitly attached to this draft, with a snapshot of selected text if given. */
+	note: NoteAttachment | null;
 	/** What is typed. */
 	draft: string;
 	/** Asked to take the keys (focus): counted, so each ask is one. */
@@ -156,13 +149,11 @@ export type Picture = { id: string; blob: Blob; url: string };
 export type Attachment = { id: string; file: File };
 /**
  * Something to say: the words, the articles named with @, the pictures and files (`kept`, `keptFiles`: sent before),
- * what was quoted and pasted; `alone`, told without where the author is (the article open, what is selected in it):
- * 整理成笔记's ask, which says where the note goes itself; `selecting`, queued while something was selected in the
- * article (said with it, so never as words in between).
+ * what was quoted and pasted. The attached note travels with the message, including while it is queued.
  */
 /** Another conversation named with @ in what is said. */
 export type ChatRef = { id: string; title: string };
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; selecting?: boolean };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the

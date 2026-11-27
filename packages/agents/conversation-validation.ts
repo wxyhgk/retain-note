@@ -127,6 +127,7 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 		turn: turnRecordSchema.optional(),
 	}).passthrough(),
 	z.object({ kind: z.literal('message'), id: z.string(), text: z.string(), messageId: stringOrNull.optional(), quiet: z.number().optional() }).passthrough(),
+	z.object({ kind: z.literal('attachment'), id: z.uuid(), name: z.string().min(1), size: z.number().int().nonnegative() }).passthrough(),
 	z.object({ kind: z.literal('thought'), id: z.string(), text: z.string(), messageId: stringOrNull.optional() }).passthrough(),
 	z.object({
 		kind: z.literal('tool'),

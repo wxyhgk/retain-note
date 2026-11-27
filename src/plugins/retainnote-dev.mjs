@@ -39,6 +39,8 @@ import { notesRoot } from '../retainnote/server/notes-root.mjs';
 import { PluginSettings } from '../retainnote/server/plugin-settings.mjs';
 import { AiSettings } from '../retainnote/server/ai/ai-settings.mjs';
 import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-settings.mjs';
+import { CapabilitySettings } from '../retainnote/server/capabilities/package-settings.mjs';
+import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -89,7 +91,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 			if (this.environment.name !== 'client' || !file.startsWith(resolve(this.environment.config.root, 'plugins') + sep)) return;
 			return modules.filter((module) => module.importers.size > 0 || module.isSelfAccepting);
 		},
-		configureServer(server) {
+		async configureServer(server) {
 			sayWhyItEnds();
 			// Browser tests point the RetainNote at a copy of their fixtures instead of blog/.
 			const testBlogRoot = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
@@ -197,7 +199,12 @@ export default function retainnoteDev({ site, builds } = {}) {
 			// The title of an article, as its page says it (a conversation filed by what it was about; a plugin's notice).
 			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const localeSettings = new LocaleSettings(settingsFile);
+			const appearanceSettings = new AppearanceSettings(settingsFile);
+			const embeddingSettings = new EmbeddingSettings(settingsFile);
+			const capabilitySettings = new CapabilitySettings(settingsFile);
+			const disabledCapabilities = await capabilitySettings.disabled();
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
@@ -210,7 +217,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 				// What a plugin tells the author of itself (a calculation over: plugins/job), as the RetainNote's other notices.
 				notify: (notice) => ai.parts.notifier.send(notice),
 				articleTitle,
-			}, { warn: (message) => server.config.logger.warn(`[retainnote] ${message}`), disabled }));
+			}, { warn: (message) => server.config.logger.warn(`[retainnote] ${message}`), disabled, capabilities: ai.parts.capabilities }));
 			// A page app's file changed: its windows load it again (a project app's own server does that for it).
 			const changedApps = new Map();
 			const appListeners = new Set();
@@ -254,6 +261,10 @@ export default function retainnoteDev({ site, builds } = {}) {
 			});
 			// A plugin's file made or removed: what Vite kept of it is forgotten, so that one written again where one was is read anew.
 			const pluginsFolder = resolve(server.config.root, 'plugins') + sep;
+			const refreshServerPlugin = (file) => {
+				if (!file.startsWith(pluginsFolder) || !/^[^/]+\/server\.mjs$/u.test(file.slice(pluginsFolder.length))) return;
+				void plugins.then((kernel) => kernel.refresh()).catch((error) => server.config.logger.warn(`[plugins] ${error.message}`));
+			};
 			const forgetPluginFile = (file) => {
 				if (!file.startsWith(pluginsFolder)) return;
 				const graph = server.environments?.client?.moduleGraph ?? server.moduleGraph;
@@ -261,6 +272,9 @@ export default function retainnoteDev({ site, builds } = {}) {
 			};
 			server.watcher?.on('add', forgetPluginFile);
 			server.watcher?.on('unlink', forgetPluginFile);
+			server.watcher?.on('add', refreshServerPlugin);
+			server.watcher?.on('change', refreshServerPlugin);
+			server.watcher?.on('unlink', refreshServerPlugin);
 
 			// The code and pictures scattered in the notes, gathered (retainnote.notes.* of the 小程序); the fences plugins claim
 			// (molecules, jobs: not code) as the blog's build has them, once that is loaded (never in the way of starting).
@@ -285,7 +299,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 			// set: nothing done), in the background, kept in the notes' .retainnote-cache/ (the browser tests' beside their blog/).
 			const semantic = new SemanticIndex({
 				file: semanticIndexFile(privateRoot),
-				settings: new EmbeddingSettings(settingsFile),
+				settings: embeddingSettings,
 				blogRoot,
 				chatsRoot: chatsRootOf(blogRoot),
 				driveText,
@@ -336,11 +350,13 @@ export default function retainnoteDev({ site, builds } = {}) {
 				projectApps,
 				appCheckpoints,
 				pluginSettings,
-				localeSettings: new LocaleSettings(settingsFile),
+				localeSettings,
+				appearanceSettings,
 				readingBookmarks,
 				aiSettings,
 				agentSettings,
 				...ai.parts,
+				capabilitySettings,
 				toReview,
 				plugins,
 				notesIndex,

@@ -200,3 +200,13 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 ## 插件
 
 计算任务、分子查看器、书签、字数统计等都是插件，放在 `plugins/` 下面。怎么写插件、插件能用哪些服务，见 [plugins/README.md](../plugins/README.md)。
+
+### AI 能力包
+
+能力注册表在 `src/retainnote/server/capabilities/registry.mjs`。注册时声明包的 `id`、整数 `version` 和 `operations`。每项操作声明 `description`、`access`、JSON Schema 格式的 `inputSchema` 和处理函数 `execute(args, context)`。需要单次确认时使用 `permission: 'confirm'`，由宿主提供确认。只读操作默认允许，写操作默认确认。Pi 每轮读取当前已启用的操作，执行前再次校验。
+
+可信服务端插件可声明 `inject: ['capabilities']` 并在 `apply` 里调用 `ctx.capabilities.register(packageDefinition)`。更新插件的 `server.mjs` 会重新加载入口，停用或卸载时撤销注册。给能力升级时递增版本号。能撤销的操作由对应服务记录旧值，例如常规设置从本机「消息」撤销。注册表的授权审计使用操作 ID，不保留参数或返回值。
+
+### 命令隔离
+
+当前命令审计记录适配器上报的执行事件。OS 隔离可用 `@anthropic-ai/sandbox-runtime` 验证，首个验证对象是用独立输出目录和临时文件运行的子进程。SRT 默认允许读取，接入时要显式设置读范围、写范围和网络范围。Pi 目前运行在 RetainNote 服务进程中，Pi 的直接文件工具需要通过受控能力执行，或把 Pi 放到受隔离的子进程后再纳入同一组测试。

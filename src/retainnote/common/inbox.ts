@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
-import { listNotices, readNotices, type InboxEvent, type InboxItem } from '../api/notices.ts';
+import { listNotices, readNotices, undoNoticeSetting, type InboxEvent, type InboxItem } from '../api/notices.ts';
+import { RetainNoteApiError } from '../api/http.ts';
 import { createStore } from './store.ts';
 import { watchNotices } from './disk-events.ts';
 import { systemNotice } from './system-notice.ts';
@@ -13,9 +14,9 @@ import { showToast } from './toast.ts';
  * calculation, the AI done or waiting are said already by the page (job-watch.ts, wiring/ai-chat.ts), once.
  */
 
-export type InboxState = { items: InboxItem[]; unread: number; loaded: boolean; open: boolean };
+export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; loaded: boolean; open: boolean };
 
-export const inbox = createStore<InboxState>({ items: [], unread: 0, loaded: false, open: false });
+export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, loaded: false, open: false });
 
 /** Kinds the page says by itself as they happen: kept in the inbox quietly. */
 const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
@@ -31,6 +32,7 @@ export function noticeKindName(kind: string): string {
 		brief: () => t('简报'),
 		found: () => t('推荐'),
 		'ai-message': () => t('AI 的消息'),
+		'settings-change': () => t('设置'),
 		test: () => t('测试'),
 	};
 	return names[kind]?.() ?? kind;
@@ -61,9 +63,23 @@ export function markRead(ids?: string[]): void {
 	void readNotices(ids).catch(() => {});
 }
 
+export async function undoSettingNotice(id: string): Promise<void> {
+	try {
+		const { item, unread } = await undoNoticeSetting(id);
+		if (item) heard({ type: 'updated', item, unread });
+	} catch (error) {
+		if (error instanceof RetainNoteApiError && [404, 409].includes(error.status)) void load();
+		showToast(error instanceof Error ? error.message : t('没能撤销这条设置修改'), true);
+	}
+}
+
 /** A new one, said if the page does not say it itself. */
 function announce(item: InboxItem): void {
 	if (SAID_BY_THE_PAGE.has(item.kind)) return;
+	if (item.kind === 'settings-change' && inbox.get().canUndoSettings && item.key) {
+		showToast(item.body || item.title, { action: { label: t('撤销'), run: () => void undoSettingNotice(item.id) } });
+		return;
+	}
 	showToast(t('{kind}：{title}', { kind: noticeKindName(item.kind), title: item.title }), { action: { label: t('看看'), run: () => goTo(item) } });
 	// The window behind another app's: the Mac's own notification too (RetainNote.app).
 	if (!document.hasFocus()) systemNotice(item.title, item.body.split('\n').find((line) => line.trim())?.replace(/^[-*]\s+/u, '') ?? '');
@@ -77,6 +93,10 @@ function heard(event: InboxEvent): void {
 		announce(event.item);
 		return;
 	}
+	if (event.type === 'updated') {
+		inbox.set({ items: items.map((item) => (item.id === event.item.id ? event.item : item)), unread: event.unread });
+		return;
+	}
 	const read = new Set(event.ids);
 	inbox.set({ items: items.map((item) => (read.has(item.id) ? { ...item, read: true } : item)), unread: event.unread });
 }
@@ -84,7 +104,7 @@ function heard(event: InboxEvent): void {
 /** Read as it is now (first, and when the window comes back: a server restarted meanwhile told nothing). */
 async function load(): Promise<void> {
 	const shown = await listNotices().catch(() => null);
-	if (shown) inbox.set({ items: shown.items, unread: shown.unread, loaded: true });
+	if (shown) inbox.set({ ...shown, loaded: true });
 }
 
 /** The inbox followed, what notices are about opened by `given`. */

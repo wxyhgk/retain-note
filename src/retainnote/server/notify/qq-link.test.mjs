@@ -166,6 +166,44 @@ test('the bot: a token asked once and again before it ends; identified, heartbea
 	await until(() => qq.state.resumed === 1 && bot.state === 'connected', 'resumed');
 });
 
+test('a local file is delivered only to the account bound in QQ settings', async (t) => {
+	const { qq, link, settingsFile } = await made(t);
+	const file = { name: 'demo.pdf', bytes: Buffer.from('%PDF-1.4\n') };
+	await assert.rejects(link.sendFile(file), { statusCode: 409 });
+	await writeFile(settingsFile, JSON.stringify({ qqBot: { on: true, appId: qq.appId, secret: qq.secret, owner: 'owner', tokenBase: qq.base, apiBase: qq.base } }));
+	await link.start();
+	await until(async () => (await link.shown()).state === 'connected', 'connected');
+	qq.state.proactive = false;
+	await assert.rejects(link.sendFile(file), { code: 40034025 });
+	assert.equal(qq.state.sent.length, 0);
+	const message = qq.say('owner', '帮助');
+	await until(() => qq.state.sent.length === 1, 'reply to the owner');
+	const sent = await link.sendFile(file);
+	assert.equal(sent.id, 'sent-2');
+	assert.equal(qq.state.sent[1].msg_type, 7);
+	assert.equal(qq.state.sent[1].msg_id, message);
+	assert.equal(qq.state.sent[1].msg_seq, qq.state.sent[0].msg_seq + 1);
+	assert.deepEqual(qq.state.sent[1].file, { openid: 'owner', ...file });
+});
+
+test('file delivery switches to proactive on a definite reply expiry and never repeats an uncertain send', async (t) => {
+	const qq = await qqStandIn();
+	t.after(() => qq.close());
+	const bot = new QQBot({ appId: qq.appId, secret: qq.secret, tokenBase: qq.base, apiBases: [qq.base], localOnly: true });
+	const file = { name: 'demo.pdf', bytes: Buffer.from('%PDF-1.4\n') };
+	bot.heard('owner', 'expired');
+	qq.state.expireFileReplies = true;
+	assert.equal((await bot.sendFile('owner', file)).id, 'sent-1');
+	assert.equal(qq.state.sent[0].msg_id, undefined);
+
+	bot.heard('owner', 'recent');
+	qq.state.expireFileReplies = false;
+	qq.state.dropFileReceipt = true;
+	await assert.rejects(bot.sendFile('owner', file));
+	assert.equal(qq.state.sent.length, 2);
+	assert.equal(qq.state.sent[1].msg_id, 'recent');
+});
+
 test('the bot: a wrong secret said, not tried again and again; Markdown refused, text from then on; QQ itself never on a test server', async (t) => {
 	const qq = await qqStandIn({ markdown: false });
 	t.after(() => qq.close());

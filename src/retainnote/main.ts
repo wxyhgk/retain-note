@@ -3,7 +3,8 @@
 // What each feature does with the parts is in wiring/: the pages, the AI in the
 // editor, AI 问答, the drive, the library, the plugins, the page's keys.
 import './locale';
-import { followTheme, toggleTheme } from './common/theme';
+import { followTheme } from './common/theme';
+import { changeAppearance, followAppearance } from './common/appearance';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -109,7 +110,7 @@ providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnab
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
 mountShell(shell, {
 	search: () => quickFind.open(),
-	showView: (view) => showView(view),
+	showView: (view) => view === 'editor' ? showEditor() : showView(view),
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
 	importNotion: () => pages.importNotion(),
@@ -153,6 +154,7 @@ const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 // Light or dark: as chosen (设置 › 外观), or as the system is, followed as it changes.
 followTheme();
 followTextSize();
+followAppearance();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
 // The headings folded in each article, folded again when it is opened (heading-folds.ts).
 const headingFolds = createHeadingFolds(() => madeEditor?.view() ?? null);
@@ -233,6 +235,7 @@ const retainnote: RetainNote = {
 		return filePanel;
 	},
 	title: () => openTitle,
+	showEditor,
 	showView: (view, folder) => showView(view, folder),
 };
 
@@ -674,7 +677,6 @@ const session = new ArticleSession(
 			else readingPlace.show(true);
 			// The files it names, once it is shown (a book's take a while to read).
 			filePanel.sourceChanged();
-			chat.aiPanel.articleShown();
 			reviewing(article.slug);
 			return markdown;
 		},
@@ -710,7 +712,6 @@ const session = new ArticleSession(
 			filesListed = filePanel.show(article.slug);
 			backlinksShown = backlinks.show(article.slug);
 			terminal.showArticle(article.slug);
-			chat.aiPanel.showArticle({ slug: article.slug, title: openTitle });
 			void library.load(article.slug);
 			const url = new URL(window.location.href);
 			url.searchParams.set('article', article.slug);
@@ -728,8 +729,6 @@ const session = new ArticleSession(
 			topBar.showTitle(openTitle);
 			if (session.slug) {
 				articleList.retitled(session.slug, title);
-				// The AI panel's chip of the article open, named anew too (not left as it was till it is taken off and on).
-				chat.aiPanel.showArticle({ slug: session.slug, title: openTitle });
 			}
 		},
 		saved(slug, saved, problems) {
@@ -757,7 +756,7 @@ function useArticleContext(article: ArticlePayload): void {
 }
 
 // The features, once the parts they use are made (wiring/).
-const pages = createPages(retainnote);
+const pages = createPages(retainnote, (selected) => void chat.askNote(selected));
 // 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
 providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(retainnote);
@@ -861,7 +860,7 @@ const quickFind = createQuickFind({
 			{ key: 'retainnote:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
 			{ key: 'retainnote:clip-web', label: t('剪藏网页…'), icon: '⇣', hint: t('网址上的文章存成一个页面'), run: () => void pages.clipWeb() },
 		];
-		const theme = { key: 'retainnote:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
+		const theme = { key: 'retainnote:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: () => changeAppearance({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }) };
 		const spacing = { key: 'retainnote:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
 		const pictures = { key: 'retainnote:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'retainnote:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
@@ -932,7 +931,10 @@ function showView(view: View, folder?: string): void {
 	else if (address.has('pages')) showView('table');
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
-	else if (chatId) chat.openChat(chatId);
+	else if (chatId !== null) {
+		if (chatId) chat.openChat(chatId);
+		else chat.newChat();
+	}
 }
 
 bindPageKeys(session, {
@@ -946,12 +948,19 @@ bindPageKeys(session, {
 	},
 });
 
-const opening = pages.openFromList().then(
+function showInitialArticleError(error: unknown): void {
+	topBar.error(error instanceof Error ? error.message : t('无法连接本地 RetainNote'));
+}
+function showEditor(): void {
+	showView('editor');
+	if (!session.slug) void pages.openFromList().catch(showInitialArticleError);
+}
+const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.openFromList()).then(
 	() => {
 		articleActions.offerPendingUndo();
 		refreshGit();
 	},
-	(error) => topBar.error(error instanceof Error ? error.message : t('无法连接本地 RetainNote')),
+	showInitialArticleError,
 );
 // The page takes over from its picture once it looks the same: the article shown (a long one's first part; the rest
 // comes in after), its files and backlinks listed, its outline drawn.

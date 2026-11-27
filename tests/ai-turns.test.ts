@@ -11,6 +11,7 @@ const user = (id: string, turn?: TurnRecord, steer = false): ConversationItem =>
 const said = (id: string): ConversationItem => ({ kind: 'message', id, text: id });
 const thought = (id: string): ConversationItem => ({ kind: 'thought', id, text: id });
 const read = (id: string): ConversationItem => ({ kind: 'tool', id, title: id, toolKind: 'read', status: 'completed', content: [], locations: [], rawInput: null, output: '', exitCode: null });
+const artifact = (id: string): ConversationItem => ({ kind: 'attachment', id, name: id, size: 12 });
 const shape = (rows: ReturnType<typeof laidOut>) => rows.map((row) => ('work' in row ? `work:${row.work.map((item) => item.id).join(',')}` : 'item' in row ? row.item.id : 'head' in row ? `head:${row.head.id}:${row.head.foldable ? (row.head.open ? 'open' : 'folded') : 'fixed'}` : `switched:${row.switched.agent}/${row.switched.model}`));
 
 test('a finished turn with work: a row over it, folding all its work (its answers stay); the last open till more is said; the author’s choice kept', () => {
@@ -18,6 +19,19 @@ test('a finished turn with work: a row over it, folding all its work (its answer
 	assert.deepEqual(shape(laidOut(items, (_, latest) => latest)), ['u1', 'head:u1:folded', 'm1', 'm2', 'u2', 'head:u2:open', 'work:r2', 'm3']);
 	assert.deepEqual(shape(laidOut(items, (id) => id === 'u1')), ['u1', 'head:u1:open', 'work:t1', 'm1', 'work:r1', 'm2', 'u2', 'head:u2:folded', 'm3']);
 	assert.equal(rowKey(laidOut(items)[1]!), 'head:u1');
+});
+
+test('generated files sit under the final answer and stay visible without an answer', () => {
+	const files = [artifact('report.pdf'), artifact('data.csv')];
+	const work = [said('progress'), files[0]!, user('steer', undefined, true), files[1]!, said('answer')];
+	const active = [user('u', { startedAt: 0 }), ...work];
+	assert.deepEqual(shape(laidOut(active)), ['u', 'progress', 'report.pdf', 'steer', 'data.csv', 'answer']);
+	const finished = [user('u', done()), ...work, user('next', done({ ended: 'stopped' })), artifact('partial.csv')];
+	const rows = laidOut(finished);
+	assert.deepEqual(shape(rows), ['u', 'progress', 'steer', 'answer', 'next', 'partial.csv']);
+	const answer = rows.find((row) => 'item' in row && row.item.id === 'answer');
+	assert.ok(answer && 'item' in answer);
+	assert.deepEqual(answer.attachments, files);
 });
 
 test('turns not folded: going on, stopped, failed, something said in between after its work began; none over a turn with no work, nor one not kept', () => {

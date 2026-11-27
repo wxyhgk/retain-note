@@ -1,10 +1,13 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, ChevronDown, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
+import { BellRing, ChevronDown, Download, Eye, File, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { AsideRecord, ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
+import { fileSize } from '@blog/ui/file-size.mjs';
+import { conversationAttachmentUrl } from '../../api/conversations';
+import { canPreviewChatFile, openChatFilePreview } from '../../files/file-preview';
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
@@ -202,6 +205,31 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 				)}
 			</div>
 		</Collapsible>
+	);
+}
+
+export function Attachment({ item }: { item: Extract<ConversationItem, { kind: 'attachment' }> }) {
+	const { conversation } = useItems();
+	if (!conversation) return null;
+	const url = conversationAttachmentUrl(conversation.id, item.id, item.name);
+	const canPreview = canPreviewChatFile(item.name, item.size);
+	const label = t('下载 {name}', { name: item.name });
+	const info = (
+		<>
+			<File aria-hidden />
+			<span className="ai-download-info">
+				<span className="ai-download-name">{item.name}</span>
+				<span className="ai-download-size">{fileSize(item.size)}</span>
+			</span>
+		</>
+	);
+	return (
+		<div className="ai-download" data-attachment={item.id}>
+			{canPreview ? (
+				<button className="ai-download-main" type="button" title={t('打开 {name}', { name: item.name })} onClick={() => openChatFilePreview(item.name, url)}>{info}</button>
+			) : <span className="ai-download-main">{info}</span>}
+			<a className="ai-download-action" href={url} download={item.name} aria-label={label} title={label}><Download aria-hidden /></a>
+		</div>
 	);
 }
 
@@ -518,6 +546,8 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			return <User item={item} />;
 		case 'message':
 			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} />;
+		case 'attachment':
+			return <Attachment item={item} />;
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':

@@ -1,5 +1,5 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, Newspaper, Space, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { articleGlance, clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';
@@ -35,7 +35,7 @@ function rememberOpened(slug: string): void {
 	keepText(LAST_OPENED, slug);
 }
 
-export function createPages(retainnote: RetainNote) {
+export function createPages(retainnote: RetainNote, askNote: (selected: boolean) => void) {
 	const { session, articleList, articleActions, properties, editorScroll } = retainnote;
 	const slugs = () => articleList.articles().map((article) => article.slug);
 
@@ -578,6 +578,8 @@ export function createPages(retainnote: RetainNote) {
 		};
 		const plugins = (pluginCommands()?.list('page-menu') ?? []).map((command) => ({ label: command.label, icon: command.icon, action: () => runCommand(command, 'page-menu') }));
 		showContextMenu([
+			{ label: t('问这篇'), icon: MessageCircleQuestion, action: () => askNote(false) },
+			...(retainnote.editor.hasSelection() ? [{ label: t('问选中内容'), icon: TextQuote, action: () => askNote(true) }] : []),
 			{ label: favoriteSlugs().includes(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => starPage(article.slug) },
 			{
 				label: properties.isWide() ? t('全宽 ✓') : t('全宽'),

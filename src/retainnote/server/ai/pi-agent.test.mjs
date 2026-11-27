@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,9 +8,22 @@ import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { openGeneratedFile } from '@blog/agents/attachments.mjs';
+import { LocaleSettings } from '../locale-settings.mjs';
+import { AppearanceSettings } from '../appearance-settings.mjs';
+import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
+import { AgentSettings } from './agent-settings.mjs';
+import { AiSettings } from './ai-settings.mjs';
+import { assembleAi } from './assemble.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
+import { CapabilityRegistry } from '../capabilities/registry.mjs';
+
+const REPORT_REQUEST = '把这次计算整理成 PDF 和 CSV';
+const REPORT_PDF = new URL('../../../../tests/e2e/fixtures/office/report.pdf', import.meta.url);
+const REPORT_CSV = 'step,energy\n1,-76.41\n';
+const quoteShell = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /**
  * A service as OpenAI's chat completions (streamed): asked to run something, it calls pi's shell tool, then says what
@@ -18,11 +31,13 @@ import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
  */
 async function fakeService(t, picturePath = '') {
 	const asked = [];
+	const toolsets = [];
 	const server = createServer(async (request, response) => {
 		let body = '';
 		for await (const piece of request) body += piece;
-		const { messages } = JSON.parse(body);
+		const { messages, tools } = JSON.parse(body);
 		asked.push(messages);
+		toolsets.push(tools);
 		if (request.headers.authorization !== 'Bearer good') {
 			response.writeHead(401, { 'content-type': 'application/json' });
 			response.end(JSON.stringify({ error: { message: 'invalid api key' } }));
@@ -53,8 +68,20 @@ async function fakeService(t, picturePath = '') {
 			chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${asked.length}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
 			chunk({}, 'tool_calls');
 		};
+		const promptAt = messages.findLastIndex((message) => message.role === 'user');
+		const report = promptAt >= 0 && text(messages[promptAt]).includes(REPORT_REQUEST);
+		const reportTools = report ? messages.slice(promptAt + 1).filter((message) => message.role === 'tool') : [];
 		if (summarizing) {
 			chunk({ role: 'assistant', content: '## 目标\n之前聊过的要点。' });
+			chunk({}, 'stop');
+		} else if (report && reportTools.length === 0) call('invoke_capability', { id: 'files.workspace', args: {} });
+		else if (report && reportTools.length === 1) {
+			const { path } = JSON.parse(said);
+			call('bash', { command: `cp report-fixture.pdf ${quoteShell(join(path, 'report.pdf'))} && printf %s ${quoteShell(REPORT_CSV)} > ${quoteShell(join(path, 'results.csv'))}` });
+		} else if (report && reportTools.length <= 3) {
+			call('invoke_capability', { id: 'files.show', args: { path: reportTools.length === 2 ? 'report.pdf' : 'results.csv' } });
+		} else if (report) {
+			chunk({ role: 'assistant', content: '报告已生成。' });
 			chunk({}, 'stop');
 		} else if (last.role === 'user' && said.includes('运行')) call('bash', { command: 'echo "mark=$RETAINNOTE_MARK"' });
 		else if (last.role === 'user' && said.includes('读页面')) call('read_page', { slug: 'note-a' });
@@ -62,6 +89,13 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said.includes('推上去')) call('bash', { command: 'git -C . push origin main' });
 		else if (last.role === 'user' && said.includes('删掉旧的')) call('bash', { command: 'cd . && rm -rf old-notes' });
 		else if (last.role === 'user' && said.includes('分头')) call('subagent', { tasks: [{ agent: 'scout', task: '找认证代码' }, { agent: 'planner', task: '定计划' }] });
+		else if (last.role === 'user' && said === 'list fixture capability') call('list_capabilities', { id: 'fixture.read' });
+		else if (last.role === 'user' && said === 'call fixture capability') call('invoke_capability', { id: 'fixture.read', args: {} });
+		else if (last.role === 'user' && said === 'change fixture capability') call('invoke_capability', { id: 'fixture.write', args: { value: 'next' } });
+		else if (last.role === 'user' && said === 'discover settings') call('list_capabilities', { id: 'settings.read' });
+		else if (last.role === 'user' && said === 'read settings') call('invoke_capability', { id: 'settings.read', args: {} });
+		else if (last.role === 'user' && said === 'set dark theme') call('invoke_capability', { id: 'settings.set_theme', args: { theme: 'dark' } });
+		else if (last.role === 'user' && said === 'find output folder') call('invoke_capability', { id: 'files.workspace', args: {} });
 		else {
 			// Slow, to be spoken to meanwhile.
 			if (said.includes('慢慢说')) await new Promise((done) => setTimeout(done, 1500));
@@ -72,7 +106,7 @@ async function fakeService(t, picturePath = '') {
 	});
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	t.after(() => server.close());
-	return { url: `http://127.0.0.1:${server.address().port}/v1`, asked };
+	return { url: `http://127.0.0.1:${server.address().port}/v1`, asked, toolsets };
 }
 
 /** pi's own folder for the test: the service above its only model (with `model`'s fields), chosen. */
@@ -95,6 +129,196 @@ const until = (session, holds) =>
 			queueMicrotask(() => stop());
 		});
 	});
+
+test('pi discovers live capabilities and binds approval and execution to its RetainNote session', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-capabilities-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') };
+	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
+	const verifiedSessions = [];
+	let wrote = '';
+	const capabilities = new CapabilityRegistry({
+		approve: ({ id, context }) => context.requestApproval({ title: `Approve ${id}`, kind: 'edit' }),
+	});
+	const register = (version) => capabilities.register({
+		id: 'fixture',
+		version,
+		operations: {
+			read: {
+				access: 'read',
+				description: 'Read the fixture',
+				inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+				execute(_args, { session }) {
+					verifiedSessions.push(session);
+					return { version };
+				},
+			},
+			write: {
+				access: 'write',
+				description: 'Change the fixture',
+				inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'], additionalProperties: false },
+				execute({ value }, { session }) {
+					verifiedSessions.push(session);
+					wrote = value;
+					return { changed: true };
+				},
+			},
+		},
+	});
+	let session;
+	const sessions = new AgentSessions({
+		binFolder: join(cwd, 'none'),
+		env: process.env,
+		inProcess: (environment) => piInProcess(environment, { capabilities, capabilityContext: () => session && { session } }),
+	});
+	t.after(() => sessions.closeAll());
+	session = await sessions.start({ agent, cwd, env });
+	const tell = async (text) => {
+		session.prompt(text);
+		await until(session, (s) => s.state === 'idle');
+		return session.items.findLast((item) => item.kind === 'tool');
+	};
+	const system = () => JSON.stringify(service.asked.at(-1).find((message) => ['system', 'developer'].includes(message.role)));
+
+	await tell('hello');
+	assert.doesNotMatch(system(), /fixture\.read/u);
+	assert.ok(service.toolsets.at(-1).some((tool) => tool.function.name === 'invoke_capability'));
+	register(1);
+	const listed = await tell('list fixture capability');
+	assert.match(system(), /fixture\.read \(read\), fixture\.write \(write\)/u);
+	assert.match(listed.content[0].content.text, /"inputSchema":/u);
+	register(2);
+	const read = await tell('call fixture capability');
+	assert.equal(read.title, 'fixture.read');
+	assert.equal(read.toolKind, 'read');
+	assert.deepEqual(JSON.parse(read.content[0].content.text), { version: 2 });
+
+	const change = tell('change fixture capability');
+	await until(session, (s) => s.items.some((item) => item.kind === 'permission' && !item.chosen));
+	const permission = session.items.findLast((item) => item.kind === 'permission');
+	assert.equal(permission.title, 'Approve fixture.write');
+	assert.equal(wrote, '');
+	session.answer(permission.id, 'allow');
+	const changed = await change;
+	assert.equal(changed.status, 'completed');
+	assert.equal(changed.rawInput, null);
+	assert.equal(wrote, 'next');
+	assert.deepEqual(verifiedSessions, [session, session]);
+
+	capabilities.unregister('fixture');
+	const unavailable = await tell('call fixture capability');
+	assert.doesNotMatch(system(), /Enabled RetainNote capabilities/u);
+	assert.equal(unavailable.status, 'failed');
+	assert.equal(verifiedSessions.length, 2);
+});
+
+test('assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-assembled-capabilities-')));
+	const blogRoot = join(root, 'blog');
+	await mkdir(blogRoot);
+	const settingsFile = join(root, 'settings.json');
+	const secret = 'test-settings-credential';
+	await writeFile(settingsFile, JSON.stringify({
+		ai: { provider: 'openai', model: 'fixture-vision' },
+		embeddings: { model: 'fixture-embedding', baseUrl: 'https://hidden.example', apiKey: secret },
+	}));
+	const service = await fakeService(t);
+	const ai = assembleAi({
+		projectRoot: root,
+		blogRoot,
+		settingsFile,
+		testing: true,
+		agentSettings: new AgentSettings(settingsFile, { env: {} }),
+		aiSettings: new AiSettings(settingsFile, { env: { OPENAI_API_KEY: secret } }),
+		localeSettings: new LocaleSettings(settingsFile),
+		appearanceSettings: new AppearanceSettings(settingsFile),
+		embeddingSettings: new EmbeddingSettings(settingsFile),
+		drive: { root: async () => null },
+		programEnv: () => ({}),
+		articleTitle: async () => null,
+		warn: (message) => assert.fail(message),
+	});
+	t.after(async () => {
+		ai.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5 });
+	});
+	const { conversations, capabilities, markDesktopTurn, inbox, undoCapabilitySetting } = ai.parts;
+	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
+	const env = {
+		PATH: process.env.PATH,
+		PI_CODING_AGENT_DIR: await piFolder(root, service.url, 'good'),
+		RETAINNOTE_CONVERSATION: 'foreign-conversation',
+	};
+	const session = await conversations.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd: blogRoot, env });
+	const resultOf = async (prompt) => {
+		session.prompt(prompt);
+		await until(session, (current) => current.state === 'idle');
+		const tool = session.items.findLast((item) => item.kind === 'tool');
+		assert.equal(tool.status, 'completed', tool.content[0]?.content.text);
+		return tool.content[0].content.text;
+	};
+
+	const listed = JSON.parse(await resultOf('discover settings'));
+	assert.equal(listed.id, 'settings.read');
+	assert.equal(listed.inputSchema.additionalProperties, false);
+	const output = await resultOf('read settings');
+	const settings = JSON.parse(output);
+	assert.deepEqual(settings.imageModel, { provider: 'openai', model: 'fixture-vision', hasKey: true, keySaved: false });
+	assert.deepEqual(settings.embeddings, { model: 'fixture-embedding', configured: true, keySaved: true });
+	assert.ok(!output.includes(secret));
+	assert.ok(!output.includes('hidden.example'));
+	const { path } = JSON.parse(await resultOf('find output folder'));
+	assert.equal(path, join(root, 'chats', session.id, 'ai', 'work'));
+	assert.ok(existsSync(path));
+
+	session.prompt('set dark theme');
+	await until(session, (current) => current.state === 'idle');
+	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'failed');
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+
+	session.prompt('set dark theme');
+	markDesktopTurn(session, true);
+	await until(session, (current) => current.state === 'idle');
+	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'completed');
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'dark');
+	const { items } = await inbox.list();
+	const change = items.find((item) => item.kind === 'settings-change');
+	assert.ok(change);
+	await undoCapabilitySetting(change.key);
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+
+	// The model stand-in drives the actual in-process Pi, capability registry and session store.
+	await copyFile(REPORT_PDF, join(blogRoot, 'report-fixture.pdf'));
+	const published = [];
+	const stop = session.subscribe((event) => {
+		if (event.type === 'item' && event.item.kind === 'attachment') published.push(event.item);
+	});
+	try {
+		session.prompt(REPORT_REQUEST);
+		markDesktopTurn(session, true);
+		await until(session, (current) => current.state === 'idle');
+	} finally {
+		stop();
+	}
+	assert.match(JSON.stringify(service.asked.find((messages) => messages.some((message) => message.role === 'user' && JSON.stringify(message.content).includes(REPORT_REQUEST)))?.[0]), /files\.workspace first[\s\S]+files\.show/u);
+	assert.deepEqual(published.map(({ name }) => name), ['report.pdf', 'results.csv']);
+	assert.equal(session.items.findLast((item) => item.kind === 'message').text, '报告已生成。');
+	ai.stop();
+	const store = new ChatStore(join(root, 'chats'));
+	const saved = await store.read(session.id);
+	assert.deepEqual(saved.items.filter((item) => item.kind === 'attachment'), published);
+	for (const item of published) {
+		const { handle } = await openGeneratedFile(store.page(session.id), item);
+		try {
+			assert.deepEqual(await handle.readFile(), item.name === 'report.pdf' ? await readFile(REPORT_PDF) : Buffer.from(REPORT_CSV));
+		} finally {
+			await handle.close();
+		}
+	}
+});
 
 test('pi in this process: no process started; words and a command (in the RetainNote’s environment) as an adapter’s; gone on with after a restart; a service that refuses, said', async (t) => {
 	process.env.PI_OFFLINE = '1';

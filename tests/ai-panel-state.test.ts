@@ -82,8 +82,6 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 	const host: AiPanelHost = {
 		article: () => ({ slug: 'a', title: '甲' }),
 		articles: () => pages,
-		hasSelection: () => false,
-		selection: async () => null,
 		toast: (message, action) => {
 			toasts.push(message);
 			if (action) toastActions.set(message, action.run);
@@ -103,7 +101,6 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
 		storage: { get: (key) => kept.get(key) ?? null, set: (key, value) => void (value === null ? kept.delete(key) : kept.set(key, value)) },
-		onSelectionChange: record('onSelectionChange', () => {}),
 		nextFrame: (run) => void frames.push(run),
 		every(run) {
 			timers.add(run);
@@ -129,28 +126,33 @@ async function settled(): Promise<void> {
 
 const claude: ModelChoice = { agent: 'claude', provider: null, value: '', name: 'Claude Code' };
 
-test('the conversation kept from before is followed once the panel is on screen; the selection followed', async () => {
+test('the conversation kept from before is followed once the panel is on screen', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1']);
 	assert.equal(panel.named('startConversation').length, 0);
-	assert.equal(panel.named('onSelectionChange').length, 1);
 	assert.equal(panel.state().conversation?.id, 'c1');
 	assert.deepEqual(panel.state().items, [said('u1', '你好')]);
 });
 
-test('what is said goes to the conversation with the article open and the pages named with @', async () => {
+test('ordinary messages omit the editor article; an explicit note and @ references go with one message', async () => {
 	const panel = await shownPanel();
-	panel.panel.showArticle({ slug: 'a', title: '甲' });
+	panel.actions.type('你好');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.[3], {});
+
+	panel.panel.attachArticle({ slug: 'a', title: '甲' });
 	panel.actions.type('比较一下 [乙](/blog/b/) ');
 	panel.actions.submit();
 	await settled();
-	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { pictures: [], files: [], quotes: [], pastes: [] }]]);
+	assert.deepEqual(panel.named('tellConversation')[1], ['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { pictures: [], files: [], quotes: [], pastes: [] }]);
 	assert.equal(panel.state().draft, '');
+	assert.equal(panel.state().note, null);
 });
 
-test('the article left out is not told', async () => {
+test('removing an attached note also removes its selection', async () => {
 	const panel = await shownPanel();
-	panel.panel.showArticle({ slug: 'a', title: '甲' });
+	panel.panel.attachArticle({ slug: 'a', title: '甲' }, { start: 2, end: 2, text: '要点' });
 	panel.actions.leaveOutArticle();
 	panel.actions.type('你好');
 	panel.actions.submit();
@@ -160,7 +162,6 @@ test('the article left out is not told', async () => {
 
 test('while it works: Enter is words in between (steer), ⌘Enter is queued and said once its turn is over', async () => {
 	const panel = await shownPanel({ items: [said('u1', '开始')] });
-	panel.panel.showArticle({ slug: 'a', title: '甲' });
 	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
 	assert.equal(panel.timers.size, 1, 'how long it has worked, ticked');
 
@@ -182,7 +183,27 @@ test('while it works: Enter is words in between (steer), ⌘Enter is queued and 
 	assert.equal(panel.timers.size, 0, 'the ticking stopped');
 	assert.deepEqual(panel.state().queued, []);
 	const [, id, text, context] = panel.named('tellConversation')[1]!;
-	assert.deepEqual([id, text, context], ['c1', '然后加个图', { article: 'a' }]);
+	assert.deepEqual([id, text, context], ['c1', '然后加个图', {}]);
+});
+
+test('a queued message keeps its own article and selection when another note is attached', async () => {
+	const panel = await shownPanel({ items: [said('u1', '开始')] });
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	const article = { slug: 'a', title: '甲' };
+	const selection = { start: 2, end: 2, text: '要点：有两个', words: '两个' };
+	panel.panel.attachArticle(article, selection);
+	panel.actions.type('解释这一段');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.equal(panel.state().note, null);
+
+	const next = { slug: 'b', title: '乙' };
+	panel.panel.attachArticle(next);
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.slice(1, 4), ['c1', '解释这一段', { article: 'a', selection }]);
+	assert.deepEqual(panel.state().note, { article: next });
 });
 
 test('while it works, one that cannot take words in between has them queued', async () => {
@@ -442,7 +463,7 @@ test('整理成笔记: asked how and where (the page last open first); a new con
 		organize: { style: 'qna', parent: 'a' },
 		answers: { listArticles: async () => (listed++ ? [{ slug: 'a', title: '甲' }, { slug: 'hf-note', title: 'HF 笔记', parent: 'a' }] : [{ slug: 'a', title: '甲' }]) } as unknown as Partial<ConversationApi>,
 	});
-	panel.panel.showArticle({ slug: 'b', title: '乙' });
+	panel.panel.attachArticle({ slug: 'b', title: '乙' });
 	panel.actions.organize();
 	await settled();
 	assert.deepEqual(panel.named('askOrganize')[0]?.[1], { title: '新对话', pages: [{ slug: 'a', title: '甲' }, { slug: 'b', title: '乙' }], parent: 'a' });
@@ -450,7 +471,7 @@ test('整理成笔记: asked how and where (the page last open first); a new con
 	const [told] = panel.named('tellConversation');
 	assert.equal(told?.[1], 'new');
 	assert.equal(told?.[2], organizeAsk('qna', '新对话', { slug: 'a', title: '甲' }));
-	// Told alone: not the article open (乙).
+	// The new conversation carries the requested destination in its prompt.
 	assert.deepEqual(told?.[3], {});
 	assert.deepEqual((told?.[4] as { pastes: string[] }).pastes, ['【作者】推一下 HF\n\n【AI】$F = h + J - K$']);
 	// Its turn over: the page it made under 甲 offered.

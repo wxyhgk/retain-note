@@ -3,13 +3,13 @@ import { draftWords, keepDraft } from '../../common/chat-drafts.ts';
 import type { PanelState } from './panel-types.ts';
 
 /** What is written and not sent: the words, and what goes with them. */
-type Draft = Pick<PanelState, 'draft' | 'pictures' | 'files' | 'quotes' | 'pastes' | 'chats'>;
+type Draft = Pick<PanelState, 'draft' | 'pictures' | 'files' | 'quotes' | 'pastes' | 'chats' | 'note'>;
 
-const EMPTY: Draft = { draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] };
+const EMPTY: Draft = { draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null };
 
-const draftOf = (state: PanelState): Draft => ({ draft: state.draft, pictures: state.pictures, files: state.files, quotes: state.quotes, pastes: state.pastes, chats: state.chats });
-const same = (one: Draft, other: Draft) => one.draft === other.draft && one.pictures === other.pictures && one.files === other.files && one.quotes === other.quotes && one.pastes === other.pastes && one.chats === other.chats;
-const more = (draft: Draft) => draft.pictures.length + draft.files.length + draft.quotes.length + draft.pastes.length + draft.chats.length > 0;
+const draftOf = (state: PanelState): Draft => ({ draft: state.draft, pictures: state.pictures, files: state.files, quotes: state.quotes, pastes: state.pastes, chats: state.chats, note: state.note });
+const same = (one: Draft, other: Draft) => one.draft === other.draft && one.pictures === other.pictures && one.files === other.files && one.quotes === other.quotes && one.pastes === other.pastes && one.chats === other.chats && one.note === other.note;
+const more = (draft: Draft) => Boolean(draft.note) || draft.pictures.length + draft.files.length + draft.quotes.length + draft.pastes.length + draft.chats.length > 0;
 
 /**
  * Each conversation its own draft (after t3code's per-thread composer drafts, the idea only): what is written to one

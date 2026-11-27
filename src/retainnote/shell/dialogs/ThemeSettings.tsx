@@ -1,15 +1,15 @@
-import { useState } from 'react';
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
-import { setTheme, themeChoice, type ThemeChoice } from '../../common/theme';
-import { DEFAULT_TEXT_SIZE, setTextSize, TEXT_SIZES, textSize } from '../../common/text-size';
+import { appearance, changeAppearance } from '../../common/appearance';
+import { useStore } from '../../common/store';
+import type { ThemeChoice } from '../../common/theme';
+import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
 
 /** 设置 › 外观: light, dark, or the system's (followed as it changes); the article's text size; shown at once. */
 export function ThemeSettings() {
-	const [chosen, setChosen] = useState(themeChoice);
-	const [size, setSize] = useState(textSize);
+	const { theme: chosen, textSize: size } = useStore(appearance);
 	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
 		{ id: 'system', label: t('跟随系统'), icon: Monitor },
 		{ id: 'light', label: t('亮色'), icon: Sun },
@@ -29,10 +29,7 @@ export function ThemeSettings() {
 							'flex h-20 flex-col items-center justify-center gap-2 rounded-lg border border-border text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
 							chosen === choice.id && 'border-foreground font-medium text-foreground',
 						)}
-						onClick={() => {
-							setTheme(choice.id);
-							setChosen(choice.id);
-						}}
+						onClick={() => changeAppearance({ theme: choice.id })}
 					>
 						<choice.icon aria-hidden className="size-5" />
 						{choice.label}
@@ -54,10 +51,7 @@ export function ThemeSettings() {
 								'h-8 min-w-12 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
 								size === each && 'border-foreground font-medium text-foreground',
 							)}
-							onClick={() => {
-								setTextSize(each);
-								setSize(each);
-							}}
+							onClick={() => changeAppearance({ textSize: each })}
 						>
 							{each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : each}
 						</button>

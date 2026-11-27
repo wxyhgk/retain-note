@@ -10,7 +10,8 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function pluginRoutes(api, { projectRoot, plugins, pluginSettings }) {
+export function pluginRoutes(api, { projectRoot, plugins, pluginSettings, capabilities, capabilitySettings }) {
+	const canManage = (request) => !request.headers['x-retainnote-remote'];
 	const shown = async (disabled) => {
 		const kernel = await plugins;
 		return {
@@ -28,6 +29,16 @@ export function pluginRoutes(api, { projectRoot, plugins, pluginSettings }) {
 		const disabled = await pluginSettings.setEnabled(id, enabled);
 		await (await plugins).setDisabled(disabled);
 		return shown(disabled);
+	});
+	const packages = (request) => ({ packages: capabilities.packages(), canManage: canManage(request) });
+	api.get('/capability-packages', ({ request }) => packages(request));
+	api.put('/capability-packages', async ({ request, json }) => {
+		if (!canManage(request)) throw refuse(403, t('能力包只能在这台 Mac 上设置'));
+		const { id, enabled } = (await json()) ?? {};
+		if (typeof id !== 'string' || typeof enabled !== 'boolean') throw refuse(400, t('能力包名称或开关值不对'));
+		if (!capabilities.packages().some((entry) => entry.id === id)) throw refuse(404, t('没有叫 {id} 的能力包', { id }));
+		await capabilitySettings.setEnabled(capabilities, id, enabled);
+		return packages(request);
 	});
 
 	for (const method of ['GET', 'POST', 'PUT']) {

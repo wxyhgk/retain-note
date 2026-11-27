@@ -123,6 +123,5 @@ test('what was queued can be said in between (插话) when it is only words', ()
 	assert.equal(steerable(said), true);
 	assert.equal(steerable({ ...said, pastes: ['长的一段'] }), false);
 	assert.equal(steerable({ ...said, mentions: [{ slug: 'a', title: 'A' }] as never }), false);
-	// Queued with something selected in the article: said with it once it is done, never in between without it.
-	assert.equal(steerable({ ...said, selecting: true }), false);
+	assert.equal(steerable({ ...said, note: { article: { slug: 'a', title: 'A' } } }), false);
 });

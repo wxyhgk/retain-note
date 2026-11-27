@@ -1,0 +1,57 @@
+import { t } from '@blog/i18n/index.mjs';
+import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
+import { DEFAULT_TEXT_SIZE, isTheme, isTextSize } from '../common/appearance-values.mjs';
+import { refuse } from './api.mjs';
+
+const EMPTY = { theme: 'system', textSize: DEFAULT_TEXT_SIZE, revision: 0 };
+
+function appearanceOf(settings) {
+	const saved = settings.appearance;
+	return {
+		theme: isTheme(saved?.theme) ? saved.theme : EMPTY.theme,
+		textSize: isTextSize(saved?.textSize) ? saved.textSize : EMPTY.textSize,
+		revision: Number.isSafeInteger(saved?.revision) && saved.revision > 0 ? saved.revision : 0,
+	};
+}
+
+export class AppearanceSettings {
+	#listeners = new Set();
+
+	constructor(settingsFile) {
+		this.settingsFile = settingsFile;
+	}
+
+	async shown() {
+		return appearanceOf(await readSettings(this.settingsFile));
+	}
+
+	subscribe(listener) {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	}
+
+	async set(patch, { seed = false, expected } = {}) {
+		if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw refuse(400, t('外观设置无效'));
+		const keys = Object.keys(patch);
+		if (!keys.length || keys.some((key) => key !== 'theme' && key !== 'textSize')) throw refuse(400, t('外观设置无效'));
+		if (keys.includes('theme') && !isTheme(patch.theme)) throw refuse(400, t('没有这种主题'));
+		if (keys.includes('textSize') && !isTextSize(patch.textSize)) throw refuse(400, t('不支持这个正文字号'));
+		let before;
+		let after;
+		await updateSettings(this.settingsFile, (settings) => {
+			before = appearanceOf(settings);
+			after = before;
+			if (seed && before.revision > 0) return settings;
+			if (expected && keys.some((key) => expected[key] !== before[key])) {
+				throw refuse(409, t('该设置已经被修改，请重新查看'));
+			}
+			if (before.revision > 0 && keys.every((key) => before[key] === patch[key])) return settings;
+			after = { ...before, ...patch, revision: before.revision + 1 };
+			return { ...settings, appearance: after };
+		});
+		if (after !== before) {
+			for (const listener of this.#listeners) listener(after);
+		}
+		return { before, after };
+	}
+}

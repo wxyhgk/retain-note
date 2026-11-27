@@ -5,6 +5,7 @@ import { retainnoteRoot } from '../common/page-errors';
 import { t } from '@blog/i18n/index.mjs';
 import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client';
 import { createAiPanel } from '../ai/ai-panel';
+import type { ArticleRef, NoteSelection } from '../ai/panel/panel-types';
 import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { ContextMenu } from '../shell/ContextMenu';
@@ -14,6 +15,7 @@ import { Toast } from '../shell/Toast';
 import { retainnoteLine } from './retainnote-line';
 import { followTheme } from '../common/theme';
 import { followTextSize } from '../common/text-size';
+import { followAppearance } from '../common/appearance';
 
 /**
  * A window of its own (page/render.tsx renderRetainNoteWindow, 显示方式 › 新窗口): a 小程序 (`?app=<id>&at=<its page>`) or the AI (`?ai`),
@@ -30,6 +32,7 @@ flushSync(() =>
 /** The light or dark the RetainNote was put in (kept by it in localStorage), or the system's, followed here. */
 followTheme();
 followTextSize();
+followAppearance();
 
 const asked = new URLSearchParams(location.search);
 const appId = asked.get('app');
@@ -187,7 +190,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 	frame.src = at.startsWith(home) ? at : home;
 }
 
-type AiState = { article: { slug: string; title: string } | null; hasSelection: boolean; articles: ReturnType<Parameters<typeof createAiPanel>[1]['articles']>; conversation: string | null };
+type AiState = { article: { slug: string; title: string } | null; articles: ReturnType<Parameters<typeof createAiPanel>[1]['articles']>; conversation: string | null };
 
 /** The AI in this window: the panel as the RetainNote has it; what it knows of the article open, asked of the RetainNote. */
 function aiWindow(): void {
@@ -196,14 +199,12 @@ function aiWindow(): void {
 	const pane = document.createElement('section');
 	pane.className = 'ai-pane';
 	body.append(pane);
-	let state: AiState = { article: null, hasSelection: false, articles: [], conversation: null };
+	let state: AiState = { article: null, articles: [], conversation: null };
 	const said = (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true);
 	const panel = createAiPanel(pane, {
 		article: () => state.article,
 		articles: () => state.articles,
 		openArticle: (slug) => void line.call('ai.openArticle', slug).catch(said),
-		hasSelection: () => state.hasSelection,
-		selection: () => line.call('ai.selection'),
 		toast: (message, action) => showToast(message, action ? { action } : false),
 		runInTerminal: (command) => void line.call('ai.runInTerminal', command).catch(said),
 		insert(markdown) {
@@ -218,6 +219,11 @@ function aiWindow(): void {
 	});
 	// ⚙ here: 设置 › AI › 模型和账号 in this window, telling this panel what was saved.
 	provideModels(panel.models);
+	line.on((event, data) => {
+		if (event !== 'ai-note' || !data.article) return;
+		panel.attachArticle(data.article as ArticleRef, (data.selection as NoteSelection | null) ?? undefined);
+		window.focus();
+	});
 	// At work: the RetainNote holds what it changes in the article open, as it does for the AI shown there.
 	let working = false;
 	window.setInterval(() => {
@@ -228,15 +234,13 @@ function aiWindow(): void {
 	panel.setFloating(false);
 	// On screen: the AIs read (a conversation begun if none is shown).
 	panel.shown();
-	/** What the RetainNote has open now: the article, whether something is selected in it; asked again every while. */
+	/** Editor details for opening and inserting, and the conversation to follow when this window opens. */
 	const follow = async () => {
 		try {
 			const now = await line.call<AiState>('ai.state');
 			const before = state;
 			const first = before.conversation === null && now.conversation;
 			state = now;
-			if (now.article?.slug !== before.article?.slug || now.article?.title !== before.article?.title) panel.showArticle(now.article);
-			if (now.hasSelection !== before.hasSelection) panel.articleShown();
 			if (first) await panel.open(now.conversation!);
 		} catch {
 			// The RetainNote shut: what was known stays.
