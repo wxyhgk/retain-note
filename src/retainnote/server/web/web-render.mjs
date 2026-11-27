@@ -15,7 +15,7 @@ const ALL = 35_000;
 const WORDS = 200;
 
 /** A browser to show it in: Playwright's Chromium, else this machine's Chrome. */
-async function launch() {
+export async function launchWebBrowser() {
 	let chromium;
 	try {
 		({ chromium } = await import('playwright-core'));
@@ -39,7 +39,7 @@ async function launch() {
  * @param {{ allowLocal?: boolean }} [options]
  */
 export async function renderInBrowser(url, { allowLocal = false } = {}) {
-	const browser = await launch();
+	const browser = await launchWebBrowser();
 	const timer = new Promise((_resolve, reject) => setTimeout(() => reject(new WebError(t('浏览器 {seconds} 秒还没打开它', { seconds: ALL / 1000 }))), ALL).unref());
 	try {
 		return await Promise.race([timer, (async () => {
