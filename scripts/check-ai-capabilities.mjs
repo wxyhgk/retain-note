@@ -118,6 +118,7 @@ function runBrowser(browser, specs, cases) {
 			env: {
 				...process.env,
 				E2E_ISOLATED: '1',
+				E2E_FILE_ACCEPTANCE: mode === 'phase2' ? '1' : '0',
 				E2E_RUNTIME_CONTROLS: mode === 'baseline' ? '0' : '1',
 				E2E_WORKERS: '1',
 				E2E_PORT: String(port),
