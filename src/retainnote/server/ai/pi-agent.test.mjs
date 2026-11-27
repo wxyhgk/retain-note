@@ -107,6 +107,7 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said === 'list fixture capability') call('list_capabilities', { id: 'fixture.read' });
 		else if (last.role === 'user' && said === 'call fixture capability') call('invoke_capability', { id: 'fixture.read', args: {} });
 		else if (last.role === 'user' && said === 'change fixture capability') call('invoke_capability', { id: 'fixture.write', args: { value: 'next' } });
+		else if (last.role === 'user' && said === 'discover other operations') call('list_capabilities', {});
 		else if (last.role === 'user' && said === 'discover settings') call('list_capabilities', { id: 'settings.read' });
 		else if (last.role === 'user' && said === 'read settings') call('invoke_capability', { id: 'settings.read', args: {} });
 		else if (last.role === 'user' && said === 'set dark theme') call('invoke_capability', { id: 'settings.set_theme', args: { theme: 'dark' } });
@@ -417,6 +418,13 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 	const listed = JSON.parse(await resultOf('discover settings'));
 	assert.equal(listed.id, 'settings.read');
 	assert.equal(listed.inputSchema.additionalProperties, false);
+	const systemPrompt = JSON.stringify(service.asked.at(-1)[0]);
+	assert.match(systemPrompt, /Start at .*\/settings.*write_control/u);
+	assert.doesNotMatch(systemPrompt, /settings\.set_(?:theme|text_size)/u);
+	const other = JSON.parse(await resultOf('discover other operations')).map(({ id }) => id);
+	assert.ok(other.includes('files.workspace'));
+	assert.ok(!other.includes('settings.set_theme'));
+	assert.ok(!other.includes('settings.set_text_size'));
 	const output = await resultOf('read settings', { remote: true });
 	const settings = JSON.parse(output);
 	assert.deepEqual(settings.imageModel, { provider: 'openai', model: 'fixture-vision', hasKey: true, keySaved: false });

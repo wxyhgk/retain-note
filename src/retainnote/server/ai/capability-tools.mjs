@@ -35,8 +35,8 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		{
 			name: LIST,
 			label: t('查看可用能力'),
-			description: 'List live RetainNote control nodes at a path. Omit path for legacy capabilities, optionally selecting one by ID.',
-			parameters: { type: 'object', properties: { path: pathParameter, id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list all operation summaries.' } }, additionalProperties: false },
+			description: 'Discover live RetainNote controls by path. Start at /settings for application settings. Omit path to list other operations, or pass an exact operation ID.',
+			parameters: { type: 'object', properties: { path: pathParameter, id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list operations without state paths.' } }, additionalProperties: false },
 			async execute(_call, { id, path }) {
 				const current = await allowed();
 				if (path !== undefined) return toolResult(registry.listControls(path, options(current)));
@@ -46,7 +46,8 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 					if (!operation) throw new Error(t('这项能力当前不可用'));
 					return toolResult(operation);
 				}
-				return toolResult(entries.map(({ id, version, access, permission, description }) => ({ id, version, access, permission, description })));
+				const mapped = registry.controlStateOperations();
+				return toolResult(entries.filter(({ id }) => !mapped.has(id)).map(({ id, version, access, permission, description }) => ({ id, version, access, permission, description })));
 			},
 		},
 		{
@@ -95,15 +96,16 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 			if (!current) return '';
 			const entries = listed(current);
 			if (entries.length === 0) return '';
-			const operations = entries.map(({ id, access }) => `${id} (${access})`).join(', ');
+			const mapped = registry.controlStateOperations();
+			const operations = entries.filter(({ id }) => !mapped.has(id)).map(({ id, access }) => `${id} (${access})`).join(', ');
 			const delivery = entries.some(({ id }) => id === 'files.workspace') && entries.some(({ id }) => id === 'files.show')
 				? ' When generating files for the user (such as PDF, CSV, or ZIP), call files.workspace first, write the requested files in that directory, then call files.show with { "path": "<file name>" } once for each finished file. Deliver the files before your final answer so the user can open or download them in the chat.'
 				: '';
 			const controls = registry.listControls('/', options(current));
 			const controlSaid = controls.length
-				? ' For application state and switches, call list_capabilities with {"path":"/"} and descend into directories such as /settings. Read a state with read_control and write it with write_control. Call discovered actions using invoke_capability.'
+				? 'For application state and settings, discover paths with list_capabilities. Start at {"path":"/settings"} for application settings, or {"path":"/"} for other controls. Use read_control and write_control for state paths. Use invoke_capability for action nodes. '
 				: '';
-			return `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read its argument schema, then invoke_capability to call it.${delivery}${controlSaid}`;
+			return controlSaid + (operations ? `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read an action’s argument schema.` : '') + delivery;
 		},
 		/** Keep operation arguments out of the panel's saved tool call. */
 		activity(name, args) {
