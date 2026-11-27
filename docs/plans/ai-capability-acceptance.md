@@ -92,3 +92,26 @@ npm run test:ai-capabilities -- phase2
 | `4f25de9` | FILE-01/02 和一期回归 | macOS arm64，Node v26.8.2，隔离服务器，本地模型替身和 PDF、CSV 夹具 | `npm run test:ai-capabilities -- phase2` | Node 39/39、Chromium 9/9、WebKit 9/9，零跳过。报告 `test-results-ai-capabilities/run-qNlSIL/summary.json` |
 
 SET-02 的迁移夹具覆盖只有全局修订号的旧数据。第一次变更时，字段修订号与外观设置在同一次原子写入中持久化。
+
+## CSV 规则扩展
+
+在 Pi 桌面对话中，请 AI 为过渡态计算结果提交预检规则。样板要求运行 ID 非空且唯一、能量为有限十进制数、虚频计数为整数。样板里的第二份 CSV 的第 3 条记录（含表头）包含三项错误。可把 JSON 样板贴进对话，请 Pi 调用 `extensions.propose`。[科研 CSV 样板](../../tests/fixtures/research-csv-rule.json)
+
+打开 RetainNote.app 主窗口的「设置 › 插件 › CSV 规则扩展」。核对列、检查项、正反样例及 SHA-256，点击「批准并启用」。回到原对话，上传 UTF-8 CSV 并请 Pi 用刚批准的规则预检。Pi 从 `/extensions/transition-state-results` 发现动作，结果给出记录号、列名和问题类型。预检仅生成报告，入库需要单独操作。
+
+JSON 保存在笔记目录的 `.retainnote-rule-extensions/`。本版的待审记录和批准状态保存在服务内存中，重启后需要从对话重新提交并批准。审阅需要新版 RetainNote.app 启动该服务。主窗口每次加载时生成的随机令牌经父子进程管道送到服务，批准操作同时核对该令牌和待审摘要。每次预检都会读取规则文件并重新计算摘要。摘要匹配后，预检使用刚核验的同一份字节。摘要变化时拒绝运行。
+
+| 验收 | 操作 | 期望 |
+| --- | --- | --- |
+| EXT-01 | 在同一 Pi 对话提交样板，在设置审阅后上传失败样例 | 无令牌批准返回 403。批准后无需重启或重开会话，Pi 发现动作并报告第三条记录的三项错误 |
+| EXT-02 | 提交错误样例预期、旧摘要和篡改后的文件 | 错误预期拒绝提交。审批旧摘要或篡改文件失败。升级失败时旧版仍可运行 |
+| EXT-03 | 调用不存在的附件、篡改已批准的规则、停用规则 | 任意路径和篡改内容被拒绝。停用后发现和调用立即失效 |
+
+```sh
+node --test src/retainnote/server/capabilities/rule-extensions.test.mjs
+E2E_ISOLATED=1 E2E_PORT=4480 E2E_WORKERS=1 E2E_RUNTIME_CONTROLS=1 \
+  E2E_RULE_REVIEW_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")" \
+  npm run test:e2e -- csv-rule-extension.spec.ts
+```
+
+EXT-01 已在 Chromium 和 Playwright WebKit 通过，使用本地模型替身。原生 macOS 15.3.1 WKWebView 冒烟单独验证实际桌面外壳会生成并交付令牌，同一批准请求缺少令牌时返回 403，带令牌返回 200 且启用样板规则。

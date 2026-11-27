@@ -14,6 +14,7 @@ import { notifyRoutes } from './notify.mjs';
 import { notionRoutes } from './notion.mjs';
 import { reachRoutes } from './reach.mjs';
 import { pluginRoutes } from './plugins.mjs';
+import { ruleExtensionRoutes } from './rule-extensions.mjs';
 import { qqRoutes } from './qq.mjs';
 import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
@@ -68,6 +69,8 @@ import { webRoutes } from './web.mjs';
  * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['hasUndo']} [hasCapabilitySettingUndo]
  * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities
  * @property {import('../capabilities/package-settings.mjs').CapabilitySettings} capabilitySettings
+ * @property {import('../capabilities/rule-extensions.mjs').RuleExtensions} ruleExtensions
+ * @property {(token: unknown) => boolean} [desktopReview]
  * @property {(session: import('@blog/agents/agent-session.mjs').AgentSession, desktop: boolean) => void} [markDesktopTurn]
  * @property {import('../articles/to-review.mjs').ToReview} toReview 待看: the pages an AI made or changed that the author has not looked at (chats/to-review.json)
  * @property {import('../notify/ai-messages.mjs').AiMessages} aiMessages what an AI writes to the author (tell_author), kept from being too many
@@ -107,6 +110,7 @@ export function retainnoteApi(retainnote) {
 	reachRoutes(api, retainnote);
 	automationRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);
+	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview);
 	settingRoutes(api, retainnote);
 	repoRoutes(api, retainnote);
 	notionRoutes(api, retainnote);

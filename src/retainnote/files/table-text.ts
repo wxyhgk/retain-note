@@ -4,11 +4,12 @@
  */
 
 /** The rows and cells of delimited text, quotes as CSV has them (`"a, b"`, `""` for a quote). */
-export function parseDelimited(text: string, delimiter = ','): string[][] {
+export function parseDelimited(text: string, delimiter = ',', { strict = false } = {}): string[][] {
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let cell = '';
 	let quoted = false;
+	let closedQuote = false;
 	const source = text.replace(/^﻿/u, '');
 	for (let at = 0; at < source.length; at += 1) {
 		const char = source[at]!;
@@ -16,28 +17,36 @@ export function parseDelimited(text: string, delimiter = ','): string[][] {
 			if (char === '"' && source[at + 1] === '"') {
 				cell += '"';
 				at += 1;
-			} else if (char === '"') quoted = false;
+			} else if (char === '"') {
+				quoted = false;
+				closedQuote = true;
+			}
 			else cell += char;
 			continue;
 		}
+		if (strict && (closedQuote && char !== delimiter && char !== '\n' && char !== '\r' ||
+			char === '"' && cell !== '')) throw new SyntaxError('Unexpected CSV quote');
 		if (char === '"' && cell === '') quoted = true;
 		else if (char === delimiter) {
 			row.push(cell);
 			cell = '';
+			closedQuote = false;
 		} else if (char === '\n' || char === '\r') {
 			if (char === '\r' && source[at + 1] === '\n') at += 1;
 			row.push(cell);
 			rows.push(row);
 			row = [];
 			cell = '';
+			closedQuote = false;
 		} else cell += char;
 	}
-	if (cell !== '' || row.length) {
+	if (strict && quoted) throw new SyntaxError('Unclosed CSV quote');
+	if (cell !== '' || row.length || strict && closedQuote) {
 		row.push(cell);
 		rows.push(row);
 	}
 	// Rows of nothing at the end (a last newline, a sheet's empty rows) are not the table's.
-	while (rows.length && rows[rows.length - 1]!.every((value) => value.trim() === '')) rows.pop();
+	while (!strict && rows.length && rows[rows.length - 1]!.every((value) => value.trim() === '')) rows.pop();
 	return rows;
 }
 

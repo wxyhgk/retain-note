@@ -8,10 +8,12 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startRetainNote } from '../../src/retainnote/serve.mjs';
+import { desktopReview } from '../../src/retainnote/server/capabilities/desktop-review.mjs';
 import { ownEnv } from '../../src/retainnote/server/own-names.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
@@ -82,7 +84,11 @@ for (const name of readdirSync(join(repository, 'node_modules'))) {
 const vite = { cacheDir: join(repository, 'node_modules', cacheName), ...(isolated ? { server: { fs: { allow: [root, repository] } } } : {}) };
 // The RetainNote's own server (src/retainnote/serve.mjs), as RetainNote.app runs it.
 // The sources, as the tests change them; the built RetainNote when asked (RETAINNOTE_CLIENT=built, docs/development.md).
-const server = await startRetainNote({ root, port, logLevel: 'warn', strictPort: true, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
+const reviewFixture = piFixture && process.env.E2E_RULE_REVIEW_TOKEN;
+const reviewPipe = reviewFixture ? new PassThrough() : null;
+const review = reviewPipe ? desktopReview(reviewPipe) : undefined;
+if (reviewPipe) reviewPipe.write('retainnote-review ' + reviewFixture + '\n');
+const server = await startRetainNote({ root, port, logLevel: 'warn', strictPort: true, desktopReview: review, client: ownEnv('CLIENT') === 'built' ? 'built' : 'dev', vite }).then((started) => ({ stop: started.close }));
 console.log(`retainnote e2e server on http://localhost:${port}, articles in ${articles}${isolated ? `, root ${root}` : ''}`);
 
 const stop = async () => {
