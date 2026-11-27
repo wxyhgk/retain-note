@@ -27,6 +27,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {string | null} key
  * @property {string | null} conversation the AI panel's conversation it is about
  * @property {string | null} page the page (an article's folder) it is about
+ * @property {'undone' | 'unavailable'} [settingUndo]
  */
 
 /** The latest kept. */
@@ -48,7 +49,7 @@ export class NoticeInbox {
 		this.max = max;
 	}
 
-	/** Told `{ type: 'added', item }` or `{ type: 'read', ids, unread }`; returns the function that stops it. */
+	/** Told when an item is added, updated or read. Returns the function that stops it. */
 	subscribe(listener) {
 		this.#listeners.add(listener);
 		return () => this.#listeners.delete(listener);
@@ -95,7 +96,7 @@ export class NoticeInbox {
 	/**
 	 * A notice kept (and followers told), as the notifier handled it (`outcome`); one with a key kept already is not
 	 * kept again (null then). `read`: kept as read (said to the author already, by the page they are at).
-	 * @param {import('./notifier.mjs').Notice} notice
+	 * @param {import('./notifier.mjs').Notice | { kind: 'settings-change', title: string, body: string, key: string, conversation?: string | null, page?: string | null }} notice
 	 * @param {string} outcome
 	 * @param {{ read?: boolean }} [options]
 	 * @returns {Promise<InboxItem | null>}
@@ -130,6 +131,22 @@ export class NoticeInbox {
 
 	async unread() {
 		return (await this.#read()).filter((item) => !item.read).length;
+	}
+
+	/** @param {string} id @param {'undone' | 'unavailable'} settingUndo */
+	async markSettingUndo(id, settingUndo) {
+		const item = await this.#change((items) => {
+			const at = items.findIndex((item) => item.id === id && item.kind === 'settings-change');
+			if (at < 0) return null;
+			const before = items[at];
+			if (before.settingUndo === 'undone') return before;
+			const next = { ...before, settingUndo, read: true };
+			items[at] = next;
+			return next;
+		});
+		const unread = await this.unread();
+		if (item) this.#tell({ type: 'updated', item, unread });
+		return { item, unread };
 	}
 
 	/** Items read (`ids`; none: all of them, 全部已读). Resolves with how many are left unread. */

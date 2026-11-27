@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { notifyRoutes } from '../routes/notify.mjs';
 import { AiMessages } from './ai-messages.mjs';
 import { NoticeInbox } from './notice-inbox.mjs';
 import { Notifier } from './notifier.mjs';
@@ -118,4 +119,44 @@ test('the inbox with no file: kept in memory', async () => {
 	await inbox.add({ kind: 'test', title: '测试' }, 'sent');
 	assert.equal((await inbox.list()).unread, 1);
 	assert.equal((await inbox.list()).items[0].title, '测试');
+});
+
+test('settings undo is local, marks the original notice and follows it across windows', async (t) => {
+	const { inbox, notifier, file, heard } = await made(t);
+	const setting = await inbox.add({ kind: 'settings-change', key: 'change-1', title: 'Language', body: 'system to zh-CN' }, 'here');
+	const other = await inbox.add({ kind: 'test', title: 'Other notice' }, 'here');
+	const routes = new Map();
+	const api = Object.fromEntries(['get', 'post', 'put'].map((method) => [method, (path, run) => routes.set(`${method} ${path}`, run)]));
+	const calls = [];
+	notifyRoutes(api, {
+		notifier,
+		inbox,
+		aiMessages: new AiMessages({ notifier }),
+		undoCapabilitySetting: async (key) => {
+			calls.push(key);
+			if (key === 'change-expired') throw Object.assign(new Error('Expired'), { statusCode: 404 });
+			return { undone: true, group: 'locale', changes: [] };
+		},
+	});
+	const list = (headers) => routes.get('get /notices')({ request: { headers } });
+	const undo = (id, headers = {}) => routes.get('post /notices/:id/undo-setting')({ request: { headers }, params: { id } });
+	assert.equal((await list({})).canUndoSettings, true);
+	assert.equal((await list({ 'x-retainnote-remote': '1' })).canUndoSettings, false);
+	await assert.rejects(undo(setting.id, { 'x-retainnote-remote': '1' }), { statusCode: 403 });
+	await assert.rejects(undo(other.id), { statusCode: 404 });
+	assert.deepEqual(calls, []);
+
+	const result = await undo(setting.id);
+	assert.deepEqual(result, { item: { ...setting, settingUndo: 'undone', read: true }, unread: 1 });
+	assert.deepEqual(heard.at(-1), { type: 'updated', ...result });
+	assert.deepEqual(await undo(setting.id), result);
+	assert.deepEqual(calls, ['change-1']);
+	const restored = await new NoticeInbox({ file }).list();
+	assert.deepEqual(restored, { items: [other, result.item], unread: 1 });
+
+	const expired = await inbox.add({ kind: 'settings-change', key: 'change-expired', title: 'Old setting', body: '' }, 'here');
+	await assert.rejects(undo(expired.id), { statusCode: 404 });
+	assert.equal((await inbox.list()).items[0].settingUndo, 'unavailable');
+	await assert.rejects(undo(expired.id), { statusCode: 409 });
+	assert.deepEqual(calls, ['change-1', 'change-expired']);
 });
