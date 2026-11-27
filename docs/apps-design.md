@@ -110,13 +110,21 @@ RetainNote 怎么跑它：
 
 每个应用在笔记目录的 `app-data/<id>/` 保存自己的数据。数据和应用源码分别管理，恢复代码检查点只恢复代码。宿主提供 JSON 和二进制文件读写，原子替换文件并使用修订号防止多窗口覆盖。React 模板共用桥接类型，代码仓和笔记目录分开也能启动。窗口切换后由应用从已保存的数据恢复筛选、草稿和打开位置。
 
-科研 CSV 应用先验证一个完整场景。用户在界面导入结果并预检。关闭窗口后，Pi 从 `/apps/<id>/` 找到批次状态和预检动作，读取同一份应用数据，调用同一个 CSV 校验器。能力由宿主按清单校验和注册。停用或移除能力后，路径和旧操作 ID 都不能调用。
+科研 CSV 应用验证一个完整场景。用户在界面导入结果并预检。关闭窗口后，Pi 从 `/apps/research-csv/` 读取 `status` 和 `batch`，再按 `preflight` 节点的操作 ID 调用。界面和 Pi 使用同一份应用数据和同一个 CSV 校验器。首版由宿主管理只读能力，应用在 `app.json` 的 `capabilities` 声明 `status` 和 `csv-preflight`。声明能力的应用 ID 须以字母开头。停用后，Pi 无法发现路径或通过旧操作 ID 调用。
 
 | 验收 | 通过条件 |
 | --- | --- |
 | 应用数据 | JSON 和二进制经过实际桥接读写，刷新、切换窗口、服务重启后仍可读取。旧修订写入报告冲突，数据内容保持为最近成功保存的版本 |
 | React 模板 | 在与代码仓分开的笔记目录新建 React 应用，应用能启动并调用类型化的数据接口 |
-| AI 控制 | 导入包含错误的 CSV 后关闭应用窗口，在原 Pi 对话发现控件并取得与界面一致的记录号、列名和问题类型。停用后重新发现及直接调用均失败 |
+| AI 控制 | 导入包含错误的 CSV 后关闭应用窗口，Pi 取得与界面一致的记录号、列名和问题类型。在同一对话验证停用后重新发现及直接调用均失败。新增、更改和移除清单能力均即时反映在宿主的能力包列表 |
+
+在 `010fe7d` 上，相关后端测试 47 项通过，CSV 控制面在隔离 Chromium 和 Playwright WebKit 各通过 1 项。应用数据跨窗口、页面热重载和 React 模板在集成分支上另有两种浏览器各 3 项通过。CSV 测试使用进程内 Pi 和本地模型替身，原生 RetainNote.app 待实测。
+
+```sh
+node --test src/retainnote/server/apps/*.test.mjs src/retainnote/server/capabilities/*.test.mjs
+E2E_ISOLATED=1 E2E_PORT=4740 E2E_WORKERS=1 E2E_RUNTIME_CONTROLS=1 \
+  npm run test:e2e -- app-capabilities.spec.ts --browser webkit
+```
 
 下一轮给显式启用托管的后端分配独立 loopback 端口，通过 `/retainnote-apps/<id>/api/` 转发，显示后端健康状态和重启结果。两个应用同时运行时，停止其中一个只影响它自己的 API。共享 hooks 和界面组件从样板中有复用需求的部分提取。调用日志先展示方法、耗时和结果，便于从窗口和 `app_status` 排查。
 
