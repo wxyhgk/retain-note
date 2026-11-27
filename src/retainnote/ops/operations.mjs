@@ -4,7 +4,7 @@
 
 const slug = { type: 'string', description: '页面的文件夹名（blog/<文件夹名>/），也是它网址的最后一段' }; // i18n-ignore: for the AI
 /** A row's values, when the page above is a database. */
-const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：键是数据库的列名；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
+const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
 const text = (description) => ({ type: 'string', description });
 
 /**
@@ -101,6 +101,8 @@ export const OPERATIONS = [
 			type: 'object',
 			properties: {
 				title: text('标题'), // i18n-ignore: for the AI
+				description: text('页面简介'), // i18n-ignore: for the AI
+				tags: { type: 'array', items: { type: 'string' }, description: '页面标签' }, // i18n-ignore: for the AI
 				parent: text('上级页面的文件夹名；不给就放在最上层'), // i18n-ignore: for the AI
 				body: text('正文 Markdown（属性之后的全部内容）'), // i18n-ignore: for the AI
 				slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI

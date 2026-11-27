@@ -75,13 +75,18 @@ function linkedFrom(page, slug, title, after) {
 }
 
 /** A database row's values, `given` put over `kept` (null, '' or nothing takes one away); a value not a record given is an error. */
-function rowValues(kept, given) {
-	if (given === undefined || given === null) return { ...kept };
-	if (typeof given !== 'object' || Array.isArray(given)) throw new RetainNoteOpsError(t('props 要写成 {"列名": 值}'));
+async function rowValues(databases, parent, kept, given) {
+	if (!given || typeof given !== 'object' || Array.isArray(given)) throw new RetainNoteOpsError(t('props 要写成 {"列名": 值}'));
+	const config = parent && await databases.config(parent);
+	if (!config) throw new RetainNoteOpsError(t('只有数据库的行有 props：parent 要给数据库页面（type: database）'));
+	const columns = new Set(config.columns.map(({ name }) => name));
+	for (const name of Object.keys(given)) {
+		if (!columns.has(name)) throw new RetainNoteOpsError(t('数据库没有列「{name}」', { name }));
+	}
 	const values = { ...kept };
 	for (const [column, value] of Object.entries(given)) {
 		if (value === null || value === undefined || value === '') delete values[column];
-		else values[column] = value;
+		else Object.defineProperty(values, column, { value, enumerable: true, writable: true, configurable: true });
 	}
 	return values;
 }
@@ -142,11 +147,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	};
 	const address = (page) => articleAddress(page.kind, page.slug);
 	/** A change written by these operations: what was there kept in the page's history first, as the RetainNote keeps it. */
-	const write = async (slug, next) => {
-		const { source, revision } = await articles.read(slug);
-		if (next === source) return;
-		await history.keep(slug, source, 'before-change');
-		await articles.save(slug, { source: next, expectedRevision: revision });
+	const write = async (slug, next, original) => {
+		const { revision } = original ?? await articles.read(slug);
+		await articles.save(slug, { source: next, expectedRevision: revision }, { before: (source) => history.keep(slug, source, 'before-change') });
 	};
 
 	return {
@@ -284,26 +287,20 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * (`note-…`) unless `slug` is given; it gets one read from its title when
 		 * it is published. Files of the parent its body names (`./img/…`) are copied in.
 		 */
-		/** @param {{ title: string, parent?: string, body?: string, slug?: string, props?: Record<string, unknown>, link?: boolean, link_after?: string }} args */
-		async createPage({ title, parent = '', body = '', slug, props, link = true, link_after: after = '' }) {
+		/** @param {{ title: string, parent?: string, body?: string, slug?: string, description?: string, tags?: string[], props?: Record<string, unknown>, link?: boolean, link_after?: string }} args */
+		async createPage({ title, parent = '', body = '', slug, description, tags, props, link = true, link_after: after = '' }) {
 			if (!title?.trim()) throw new RetainNoteOpsError(t('标题不能为空'));
 			const all = await pages();
 			const above = parent ? all.find((page) => page.slug === parent) : null;
 			if (parent && !above) throw new RetainNoteOpsError(t('上级页面 {parent} 不存在', { parent }));
 			// Values are a row's: under a database.
-			if (props !== undefined && above?.type !== 'database') throw new RetainNoteOpsError(t('只有数据库的行有 props：parent 要给数据库页面（type: database）'));
+			const values = props === undefined ? undefined : await rowValues(databases, parent, {}, props);
 			const folder = slug || freeSlug(autoSlug(), all.map((page) => page.slug));
 			// Where the page above links to it, found before it is made (words of it not there: nothing made).
 			const linked = parent && link !== false && above?.type !== 'database' ? linkedFrom(await articles.read(parent), folder, title.trim(), after) : null;
-			await articles.create({ slug: folder, title: title.trim(), parent, body, files: parent ? filesNamed(body) : [] });
+			await articles.create({ slug: folder, title: title.trim(), parent, body, description, tags, props: values, files: parent ? filesNamed(body) : [] });
 			// Linked from the page above, as Notion's page block (a database's rows are not: its table lists them).
 			if (linked) await write(parent, linked);
-			// Its values (those with nothing in them not written).
-			const values = rowValues({}, props);
-			if (Object.keys(values).length) {
-				const { source, revision } = await articles.read(folder);
-				await articles.save(folder, { source: setFrontmatterProps(source, values), expectedRevision: revision });
-			}
 			return { slug: folder, address: `/blog/${folder}/`, parent, ...(linked ? { linked: true } : {}) };
 		},
 
@@ -380,7 +377,8 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		/** @param {{ slug: string, body?: string, title?: string, description?: string, tags?: string[], icon?: string, props?: Record<string, unknown> }} args */
 		async updatePage({ slug, body, title, description, tags, icon, props }) {
-			const { source, properties } = await articles.read(slug);
+			const original = await articles.read(slug);
+			const { source, properties } = original;
 			let next = source;
 			if (title !== undefined || description !== undefined || tags !== undefined || icon !== undefined) {
 				next = updateRetainNoteFrontmatter(next, {
@@ -393,10 +391,11 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			}
 			if (body !== undefined) next = replaceRetainNoteDocumentBody(parseRetainNoteDocument(next), `${body.replace(/\s*$/u, '')}\n`);
 			if (props !== undefined) {
-				const values = rowValues(parseArticleSource(source).frontmatter?.props ?? {}, props);
+				const frontmatter = parseArticleSource(source).frontmatter;
+				const values = await rowValues(databases, frontmatter?.parent, frontmatter?.props ?? {}, props);
 				next = setFrontmatterProps(next, Object.keys(values).length ? values : null);
 			}
-			await write(slug, next);
+			await write(slug, next, original);
 			return { slug, problems: (await articles.read(slug)).problems };
 		},
 
