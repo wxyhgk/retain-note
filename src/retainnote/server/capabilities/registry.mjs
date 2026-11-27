@@ -173,6 +173,17 @@ export class CapabilityRegistry {
 		return [...children.values()].sort((left, right) => left.path.localeCompare(right.path));
 	}
 
+	/** Operation IDs already exposed as state paths. Actions still use invoke. */
+	controlStateOperations() {
+		const ids = new Set();
+		for (const [, node] of this.#controls()) {
+			if (!node.read) continue;
+			ids.add(node.read.id);
+			if (node.write) ids.add(node.write.id);
+		}
+		return ids;
+	}
+
 	#control(path) {
 		if (!validPath(path)) throw new CapabilityError('invalid_input', t('无效的控制路径'));
 		for (const [name, node] of this.#controls()) {
