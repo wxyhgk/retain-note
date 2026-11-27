@@ -86,6 +86,8 @@ npm run test:ai-capabilities -- phase2
 | 提交 | 用例编号 | 环境及夹具 | 命令或手工步骤 | 结果及证据 |
 | --- | --- | --- | --- | --- |
 | `9a57bc1` | VFS-01/02、AUTH-01/02、HOT-01、SET-01/02/03 | macOS arm64，Node v26.8.2，隔离服务器，测试笔记和本地模型替身 | `npm run test:ai-capabilities -- phase1` | Node 38/38、Chromium 8/8、WebKit 8/8，零跳过。报告 `test-results-ai-capabilities/run-x50nv9/summary.json` |
-| `9a57bc1` | 原生桌面冒烟 | macOS WKWebView 与隔离版 RetainNote.app | 两窗口设置同步与撤销 | 未验证 |
+| `2ebc338` | Rust 终端宿主 | macOS arm64，独立 worktree，测试目录 | `npm run terminal:build`，随后 `node --test src/retainnote/server/system/terminal-host.test.mjs` | 3/3 通过，含全仓回归时跳过的 shell ticket 测试 |
+| `2ebc338` | 原生桌面冒烟 | macOS 15.3.1，隔离版 RetainNote.app，原生 WKWebView，打包前端，本地模型替身 | 测试脚本打开主窗口与 AI 独立窗口，提交设置请求，点击消息盒两条撤销按钮 | 两窗口从亮色和 16px 更新为暗色和 18px，依次撤销后恢复为亮色和 16px。窗口读取主题和字号 CSS 变量 |
+| `2ebc338` | 真实模型选路观察 | 进程内 Pi，Claude Haiku 5.5，隔离设置 | 「把主题改成暗色，字号调成 18。」 | 一轮同时完成两项设置修改。模型先按 ID 查询两个旧操作，随后分别用 `invoke_capability` 调用 |
 
 SET-02 的迁移夹具覆盖只有全局修订号的旧数据。第一次变更时，字段修订号与外观设置在同一次原子写入中持久化。
