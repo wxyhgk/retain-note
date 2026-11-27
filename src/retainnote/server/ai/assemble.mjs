@@ -4,6 +4,12 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
+import { CapabilityRegistry } from '../capabilities/registry.mjs';
+import { createSettingsCapability } from '../capabilities/settings.mjs';
+import { conversationFilesCapability } from '../capabilities/files.mjs';
+import { createBrowserCapability } from '../capabilities/browser.mjs';
+import { createPagesCapability } from '../capabilities/pages.mjs';
+import { ShellAudit } from '../system/shell-audit.mjs';
 import { AiMessages } from '../notify/ai-messages.mjs';
 import { automationNotice } from '../notify/automation-notices.mjs';
 import { DailyBrief, scheduledToday, waitingIn } from '../notify/daily-brief.mjs';
@@ -52,6 +58,11 @@ import { filesByPage } from '../articles/to-review.mjs';
  *   settingsFile: string,
  *   testing: boolean,
  *   agentSettings: import('./agent-settings.mjs').AgentSettings,
+ *   aiSettings: import('./ai-settings.mjs').AiSettings,
+ *   localeSettings: import('../locale-settings.mjs').LocaleSettings,
+ *   embeddingSettings: import('../semantic/embedding-settings.mjs').EmbeddingSettings,
+ *   articles: import('../articles/article-repository.mjs').ArticleRepository,
+ *   disabledCapabilities?: string[],
  *   drive: import('../drive/drive.mjs').Drive,
  *   programEnv: (slug: string | null, driveRoot: string | null) => Record<string, string>,
  *   articleTitle: (slug: string) => Promise<string | null>,
@@ -59,7 +70,7 @@ import { filesByPage } from '../articles/to-review.mjs';
  *   toReview?: import('../articles/to-review.mjs').ToReview | null,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, drive, programEnv, articleTitle, warn, toReview = null }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, embeddingSettings, articles, disabledCapabilities, drive, programEnv, articleTitle, warn, toReview = null }) {
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -73,7 +84,21 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 	setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
 	// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
-	const inProcess = async (env) => (await import('./pi-agent.mjs')).piInProcess(env);
+	const inProcess = async (env) => {
+		const id = ownEnv('CONVERSATION', env);
+		const { piInProcess } = await import('./pi-agent.mjs');
+		return piInProcess(env, {
+			capabilities,
+			capabilityContext: () => {
+				if (!id) return null;
+				try {
+					return { session: conversations.get(id), readOnly: fromQQ.has(id) || automating.has(id) };
+				} catch {
+					return null;
+				}
+			},
+		});
+	};
 	// The agents told where the author is as the RetainNote says it (retainnote-agents.mjs: the article open, its ai/brief.md).
 	// What each of their turns used, as the agent says it (设置 › AI › 用量), in the RetainNote's cache (out of git).
 	const aiUsage = new AiUsage(resolve(projectRoot, '.retainnote-cache', 'ai-usage.jsonl'));
@@ -92,6 +117,24 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const automating = new Set();
 	// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
 	const fromQQ = new Set();
+	const panelModels = new PanelModels(settingsFile);
+	const capabilities = new CapabilityRegistry({
+		disabled: disabledCapabilities,
+		approve: ({ id, access, context }) => context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' }),
+	});
+	const settingsCapability = createSettingsCapability({
+		localeSettings,
+		notifier,
+		aiSettings,
+		embeddingSettings,
+		panelModels,
+		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
+	});
+	capabilities.register(settingsCapability.capability);
+	capabilities.register(conversationFilesCapability());
+	capabilities.register(createBrowserCapability());
+	capabilities.register(createPagesCapability(articles));
+	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
 	const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 	// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
@@ -144,6 +187,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				.catch(() => {});
 		},
 		changed: (session, event) => {
+			shellAudit.observe(session, event);
 			sessionNotices.changed(session, event);
 			reviewed(session, event);
 		},
@@ -152,7 +196,6 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// asks only a stand-in on this machine.
 	const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: testing });
 	settled.on((session) => chatDigest.settled(session));
-	const panelModels = new PanelModels(settingsFile);
 	// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
 	// The browser tests' asks only a stand-in on this machine, and archives nothing on its own.
 	const chatFiling = new ChatFiling({
@@ -194,7 +237,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest },
+		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, undoCapabilitySetting: settingsCapability.undo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

@@ -5,13 +5,18 @@ const LIST = 'list_capabilities';
 const INVOKE = 'invoke_capability';
 
 function toolResult(value) {
+	const image = value?.image;
+	if (image?.mediaType === 'image/png' && typeof image.data === 'string') {
+		const { image: _image, ...metadata } = value;
+		return { content: [{ type: 'text', text: JSON.stringify(metadata) }, { type: 'image', mimeType: image.mediaType, data: image.data }], details: undefined };
+	}
 	const text = JSON.stringify(value ?? null, null, 2);
 	return { content: [{ type: 'text', text: text.length <= RESULT_LIMIT ? text : `${text.slice(0, RESULT_LIMIT)}\n…` }], details: undefined };
 }
 
 /** Pi's entry points into the registry. The host supplies the session and approval callback. */
 export function capabilityTools(registry, { context, readOnly, requestApproval }) {
-	const listed = () => registry.list().filter((operation) => !readOnly || operation.access === 'read');
+	const listed = (current) => registry.list().filter((operation) => !(readOnly || current?.readOnly) || operation.access === 'read');
 	const allowed = async () => {
 		const current = await context?.();
 		if (!current) throw new Error(t('当前对话无法使用这项能力'));
@@ -24,8 +29,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 			description: 'List enabled RetainNote capabilities, or look up the argument schema for a single operation by its ID.',
 			parameters: { type: 'object', properties: { id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list all operation summaries.' } }, additionalProperties: false },
 			async execute(_call, { id }) {
-				await allowed();
-				const entries = listed();
+				const entries = listed(await allowed());
 				if (id !== undefined) {
 					const operation = entries.find((entry) => entry.id === id);
 					if (!operation) throw new Error(t('这项能力当前不可用'));
@@ -53,7 +57,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 					...current,
 					signal,
 					requestApproval: (request) => requestApproval(call, request, signal),
-				}, { readOnly });
+				}, { readOnly: readOnly || current.readOnly });
 				return toolResult(result);
 			},
 		},
@@ -63,7 +67,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		async prompt() {
 			const current = await context?.();
 			if (!current) return '';
-			const entries = listed();
+			const entries = listed(current);
 			if (entries.length === 0) return '';
 			const operations = entries.map(({ id, access }) => `${id} (${access})`).join(', ');
 			return `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read its argument schema, then invoke_capability to call it.`;
