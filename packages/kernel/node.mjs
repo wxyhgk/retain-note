@@ -89,6 +89,55 @@ export async function serverKernel(root, server, { warn = (message) => console.w
 	if (capabilities) await ctx.plugin(Capabilities, capabilities);
 	/** @type {Map<string, any>} */
 	const loaded = new Map();
+	// Declarative packages are published together after the replacement starts successfully.
+	const managed = new Map();
+	const retiring = new Set();
+	const retire = (entry) => {
+		for (const remove of entry.remove) remove();
+		const cleanup = Promise.all(entry.remove.map((remove) => remove.drain())).then(() => entry.fiber?.dispose());
+		retiring.add(cleanup);
+		void cleanup.catch((error) => warn(String(error))).finally(() => retiring.delete(cleanup));
+	};
+	const syncCapabilities = async (modules) => {
+		const remaining = [];
+		const problems = [];
+		const seen = new Set();
+		for (const candidate of modules) {
+			const { id, module, error } = candidate;
+			const previous = managed.get(id);
+			const packages = module?.capabilityPackages;
+			if (!previous && packages === undefined) {
+				remaining.push(candidate);
+				continue;
+			}
+			seen.add(id);
+			if (previous?.module === module) continue;
+			let fiber;
+			try {
+				if (error) throw error;
+				if (!Array.isArray(packages) || !packages.length || !capabilities?.registerAll) {
+					throw new TypeError('A capability plugin must declare capabilityPackages');
+				}
+				if (module.apply || module.default) {
+					const [started] = await applyPlugins(ctx, [candidate]);
+					fiber = started.fiber;
+					if (started.state !== 'active') throw new Error(started.error ?? started.state);
+				}
+				const remove = capabilities.registerAll(packages, 'plugin:' + id);
+				managed.set(id, { module, remove, fiber });
+				if (previous) retire(previous);
+			} catch (failure) {
+				await fiber?.dispose();
+				problems.push(t('插件 {id} 没能启动：{error}', { id, error: String(failure) }));
+			}
+		}
+		for (const [id, entry] of managed) {
+			if (seen.has(id)) continue;
+			managed.delete(id);
+			retire(entry);
+		}
+		return { remaining, problems };
+	};
 	let stopped = false;
 	let pending = Promise.resolve();
 	/** @template T @param {() => Promise<T>} run */
@@ -100,7 +149,8 @@ export async function serverKernel(root, server, { warn = (message) => console.w
 	const synchronize = async () => {
 		if (stopped) return [];
 		const modules = await pluginModules(root, 'server.mjs', { revisioned: true, disabled });
-		const { problems } = await syncPlugins(ctx, loaded, modules);
+		const { remaining, problems } = await syncCapabilities(modules);
+		problems.push(...(await syncPlugins(ctx, loaded, remaining)).problems);
 		problems.forEach(warn);
 		return problems;
 	};
@@ -117,10 +167,14 @@ export async function serverKernel(root, server, { warn = (message) => console.w
 				return synchronize();
 			});
 		},
-		status: (id) => pluginStatus(loaded.get(id)),
+		status: (id) => managed.has(id) ? { state: 'active', error: null } : pluginStatus(loaded.get(id)),
 		dispose() {
 			stopped = true;
-			return schedule(async () => (await syncPlugins(ctx, loaded, [])).problems);
+			return schedule(async () => {
+				await syncCapabilities([]);
+				await Promise.allSettled(retiring);
+				return (await syncPlugins(ctx, loaded, [])).problems;
+			});
 		},
 	};
 }

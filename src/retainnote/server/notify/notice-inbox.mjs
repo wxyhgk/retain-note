@@ -82,11 +82,12 @@ export class NoticeInbox {
 		const done = this.#writing.then(async () => {
 			const items = [...(await this.#read())];
 			const result = change(items);
-			this.#kept = items.slice(0, this.max);
+			const kept = items.slice(0, this.max);
 			if (this.file) {
 				await mkdir(dirname(this.file), { recursive: true });
-				await atomicWriteText(this.file, `${JSON.stringify({ items: this.#kept }, null, '\t')}\n`);
+				await atomicWriteText(this.file, `${JSON.stringify({ items: kept }, null, '\t')}\n`);
 			}
+			this.#kept = kept;
 			return result;
 		});
 		this.#writing = done.catch(() => {});

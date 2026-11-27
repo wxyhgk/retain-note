@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { AppearanceSettings } from '../appearance-settings.mjs';
+import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { notifyRoutes } from '../routes/notify.mjs';
 import { AiMessages } from './ai-messages.mjs';
 import { NoticeInbox } from './notice-inbox.mjs';
@@ -121,13 +123,14 @@ test('the inbox with no file: kept in memory', async () => {
 	assert.equal((await inbox.list()).items[0].title, '测试');
 });
 
-test('settings undo is local, marks the original notice and follows it across windows', async (t) => {
+test('[SET-02] settings undo is local, marks the original notice and follows it across windows', async (t) => {
 	const { inbox, notifier, file, heard } = await made(t);
 	const setting = await inbox.add({ kind: 'settings-change', key: 'change-1', title: 'Language', body: 'system to zh-CN' }, 'here');
 	const other = await inbox.add({ kind: 'test', title: 'Other notice' }, 'here');
 	const routes = new Map();
 	const api = Object.fromEntries(['get', 'post', 'put'].map((method) => [method, (path, run) => routes.set(`${method} ${path}`, run)]));
 	const calls = [];
+	const restore = Promise.withResolvers();
 	notifyRoutes(api, {
 		notifier,
 		inbox,
@@ -135,6 +138,7 @@ test('settings undo is local, marks the original notice and follows it across wi
 		undoCapabilitySetting: async (key) => {
 			calls.push(key);
 			if (key === 'change-expired') throw Object.assign(new Error('Expired'), { statusCode: 404 });
+			await restore.promise;
 			return { undone: true, group: 'locale', changes: [] };
 		},
 	});
@@ -146,7 +150,12 @@ test('settings undo is local, marks the original notice and follows it across wi
 	await assert.rejects(undo(other.id), { statusCode: 404 });
 	assert.deepEqual(calls, []);
 
-	const result = await undo(setting.id);
+	const first = undo(setting.id);
+	const second = undo(setting.id);
+	restore.resolve();
+	const result = await first;
+	assert.deepEqual(await second, result);
+	assert.equal(heard.filter(({ type }) => type === 'updated').length, 1);
 	assert.deepEqual(result, { item: { ...setting, settingUndo: 'undone', read: true }, unread: 1 });
 	assert.deepEqual(heard.at(-1), { type: 'updated', ...result });
 	assert.deepEqual(await undo(setting.id), result);
@@ -159,4 +168,41 @@ test('settings undo is local, marks the original notice and follows it across wi
 	assert.equal((await inbox.list()).items[0].settingUndo, 'unavailable');
 	await assert.rejects(undo(expired.id), { statusCode: 409 });
 	assert.deepEqual(calls, ['change-1', 'change-expired']);
+});
+
+test('[SET-03] a failed inbox write leaves no phantom notice and a restart shows undo as unavailable', async (t) => {
+	const { root, inbox, notifier, file, heard } = await made(t);
+	const settingsFile = join(root, 'settings.json');
+	const appearanceSettings = new AppearanceSettings(settingsFile);
+	const settings = createSettingsCapability({
+		appearanceSettings,
+		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', key: id, title, body }, 'here'),
+	});
+	await mkdir(file, { recursive: true });
+	const before = await settings.capability.operations.set_theme.execute({ theme: 'dark' });
+	assert.equal(before.notified, false);
+	assert.equal(settings.hasUndo(before.id), true);
+	assert.equal((await inbox.list()).items.length, 0);
+	assert.deepEqual(heard, []);
+	await rm(file, { recursive: true });
+	const after = await settings.capability.operations.set_theme.execute({ theme: 'light' });
+	assert.equal(after.notified, true);
+
+	const reopenedAppearance = new AppearanceSettings(settingsFile);
+	assert.equal((await reopenedAppearance.shown()).theme, 'light');
+	const reopened = createSettingsCapability({ appearanceSettings: reopenedAppearance });
+	const routes = new Map();
+	const api = Object.fromEntries(['get', 'post', 'put'].map((method) => [method, (path, run) => routes.set(path, run)]));
+	notifyRoutes(api, {
+		notifier,
+		inbox: new NoticeInbox({ file }),
+		aiMessages: new AiMessages({ notifier }),
+		undoCapabilitySetting: reopened.undo,
+		hasCapabilitySettingUndo: reopened.hasUndo,
+	});
+	const list = await routes.get('/notices')({ request: { headers: {} } });
+	assert.equal(list.unread, 1);
+	assert.equal(list.items.length, 1);
+	assert.equal(list.items[0].key, after.id);
+	assert.equal(list.items[0].settingUndo, 'unavailable');
 });

@@ -206,7 +206,11 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 能力注册表在 `src/retainnote/server/capabilities/registry.mjs`。注册时声明包的 `id`、整数 `version` 和 `operations`。每项操作声明 `description`、`access`、JSON Schema 格式的 `inputSchema` 和处理函数 `execute(args, context)`。需要单次确认时使用 `permission: 'confirm'`，由宿主提供确认。只读操作默认允许，写操作默认确认。Pi 每轮读取当前已启用的操作，执行前再次校验。
 
-可信服务端插件可声明 `inject: ['capabilities']` 并在 `apply` 里调用 `ctx.capabilities.register(packageDefinition)`。更新插件的 `server.mjs` 会重新加载入口，停用或卸载时撤销注册。给能力升级时递增版本号。能撤销的操作由对应服务记录旧值，例如常规设置从本机「消息」撤销。注册表的授权审计使用操作 ID，不保留参数或返回值。验收用例及第一期通过条件见 [AI 能力架构与验收标准](plans/ai-capability-acceptance.md)。
+Pi 的控制面使用固定的 `list_capabilities`、`read_control`、`write_control` 和 `invoke_capability`。比如先列出 `/settings`，再读写 `/settings/theme` 或 `/settings/text-size`。路径写入和按 ID 调用走同一权限检查。注册表记录请求 ID、操作 ID、版本和结果状态。常规外观操作从本机「消息」撤销，按字段修订号保护后续编辑。
+
+可信服务端插件可在 `server.mjs` 导出 `capabilityPackages`。包的 `nodes` 把绝对路径映射到包内操作。状态节点用 `read`、`schema` 和 `select` 公开类型与值，增加 `write` 和 `input` 可接受写入。动作节点用 `action` 指向操作名，例如 `{ '/example/status': { action: 'status' } }`。
+
+更新 `server.mjs` 时递增包版本。新版本成功启动且全部声明通过校验后才切换注册，旧实例等待已进入的调用结束再释放。待确认调用绑定到原注册。需要启动资源时，可从同一入口导出 `apply(ctx)`，把资源清理登记到插件作用域。原有的 `ctx.capabilities.register(packageDefinition)` 仍按插件原有生命周期注册和移除。升级排空适用于 `capabilityPackages` 的声明式接入。 [验收标准](plans/ai-capability-acceptance.md)
 
 ### 命令隔离
 

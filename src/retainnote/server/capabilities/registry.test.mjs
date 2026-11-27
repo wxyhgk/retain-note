@@ -86,7 +86,7 @@ test('a package switch hides its tools, preserves grants, and invalidates pendin
 	assert.equal(dispose(), true);
 });
 
-test('grants are keyed by operation ID and respect expiry, disable and revoke', async () => {
+test('[AUTH-02] grants are keyed by operation ID and respect expiry, disable and revoke', async () => {
 	let now = 100;
 	const registry = new CapabilityRegistry({ now: () => now });
 	const pack = define(1, { read: operation(() => 'ok', { permission: 'grant' }), other: operation(() => 'other', { permission: 'grant' }) });
@@ -112,7 +112,7 @@ test('grants are keyed by operation ID and respect expiry, disable and revoke', 
 	assert.deepEqual(registry.auditLog().filter((event) => event.kind !== 'invoke').map((event) => event.kind), ['grant', 'expire', 'grant', 'revoke']);
 });
 
-test('confirms every sensitive invocation, denies by default and rechecks after waiting', async () => {
+test('[AUTH-02] confirms every sensitive invocation, denies by default and rechecks after waiting', async () => {
 	const definition = (version) => define(version, { write: operation(() => 'ran', { access: 'write' }) });
 	const withoutApproval = new CapabilityRegistry();
 	withoutApproval.register(definition(1));
@@ -134,7 +134,11 @@ test('confirms every sensitive invocation, denies by default and rechecks after 
 	cancelled.abort();
 	approval.resolve(true);
 	await assert.rejects(pending, { code: 'aborted' });
-	assert.equal(calls, 3);
+	approval = Promise.withResolvers();
+	const denied = registry.invoke(id);
+	approval.resolve(false);
+	await assert.rejects(denied, { code: 'denied' });
+	assert.equal(calls, 4);
 });
 
 test('enforces read-only mode at invocation and audits without argument or result values', async () => {
@@ -151,4 +155,30 @@ test('enforces read-only mode at invocation and audits without argument or resul
 	assert.deepEqual(events, registry.auditLog());
 	assert.deepEqual(events.map((event) => event.outcome), ['denied', 'ok', 'failed']);
 	assert.doesNotMatch(JSON.stringify(events), /private/u);
+});
+
+test('[AUTH-02] compatible upgrades retain a grant and scope or owner changes revoke it', async () => {
+	const registry = new CapabilityRegistry({ now: () => 100 });
+	const id = 'example.settings.read';
+	let calls = 0;
+	const version = (number, inputSchema = EMPTY) => define(number, {
+		read: operation(() => ++calls, { permission: 'grant', inputSchema }),
+	});
+	registry.register(version(1), 'plugin:first');
+	registry.grant(id, { expiresAt: 200 });
+	registry.register(version(2), 'plugin:first');
+	assert.equal(await registry.invoke(id), 1);
+	assert.throws(() => registry.register(version(3), 'plugin:second'), /already owned/u);
+	registry.register(version(3, WITH_VALUE), 'plugin:first');
+	await assert.rejects(registry.invoke(id, { value: 'private' }), { code: 'denied' });
+	registry.grant(id, { expiresAt: 300 });
+	registry.unregister('example.settings');
+	registry.register(version(4, WITH_VALUE), 'plugin:second');
+	await assert.rejects(registry.invoke(id, { value: 'private' }), { code: 'denied' });
+	assert.equal(calls, 1);
+	const invokes = registry.auditLog().filter(({ kind }) => kind === 'invoke');
+	assert.deepEqual(invokes.map(({ version, outcome }) => [version, outcome]), [[2, 'ok'], [3, 'denied'], [4, 'denied']]);
+	assert.equal(new Set(invokes.map(({ requestId }) => requestId)).size, 3);
+	assert.ok(invokes.every((entry) => entry.requestId && entry.id === id));
+	assert.doesNotMatch(JSON.stringify(invokes), /private/u);
 });

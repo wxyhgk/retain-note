@@ -288,7 +288,7 @@ function servePi(stream, env, capabilities, capabilityContext) {
 		const capability = capabilities && capabilityTools(capabilities, {
 			context: capabilityContext,
 			readOnly,
-			requestApproval: (toolCallId, { title, kind = 'other' }, signal) => requestOnce({ toolCallId, title, kind }, signal),
+			requestApproval: (toolCallId, { title, kind = 'other' }, signal) => requestOnce({ toolCallId, title, kind, _meta: { retainnoteDesktopApproval: true } }, signal),
 		});
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,

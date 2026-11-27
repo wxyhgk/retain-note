@@ -41,6 +41,10 @@ export type RetainNoteServer = {
 export type CapabilityPackage = {
 	id: string;
 	version: number;
+	nodes?: Record<string,
+		{ action: string } |
+		{ read: string; write?: string; schema: Record<string, unknown>; select(result: any): unknown; input?(value: any): unknown }
+	>;
 	operations: Record<string, {
 		description: string;
 		access: 'read' | 'write';
@@ -52,6 +56,7 @@ export type CapabilityPackage = {
 
 export type CapabilityRegistrar = {
 	register(definition: CapabilityPackage): () => void;
+	registerAll?(definitions: CapabilityPackage[], owner: string): Array<(() => unknown) & { drain(): Promise<unknown> }>;
 };
 
 export declare class Capabilities extends Service {

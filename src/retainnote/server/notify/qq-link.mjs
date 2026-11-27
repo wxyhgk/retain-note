@@ -329,7 +329,7 @@ export class QQLink {
 	async #answer(openid, id, waiting, answer) {
 		const session = this.#live(id);
 		if (waiting.kind === 'permission') {
-			session.answer(waiting.item.id, answer.optionId);
+			session.answer(waiting.item.id, answer.optionId, { remote: true });
 			return this.#say(openid, answer.allowed ? t('已允许：{name}', { name: answer.name }) : t('已拒绝：{name}', { name: answer.name }));
 		}
 		session.reply(waiting.item.id, answer.response);

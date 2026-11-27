@@ -27,7 +27,8 @@ for (const name of Object.keys(process.env)) {
 }
 const require = createRequire(import.meta.url);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-const outputParent = resolve('test-results', 'ai-capabilities');
+// Playwright clears test-results/ when a regular browser run starts.
+const outputParent = resolve('test-results-ai-capabilities');
 mkdirSync(outputParent, { recursive: true });
 const output = mkdtempSync(join(outputParent, 'run-'));
 
@@ -117,6 +118,7 @@ function runBrowser(browser, specs, cases) {
 			env: {
 				...process.env,
 				E2E_ISOLATED: '1',
+				E2E_RUNTIME_CONTROLS: mode === 'baseline' ? '0' : '1',
 				E2E_WORKERS: '1',
 				E2E_PORT: String(port),
 				E2E_TRACE: '1',
