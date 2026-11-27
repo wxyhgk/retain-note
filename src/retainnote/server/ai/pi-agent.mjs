@@ -9,6 +9,7 @@ import { OPERATIONS } from '../../ops/operations.mjs';
 import { createRetainNoteOps } from '../../ops/retainnote-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
+import { capabilityTools } from './capability-tools.mjs';
 import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from '@blog/agents/context-budget.mjs';
 import { plainTextAfterCalls } from '@blog/agents/pi-messages.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
@@ -198,10 +199,10 @@ function spentSaid(spent) {
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
-export function piInProcess(env) {
+export function piInProcess(env, { capabilities, capabilityContext } = {}) {
 	const toAgent = new TransformStream();
 	const toClient = new TransformStream();
-	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env);
+	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext);
 	return { stream: ndJsonStream(toAgent.writable, toClient.readable), stop };
 }
 
@@ -237,7 +238,7 @@ async function compactedIfOver(session) {
 }
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
-function servePi(stream, env) {
+function servePi(stream, env, capabilities, capabilityContext) {
 	childPi(env);
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
@@ -269,15 +270,35 @@ function servePi(stream, env) {
 		const where = { context: '' };
 		/** Its session's id, once it has one (asked of the author with it). */
 		const opened = { sessionId: '' };
+		const requestOnce = async (toolCall, signal) => {
+			const answer = await client.request(
+				'session/request_permission',
+				{
+					sessionId: opened.sessionId,
+					toolCall: { ...toolCall, status: 'pending' },
+					options: [
+						{ optionId: 'allow', name: t('允许这一次'), kind: 'allow_once' },
+						{ optionId: 'reject', name: t('不要'), kind: 'reject_once' },
+					],
+				},
+				{ signal },
+			).catch(() => null);
+			return answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+		};
+		const capability = capabilities && capabilityTools(capabilities, {
+			context: capabilityContext,
+			readOnly,
+			requestApproval: (toolCallId, { title, kind = 'other' }, signal) => requestOnce({ toolCallId, title, kind }, signal),
+		});
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,
 			// pi's own folder, as pi would take it, unless another is named.
 			agentDir: agentDir ?? getAgentDir(),
 			extensionFactories: [
 				(pi) => {
-					pi.on('before_agent_start', (event) => {
+					pi.on('before_agent_start', async (event) => {
 						const options = event.systemPromptOptions;
-						options.appendSystemPrompt = [options.appendSystemPrompt, THINK_IN_CHINESE, RETAINNOTE_TOOLS_SAID, subagentsSaid(agentDir ?? getAgentDir()), where.context].filter(Boolean).join('\n\n');
+						options.appendSystemPrompt = [options.appendSystemPrompt, THINK_IN_CHINESE, RETAINNOTE_TOOLS_SAID, await capability?.prompt(), subagentsSaid(agentDir ?? getAgentDir()), where.context].filter(Boolean).join('\n\n');
 					});
 					// pi asks no one before it runs a command: what may not be done refused, what loses work or stops the
 					// RetainNote asked of the author first, as an adapter asks (the panel's 允许/拒绝).
@@ -298,28 +319,16 @@ function servePi(stream, env) {
 					pi.on('tool_call', async (event, context) => {
 						// A session that only reads (another AI looking at an answer: InlineAi.take's `readOnly`): what is not
 						// reading, searching or fetching refused, whatever it is (a command, a write, a page changed, a subagent).
-						if (readOnly && !LOOKING.has(KINDS[event.toolName])) return { block: true, reason: t('这次只看不改：不能改文件、不能运行命令，也不能用会改东西的工具；只用读、搜的工具') };
+						const activity = capability?.activity(event.toolName, event.input);
+						if (readOnly && !LOOKING.has(activity?.kind ?? KINDS[event.toolName])) return { block: true, reason: t('这次只看不改：不能改文件、不能运行命令，也不能用会改东西的工具；只用读、搜的工具') };
 						const article = articles.before(event, cwd);
 						if (article) return article;
 						if (event.toolName !== 'bash' || typeof event.input?.command !== 'string') return undefined;
 						const risk = riskOf(event.input.command, cwd);
 						if (!risk) return undefined;
 						if (risk.refuse) return { block: true, reason: risk.why };
-						const answer = await client
-							.request(
-								'session/request_permission',
-								{
-									sessionId: opened.sessionId,
-									toolCall: { toolCallId: event.toolCallId, title: `${event.input.command.split('\n')[0].slice(0, 200)}（${risk.why}）`, kind: 'execute', status: 'pending', rawInput: event.input },
-									options: [
-										{ optionId: 'allow', name: t('允许这一次'), kind: 'allow_once' },
-										{ optionId: 'reject', name: t('不要'), kind: 'reject_once' },
-									],
-								},
-								{ signal: context.signal },
-							)
-							.catch(() => null);
-						if (answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow') return undefined;
+						const allowed = await requestOnce({ toolCallId: event.toolCallId, title: `${event.input.command.split('\n')[0].slice(0, 200)}（${risk.why}）`, kind: 'execute', rawInput: event.input }, context.signal);
+						if (allowed) return undefined;
 						return { block: true, reason: t('作者没有同意运行这条命令（{why}）：换个做法，或者问作者', { why: risk.why }) };
 					});
 				},
@@ -328,7 +337,7 @@ function servePi(stream, env) {
 		const made = await resourceLoader
 			.reload()
 			// Compacting by a window no larger than its service is likely to take (context-budget.mjs).
-			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...retainnoteTools(cwd, env)] }))
+			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...retainnoteTools(cwd, env), ...(capability?.definitions ?? [])] }))
 			.catch((error) => {
 				throw said(error instanceof Error ? error.message : String(error));
 			});
@@ -336,7 +345,7 @@ function servePi(stream, env) {
 		opened.sessionId = session.sessionId;
 		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {}, turning: false, spent: null };
 		const send = (update) => void client.notify('session/update', { sessionId: session.sessionId, update }).catch(() => {});
-		const follow = session.subscribe(translator(cwd, send, session));
+		const follow = session.subscribe(translator(cwd, send, session, capability?.activity));
 		// What each answer of the turn going on used, said with the turn's end (`turn`).
 		const counting = session.subscribe((event) => {
 			if (event.type === 'message_end' && entry.turning) entry.spent = spentOn(entry.spent, event.message);
@@ -481,7 +490,7 @@ function servePi(stream, env) {
  * pi's events as ACP's updates (as pi-acp has them): its words and thinking as they come, each tool as it is called,
  * runs and ends (a command's output, a file's change as a diff), retries and compaction said.
  */
-function translator(cwd, send, session) {
+function translator(cwd, send, session, capabilityActivity) {
 	/** The compaction going on, by its id (unique past this translator: the conversation keeps each). */
 	let compactionId = '';
 	/** Files as they were before a tool changed them, by the tool call. */
@@ -502,6 +511,11 @@ function translator(cwd, send, session) {
 			}
 			case 'tool_execution_start': {
 				const { toolCallId, toolName, args } = event;
+				const activity = capabilityActivity?.(toolName, args);
+				if (activity) {
+					send({ sessionUpdate: 'tool_call', toolCallId, ...activity, status: 'in_progress' });
+					return;
+				}
 				const locations = where(args);
 				if ((toolName === 'edit' || toolName === 'write') && locations) {
 					let old = null;
