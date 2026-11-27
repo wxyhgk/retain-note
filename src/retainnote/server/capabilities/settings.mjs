@@ -59,15 +59,25 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 			additionalProperties: false,
 		},
 		async execute(patch) {
-			const { before, after } = await appearanceSettings.set(patch);
+			const { before, after, fieldRevisions } = await appearanceSettings.set(patch);
 			if (before[key] === after[key]) return { changed: false };
-			return changed('appearance', key, label(), before[key], after[key], () => appearanceSettings.set({ [key]: before[key] }, { expected: after }));
+			return changed('appearance', key, label(), before[key], after[key], () => appearanceSettings.set({ [key]: before[key] }, { expectedRevision: fieldRevisions[key] }));
 		},
 	});
 
 	const capability = {
 		id: 'settings',
-		version: appearanceSettings ? 2 : 1,
+		version: appearanceSettings ? 3 : 1,
+		...(appearanceSettings && { nodes: {
+			'/settings/theme': {
+				read: 'read', write: 'set_theme', schema: { type: 'string', enum: [...THEMES] },
+				select: (settings) => settings.appearance.theme, input: (theme) => ({ theme }),
+			},
+			'/settings/text-size': {
+				read: 'read', write: 'set_text_size', schema: { type: 'integer', enum: [...TEXT_SIZES] },
+				select: (settings) => settings.appearance.textSize, input: (textSize) => ({ textSize }),
+			},
+		} }),
 		operations: {
 			read: {
 				description: 'Read appearance, enabled plugins, language, notification switches and model configuration status. Credentials and service URLs are omitted.',
@@ -151,5 +161,5 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 		return { undone: true, group: entry.group, changes: entry.changes.map(({ key, before, after }) => ({ key, before: after, after: before })) };
 	}
 
-	return { capability, undo };
+	return { capability, undo, hasUndo: (id) => undoable.has(id) };
 }

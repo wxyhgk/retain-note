@@ -201,9 +201,9 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		conversations.get(params.id).cancel();
 		return { id: params.id };
 	});
-	api.post('/conversations/:id/permissions/:permission', async ({ params, json }) => {
+	api.post('/conversations/:id/permissions/:permission', async ({ params, request, json }) => {
 		const { option } = await json();
-		conversations.get(params.id).answer(params.permission, typeof option === 'string' ? option : null);
+		conversations.get(params.id).answer(params.permission, typeof option === 'string' ? option : null, { remote: Boolean(request.headers['x-retainnote-remote']) });
 		return { id: params.id };
 	});
 	// A question it asked (a form), answered: what was chosen, or skipped.

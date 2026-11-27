@@ -65,6 +65,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the RetainNote tells the author of itself, where they are
  * @property {import('../notify/notice-inbox.mjs').NoticeInbox} inbox 消息: every notice told, kept for the author to read in the RetainNote (chats/notices.json)
  * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['undo']} [undoCapabilitySetting]
+ * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['hasUndo']} [hasCapabilitySettingUndo]
  * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities
  * @property {import('../capabilities/package-settings.mjs').CapabilitySettings} capabilitySettings
  * @property {(session: import('@blog/agents/agent-session.mjs').AgentSession, desktop: boolean) => void} [markDesktopTurn]

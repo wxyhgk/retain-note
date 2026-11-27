@@ -23,6 +23,7 @@ pnpm-debug.log*
 
 # browser test output
 test-results/
+test-results-ai-capabilities/
 test-results-remote/
 test-results-mac.log
 playwright-report/

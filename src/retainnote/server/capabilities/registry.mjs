@@ -25,7 +25,38 @@ function freezeJson(value) {
 	return value;
 }
 
-function registration({ id, version, operations }) {
+const CONTROL_PATH = /^\/(?:[a-z][a-z0-9-]*)(?:\/[a-z][a-z0-9-]*)*(?![\s\S])/u;
+
+function validPath(path) {
+	return typeof path === 'string' && (path === '/' || CONTROL_PATH.test(path));
+}
+
+function registerNodes(nodes, id, operations) {
+	const result = new Map();
+	for (const [path, node] of Object.entries(nodes ?? {})) {
+		if (!validPath(path) || path === '/') throw new TypeError(`Invalid control path: ${path}`);
+		const operation = (name, access) => {
+			const entry = operations.get(`${id}.${name}`)?.metadata;
+			if (!entry || (access && entry.access !== access)) throw new TypeError(`Invalid control operation at ${path}`);
+			return entry;
+		};
+		const action = node.action === undefined ? undefined : operation(node.action);
+		if (action) {
+			if (node.read !== undefined || node.write !== undefined) throw new TypeError(`Action and state share ${path}`);
+			result.set(path, { action });
+			continue;
+		}
+		const read = operation(node.read, 'read');
+		const write = node.write === undefined ? undefined : operation(node.write, 'write');
+		const schema = freezeJson(JSON_VALUE.parse(node.schema, PARSE));
+		if (!schema || typeof schema !== 'object' || Array.isArray(schema)) throw new TypeError(`Invalid control schema at ${path}`);
+		if (typeof node.select !== 'function' || (write && typeof node.input !== 'function')) throw new TypeError(`Invalid control mapping at ${path}`);
+		result.set(path, { read, write, schema, validate: z.fromJSONSchema(schema), select: node.select, input: node.input });
+	}
+	return result;
+}
+
+function registration({ id, version, operations, nodes }, owner) {
 	if (typeof id !== 'string' || !id.split('.').every((part) => SEGMENT.test(part))) throw new TypeError('Invalid capability package ID');
 	if (!Number.isSafeInteger(version) || version < 1) throw new TypeError('Capability version must be a positive integer');
 	const entries = Object.entries(operations ?? {});
@@ -44,7 +75,7 @@ function registration({ id, version, operations }) {
 		const metadata = Object.freeze({ id: operationId, packageId: id, version, name, description, access, permission, inputSchema: schema });
 		registered.set(operationId, { metadata, validate: z.fromJSONSchema(schema), execute });
 	}
-	return { id, version, operations: registered, activation: Symbol() };
+	return { id, version, owner, operations: registered, nodes: registerNodes(nodes, id, registered), activation: Symbol(), running: new Set() };
 }
 
 /**
@@ -67,17 +98,110 @@ export class CapabilityRegistry {
 		this.#disabled = new Set(disabled);
 	}
 
-	/** Swap in a package atomically, and return a disposer for this registration only. */
-	register(definition) {
-		const next = registration(definition);
-		const previous = this.#packages.get(next.id);
-		if (previous && previous.version >= next.version) throw new TypeError(`Capability package ${next.id} requires a newer version`);
-		this.#packages.set(next.id, next);
-		return () => this.#packages.get(next.id) === next && this.unregister(next.id);
+	/** Validate a group before publishing any of its packages. */
+	registerAll(definitions, owner) {
+		const proposed = new Map(this.#packages);
+		const ids = new Set();
+		const entries = definitions.map((definition) => {
+			const next = registration(definition, owner ?? definition.id);
+			if (ids.has(next.id)) throw new TypeError(`Duplicate capability package ${next.id}`);
+			ids.add(next.id);
+			const previous = proposed.get(next.id);
+			if (previous && previous.owner !== next.owner) throw new TypeError(`Capability package ${next.id} is already owned`);
+			if (previous && previous.version >= next.version) throw new TypeError(`Capability package ${next.id} requires a newer version`);
+			proposed.set(next.id, next);
+			return next;
+		});
+		const paths = [...proposed.values()].flatMap((entry) => [...entry.nodes.keys()]).sort();
+		const known = new Set();
+		for (const path of paths) {
+			const segments = path.split('/');
+			const hasParent = segments.slice(1, -1).some((_, index) => known.has(segments.slice(0, index + 2).join('/')));
+			if (known.has(path) || hasParent) {
+				throw new TypeError(`Conflicting control path: ${path}`);
+			}
+			known.add(path);
+		}
+		for (const entry of entries) {
+			const previous = this.#packages.get(entry.id);
+			this.#packages.set(entry.id, entry);
+			const operations = new Set([...(previous?.operations.keys() ?? []), ...entry.operations.keys()]);
+			for (const id of operations) {
+				const grant = this.#grants.get(id);
+				if (grant && !this.#compatibleGrant(grant, entry.operations.get(id)?.metadata, entry.owner)) this.revoke(id);
+			}
+		}
+		return entries.map((entry) => {
+			const dispose = () => this.#packages.get(entry.id) === entry && this.unregister(entry.id);
+			dispose.drain = () => Promise.allSettled(entry.running);
+			return dispose;
+		});
+	}
+
+	register(definition, owner) {
+		return this.registerAll([definition], owner)[0];
 	}
 
 	unregister(id) {
 		return this.#packages.delete(id);
+	}
+
+	*#controls() {
+		for (const entry of this.#packages.values()) {
+			if (!this.#disabled.has(entry.id)) yield* entry.nodes;
+		}
+	}
+
+	listControls(path = '/', { readOnly = false } = {}) {
+		if (!validPath(path)) throw new CapabilityError('invalid_input', t('无效的控制路径'));
+		const prefix = path === '/' ? path : path + '/';
+		const children = new Map();
+		for (const [name, node] of this.#controls()) {
+			if (!name.startsWith(prefix) || (readOnly && node.action?.access === 'write')) continue;
+			const segment = name.slice(prefix.length).split('/')[0];
+			const child = prefix + segment;
+			if (child !== name) children.set(child, { path: child, kind: 'directory' });
+			else if (node.action) children.set(child, { path: child, kind: 'action', ...node.action });
+			else children.set(child, {
+				path: child, kind: 'state', version: node.read.version, description: node.read.description,
+				schema: node.schema,
+				writable: Boolean(node.write && !readOnly && (node.write.permission !== 'grant' || this.granted(node.write.id))),
+				...(node.write && { writePermission: node.write.permission }),
+			});
+		}
+		if (!children.size && path !== '/') throw new CapabilityError('unavailable', t('这项能力当前不可用'));
+		return [...children.values()].sort((left, right) => left.path.localeCompare(right.path));
+	}
+
+	#control(path) {
+		if (!validPath(path)) throw new CapabilityError('invalid_input', t('无效的控制路径'));
+		for (const [name, node] of this.#controls()) {
+			if (name === path && node.read) return node;
+		}
+		throw new CapabilityError('unavailable', t('这项能力当前不可用'));
+	}
+
+	async readControl(path, context, options) {
+		const node = this.#control(path);
+		return this.#invoke(node.read.id, {}, context, options, undefined, (result) => {
+			const json = JSON_VALUE.safeParse(node.select(result), PARSE);
+			if (!json.success || !node.validate.safeParse(json.data, PARSE).success) {
+				throw new Error(t('控制节点返回的值不符合声明'));
+			}
+			return json.data;
+		});
+	}
+
+	async writeControl(path, value, context, options) {
+		const node = this.#control(path);
+		if (!node.write) throw new CapabilityError('denied', t('这项控制只读'));
+		return this.#invoke(node.write.id, value, context, options, (input) => {
+			const json = JSON_VALUE.safeParse(input, PARSE);
+			if (!json.success || !node.validate.safeParse(json.data, PARSE).success) {
+				throw new CapabilityError('invalid_input', t('能力调用的参数不符合要求'));
+			}
+			return node.input(json.data);
+		});
 	}
 
 	packages() {
@@ -112,7 +236,8 @@ export class CapabilityRegistry {
 		const operation = this.#operation(id);
 		if (operation?.metadata.permission !== 'grant') throw new CapabilityError('denied', t('这项能力不支持限时授权'));
 		if (!Number.isFinite(expiresAt) || expiresAt <= this.#now()) throw new TypeError('Capability grant must expire in the future');
-		this.#grants.set(id, expiresAt);
+		const { owner } = this.#packages.get(operation.metadata.packageId);
+		this.#grants.set(id, { expiresAt, owner, schema: JSON.stringify(operation.metadata.inputSchema), access: operation.metadata.access });
 		this.#record({ kind: 'grant', id, version: operation.metadata.version, at: this.#now(), expiresAt });
 	}
 
@@ -122,11 +247,17 @@ export class CapabilityRegistry {
 		return true;
 	}
 
+	#compatibleGrant(grant, operation, owner) {
+		return operation?.permission === 'grant' && grant.owner === owner && grant.access === operation.access &&
+			grant.schema === JSON.stringify(operation.inputSchema);
+	}
+
 	granted(id) {
-		if (this.#operation(id)?.metadata.permission !== 'grant') return false;
-		const expiry = this.#grants.get(id);
-		if (expiry === undefined) return false;
-		if (this.#now() < expiry) return true;
+		const operation = this.#operation(id)?.metadata;
+		const grant = this.#grants.get(id);
+		if (!operation || !grant) return false;
+		if (!this.#compatibleGrant(grant, operation, this.#packages.get(operation.packageId).owner)) return false;
+		if (this.#now() < grant.expiresAt) return true;
 		this.#grants.delete(id);
 		this.#record({ kind: 'expire', id, at: this.#now() });
 		return false;
@@ -145,7 +276,11 @@ export class CapabilityRegistry {
 		if (this.#audit) void Promise.resolve().then(() => this.#audit(entry)).catch(() => {});
 	}
 
-	async invoke(id, args = {}, context, { readOnly = false } = {}) {
+	invoke(id, args = {}, context, options) {
+		return this.#invoke(id, args, context, options);
+	}
+
+	async #invoke(id, args, context, { readOnly = false } = {}, mapInput, mapResult) {
 		const operation = this.#operation(id);
 		const startedAt = this.#now();
 		const requestId = randomUUID();
@@ -155,7 +290,7 @@ export class CapabilityRegistry {
 			const { metadata } = operation;
 			if (readOnly && metadata.access === 'write') throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 			if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
-			const json = JSON_VALUE.safeParse(args, PARSE);
+			const json = JSON_VALUE.safeParse(mapInput ? mapInput(args) : args, PARSE);
 			if (!json.success || !operation.validate.safeParse(json.data, PARSE).success) throw new CapabilityError('invalid_input', t('能力调用的参数不符合要求'));
 			const input = freezeJson(json.data);
 			if (metadata.permission === 'grant' && !this.granted(id)) throw new CapabilityError('denied', t('这项能力没有有效授权'));
@@ -164,11 +299,21 @@ export class CapabilityRegistry {
 				const approved = await this.#approve?.({ ...metadata, args: input, context, requestId });
 				if (approved !== true) throw new CapabilityError('denied', t('这次能力调用未获批准'));
 				if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
+				if (metadata.access === 'write' && context?.canWrite?.() === false) throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 				if (this.#operation(id) !== operation || this.#packages.get(metadata.packageId)?.activation !== activation) {
 					throw new CapabilityError('unavailable', t('这项能力在等待批准时已发生变化'));
 				}
 			}
-			return await operation.execute(input, context);
+			const entry = this.#packages.get(metadata.packageId);
+			const work = Promise.withResolvers();
+			entry.running.add(work.promise);
+			try {
+				const result = await operation.execute(input, context);
+				return mapResult ? mapResult(result) : result;
+			} finally {
+				work.resolve();
+				entry.running.delete(work.promise);
+			}
 		} catch (error) {
 			outcome = error instanceof CapabilityError ? error.code : 'failed';
 			throw error;

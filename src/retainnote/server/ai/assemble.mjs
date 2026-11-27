@@ -96,7 +96,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				try {
 					const session = conversations.get(id);
 					const desktop = desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
-					return { session, desktop, readOnly: !desktop };
+					return { session, desktop, readOnly: !desktop, canWrite: () => desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id) };
 				} catch {
 					return null;
 				}
@@ -260,7 +260,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo },
+		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

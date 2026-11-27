@@ -91,7 +91,11 @@ export class AgentSettings {
 	#standIns(list) {
 		const folder = ownEnv('TERMINAL_AGENT_DIR', this.env);
 		if (!folder) return list;
-		return list.map((agent) => ({ ...agent, acp: agent.acp.replace(/^(\S+)/u, (word) => (word.startsWith(folder) ? word : join(folder, word))) }));
+		const realPi = ownEnv('E2E_REAL_PI', this.env) === '1';
+		return list.map((agent) => {
+			if (realPi && agent.id === 'pi') return agent;
+			return { ...agent, acp: agent.acp.replace(/^(\S+)/u, (word) => (word.startsWith(folder) ? word : join(folder, word))) };
+		});
 	}
 }
 

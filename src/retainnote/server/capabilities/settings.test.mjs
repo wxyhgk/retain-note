@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -20,7 +20,7 @@ async function settingsAt(t, { initial = {}, reportChange } = {}) {
 	const localeSettings = new LocaleSettings(file);
 	const appearanceSettings = new AppearanceSettings(file);
 	const notifier = new Notifier({ settingsFile: file });
-	const { capability, undo } = createSettingsCapability({
+	const { capability, undo, hasUndo } = createSettingsCapability({
 		localeSettings,
 		appearanceSettings,
 		notifier,
@@ -29,7 +29,7 @@ async function settingsAt(t, { initial = {}, reportChange } = {}) {
 		panelModels: new PanelModels(file),
 		reportChange,
 	});
-	return { operations: capability.operations, localeSettings, appearanceSettings, notifier, undo };
+	return { file, operations: capability.operations, localeSettings, appearanceSettings, notifier, undo, hasUndo };
 }
 
 test('settings read projects the supported values and keeps credentials, URLs and workspace IDs private', async (t) => {
@@ -108,4 +108,56 @@ test('a concurrent desktop edit wins and failed notice delivery keeps the undo r
 	await notifier.set({ kinds: { job: true } });
 	await assert.rejects(undo(notifications.id), { statusCode: 409 });
 	assert.equal((await notifier.settings()).kinds.job, true);
+});
+
+test('[SET-02] an older settings file gets independent field revisions and skips no-op events', async (t) => {
+	const notices = [];
+	const initial = { appearance: { theme: 'light', textSize: 16, revision: 7 } };
+	const { file, operations, appearanceSettings, undo } = await settingsAt(t, { initial, reportChange: (notice) => notices.push(notice) });
+	const events = [];
+	appearanceSettings.subscribe((event) => events.push(event));
+	const theme = await operations.set_theme.execute({ theme: 'dark' });
+	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).appearance,
+		{ theme: 'dark', textSize: 16, revision: 8, fieldRevisions: { theme: 8, textSize: 7 } });
+	assert.deepEqual(await operations.set_theme.execute({ theme: 'dark' }), { changed: false });
+	assert.equal(notices.length, 1);
+	assert.equal(events.length, 1);
+	const size = await operations.set_text_size.execute({ textSize: 18 });
+	await undo(theme.id);
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 10 });
+
+	await appearanceSettings.set({ textSize: 20 });
+	await assert.rejects(undo(size.id), { statusCode: 409 });
+	await appearanceSettings.set({ textSize: 18 });
+	await assert.rejects(undo(size.id), { statusCode: 409 });
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 12 });
+});
+
+test('[SET-03] failed settings storage has no side effects and a failed notice keeps undo', async (t) => {
+	let noticeAttempts = 0;
+	const { file, operations, appearanceSettings, undo, hasUndo } = await settingsAt(t, {
+		initial: { appearance: { theme: 'light', textSize: 16, revision: 1 } },
+		reportChange: async () => { noticeAttempts += 1; throw new Error('Notice disk unavailable'); },
+	});
+	const events = [];
+	appearanceSettings.subscribe((event) => events.push(event));
+	const backup = file + '.bak';
+	await rename(file, backup);
+	await mkdir(file);
+	await assert.rejects(operations.set_theme.execute({ theme: 'dark' }), { code: 'EISDIR' });
+	await rm(file, { recursive: true });
+	await rename(backup, file);
+	assert.equal((await appearanceSettings.shown()).theme, 'light');
+	assert.deepEqual(events, []);
+	assert.equal(noticeAttempts, 0);
+
+	const change = await operations.set_theme.execute({ theme: 'dark' });
+	assert.equal(change.changed, true);
+	assert.equal(change.notified, false);
+	assert.equal(noticeAttempts, 1);
+	assert.equal((await new AppearanceSettings(file).shown()).theme, 'dark');
+	assert.equal(hasUndo(change.id), true);
+	await undo(change.id);
+	assert.equal((await appearanceSettings.shown()).theme, 'light');
+	assert.equal(hasUndo(change.id), false);
 });

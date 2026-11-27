@@ -977,10 +977,10 @@ export class AgentSession {
 	}
 
 	/** The author's answer to leave asked (`optionId`), or no (`null`). */
-	answer(permission, optionId) {
+	answer(permission, optionId, { remote = false } = {}) {
 		const answer = this.#asked.get(permission);
 		if (!answer) throw Object.assign(new Error(t('这个请求已经回答过了')), { statusCode: 409 });
-		answer(optionId);
+		answer(optionId, remote);
 	}
 
 	/** One of its options (model, mode, effort…) set to `value`. */
@@ -1173,7 +1173,10 @@ export class AgentSession {
 		if (call.toolCallId) this.#transcript.tool({ ...call, status: call.status ?? 'pending' });
 		const item = { kind: 'permission', id, toolCallId: call.toolCallId ?? null, title: call.title ?? '', options: params.options ?? [], chosen: null };
 		const answered = new Promise((resolve) => {
-			const answer = (optionId) => {
+			const answer = (optionId, remote) => {
+				if (remote && call._meta?.retainnoteDesktopApproval === true) {
+					throw Object.assign(new Error(t('只能在这台 Mac 上批准能力调用')), { statusCode: 403 });
+				}
 				if (!this.#asked.has(id)) return;
 				this.#asked.delete(id);
 				const chosen = params.options?.find((option) => option.optionId === optionId);

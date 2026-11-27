@@ -18,6 +18,9 @@ import { assembleAi } from './assemble.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
+import { serverKernel } from '@blog/kernel/node.mjs';
+import { RetainNoteApi } from '../api.mjs';
+import { conversationRoutes } from '../routes/conversations.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 
 const REPORT_REQUEST = '把这次计算整理成 PDF 和 CSV';
@@ -89,6 +92,18 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said.includes('推上去')) call('bash', { command: 'git -C . push origin main' });
 		else if (last.role === 'user' && said.includes('删掉旧的')) call('bash', { command: 'cd . && rm -rf old-notes' });
 		else if (last.role === 'user' && said.includes('分头')) call('subagent', { tasks: [{ agent: 'scout', task: '找认证代码' }, { agent: 'planner', task: '定计划' }] });
+		else if (last.role === 'user' && said === 'discover controls') call('list_capabilities', { path: '/' });
+		else if (last.role === 'user' && said === 'use runtime fixture') call('list_capabilities', { path: '/runtime' });
+		else if (last.role === 'user' && said === 'read runtime fixture') call('read_control', { path: '/runtime/switch' });
+		else if (last.role === 'user' && said === 'confirm runtime fixture') call('invoke_capability', { id: 'runtime.confirm', args: {} });
+		else if (last.role === 'user' && said === 'write control theme') call('write_control', { path: '/settings/theme', value: 'dark' });
+		else if (last.role === 'tool' && text(messages[promptAt]).includes('use runtime fixture') && messages.slice(promptAt + 1).filter((message) => message.role === 'tool').length === 1) {
+			const nodes = JSON.parse(said);
+			call('write_control', { path: nodes.find((node) => node.writable).path, value: true });
+		} else if (last.role === 'tool' && text(messages[promptAt]).includes('use runtime fixture') && messages.slice(promptAt + 1).filter((message) => message.role === 'tool').length === 2) {
+			const list = messages.slice(promptAt + 1).find((message) => message.role === 'tool');
+			call('invoke_capability', { id: JSON.parse(text(list)).find((node) => node.path.endsWith('/status')).id, args: {} });
+		}
 		else if (last.role === 'user' && said === 'list fixture capability') call('list_capabilities', { id: 'fixture.read' });
 		else if (last.role === 'user' && said === 'call fixture capability') call('invoke_capability', { id: 'fixture.read', args: {} });
 		else if (last.role === 'user' && said === 'change fixture capability') call('invoke_capability', { id: 'fixture.write', args: { value: 'next' } });
@@ -214,7 +229,125 @@ test('pi discovers live capabilities and binds approval and execution to its Ret
 	assert.equal(verifiedSessions.length, 2);
 });
 
-test('assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
+test('[HOT-01] a server plugin changes runtime controls while Pi keeps its tool schemas', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-runtime-controls-')));
+	const service = await fakeService(t);
+	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') };
+	const registry = new CapabilityRegistry({ approve: ({ id, context }) => context.requestApproval({ title: id }) });
+	const plugin = join(cwd, 'plugins', 'runtime');
+	await mkdir(plugin, { recursive: true });
+	const entry = join(plugin, 'server.mjs');
+	const gate = join(cwd, 'release');
+	const cleanup = join(cwd, 'disposed-v1');
+	const warnings = [];
+	const kernel = await serverKernel(cwd, {}, { capabilities: registry, warn: (warning) => warnings.push(warning) });
+	const folders = new Map();
+	const sessions = new AgentSessions({
+		binFolder: join(cwd, 'none'),
+		envOf: (session) => ({ FIXTURE_ID: session.id }),
+		inProcess: (environment) => piInProcess(environment, { capabilities: registry, capabilityContext: () => {
+			const session = folders.get(environment.FIXTURE_ID);
+			return session && { session };
+		} }),
+	});
+	t.after(async () => {
+		await writeFile(gate, '');
+		sessions.closeAll();
+		await kernel.dispose();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const start = async () => {
+		const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env });
+		folders.set(session.id, session);
+		return session;
+	};
+	const session = await start();
+	const approving = await start();
+	const tell = async (chat, text) => {
+		const before = new Set(chat.items.map(({ id }) => id));
+		chat.prompt(text);
+		await until(chat, (s) => s.state === 'idle');
+		return chat.items.filter((item) => item.kind === 'tool' && !before.has(item.id));
+	};
+	const value = (item) => JSON.parse(item.content[0].content.text);
+	const defs = () => service.toolsets.at(-1).filter(({ function: { name } }) =>
+		['list_capabilities', 'read_control', 'write_control', 'invoke_capability'].includes(name));
+	assert.deepEqual(value((await tell(session, 'discover controls')).at(-1)), []);
+	const before = defs();
+	assert.equal(before.length, 4);
+
+	async function install(version, invalid = false) {
+		await writeFile(entry, `
+			import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+			import { setTimeout } from 'node:timers/promises';
+			let value = false;
+			const make = (description, access, execute, inputSchema = { type: 'object', additionalProperties: false }) => ({ description, access, execute, inputSchema });
+			export function apply(ctx) {
+				ctx.effect(() => () => { appendFileSync(${JSON.stringify(cleanup)}, String(${version})); });
+			}
+			export const capabilityPackages = [{
+				id: 'runtime', version: ${version},
+				operations: {
+					read: make('Read switch', 'read', () => value),
+					write: { ...make('Set switch', 'write', ({ value: next }) => (value = next), { type: 'object', properties: { value: { type: 'boolean' } }, required: ['value'], additionalProperties: false }), permission: 'allow' },
+					status: make('Read version and switch', 'read', () => ({ version: ${version}, value })),
+					wait: make('Wait for the fixture', 'read', async () => {
+						writeFileSync(${JSON.stringify(gate + '-started')}, '');
+						while (!existsSync(${JSON.stringify(gate)})) await setTimeout(5);
+						return ${version};
+					}),
+					confirm: make('Confirm fixture change', 'write', () => { throw new Error('A stale approval ran'); }),
+				},
+				nodes: {
+					'/runtime/switch': { read: 'read', write: 'write', schema: { type: 'boolean' }, select: (value) => value, input: (value) => ({ value }) },
+					'/runtime/status': { action: ${JSON.stringify(invalid ? 'missing' : 'status')} },
+				},
+			}];
+		`);
+		return kernel.refresh();
+	}
+
+	assert.deepEqual(await install(1), []);
+	assert.equal(value((await tell(session, 'read runtime fixture')).at(-1)), false);
+	assert.deepEqual(value((await tell(session, 'use runtime fixture')).at(-1)), { version: 1, value: true });
+	assert.deepEqual(defs(), before);
+
+	const oldCall = registry.invoke('runtime.wait');
+	assert.ok(existsSync(gate + '-started'));
+	const pending = tell(approving, 'confirm runtime fixture');
+	await until(approving, (current) => current.items.some((item) => item.kind === 'permission' && item.chosen === null));
+	const permission = approving.items.findLast((item) => item.kind === 'permission');
+	assert.deepEqual(await install(2), []);
+	assert.equal(existsSync(cleanup), false);
+	approving.answer(permission.id, 'allow');
+	assert.equal((await pending).at(-1).status, 'failed');
+	assert.equal(registry.auditLog().at(-1).outcome, 'unavailable');
+	await writeFile(gate, '');
+	assert.equal(await oldCall, 1);
+	assert.deepEqual(value((await tell(session, 'use runtime fixture')).at(-1)), { version: 2, value: true });
+	assert.deepEqual(defs(), before);
+	assert.match(await readFile(cleanup, 'utf8'), /1/u);
+
+	assert.equal((await install(3, true)).length, 1);
+	assert.equal(warnings.length, 1);
+	assert.equal(registry.packages()[0].version, 2);
+	assert.deepEqual(value((await tell(session, 'use runtime fixture')).at(-1)), { version: 2, value: true });
+	assert.deepEqual(await kernel.setDisabled(['runtime']), []);
+	assert.deepEqual(value((await tell(session, 'discover controls')).at(-1)), []);
+	assert.deepEqual(defs(), before);
+	await assert.rejects(registry.invoke('runtime.status'), { code: 'unavailable' });
+	assert.equal((await tell(session, 'read runtime fixture')).at(-1).status, 'failed');
+	await install(2);
+	assert.deepEqual(await kernel.setDisabled([]), []);
+	assert.deepEqual(value((await tell(session, 'use runtime fixture')).at(-1)), { version: 2, value: true });
+	await rm(plugin, { recursive: true });
+	assert.deepEqual(await kernel.refresh(), []);
+	await assert.rejects(registry.readControl('/runtime/switch'), { code: 'unavailable' });
+	await assert.rejects(registry.invoke('runtime.status'), { code: 'unavailable' });
+});
+
+test('[AUTH-01] [AUTH-02] assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-assembled-capabilities-')));
 	const blogRoot = join(root, 'blog');
@@ -253,18 +386,38 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 		RETAINNOTE_CONVERSATION: 'foreign-conversation',
 	};
 	const session = await conversations.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd: blogRoot, env });
-	const resultOf = async (prompt) => {
-		session.prompt(prompt);
+	const api = new RetainNoteApi();
+	conversationRoutes(api, { blogRoot, ...ai.parts });
+	const routes = createServer((request, response) => void api.handle(request, response));
+	await new Promise((resolve) => routes.listen(0, '127.0.0.1', resolve));
+	t.after(() => {
+		routes.closeAllConnections();
+		routes.close();
+	});
+	const post = (path, data, remote = false) => fetch(
+		'http://127.0.0.1:' + routes.address().port + '/api/retainnote/conversations/' + session.id + path,
+		{
+			method: 'POST',
+			headers: { 'content-type': 'application/json', ...(remote && { 'x-retainnote-remote': '1' }) },
+			body: JSON.stringify(data),
+		},
+	);
+	const prompt = async (text, remote) => {
+		const response = await post('/prompt', { text, context: { desktop: true, readOnly: false } }, remote);
+		assert.equal(response.status, 202, await response.text());
+	};
+	const resultOf = async (text, { remote = false, status = 'completed' } = {}) => {
+		await prompt(text, remote);
 		await until(session, (current) => current.state === 'idle');
 		const tool = session.items.findLast((item) => item.kind === 'tool');
-		assert.equal(tool.status, 'completed', tool.content[0]?.content.text);
+		assert.equal(tool.status, status, tool.content[0]?.content.text);
 		return tool.content[0].content.text;
 	};
 
 	const listed = JSON.parse(await resultOf('discover settings'));
 	assert.equal(listed.id, 'settings.read');
 	assert.equal(listed.inputSchema.additionalProperties, false);
-	const output = await resultOf('read settings');
+	const output = await resultOf('read settings', { remote: true });
 	const settings = JSON.parse(output);
 	assert.deepEqual(settings.imageModel, { provider: 'openai', model: 'fixture-vision', hasKey: true, keySaved: false });
 	assert.deepEqual(settings.embeddings, { model: 'fixture-embedding', configured: true, keySaved: true });
@@ -274,21 +427,49 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 	assert.equal(path, join(root, 'chats', session.id, 'ai', 'work'));
 	assert.ok(existsSync(path));
 
-	session.prompt('set dark theme');
-	await until(session, (current) => current.state === 'idle');
-	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'failed');
-	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+	const settingsNotices = async () => (await inbox.list()).items.filter((item) => item.kind === 'settings-change');
+	await resultOf('write control theme');
+	assert.equal((await capabilities.readControl('/settings/theme')), 'dark');
+	const [pathChange] = await settingsNotices();
+	await undoCapabilitySetting(pathChange.key);
+	for (const text of ['write control theme', 'set dark theme']) {
+		await resultOf(text, { remote: true, status: 'failed' });
+		assert.equal(await capabilities.readControl('/settings/theme'), 'system');
+		assert.equal((await settingsNotices()).length, 1);
+	}
+	await resultOf('set dark theme');
+	assert.equal(await capabilities.readControl('/settings/theme'), 'dark');
+	const [idChange] = await settingsNotices();
+	await undoCapabilitySetting(idChange.key);
+	assert.deepEqual(capabilities.auditLog().filter((entry) => entry.id === 'settings.set_theme').map(({ outcome }) => outcome),
+		['ok', 'denied', 'denied', 'ok']);
 
-	session.prompt('set dark theme');
-	markDesktopTurn(session, true);
+	let confirmed = 0;
+	capabilities.register({
+		id: 'runtime', version: 1, operations: {
+			confirm: {
+				description: 'Confirm a fixture write',
+				access: 'write',
+				inputSchema: { type: 'object', additionalProperties: false },
+				execute: () => ++confirmed,
+			},
+		},
+	});
+	await prompt('confirm runtime fixture');
+	await until(session, (current) => current.items.some((item) => item.kind === 'permission' && !item.chosen));
+	const permission = session.items.findLast((item) => item.kind === 'permission');
+	const answer = '/permissions/' + permission.id;
+	assert.equal((await post(answer, { option: 'allow' }, true)).status, 403);
+	assert.equal(confirmed, 0);
+	assert.equal(session.items.find((item) => item.id === permission.id).chosen, null);
+	assert.equal((await post(answer, { option: 'allow' })).status, 200);
 	await until(session, (current) => current.state === 'idle');
-	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'completed');
-	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'dark');
-	const { items } = await inbox.list();
-	const change = items.find((item) => item.kind === 'settings-change');
-	assert.ok(change);
-	await undoCapabilitySetting(change.key);
-	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+	assert.equal(confirmed, 1);
+	assert.equal(session.items.find((item) => item.id === permission.id).chosen, 'allow');
+	const [audit] = capabilities.auditLog().filter(({ id }) => id === 'runtime.confirm');
+	assert.equal(audit.version, 1);
+	assert.equal(audit.outcome, 'ok');
+	assert.ok(audit.requestId);
 
 	// The model stand-in drives the actual in-process Pi, capability registry and session store.
 	await copyFile(REPORT_PDF, join(blogRoot, 'report-fixture.pdf'));
@@ -310,6 +491,9 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 	const store = new ChatStore(join(root, 'chats'));
 	const saved = await store.read(session.id);
 	assert.deepEqual(saved.items.filter((item) => item.kind === 'attachment'), published);
+	for (const value of [service.asked, saved, await settingsNotices(), capabilities.auditLog()]) {
+		assert.doesNotMatch(JSON.stringify(value), /test-settings-credential|hidden\.example/u);
+	}
 	for (const item of published) {
 		const { handle } = await openGeneratedFile(store.page(session.id), item);
 		try {

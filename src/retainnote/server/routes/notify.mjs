@@ -8,7 +8,8 @@ import { refuse } from '../api.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilitySetting }) {
+export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilitySetting, hasCapabilitySettingUndo }) {
+	const pendingUndos = new Map();
 	const canUndo = (request) => Boolean(undoCapabilitySetting) && !request.headers['x-retainnote-remote'];
 	api.post('/presence', () => {
 		notifier.seen();
@@ -19,12 +20,33 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilityS
 	api.post('/notify/test', async () => ({ result: await notifier.send({ kind: 'test', title: t('RetainNote 测试消息'), body: t('收到这条，说明 RetainNote 能主动找到你了。') }) }));
 	// { title, body?, urgent?, conversation? }: the conversation of the AI that writes, if it is known.
 	api.post('/notify/tell', async ({ json }) => aiMessages.tell((await json()) ?? {}));
-	api.get('/notices', async ({ request }) => ({ ...(await inbox.list()), canUndoSettings: canUndo(request) }));
+	api.get('/notices', async ({ request }) => {
+		const { items, unread } = await inbox.list();
+		return {
+			unread,
+			canUndoSettings: canUndo(request),
+			items: items.map((item) => item.kind === 'settings-change' && item.key && !item.settingUndo &&
+				!pendingUndos.has(item.id) && hasCapabilitySettingUndo?.(item.key) === false
+				? { ...item, settingUndo: 'unavailable' }
+				: item),
+		};
+	});
 	// { ids? }: those read; none, all of them.
 	api.post('/notices/read', async ({ json }) => inbox.read((await json())?.ids ?? null));
 	api.post('/notices/:id/undo-setting', async ({ request, params }) => {
 		if (!canUndo(request)) throw refuse(403, t('只能在这台 Mac 上撤销设置修改'));
-		const notice = (await inbox.list()).items.find((item) => item.id === params.id && item.kind === 'settings-change');
+		const existing = pendingUndos.get(params.id);
+		if (existing) return existing;
+		const undo = undoNotice(params.id);
+		pendingUndos.set(params.id, undo);
+		try {
+			return await undo;
+		} finally {
+			pendingUndos.delete(params.id);
+		}
+	});
+	async function undoNotice(id) {
+		const notice = (await inbox.list()).items.find((item) => item.id === id && item.kind === 'settings-change');
 		if (!notice?.key) throw refuse(404, t('找不到这条设置修改'));
 		if (notice.settingUndo === 'undone') return { item: notice, unread: await inbox.unread() };
 		if (notice.settingUndo === 'unavailable') throw refuse(409, t('这条设置修改已无法撤销'));
@@ -35,5 +57,5 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilityS
 			throw error;
 		}
 		return inbox.markSettingUndo(notice.id, 'undone');
-	});
+	}
 }

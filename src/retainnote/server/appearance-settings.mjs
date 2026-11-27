@@ -30,7 +30,7 @@ export class AppearanceSettings {
 		return () => this.#listeners.delete(listener);
 	}
 
-	async set(patch, { seed = false, expected } = {}) {
+	async set(patch, { seed = false, expectedRevision } = {}) {
 		if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw refuse(400, t('外观设置无效'));
 		const keys = Object.keys(patch);
 		if (!keys.length || keys.some((key) => key !== 'theme' && key !== 'textSize')) throw refuse(400, t('外观设置无效'));
@@ -38,20 +38,26 @@ export class AppearanceSettings {
 		if (keys.includes('textSize') && !isTextSize(patch.textSize)) throw refuse(400, t('不支持这个正文字号'));
 		let before;
 		let after;
+		let fieldRevisions;
 		await updateSettings(this.settingsFile, (settings) => {
 			before = appearanceOf(settings);
 			after = before;
 			if (seed && before.revision > 0) return settings;
-			if (expected && keys.some((key) => expected[key] !== before[key])) {
+			const saved = settings.appearance?.fieldRevisions;
+			fieldRevisions = { theme: saved?.theme ?? before.revision, textSize: saved?.textSize ?? before.revision };
+			if (expectedRevision !== undefined && keys.some((key) => expectedRevision !== fieldRevisions[key])) {
 				throw refuse(409, t('该设置已经被修改，请重新查看'));
 			}
-			if (before.revision > 0 && keys.every((key) => before[key] === patch[key])) return settings;
+			if (!seed && keys.every((key) => before[key] === patch[key])) return settings;
 			after = { ...before, ...patch, revision: before.revision + 1 };
-			return { ...settings, appearance: after };
+			for (const key of keys) {
+				if (before[key] !== after[key]) fieldRevisions[key] = after.revision;
+			}
+			return { ...settings, appearance: { ...after, fieldRevisions } };
 		});
 		if (after !== before) {
 			for (const listener of this.#listeners) listener(after);
 		}
-		return { before, after };
+		return { before, after, fieldRevisions };
 	}
 }

@@ -36,6 +36,13 @@ function isolatedRoot() {
 const isolated = process.env.E2E_ISOLATED === '1';
 const root = isolated ? isolatedRoot() : repository;
 if (isolated) process.chdir(root);
+const piFixture = isolated && process.env.E2E_RUNTIME_CONTROLS === '1';
+if (piFixture) {
+	process.env.PI_CODING_AGENT_DIR = articles + '-pi';
+	process.env.PI_OFFLINE = '1';
+	// Keep the other adapter fixtures, while letting the built-in Pi run in process.
+	process.env.RETAINNOTE_E2E_REAL_PI = '1';
+}
 
 const port = Number(process.env.E2E_PORT ?? 4400);
 // The editor bundled as the other dependencies are (milkdown-source.mjs): a page loads in some 400 requests, not 1000.
@@ -81,6 +88,7 @@ console.log(`retainnote e2e server on http://localhost:${port}, articles in ${ar
 const stop = async () => {
 	await server.stop();
 	rmSync(articles, { recursive: true, force: true });
+	if (piFixture) rmSync(articles + '-pi', { recursive: true, force: true });
 	if (isolated) rmSync(join(root, '..'), { recursive: true, force: true });
 	process.exit(0);
 };
