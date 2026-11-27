@@ -18,8 +18,8 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('./index.mjs').RetainNote} retainnote
  */
 export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, chatDigest, chatLibrary, inbox, toReview }) {
-	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
-	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
+	// Changes in blog/ have a slug and paths, with optional `writers` per verified article text file.
+	// A page app's files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
 	// files them), `event: chat-library`: one line for the page, which may keep only a few open.
 	api.get('/events', ({ request, response }) =>

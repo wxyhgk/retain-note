@@ -42,7 +42,9 @@ import { showContextMenu } from './common/context-menu';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
 import { useMacros } from '@blog/math/render.ts';
 import { macrosFor } from '@blog/math/macros.mjs';
-import { ARTICLE_TEXT_FILES, ArticleSession, type SaveState } from './state/article-session';
+import { ArticleSession, type SaveState } from './state/article-session';
+import { ARTICLE_TEXT_FILES } from './disk-change.mjs';
+import { isOwnWriter } from './api/http';
 import type { ArticlePayload } from './types';
 import { createArticleActions } from './pages/article-actions';
 import { favoriteSlugs } from './pages/favorites';
@@ -83,7 +85,6 @@ import { answerWindows } from './windows/retainnote-line';
 import { openFileEditor } from './files/file-editor';
 import { openFileHistory } from './files/file-history-view';
 import { openFilePreview } from './files/file-preview';
-import { trackWrite } from './state/writes';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { RetainNote } from './wiring/retainnote';
@@ -316,7 +317,7 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 	publish: () => void pages.publishAndName(),
 	leaveTitle: (newBlock, text) => (newBlock ? editor.startNewBlock(text) : editor.focusStart()),
 	fileUrl: (src) => (session.slug ? articleFileUrl(session.slug, src) : src),
-	addDatabaseOption: (database, column, option) => trackWrite(() => addDatabaseOption(database, column, option)),
+	addDatabaseOption: (database, column, option) => addDatabaseOption(database, column, option),
 	async pictures() {
 		const slug = session.slug;
 		if (!slug) return [];
@@ -791,8 +792,9 @@ watchDisk((changes) => {
 	void filePanel.refresh();
 	// The AI at work, writing the article bit by bit: its text looked over once its turn is over, not at each bit; its
 	// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
-	const text = change.paths.some((path) => ARTICLE_TEXT_FILES.includes(path));
-	if (!text || !chat.hold(change)) session.changedOnDisk(change.paths);
+	const text = change.paths.filter((path) => ARTICLE_TEXT_FILES.includes(path));
+	const otherText = text.filter((path) => !isOwnWriter(change.writers?.[path]));
+	if (text.length && !chat.hold({ slug: change.slug, paths: otherText })) session.changedOnDisk(change.paths);
 	retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
 	officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
 	if (change.paths.includes(BIBLIOGRAPHY_PATH)) void library.load(change.slug);

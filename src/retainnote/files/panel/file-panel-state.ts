@@ -20,7 +20,6 @@ import {
 import type { MenuItem } from '../../common/context-menu.ts';
 import { showToast } from '../../common/toast.ts';
 import { createStore, type Store } from '../../common/store.ts';
-import { trackWrite } from '../../state/writes.ts';
 import type { ArticleFileEntry } from '../../types.ts';
 import { fileName, markdownReference, parentPath, readMarkdownReference } from '../article-files.ts';
 import { pickedItems, type UploadItem } from '../dropped-files.ts';
@@ -201,11 +200,8 @@ export function createFilePanelState(host: FilePanelHost) {
 		void run(t('正在移动 {name}…', { name: fileName(from) }), async () => {
 			await host.settle();
 			// The move and the reload after it are one write of the RetainNote's own.
-			const result = await trackWrite(async () => {
-				const moved = await moveArticleFile(slug, from, to, host.revision());
-				await host.moved(from, moved.path, moved.references > 0 || moved.views > 0);
-				return moved;
-			});
+			const result = await moveArticleFile(slug, from, to, host.revision());
+			await host.moved(from, result.path, result.references > 0 || result.views > 0);
 			// Open folders and the selection follow the move.
 			opened((set) => {
 				for (const path of [...set]) {

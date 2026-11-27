@@ -4,7 +4,6 @@ import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
 import { Input } from '@retainnote/ui/input';
 import { findInArticles, replaceInArticles, type FoundIn } from '../../api/client';
-import { trackWrite } from '../../state/writes';
 import { Actions, errorText, Frame, Status } from './Frame';
 import { emptyLook, listLook } from './TrashDialog';
 
@@ -71,11 +70,8 @@ export function ReplaceDialog({ ask, onClose }: { ask: ReplaceAsk; onClose(): vo
 			await ask.flush();
 			const { find: words, ...options } = looked.current;
 			// The open one read again within: the disk's change is then not someone else's, to review.
-			const done = await trackWrite(async () => {
-				const answer = await replaceInArticles(words, replacement, picks, options);
-				await ask.changed(answer.changed.map((article) => article.slug));
-				return answer;
-			});
+			const done = await replaceInArticles(words, replacement, picks, options);
+			await ask.changed(done.changed.map((article) => article.slug));
 			const places = done.changed.reduce((sum, article) => sum + article.count, 0);
 			const left = done.skipped.map((article) => t('「{title}」{why}，没有改', { title: article.title, why: article.why })).join('；');
 			say(t('已替换 {count} 个页面里的 {places} 处；每篇改之前的样子在它的「历史版本」里', { count: done.changed.length, places }) + (left ? `。${left}` : ''), Boolean(left));

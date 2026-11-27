@@ -1,9 +1,8 @@
 import type { SemanticProgress } from '../api/semantic.ts';
 import type { InboxEvent } from '../api/notices.ts';
 import type { ReviewEvent } from '../api/to-review.ts';
-
-/** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
-export type DiskChange = { slug: string; paths: string[] };
+import { isDiskChanges, type DiskChange } from '../disk-change.mjs';
+export type { DiskChange } from '../disk-change.mjs';
 
 /**
  * The server's news, one line for the page (`/api/retainnote/events`; a browser keeps few lines open to one server): what
@@ -19,13 +18,13 @@ const news = () => (line ??= new EventSource('/api/retainnote/events'));
  */
 export function watchDisk(onChange: (changes: DiskChange[]) => void): () => void {
 	const heard = (event: MessageEvent) => {
-		let changes: DiskChange[];
+		let changes: unknown;
 		try {
 			changes = JSON.parse(event.data);
 		} catch {
 			return;
 		}
-		onChange(changes);
+		if (isDiskChanges(changes)) onChange(changes);
 	};
 	news().addEventListener('message', heard);
 	return () => news().removeEventListener('message', heard);

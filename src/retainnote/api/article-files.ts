@@ -2,7 +2,7 @@ import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import type { ArticleFileEntry, TrashEntry } from '../types.ts';
 import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
-import { articleApi, jsonOptions, request, sendFile, type UploadOptions } from './http.ts';
+import { articleApi, articleWriteRequest, jsonOptions, request, sendArticleFile, type UploadOptions } from './http.ts';
 
 /** An article's own files (server/routes/article-files.mjs): listed, sent, moved, trashed, their earlier versions; the trash. */
 
@@ -51,11 +51,11 @@ export function uploadArticleFile(slug: string, folder: string, file: File, opti
 	const query = new URLSearchParams({ folder, name: file.name });
 	if (options.subfolder) query.set('subfolder', options.subfolder);
 	if (options.replace) query.set('replace', '1');
-	return sendFile(`${articleApi(slug, 'files')}?${query}`, file, options);
+	return sendArticleFile(`${articleApi(slug, 'files')}?${query}`, file, options);
 }
 
 export function createArticleFolder(slug: string, path: string): Promise<{ path: string }> {
-	return request(articleApi(slug, 'folders'), jsonOptions('POST', { path }));
+	return articleWriteRequest(articleApi(slug, 'folders'), jsonOptions('POST', { path }));
 }
 
 /**
@@ -69,16 +69,16 @@ export function moveArticleFile(
 	to: string,
 	expectedRevision: string,
 ): Promise<{ path: string; revision: string; references: number; views: number }> {
-	return request(articleApi(slug, 'move'), jsonOptions('POST', { from, to, expectedRevision }));
+	return articleWriteRequest(articleApi(slug, 'move'), jsonOptions('POST', { from, to, expectedRevision }));
 }
 
 /** Puts back a file `trashArticleFile` removed (`trashed`, as it returned), where it was. */
 export function restoreArticleFile(slug: string, trashed: string): Promise<{ path: string }> {
-	return request(articleApi(slug, 'restore'), jsonOptions('POST', { trashed }));
+	return articleWriteRequest(articleApi(slug, 'restore'), jsonOptions('POST', { trashed }));
 }
 
 export function trashArticleFile(slug: string, path: string): Promise<{ path: string; trashedTo: string; trashed: string }> {
-	return request(articleApi(slug, 'trash'), jsonOptions('POST', { path }));
+	return articleWriteRequest(articleApi(slug, 'trash'), jsonOptions('POST', { path }));
 }
 
 /** An earlier version of a file of the article, kept before it was written over (file-history.mjs). */
@@ -95,7 +95,7 @@ export function articleFileVersion(slug: string, id: string, path: string): Prom
 
 /** A version brought back over the file (what is there kept first). */
 export function restoreArticleFileVersion(slug: string, id: string, path: string): Promise<{ path: string }> {
-	return request(`${articleApi(slug, 'file-history')}/restore`, jsonOptions('POST', { id, path }));
+	return articleWriteRequest(`${articleApi(slug, 'file-history')}/restore`, jsonOptions('POST', { id, path }));
 }
 
 /** Opens the file with the system's program for it (as a double-click in Finder does). */
@@ -110,19 +110,19 @@ export function revealArticleFile(slug: string, path: string): Promise<{ path: s
 
 /** Files of page `from` copied into page `slug`, for blocks pasted there: where each one is now. */
 export async function copyPageFiles(slug: string, from: string, paths: readonly string[]): Promise<Record<string, string>> {
-	return (await request<{ placed: Record<string, string> }>(articleApi(slug, 'copy-files'), jsonOptions('POST', { from, paths }))).placed;
+	return (await articleWriteRequest<{ placed: Record<string, string> }>(articleApi(slug, 'copy-files'), jsonOptions('POST', { from, paths }))).placed;
 }
 
 /** A picture on this machine (by its path, absolute or from blog/) copied into the article's img/; its path there. */
 export function importPicture(slug: string, path: string): Promise<{ path: string; size: number }> {
-	return request(articleApi(slug, 'import-picture'), jsonOptions('POST', { path }));
+	return articleWriteRequest(articleApi(slug, 'import-picture'), jsonOptions('POST', { path }));
 }
 
 /** A picture the article links to on the web, downloaded into its img/; its path there. */
 export function saveWebPicture(slug: string, url: string): Promise<{ path: string; size: number }> {
-	return request(articleApi(slug, 'web-picture'), jsonOptions('POST', { url }));
+	return articleWriteRequest(articleApi(slug, 'web-picture'), jsonOptions('POST', { url }));
 }
 
 export function importDriveFile(slug: string, from: string, folder: string): Promise<{ path: string; size: number }> {
-	return request(articleApi(slug, 'import'), jsonOptions('POST', { from, folder }));
+	return articleWriteRequest(articleApi(slug, 'import'), jsonOptions('POST', { from, folder }));
 }

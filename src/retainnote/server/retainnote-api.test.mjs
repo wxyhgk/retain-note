@@ -9,6 +9,7 @@ import test from 'node:test';
 import retainnoteDev from '../../plugins/retainnote-dev.mjs';
 import { ArticleRepository } from './articles/article-repository.mjs';
 import { articleBundlePaths } from '../../articles/bundle-paths.mjs';
+import { WRITE_ORIGIN_HEADER } from '../disk-change.mjs';
 
 /** The RetainNote's API on an article of its own; with `plugins`, this project's plugins too (plugins/). */
 async function apiFixture(t, { plugins = false } = {}) {
@@ -288,6 +289,7 @@ test('the events stream reports changes on disk until the page goes away', { tim
 		headers: {},
 		socket: { remoteAddress: '127.0.0.1' },
 	});
+	t.after(() => request.emit('close'));
 	const written = [];
 	let notify = () => {};
 	const response = {
@@ -307,7 +309,24 @@ test('the events stream reports changes on disk until the page goes away', { tim
 	await writeFile(join(middleware.paths.assets, 'new.xyz'), '1\n');
 	await reported;
 	const event = written.find((chunk) => chunk.includes('"assets/new.xyz"'));
-	assert.ok(JSON.parse(event.replace(/^data: /u, '')).some((change) => change.slug === 'api-note'));
+	const external = JSON.parse(event.replace(/^data: /u, '')).find((change) => change.slug === 'api-note');
+	assert.equal(external.writers, undefined);
+
+	const writer = 'a'.repeat(32);
+	const savedHere = new Promise((resolve) => {
+		notify = () => {
+			const event = written.find((chunk) => chunk.includes(writer));
+			if (event) resolve(JSON.parse(event.replace(/^data: /u, '')));
+		};
+	});
+	const url = '/api/retainnote/articles/api-note';
+	const { data: { source, revision } } = await call(middleware, { url, method: 'GET' });
+	const change = asJson({ source: source + '\nSaved from the browser.\n', expectedRevision: revision });
+	const saved = await call(middleware, { url, method: 'PUT', ...change, headers: { ...change.headers, [WRITE_ORIGIN_HEADER]: writer } });
+	assert.equal(saved.status, 200);
+	const own = (await savedHere).find((change) => change.slug === 'api-note');
+	assert.ok(own.paths.includes('index.md'));
+	assert.deepEqual(own.writers, { 'index.md': writer });
 
 	request.emit('close');
 	const count = written.length;

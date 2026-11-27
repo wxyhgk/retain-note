@@ -13,7 +13,6 @@ import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { goToLines } from './go-to-lines';
 import { createChatList } from '../shell/chat-list';
 import { provideModels } from '../shell/dialogs/ask';
-import { wroteJustNow } from '../state/writes';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import type { answerWindows } from '../windows/retainnote-line';
@@ -328,10 +327,9 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	 */
 	function hold(change: { slug: string; paths: string[] }): boolean {
 		if (!(aiPanel.working() || workingInWindow) || !retainnote.session.slug) return false;
-		// The author's own save, the AI at work meanwhile: not the AI's (the session sees it is what it saved).
-		if (wroteJustNow()) return false;
 		if (!heldChanges || heldChanges.slug !== retainnote.session.slug) {
-			heldChanges = { slug: retainnote.session.slug, paths: new Set() };
+			if (!change.paths.length) return false;
+			heldChanges = { slug: change.slug, paths: new Set() };
 			showToast(t('AI 在改这一页，做完后一起给你过目'));
 		}
 		for (const path of change.paths) heldChanges.paths.add(path);

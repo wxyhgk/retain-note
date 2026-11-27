@@ -5,7 +5,6 @@ import { showToast } from '../common/toast';
 import { setDatabaseSpace } from '../editor/database/database-block';
 import { setDatabaseDrop } from '../editor/database/database-drop';
 import { within } from '../pages/tree/page-tree';
-import { trackWrite } from '../state/writes';
 import type { createPeekEditor } from './peek-editor';
 import type { RetainNote } from './retainnote';
 
@@ -27,7 +26,7 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 		let at = place;
 		for (const page of moved) {
 			try {
-				await trackWrite(() => setArticleParent(page, database, at));
+				await setArticleParent(page, database, at);
 				at = { after: page };
 			} catch (error) {
 				failed.push(error instanceof Error ? error.message : t('未知错误'));
@@ -46,18 +45,18 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 		host: (slug) => ({
 			rows: async () => (await databaseRows(slug)).rows,
 			// A row whose text is being written in the side peek: that saved first, read again after (peek-editor.ts).
-			setValue: async (row, column, value) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValue(row, column.name, column.type, value)))).value,
-			setValues: async (row, entries) => (await peekEditor.around(row, () => trackWrite(() => setDatabaseValues(row, entries.map(({ column, value }) => ({ column: column.name, type: column.type, value })))))).values,
+			setValue: async (row, column, value) => (await peekEditor.around(row, () => setDatabaseValue(row, column.name, column.type, value))).value,
+			setValues: async (row, entries) => (await peekEditor.around(row, () => setDatabaseValues(row, entries.map(({ column, value }) => ({ column: column.name, type: column.type, value }))))).values,
 			setTitle: async (row, title) => {
-				await peekEditor.around(row, () => trackWrite(() => setDatabaseTitle(row, title)));
+				await peekEditor.around(row, () => setDatabaseTitle(row, title));
 				void retainnote.articleList.load();
 			},
 			async addRow(row) {
-				const made = await trackWrite(() => addDatabaseRow(slug, row));
+				const made = await addDatabaseRow(slug, row);
 				void retainnote.articleList.load();
 				return made.slug;
 			},
-			changeColumns: async (change) => void (await trackWrite(() => changeDatabaseColumns(slug, change))),
+			changeColumns: async (change) => void (await changeDatabaseColumns(slug, change)),
 			async removeRow(row) {
 				const article = retainnote.articleList.articles().find((entry) => entry.slug === row);
 				if (article) await retainnote.articleActions.remove(article);
@@ -67,7 +66,7 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 				if (pages.length) await retainnote.articleActions.removeMany(pages);
 			},
 			async moveRow(row, place) {
-				await trackWrite(() => setArticleParent(row, slug, place));
+				await setArticleParent(row, slug, place);
 				void retainnote.articleList.load();
 			},
 			open(row) {
@@ -81,20 +80,20 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 			writeRow: peekEditor,
 		}),
 		info: (slug) => databaseInfo(slug),
-		saveConfig: async (slug, config) => void (await trackWrite(() => setDatabaseConfig(slug, config))),
+		saveConfig: async (slug, config) => void (await setDatabaseConfig(slug, config)),
 		async rename(slug, title) {
-			await trackWrite(() => setDatabaseTitle(slug, title));
+			await setDatabaseTitle(slug, title);
 			void retainnote.articleList.load();
 		},
 		async create() {
-			const made = await trackWrite(() => createDatabase('', retainnote.session.slug ?? ''));
+			const made = await createDatabase('', retainnote.session.slug ?? '');
 			void retainnote.articleList.load();
 			return made.slug;
 		},
 		async detach(text) {
 			const page = retainnote.session.slug;
 			if (!page) throw new Error(t('没有打开页面'));
-			const made = await trackWrite(() => detachDatabase(page, text));
+			const made = await detachDatabase(page, text);
 			void retainnote.articleList.load();
 			return made.slug;
 		},

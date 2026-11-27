@@ -5,7 +5,8 @@ import { rewriteMovedReferences } from '@blog/markdown/articles/article-referenc
 import type { ArticlePayload, ArticleProperties, HistoryReason } from '../types.ts';
 import { ArticleStore, type ArticleSnapshot } from './article-store.ts';
 import { Autosave, type AutosaveOptions, type SaveOutcome } from './autosave.ts';
-import { trackWrite, writesSettled } from './writes.ts';
+import { writesSettled } from './writes.ts';
+import { ARTICLE_TEXT_FILES } from '../disk-change.mjs';
 
 /** Where saving stands, for the status line. */
 export type SaveState =
@@ -89,9 +90,6 @@ export type SessionHost = {
 	/** These properties are now on disk; `problems` says why the blog could not build them. */
 	saved(slug: string, properties: ArticleProperties, problems: string[]): void;
 };
-
-/** An article's own text (its words, its views), as against its other files. */
-export const ARTICLE_TEXT_FILES = ['index.md', 'article.views.json'];
 
 const PROPERTY_NAMES: Record<keyof ArticleProperties, string> = {
 	title: t('标题'),
@@ -302,7 +300,7 @@ export class ArticleSession {
 		await this.flush();
 		const { article, revision } = this.#store.current;
 		if (!article) throw new Error(t('页面尚未载入'));
-		const result = await trackWrite(() => this.#api.saveMoleculeView(article.slug, key, format, view, revision, display));
+		const result = await this.#api.saveMoleculeView(article.slug, key, format, view, revision, display);
 		this.#store.updateRevision(result.revision, result.chemistryViews);
 	}
 
@@ -471,7 +469,7 @@ export class ArticleSession {
 		const properties = this.#properties ?? article.properties;
 		this.#setState({ kind: 'saving' });
 		try {
-			const result = await trackWrite(() => this.#api.saveArticle(article.slug, source, revision));
+			const result = await this.#api.saveArticle(article.slug, source, revision);
 			if (this.slug !== article.slug) return 'saved';
 			this.#store.markSaved(result.revision, source, properties);
 			this.#host.saved(article.slug, properties, result.problems ?? []);

@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
 import { listTrash, purgeTrash, restoreArticle, restoreArticleFile } from '../../api/client';
-import { trackWrite } from '../../state/writes';
 import type { TrashEntry } from '../../types';
 import { timeAgo } from '../../common/time-ago';
 import { errorText, Frame, Status } from './Frame';
@@ -62,11 +61,11 @@ export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): voi
 	async function restore(entry: TrashEntry): Promise<void> {
 		try {
 			if (entry.kind === 'article') {
-				const { slug } = await trackWrite(() => restoreArticle(entry.trashed));
+				const { slug } = await restoreArticle(entry.trashed);
 				host.articleRestored(slug);
 				say(t('已恢复「{title}」', { title: entry.title ?? slug }));
 			} else {
-				const { path } = await trackWrite(() => restoreArticleFile(entry.slug, entry.trashed));
+				const { path } = await restoreArticleFile(entry.slug, entry.trashed);
 				host.fileRestored(entry.slug, path);
 				say(t('已恢复 {slug}/{path}', { slug: entry.slug, path }));
 			}

@@ -66,4 +66,4 @@
 9. ~~`inline-math.ts`（1317 行，现在在 `packages/editor-kit/math/`）可以机械地拆成几块~~ 已拆成 `math/inline/` 下的几块；它自己又写了一套公式切分规则，和 remark-math 不一致（这条还在）。
 10. `retainnote-editor.ts` 应该拆成 Crepe 配置、长文章分段加载、审阅、⌥↩ 标记几块。
 11. 目录、滚动锚定、页面快照读的是编辑器的 DOM，不是文档本身。所以折叠块、分栏里的标题不在目录里。
-12. 「这次写入是 RetainNote 自己发起的」要靠约 15 处调用各自记得包一层，应该收进 `src/retainnote/api/` 里统一处理。
+12. ~~「这次写入是 RetainNote 自己发起的」要靠业务调用各自记得包一层。~~ 文章写入请求在 `src/retainnote/api/` 统一标记。磁盘事件按文件内容核对写入来源，归属不明的变更走外部改动流程。

@@ -749,6 +749,11 @@ test('what the AI changes in the article open while it works is looked over once
 	await openAi(page);
 	await tell(page, '慢慢来');
 	await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+	await editor(page).getByText('结尾段落。').click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('我的改动');
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(saveStatus(page)).toHaveText('已保存');
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
 	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（AI 又改了）'));
@@ -758,6 +763,7 @@ test('what the AI changes in the article open while it works is looked over once
 	await pane(page).locator('.ai-send').click();
 	await expect(page.locator('#review-count')).toHaveText('磁盘上的页面有 2 处改动');
 	await expect(editor(page)).toContainText('AI 又改了');
+	await expect(editor(page)).toContainText('我的改动');
 });
 
 test('a picture the AI looked at is on its row, small, and whole in its steps; one it sends as an attachment is in its words', async ({ page }) => {

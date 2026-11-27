@@ -13,7 +13,6 @@ import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import { shell as shellState } from '../shell/shell-state';
-import { trackWrite } from '../state/writes';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import { rememberRecent } from '../state/recent-pages';
@@ -108,7 +107,7 @@ export function createPages(retainnote: RetainNote) {
 		if (!(await session.saveBeforeLeaving())) return;
 		let slug: string;
 		try {
-			slug = (await trackWrite(() => createDatabase('', parent))).slug;
+			slug = (await createDatabase('', parent)).slug;
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return;
@@ -122,7 +121,7 @@ export function createPages(retainnote: RetainNote) {
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
 			const { title, body } = await renderTemplate(id);
-			await trackWrite(() => createArticle(slug, title, parent, { body, link: true }));
+			await createArticle(slug, title, parent, { body, link: true });
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return;
@@ -141,7 +140,7 @@ export function createPages(retainnote: RetainNote) {
 		if (!(await session.saveBeforeLeaving())) return;
 		showToast(t('正在导入 {count} 个文件…', { count: files.length }));
 		try {
-			const done = await trackWrite(async () => importPages(await packForImport(files), parent));
+			const done = await importPages(await packForImport(files), parent);
 			await articleList.load();
 			const first = done.pages[0];
 			if (first) {
@@ -171,7 +170,7 @@ export function createPages(retainnote: RetainNote) {
 		} catch {}
 		showToast(t('正在剪藏 {host}…', { host }), { ongoing });
 		try {
-			const clipped = await trackWrite(() => clipWebPage(url, parent));
+			const clipped = await clipWebPage(url, parent);
 			await articleList.load();
 			retainnote.showView('editor');
 			await session.open(clipped.slug);
@@ -194,7 +193,7 @@ export function createPages(retainnote: RetainNote) {
 		if (!(await session.saveBeforeLeaving())) return;
 		showToast(t('正在从 Notion 导入「{title}」…', { title: found.title || t('无标题') }));
 		try {
-			const done = await trackWrite(() => importFromNotion(found.id, found.kind, parent));
+			const done = await importFromNotion(found.id, found.kind, parent);
 			await articleList.load();
 			retainnote.showView('editor');
 			await session.open(done.slug);
@@ -298,7 +297,7 @@ export function createPages(retainnote: RetainNote) {
 		if (!parent) return null;
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
-			await trackWrite(() => createArticle(slug, title, parent));
+			await createArticle(slug, title, parent);
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return null;
@@ -313,7 +312,7 @@ export function createPages(retainnote: RetainNote) {
 	async function newWith(title: string, body: string): Promise<void> {
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
-			await trackWrite(() => createArticle(slug, title, '', { body }));
+			await createArticle(slug, title, '', { body });
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return;
@@ -326,7 +325,7 @@ export function createPages(retainnote: RetainNote) {
 		if (!parent) return null;
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
-			await trackWrite(() => createArticle(slug, '', parent));
+			await createArticle(slug, '', parent);
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return null;
@@ -341,7 +340,7 @@ export function createPages(retainnote: RetainNote) {
 			const parent = session.slug;
 			if (!parent) return false;
 			try {
-				await trackWrite(() => createArticle(slug, title, parent, { body, files }));
+				await createArticle(slug, title, parent, { body, files });
 			} catch (error) {
 				showToast(error instanceof Error ? error.message : t('没能转成子页面'), true);
 				return false;
@@ -376,15 +375,13 @@ export function createPages(retainnote: RetainNote) {
 		if ((moved.includes(open) || changesOpen) && !(await session.flush())) return;
 		let previous: string | null = null;
 		try {
-			await trackWrite(async () => {
-				for (const slug of moved) {
-					const here: PagePlace = previous ? { after: previous } : place;
-					await setArticleParent(slug, parent, here);
-					// The next one after this, where it is (with no place given, each goes after those there).
-					if (previous || place.before || place.after) previous = slug;
-				}
-				if (changesOpen && session.slug === open) await session.reload();
-			});
+			for (const slug of moved) {
+				const here: PagePlace = previous ? { after: previous } : place;
+				await setArticleParent(slug, parent, here);
+				// The next one after this, where it is (with no place given, each goes after those there).
+				if (previous || place.before || place.after) previous = slug;
+			}
+			if (changesOpen && session.slug === open) await session.reload();
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('没能移动这个页面'), true);
 		}
