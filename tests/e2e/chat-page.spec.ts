@@ -63,6 +63,11 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await expect(view(page)).toBeVisible();
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图']);
 	await expect(page.getByRole('tab', { name: 'AI 问答' })).toHaveAttribute('aria-selected', 'true');
+	await expect(editor(page)).toHaveCount(0);
+	await say(page, '上下文');
+	await expect(view(page).locator('.ai-message').last()).toContainText('收到的是');
+	await expect(view(page).locator('.ai-message').last()).not.toContainText('retainnote-fixture/index.md');
+	await expect(editor(page)).toHaveCount(0);
 
 	// 页面: the article, its list; AI 问答 again: this conversation.
 	await page.getByRole('tab', { name: '页面' }).click();
@@ -71,7 +76,7 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await expect(page.locator('#article-list')).toBeVisible();
 	expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
-	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图']);
+	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图', '上下文']);
 
 	// Deleted from the list (no asking: 撤销 under the list a while): another shown; its folder gone once 撤销 is.
 	await page.locator(`#chat-list [data-chat="${id}"]`).click({ button: 'right' });
@@ -211,7 +216,7 @@ test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by
 	await expect(page.locator('#side-tab-ai')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('显示方式 › 新窗口: the AI in a window of its own, told of the article open, answering there; back here once it shuts', async ({ page }) => {
+test('显示方式 › 新窗口: the AI answers in a window of its own with the same conversation; back here once it shuts', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const side = page.locator('#side-ai');
@@ -224,12 +229,12 @@ test('显示方式 › 新窗口: the AI in a window of its own, told of the art
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
 	expect(new URL(own.url()).pathname).toBe('/retainnote/window');
-	// Gone from the RetainNote meanwhile; the same conversation there, told of the article open here.
+	// Gone from the RetainNote meanwhile; the same conversation there.
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await expect(side).toBeHidden();
 	const there = own.locator('.ai-pane');
 	await expect(there.locator('.ai-user .ai-bubble')).toHaveText('几块 侧边');
-	await expect(there.locator('.ai-context')).toContainText('RetainNote 测试夹具');
+	await expect(there.locator('.ai-context .ai-chip-label')).toHaveCount(0);
 	await there.locator('.ai-input .ProseMirror').fill('接着说');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-message').last()).toHaveText('结论是这样的。');
@@ -249,7 +254,7 @@ test('the AI in a window of its own at work on the article open: its changes hel
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
 	const there = own.locator('.ai-pane');
-	await expect(there.locator('.ai-context')).toContainText('RetainNote 测试夹具');
+	await expect(there.locator('.ai-input .ProseMirror')).toBeVisible();
 	await there.locator('.ai-input .ProseMirror').fill('慢慢来');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-work.is-going')).toBeVisible();
