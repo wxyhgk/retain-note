@@ -235,6 +235,9 @@ test('显示方式 › 新窗口: the AI answers in a window of its own with the
 	const there = own.locator('.ai-pane');
 	await expect(there.locator('.ai-user .ai-bubble')).toHaveText('几块 侧边');
 	await expect(there.locator('.ai-context .ai-chip-label')).toHaveCount(0);
+	await page.locator('#page-menu').click();
+	await page.getByRole('menuitem', { name: '问这篇', exact: true }).click();
+	await expect(there.locator('.ai-context .ai-chip-label')).toHaveText('RetainNote 测试夹具');
 	await there.locator('.ai-input .ProseMirror').fill('接着说');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-message').last()).toHaveText('结论是这样的。');

@@ -91,7 +91,9 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	 */
 	const contextOf = async (asked) => {
 		if (!asked || typeof asked !== 'object') return {};
-		const known = new Map((await articles.list()).map((entry) => [entry.slug, entry]));
+		const named = Array.isArray(asked.mentions) ? asked.mentions : [];
+		const wantsArticle = typeof asked.article === 'string' || named.length > 0;
+		const known = new Map(wantsArticle ? (await articles.list()).map((entry) => [entry.slug, entry]) : []);
 		const article = async (slug) => {
 			const found = typeof slug === 'string' ? known.get(slug) : null;
 			if (!found) return null;
@@ -110,7 +112,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 					...(typeof asked.selection.words === 'string' && asked.selection.words.trim() ? { words: asked.selection.words.slice(0, WORDS_MAX) } : {}),
 				}
 			: null;
-		const mentions = (await Promise.all((Array.isArray(asked.mentions) ? asked.mentions : []).map(article))).filter(Boolean).filter((entry) => entry.path !== open?.path);
+		const mentions = (await Promise.all(named.map(article))).filter(Boolean).filter((entry) => entry.path !== open?.path);
 		// What the widgets in the answers told of themselves (note.tell): a few, each its title and its value as JSON, not long.
 		const widgets = (Array.isArray(asked.widgets) ? asked.widgets : [])
 			.slice(-8)

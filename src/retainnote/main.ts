@@ -109,7 +109,7 @@ providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnab
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
 mountShell(shell, {
 	search: () => quickFind.open(),
-	showView: (view) => showView(view),
+	showView: (view) => view === 'editor' ? showEditor() : showView(view),
 	newPage: () => void pages.newPage(),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
 	importNotion: () => pages.importNotion(),
@@ -233,6 +233,7 @@ const retainnote: RetainNote = {
 		return filePanel;
 	},
 	title: () => openTitle,
+	showEditor,
 	showView: (view, folder) => showView(view, folder),
 };
 
@@ -674,7 +675,6 @@ const session = new ArticleSession(
 			else readingPlace.show(true);
 			// The files it names, once it is shown (a book's take a while to read).
 			filePanel.sourceChanged();
-			chat.aiPanel.articleShown();
 			reviewing(article.slug);
 			return markdown;
 		},
@@ -710,7 +710,6 @@ const session = new ArticleSession(
 			filesListed = filePanel.show(article.slug);
 			backlinksShown = backlinks.show(article.slug);
 			terminal.showArticle(article.slug);
-			chat.aiPanel.showArticle({ slug: article.slug, title: openTitle });
 			void library.load(article.slug);
 			const url = new URL(window.location.href);
 			url.searchParams.set('article', article.slug);
@@ -728,8 +727,6 @@ const session = new ArticleSession(
 			topBar.showTitle(openTitle);
 			if (session.slug) {
 				articleList.retitled(session.slug, title);
-				// The AI panel's chip of the article open, named anew too (not left as it was till it is taken off and on).
-				chat.aiPanel.showArticle({ slug: session.slug, title: openTitle });
 			}
 		},
 		saved(slug, saved, problems) {
@@ -757,7 +754,7 @@ function useArticleContext(article: ArticlePayload): void {
 }
 
 // The features, once the parts they use are made (wiring/).
-const pages = createPages(retainnote);
+const pages = createPages(retainnote, (selected) => void chat.askNote(selected));
 // 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
 providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(retainnote);
@@ -932,7 +929,10 @@ function showView(view: View, folder?: string): void {
 	else if (address.has('pages')) showView('table');
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
-	else if (chatId) chat.openChat(chatId);
+	else if (chatId !== null) {
+		if (chatId) chat.openChat(chatId);
+		else chat.newChat();
+	}
 }
 
 bindPageKeys(session, {
@@ -946,12 +946,19 @@ bindPageKeys(session, {
 	},
 });
 
-const opening = pages.openFromList().then(
+function showInitialArticleError(error: unknown): void {
+	topBar.error(error instanceof Error ? error.message : t('无法连接本地 RetainNote'));
+}
+function showEditor(): void {
+	showView('editor');
+	if (!session.slug) void pages.openFromList().catch(showInitialArticleError);
+}
+const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.openFromList()).then(
 	() => {
 		articleActions.offerPendingUndo();
 		refreshGit();
 	},
-	(error) => topBar.error(error instanceof Error ? error.message : t('无法连接本地 RetainNote')),
+	showInitialArticleError,
 );
 // The page takes over from its picture once it looks the same: the article shown (a long one's first part; the rest
 // comes in after), its files and backlinks listed, its outline drawn.

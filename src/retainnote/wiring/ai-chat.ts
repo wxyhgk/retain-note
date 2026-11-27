@@ -31,13 +31,30 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	const article = () => (retainnote.session.slug ? { slug: retainnote.session.slug, title: retainnote.title() } : null);
 	const hasSelection = () => Boolean(retainnote.session.slug) && retainnote.editor.hasSelection();
 	async function selection() {
-		const marked = retainnote.session.slug && retainnote.editor.hasSelection() ? retainnote.editor.markSelection() : null;
+		const slug = retainnote.session.slug;
+		const marked = slug && hasSelection() ? retainnote.editor.markSelection() : null;
 		if (!marked) return null;
 		// The words, before saving (which may draw the article again).
 		const words = retainnote.editor.selectedWords();
-		if (!(await retainnote.session.flush())) return null;
+		if (!(await retainnote.session.flush()) || slug !== retainnote.session.slug) return null;
 		const lines = sourceLinesOf(retainnote.session.current.source, marked);
 		return lines && words ? { ...lines, words } : lines;
+	}
+	async function askNote(selected: boolean): Promise<void> {
+		const note = article();
+		if (!note) return;
+		const conversation = aiPanel.current();
+		const excerpt = selected ? await selection() : null;
+		if (selected && (!excerpt || aiPanel.current() !== conversation)) {
+			showToast(t('没能附上选中的内容，请重新选择后再试'), true);
+			return;
+		}
+		if (inWindow && windows) {
+			windows.tell('ai-note', { article: note, selection: excerpt });
+			return;
+		}
+		showAi();
+		aiPanel.attachArticle(note, excerpt ?? undefined);
 	}
 	function insert(markdown: string): boolean {
 		if (!retainnote.session.slug) return false;
@@ -68,14 +85,12 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		openLines(slug, from, to) {
 			void goToLines(retainnote, slug, from, to);
 		},
-		hasSelection,
-		selection,
 		toast: (message, action) => showToast(message, action ? { action } : false),
 		runInTerminal,
 		insert,
 		// ⤢ / ⤡: the panel whole in the middle (AI 问答), or back where it was (in the side, or floating).
 		openWhole: () => retainnote.showView('chat'),
-		closeWhole: () => retainnote.showView('editor'),
+		closeWhole: () => retainnote.showEditor(),
 		// 显示方式, as Notion's: in the side, floating over the RetainNote, or whole (全屏, AI 问答).
 		layout(anchor, { full, whole }) {
 			layoutMenu(anchor, full ? 'full' : mode, (layout) => {
@@ -168,7 +183,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		window.open('/retainnote/window?ai=1&w=460&h=780&title=AI', 'retainnote-ai', 'popup,width=460,height=780');
 		if (!(await opening)) return showToast(t('没能打开新窗口（浏览器拦下了弹出窗口？）'), true);
 		inWindow = true;
-		if (shell.dataset.view === 'chat') retainnote.showView('editor');
+		if (shell.dataset.view === 'chat') retainnote.showEditor();
 		else hideHere();
 	}
 
@@ -196,7 +211,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		mode = next;
 		keepText(MODE, next);
 		// Whole in the middle: back to the article, where it goes as asked.
-		if (shell.dataset.view === 'chat') retainnote.showView('editor');
+		if (shell.dataset.view === 'chat') retainnote.showEditor();
 		else home();
 		if (next === 'side') retainnote.sidePanel.show('ai');
 		aiPanel.focus();
@@ -213,9 +228,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	async function answerWindow(method: string, args: unknown[]): Promise<unknown> {
 		switch (method) {
 			case 'ai.state':
-				return { article: article(), hasSelection: hasSelection(), articles: aiPanelArticles(), conversation: aiPanel.current() };
-			case 'ai.selection':
-				return selection();
+				return { article: article(), articles: aiPanelArticles(), conversation: aiPanel.current() };
 			case 'ai.insert':
 				return insert(String(args[0] ?? ''));
 			case 'ai.openArticle':
@@ -264,7 +277,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	/** The conversation shown in the address (?chat=…), to be shown again on reload. */
 	function showChatAddress(id: string | null): void {
 		const url = new URL(window.location.href);
-		if (id) url.searchParams.set('chat', id);
+		if (shell.dataset.view === 'chat') url.searchParams.set('chat', id ?? '');
 		else url.searchParams.delete('chat');
 		history.replaceState(null, '', url);
 	}
@@ -342,11 +355,13 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		aiPanel,
 		chatList,
 		openChat,
+		openLatestChat,
 		newChat,
 		newChatIn,
 		showChat,
 		hold,
 		showAi,
+		askNote,
 		answerWindow,
 		/** The line to the windows of their own: the AI's window shut, the AI is back here where it was. */
 		windows(line: ReturnType<typeof answerWindows>, opened: (kind: string) => Promise<boolean>): void {

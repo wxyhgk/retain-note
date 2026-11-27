@@ -153,7 +153,7 @@ const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.e
  * pictures, files, quotes), the model and effort menus, the goal, what is queued, how much of the context is used.
  */
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { conversation, article, leftOut, selected, selectionLeftOut, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
+	const { conversation, note, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
 	const editor = useRef<PromptEditor | null>(null);
 	const [caret, setCaret] = useState<PromptCaret>({ before: '', first: true });
 	const [mentionAt, setMentionAt] = useState(0);
@@ -171,12 +171,12 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		if (state.focusAsked) editor.current?.focus();
 	}, [state.focusAsked]);
 
-	const open = article && leftOut !== article.slug ? article : null;
+	const open = note?.article;
 	const pages = actions.articles();
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
 	const chips: ReactNode[] = [];
-	if (open) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('当前页面：说话时会告诉 AI 你在看这一页')} onRemove={actions.leaveOutArticle} />);
-	if (open && !selectionLeftOut && selected) chips.push(<Chip key="selection" label={t('选中的内容')} title={t('页面里选中的那几行会一起告诉 AI')} onRemove={actions.leaveOutSelection} />);
+	if (open) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
+	if (note?.selection) chips.push(<Chip key="selection" label={t('选中的内容')} title={note.selection.words || note.selection.text} onRemove={actions.leaveOutSelection} />);
 	for (const picture of pictures) {
 		chips.push(
 			<span key={picture.id} className="ai-chip ai-picture-chip">
@@ -231,7 +231,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const named = asked ? mentionsIn(draft, pages) : [];
 	const needle = asked?.query.trim() ?? '';
 	// The pages opened last first (the one open is told already, as its chip), then those changed last, as Notion's 最近.
-	const recent = asked ? recentPages().filter((slug) => slug !== article?.slug) : [];
+	const recent = asked ? recentPages().filter((slug) => slug !== open?.slug) : [];
 	const recency = (entry: PageInfo) => {
 		const at = recent.indexOf(entry.slug);
 		return at < 0 ? recent.length : at;
@@ -535,7 +535,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				handlers={handlers}
 				// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
 				// article (a word in between goes alone), said once it is done.
-				placeholder={running ? (conversation?.canSteer && !(open && !selectionLeftOut && selected) ? t('插话：它会尽快看到（Enter）') : t('排队：它做完这一轮就发（Enter）')) : t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')}
+				placeholder={running ? (conversation?.canSteer && !note ? t('插话：它会尽快看到（Enter）') : t('排队：它做完这一轮就发（Enter）')) : t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')}
 			/>
 			<div className="ai-composer-bar">
 				<span className="ai-usage">{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}</span>

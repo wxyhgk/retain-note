@@ -822,14 +822,14 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						<p className="ai-empty-hint">
 							{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
 						</p>
-						<div className="ai-suggestions">
+						{state.note && <div className="ai-suggestions">
 							{SUGGESTIONS.map(({ icon: Icon, text }) => (
 								<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
 									<Icon aria-hidden />
 									{text}
 								</button>
 							))}
-						</div>
+						</div>}
 					</div>
 				</div>
 			) : (

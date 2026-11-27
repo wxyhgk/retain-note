@@ -23,7 +23,6 @@ const retainnoteServices: PanelServices = {
 	showMenu: (items, anchor) => showContextMenu(items, anchor),
 	confirm: (message) => window.confirm(message),
 	storage: keptChoices,
-	onSelectionChange: (listener) => document.addEventListener('selectionchange', listener),
 	nextFrame: (run) => void requestAnimationFrame(run),
 	every(run, ms) {
 		const timer = window.setInterval(run, ms);

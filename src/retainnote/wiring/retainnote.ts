@@ -26,6 +26,8 @@ export type RetainNote = {
 	filePanel: ReturnType<typeof createFilePanel>;
 	/** The open article's title as typed. */
 	title(): string;
+	/** Shows the editor and opens the last page when starting from a chat link. */
+	showEditor(): void;
 	/** The article, the drive, the table of all articles or AI 问答, in the middle. */
 	showView(view: View, folder?: string): void;
 };

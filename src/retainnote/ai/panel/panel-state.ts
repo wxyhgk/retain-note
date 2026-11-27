@@ -10,7 +10,7 @@ import { keepText, keptText, forget } from '../../common/kept.ts';
 import { createStore, type Store } from '../../common/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
-import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, PanelServices, PanelState, Said } from './panel-types.ts';
+import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 
@@ -56,8 +56,8 @@ const CONVERSATION_KEY = 'retainnote.ai.conversation';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
-export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions' | 'selecting' | 'chats'>): boolean {
-	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.selecting && !said.chats?.length;
+export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pastes' | 'mentions' | 'note' | 'chats'>): boolean {
+	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.note && !said.chats?.length;
 }
 
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
@@ -93,10 +93,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		status: { text: '', error: false },
 		full: false,
 		floating: false,
-		article: null,
-		leftOut: null,
-		selected: false,
-		selectionLeftOut: false,
+		note: null,
 		draft: '',
 		focusAsked: 0,
 		favorites: readFavorites(services.storage),
@@ -348,7 +345,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 	async function submit(queue = false): Promise<void> {
-		const { draft, pictures, files, quotes, pastes, chats } = get();
+		const { draft, pictures, files, quotes, pastes, chats, note } = get();
 		const text = draft.trim();
 		if (!text && !pastes.length) return;
 		// /goal: the RetainNote's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
@@ -357,25 +354,22 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: '' });
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
-		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}) };
+		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}) };
 		const shown = get().conversation;
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
-			// Words in between go alone: with something selected in the article (its chip shown), said once it is done, with it.
-			const { article, leftOut, selectionLeftOut } = get();
-			const selecting = Boolean(article && leftOut !== article.slug && !selectionLeftOut && host.hasSelection());
-			if (!queue && shown.canSteer && !pictures.length && !files.length && !quotes.length && !pastes.length && !said.mentions.length && !chats.length && !selecting) await steer(shown.id, text);
-			else set({ queued: [...get().queued, selecting ? { ...said, selecting } : said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] });
+			if (!queue && shown.canSteer && steerable(said)) await steer(shown.id, text);
+			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
 			return;
 		}
-		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [] });
+		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
 		await send(said);
 	}
 
 	/** Back where it was typed, not said (failed, or taken back from the queue). */
 	function unsay(said: Said): void {
-		set({ draft: said.text, pictures: said.pictures, files: said.files, quotes: said.quotes, pastes: said.pastes, chats: said.chats ?? [] });
+		set({ draft: said.text, pictures: said.pictures, files: said.files, quotes: said.quotes, pastes: said.pastes, chats: said.chats ?? [], note: said.note ?? null });
 	}
 
 	/**
@@ -392,15 +386,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	async function send(said: Said): Promise<void> {
-		const { text, mentions: named, quotes, pastes } = said;
+		const { text, mentions: named, quotes, pastes, note } = said;
 		const target = await addressee();
 		if (!target) return;
-		const { article, leftOut, selectionLeftOut } = get();
-		const open = article && leftOut !== article.slug && !said.alone ? article : null;
-		const selecting = Boolean(open && !selectionLeftOut && host.hasSelection());
-		const selection = selecting ? await host.selection() : null;
-		// The lines not found (the article not saved, the selection not in its text): said, not sent as if they were.
-		if (selecting && !selection) host.toast(t('选中的内容没能附上（页面没保存好），这句话只带了页面'));
 		const widgets = said.alone ? [] : toldSince(target.id);
 		try {
 			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
@@ -409,8 +397,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				target.id,
 				text,
 				{
-					...(open ? { article: open.slug } : {}),
-					...(selection ? { selection } : {}),
+					...(note ? { article: note.article.slug } : {}),
+					...(note?.selection ? { selection: note.selection } : {}),
 					...(named.length ? { mentions: named.map((entry) => entry.slug) } : {}),
 					...(widgets.length ? { widgets } : {}),
 				},
@@ -646,14 +634,6 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		for (const [key] of told) toldWidgets.delete(key);
 		return told.map(([, { title, state }]) => ({ title, state }));
 	}
-
-	// The selection in the article, followed: a chip while there is one.
-	function followSelection(): void {
-		const selected = host.hasSelection();
-		if (selected === get().selected) return;
-		set(selected ? { selected, selectionLeftOut: false } : { selected });
-	}
-	services.onSelectionChange(followSelection);
 
 	const actions = {
 		say,
@@ -895,8 +875,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		copyTurn(id: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
 			return actions.copy(turnAnswer(get().items, id), said);
 		},
-		leaveOutArticle: () => set({ leftOut: get().article?.slug ?? null }),
-		leaveOutSelection: () => set({ selectionLeftOut: true }),
+		leaveOutArticle: () => set({ note: null }),
+		leaveOutSelection: () => {
+			const note = get().note;
+			if (note) set({ note: { article: note.article } });
+		},
 		articles: () => host.articles(),
 		openArticle: (slug: string) => host.openArticle(slug),
 		/** Whether a plan can be made a page here (not in a window of its own). */
@@ -979,17 +962,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		shown(): void {
 			void load();
 		},
-		/** The article open changed (null: none); a conversation begun later goes on in it. */
-		showArticle(next: ArticleRef | null): void {
-			set(next?.slug !== get().article?.slug ? { article: next, leftOut: null, selectionLeftOut: false } : { article: next });
-			sessionSaid();
-		},
-		/**
-		 * The editor shown another article (after showArticle, which comes first): what was selected in the last one
-		 * gone, which WebKit tells no selectionchange of.
-		 */
-		articleShown(): void {
-			followSelection();
+		attachArticle(article: ArticleRef, selection?: NoteSelection): void {
+			set({ note: { article, ...(selection ? { selection } : {}) }, focusAsked: get().focusAsked + 1 });
 		},
 		/** Shown whole in the middle (AI 问答), or in the side: the same panel, its ⤢ then ⤡. */
 		/** Floating over the RetainNote, or not: its bar says which way it is shown. */
