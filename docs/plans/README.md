@@ -11,4 +11,4 @@
 | 计划 | 内容 | 状态 |
 |---|---|---|
 | [联动的计算可视化](interactive-chemistry.md) | 能量曲线和结构联动、谱图和振动联动、结构叠加比较；RetainNote 和博客都能用 | 待做 |
-| [AI 能力架构与验收标准](ai-capability-acceptance.md) | 虚拟路径、权限、热插拔、设置撤销与文件交付 | 验收方案，待实施 |
+| [AI 能力架构与验收标准](ai-capability-acceptance.md) | AI 运行时控制面、权限、热插拔、设置撤销与附件回归 | 验收方案，待实施 |
