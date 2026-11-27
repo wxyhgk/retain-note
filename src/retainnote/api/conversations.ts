@@ -77,6 +77,10 @@ export async function keepConversationFile(id: string, file: File): Promise<stri
 	return path;
 }
 
+export function conversationAttachmentUrl(id: string, item: string, name: string): string {
+	return conversationApi(id, `attachments/${encodeURIComponent(item)}/${encodeURIComponent(name)}`);
+}
+
 /** A question it asked, answered: what was chosen (`accept`), skipped (`decline`). */
 export async function answerQuestion(id: string, question: string, answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<void> {
 	await request(`${conversationApi(id, 'questions')}/${encodeURIComponent(question)}`, jsonOptions('POST', answer));

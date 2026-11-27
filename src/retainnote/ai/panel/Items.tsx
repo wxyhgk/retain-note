@@ -1,10 +1,12 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, ChevronDown, Eye, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
+import { BellRing, ChevronDown, Download, Eye, File, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { AsideRecord, ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
+import { fileSize } from '@blog/ui/file-size.mjs';
+import { conversationAttachmentUrl } from '../../api/conversations';
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
@@ -202,6 +204,21 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 				)}
 			</div>
 		</Collapsible>
+	);
+}
+
+function Attachment({ item }: { item: Extract<ConversationItem, { kind: 'attachment' }> }) {
+	const { conversation } = useItems();
+	if (!conversation) return null;
+	return (
+		<a className="ai-download" href={conversationAttachmentUrl(conversation.id, item.id, item.name)} download={item.name} title={t('下载 {name}', { name: item.name })}>
+			<File aria-hidden />
+			<span className="ai-download-info">
+				<span className="ai-download-name">{item.name}</span>
+				<span className="ai-download-size">{fileSize(item.size)}</span>
+			</span>
+			<Download aria-hidden />
+		</a>
 	);
 }
 
@@ -518,6 +535,8 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			return <User item={item} />;
 		case 'message':
 			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} />;
+		case 'attachment':
+			return <Attachment item={item} />;
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':

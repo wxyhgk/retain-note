@@ -40,6 +40,7 @@ const CONTENT_TYPES = Object.freeze({
 	'.mkv': 'video/x-matroska',
 	'.mol2': TEXT,
 	'.molden': TEXT,
+	'.ods': 'application/vnd.oasis.opendocument.spreadsheet',
 	'.mov': 'video/quicktime',
 	'.mp4': 'video/mp4',
 	'.out': TEXT,
@@ -62,9 +63,12 @@ const CONTENT_TYPES = Object.freeze({
 	'.webp': 'image/webp',
 	'.wfn': TEXT,
 	'.wfx': TEXT,
+	'.xls': 'application/vnd.ms-excel',
+	'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	'.xyz': TEXT,
 	'.yaml': TEXT,
 	'.yml': TEXT,
+	'.zip': 'application/zip',
 });
 
 /** Files known by name alone: `INCAR`, `POSCAR`, `OUTCAR`… */

@@ -4,19 +4,19 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Asides } from '@blog/agents/ai-aside.mjs';
 import { InlineAi } from '@blog/agents/inline-ai.mjs';
 import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
+import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { accountsLoggedIn } from '../ai/panel-models.mjs';
 import { isClaude, isPi } from '../ai/panel-conversations.mjs';
 import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
+import { byteRange, resourceContentType } from '../files/file-repository.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
 
 /** How big a picture given with what is said may be. */
 const PICTURE_LIMIT = 20 * 1024 * 1024;
-/** How big a file given with what is said may be. */
-const FILE_LIMIT = 200 * 1024 * 1024;
 /** How much of the lines selected goes with what is said (a whole book selected: its start, said to be cut). */
 const SELECTION_MAX = 20_000;
 const WORDS_MAX = 2000;
@@ -219,18 +219,33 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	}, { body: 'application/octet-stream' });
 	// A file given with what is said (a PDF, a table, an output): kept in the conversation's folder, its path told the AI.
 	api.post('/conversations/:id/files', async ({ params, query, request }) => {
-		const tooBig = () => refuse(413, t('文件超过 {limit} MB', { limit: FILE_LIMIT / 1024 / 1024 }));
-		if (Number(request.headers['content-length']) > FILE_LIMIT) throw tooBig();
+		const tooBig = () => refuse(413, t('文件超过 {limit} MB', { limit: CHAT_FILE_LIMIT / 1024 / 1024 }));
+		if (Number(request.headers['content-length']) > CHAT_FILE_LIMIT) throw tooBig();
 		const chunks = [];
 		let size = 0;
 		for await (const chunk of request) {
 			size += chunk.length;
-			if (size > FILE_LIMIT) throw tooBig();
+			if (size > CHAT_FILE_LIMIT) throw tooBig();
 			chunks.push(chunk);
 		}
 		const session = await conversations.find(params.id);
 		return reply(201, { path: session.keepFile(query.get('name') ?? '', Buffer.concat(chunks)) });
 	}, { body: 'application/octet-stream' });
+	api.get('/conversations/:id/attachments/:item/:name', async ({ params, request, response }) => {
+		const session = await conversations.find(params.id);
+		const item = session.item(params.item);
+		if (item?.kind !== 'attachment' || params.name !== item.name) throw refuse(404, t('没有这个对话文件'));
+		const { handle, size } = await openGeneratedFile(session.page, item);
+		try {
+			const fallback = item.name.replace(/[^\x20-\x7e]|["\\]/gu, '_');
+			const name = encodeURIComponent(item.name.toWellFormed()).replace(/['()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+			response.setHeader('Content-Disposition', `attachment; filename="${fallback}"; filename*=UTF-8''${name}`);
+			const range = byteRange(request.headers.range, size);
+			await sendFile(response, { body: range === 'unsatisfiable' ? null : handle.createReadStream(range ?? {}), contentType: resourceContentType(item.name), size, range });
+		} finally {
+			await handle.close();
+		}
+	}, { streams: true });
 	api.post('/conversations/:id/options', async ({ params, json }) => {
 		const { configId, value } = await json();
 		if (typeof configId !== 'string' || (typeof value !== 'string' && typeof value !== 'boolean')) throw refuse(400, t('要给出选项和它的值'));
