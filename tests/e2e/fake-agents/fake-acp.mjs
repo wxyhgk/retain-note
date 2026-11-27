@@ -90,7 +90,7 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// Files given with it: read where the RetainNote says they are, on this machine.
-		const given = [...said.matchAll(/^- (\/.+)$/gmu)].map((match) => match[1]).filter(() => said.includes('随这句话附上的文件'));
+		const given = [...said.matchAll(/^- (\/.+)$/gmu)].map((match) => match[1]).filter(() => said.includes('用户随这条消息给你的文件'));
 		if (given.length) {
 			const { readFileSync } = await import('node:fs');
 			await words('agent_message_chunk', given.map((path) => `读到 ${path.split('/').pop()}：${readFileSync(path, 'utf8').trim()}`).join('；'));

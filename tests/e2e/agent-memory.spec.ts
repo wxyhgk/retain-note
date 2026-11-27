@@ -40,11 +40,11 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 	await expect(first).toContainText('HF 推导做到第三章');
 	await expect(first).toContainText('</retainnote-context>');
 	// Not again while it is the same.
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	await say(page, '上下文 二');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
-	// Its answer whole (what is said while it works is taken in between).
-	await expect(pane(page).locator('.ai-message').last()).toContainText('</retainnote-context>');
-	await expect(pane(page).locator('.ai-message').last()).not.toContainText('记忆文件夹');
+	const second = pane(page).locator('.ai-message').last();
+	await expect(second.locator('code')).toHaveText('上下文 二');
 
 	// The AI remembers something: 记下了, the line it added.
 	await say(page, '记一条 2026-11-22 xtb 预优化后再上 DFT 才收敛（待确认）');
