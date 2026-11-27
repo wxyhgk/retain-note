@@ -191,12 +191,14 @@ export class MiniApps {
 		let manifest;
 		try {
 			manifest = JSON.parse(await readFile(join(folder, 'app.json'), 'utf8'));
+			if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new TypeError(t('app.json 必须是对象'));
 		} catch (error) {
 			return { app: { ...plain, problem: t('app.json 读不了：{error}', { error: error instanceof Error ? error.message : String(error) }) }, dev: null };
 		}
 		let local = {};
 		try {
 			local = JSON.parse(await readFile(join(folder, 'app.local.json'), 'utf8'));
+			if (!local || typeof local !== 'object' || Array.isArray(local)) throw new TypeError(t('app.local.json 必须是对象'));
 		} catch (error) {
 			if (error?.code !== 'ENOENT') return { app: { ...plain, problem: t('app.local.json 读不了：{error}', { error: error instanceof Error ? error.message : String(error) }) }, dev: null };
 		}

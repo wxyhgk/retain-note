@@ -236,27 +236,40 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appListeners = new Set();
 			const appChanges = { subscribe: (listener) => (appListeners.add(listener), () => appListeners.delete(listener)) };
 			const appsWatchers = [];
-			for (const folder of new Set([appsFolder, builtInApps])) {
+			const refreshApp = (id) => {
+				if (!id) return;
+				clearTimeout(changedApps.get(id));
+				changedApps.set(id, setTimeout(() => {
+					changedApps.delete(id);
+					void miniApps.get(id).then((app) => {
+						syncApp(id, app);
+						if (app?.kind === 'page') for (const listener of appListeners) listener(id);
+					}).catch((error) => server.config.logger.warn(String(error)));
+				}, 150));
+			};
+			const watchApps = (folder) => {
 				try {
-					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => {
-						const [id, file] = String(name ?? '').split(sep, 2);
-						if (!id) return;
-						if (file === undefined || file === 'app.json' || file === 'app.local.json') {
-							void miniApps.get(id).then((app) => syncApp(id, app)).catch((error) => server.config.logger.warn(String(error)));
-						}
-						if (changedApps.has(id)) return;
-						changedApps.set(id, setTimeout(() => {
-							changedApps.delete(id);
-							void miniApps.get(id).then((app) => {
-								if (app?.kind === 'page') for (const listener of appListeners) listener(id);
-							});
-						}, 150));
-					});
+					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => refreshApp(String(name ?? '').split(sep, 1)[0]));
 					appsWatcher.unref?.();
 					appsWatchers.push(appsWatcher);
-				} catch {
-					// No apps/ there yet.
+					return true;
+				} catch (error) {
+					if (error.code !== 'ENOENT') server.config.logger.warn(String(error));
+					return false;
 				}
+			};
+			for (const folder of new Set([appsFolder, builtInApps])) {
+				if (watchApps(folder) || folder !== appsFolder) continue;
+				// A new notes folder can acquire its first apps directory after startup.
+				const parent = watch(notes, (_event, name) => {
+					if (name !== 'apps' || !watchApps(folder)) return;
+					parent.close();
+					void miniApps.list().then((apps) => {
+						for (const app of apps) refreshApp(app.id);
+					}).catch((error) => server.config.logger.warn(String(error)));
+				});
+				parent.unref?.();
+				appsWatchers.push(parent);
 			}
 			for (const app of await miniApps.list()) syncApp(app.id, app);
 			// A project app's development server's live line (its HMR), under its address.
