@@ -18,8 +18,9 @@ test('[SET-01] Pi changes live settings in both windows, with undo and the draft
 		const sequence = [
 			['list_capabilities', { path: '/settings' }],
 			['read_control', { path: '/settings/text-size' }],
-			['write_control', { path: '/settings/text-size', value: 18 }],
-			['write_control', { path: '/settings/theme', value: 'dark' }],
+			// Replay the JSON-encoded strings returned by the real model.
+			['write_control', { path: '/settings/text-size', value: '18' }],
+			['write_control', { path: '/settings/theme', value: '"dark"' }],
 		] as const;
 		if (prior.length === 2) reads.push(prior[1].content);
 		const next = sequence[prior.length];

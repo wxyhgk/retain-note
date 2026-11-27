@@ -156,18 +156,21 @@ export class CapabilityRegistry {
 		if (!validPath(path)) throw new CapabilityError('invalid_input', t('无效的控制路径'));
 		const prefix = path === '/' ? path : path + '/';
 		const children = new Map();
-		for (const [name, node] of this.#controls()) {
-			if (!name.startsWith(prefix) || (readOnly && node.action?.access === 'write')) continue;
-			const segment = name.slice(prefix.length).split('/')[0];
-			const child = prefix + segment;
-			if (child !== name) children.set(child, { path: child, kind: 'directory' });
-			else if (node.action) children.set(child, { path: child, kind: 'action', ...node.action });
-			else children.set(child, {
-				path: child, kind: 'state', version: node.read.version, description: node.read.description,
+		const describe = (name, node) => node.action
+			? { path: name, kind: 'action', ...node.action }
+			: {
+				path: name, kind: 'state', version: node.read.version, description: node.read.description,
 				schema: node.schema,
 				writable: Boolean(node.write && !readOnly && (node.write.permission !== 'grant' || this.granted(node.write.id))),
 				...(node.write && { writePermission: node.write.permission }),
-			});
+			};
+		for (const [name, node] of this.#controls()) {
+			if (readOnly && node.action?.access === 'write') continue;
+			if (name === path) return [describe(name, node)];
+			if (!name.startsWith(prefix)) continue;
+			const segment = name.slice(prefix.length).split('/')[0];
+			const child = prefix + segment;
+			children.set(child, child === name ? describe(name, node) : { path: child, kind: 'directory' });
 		}
 		if (!children.size && path !== '/') throw new CapabilityError('unavailable', t('这项能力当前不可用'));
 		return [...children.values()].sort((left, right) => left.path.localeCompare(right.path));
@@ -203,15 +206,26 @@ export class CapabilityRegistry {
 		});
 	}
 
-	async writeControl(path, value, context, options) {
+	async writeControl(path, value, context, { acceptJsonText = false, ...options } = {}) {
 		const node = this.#control(path);
 		if (!node.write) throw new CapabilityError('denied', t('这项控制只读'));
+		const accepts = (input) => node.validate.safeParse(input, PARSE).success;
 		return this.#invoke(node.write.id, value, context, options, (input) => {
 			const json = JSON_VALUE.safeParse(input, PARSE);
-			if (!json.success || !node.validate.safeParse(json.data, PARSE).success) {
-				throw new CapabilityError('invalid_input', t('能力调用的参数不符合要求'));
+			if (json.success && accepts(json.data)) return node.input(json.data);
+			// Some models return a JSON-encoded value in a string. Keep valid literal strings as given.
+			if (acceptJsonText && typeof input === 'string') {
+				let decoded;
+				try {
+					decoded = JSON.parse(input);
+				} catch {
+					// Report the control's schema below.
+				}
+				if (decoded !== undefined && accepts(decoded)) return node.input(decoded);
 			}
-			return node.input(json.data);
+			throw new CapabilityError('invalid_input', t('控制项 {path} 的值不符合要求。值的格式为 {schema}', {
+				path, schema: JSON.stringify(node.schema).slice(0, 500),
+			}));
 		});
 	}
 

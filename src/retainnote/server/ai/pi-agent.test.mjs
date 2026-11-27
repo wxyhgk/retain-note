@@ -96,6 +96,10 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said === 'use runtime fixture') call('list_capabilities', { path: '/runtime' });
 		else if (last.role === 'user' && said === 'read runtime fixture') call('read_control', { path: '/runtime/switch' });
 		else if (last.role === 'user' && said === 'confirm runtime fixture') call('invoke_capability', { id: 'runtime.confirm', args: {} });
+		else if (last.role === 'user' && said === 'discover text size') call('list_capabilities', { path: '/settings/text-size' });
+		else if (last.role === 'user' && said === 'write stringified size') call('write_control', { path: '/settings/text-size', value: '18' });
+		else if (last.role === 'user' && said === 'write invalid size') call('write_control', { path: '/settings/text-size', value: '19' });
+		else if (last.role === 'user' && said === 'write stringified theme') call('write_control', { path: '/settings/theme', value: '"dark"' });
 		else if (last.role === 'user' && said === 'write control theme') call('write_control', { path: '/settings/theme', value: 'dark' });
 		else if (last.role === 'tool' && text(messages[promptAt]).includes('use runtime fixture') && messages.slice(promptAt + 1).filter((message) => message.role === 'tool').length === 1) {
 			const nodes = JSON.parse(said);
@@ -451,6 +455,25 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 	await undoCapabilitySetting(idChange.key);
 	assert.deepEqual(capabilities.auditLog().filter((entry) => entry.id === 'settings.set_theme').map(({ outcome }) => outcome),
 		['ok', 'denied', 'denied', 'ok']);
+
+	const [textSize] = JSON.parse(await resultOf('discover text size'));
+	assert.equal(textSize.path, '/settings/text-size');
+	assert.equal(textSize.schema.type, 'integer');
+	assert.ok(textSize.schema.enum.includes(18));
+	assert.equal(textSize.writable, true);
+	assert.equal(JSON.parse(await resultOf('discover text size', { remote: true }))[0].writable, false);
+	assert.match(await resultOf('write invalid size', { status: 'failed' }), /\/settings\/text-size.*18/u);
+	await resultOf('write stringified size', { remote: true, status: 'failed' });
+	assert.equal(await capabilities.readControl('/settings/text-size'), 16);
+	await resultOf('write stringified size');
+	assert.equal(await capabilities.readControl('/settings/text-size'), 18);
+	await resultOf('write stringified theme');
+	assert.equal(await capabilities.readControl('/settings/theme'), 'dark');
+	const [themeChange, sizeChange] = await settingsNotices();
+	await undoCapabilitySetting(themeChange.key);
+	await undoCapabilitySetting(sizeChange.key);
+	assert.equal(await capabilities.readControl('/settings/theme'), 'system');
+	assert.equal(await capabilities.readControl('/settings/text-size'), 16);
 
 	let confirmed = 0;
 	capabilities.register({

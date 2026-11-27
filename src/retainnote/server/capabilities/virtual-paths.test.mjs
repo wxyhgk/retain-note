@@ -35,6 +35,7 @@ test('[VFS-01] discovers live settings and reads their typed values', async () =
 		['/settings/text-size', 'integer', 3, true],
 		['/settings/theme', 'string', 3, true],
 	]);
+	assert.deepEqual(registry.listControls('/settings/text-size'), [registry.listControls('/settings')[0]]);
 	assert.ok(registry.listControls('/settings', { readOnly: true }).every((node) => !node.writable));
 	assert.equal(await registry.readControl('/settings/theme'), 'light');
 	assert.equal(await registry.readControl('/settings/text-size'), 16);
