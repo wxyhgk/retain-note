@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { Blocks } from '../blocks.mjs';
 import { applyPlugins, Context, pluginProblems, pluginStatus, syncPlugins } from '../index.mjs';
+import { pluginModules, serverKernel } from '../node.mjs';
 import { created, readAnswer, Routes } from '../routes.mjs';
+import type { CapabilityPackage, RetainNoteServer } from '../server.mjs';
 
 async function kernel() {
 	const ctx = new Context();
@@ -128,10 +133,6 @@ test('a plugin whose apply never finishes, or whose file never finishes loading,
 	assert.match(pluginProblems(results)[0]!, /插件 stuck 没能启动：0\.05 秒内没有启动完/u);
 	assert.equal(ctx.blocks.get('fine').name, 'fine');
 
-	const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
-	const { join } = await import('node:path');
-	const { tmpdir } = await import('node:os');
-	const { pluginModules } = await import('../node.mjs');
 	const root = mkdtempSync(join(tmpdir(), 'kernel-plugins-'));
 	try {
 		for (const [name, code] of [['hangs', 'await new Promise(() => {});\nexport function apply() {}\n'], ['broken', 'export function apply( {\n'], ['works', 'export function apply() {}\n']]) {
@@ -144,6 +145,63 @@ test('a plugin whose apply never finishes, or whose file never finishes loading,
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test('server capabilities are registered on install, replaced on update, and removed on disable and uninstall', async (t) => {
+	const root = mkdtempSync(join(tmpdir(), 'kernel-capabilities-'));
+	const active = new Map<string, CapabilityPackage>();
+	const kernel = await serverKernel(root, {} as RetainNoteServer, {
+		capabilities: {
+			register(definition) {
+				active.set(definition.id, definition);
+				return () => { active.delete(definition.id); };
+			},
+		},
+	});
+	t.after(async () => {
+		await kernel.dispose();
+		rmSync(root, { recursive: true, force: true });
+	});
+	assert.equal(active.size, 0);
+
+	const folder = join(root, 'plugins', 'demo');
+	const entry = join(folder, 'server.mjs');
+	const install = (version: number) => writeFileSync(entry, `
+		export const inject = ['capabilities'];
+		export function apply(ctx) {
+			ctx.capabilities.register({
+				id: 'demo',
+				version: ${version},
+				operations: {
+					read: { description: 'Read the value', access: 'read', inputSchema: { type: 'object' }, execute: () => ${version} },
+				},
+			});
+		}
+	`);
+	mkdirSync(folder, { recursive: true });
+	install(1);
+	assert.deepEqual(await kernel.refresh(), []);
+	assert.equal(kernel.status('demo').state, 'active');
+	assert.equal(active.get('demo')?.operations.read.execute({}), 1);
+
+	install(2);
+	assert.deepEqual(await kernel.refresh(), []);
+	assert.equal(active.get('demo')?.version, 2);
+	assert.equal(active.get('demo')?.operations.read.execute({}), 2);
+
+	await kernel.setDisabled(['demo']);
+	assert.equal(kernel.status('demo').state, 'off');
+	assert.equal(active.size, 0);
+	writeFileSync(entry, "throw new Error('disabled code ran');");
+	assert.deepEqual(await kernel.refresh(), []);
+	install(2);
+	await kernel.setDisabled([]);
+	assert.equal(active.get('demo')?.version, 2);
+
+	rmSync(folder, { recursive: true });
+	assert.deepEqual(await kernel.refresh(), []);
+	assert.equal(kernel.status('demo').state, 'off');
+	assert.equal(active.size, 0);
 });
 
 test('a block that claims no fence adds to the editor without owning a code block', async () => {

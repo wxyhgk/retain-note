@@ -1,3 +1,5 @@
+import { Service, type Context } from '@deepseek-ai/cordis';
+
 /**
  * `ctx.server`, the RetainNote's dev server (node.mjs `serverKernel`): what a
  * plugin's server.mjs may know of the RetainNote and do with its articles.
@@ -36,8 +38,30 @@ export type RetainNoteServer = {
 	articleTitle?(slug: string): Promise<string | null>;
 };
 
+export type CapabilityPackage = {
+	id: string;
+	version: number;
+	operations: Record<string, {
+		description: string;
+		access: 'read' | 'write';
+		permission?: 'allow' | 'grant' | 'confirm';
+		inputSchema: { type: 'object'; [key: string]: unknown };
+		execute(args: Readonly<Record<string, unknown>>, context?: { signal?: AbortSignal; [key: string]: unknown }): unknown;
+	}>;
+};
+
+export type CapabilityRegistrar = {
+	register(definition: CapabilityPackage): () => void;
+};
+
+export declare class Capabilities extends Service {
+	constructor(ctx: Context, registrar: CapabilityRegistrar);
+	register(definition: CapabilityPackage): () => Promise<void>;
+}
+
 declare module '@deepseek-ai/cordis' {
 	interface Context {
 		server: RetainNoteServer;
+		capabilities: Capabilities;
 	}
 }
