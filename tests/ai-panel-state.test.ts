@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import type { ConversationApi } from '../src/studio/ai/panel/conversation-api.ts';
-import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/studio/ai/panel/panel-state.ts';
+import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
+import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/retainnote/ai/panel/panel-state.ts';
 
-// The AI panel's state (ai/panel/panel-state.ts) in node: the server, the Studio around it, its dialogs and the browser
+// The AI panel's state (ai/panel/panel-state.ts) in node: the server, the RetainNote around it, its dialogs and the browser
 // all stand-ins, so that what each action asks of them, and what the panel then shows, can be looked at.
 
 const conversation = (state: Conversation['state'] = 'idle', more: Partial<Conversation> = {}): Conversation => ({
@@ -39,7 +39,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 	const toasts: string[] = [];
 	/** The buttons in the toasts (打开), by the toast's words. */
 	const toastActions = new Map<string, () => void>();
-	const kept = new Map<string, string>([['studio.ai.conversation', 'c1']]);
+	const kept = new Map<string, string>([['retainnote.ai.conversation', 'c1']]);
 	let listener: ((event: ConversationEvent) => void) | null = null;
 	const frames: Array<() => void> = [];
 	const timers = new Set<() => void>();
@@ -248,7 +248,7 @@ test('another AI: the conversation gone on with by it, the choice kept', async (
 	assert.equal(panel.state().agent, 'claude');
 	assert.equal(panel.state().conversation?.agent.id, 'claude');
 	assert.equal(panel.state().switching, false);
-	assert.equal(panel.kept.get('studio.ai.agent'), 'claude');
+	assert.equal(panel.kept.get('retainnote.ai.agent'), 'claude');
 	// Switched: the last turn tried again by it.
 	assert.deepEqual(panel.named('againConversation'), [['againConversation', 'c1']]);
 });
@@ -267,7 +267,7 @@ test('another AI that cannot be switched to: said in the status line, not switch
 	assert.deepEqual(panel.state().status, { text: '没有这个 AI', error: true });
 	assert.equal(panel.state().switching, false);
 	assert.equal(panel.state().agent, 'pi');
-	assert.equal(panel.kept.get('studio.ai.agent'), undefined);
+	assert.equal(panel.kept.get('retainnote.ai.agent'), undefined);
 	assert.equal(panel.named('againConversation').length, 0);
 });
 

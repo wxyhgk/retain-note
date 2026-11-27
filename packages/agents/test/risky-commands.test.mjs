@@ -17,17 +17,17 @@ test('a push is refused, however it is written', () => {
 	assert.equal(riskOf('git log --oneline | grep push', cwd), null);
 });
 
-test('what loses work or stops the Studio is asked about; the everyday is not', () => {
-	const asked = ['rm -rf old', 'rm -r ../apps/scf-opt', 'git reset --hard HEAD~1', 'git clean -fd', 'git checkout -- .', 'git restore .', 'git stash drop', 'pkill -f node', 'kill 4321', 'npm run dev', 'nohup npm run dev --port 4311 &', 'npx astro dev', 'node src/studio/serve.mjs', 'npm run studio:serve'];
+test('what loses work or stops the RetainNote is asked about; the everyday is not', () => {
+	const asked = ['rm -rf old', 'rm -r ../apps/scf-opt', 'git reset --hard HEAD~1', 'git clean -fd', 'git checkout -- .', 'git restore .', 'git stash drop', 'pkill -f node', 'kill 4321', 'npm run dev', 'nohup npm run dev --port 4311 &', 'npx astro dev', 'node src/retainnote/serve.mjs', 'npm run retainnote:serve'];
 	for (const command of asked) assert.equal(riskOf(command, cwd)?.refuse, false, command);
-	const left = ['rm old.png', 'rm -f a.tmp', 'rm -rf /tmp/studio-x', 'rm -rf "$TMPDIR/shots"', `rm -rf ${join(tmpdir(), 'x')}`, 'git reset --soft HEAD~1', 'git status', 'git checkout -b x', 'npm run build', 'ls -la', 'grep -rn kill src', 'echo "rm -rf /"'];
+	const left = ['rm old.png', 'rm -f a.tmp', 'rm -rf /tmp/retainnote-x', 'rm -rf "$TMPDIR/shots"', `rm -rf ${join(tmpdir(), 'x')}`, 'git reset --soft HEAD~1', 'git status', 'git checkout -b x', 'npm run build', 'ls -la', 'grep -rn kill src', 'echo "rm -rf /"'];
 	for (const command of left) assert.equal(riskOf(command, cwd), null, command);
 	// The temporary folders themselves are not.
 	assert.equal(riskOf('rm -rf /tmp', cwd)?.refuse, false);
 });
 
 test('in an AI’s environment git pushes nowhere, and still fetches; to the host’s helper, saying why, when given', (t) => {
-	const root = mkdtempSync(join(tmpdir(), 'studio-no-push-'));
+	const root = mkdtempSync(join(tmpdir(), 'retainnote-no-push-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const git = (args, options = {}) => execFileSync('git', args, { cwd: join(root, 'work'), stdio: 'pipe', encoding: 'utf8', ...options });
 	execFileSync('git', ['init', '-q', '--bare', join(root, 'remote.git')]);

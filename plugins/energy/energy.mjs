@@ -22,7 +22,7 @@ import { t } from '@blog/i18n/index.mjs';
  * Drawn as the diagram the papers have: a level a species, dashed lines from
  * one to the next. A species another path already has (by its name) stands in
  * that path's column, the others spread evenly between; the diagram is SVG
- * (the same in the Studio and on the blog), its colors the page's.
+ * (the same in the RetainNote and on the blog), its colors the page's.
  */
 
 export const ENERGY_LANGUAGE = 'energy';

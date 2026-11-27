@@ -3,15 +3,15 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, writeArticle, writeFixtureFile, openFunction } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, writeArticle, writeFixtureFile, openFunction } from './retainnote.ts';
 
 /** A file of another note than the fixture. */
 function writeFileOf(folder: string, path: string, content: Buffer): void {
 	writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, path), content);
 }
 
-// 代码库 and 图片库 (apps/code-library, apps/image-library): what is scattered in all the notes, gathered by the Studio
-// (studio.notes.*), shown at once, searched, and gone back to where it is.
+// 代码库 and 图片库 (apps/code-library, apps/image-library): what is scattered in all the notes, gathered by the RetainNote
+// (retainnote.notes.*), shown at once, searched, and gone back to where it is.
 
 const PLOT = readFileSync(new URL('./fixtures/plot.png', import.meta.url));
 const frame = (page: Page, id: string) => page.frameLocator(`.mini-app-window[data-app="${id}"] iframe`);
@@ -55,7 +55,7 @@ test('代码仓库: repositories as GitHub shows them — one on this machine ad
 			'src/opt.py': '# one RFO step\ndef rfo(g, H):\n    return -g\n',
 		});
 		writeFileSync(join(home(), 'Code', 'optimizer', 'src', 'opt.py'), '# one RFO step\ndef rfo(g, H):\n    return -g * 2\n');
-		await openStudio(page);
+		await openRetainNote(page);
 		await openApp(page, '代码仓库');
 		const app = frame(page, 'code-library');
 		await expect(app.locator('#repos .r-empty')).toContainText('还没有仓库');
@@ -91,7 +91,7 @@ test('代码仓库: repositories as GitHub shows them — one on this machine ad
 		await expect(app.locator('.r-crumbs .here')).toHaveText('notes.md');
 		await expect(app.locator('.r-markdown')).toContainText('先跑 python src/opt.py。');
 
-		// One made here: in the Studio's own repos/, with git and its README.
+		// One made here: in the RetainNote's own repos/, with git and its README.
 		await app.locator('.r-crumbs button', { hasText: '仓库' }).click();
 		await app.locator('#repo-new').click();
 		await app.locator('#repo-new-name').fill('ts-search');
@@ -123,7 +123,7 @@ test('代码库: the code of every note, its scripts too, searched, filtered by 
 	appendToFixture('\n## 复现\n\n```python title="RFO 一步"\nimport numpy as np\nstep = np.linalg.solve(H, -g)\n```\n\n```smiles\nCCO\n```\n');
 	writeFixtureFile('ai/work/opt.py', 'def converged(g):\n    return abs(g).max() < 3e-4\n');
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n记一下：\n\n```bash\nxtb mol.xyz --opt\n```\n\n```python\nimport numpy as np\nstep = np.linalg.solve(H, -g)\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await openApp(page, '代码仓库');
 	const app = frame(page, 'code-library');
 	await app.locator('#tab-snippets').click();
@@ -175,7 +175,7 @@ test('图片库: the pictures of every note on one wall, those never put in mark
 	writeFixtureFile('ai/work/scratch.png', Buffer.concat([PLOT, Buffer.from([0])]));
 	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-10-01\ndraft: true\n---\n\n很多段落，把图挤到下面。\n\n'.concat('一段话。\n\n'.repeat(60), '![同一张图](./curve.png)\n'));
 	writeFileOf('other-note', 'curve.png', PLOT);
-	await openStudio(page);
+	await openRetainNote(page);
 	await openApp(page, '图片库');
 	const app = frame(page, 'image-library');
 

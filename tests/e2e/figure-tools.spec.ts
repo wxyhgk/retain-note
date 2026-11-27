@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, writeFixtureFile } from './retainnote.ts';
 
 // A picture's tools, as Notion's (figure-block.ts): over it when pointed at — where it sits, its caption, another
 // picture, larger, away; its width dragged at either edge. A file card's long name on one line.
@@ -12,7 +12,7 @@ test.beforeEach(() => resetFixture());
 test('a picture: to the left and back to the middle, its caption written, shown large, another put in, taken away', async ({ page }) => {
 	writeFixtureFile('img/plot.png', PNG);
 	appendToFixture('\n![能量图](./img/plot.png){width=60%}\n\n之后的段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const figure = editor(page).locator('.pm-figure');
 	await figure.hover();
 	const tool = (name: string) => figure.locator(`[data-figure-tool="${name}"]`);
@@ -65,7 +65,7 @@ test('a file with a long name: its card one line, the name cut with …, what it
 	const name = '04Exploring_the_Photonic_Superiority_Powerful_Computational_Expressiveness_and_Trainability_in_Optical_Computing.pdf';
 	writeFixtureFile(`assets/${name}`, Buffer.alloc(2048));
 	appendToFixture(`\n[${name}](./assets/${name})\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const card = editor(page).locator('p.pm-file-card');
 	await expect(card).toHaveAttribute('title', name);
 	const [cardBox, metaBox, link] = await Promise.all([card.boundingBox(), card.locator('.pm-file-card-meta').boundingBox(), card.locator('a').evaluate((a) => ({ height: a.getBoundingClientRect().height, cut: a.scrollWidth > a.clientWidth }))]);

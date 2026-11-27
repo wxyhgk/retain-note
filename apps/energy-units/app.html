@@ -51,7 +51,7 @@
 			cell.className = 'insert';
 			const button = document.createElement('button');
 			button.textContent = '插入';
-			button.addEventListener('click', () => studio.insert(each.id === 'Eh' ? `$${text}\\,E_\\mathrm{h}$` : `$\\pu{${text} ${each.pu}}$`).catch((error) => studio.toast(error.message)));
+			button.addEventListener('click', () => retainnote.insert(each.id === 'Eh' ? `$${text}\\,E_\\mathrm{h}$` : `$\\pu{${text} ${each.pu}}$`).catch((error) => retainnote.toast(error.message)));
 			cell.append(button);
 		}
 	}

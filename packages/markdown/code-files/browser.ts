@@ -3,7 +3,7 @@ import { t } from '@blog/i18n/index.mjs';
 /**
  * What a code file's bar and fold do in the page: copy, download, unfold.
  * The figures come from render.mjs, at build time on the blog and in the
- * Studio's preview of an `@file` block.
+ * RetainNote's preview of an `@file` block.
  */
 
 const ENHANCED = 'codeFileReady';

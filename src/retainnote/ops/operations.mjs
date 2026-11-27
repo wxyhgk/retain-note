@@ -1,0 +1,394 @@
+// Each operation once: its name (`list_pages`; on the command line `list-pages`), what it does, what it
+// takes (a JSON schema, the MCP server's as it is), and how it is done (retainnote-ops.mjs). The command
+// line (bin/retainnote.mjs) and the MCP server (bin/retainnote-mcp.mjs) are both read off this.
+
+const slug = { type: 'string', description: '页面的文件夹名（blog/<文件夹名>/），也是它网址的最后一段' }; // i18n-ignore: for the AI
+/** A row's values, when the page above is a database. */
+const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：键是数据库的列名；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
+const text = (description) => ({ type: 'string', description });
+
+/**
+ * @typedef {object} Operation
+ * @property {string} name
+ * @property {string} [alias] another name on the command line (`retainnote tell` for tell_author)
+ * @property {string} [positional] the parameter a word without --name gives on the command line (`retainnote tell "标题"`)
+ * @property {string} description
+ * @property {{ type: 'object', properties: Record<string, any>, required?: string[] }} input
+ * @property {(ops: ReturnType<typeof import('./retainnote-ops.mjs').createRetainNoteOps>, args: any) => Promise<unknown>} run
+ */
+
+/** @type {Operation[]} */
+export const OPERATIONS = [
+	{
+		name: 'list_pages',
+		description: '列出页面：文件夹名、标题、上级（parent）、顺序（order）、是不是草稿、类型、标签、网址。可以只要某个上级下面的（parent，顶层用空字符串）、某种类型的（kind）、草稿或已发布的（draft）。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				parent: text('只要这个页面（文件夹名）下面的；空字符串是顶层的'), // i18n-ignore: for the AI
+				kind: { type: 'string', enum: ['post', 'wiki'], description: '只要博客文章（post）或知识库（wiki）' }, // i18n-ignore: for the AI
+				draft: { type: 'boolean', description: 'true 只要草稿，false 只要已发布的' }, // i18n-ignore: for the AI
+			},
+		},
+		run: (ops, args) => ops.listPages(args),
+	},
+	{
+		name: 'page_tree',
+		description: '页面树：每个页面和它下面的页面，按 RetainNote 侧边栏的顺序。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: {} },
+		run: (ops) => ops.pageTree(),
+	},
+	{
+		name: 'read_page',
+		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				outline: { type: 'boolean', description: '只要目录' }, // i18n-ignore: for the AI
+				heading: text('只读这个标题开始的一节（标题的文字，不含 #）'), // i18n-ignore: for the AI
+				offset: { type: 'number', description: '从第几个字符开始读（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多读多少字符（不超过 40000）' }, // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.readPage(args),
+	},
+	{
+		name: 'search_pages',
+		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行（几个词在一起的那行在前）。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几篇，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.searchPages(args),
+	},
+	{
+		name: 'search_passages',
+		description: '按词找段落：把问题拆成词（中文按两个字一组），在页面里找最能回答它的几段（每段是标题下的一块），少见的词、几个词在一起的段落排在前面；不要向量模型，也不要求原样的字。每段给出页面、所在的标题、第几行到第几行和开头几行。scope 给一个页面的文件夹名时只找它和它下面的页面。要原样的字用 search_pages，按意思找用 semantic_search。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的内容：一个问题或几个词'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几段，默认 10' }, // i18n-ignore: for the AI
+				scope: text('只找这个页面（文件夹名）和它下面的页面'), // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.searchPassages(args),
+	},
+	{
+		name: 'semantic_search',
+		description: '按意思找：在页面、资料库的文件（PDF 等的文字）和 AI 对话里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出在哪（页面的文件夹名和标题、资料库里的路径、对话的页面）和那一段的文字，最相近的在前。要作者在 RetainNote 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的意思：一个问题或一句描述'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几段，默认 10' }, // i18n-ignore: for the AI
+				kinds: { type: 'array', items: { type: 'string', enum: ['page', 'drive', 'chat'] }, description: '只在这几种里找：page 页面，drive 资料库，chat AI 对话；默认都找' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.semanticSearch(args),
+	},
+	{
+		name: 'backlinks',
+		description: '哪些页面链接到这一页，每处带上前后的话。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.backlinks(args),
+	},
+	{
+		name: 'create_page',
+		description: '新建一个草稿页面。给了 parent 就放在那个页面下面，并在上级页面里放一行链到它的页面链接（像 Notion 的子页面块）：默认放在上级正文末尾，link_after 写上级里的一个标题或一句话，就放在那一节末尾或那一段后面；link: false 不放。给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				title: text('标题'), // i18n-ignore: for the AI
+				parent: text('上级页面的文件夹名；不给就放在最上层'), // i18n-ignore: for the AI
+				body: text('正文 Markdown（属性之后的全部内容）'), // i18n-ignore: for the AI
+				slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI
+				props, // i18n-ignore: for the AI
+				link: { type: 'boolean', description: '在上级页面里放链到新页面的链接；默认 true' }, // i18n-ignore: for the AI
+				link_after: text('链接放在上级页面的哪里：一个标题（放在那一节末尾）或一句话里的几个字（放在那一段后面）；不给就放在末尾'), // i18n-ignore: for the AI
+			},
+			required: ['title'],
+		},
+		run: (ops, args) => ops.createPage(args),
+	},
+	{
+		name: 'clip_url',
+		description: '剪藏网页：读一个网址上的文章（正文转成 Markdown，图片保留为链接，公式保留），存成一个新的草稿页面，页面属性里记下来源网址（source）和网站（site）。parent、link、link_after 和 create_page 一样。正文太短（多半是要运行 JavaScript 才显示的网页）会先用后台浏览器打开再读，还读不到就报错说明原因。返回新页面的文件夹名、标题、字数，是否因太长截断（约 2.4 万字）。作者要把网页存成笔记时用它；只想看网页内容用 web_fetch。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				url: text('网页的地址（http 或 https）'), // i18n-ignore: for the AI
+				parent: text('放在哪个页面下面（文件夹名）；不给就放在最上层'), // i18n-ignore: for the AI
+				link: { type: 'boolean', description: '在上级页面里放链到新页面的链接；默认 true' }, // i18n-ignore: for the AI
+				link_after: text('链接放在上级页面的哪里：一个标题或一句话里的几个字；不给就放在末尾'), // i18n-ignore: for the AI
+			},
+			required: ['url'],
+		},
+		run: (ops, args) => ops.clipUrl(args),
+	},
+	{
+		name: 'web_fetch',
+		description: '读一个网页：HTML 转成可读的 Markdown（文章正文、标题、列表、表格、代码、公式，图片和链接是网址），别的文字（JSON、纯文本）照原样。一次给一部分（默认 2.4 万字），带 length（总长）和 next（下一部分从哪开始，传给 offset）。不读本机和内网的地址。读到的字太少会在 note 里说（多半是要运行 JavaScript 的网页）：这时不要猜它写了什么。读过的网页 15 分钟内再读不会重新下载。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				url: text('网页的地址（http 或 https；没写 https:// 会补上）'), // i18n-ignore: for the AI
+				offset: { type: 'number', description: '从第几个字符开始（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多给多少字符（默认 24000，最多 48000）' }, // i18n-ignore: for the AI
+			},
+			required: ['url'],
+		},
+		run: (ops, args) => ops.webFetch(args),
+	},
+	{
+		name: 'web_search',
+		description: '在网上搜索（DuckDuckGo）：每个结果的标题、网址和摘要。要看某个结果的内容，再用 web_fetch 读它的网址。allowed_domains 只要这些网站的结果，blocked_domains 不要这些网站的结果（两个只能给一个；写域名，比如 wikipedia.org，子域名也算）。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('搜什么'), // i18n-ignore: for the AI
+				limit: { type: 'number', description: '最多几个结果，默认 10，最多 25' }, // i18n-ignore: for the AI
+				allowed_domains: { type: 'array', items: { type: 'string' }, description: '只要这些网站的结果' }, // i18n-ignore: for the AI
+				blocked_domains: { type: 'array', items: { type: 'string' }, description: '不要这些网站的结果' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.webSearch(args),
+	},
+	{
+		name: 'edit_page',
+		description: '改一篇正文里的一段：old 是正文里的原文（一字不差，要只出现一次，不够就多带几句前后文），new 是改成的样子（空字符串就是删掉）；all: true 把每一处都改。只改属性之后的正文，属性用 update_page 改。改之前的版本存进历史；RetainNote 里开着这篇时作者会逐处接受或拒绝。返回改在第几行和改完后页面的问题。在命令行里、或手边没有编辑工具时改正文用它；有编辑工具的，直接编辑 index.md 的正文也行（属性不能这样改）。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				old: text('正文里要改的原文'), // i18n-ignore: for the AI
+				new: text('改成的文字；空字符串是删掉'), // i18n-ignore: for the AI
+				all: { type: 'boolean', description: '每一处都改（默认只许有一处）' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'old', 'new'],
+		},
+		run: (ops, args) => ops.editPage(args),
+	},
+	{
+		name: 'create_database',
+		description: '新建一个数据库（像 Notion 的）：它自己是一个页面（type: database），它下面的页面就是各行，再用 create_page（parent 给这个数据库）加行。给了 parent 就放在那个页面下面，并在那一页末尾放一个显示它的块（show: false 就不放，成了一个整页的数据库）。columns 是列：每列 {"name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项]}。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				title: text('数据库的名字'), // i18n-ignore: for the AI
+				parent: text('放在哪个页面下面（文件夹名）；不给就放在最上层'), // i18n-ignore: for the AI
+				columns: { type: 'array', items: { type: 'object' }, description: '列，按顺序；标题列不用写（每行的标题就是页面标题）' }, // i18n-ignore: for the AI
+				show: { type: 'boolean', description: '在 parent 那一页末尾放一个显示它的块；默认 true' }, // i18n-ignore: for the AI
+			},
+			required: ['title'],
+		},
+		run: (ops, args) => ops.createDatabase(args),
+	},
+	{
+		name: 'update_page',
+		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				body: text('新的正文 Markdown（属性之后的全部内容）'), // i18n-ignore: for the AI
+				title: text('标题'), // i18n-ignore: for the AI
+				description: text('简介'), // i18n-ignore: for the AI
+				tags: { type: 'array', items: { type: 'string' }, description: '标签' }, // i18n-ignore: for the AI
+				icon: text('图标，一个 emoji；空字符串去掉'), // i18n-ignore: for the AI
+				props: { ...props, description: `${props.description}；只改给出的列，值写 null 去掉这一列的值` }, // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.updatePage(args),
+	},
+	{
+		name: 'move_page',
+		description: '把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: { slug, parent: text('上级页面的文件夹名；空字符串是最上层'), before: text('排在这一页前面'), after: text('排在这一页后面') }, // i18n-ignore: for the AI
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.movePage(args),
+	},
+	{
+		name: 'rename_page',
+		description: '改页面的文件夹名（也就是网址）；别的页面里指向它的链接跟着改。已经发布的页面改名后旧网址会失效。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, to: text('新的文件夹名') }, required: ['slug', 'to'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.renamePage(args),
+	},
+	{
+		name: 'split_page',
+		description: '转成子页面：把某个标题开始的一节（到下一个同级或更高级的标题为止）变成这一页下面的新页面，标题作新页面的标题，用到的图片数据一起复制，原处留一条指向它的链接。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, heading: text('那个标题的文字（不含 #）') }, required: ['slug', 'heading'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.splitPage(args),
+	},
+	{
+		name: 'merge_page',
+		description: '并入上级页面：把这一页的正文作为一节放回上级页面（替换上级里指向它的那条链接，没有就接在末尾），它下面的页面挂到上级下面，指向它的链接改指向上级，它自己移到回收站。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.mergePage(args),
+	},
+	{
+		name: 'delete_page',
+		description: '把页面移到回收站（30 天内能用 restore_page 恢复）。children 为 delete（默认）时连同它下面的页面一起；为 lift 时只删这一页，下面的页面挂到它的上级下面。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, children: { type: 'string', enum: ['delete', 'lift'], description: '它下面的页面怎么办' } }, required: ['slug'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.deletePage(args),
+	},
+	{
+		name: 'list_trash',
+		description: '回收站里的页面。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: {} },
+		run: (ops) => ops.listTrash(),
+	},
+	{
+		name: 'restore_page',
+		description: '从回收站恢复一个页面。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { trashed: text('list_trash 或 delete_page 给出的 trashed') }, required: ['trashed'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.restorePage(args),
+	},
+	{
+		name: 'check_page',
+		description: '发布前检查：照现在的样子发布，哪些会让博客构建失败（error），哪些会在页面上显示出错（warning）。ok 为 true 就是能发布（没有 error）；issues 是查出的每一处。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.checkPage(args),
+	},
+	{
+		name: 'preview_page',
+		description: '看一个页面显示出来是什么样（你看不到页面时用它，不要自己开浏览器、截图）：逐块说它显示成什么，第几行开始：标题、段落、页面链接（单独一行的、句子里的，各链到哪篇、那篇在不在、是不是草稿）、图（编号、文件在不在）、公式、表格、代码块、交互模块（框多高、运行哪个文件、加载哪些脚本、读哪些数据）。从头看时附上发布前检查查出的问题（issues）。交互模块的脚本运行起来对不对这里看不出，用 check_widgets。长页面一次给 200 块，带 next（下次从第几行看，传给 from）。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, from: { type: 'integer', description: '从这一行开始看（上次给的 next）' } }, required: ['slug'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.previewPage(args),
+	},
+	{
+		name: 'check_widgets',
+		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				widget: { type: 'integer', description: '第几个交互模块（从 1 数），不填就全部；给 steps 时要填' }, // i18n-ignore: for the AI
+				steps: {
+					type: 'array',
+					description: '加载完后按顺序做的步骤，每步一个对象，只写一种：{"click":"选择器"} 点它；{"set":"选择器","value":3} 把滑块、输入框、下拉框设成这个值（像拖动、输入那样通知模块）；{"check":"选择器"} / {"uncheck":"选择器"} 勾上、取消勾选；{"press":"ArrowRight","on":"选择器"} 按一个键（on 不填就按在页面上）；{"wait":800} 等多少毫秒（动画，最多 10000）。选择器是模块页面里的 CSS 选择器，也可以写 text=下一步（按显示的字找）、button >> nth=2（第三个）。最多 30 步；有一步做不成就停下并说为什么', // i18n-ignore: for the AI
+					items: { type: 'object' },
+				},
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.checkWidgets(args),
+	},
+	{
+		name: 'publish_page',
+		description: '发布：先做发布前检查，有 error 就不发布；草稿改成已发布；文件夹名还是自动起的就按标题改成可读的网址（链接跟着改）。推送到 GitHub 之后网站才更新。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.publishPage(args),
+	},
+	{
+		name: 'unpublish_page',
+		description: '撤回发布：改回草稿，下次构建后从博客上消失。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.unpublishPage(args),
+	},
+	{
+		name: 'commit_page',
+		description: '把这一页的文件夹提交到 git（连同已经删掉的页面的文件夹），不推送。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, message: text('提交说明') }, required: ['slug', 'message'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.commitPage(args),
+	},
+	{
+		name: 'git_status',
+		description: 'git 里还没提交的页面：changed 是有改动的页面（new 为新页面），vanished 是已经删掉的页面。给了 slug 就只说这一页：new、modified、vanished 或 clean（没有改动）。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug: text('只看这一页（文件夹名）') } }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.gitStatus(args),
+	},
+	{
+		name: 'list_history',
+		description: '一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		run: (ops, args) => ops.listHistory(args),
+	},
+	{
+		name: 'read_history',
+		description: '读一个历史版本的完整 Markdown。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, name: text('list_history 给出的 name') }, required: ['slug', 'name'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.readHistory(args),
+	},
+	{
+		name: 'search_drive',
+		description: '在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几个，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.searchDrive(args),
+	},
+	{
+		name: 'read_conversation',
+		description: '读 RetainNote 里的一个 AI 对话（chats/<id>/）最近几轮：作者说的话、AI 的回答（每轮最后说的那段），还有对话里记下的通知。QQ 上的对话里通知说「关于对话 chat-…」时，用它看那个对话做了什么。只读。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				id: text('对话的 id，比如 chat-20261123-101500'), // i18n-ignore: for the AI
+				turns: { type: 'number', description: '最近几轮，默认 3，最多 20' }, // i18n-ignore: for the AI
+			},
+			required: ['id'],
+		},
+		run: (ops, args) => ops.readConversation(args),
+	},
+	{
+		name: 'tell_author',
+		alias: 'tell',
+		positional: 'title',
+		description: '主动告诉作者一件事：放进 RetainNote 的「消息」；作者不在电脑前时也发到作者的 QQ。只在这些时候用：作者让你做完或有结果时告诉他；一个长任务做完了、出错了或卡住要作者来定。普通的回答不要用（作者在看着对话）。有频率限制：同一个对话每分钟最多一条，一天一共最多 20 条。要 RetainNote 开着。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				title: text('一句话：什么事（手机上先看到的就是它）'), // i18n-ignore: for the AI
+				body: text('细节，Markdown，短一点（几行）'), // i18n-ignore: for the AI
+				urgent: { type: 'boolean', description: 'true：作者的免打扰时间也马上发。只给真急的事' }, // i18n-ignore: for the AI
+				conversation: text('关于哪个对话（id）；不写就是你所在的这个对话'), // i18n-ignore: for the AI
+			},
+			required: ['title'],
+		},
+		run: (ops, args) => ops.tellAuthor(args),
+	},
+	{
+		name: 'list_apps',
+		description: '列出作者的小程序（apps/ 下）：名字、文件夹、是一页网页还是项目（项目的代码在 app.json 或 app.local.json 的 dev.cwd）、它给文章提供的块（```块名）。改小程序照技能 retainnote-mini-apps。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: {} },
+		run: (ops) => ops.listApps(),
+	},
+	{
+		name: 'app_status',
+		description: '一个小程序现在怎么样：项目型的开发服务器是否在跑、它最近的输出，以及它的页面（窗口里、文章的块里）最近出的错。改完小程序用它看错误清掉没有。要 RetainNote 开着。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { id: text('小程序的文件夹名（apps/<文件夹名>）') }, required: ['id'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.appStatus(args),
+	},
+	{
+		name: 'list_repos',
+		description: '列出「代码仓库」里的仓库（作者的 git 仓库：RetainNote 自己的在 repos/，加上作者添加的本机仓库）：id、名字、路径、说明、分支、最近一次提交、没提交的改动数、语言。要在某个仓库里干活，cd 到它的路径（路径里的 ~ 是家目录）。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: {} },
+		run: (ops) => ops.listRepos(),
+	},
+	{
+		name: 'add_repo',
+		description: '把本机已有的一个 git 仓库加进「代码仓库」（只记下它的路径，文件夹不动）。给仓库里任何一个文件夹都行，可以用 ~；不是 git 仓库会说。不知道在哪就先用 found: true 列出常见位置（~/Code 等，往下两层）还没加的仓库。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { path: text('仓库的路径，比如 ~/Code/resume'), found: { type: 'boolean', description: 'true：不加，只列出常见位置里还没加的仓库' } } }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.addRepo(args),
+	},
+	{
+		name: 'create_repo',
+		description: '在「代码仓库」里新建一个 RetainNote 自己的仓库：repos/<name>/，带 git、README（写上 description）和第一次提交。之后把代码写进它的路径（list_repos 给出），而不是写进笔记。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { name: text('仓库名：文字、数字和 . _ -'), description: text('一句话说明它是做什么的') }, required: ['name'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.createRepo(args),
+	},
+	{
+		name: 'remove_repo',
+		description: '把一个加进来的本机仓库从「代码仓库」的列表里拿掉（文件夹不动，不删任何东西）。RetainNote 自己的仓库不能这样删。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { id: text('list_repos 给出的 id') }, required: ['id'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.removeRepo(args),
+	},
+];
+
+/** The command-line name of an operation: `list_pages` → `list-pages`. */
+export const commandName = (name) => name.replaceAll('_', '-');

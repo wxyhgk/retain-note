@@ -8,7 +8,7 @@ import { formulaOf, frameToXyz, parseXyzFrames, type XyzFrame } from '../parsers
 import './job-view.css';
 
 /**
- * A run of a job drawn as its results, on the blog and in the Studio alike:
+ * A run of a job drawn as its results, on the blog and in the RetainNote alike:
  * what it is doing or how it ended, and what its program's view draws of
  * it (`ProgramView`, from the pieces here: numbers, the structure it ends
  * at, an optimization's energy step by step, an IR spectrum with each mode
@@ -268,7 +268,7 @@ function outputTail(record: RunRecord, text: string | null, url: string | null, 
 export type DrawOptions = {
 	/** The URL a file of the run is at, for links to open it. */
 	url?: (name: string) => string | null;
-	/** Show the output open (the Studio does while a run goes). */
+	/** Show the output open (the RetainNote does while a run goes). */
 	followOutput?: boolean;
 	/** The end of the output under the results; off where the output has a tab of its own. */
 	output?: boolean;

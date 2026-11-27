@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { editFixture, openStudio, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './studio.ts';
+import { editFixture, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
 // The top of the page as Notion has it: an icon, a cover, and the properties as rows changed where they are.
 
@@ -16,7 +16,7 @@ async function save(page: Page): Promise<string> {
 test.beforeEach(() => resetFixture());
 
 test('an icon is picked above the title, shown in the list, and removed again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('.page-head').hover();
 	await page.locator('#add-icon').click();
 	await page.getByRole('button', { name: '图标 🧪' }).click();
@@ -33,7 +33,7 @@ test('an icon is picked above the title, shown in the list, and removed again', 
 
 test('a cover is one of the article’s pictures, or one uploaded, and is its heroImage', async ({ page }) => {
 	writeFixtureFile('img/cover.png', PLOT);
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('.page-head').hover();
 	await page.locator('#add-cover').click();
 	await page.getByRole('button', { name: '封面 ./img/cover.png' }).click();
@@ -56,7 +56,7 @@ test('a cover is one of the article’s pictures, or one uploaded, and is its he
 });
 
 test('tags are chips: Enter or a comma adds one, Backspace takes the last off', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	// No tags yet: 标签 is added from 添加属性.
 	await expect(page.locator('#article-tags')).toHaveCount(0);
 	await page.locator('#add-property').click();
@@ -77,7 +77,7 @@ test('tags are chips: Enter or a comma adds one, Backspace takes the last off', 
 
 test('the kind is a choice between 博客 and 维基, on a published page', async ({ page }) => {
 	editFixture((markdown) => markdown.replace(/^draft: true$/mu, 'draft: false'));
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#article-kind').selectOption('wiki');
 	expect(await save(page)).toMatch(/^kind: "wiki"$/mu);
 });

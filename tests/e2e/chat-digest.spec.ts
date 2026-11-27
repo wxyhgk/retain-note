@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 要点: what a conversation of the AI panel came to, in a card at its top, made by a cheap model (here a stand-in
 // speaking Anthropic's API, as DeepSeek's does) when the conversation settles, or at once (现在整理). Each line clicked,
@@ -65,7 +65,7 @@ test.beforeEach(() => resetFixture());
 test('要点: nothing for a short conversation; 现在整理 makes it; its lines go to where they were said', async ({ page }) => {
 	const model = await fakeModel();
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		await page.locator('#side-tab-ai').click();

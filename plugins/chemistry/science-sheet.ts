@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { createSciencePreview, hydrateSciencePreviews } from '@blog/science/browser/science-renderer.ts';
-import type { MoleculeEditor } from '@blog/kernel/studio.ts';
+import type { MoleculeEditor } from '@blog/kernel/retainnote.ts';
 import { openBlockSheet, type OpenSheet, type SheetAction } from '@blog/ui/block-sheet.ts';
 import { element } from '@blog/ui/dom.ts';
 
@@ -19,7 +19,7 @@ import { mountStructureEditor, smilesToMolfile } from './structure-editor.ts';
 
 export type ScienceBlockState = { info: string; source: string };
 
-/** The molecule editor a plugin offers for 3D (ctx.molecules: RetainMol); set by studio.ts. */
+/** The molecule editor a plugin offers for 3D (ctx.molecules: RetainMol); set by retainnote.ts. */
 let moleculeEditor: () => MoleculeEditor | null = () => null;
 
 export function setMoleculeEditor(editor: () => MoleculeEditor | null): void {

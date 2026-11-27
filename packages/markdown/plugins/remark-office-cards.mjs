@@ -48,7 +48,7 @@ export default function remarkOfficeCards() {
 		};
 
 		visit(tree, 'paragraph', (paragraph, _index, parent) => {
-			// In the body or a quote, as the Studio makes them; a list item's link stays a link.
+			// In the body or a quote, as the RetainNote makes them; a list item's link stays a link.
 			if (!CARD_PARENTS.has(parent?.type)) return;
 			const link = onlyLink(paragraph);
 			const path = link ? officeFileOf(link.url) : null;

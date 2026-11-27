@@ -8,13 +8,13 @@ import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { runnerOf } from './run-blocks.mjs';
 
 /**
- * The Studio's dev server: a code block of an article run (run-blocks.mjs). Under /api/retainnote/plugins/run-blocks/:
+ * The RetainNote's dev server: a code block of an article run (run-blocks.mjs). Under /api/retainnote/plugins/run-blocks/:
  *
  *     POST articles/:slug/run   { language, code } → { output, exitCode, signal, seconds }
  *
  * The code is written to a file of its own (outside the article) and run through a login shell, as the author's
  * terminal would, in the article's folder: what it writes there (a plot, data) is the article's. Answered once it is
- * over; stopped when the Studio stops asking (the page gone), or after `LIMIT`.
+ * over; stopped when the RetainNote stops asking (the page gone), or after `LIMIT`.
  */
 export const name = 'server-run-blocks';
 export const inject = ['server', 'routes'];
@@ -38,14 +38,14 @@ export function apply(ctx) {
 export async function runBlock({ language, code, cwd, request, shell = process.env.SHELL || '/bin/zsh', limit = LIMIT }) {
 	const runner = runnerOf(language);
 	if (!runner) throw Object.assign(new Error(t('{language} 的代码块不能运行', { language: String(language) })), { statusCode: 400 });
-	const folder = await mkdtemp(join(tmpdir(), 'studio-run-'));
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-run-'));
 	const file = join(folder, `block.${runner.extension}`);
 	await writeFile(file, String(code ?? ''));
 	const started = Date.now();
 	try {
 		return await new Promise((resolve) => {
 			const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'run-block', runner.program, file], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
-			// In a process group of its own (a stop takes what it started too): ended with the Studio, however it ends.
+			// In a process group of its own (a stop takes what it started too): ended with the RetainNote, however it ends.
 			const forget = child.pid ? endWithServer(child.pid) : () => {};
 			child.once('close', forget);
 			let output = '';

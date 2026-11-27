@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
 // Citations: `[@key]` numbered from the article's assets/refs.bib, picked with `[@`, written back as written.
 
@@ -26,7 +26,7 @@ test.beforeEach(() => {
 
 test('citations show as the blog numbers them, the work on hover, and are written back as they were', async ({ page }) => {
 	appendToFixture('\nB3LYP [@becke1993] 加色散 [@grimme2010; @becke1993, p. 5649]，还有 [@nowhere]。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(chips(page)).toHaveText(['[1]', '[1,2]', '[?]']);
 	await expect(chips(page).first()).toHaveAttribute('title', /Becke, A\. D\. · 1993 · Density-functional thermochemistry\. III\./u);
 	await expect(chips(page).nth(2)).toHaveClass(/is-missing/u);
@@ -40,7 +40,7 @@ test('citations show as the blog numbers them, the work on hover, and are writte
 });
 
 test('`[@` asks which work, found by author or year; it is cited where the brackets were', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('见');
@@ -67,7 +67,7 @@ test('`[@` asks which work, found by author or year; it is cited where the brack
 });
 
 test('a citation typed whole becomes one', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	// `[` then `@` would ask; typed as text it is a citation once closed.

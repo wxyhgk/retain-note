@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { Service } from '@deepseek-ai/cordis';
 
 /**
- * `ctx.routes` (the Studio's dev server): a plugin's API, under
+ * `ctx.routes` (the RetainNote's dev server): a plugin's API, under
  * `/api/retainnote/x/<plugin>/…`. The server checks every request first (from
  * this machine, from its own pages, a JSON body declared as such) and
  * answers with what the handler returns, as JSON; an error's `statusCode`

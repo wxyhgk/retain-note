@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
 // Pictures as figures: the width after them, their caption numbered, as the blog shows them.
 
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 	resetFixture();
 	writeFixtureFile('img/plot.png', PLOT);
 	appendToFixture('\n![势能面](./img/plot.png){width=50%}\n\n![plot](./img/plot.png)\n\n文字里 ![小图](./img/plot.png) 接着写。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('an image alone in its paragraph is a figure: its width, its caption numbered', async ({ page }) => {
@@ -86,7 +86,7 @@ test('an SVG figure shows, as on the blog', async ({ page }) => {
 	resetFixture();
 	writeFixtureFile('img/scheme.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="teal"/></svg>');
 	appendToFixture('\n![反应示意图](./img/scheme.svg)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const image = figures(page).locator('img');
 	await expect(image).toHaveJSProperty('complete', true);
 	expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(200);

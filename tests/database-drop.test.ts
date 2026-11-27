@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { Fragment, Schema, Slice } from '@milkdown/prose/model';
 
-import { slicePages } from '../src/studio/editor/database/database-drop.ts';
+import { slicePages } from '../src/retainnote/editor/database/database-drop.ts';
 
 const schema = new Schema({
 	nodes: { doc: { content: 'block+' }, paragraph: { group: 'block', content: 'text*' }, heading: { group: 'block', content: 'text*' }, text: {} },

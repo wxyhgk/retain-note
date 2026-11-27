@@ -1,4 +1,4 @@
-/* A chemistry block in the Studio's editor (crepe-science-block.ts): its caption, preview and placeholder. */
+/* A chemistry block in the RetainNote's editor (crepe-science-block.ts): its caption, preview and placeholder. */
 .crepe-host .science-block { position: relative; margin: 0.35em 0 0.85em; border-radius: 8px; }
 .crepe-host .science-block-caption { position: absolute; z-index: 2; top: 6px; right: 6px; display: flex; align-items: center; gap: 2px; margin: 0; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 92%, transparent); color: rgb(var(--gray)); font-size: 12px; opacity: 0; pointer-events: none; user-select: none; }
 .crepe-host .science-block:hover .science-block-caption,

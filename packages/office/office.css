@@ -54,7 +54,7 @@
 /* SheetJS marks a number's cell `data-t="n"`. */
 .office-sheet td[data-t='n'] { text-align: right; }
 
-/* In the Studio's editor: the card is a block, selected as one. */
+/* In the RetainNote's editor: the card is a block, selected as one. */
 .office-card-block { margin: 0.5em 0; }
 .office-card-block .office-card { margin: 0; }
 .ProseMirror-focused .office-card-block.is-selected .office-card { outline: 2px solid rgb(var(--gray-dark)); outline-offset: 1px; }

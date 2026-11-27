@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editFixture, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editFixture, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Properties the blog could not build are saved all the same, and said wrong until fixed;
 // 发布 checks the article first.
@@ -9,7 +9,7 @@ test.beforeEach(() => resetFixture());
 
 test('a missing description is shown, and goes once one is typed and saved', async ({ page }) => {
 	editFixture((markdown) => markdown.replace(/^description: .*\n/mu, ''));
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(page.locator('#property-error')).toContainText('缺少简介（description）');
 
 	// Empty, 简介 is out of the way: added from 添加属性.
@@ -25,7 +25,7 @@ test('a missing description is shown, and goes once one is typed and saved', asy
 
 test('an article whose YAML is broken still opens, and says so', async ({ page }) => {
 	editFixture((markdown) => markdown.replace(/^tags: \[\]$/mu, 'tags: [unclosed'));
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(page.locator('#property-error')).toContainText('属性的 YAML 写错了');
 	await expect(page.locator('#crepe-editor .milkdown .ProseMirror')).toContainText('开头段落');
 });
@@ -40,7 +40,7 @@ async function publish(page: import('@playwright/test').Page): Promise<void> {
 }
 
 test('an article with nothing wrong publishes at once, from the page menu; its head then says so', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	// A draft: nothing of the blog in its head.
 	await expect(page.locator('#article-pub-date')).toHaveCount(0);
 	await expect(publishButton(page)).toHaveCount(0);
@@ -55,7 +55,7 @@ test('an article with nothing wrong publishes at once, from the page menu; its h
 
 test('what would stop the build keeps the article a draft', async ({ page }) => {
 	appendToFixture('\n![缺图](./img/missing.png)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await publish(page);
 	await expect(checkDialog(page)).toBeVisible();
 	await expect(checkDialog(page).locator('.publish-check-item.is-error')).toContainText('找不到图片 ./img/missing.png');
@@ -67,7 +67,7 @@ test('what would stop the build keeps the article a draft', async ({ page }) => 
 });
 
 test('what would only show broken may be published all the same, unsaved edits checked too', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const editor = page.locator('#crepe-editor .milkdown .ProseMirror');
 	await editor.locator('p').first().click();
 	await page.keyboard.press('End');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
-import { stepGroups } from '../src/studio/ai/panel/step-groups.ts';
+import { stepGroups } from '../src/retainnote/ai/panel/step-groups.ts';
 
 const thought = (id: string) => ({ kind: 'thought', id, text: '想一想' }) as ConversationItem;
 const tool = (id: string) => ({ kind: 'tool', id, title: id, toolKind: 'read', status: 'completed', content: [], locations: [] }) as unknown as ConversationItem;

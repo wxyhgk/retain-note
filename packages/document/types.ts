@@ -18,7 +18,7 @@ export type MarkdownBlockSlice = SourceRange & {
 	readonly raw: string;
 };
 
-export type StudioDocument = {
+export type RetainNoteDocument = {
 	/** A byte-order mark, when present. No other content is treated as a preamble. */
 	readonly preambleRaw: string;
 	readonly frontmatter: FrontmatterSlice | null;

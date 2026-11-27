@@ -25,7 +25,7 @@ import type { EditorView } from '@milkdown/prose/view';
  *
  * What is fetched (an article's pictures, its 交互模块) is loaded only when it comes near the screen, in an article of
  * any length, and never the rest after (`loadWhenNear`): what is not scrolled to is not downloaded (another device's
- * Studio, over a phone's network).
+ * RetainNote, over a phone's network).
  */
 
 /** How many top-level blocks make an article long (a long article in this blog has about 200). */
@@ -33,10 +33,10 @@ export const LONG_ARTICLE = 400;
 
 export const isLongArticle = (doc: ProseNode): boolean => doc.childCount > LONG_ARTICLE;
 
-/** The class of a long article's element (studio-editor.ts): one being shown a part at a time has it from its first part. */
+/** The class of a long article's element (retainnote-editor.ts): one being shown a part at a time has it from its first part. */
 export const LONG = 'is-long';
 
-/** The class of an article's element as it is opened, till it is first shown (studio-editor.ts). */
+/** The class of an article's element as it is opened, till it is first shown (retainnote-editor.ts). */
 export const OPENING = 'is-opening';
 
 /**
@@ -66,7 +66,7 @@ function scrolled(): void {
 }
 /**
  * A long article of more formulas than this is drawn only near the screen, never the rest after (a book's): how many
- * its element says (`data-formulas`, studio-editor.ts, counted in its whole text as it is opened, before the parts
+ * its element says (`data-formulas`, retainnote-editor.ts, counted in its whole text as it is opened, before the parts
  * after the first are in).
  */
 export const DRAWN_LATER = 1500;
@@ -95,7 +95,7 @@ let listening = false;
 let sized: ResizeObserver | null = null;
 
 /**
- * How near is near in the article `root` from now on (null: as an article's). A book's window (studio-editor.ts): only
+ * How near is near in the article `root` from now on (null: as an article's). A book's window (retainnote-editor.ts): only
  * the screen and a little round it at once, the rest a few at a frame after: a few screens of it drawn at once, its
  * formulas laid out took a frame of 0.2 s in WebKit (2 ms each), and the window is short, laid out again in a moment.
  */

@@ -13,7 +13,7 @@ const over = (tasks, id) => new Promise((resolve) => {
 });
 
 test('a task runs a program, its output in its log and to who follows it; what it returns is its result', async (t) => {
-	const folder = await mkdtemp(join(tmpdir(), 'studio-tasks-'));
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	const tasks = new Tasks();
 	const events = [];

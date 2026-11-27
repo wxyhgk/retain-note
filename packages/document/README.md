@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `index.ts` | 对外的入口：`parseStudioDocument`、`mergeMarkdownBody`、`serializeStudioDocument`、`updateStudioFrontmatter`… |
+| `index.ts` | 对外的入口：`parseRetainNoteDocument`、`mergeMarkdownBody`、`serializeRetainNoteDocument`、`updateRetainNoteFrontmatter`… |
 | `parse.ts` | 拆开：属性一段，正文按块切，各带行号和偏移 |
 | `merge.ts` | 合并：编辑器给的新正文和原文逐块对齐，只换改动附近的块 |
 | `serialize.ts` | 写回：属性和正文拼成文件，换正文时属性一个字不动 |

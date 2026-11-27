@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import type { BuiltMolecule } from '@blog/kernel/studio.ts';
+import type { BuiltMolecule } from '@blog/kernel/retainnote.ts';
 import { sheetOverlay } from '@blog/ui/block-sheet.ts';
 import './frame.css';
 
@@ -13,7 +13,7 @@ import './frame.css';
  *     page → frame   { protocol: 'retainmol-embed', type: 'load', text, report? }
  *     frame → page   ready · changed { mol, xyz, atoms, formula } · loaded · error · save
  *
- * One frame for the page, loaded once (soon after the Studio opens) and
+ * One frame for the page, loaded once (soon after the RetainNote opens) and
  * kept in the sheet's kept layer: a sheet that shows RetainMol puts it over
  * its tab and gives it its molecule, a new session each time. So a sheet
  * opens on it at once. Messages are taken only from that frame.
@@ -37,10 +37,10 @@ type Attachment = {
 const PROTOCOL = 'retainmol-embed';
 
 /** Where RetainMol is served (asked of the dev server), and what saves the article (⌘S pressed in the frame, which the page does not hear). */
-let studio: { address(): Promise<string>; save(): void } | null = null;
+let retainnote: { address(): Promise<string>; save(): void } | null = null;
 
-export function setRetainmolStudio(given: { address(): Promise<string>; save(): void } | null): void {
-	studio = given;
+export function setRetainmolRetainNote(given: { address(): Promise<string>; save(): void } | null): void {
+	retainnote = given;
 }
 
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'night' : 'day');
@@ -65,8 +65,8 @@ function deliver(attachment: Attachment): void {
 /** The page's one frame: RetainMol served, its frame made in the sheet's kept layer, listened to. */
 function sharedFrame(): Promise<{ frame: HTMLIFrameElement; origin: string }> {
 	shared ??= (async () => {
-		if (!studio) throw new Error(t('RetainMol 没有准备好'));
-		const address = await studio.address();
+		if (!retainnote) throw new Error(t('RetainMol 没有准备好'));
+		const address = await retainnote.address();
 		const origin = new URL(address).origin;
 		const frame = document.createElement('iframe');
 		frame.className = 'retainmol-frame';
@@ -89,7 +89,7 @@ function sharedFrame(): Promise<{ frame: HTMLIFrameElement; origin: string }> {
 			} else if (message.type === 'error') {
 				attached?.failed?.(message.message ?? t('RetainMol 读不了这个结构'));
 			} else if (message.type === 'save') {
-				studio?.save();
+				retainnote?.save();
 			}
 		};
 		const retheme = () => send({ type: 'theme', theme: theme() });

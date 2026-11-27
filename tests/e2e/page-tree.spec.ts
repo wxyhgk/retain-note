@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './studio.ts';
+import { openRetainNote, removeArticle, resetFixture, slug, writeArticle } from './retainnote.ts';
 
 // Pages under pages, as Notion and SiYuan show them: a tree in the sidebar made from `parent:` (each page
 // still a folder of its own in blog/), folded and unfolded, made under a page, moved by dragging, and on
@@ -45,7 +45,7 @@ test.afterAll(() => {
 test('the pages under a page show under it, folded and unfolded; one an AI writes shows there at once', async ({ page: tab }) => {
 	writeArticle('tree-method', page('方法', `parent: ${slug}\n`));
 	writeArticle('tree-results', page('结果', 'parent: tree-method\n'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	await expect(item(tab, '方法')).toHaveCSS('--depth', '1');
 	await expect(item(tab, '结果')).toHaveCSS('--depth', '2');
 	// The chevron is there while the page is pointed at.
@@ -60,13 +60,13 @@ test('the pages under a page show under it, folded and unfolded; one an AI write
 	await item(tab, TITLE).locator('.page-toggle').click();
 	await expect(item(tab, '结果')).toBeVisible();
 
-	// Written into blog/ while the Studio is open (by the AI in the terminal).
+	// Written into blog/ while the RetainNote is open (by the AI in the terminal).
 	writeArticle('tree-ai', page('AI 写的子页面', `parent: ${slug}\n`));
 	await expect(item(tab, 'AI 写的子页面')).toHaveCSS('--depth', '1', { timeout: 10_000 });
 });
 
 test('the ＋ beside a page makes a page under it at once: no dialog, no folder name, its title to type', async ({ page: tab }) => {
-	await openStudio(tab);
+	await openRetainNote(tab);
 	const before = new Set(readdirSync(process.env.RETAINNOTE_BLOG_DIR!));
 	await item(tab, TITLE).hover();
 	await item(tab, TITLE).locator('.page-add').click();
@@ -88,7 +88,7 @@ test('the ＋ beside a page makes a page under it at once: no dialog, no folder 
 });
 
 test('published, a page made so gets its address from its title', async ({ page: tab }) => {
-	await openStudio(tab);
+	await openRetainNote(tab);
 	const before = new Set(readdirSync(process.env.RETAINNOTE_BLOG_DIR!));
 	await tab.locator('#new-article').click();
 	await expect(tab.locator('#article-title-input')).toBeFocused();
@@ -106,7 +106,7 @@ test('published, a page made so gets its address from its title', async ({ page:
 test('a page dragged onto another goes under it; dragged below the pages, to the top; never under itself', async ({ page: tab }) => {
 	writeArticle('tree-top', page('顶层一页'));
 	writeArticle('tree-under', page('下面一页', 'parent: tree-top\n'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	await drag(tab, '顶层一页', '下面一页');
 	// Under a page under it: refused, nothing changes.
 	expect(source('tree-top')).not.toMatch(/parent/u);
@@ -129,7 +129,7 @@ test('a page dragged onto another goes under it; dragged below the pages, to the
 
 test('the open page dragged under another is put there as an edit of it, saved', async ({ page: tab }) => {
 	writeArticle('tree-top', page('顶层一页'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	await drag(tab, TITLE, '顶层一页');
 	await expect(item(tab, TITLE)).toHaveCSS('--depth', '1');
 	await expect.poll(() => source(slug)).toMatch(/parent: "?tree-top"?/u);
@@ -140,7 +140,7 @@ test('a page let go of on the top or bottom of another goes just above or below 
 	writeArticle('tree-method', page('第1章', 'parent: tree-top\n'));
 	writeArticle('tree-results', page('第2章', 'parent: tree-top\n'));
 	writeArticle('tree-ai', page('第10章', 'parent: tree-top\n'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	const under = () => tab.locator('.page-item').filter({ has: tab.locator('.page-title', { hasText: /^第\d+章$/u }) }).locator('.page-title').allTextContents();
 	// Numbers in titles read as numbers.
 	await expect.poll(under).toEqual(['第1章', '第2章', '第10章']);
@@ -162,7 +162,7 @@ test('a page with pages under it is deleted with them, or alone, those under it 
 	writeArticle('tree-method', page('方法', 'parent: tree-top\n'));
 	writeArticle('tree-results', page('结果', 'parent: tree-method\n'));
 	writeArticle('tree-ai', page('提到项目的页', '').replace('的正文。', '的正文，见 [项目](/blog/tree-top/)。'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	await item(tab, '项目').locator('.page-row').click({ button: 'right' });
 	await tab.getByRole('menuitem', { name: '移到回收站' }).click();
 	const dialog = tab.locator('#delete-page-dialog');
@@ -171,7 +171,7 @@ test('a page with pages under it is deleted with them, or alone, those under it 
 	await tab.locator('#delete-page-all').click();
 	await expect(item(tab, '项目')).toHaveCount(0);
 	await expect(item(tab, '结果')).toHaveCount(0);
-	await tab.locator('.studio-toast-action', { hasText: '撤销' }).click();
+	await tab.locator('.retainnote-toast-action', { hasText: '撤销' }).click();
 	await expect(item(tab, '结果')).toHaveCSS('--depth', '2');
 
 	// Alone: those under it go up to where it was.
@@ -187,7 +187,7 @@ test('the tree from the keyboard; a folded page says how many are under it; the 
 	writeArticle('tree-top', page('项目'));
 	writeArticle('tree-method', page('方法', 'parent: tree-top\n'));
 	writeArticle('tree-results', page('结果', 'parent: tree-top\n'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	const row = (title: string) => item(tab, title).locator('.page-row');
 	await row('项目').focus();
 	await tab.keyboard.press('ArrowLeft');
@@ -215,7 +215,7 @@ test('pages chosen with ⌘ or ⇧ move together (by 移到…, or dragged) and 
 	writeArticle('tree-method', page('甲页'));
 	writeArticle('tree-results', page('乙页'));
 	writeArticle('tree-ai', page('丙页'));
-	await openStudio(tab);
+	await openRetainNote(tab);
 	const row = (title: string) => item(tab, title).locator('.page-row');
 	await row('甲页').click({ modifiers: ['ControlOrMeta'] });
 	await row('乙页').click({ modifiers: ['ControlOrMeta'] });
@@ -253,7 +253,7 @@ test('pages chosen with ⌘ or ⇧ move together (by 移到…, or dragged) and 
 	await tab.locator('#delete-page-all').click();
 	await expect(item(tab, '甲页')).toHaveCount(0);
 	await expect(item(tab, '乙页')).toHaveCount(0);
-	await tab.locator('.studio-toast-action', { hasText: '撤销' }).click();
+	await tab.locator('.retainnote-toast-action', { hasText: '撤销' }).click();
 	await expect(item(tab, '甲页')).toHaveCSS('--depth', '1');
 	await expect(item(tab, '乙页')).toHaveCSS('--depth', '1');
 });

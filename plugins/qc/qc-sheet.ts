@@ -7,7 +7,7 @@ import { element } from '@blog/ui/dom.ts';
 import { qcDescribe, qcProblem, qcProgramLabel, qcStructure } from './qc-card.mjs';
 
 /**
- * A calculation's result in the browser (the blog's page and the Studio): its
+ * A calculation's result in the browser (the blog's page and the RetainNote): its
  * card's picture, and its sheet: what it found (the numbers, the optimization,
  * the vibrations to watch and the IR spectrum, the structure, the excited
  * states), and the output itself.
@@ -91,7 +91,7 @@ export function drawOutput(root: HTMLElement, text: string, url: string, name: s
 
 export type QcSheet = { title: string; result: QcOutput | null; text: string | null; url: string; name: string; problem?: string | null; extraTabs?: SheetTab[] };
 
-/** Its sheet: 结果, 输出 (and what the Studio adds: 设置). */
+/** Its sheet: 结果, 输出 (and what the RetainNote adds: 设置). */
 export function openQcSheet(sheet: QcSheet): OpenSheet {
 	const { result, text } = sheet;
 	return openBlockSheet({

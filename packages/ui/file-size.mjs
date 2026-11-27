@@ -1,5 +1,5 @@
 /**
- * A file's size as people read it, the same wherever one is shown: the Studio's file panel and 资料库, a file's card in
+ * A file's size as people read it, the same wherever one is shown: the RetainNote's file panel and 资料库, a file's card in
  * an article (Office files among them), the search box.
  */
 

@@ -1,4 +1,4 @@
-// Reading (src/studio/reading/): bookmarks found again by their excerpts, after ArcMD's (MIT, Copyright (c) 2026 ArcMD
+// Reading (src/retainnote/reading/): bookmarks found again by their excerpts, after ArcMD's (MIT, Copyright (c) 2026 ArcMD
 // contributors); hand-drawn marks written as spans and drawn the same each time, after ArcMD's port of Opensource UI's
 // AnnotatedText (MIT, Copyright (c) 2026 Bidyut Kundu).
 import assert from 'node:assert/strict';
@@ -11,10 +11,10 @@ import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 
 import rehypeArticleHtml from '../packages/markdown/plugins/rehype-article-html.mjs';
-import { EXCERPT_RUNES, excerptOf, reattach, stepTo } from '../src/studio/reading/bookmark-model.ts';
-import { glideShare } from '../src/studio/reading/glide.ts';
-import { annotationBox, drawLook, fallbackStyle, flattenPath, lineBoxes, LOOKS, lookOf, roughOffset, seedOf } from '../src/studio/reading/annotations/looks.ts';
-import remarkAnnotations, { readOpening, writeOpening } from '../src/studio/reading/annotations/remark-annotations.ts';
+import { EXCERPT_RUNES, excerptOf, reattach, stepTo } from '../src/retainnote/reading/bookmark-model.ts';
+import { glideShare } from '../src/retainnote/reading/glide.ts';
+import { annotationBox, drawLook, fallbackStyle, flattenPath, lineBoxes, LOOKS, lookOf, roughOffset, seedOf } from '../src/retainnote/reading/annotations/looks.ts';
+import remarkAnnotations, { readOpening, writeOpening } from '../src/retainnote/reading/annotations/remark-annotations.ts';
 
 test('an excerpt is the start of the block’s words on one line, 80 characters and …; a block without words is named by its kind', () => {
 	assert.equal(excerptOf({ kind: 'paragraph', text: '  第一行\n第二行\t  三  ' }), '第一行 第二行 三');

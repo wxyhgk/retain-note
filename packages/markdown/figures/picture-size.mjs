@@ -1,7 +1,7 @@
 /**
  * Width and height in the first bytes of a PNG, GIF, JPEG, WebP or SVG (a `Uint8Array`, a Node `Buffer` too); null
  * for what is not one, or not read far enough. The server reads an article's pictures so
- * (src/studio/server/articles/picture-sizes.mjs); the editor a picture dropped in, before it is uploaded, so that its
+ * (src/retainnote/server/articles/picture-sizes.mjs); the editor a picture dropped in, before it is uploaded, so that its
  * room is kept from the start.
  * @param {Uint8Array} bytes
  * @returns {{ width: number, height: number } | null}

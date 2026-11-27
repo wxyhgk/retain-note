@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 记忆: the AIs' memory across conversations (the tests' copy: <blog>-agents/memory/), its index and the preferences
 // told each conversation as it begins; what a turn writes into it shown after the turn (记下了), to be undone. The AI is
@@ -29,7 +29,7 @@ test.afterAll(() => rmSync(folder(), { recursive: true, force: true }));
 test('the memory told as a conversation begins (once, again when it changed); what the AI wrote into it shown after the turn, 撤销 puts it back', async ({ page }) => {
 	mkdirSync(folder(), { recursive: true });
 	writeFileSync(index(), '# 记忆\n\n- 2026-11-20 HF 推导做到第三章（来源 chat-1；已确认）\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -74,7 +74,7 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 });
 
 test('nothing remembered yet: told the memory is empty; the first thing remembered begins its index, 撤销 takes it out again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await say(page, '上下文');

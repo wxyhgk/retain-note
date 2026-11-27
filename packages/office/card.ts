@@ -10,7 +10,7 @@ import './office.css';
  * small at the left; its name, kind, length and size at the right; 预览
  * shows it whole (office-viewer.ts), 下载 saves it. A link alone in its
  * paragraph to one of the article's office files is one (remark-office-cards
- * on the blog, office-card-block in the Studio), drawn from the same markup:
+ * on the blog, office-card-block in the RetainNote), drawn from the same markup:
  *
  *   div.office-card[data-office-kind][data-office-size]
  *     div.office-card-thumb
@@ -189,7 +189,7 @@ export function connectOfficeCards(root: ParentNode = document): void {
 	for (const card of root.querySelectorAll<HTMLElement>('.office-card')) watchOfficeCard(card);
 }
 
-/** Files that changed (the Studio's): their cards drawn again. */
+/** Files that changed (the RetainNote's): their cards drawn again. */
 export function officeFilesChanged(urls: readonly string[]): void {
 	const changed = new Set(urls.map((url) => new URL(url, location.href).href));
 	for (const url of [...drawings.keys()]) if (changed.has(new URL(url, location.href).href)) drawings.delete(url);

@@ -12,16 +12,16 @@ const execFileAsync = promisify(execFile);
 
 /**
  * RetainMol (the author's molecule editor, a project of its own) for the
- * Studio's sheets, where molecules are built. It is built once from its
- * checkout (`vite build`, into the Studio's own cache, not RetainMol's
+ * RetainNote's sheets, where molecules are built. It is built once from its
+ * checkout (`vite build`, into the RetainNote's own cache, not RetainMol's
  * dist/) and served from here, on a port of its own: a built page opens in
  * a moment, where its dev server would first build its packages and then
  * send hundreds of modules. It is built again only when its code changed
  * (its commit, or what is not committed in apps/retainmol, packages or
- * package-lock.json). The Studio gets it ready when it starts.
+ * package-lock.json). The RetainNote gets it ready when it starts.
  *
- * Where the checkout is: `retainmolRoot` in the Studio's settings
- * (.studio-settings.json), absolute or from the repository; `../RetainMol`
+ * Where the checkout is: `retainmolRoot` in the RetainNote's settings
+ * (.retainnote-settings.json), absolute or from the repository; `../RetainMol`
  * when not set.
  */
 
@@ -106,7 +106,7 @@ export class RetainmolHost {
 		}
 		const root = isAbsolute(written) ? written : resolve(this.projectRoot, written);
 		if (!existsSync(join(root, 'apps', 'retainmol', 'package.json'))) {
-			throw new RetainmolUnavailableError(t('找不到 RetainMol：{root} 里没有 apps/retainmol。在 .studio-settings.json 的 retainmolRoot 里写上它的位置', { root }));
+			throw new RetainmolUnavailableError(t('找不到 RetainMol：{root} 里没有 apps/retainmol。在 .retainnote-settings.json 的 retainmolRoot 里写上它的位置', { root }));
 		}
 		return root;
 	}
@@ -123,7 +123,7 @@ export class RetainmolHost {
 
 	async #built() {
 		try {
-			return JSON.parse(await readFile(join(this.cacheDir, '.studio-build.json'), 'utf8'));
+			return JSON.parse(await readFile(join(this.cacheDir, '.retainnote-build.json'), 'utf8'));
 		} catch {
 			return null;
 		}
@@ -142,7 +142,7 @@ export class RetainmolHost {
 			await rm(this.cacheDir, { recursive: true, force: true });
 			await mkdir(this.cacheDir, { recursive: true });
 			await this.run('npx', ['vite', 'build', '--outDir', this.cacheDir, '--emptyOutDir'], app);
-			await writeFile(join(this.cacheDir, '.studio-build.json'), `${JSON.stringify({ fingerprint, builtAt: new Date().toISOString() }, null, '\t')}\n`);
+			await writeFile(join(this.cacheDir, '.retainnote-build.json'), `${JSON.stringify({ fingerprint, builtAt: new Date().toISOString() }, null, '\t')}\n`);
 			return this.cacheDir;
 		})().finally(() => {
 			this.#building = null;

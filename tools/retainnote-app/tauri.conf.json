@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RetainNote",
+  "identifier": "blog.retainnote.app",
+  "build": { "frontendDist": "ui" },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": { "icon": ["icons/icon.png"] }
+}

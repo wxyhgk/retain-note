@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // A code block as Notion's: a gray box with round corners, so it is seen where it is; a click anywhere in it is in the
 // code (the language laid over its top), the caret on the nearest line.
@@ -9,7 +9,7 @@ test.beforeEach(() => resetFixture());
 
 test('a code block is a box, and a click anywhere in it is in its code', async ({ page }) => {
 	appendToFixture('\n前一段。\n\n```python\nimport numpy as np\nprint(np.pi)\n```\n\n后一段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const block = editor(page).locator('.milkdown-code-block').last();
 	await block.scrollIntoViewIfNeeded();
 	await expect(block).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

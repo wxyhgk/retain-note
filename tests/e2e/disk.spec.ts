@@ -2,10 +2,10 @@ import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { editFixture, editor, openStudio, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile } from './studio.ts';
+import { editFixture, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile } from './retainnote.ts';
 
 const articleFile = (): string => join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'index.md');
-const toast = (page: Page): Locator => page.locator('.studio-toast');
+const toast = (page: Page): Locator => page.locator('.retainnote-toast');
 
 /** Change the article on disk the way an AI in the terminal would. */
 function editOnDisk(from: string, to: string): void {
@@ -15,7 +15,7 @@ function editOnDisk(from: string, to: string): void {
 test.beforeEach(() => resetFixture());
 
 test('files added on disk appear in the panel by themselves', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	writeFixtureFile('assets/from-terminal.xyz', '3\nwater\n');
 	await expect(page.locator('#file-tree .file-row[data-path="assets/from-terminal.xyz"]')).toBeVisible();
 });
@@ -31,7 +31,7 @@ async function lookAtIncoming(page: Page, count = 1): Promise<void> {
 }
 
 test('an article changed on disk comes in where it is, by itself; 查看 reviews it, accepting keeps the change', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	// Nothing in common with what it replaces: one change.
 	editOnDisk('结尾段落。', 'The end.');
 	await expect(editor(page)).toContainText('The end.');
@@ -54,7 +54,7 @@ test('an article changed on disk comes in where it is, by itself; 查看 reviews
 });
 
 test('rejecting what came in from disk writes the article back as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = readFileSync(articleFile(), 'utf8');
 	editOnDisk('结尾段落。', '终端改过的结尾。');
 	await lookAtIncoming(page);
@@ -68,7 +68,7 @@ test('rejecting what came in from disk writes the article back as it was', async
 });
 
 test('a changed chemistry block is one change, shown as its old structure and its new source', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	editOnDisk('CC(=O)Oc1ccccc1C(=O)O', 'c1ccccc1O');
 	await lookAtIncoming(page);
 	await expect(page.locator('#review-count')).toHaveText('磁盘上的页面有 1 处改动');
@@ -80,7 +80,7 @@ test('a changed chemistry block is one change, shown as its old structure and it
 });
 
 test('each change that came in is accepted or rejected on its own, and nothing is typed meanwhile', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	writeFileSync(
 		articleFile(),
 		readFileSync(articleFile(), 'utf8').replace('开头段落', '开头段落（终端补的）').replace('结尾段落。', '结尾段落。终端补的结尾。'),
@@ -107,7 +107,7 @@ test('each change that came in is accepted or rejected on its own, and nothing i
 test('typing in one paragraph while the disk changes another: merged by itself, the caret where it was, both versions in the history', async ({ page }) => {
 	let dialogs = 0;
 	page.on('dialog', (dialog) => { dialogs += 1; void dialog.dismiss(); });
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('结尾段落。').click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('我的改动');
@@ -134,7 +134,7 @@ test('typing in one paragraph while the disk changes another: merged by itself, 
 });
 
 test('what came in from disk is one step to undo, the author’s typing round it kept', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('结尾段落。').click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('我的改动');
@@ -147,7 +147,7 @@ test('what came in from disk is one step to undo, the author’s typing round it
 });
 
 test('the same paragraph changed on both sides: 你的 / 磁盘上的 to choose, marked where they differ; the disk’s taken, 历史版本 brings the author’s back', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('结尾段落。').click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('我的改动');
@@ -190,7 +190,7 @@ test('the same paragraph changed on both sides: 你的 / 磁盘上的 to choose,
 });
 
 test('a conflict kept both ways: the author’s first, the disk’s after; nothing saved until chosen', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	await editor(page).getByText('结尾段落。').click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('我的');
@@ -207,10 +207,10 @@ test('a conflict kept both ways: the author’s first, the disk’s after; nothi
 	expect(savedMarkdown()).toMatch(/结尾段落。我的改动\n\n结尾段落。终端的/u);
 });
 
-test('the Studio’s own saves are not taken for changes from outside', async ({ page }) => {
+test('the RetainNote’s own saves are not taken for changes from outside', async ({ page }) => {
 	let dialogs = 0;
 	page.on('dialog', (dialog) => { dialogs += 1; void dialog.dismiss(); });
-	await openStudio(page);
+	await openRetainNote(page);
 	for (const word of ['一', '二']) {
 		await editor(page).getByText(/^结尾段落。/).click();
 		await page.keyboard.press('End');
@@ -226,7 +226,7 @@ test('the Studio’s own saves are not taken for changes from outside', async ({
 });
 
 test('an article made on disk joins the list', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const fixture = join(process.env.RETAINNOTE_BLOG_DIR!, slug);
 	const copy = join(process.env.RETAINNOTE_BLOG_DIR!, 'from-terminal');
 	cpSync(fixture, copy, { recursive: true });
@@ -239,7 +239,7 @@ test('an article made on disk joins the list', async ({ page }) => {
 });
 
 test('changes on disk made one after another (an AI writing on) are each merged; 查看 shows them all', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，第一处。'));
 	await expect(editor(page)).toContainText('第一处');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（第二处）'));
@@ -257,7 +257,7 @@ test('changes on disk made one after another (an AI writing on) are each merged;
 });
 
 test('some changes that came in kept one by one, the rest rejected at once: what was kept stays', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（留下）').replace('结尾段落。', '结尾段落，不要。'));
 	await lookAtIncoming(page, 2);
 	await expect(page.locator('#review-count')).toHaveText('磁盘上的页面有 2 处改动');

@@ -4,23 +4,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, removeArticle, resetFixture, retainmolFrame, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, removeArticle, resetFixture, retainmolFrame, savedMarkdown, saveStatus, writeArticle } from './retainnote.ts';
 
 // A calculation in the page, as in a notebook: a ```job block's molecule is
 // built (in RetainMol), the job set up, run from the page, followed as it
 // goes, and drawn when it ends; each run kept. xtb here is
 // tests/e2e/fixtures/bin/xtb, which writes a real run's outputs; RetainMol
-// is its stand-in (studio.ts), which speaks its embedded mode's messages.
+// is its stand-in (retainnote.ts), which speaks its embedded mode's messages.
 
 const FAKE_XTB = fileURLToPath(new URL('./fixtures/bin/xtb', import.meta.url));
-const settings = () => join(process.env.RETAINNOTE_BLOG_DIR as string, '.studio-settings.json');
+const settings = () => join(process.env.RETAINNOTE_BLOG_DIR as string, '.retainnote-settings.json');
 let work = '';
 
 const WATER = '3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692';
 
 test.beforeEach(() => {
 	resetFixture();
-	work = mkdtempSync(join(tmpdir(), 'studio-e2e-jobs-'));
+	work = mkdtempSync(join(tmpdir(), 'retainnote-e2e-jobs-'));
 	writeFileSync(settings(), JSON.stringify({ computeHosts: [{ name: 'local', kind: 'local', workdir: work, threads: 2, programs: { xtb: FAKE_XTB } }] }));
 });
 test.afterEach(() => {
@@ -32,11 +32,11 @@ const block = (page: Page) => editor(page).locator('.job-block');
 const sheet = (page: Page) => page.locator('dialog.block-sheet[open]');
 const field = (page: Page, name: string) => sheet(page).locator('.job-field', { has: page.locator('.job-field-name', { hasText: new RegExp(`^${name}$`, 'u') }) }).locator('select, input');
 const tab = (page: Page, name: string) => sheet(page).locator('.block-sheet-tab', { hasText: name });
-const runs = (id: string) => (fixtureHas(`assets/jobs/${id}`) ? readdirSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'studio-fixture', 'assets', 'jobs', id)).sort() : []);
+const runs = (id: string) => (fixtureHas(`assets/jobs/${id}`) ? readdirSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'retainnote-fixture', 'assets', 'jobs', id)).sort() : []);
 
 test('a calculation is a card; its sheet sets it up, runs it, shows what it found, and keeps each run', async ({ page }) => {
 	appendToFixture(`\n\`\`\`job id=water-opt program=xtb args="--opt" host=local\n${WATER}\n\`\`\`\n`);
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	const job = block(page);
 	// In the page, two lines: never run.
 	await expect(job.locator('.job-card-title')).toHaveText('未命名计算');
@@ -88,10 +88,10 @@ test('a calculation is a card; its sheet sets it up, runs it, shows what it foun
 	await sheet(page).locator('.block-sheet-action', { hasText: '问 AI' }).click();
 	await expect(sheet(page)).toHaveCount(0);
 	const asked = page.locator('#side-ai .ai-input .ProseMirror');
-	await expect(asked).toContainText(`看一下计算「水的优化和频率」的第 1 次运行（xtb，完成）：它的文件在 studio-fixture/assets/jobs/water-opt/${first}/，输入 input.xyz，输出 xtb.out。`);
+	await expect(asked).toContainText(`看一下计算「水的优化和频率」的第 1 次运行（xtb，完成）：它的文件在 retainnote-fixture/assets/jobs/water-opt/${first}/，输入 input.xyz，输出 xtb.out。`);
 	await expect(asked).toContainText('帮我读一下结果，看看有没有问题。');
 	await job.dblclick();
-	const record = JSON.parse(readFileSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'studio-fixture', 'assets/jobs/water-opt', first, 'run.json'), 'utf8'));
+	const record = JSON.parse(readFileSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'retainnote-fixture', 'assets/jobs/water-opt', first, 'run.json'), 'utf8'));
 	expect(record).toMatchObject({ state: 'done', exitCode: 0, command: 'xtb input.xyz --ohess --alpb water --parallel 2' });
 	expect(record.files).toEqual(['g98.out', 'input.xyz', 'vibspectrum', 'xtb.out', 'xtbopt.log', 'xtbopt.xyz']);
 
@@ -139,7 +139,7 @@ test('a calculation is a card; its sheet sets it up, runs it, shows what it foun
 
 test('another run shown: its card says it is reading, and shows it even when its record comes anew meanwhile', async ({ page }) => {
 	appendToFixture(`\n\`\`\`job id=two program=xtb args="--ohess" host=local\n${WATER}\n\`\`\`\n`);
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	const job = block(page);
 	await job.dblclick();
 	const runButton = sheet(page).locator('.block-sheet-action', { hasText: '运行' });
@@ -165,7 +165,7 @@ test('another run shown: its card says it is reading, and shows it even when its
 		await page.keyboard.press('Escape');
 		await expect(job.locator('.job-card-line')).toHaveText('正在读取结果…');
 		const reloaded = page.waitForResponse((response) => response.url().endsWith('/jobs/two/runs'));
-		writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'studio-fixture', 'assets/jobs/two', first, 'note.txt'), '看过了');
+		writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'retainnote-fixture', 'assets/jobs/two', first, 'note.txt'), '看过了');
 		await reloaded;
 		await expect(job.locator('.job-card-line')).toHaveText('正在读取结果…');
 	} finally {
@@ -176,7 +176,7 @@ test('another run shown: its card says it is reading, and shows it even when its
 
 test('a long run followed in its card and its sheet, and stopped from the card', async ({ page }) => {
 	appendToFixture(`\n\`\`\`job id=slow program=xtb args="--opt --slow" host=local title=慢\n${WATER}\n\`\`\`\n`);
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	const job = block(page);
 	await job.hover();
 	await job.locator('.job-run').click();
@@ -197,8 +197,8 @@ test('a long run followed in its card and its sheet, and stopped from the card',
 	await expect(job.locator('.job-run')).toHaveText('运行');
 });
 
-test('a calculation that ends with the Studio behind another app’s window: said in the Mac’s Notification Center (RetainNote.app); not while it is in front on its page', async ({ page }) => {
-	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+test('a calculation that ends with the RetainNote behind another app’s window: said in the Mac’s Notification Center (RetainNote.app); not while it is in front on its page', async ({ page }) => {
+	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to retainnote-action://notify) noted.
 	await page.addInitScript(() => {
 		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
 		kept.__TAURI_INTERNALS__ = {};
@@ -209,7 +209,7 @@ test('a calculation that ends with the Studio behind another app’s window: sai
 	});
 	const notices = () => page.evaluate(() => (window as unknown as { notices: string[] }).notices.map((src) => Object.fromEntries(new URL(src).searchParams)));
 	appendToFixture(`\n\`\`\`job id=water-opt program=xtb args="--opt" host=local title=水的优化\n${WATER}\n\`\`\`\n`);
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	const job = block(page);
 	// In front, on its page: its card says it, nothing more.
 	await page.evaluate(() => {
@@ -220,7 +220,7 @@ test('a calculation that ends with the Studio behind another app’s window: sai
 	await expect(job.locator('.job-state')).toHaveText('完成');
 	await page.waitForTimeout(2500);
 	expect(await notices()).toEqual([]);
-	await expect(page.locator('.studio-toast')).toHaveCount(0);
+	await expect(page.locator('.retainnote-toast')).toHaveCount(0);
 	// Behind another app's window: the Mac's notice, its name, molecule and page.
 	await page.evaluate(() => {
 		document.hasFocus = () => false;
@@ -236,7 +236,7 @@ test('a calculation on another page that ends with the RetainNote in front: a me
 	const other = 'job-elsewhere';
 	writeArticle(other, `---\ntitle: 别处的计算\npubDate: 2026-11-01\ndraft: true\n---\n\n一段。\n\n\`\`\`job id=far-opt program=xtb args="--opt" host=local title=远处的优化\n${WATER}\n\`\`\`\n`);
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.evaluate(() => {
 			document.hasFocus = () => true;
 		});
@@ -248,9 +248,9 @@ test('a calculation on another page that ends with the RetainNote in front: a me
 		writeFileSync(join(folder, 'run.json'), JSON.stringify(record));
 		await page.waitForTimeout(1000);
 		writeFileSync(join(folder, 'run.json'), JSON.stringify({ ...record, state: 'failed', exitCode: 1, finished: new Date().toISOString() }));
-		const toast = page.locator('.studio-toast');
+		const toast = page.locator('.retainnote-toast');
 		await expect(toast).toContainText('计算失败：远处的优化 · H2O · 《别处的计算》');
-		await page.locator('.studio-toast-action', { hasText: '去看看' }).click();
+		await page.locator('.retainnote-toast-action', { hasText: '去看看' }).click();
 		await expect(page.locator('#breadcrumb-title')).toHaveText('别处的计算');
 		await expect(block(page)).toHaveClass(/ProseMirror-selectednode/u);
 		await expect(block(page)).toBeInViewport();
@@ -260,7 +260,7 @@ test('a calculation on another page that ends with the RetainNote in front: a me
 });
 
 test('a block made from the slash menu opens on 搭建; its form; and the machines it can run on', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');

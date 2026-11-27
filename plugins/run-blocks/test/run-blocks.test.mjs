@@ -28,7 +28,7 @@ test('a block runs in its article’s folder: what it wrote, how it ended; one t
 	assert.ok(!isResult('output', 'title="opt.log"'));
 });
 
-test('a block still running when the Studio stops is stopped with it (its process group, what it started too)', async (t) => {
+test('a block still running when the RetainNote stops is stopped with it (its process group, what it started too)', async (t) => {
 	const article = await mkdtemp(join(tmpdir(), 'run-block-'));
 	t.after(() => rm(article, { recursive: true, force: true }));
 	const running = runBlock({ language: 'sh', code: 'sleep 30', cwd: article, shell: '/bin/sh', limit: 60_000 });

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, slug, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, slug, writeFixtureFile } from './retainnote.ts';
 
 // 转成子页面, as SiYuan turns a heading into a document: a heading's section made a page under the article,
 // with the pictures it shows; a link to it stays in its place.
@@ -29,7 +29,7 @@ async function menuOf(page: Page, text: string) {
 test('a heading’s section becomes a page under the article; a link to it stays in its place', async ({ page }) => {
 	writeFixtureFile('img/plot.png', Buffer.from('89504e470d0a1a0a', 'hex'));
 	appendToFixture('\n## 方法\n\n先算一遍。\n\n![图](./img/plot.png)\n\n### 细节\n\n细节内容。\n\n## 结果\n\n结果内容。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = new Set(readdirSync(blog()));
 	await menuOf(page, '方法');
 	await page.locator('.milkdown-block-menu [data-key="split"]').click();
@@ -54,7 +54,7 @@ test('a heading’s section becomes a page under the article; a link to it stays
 
 test('a page merged back into the article above it: a section there again, in place of the link', async ({ page }) => {
 	appendToFixture('\n## 方法\n\n先算一遍。\n\n## 结果\n\n结果内容。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = new Set(readdirSync(blog()));
 	await menuOf(page, '方法');
 	await page.locator('.milkdown-block-menu [data-key="split"]').click();
@@ -77,7 +77,7 @@ test('a page merged back into the article above it: a section there again, in pl
 });
 
 test('`[[` with a title no page has makes a page of it under the article, linked there; the writing goes on', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = new Set(readdirSync(blog()));
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');

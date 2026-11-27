@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
-// Subagents an AI runs (pi's subagent extension, reported by the Studio's pi: pi-agent.mjs subagentsOf), as Claude
+// Subagents an AI runs (pi's subagent extension, reported by the RetainNote's pi: pi-agent.mjs subagentsOf), as Claude
 // Code, opencode and Cline show theirs: a card in the conversation, not folded in with the steps; a row each, what it
 // is doing now, how many tools, tokens, how long; the status line counting those at work; opened, its steps and what
 // it said; one that failed says why.
@@ -13,7 +13,7 @@ const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 test.beforeEach(() => resetFixture());
 
 test('subagents at work: a row each, what it is doing, how much, how long; done or failed; opened, its steps and what it said', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('子代理');
@@ -51,7 +51,7 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 });
 
 test('a step still going when its turn is over (its end never told) says it was cut off, not turning', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('漏掉');
@@ -67,7 +67,7 @@ test('a step still going when its turn is over (its end never told) says it was 
 });
 
 test('done while its panel is out of sight: a dot on its tab and in the window’s title, a message to go to it; gone once it is seen', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('长回答');
@@ -85,8 +85,8 @@ test('done while its panel is out of sight: a dot on its tab and in the window�
 	await expect.poll(() => page.title()).not.toMatch(/^● /u);
 });
 
-test('done with the Studio behind another app’s window: in RetainNote.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
-	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to studio-action://notify) noted.
+test('done with the RetainNote behind another app’s window: in RetainNote.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
+	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to retainnote-action://notify) noted.
 	await page.addInitScript(() => {
 		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
 		kept.__TAURI_INTERNALS__ = {};
@@ -96,7 +96,7 @@ test('done with the Studio behind another app’s window: in RetainNote.app, sai
 		}).observe(document, { childList: true, subtree: true });
 	});
 	const notices = () => page.evaluate(() => (window as unknown as { notices: string[] }).notices.map((src) => Object.fromEntries(new URL(src).searchParams)));
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('长回答');
@@ -118,7 +118,7 @@ test('done with the Studio behind another app’s window: in RetainNote.app, sai
 });
 
 test('at work a while, the clock at the end of the conversation says for how long; the status under it stays quiet', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await input(page).fill('慢慢来');

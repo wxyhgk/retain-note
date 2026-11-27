@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Widgets in a conversation, as ChatGPT's and Claude's apps: one being written waits for its whole page; done, it may
 // ask the AI (a button in it clicked: said in the conversation) and tell it what it is at (note.tell: told with what
@@ -10,7 +10,7 @@ const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }
@@ -73,7 +73,7 @@ test('a widget in an answer: kept a place while written; then it asks the AI, te
 
 test('a widget in an article asks the AI: what it asks is put in the AI’s input, for the author to send', async ({ page }) => {
 	appendToFixture('\n\n```widget title="问 AI"\n<button id="ask">问</button>\n<script>document.querySelector("#ask").onclick = () => note.ask("解释一下这条曲线");</script>\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	// Started as it comes near the screen.
 	await editor(page).locator('figure.note-widget').last().scrollIntoViewIfNeeded();
 	const widget = page.frameLocator('#crepe-editor iframe.note-widget-frame >> nth=-1');

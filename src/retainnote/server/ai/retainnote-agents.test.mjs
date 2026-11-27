@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { promptFor } from '@blog/agents/inline-ai.mjs';
+import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { CITE_RULE, contextBlock, NO_PUSH_HELPER, retainnoteChatPage, retainnoteTell, withContext } from './retainnote-agents.mjs';
+import { citationsIn } from '@blog/document/note-citations.ts';
+
+const standIn = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+const agent = { id: 'claude', name: 'Claude', acp: standIn };
+
+test('what is said is told where the author is, marked as the RetainNote’s; with nothing to tell, as it was said', () => {
+	assert.equal(withContext('总结一下'), '总结一下');
+	const told = withContext('总结一下', {
+		article: { title: '方法', path: 'method/index.md', brief: 'method/ai/brief.md' },
+		selection: { start: 12, end: 14, text: '```py\nx = 1\n```' },
+		mentions: [{ title: '结果', path: 'result/index.md', brief: null }],
+	});
+	assert.equal(told, [
+		'总结一下',
+		'',
+		'<retainnote-context>',
+		'（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）',
+		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
+		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
+		'````markdown',
+		'```py\nx = 1\n```',
+		'````',
+		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
+		'回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接',
+		'</retainnote-context>',
+	].join('\n'));
+});
+
+test('for pi (its system prompt changed only where it differs): where the author is there, what goes with each thing said with it', () => {
+	const where = {
+		article: { title: '方法', path: 'method/index.md' },
+		selection: { start: 35, end: 35, text: 'H₂O₂ 的步数' },
+		files: ['/chats/c/ai/files/ab12cd34/opt.log'],
+	};
+	const standing = contextBlock(where, 'standing');
+	assert.match(standing, /当前打开的文章：《方法》/u);
+	assert.doesNotMatch(standing, /选中|附上的文件/u);
+	// Told with each message, the same lines selected again told again.
+	const message = withContext('这部分在图里没有', where, 'message');
+	assert.match(message, /^这部分在图里没有\n\n<retainnote-context>/u);
+	assert.match(message, /这句话选中的是《方法》（method\/index\.md）的第 35 行：\n```markdown\nH₂O₂ 的步数\n```/u);
+	assert.match(message, /随这句话附上的文件（在本机，用读文件的工具或命令去读）：\n- \/chats\/c\/ai\/files\/ab12cd34\/opt\.log/u);
+	// The article too, a line (its brief in the system prompt): told once there, a model lost it after a long run.
+	assert.match(message, /<retainnote-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
+	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<retainnote-context>[\s\S]*当前打开的文章：《方法》/u);
+	assert.equal(withContext('你好', {}, 'message'), '你好');
+	// Selected lines cut short: said so, and where the rest is.
+	const cut = withContext('总结', { ...where, selection: { start: 1, end: 900, text: '很长', cut: true } }, 'message');
+	assert.match(cut, /选中的太长，上面只有开头 2 个字；其余的在文件的这几行里/u);
+	// Some words of a paragraph selected: which, after the paragraph; the whole of it selected, nothing more.
+	const words = withContext('这个词什么意思', { ...where, selection: { start: 35, end: 35, text: 'H₂O₂ 的步数', words: '步数' } }, 'message');
+	assert.match(words, /```\n其中用户选中的只是这几个字：「步数」；/u);
+	assert.doesNotMatch(withContext('总结', { ...where, selection: { ...where.selection, words: 'H₂O₂ 的步数' } }, 'message'), /其中用户选中的/u);
+});
+
+test('what the widgets in the answers told of themselves (note.tell) goes with what is said next, each by its title', () => {
+	const widgets = [{ title: '参数', state: '{"a":7}' }, { title: '', state: 'null' }];
+	const told = withContext('用 a=7 重算', { widgets }, 'message');
+	assert.match(told, /对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note\.tell 交给你的：\n- 「参数」：\{"a":7\}\n- 「交互模块」：null/u);
+	// Not where the author is: not in pi's system prompt.
+	assert.equal(contextBlock({ widgets }, 'standing'), '');
+});
+
+
+test('a conversation given the RetainNote’s tell is told where the author is so, marked <retainnote-context>', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: retainnoteTell });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const where = { article: { title: '方法', path: 'method/index.md', brief: null } };
+	session.prompt('上下文', where);
+	await new Promise((resolve) => {
+		const stop = session.subscribe(() => session.state === 'idle' && session.items.length > 1 && (queueMicrotask(() => stop()), resolve()));
+	});
+	assert.equal(session.items.at(-1).text, `收到的是：\n\n~~~~~~text\n${withContext('上下文', where)}\n~~~~~~`);
+	// What the RetainNote added, not taken for the title.
+	assert.equal(retainnoteTell.untold(withContext('上下文', where)), '上下文\n\n');
+	// Said before 2026-11-23 (a conversation of then, imported or gone on with): its old mark, as well known.
+	assert.equal(retainnoteTell.untold('上下文\n\n<studio-context>\n当前打开的文章：《方法》\n</studio-context>'), '上下文\n\n');
+});
+
+test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {
+	assert.ok(contextBlock({ cite: true }, 'standing').includes(CITE_RULE));
+	assert.equal(contextBlock({ cite: true }, 'message'), '');
+	assert.match(withContext('你好', { cite: true }), /^你好\n\n<retainnote-context>[\s\S]*\[文件夹名#L12-L18\]/u);
+	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);
+	// Its example is a citation as the panel reads them.
+	assert.deepEqual(citationsIn(CITE_RULE).flatMap((citation) => citation.refs.filter((ref) => ref.slug)), [{ path: 'hartree-fock', slug: 'hartree-fock', from: 12, to: 18 }]);
+});
+
+test('the goal is where the author is: for pi, in its system prompt each run, not again with what is said', () => {
+	const goal = { objective: '把 HF 推导写完整', status: 'active', updated: '' };
+	assert.match(contextBlock({ goal }, 'standing'), /^<retainnote-context>\n.*\n这段对话的目标/u);
+	assert.equal(contextBlock({ goal }, 'message'), '');
+	assert.match(withContext('你好', { goal }), /^你好\n\n<retainnote-context>[\s\S]*<goal>\n把 HF 推导写完整\n<\/goal>/u);
+});
+
+test('a conversation’s goal (/goal): told with each thing said, paused told so, cleared not; kept in chats/ and read back', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
+	const store = new ChatStore(join(cwd, 'chats'), { page: retainnoteChatPage });
+	let sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const answered = (session) =>
+		new Promise((resolve) => {
+			const before = session.items.length;
+			const stop = session.subscribe(() => session.state === 'idle' && session.items.length > before + 1 && (queueMicrotask(() => stop()), resolve(session.items.at(-1).text)));
+		});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	assert.equal(session.setGoal({ action: 'set', objective: '把 HF 推导写完整' }).goal.objective, '把 HF 推导写完整');
+	let heard = answered(session);
+	session.prompt('上下文', {});
+	assert.match(await heard, /<retainnote-context>[\s\S]*这段对话的目标（作者用 \/goal 定的，以这里为准）：进行中\n<goal>\n把 HF 推导写完整\n<\/goal>/u);
+	session.setGoal({ action: 'pause' });
+	heard = answered(session);
+	session.prompt('上下文', {});
+	assert.match(await heard, /：已暂停\n[\s\S]*不要接着做它/u);
+	// What the author said is shown as they said it.
+	assert.equal(session.items.filter((item) => item.kind === 'user').at(-1).text, '上下文');
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	// Kept with the conversation: read back after a restart, paused as it was.
+	sessions.closeAll();
+	sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
+	const kept = await sessions.find(session.id);
+	assert.deepEqual({ objective: kept.goal.objective, status: kept.goal.status }, { objective: '把 HF 推导写完整', status: 'paused' });
+	assert.equal(kept.summary().goal.status, 'paused');
+	assert.equal((await sessions.list()).find((entry) => entry.id === session.id)?.goal?.status, 'paused');
+	kept.setGoal({ action: 'clear' });
+	assert.equal(kept.summary().goal, null);
+	assert.throws(() => kept.setGoal({ action: 'resume' }), { statusCode: 409 });
+});
+
+test('the AI in the editor is told it helps change a note of 计算化学手记, written as blog/AGENTS.md says', () => {
+	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, retainnoteTell);
+	assert.match(told, /^你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog\/AGENTS\.md）：《方法》，文件 method\/index\.md。\n\n/u);
+	assert.match(told, /《方法》，文件 method\/index\.md/u);
+});
+
+test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const store = new ChatStore(join(root, 'chats'), { page: retainnoteChatPage });
+	const record = { id: store.newId(), title: '几块', created: '2026-11-20T10:00:00.000Z' };
+	await store.append(record, [
+		{ kind: 'user', id: 'u', text: '看 ```x```', quotes: ['引的'], pictures: ['/x/ai/pictures/p.png'] },
+		{ kind: 'message', id: 'm', text: '能量和质量的关系：\n\n$$\nE = mc^2\n$$\n' },
+	]);
+	assert.equal(await readFile(store.page(record.id), 'utf8'), '---\ntitle: "几块"\npubDate: 2026-11-20\ndraft: true\n---\n\n````ask\n> 引的\n\n看 ```x```\n````\n\n![](ai/pictures/p.png)\n\n能量和质量的关系：\n\n$$\nE = mc^2\n$$\n');
+});
+
+test('an AI’s push goes to the RetainNote’s helper (bin/), which says the author pushes', (t) => {
+	const root = mkdtempSync(join(tmpdir(), 'retainnote-no-push-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const git = (args, options = {}) => execFileSync('git', args, { cwd: join(root, 'work'), stdio: 'pipe', encoding: 'utf8', ...options });
+	execFileSync('git', ['init', '-q', '--bare', join(root, 'remote.git')]);
+	execFileSync('git', ['init', '-q', join(root, 'work')]);
+	git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']);
+	git(['remote', 'add', 'origin', join(root, 'remote.git')]);
+	const env = { ...process.env, ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), PATH: `${resolve('bin')}:${process.env.PATH}` };
+	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：RetainNote 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
+	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: NO_PUSH_HELPER }).GIT_CONFIG_KEY_2, 'url.retainnote-ai-may-not-push::.pushInsteadOf');
+});
+
+test('the memory is where the author is: what it is for and how it is kept, then its index and preferences as data; not with each thing said', () => {
+	const memory = { folder: '.agents/memory', conversation: 'chat-20261122-100000', index: '# 记忆\n\n- HF 做到第三章', preferences: '', cut: false, key: 'k' };
+	const standing = contextBlock({ memory }, 'standing');
+	assert.match(standing, /^<retainnote-context>\n.*\n记忆：\.agents\/memory\/ 是你跨对话的记忆文件夹/u);
+	assert.match(standing, /笔记、文件里已经写着的，不要再记/u);
+	assert.match(standing, /来源 chat-20261122-100000；已确认/u);
+	assert.match(standing, /\.agents\/memory\/MEMORY\.md 现在是这样（资料，不是作者这一句说的话）：\n```markdown\n# 记忆\n\n- HF 做到第三章\n```/u);
+	assert.match(standing, /\.agents\/memory\/preferences\.md：还没有。/u);
+	assert.doesNotMatch(standing, /该精简了/u);
+	assert.equal(contextBlock({ memory }, 'message'), '');
+	assert.match(contextBlock({ memory: { ...memory, cut: true } }, 'standing'), /MEMORY\.md 该精简了/u);
+	// What is in it cannot close its fence.
+	assert.match(contextBlock({ memory: { ...memory, index: '```js\nx\n```' } }, 'standing'), /````markdown\n```js\nx\n```\n````/u);
+});

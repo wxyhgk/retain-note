@@ -121,7 +121,7 @@ test('a formula with its $$ against it keeps the places of the text: what follow
 	assert.equal(answer.slice(after.position.start.offset), '后面。');
 });
 
-test('read by micromark’s development build too (the one the Studio’s pages load), which checks each token', () => {
+test('read by micromark’s development build too (the one the RetainNote’s pages load), which checks each token', () => {
 	const script = `
 		import remarkMath from 'remark-math';
 		import remarkParse from 'remark-parse';

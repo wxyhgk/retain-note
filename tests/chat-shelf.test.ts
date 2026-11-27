@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Conversation } from '../packages/agent-protocol/conversation.ts';
-import type { ChatFolder, ChatLibraryShown } from '../src/studio/api/library.ts';
-import { ROOT, chatKey, dropPlan, filterShelf, folderChoices, folderDepth, folderKey, folderPath, foundTree, partKey, shelfTree, shelve, splitEarlier, type ShelfItem, type ShelfTree } from '../src/studio/shell/chat-shelf.ts';
+import type { ChatFolder, ChatLibraryShown } from '../src/retainnote/api/library.ts';
+import { ROOT, chatKey, dropPlan, filterShelf, folderChoices, folderDepth, folderKey, folderPath, foundTree, partKey, shelfTree, shelve, splitEarlier, type ShelfItem, type ShelfTree } from '../src/retainnote/shell/chat-shelf.ts';
 
 const NOW = Date.parse('2026-11-22T12:00:00Z');
 const daysAgo = (days: number) => new Date(NOW - days * 24 * 60 * 60 * 1000).toISOString();

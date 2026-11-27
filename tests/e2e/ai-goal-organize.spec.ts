@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { blogHasArticle, openStudio, removeArticle, resetFixture, slug } from './studio.ts';
+import { blogHasArticle, openRetainNote, removeArticle, resetFixture, slug } from './retainnote.ts';
 
 // The AI panel's /goal (a goal kept with the conversation, told the AI each turn) and 整理成笔记 (the conversation made a
 // note by the AI, in a new conversation), with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs).
@@ -13,7 +13,7 @@ const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 const goalLine = (page: Page) => pane(page).locator('.ai-goal');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }
@@ -53,14 +53,14 @@ test('/goal: shown over the input, not said; told the AI with what is said next;
 	await expect(pane(page).locator('.ai-message').last()).toContainText('不要接着做它');
 });
 
-test('/goal: a goal beginning with clear is a goal; kept when the Studio is opened again; /goal alone says it; cleared by its ×', async ({ page }) => {
+test('/goal: a goal beginning with clear is a goal; kept when the RetainNote is opened again; /goal alone says it; cleared by its ×', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '/goal clear the build cache');
 	await expect(goalLine(page)).toContainText('目标：clear the build cache');
 	await tell(page, '你好');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
 
-	// Kept with the conversation: there when the Studio is opened again.
+	// Kept with the conversation: there when the RetainNote is opened again.
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['你好']);
@@ -70,7 +70,7 @@ test('/goal: a goal beginning with clear is a goal; kept when the Studio is open
 	await input(page).fill('/goal');
 	await input(page).press('Escape');
 	await input(page).press('Enter');
-	await expect(page.locator('.studio-toast')).toContainText('目标：clear the build cache');
+	await expect(page.locator('.retainnote-toast')).toContainText('目标：clear the build cache');
 	await goalLine(page).getByRole('button', { name: '清除目标' }).click();
 	await expect(goalLine(page)).toHaveCount(0);
 	await tell(page, '上下文 再来');
@@ -89,7 +89,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await page.keyboard.press('Escape');
 		await tell(page, '你好');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
-		const first = await page.evaluate(() => localStorage.getItem('studio.ai.conversation'));
+		const first = await page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'));
 
 		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
 		await page.getByRole('menuitem', { name: '整理成笔记' }).click();
@@ -102,7 +102,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await expect(dialog).toHaveCount(0);
 
 		// A new conversation, shown: what it was asked, the conversation pasted with it.
-		await expect.poll(() => page.evaluate(() => localStorage.getItem('studio.ai.conversation'))).not.toBe(first);
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'))).not.toBe(first);
 		await expect(pane(page).locator('.ai-user .ai-bubble')).toContainText('整理成一篇笔记，问答式');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('新页面是《HF 推导笔记》。');
 
@@ -111,9 +111,9 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		const made = readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, 'organized-note', 'index.md'), 'utf8');
 		expect(made).toContain(`parent: ${slug}`);
 		expect(made).toContain('整理了 1 句话');
-		const offer = page.locator('.studio-toast', { hasText: '整理好了：《HF 推导笔记》' });
+		const offer = page.locator('.retainnote-toast', { hasText: '整理好了：《HF 推导笔记》' });
 		await expect(offer).toBeVisible();
-		await offer.locator('.studio-toast-action', { hasText: '打开' }).click();
+		await offer.locator('.retainnote-toast-action', { hasText: '打开' }).click();
 		await expect(page).toHaveURL(/article=organized-note/u);
 	} finally {
 		removeArticle('organized-note');

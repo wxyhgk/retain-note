@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openSettings, openStudio, resetFixture, saveStatus, savedMarkdown, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openSettings, openRetainNote, resetFixture, saveStatus, savedMarkdown, writeFixtureFile } from './retainnote.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082', 'hex');
 
@@ -24,15 +24,15 @@ async function rename(page: Page, path: string, name: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('the panel lists what was put in the page, with folders git has not kept; not the page’s own text and the Studio’s files', async ({ page }) => {
-	await openStudio(page);
+test('the panel lists what was put in the page, with folders git has not kept; not the page’s own text and the RetainNote’s files', async ({ page }) => {
+	await openRetainNote(page);
 	await expect(page.locator('#files-root')).toHaveText('这一页的图片和文件');
-	await expect(page.locator('#files-root')).toHaveAttribute('title', 'blog/studio-fixture/');
+	await expect(page.locator('#files-root')).toHaveAttribute('title', 'blog/retainnote-fixture/');
 	await expect(page.locator('#file-tree .file-row .file-name')).toHaveText(['img', 'assets']);
 });
 
 test('an upload lands by kind, and a file the article does not use is dimmed', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#file-upload-input').setInputFiles([
 		{ name: 'Screen Shot 1.png', mimeType: 'image/png', buffer: PNG },
 		{ name: 'water.xyz', mimeType: 'text/plain', buffer: Buffer.from('3\nwater\nO 0 0 0\nH 0.76 0.5 0\nH -0.76 0.5 0\n') },
@@ -45,7 +45,7 @@ test('an upload lands by kind, and a file the article does not use is dimmed', a
 
 test('files dropped from the desktop go into the folder they are dropped on', async ({ page }) => {
 	writeFixtureFile('assets/runs/.keep', '');
-	await openStudio(page);
+	await openRetainNote(page);
 	await fileRow(page, 'assets/runs').waitFor();
 	await page.evaluate(() => {
 		const transfer = new DataTransfer();
@@ -61,7 +61,7 @@ test('files dropped from the desktop go into the folder they are dropped on', as
 test('renaming a file the article uses rewrites its references', async ({ page }) => {
 	writeFixtureFile('img/plot.png', PNG);
 	appendToFixture('\n![图](./img/plot.png)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(fileRow(page, 'img/plot.png')).not.toHaveClass(/is-unused/);
 
 	await rename(page, 'img/plot.png', 'figure.png');
@@ -75,7 +75,7 @@ test('renaming a file the article uses rewrites its references', async ({ page }
 test('edits waiting to be saved are saved before a rename, which they then follow', async ({ page }) => {
 	writeFixtureFile('img/plot.png', PNG);
 	appendToFixture('\n![图](./img/plot.png)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('开头段落').click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('还没保存的字');
@@ -92,14 +92,14 @@ test('edits waiting to be saved are saved before a rename, which they then follo
 test('a file dragged onto a folder moves there', async ({ page }) => {
 	writeFixtureFile('assets/water.xyz', '3\nwater\n');
 	writeFixtureFile('assets/frames/.keep', '');
-	await openStudio(page);
+	await openRetainNote(page);
 	await fileRow(page, 'assets/water.xyz').dragTo(fileRow(page, 'assets/frames'));
 	await expect(fileRow(page, 'assets/frames/water.xyz')).toBeVisible();
 	expect(fixtureHas('assets/water.xyz')).toBe(false);
 });
 
 test('new folders are named in place', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await fileRow(page, 'assets').click();
 	await page.locator('#new-folder').click();
 	await page.locator('.file-name-input').fill('orbitals');
@@ -111,7 +111,7 @@ test('new folders are named in place', async ({ page }) => {
 test('removing a file the article uses warns first, the file goes to the trash, and 撤销 brings it back', async ({ page }) => {
 	writeFixtureFile('img/plot.png', PNG);
 	appendToFixture('\n![图](./img/plot.png)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 
 	const messages: string[] = [];
 	page.once('dialog', (dialog) => { messages.push(dialog.message()); void dialog.dismiss(); });
@@ -126,13 +126,13 @@ test('removing a file the article uses warns first, the file goes to the trash, 
 	await expect(fileRow(page, 'img/plot.png')).toHaveCount(0);
 	expect(fixtureHas('img/plot.png')).toBe(false);
 
-	await page.locator('.studio-toast-action', { hasText: '撤销' }).click();
+	await page.locator('.retainnote-toast-action', { hasText: '撤销' }).click();
 	await expect(fileRow(page, 'img/plot.png')).toBeVisible();
 	expect(fixtureHas('img/plot.png')).toBe(true);
 });
 
 test('the article’s own folders cannot be renamed or removed', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await fileRow(page, 'img').click({ button: 'right' });
 	await expect(page.getByRole('menuitem', { name: '重命名' })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: '移到回收站' })).toHaveCount(0);
@@ -141,9 +141,9 @@ test('the article’s own folders cannot be renamed or removed', async ({ page }
 test('images open as written, load from the article folder, and are saved unchanged', async ({ page }) => {
 	writeFixtureFile('img/plot.png', PNG);
 	appendToFixture('\n![图](./img/plot.png)\n\n段落二 ![行内](./img/plot.png "标题") 结束\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect(page.locator('#roundtrip-status')).toHaveText('Markdown 完整保留');
-	const loaded = editor(page).locator('img[src="/api/retainnote/articles/studio-fixture/files/img/plot.png"]');
+	const loaded = editor(page).locator('img[src="/api/retainnote/articles/retainnote-fixture/files/img/plot.png"]');
 	await expect(loaded).toHaveCount(2);
 	await expect.poll(() => loaded.first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
 
@@ -157,7 +157,7 @@ test('images open as written, load from the article folder, and are saved unchan
 });
 
 test('with no file yet, one line says where they go; each folder has its own upload button, and an empty one says where to drop', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const none = page.locator('#file-tree .file-row-empty.is-all');
 	await expect(none).toHaveText('还没有图片和文件：拖进来，或点这里上传');
 	await expect(page.locator('#file-tree .file-row-empty[data-drop-folder="img"]')).toHaveCount(0);
@@ -176,13 +176,13 @@ test('with no file yet, one line says where they go; each folder has its own upl
 });
 
 test('a whole folder uploads with its folders, made safe, and without system files', async ({ page }) => {
-	const desktop = mkdtempSync(join(tmpdir(), 'studio-folder-'));
+	const desktop = mkdtempSync(join(tmpdir(), 'retainnote-folder-'));
 	try {
 		mkdirSync(join(desktop, 'My Run', 'frames'), { recursive: true });
 		writeFileSync(join(desktop, 'My Run', 'out.log'), 'done');
 		writeFileSync(join(desktop, 'My Run', 'frames', '1.xyz'), '3\nwater\n');
 		writeFileSync(join(desktop, 'My Run', '.DS_Store'), '');
-		await openStudio(page);
+		await openRetainNote(page);
 		await fileRow(page, 'assets').click({ button: 'right' });
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: '上传文件夹到这里…' }).click();
@@ -202,7 +202,7 @@ test('设置 › 维护 › 文件检查: files no page uses go to the trash onl
 	writeFixtureFile('assets/plot.html', '<script>fetch("used-by-name.csv")</script>');
 	writeFixtureFile('assets/used-by-name.csv', '3,4');
 	appendToFixture('\n\n![没有的图](img/gone.png)\n\n```widget\n<iframe src="assets/plot.html"></iframe>\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const shown = await openSettings(page, 'upkeep-files');
 	const unused = shown.locator('#files-unused .unused-file');
 	await expect(unused.filter({ hasText: 'img/lonely.png' })).toBeVisible();
@@ -239,7 +239,7 @@ test('设置 › 维护 › 文件检查: files no page uses go to the trash onl
 
 test('设置 › 维护 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
 	writeFixtureFile('assets/big-output.log', Buffer.alloc(3 * 1024 * 1024, 120));
-	await openStudio(page);
+	await openRetainNote(page);
 	const shown = await openSettings(page, 'upkeep-storage');
 	await expect(shown.locator('#storage-total')).toHaveText(/MB$/u);
 	const attachments = shown.locator('.storage-kind[data-kind="attachments"]');
@@ -247,6 +247,6 @@ test('设置 › 维护 › 存储占用: the space taken by kind, the biggest f
 	await expect(attachments.locator('.storage-size')).toHaveText(/^3\.\d MB$/u);
 	await expect(shown.locator('.storage-kind[data-kind="pages"]')).toContainText('页面正文');
 	// The biggest by far, first; named from its kind's folder, no more.
-	await expect(shown.locator('#storage-biggest li').first()).toContainText('studio-fixture/assets/big-output.log');
+	await expect(shown.locator('#storage-biggest li').first()).toContainText('retainnote-fixture/assets/big-output.log');
 	await expect(shown.locator('#storage-biggest li').first()).toContainText('3.0 MB');
 });

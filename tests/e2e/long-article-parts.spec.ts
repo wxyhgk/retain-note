@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editFixture, editor, openStudio, removeArticle, resetFixture, saveStatus, savedMarkdown, slug, writeArticle } from './studio.ts';
+import { appendToFixture, editFixture, editor, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, slug, writeArticle } from './retainnote.ts';
 
-// A long article is shown a part at a time (studio-editor.ts, as SiYuan shows a long document): its first part at
-// once, the rest after, a part every other frame. Here a short one is too, in small parts (STUDIO_PARTS), so that a
+// A long article is shown a part at a time (retainnote-editor.ts, as SiYuan shows a long document): its first part at
+// once, the rest after, a part every other frame. Here a short one is too, in small parts (RETAINNOTE_PARTS), so that a
 // part ends next to every kind of block. What is shown at the end is what showing it whole shows, and what is typed
 // while the rest comes in is saved, and nothing else.
 
@@ -35,10 +35,10 @@ const sections = (count: number) => Array.from({ length: count }, (_, index) => 
 /** Opens the fixture with parts of these sizes, without waiting for all of it to be in. */
 async function openInParts(page: Page, parts: { from: number; first?: number; rest?: number }): Promise<void> {
 	await page.addInitScript((sizes) => {
-		(window as { STUDIO_AUTOSAVE_DELAY?: number }).STUDIO_AUTOSAVE_DELAY = 600_000;
-		(window as { STUDIO_PARTS?: object }).STUDIO_PARTS = sizes;
+		(window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 600_000;
+		(window as { RETAINNOTE_PARTS?: object }).RETAINNOTE_PARTS = sizes;
 	}, parts);
-	await page.goto(`/studio?article=${slug}`);
+	await page.goto(`/retainnote?article=${slug}`);
 	await expect(editor(page)).toBeVisible();
 }
 
@@ -55,7 +55,7 @@ test.beforeEach(() => resetFixture());
 
 test('an article shown a part at a time is the document shown whole', async ({ page }) => {
 	appendToFixture(`\n${sections(10)}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const whole = await shownDocument(page);
 	const second = await page.context().newPage();
 	// Parts of a block or two: each block is the last of a part once.
@@ -107,9 +107,9 @@ test('left while the rest of it comes in, a long article puts none of it into th
 	try {
 		appendToFixture(`\n${sections(40)}\n`);
 		await page.addInitScript(() => {
-			(window as { STUDIO_PARTS?: object }).STUDIO_PARTS = { from: 2000, first: 1500, rest: 400 };
+			(window as { RETAINNOTE_PARTS?: object }).RETAINNOTE_PARTS = { from: 2000, first: 1500, rest: 400 };
 		});
-		await page.goto(`/studio?article=${slug}`);
+		await page.goto(`/retainnote?article=${slug}`);
 		await expect(editor(page).locator('h2', { hasText: '第 1 节' })).toBeVisible();
 		// Still coming in when left.
 		await expect(page.locator('[aria-busy="true"]:has(.ProseMirror)')).toHaveCount(1);

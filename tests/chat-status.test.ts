@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { chatStatus, folderDot, mergeLive } from '../src/studio/shell/chat-status.ts';
-import { openAt } from '../src/studio/ai/panel/reading-place.ts';
-import { tallEnoughToFold } from '../src/studio/ai/panel/fold.ts';
-import { draftWords, hasDraft, keepDraft, onDrafts } from '../src/studio/common/chat-drafts.ts';
-import { keepDrafts } from '../src/studio/ai/panel/panel-drafts.ts';
-import { createStore } from '../src/studio/common/create-store.ts';
-import type { PanelState } from '../src/studio/ai/panel/panel-types.ts';
+import { chatStatus, folderDot, mergeLive } from '../src/retainnote/shell/chat-status.ts';
+import { openAt } from '../src/retainnote/ai/panel/reading-place.ts';
+import { tallEnoughToFold } from '../src/retainnote/ai/panel/fold.ts';
+import { draftWords, hasDraft, keepDraft, onDrafts } from '../src/retainnote/common/chat-drafts.ts';
+import { keepDrafts } from '../src/retainnote/ai/panel/panel-drafts.ts';
+import { createStore } from '../src/retainnote/common/create-store.ts';
+import type { PanelState } from '../src/retainnote/ai/panel/panel-types.ts';
 
 const chat = (fields: Partial<Conversation>): Conversation => ({ id: 'c', agent: { id: 'pi', name: 'pi' }, slug: null, cwd: '', title: 'T', state: 'saved', error: '', created: '', updated: '', configOptions: [], commands: [], usage: null, service: null, pageThrough: null, onPage: true, ...fields }) as Conversation;
 

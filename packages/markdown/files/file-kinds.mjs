@@ -1,7 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * What a file of an article is, for its card or its mark in a sentence (file-cards.css), in the Studio and on the
+ * What a file of an article is, for its card or its mark in a sentence (file-cards.css), in the RetainNote and on the
  * blog alike: by its extension.
  */
 

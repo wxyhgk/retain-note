@@ -2,14 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { qqStandIn } from '../../src/studio/server/notify/qq-stand-in.mjs';
-import { openSettings, openStudio, resetFixture } from './studio.ts';
+import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
+import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
 // 设置 › 连接 › QQ 和主动消息: the author's QQ bot, made by scanning a code or by its AppID and AppSecret typed, bound to
 // the author's QQ, a test message sent. QQ is a stand-in on this machine (qq-stand-in.mjs), its addresses in the
-// Studio's settings; the test server speaks to nothing else (localOnly).
+// RetainNote's settings; the test server speaks to nothing else (localOnly).
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 let qq: Awaited<ReturnType<typeof qqStandIn>>;
 
 test.beforeEach(async () => {
@@ -19,7 +19,7 @@ test.beforeEach(async () => {
 	writeFileSync(settingsFile(), JSON.stringify({ ...kept, qqBot: { tokenBase: qq.base, apiBase: qq.base, portalBase: qq.base } }));
 });
 
-/** The bot let go (the Studio's server keeps it while it runs), the settings as they were. */
+/** The bot let go (the RetainNote's server keeps it while it runs), the settings as they were. */
 test.afterEach(async ({ page }) => {
 	await page.evaluate(() => fetch('/api/retainnote/qq', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }));
 	await page.evaluate(() => fetch('/api/retainnote/qq/login/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
@@ -31,7 +31,7 @@ test.afterEach(async ({ page }) => {
 });
 
 test('QQ by its AppID and AppSecret: connected, the author bound by the code, a test message received; the secret never shown', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const shown = await openSettings(page, 'reach');
 	await expect(shown.locator('#qq-state')).toContainText('还没有机器人');
 	await expect(shown.locator('#qq-on')).toBeDisabled();
@@ -69,7 +69,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 });
 
 test('扫码登录: a QR code shown; scanned with phone QQ, the bot connected and the one who scanned its owner', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const shown = await openSettings(page, 'reach');
 	await shown.locator('#qq-login-start').click();
 	await expect(shown.locator('#qq-login svg')).toBeVisible();
@@ -80,7 +80,7 @@ test('扫码登录: a QR code shown; scanned with phone QQ, the bot connected an
 	expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot).toMatchObject({ on: true, appId: qq.appId, owner: 'the-scanner' });
 });
 
-// 消息: what the Studio tells the author, kept in the left column's bell; an AI telling the author itself (tell_author,
+// 消息: what the RetainNote tells the author, kept in the left column's bell; an AI telling the author itself (tell_author,
 // `retainnote tell`); QQ's words all in one conversation. The AI is a stand-in (fake-agents/fake-acp.mjs).
 
 const view = (page: Page) => page.locator('#chat-view');
@@ -112,7 +112,7 @@ async function conversation(page: Page, text: string): Promise<string> {
 test('消息: a notice told at the Mac comes at once (a message at the bottom, the count on the bell); opened, its conversation; all read', async ({ page }) => {
 	// Its own words: the server's inbox is kept from test to test.
 	const done = `优化跑完了 ${Date.now().toString(36)}`;
-	await openStudio(page);
+	await openRetainNote(page);
 	await post(page, 'notices/read', {});
 	await expect(page.locator('#inbox-unread')).toHaveCount(0);
 	const id = await conversation(page, '你好');
@@ -122,7 +122,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	// What an AI tells the author, at the Mac: here, not on QQ.
 	const told = await post(page, 'notify/tell', { title: done, body: '能垒 **12.3** kcal/mol\n- 收敛了，没有虚频', conversation: id });
 	expect(told.result).toBe('here');
-	await expect(page.locator('.studio-toast')).toContainText(`AI 的消息：${done}`);
+	await expect(page.locator('.retainnote-toast')).toContainText(`AI 的消息：${done}`);
 	await expect(page.locator('#inbox-unread')).toHaveText('1');
 	// A test notice: about nothing to open.
 	await post(page, 'notify/test', {});
@@ -159,7 +159,7 @@ test('an AI tells the author (`retainnote tell` from its conversation): 消息, 
 	// The bot made and bound already.
 	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 	writeFileSync(settingsFile(), JSON.stringify({ ...kept, qqBot: { ...kept.qqBot, appId: qq.appId, secret: qq.secret, owner: 'the-author' } }));
-	await openStudio(page);
+	await openRetainNote(page);
 	await post(page, 'qq', { on: true }, 'PUT');
 	await expect.poll(async () => (await get(page, 'qq')).state).toBe('connected');
 	// Away from the Mac (or as good as: sent there too).
@@ -187,7 +187,7 @@ test('an AI tells the author (`retainnote tell` from its conversation): 消息, 
 	await expect(row).toContainText('已发到 QQ');
 	await page.keyboard.press('Escape');
 
-	// 「QQ 上的对话」 in the sidebar: pinned, marked QQ; in it, the notice sent, as the Studio's.
+	// 「QQ 上的对话」 in the sidebar: pinned, marked QQ; in it, the notice sent, as the RetainNote's.
 	const qqRow = page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`);
 	await expect(qqRow.locator('.chat-row-title')).toHaveText('QQ 上的对话');
 	await expect(qqRow.locator('.chat-row-qq')).toHaveText('QQ');

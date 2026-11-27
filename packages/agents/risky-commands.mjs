@@ -4,16 +4,16 @@ import { resolve } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * What an AI in the Studio may not do on its own (blog/AGENTS.md says so; this keeps it so): push (the author pushes),
- * and, without the author saying yes, what loses work or stops the Studio: deleting folders outside the temporary
- * ones, throwing changes away in git, starting a development server on the notes or the Studio (there is one, the
- * Studio's), killing processes.
+ * What an AI in the RetainNote may not do on its own (blog/AGENTS.md says so; this keeps it so): push (the author pushes),
+ * and, without the author saying yes, what loses work or stops the RetainNote: deleting folders outside the temporary
+ * ones, throwing changes away in git, starting a development server on the notes or the RetainNote (there is one, the
+ * RetainNote's), killing processes.
  */
 
 /**
  * A push nowhere: a remote's address with `<helper>::` in front is git's remote helper `git-remote-<helper>`, looked
  * for on the PATH. With none of that name, git says it cannot find it and pushes nothing; a host gives its own, there,
- * to say why (the Studio's: bin/git-remote-studio-ai-may-not-push).
+ * to say why (the RetainNote's: bin/git-remote-retainnote-ai-may-not-push).
  */
 const NO_HELPER = 'ai-may-not-push';
 
@@ -110,7 +110,7 @@ export function riskOf(command, cwd) {
 		}
 		if (['kill', 'pkill', 'killall'].includes(program)) return { refuse: false, why: t('可能停掉 RetainNote 的服务器') };
 		const run = words.join(' ');
-		if (/^(npm|pnpm|yarn|bun) (run )?(dev|start|studio:serve)\b|^(npx )?astro dev\b|serve\.mjs\b/u.test(run)) {
+		if (/^(npm|pnpm|yarn|bun) (run )?(dev|start|retainnote:serve)\b|^(npx )?astro dev\b|serve\.mjs\b/u.test(run)) {
 			return { refuse: false, why: t('会再开一个开发服务器（RetainNote 已经有一个，不要再开）') };
 		}
 	}

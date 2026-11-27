@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { followedAfter, type Followed } from '../src/studio/ai/panel/panel-events.ts';
+import { followedAfter, type Followed } from '../src/retainnote/ai/panel/panel-events.ts';
 
 const conversation = (state: Conversation['state'] = 'idle'): Conversation => ({
 	id: 'c1',

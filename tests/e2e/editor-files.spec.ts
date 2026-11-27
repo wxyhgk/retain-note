@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { caretAfter, editor, fixtureHas, openStudio, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeFixtureFile } from './studio.ts';
+import { caretAfter, editor, fixtureHas, openRetainNote, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeFixtureFile } from './retainnote.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082', 'hex');
 const XYZ = '3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n';
@@ -16,7 +16,7 @@ async function drop(page: Page, target: string, files: Array<{ name: string; typ
 			const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0));
 			transfer.items.add(new File([bytes], file.name, { type: file.type }));
 		}
-		if (panelPath) transfer.setData('application/x-studio-file', panelPath);
+		if (panelPath) transfer.setData('application/x-retainnote-file', panelPath);
 		const target = document.elementFromPoint(x, y)!;
 		target.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, clientX: x, clientY: y, bubbles: true, cancelable: true }));
 	}, { files, panelPath, x: box.x + box.width - 2, y: box.y + box.height / 2 });
@@ -34,14 +34,14 @@ async function save(page: Page): Promise<string> {
 test.beforeEach(() => resetFixture());
 
 test('a picture pasted into the editor is uploaded to img/ and inserted after the paragraph', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretAfter(page, '结尾段落。');
 	await page.evaluate((base64) => {
 		const clipboard = new DataTransfer();
 		clipboard.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Screen Shot 1.png', { type: 'image/png' }));
 		document.querySelector('#crepe-editor .milkdown .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
 	}, PNG.toString('base64'));
-	const image = editor(page).locator('img[src="/api/retainnote/articles/studio-fixture/files/img/Screen-Shot-1.png"]');
+	const image = editor(page).locator('img[src="/api/retainnote/articles/retainnote-fixture/files/img/Screen-Shot-1.png"]');
 	await expect(image).toBeVisible();
 	expect(fixtureHas('img/Screen-Shot-1.png')).toBe(true);
 	await expect(page.locator('#file-tree .file-row[data-path="img/Screen-Shot-1.png"]')).toBeVisible();
@@ -49,7 +49,7 @@ test('a picture pasted into the editor is uploaded to img/ and inserted after th
 });
 
 test('a structure file dropped on the editor becomes an @file chemistry block', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await drop(page, '结尾段落。', [{ name: 'water.xyz', type: 'chemical/x-xyz', base64: Buffer.from(XYZ).toString('base64') }]);
 	await expect(scienceBlock(page, 'XYZ')).toHaveCount(2);
 	expect(fixtureHas('assets/water.xyz')).toBe(true);
@@ -58,7 +58,7 @@ test('a structure file dropped on the editor becomes an @file chemistry block', 
 
 test('a file dragged from the panel is inserted without uploading again', async ({ page }) => {
 	writeFixtureFile('assets/data.csv', 'x,y\n1,2\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await drop(page, '结尾段落。', [], 'assets/data.csv');
 	await expect(editor(page).getByRole('link', { name: 'data.csv' })).toBeVisible();
 	const saved = await save(page);
@@ -67,7 +67,7 @@ test('a file dragged from the panel is inserted without uploading again', async 
 });
 
 test('the slash menu’s 图片 uploads the chosen picture into the article', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await caretAfter(page, '结尾段落。');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('/图片');

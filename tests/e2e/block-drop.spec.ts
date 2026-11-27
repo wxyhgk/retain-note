@@ -1,6 +1,6 @@
 import { expect, test, type JSHandle, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // A drag from a block's handle, as SiYuan has it: the handle out of the way while dragging, the box scrolled
 // near its edges, a line only where a drop does something, and nothing of the drag left after it.
@@ -39,7 +39,7 @@ async function dropAt(page: Page, data: JSHandle<DataTransfer>, x: number, y: nu
 
 test('while a block is dragged its handle is out of the way; a drag let go of nowhere leaves nothing to move later', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const data = await startDrag(page, '甲段落。');
 	await expect(page.locator('.milkdown-block-handle')).toHaveAttribute('data-show', 'false');
 	// Esc, or let go outside the editor: only the end of the drag.
@@ -61,7 +61,7 @@ test('while a block is dragged its handle is out of the way; a drag let go of no
 
 test('blocks dropped: the caret after them, none of their text left highlighted', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段落。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');
@@ -78,7 +78,7 @@ test('blocks dropped: the caret after them, none of their text left highlighted'
 test('no upright line beside the block dragged, nor beside columns full already', async ({ page }) => {
 	const five = Array.from({ length: 5 }, (_, i) => `<div>\n\n栏${i + 1}\n\n</div>`).join('\n');
 	appendToFixture(`\n甲段落。\n\n<div class="columns">\n${five}\n</div>\n\n乙段落。\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const data = await startDrag(page, '甲段落。');
 	const jia = (await editor(page).getByText('甲段落。', { exact: true }).boundingBox())!;
 	await dragOver(page, data, jia.x + jia.width - 10, jia.y + jia.height / 2);
@@ -96,7 +96,7 @@ test('no upright line beside the block dragged, nor beside columns full already'
 
 test('a drag held near the bottom of the editor scrolls it, and stops when it ends', async ({ page }) => {
 	appendToFixture(`\n${Array.from({ length: 40 }, (_, i) => `第${i + 1}段。`).join('\n\n')}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const scroller = page.locator('.editor-scroll');
 	await editor(page).getByText('第1段。', { exact: true }).scrollIntoViewIfNeeded();
 	const data = await startDrag(page, '第1段。');
@@ -113,7 +113,7 @@ test('a drag held near the bottom of the editor scrolls it, and stops when it en
 
 test('blocks let go of where they are: nothing is done to them, and over themselves no line is shown', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段落。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');
@@ -133,7 +133,7 @@ test('blocks let go of where they are: nothing is done to them, and over themsel
 
 test('a block held near the bottom while the editor scrolls goes where the pointer is when it is let go of', async ({ page }) => {
 	appendToFixture(`\n${Array.from({ length: 40 }, (_, i) => `第${i + 1}段。`).join('\n\n')}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const scroller = page.locator('.editor-scroll');
 	await editor(page).getByText('第1段。', { exact: true }).scrollIntoViewIfNeeded();
 	const data = await startDrag(page, '第1段。');

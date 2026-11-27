@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, writeArticle } from './studio.ts';
+import { openRetainNote, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
 // What the AI says, with where in the notes it comes from: `[slug#L12-L18]` after a claim (the fake agent's answer to
 // 出处, tests/e2e/fake-agents/fake-acp.mjs), each a chip of the article's title and the lines; rested on, a card of the
@@ -10,7 +10,7 @@ const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 }

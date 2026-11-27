@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, caretAfter, editor, inlineFormulas, openStudio, removeArticle, resetFixture, saveStatus, scienceBlock, writeArticle } from './studio.ts';
+import { appendToFixture, caretAfter, editor, inlineFormulas, openRetainNote, removeArticle, resetFixture, saveStatus, scienceBlock, writeArticle } from './retainnote.ts';
 
-// One editor shows one article after another (studio-editor.ts showDocument): it is made once, not again at each
+// One editor shows one article after another (retainnote-editor.ts showDocument): it is made once, not again at each
 // article opened from the list, its menus and toolbar with it. What the article before had is not carried over: its
 // undo, where it was scrolled to.
 
@@ -18,7 +18,7 @@ const open = (page: import('@playwright/test').Page, title: string) => page.loca
 
 test('the next article is shown in the same editor, without the undo or the scroll of the one before', async ({ page }) => {
 	appendToFixture(`\n${Array.from({ length: 80 }, (_, index) => `第 ${index + 1} 段。`).join('\n\n')}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).evaluate((element) => ((element as HTMLElement & { made?: boolean }).made = true));
 	await caretAfter(page, '第 80 段。');
 	await page.keyboard.type('夹具里打的字');

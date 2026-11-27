@@ -1,11 +1,11 @@
 /*
  * The blocks of editor-kit/blocks/ as the editor shows them: toggles, columns, headings numbered and folded (and one
  * section shown alone), blocks selected (a drag from the margin, Esc…) and dragged. `.block-editor` is on the element
- * round a Milkdown editor that uses them (the Studio's article editor: page/render.tsx, the database's peek); the box
+ * round a Milkdown editor that uses them (the RetainNote's article editor: page/render.tsx, the database's peek); the box
  * that scrolls it (block-range-drag.ts' `scroller`) has `pm-block-dragging` while blocks are being selected by
  * dragging. The colours are the site's (--gray, --gray-dark, --gray-light, --surface, --surface-soft) and the
- * Studio's selection (--studio-select, --studio-select-edge); sizes the Studio's editor's (--studio-editor-width,
- * --studio-editor-padding, --studio-fs-caption, --studio-radius-xs). Callouts' look is @blog/markdown/callouts/callouts.css.
+ * RetainNote's selection (--retainnote-select, --retainnote-select-edge); sizes the RetainNote's editor's (--retainnote-editor-width,
+ * --retainnote-editor-padding, --retainnote-fs-caption, --retainnote-radius-xs). Callouts' look is @blog/markdown/callouts/callouts.css.
  */
 /* Toggles: a triangle and a title, the blocks under them folded away or not. */
 .block-editor .toggle-block { margin: 4px 0; }
@@ -52,16 +52,16 @@
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6)::after { content: ''; position: absolute; top: calc(0.65lh - 9px); left: -22px; width: 18px; height: 18px; border-radius: 4px; background-color: rgb(var(--gray)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; opacity: 0; cursor: pointer; transition: opacity 0.12s, transform 0.12s; }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):hover::after { opacity: 0.75; }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6).is-folded::after { opacity: 0.75; transform: rotate(-90deg); }
-.block-editor .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--studio-editor-width)); margin: 0 auto; padding: 6px var(--studio-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--studio-fs-caption, 12px); }
+.block-editor .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--retainnote-editor-width)); margin: 0 auto; padding: 6px var(--retainnote-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption, 12px); }
 .block-editor .milkdown .fold-focus-bar[hidden] { display: none; }
-.block-editor .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--studio-radius-xs, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.block-editor .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
 .block-editor .milkdown .fold-focus-back:hover { background: var(--surface-soft); }
 .block-editor .milkdown .fold-focus-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Blocks selected (a drag from the margin, Esc…), as Notion has them: each under one translucent layer, whatever it is
    (code, a formula, a figure: what they paint themselves stays under it); the browser's own selection of their text,
    and CodeMirror's, not shown meanwhile. The box being dragged out, over them. */
 .block-editor .milkdown .ProseMirror .pm-block-range { position: relative; }
-.block-editor .milkdown .ProseMirror .pm-block-range::after { content: ''; position: absolute; z-index: 4; inset: 0 -4px; border-radius: var(--studio-radius-xs); background: var(--studio-select); pointer-events: none; }
+.block-editor .milkdown .ProseMirror .pm-block-range::after { content: ''; position: absolute; z-index: 4; inset: 0 -4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select); pointer-events: none; }
 .block-editor .milkdown .ProseMirror.pm-has-block-range,
 .block-editor .milkdown .ProseMirror.pm-has-block-range * { caret-color: transparent; }
 .block-editor .milkdown .ProseMirror.pm-has-block-range::selection,
@@ -69,7 +69,7 @@
 .block-editor .milkdown .ProseMirror.pm-has-block-range .cm-selectionBackground { background: transparent !important; }
 /* A block being dragged: the frames in the article (a widget's) do not take the drag (it would go into them). */
 .block-editor .milkdown .ProseMirror.pm-dragging iframe { pointer-events: none; }
-.pm-block-marquee { position: absolute; z-index: 20; box-sizing: border-box; border: 1px solid var(--studio-select-edge); border-radius: 2px; background: color-mix(in srgb, var(--studio-select) 60%, transparent); pointer-events: none; }
+.pm-block-marquee { position: absolute; z-index: 20; box-sizing: border-box; border: 1px solid var(--retainnote-select-edge); border-radius: 2px; background: color-mix(in srgb, var(--retainnote-select) 60%, transparent); pointer-events: none; }
 .pm-block-dragging,
 .pm-block-dragging .ProseMirror { user-select: none; }
 /* Selecting blocks by dragging in the margin: no handle jumping from block to block under the pointer meanwhile. */
@@ -100,7 +100,7 @@
    it saying how the two share the width. */
 .block-editor .milkdown .ProseMirror .columns-block.is-snapped > .columns-resize-line { opacity: 0.9; }
 .milkdown .milkdown-table-block .column-width-handle[data-snapped]::after { background: rgb(var(--gray-dark)); opacity: 1; }
-.split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: 6px; background: rgb(var(--gray-dark)); color: var(--surface); font: 600 12px/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--studio-shadow-sm); }
+.split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: 6px; background: rgb(var(--gray-dark)); color: var(--surface); font: 600 12px/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--retainnote-shadow-sm); }
 .split-pill[data-snapped] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2px rgb(var(--gray-dark)); }
 @media (prefers-reduced-motion: reduce) {
 	.milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked { animation: none; }

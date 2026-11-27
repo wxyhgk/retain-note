@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
-import { chatMatches, foldForFind, occurrencesOf, shownWords } from '../src/studio/ai/panel/chat-find.ts';
-import { pasteLabel } from '../src/studio/ai/panel/paste-label.ts';
-import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalLines, terminalPaste, wrappedLine, type LineLike } from '../src/studio/panels/terminal-links.ts';
+import { chatMatches, foldForFind, occurrencesOf, shownWords } from '../src/retainnote/ai/panel/chat-find.ts';
+import { pasteLabel } from '../src/retainnote/ai/panel/paste-label.ts';
+import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalLines, terminalPaste, wrappedLine, type LineLike } from '../src/retainnote/panels/terminal-links.ts';
 
 // After t3code (MIT, THIRD_PARTY_NOTICES.md): ⌘F in a conversation, terminal links, the picture viewer's zoom.
 

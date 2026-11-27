@@ -6,7 +6,7 @@ import { element } from './dom.ts';
  * Where a block's details open: a large window over the page, the block's
  * kind and name at its top, its actions beside them, and its parts as tabs
  * (结果, 设置, 输出…). The card in the page stays short; double-clicking it
- * (in the Studio) or clicking it (on the blog) opens this. One sheet at a
+ * (in the RetainNote) or clicking it (on the blog) opens this. One sheet at a
  * time: opening another replaces what it shows.
  *
  * Esc closes it; ⌘/Ctrl+Enter runs the action marked `primary`.

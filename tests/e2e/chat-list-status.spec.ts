@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // After t3code (MIT): the chat list says where each conversation is (waiting for the author, at work, done unseen),
 // each conversation its own draft, opened again where it was read, other conversations named with @ (or dragged in),
@@ -18,7 +18,7 @@ const row = (page: Page, id: string) => list(page).locator(`.chat-row[data-chat=
 const shown = (page: Page) => new URL(page.url()).searchParams.get('chat');
 
 async function openChats(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(list(page)).toBeVisible();
 	await expect.poll(() => shown(page)).toMatch(/^chat-/u);
@@ -206,7 +206,7 @@ test('a plan made a page (存成页面): its steps a to-do list, those done tick
 });
 
 test('a part of the page’s code that did not load: the page loaded again once, not again within a minute', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.evaluate(() => {
 		sessionStorage.removeItem('retainnote.chunk-reloaded');
 		(window as unknown as { marked?: boolean }).marked = true;

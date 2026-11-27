@@ -5,7 +5,7 @@ import { macrosFor } from '@blog/math/macros.mjs';
 
 /**
  * How this blog's articles become pages (packages/markdown): the build uses
- * these plugins (astro.config.mjs), and the Studio's check before publishing
+ * these plugins (astro.config.mjs), and the RetainNote's check before publishing
  * runs them too. Formulas use the site's macros (@blog/math/macros.json);
  * the blocks are those of the project's plugins (plugins/*\/build.mjs).
  */

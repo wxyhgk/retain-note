@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { EDGES, fitted, followPointer, isPlace, resized } from '../src/studio/common/floating-box.ts';
+import { EDGES, fitted, followPointer, isPlace, resized } from '../src/retainnote/common/floating-box.ts';
 
 const room = { width: 1000, height: 800 };
 const fit = { smallest: { width: 320, height: 280 }, margin: 12, room };

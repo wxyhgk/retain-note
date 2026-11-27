@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * Work the Studio does in the background, the page told how it goes: a PDF
+ * Work the RetainNote does in the background, the page told how it goes: a PDF
  * read by an OCR service. Each is a task: what it is, which article it is for, its state
  * (running, done, failed, cancelled), what it has written (its log, the last
  * `LOG_KEPT` characters of it), and, once it is over, what came of it. A
@@ -151,7 +151,7 @@ function stopAllAndKillLater() {
 }
 
 /**
- * A process group the Studio started otherwise (an AI's conversation, @blog/agents/agent-sessions.mjs): ended with the server
+ * A process group the RetainNote started otherwise (an AI's conversation, @blog/agents/agent-sessions.mjs): ended with the server
  * too. Returns how to let it go once it has ended.
  */
 export function endWithServer(group, grace = STOP_GRACE) {
@@ -201,7 +201,7 @@ export function runProgram(argv, { cwd, env = {}, log, signal, shell = process.e
 	return new Promise((resolve, reject) => {
 		if (signal.aborted) return reject(new Error(t('已取消')));
 		watchExit();
-		const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'studio-task', ...argv], {
+		const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'retainnote-task', ...argv], {
 			cwd,
 			env: { ...process.env, ...env },
 			stdio: ['ignore', 'pipe', 'pipe'],

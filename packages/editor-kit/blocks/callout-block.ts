@@ -8,7 +8,7 @@ import { t } from '@blog/i18n/index.mjs';
 
 import { registerContainer } from './containers.ts';
 
-/** A callout's kind as the Studio names it (CALLOUT_KINDS' labels are the blog's, written into its pages). */
+/** A callout's kind as the RetainNote names it (CALLOUT_KINDS' labels are the blog's, written into its pages). */
 function calloutName(kind: CalloutKind): string {
 	return { note: t('说明'), tip: t('提示'), important: t('重要'), warning: t('警告'), caution: t('小心') }[kind];
 }

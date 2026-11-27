@@ -34,7 +34,7 @@ export async function previewPage(address, fetchPage = globalThis.fetch) {
 	let response;
 	try {
 		response = await fetchPage(url, {
-			headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'User-Agent': 'Mozilla/5.0 (compatible; blog-studio bookmark)' },
+			headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'User-Agent': 'Mozilla/5.0 (compatible; blog-retainnote bookmark)' },
 			redirect: 'follow',
 			signal: AbortSignal.timeout(12_000),
 		});

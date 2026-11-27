@@ -26,8 +26,8 @@ import { JobShell, shellPath, shellWord } from './job-shell.mjs';
  *
  * The run itself happens in a folder of the machine (its `workdir`,
  * `<slug>/<id>/<run>` under it), started so that it goes on without the
- * Studio: closing the page or stopping the dev server leaves it running,
- * and the Studio takes it up again when it starts (`resume`). Where each
+ * RetainNote: closing the page or stopping the dev server leaves it running,
+ * and the RetainNote takes it up again when it starts (`resume`). Where each
  * one is lives in `stateFile`, outside git, as it names machines and
  * folders the article need not publish.
  */
@@ -61,7 +61,7 @@ export function runScript({ folder, host, command, output, threads }) {
 	const path = host.programs?.[program] || program;
 	const lines = [
 		'#!/bin/bash',
-		// Written by the Studio for one run; the folder it is in holds the run.
+		// Written by the RetainNote for one run; the folder it is in holds the run.
 		`cd ${shellPath(folder)} || exit 1`,
 	];
 	// Found through PATH and called by its name: programs print how they were called, and the output is published.
@@ -82,7 +82,7 @@ function launchScript(entry, host) {
 	const folder = shellPath(entry.folder);
 	if (entry.scheduler === 'slurm') {
 		const options = [
-			`--job-name=${shellWord(`studio-${entry.id}`)}`,
+			`--job-name=${shellWord(`retainnote-${entry.id}`)}`,
 			'--output=slurm.out',
 			`--cpus-per-task=${entry.threads}`,
 			'--ntasks=1',
@@ -135,16 +135,16 @@ export class JobRuns {
 	#busy = new Set();
 	#saving = Promise.resolve();
 	/**
-	 * Closed (the Studio stopping, the plugin loaded again): what it was still doing writes no more where the runs are,
+	 * Closed (the RetainNote stopping, the plugin loaded again): what it was still doing writes no more where the runs are,
 	 * which the one after it reads; with its runs forgotten, it would write that there are none.
 	 */
 	#closed = false;
 
 	/**
-	 * @param {import('@blog/kernel/server.mjs').StudioFiles} files the articles' folders (the dev server's `ctx.server.files`)
+	 * @param {import('@blog/kernel/server.mjs').RetainNoteFiles} files the articles' folders (the dev server's `ctx.server.files`)
 	 * @param {{ programs: { get(name: string): import('@blog/compute/programs.mjs').JobProgram | null, list(): import('@blog/compute/programs.mjs').JobProgram[] }, hosts: import('./compute-hosts.mjs').ComputeHosts, stateFile: string, shellFor?: (host: object) => JobShell, now?: () => Date, intervals?: Partial<typeof INTERVALS>, limits?: Partial<typeof LIMITS>, ended?: ((slug: string, record: Record<string, any>, folder: string) => void) | null }} options
 	 * `ended`: told of each run this server saw end (done, failed, stopped, lost), with its run.json as it is now and its
-	 * folder; not of one found over when it is first looked at after a start (it ended while the Studio was closed)
+	 * folder; not of one found over when it is first looked at after a start (it ended while the RetainNote was closed)
 	 */
 	constructor(files, { programs, hosts, stateFile, shellFor = (host) => new JobShell(host), now = () => new Date(), intervals = {}, limits = {}, ended = null }) {
 		this.ended = ended;
@@ -282,7 +282,7 @@ export class JobRuns {
 		this.#busy.add(key);
 		let staging = null;
 		try {
-			staging = await mkdtemp(join(tmpdir(), 'studio-job-'));
+			staging = await mkdtemp(join(tmpdir(), 'retainnote-job-'));
 			await writeFile(join(staging, input), contents);
 			await writeFile(join(staging, 'run.sh'), runScript({ folder: entry.folder, host, command, output: record.output, threads: entry.threads }));
 			const shell = this.shellFor(host);
@@ -338,7 +338,7 @@ export class JobRuns {
 		return runs;
 	}
 
-	/** Takes up the runs that were going when the Studio last stopped. */
+	/** Takes up the runs that were going when the RetainNote last stopped. */
 	async resume() {
 		let kept = {};
 		try {
@@ -350,7 +350,7 @@ export class JobRuns {
 			if (!entry || typeof entry !== 'object') continue;
 			const record = await this.#read(entry.slug, entry.id, entry.run).catch(() => null);
 			if (!record || FINISHED_STATES.includes(record.state)) continue;
-			// Not seen going yet by this server: found over at its first look, it ended while the Studio was closed.
+			// Not seen going yet by this server: found over at its first look, it ended while the RetainNote was closed.
 			this.#entries.set(this.#key(entry), { ...entry, misses: 0, next: 0, unseen: true });
 		}
 		await this.#save();
@@ -410,7 +410,7 @@ export class JobRuns {
 		try {
 			if (!existsSync(join(this.#runDirectory(entry.slug, entry.id, entry.run), 'run.json'))) {
 				this.#entries.delete(key);
-				// The article took another name (published, renamed in the Studio or by the CLI): the run went with it.
+				// The article took another name (published, renamed in the RetainNote or by the CLI): the run went with it.
 				const moved = await this.#movedTo(entry);
 				if (moved) this.#entries.set(this.#key({ ...entry, slug: (entry.slug = moved) }), entry);
 				// Else the article or the run went (deleted): nothing to write into any more.
@@ -546,7 +546,7 @@ export class JobRuns {
 		return record;
 	}
 
-	/** Where each running job is, for the next start of the Studio. */
+	/** Where each running job is, for the next start of the RetainNote. */
 	#save() {
 		if (this.#closed) return this.#saving;
 		const runs = {};

@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile, openFunction } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile, openFunction } from './retainnote.ts';
 import { picturePath } from '../../plugins/app-blocks/app-blocks.mjs';
 
 // 小程序: the tools of apps/ (two to begin with: energy-units, gaussian-input), each in a floating window, in a frame
-// that reaches the Studio only through `studio`, and only for what its app.json asks.
+// that reaches the RetainNote only through `retainnote`, and only for what its app.json asks.
 
 /** The apps/ of the server's own copy of the repository (E2E_ISOLATED). */
 const apps = () => join(process.env.E2E_ROOT_PARENT!, basename(fileURLToPath(new URL('../..', import.meta.url))), 'apps');
@@ -54,7 +54,7 @@ const appFrame = (page: Page, id: string) => page.frameLocator(`.mini-app-window
 test.beforeEach(() => resetFixture());
 
 test('能量单位换算 opens floating, converts, and puts a value into the article where the caret is', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await openApp(page, '能量单位换算');
@@ -79,14 +79,14 @@ test('能量单位换算 opens floating, converts, and puts a value into the art
 
 test('Gaussian 输入生成 takes a structure of the article and saves an input into its assets/', async ({ page }) => {
 	writeFixtureFile('assets/h2o.xyz', '3\nwater\nO 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\nH 0.000000 -0.757200 -0.469200\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await openApp(page, 'Gaussian 输入生成');
 	const frame = appFrame(page, 'gaussian-input');
 	await frame.locator('#source').selectOption('assets/h2o.xyz');
 	await expect(frame.locator('#preview')).toContainText('#p B3LYP/def2SVP opt freq em=GD3BJ');
 	await expect(frame.locator('#preview')).toContainText('O      0.000000     0.000000     0.117300');
 	await frame.getByRole('button', { name: '存成 assets/ 里的 .gjf' }).click();
-	await expect(page.locator('.studio-toast', { hasText: '已存成 assets/h2o.gjf' })).toBeVisible();
+	await expect(page.locator('.retainnote-toast', { hasText: '已存成 assets/h2o.gjf' })).toBeVisible();
 	const saved = readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, slug, 'assets', 'h2o.gjf'), 'utf8');
 	expect(saved).toMatch(/^%nprocshared=16\n%mem=32GB\n%chk=h2o\.chk\n#p B3LYP\/def2SVP opt freq em=GD3BJ\n\nh2o\n\n0 1\nO /u);
 });
@@ -104,23 +104,23 @@ async function withApp(files: Record<string, string>, run: () => Promise<void>):
 }
 
 // What a page out on the web could do once in the frame (another origin: here a data: address): say it is ready, and ask.
-const ELSEWHERE = `data:text/html,${encodeURIComponent('<p id="out">…</p><script>let heard = false; addEventListener("message", (e) => { heard = true; out.textContent = "answered " + JSON.stringify(e.data); }); parent.postMessage({ kind: "studio-app", type: "ready" }, "*"); parent.postMessage({ kind: "studio-app", type: "call", id: 1, method: "article", args: [] }, "*"); setTimeout(() => { if (!heard) out.textContent = "silent"; }, 1500);</script>')}`;
+const ELSEWHERE = `data:text/html,${encodeURIComponent('<p id="out">…</p><script>let heard = false; addEventListener("message", (e) => { heard = true; out.textContent = "answered " + JSON.stringify(e.data); }); parent.postMessage({ kind: "retainnote-app", type: "ready" }, "*"); parent.postMessage({ kind: "retainnote-app", type: "call", id: 1, method: "article", args: [] }, "*"); setTimeout(() => { if (!heard) out.textContent = "silent"; }, 1500);</script>')}`;
 
-test('a page the app’s frame goes to (a link clicked) gets nothing of the Studio; the app’s own files load', async ({ page }) => {
+test('a page the app’s frame goes to (a link clicked) gets nothing of the RetainNote; the app’s own files load', async ({ page }) => {
 	await withApp(
 		{
 			'app.json': JSON.stringify({ name: '探针', icon: '?' }),
-			'app.html': `<a id="go" href="${ELSEWHERE.replaceAll('"', '&quot;')}">去别处</a><p id="out">…</p><p id="data">…</p><script>studio.article().then((a) => { out.textContent = a.slug; }); studio.appFile("data.json").then((t) => { data.textContent = JSON.parse(t).value; }, (e) => { data.textContent = e.message; });</script>`,
+			'app.html': `<a id="go" href="${ELSEWHERE.replaceAll('"', '&quot;')}">去别处</a><p id="out">…</p><p id="data">…</p><script>retainnote.article().then((a) => { out.textContent = a.slug; }); retainnote.appFile("data.json").then((t) => { data.textContent = JSON.parse(t).value; }, (e) => { data.textContent = e.message; });</script>`,
 			'data.json': JSON.stringify({ value: '数据读到了' }),
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			const frame = appFrame(page, 'probe');
 			await expect(frame.locator('#out')).toHaveText(slug);
 			await expect(frame.locator('#data')).toHaveText('数据读到了');
 			await frame.locator('#go').click();
-			await expect(page.locator('.studio-toast', { hasText: '打开了别的网页' })).toBeVisible();
+			await expect(page.locator('.retainnote-toast', { hasText: '打开了别的网页' })).toBeVisible();
 			await expect(frame.locator('#out')).toHaveText('silent');
 			// ↻ brings the app back, and its line with it.
 			await page.locator('.mini-app-window[data-app="probe"] .mini-app-bar button', { hasText: '↻' }).click();
@@ -129,7 +129,7 @@ test('a page the app’s frame goes to (a link clicked) gets nothing of the Stud
 	);
 });
 
-test('an app is the author’s own, not sandboxed: it loads its own files and the Studio’s, and may do all it asks', async ({ page }) => {
+test('an app is the author’s own, not sandboxed: it loads its own files and the RetainNote’s, and may do all it asks', async ({ page }) => {
 	await withApp(
 		{
 			// No permissions asked for.
@@ -139,11 +139,11 @@ test('an app is the author’s own, not sandboxed: it loads its own files and th
 				'<script src="./lib.js"></script>',
 				'<script type="module">import { word } from "./part.mjs"; module.textContent = word;</script>',
 				'<script>',
-				'studio.article().then((a) => { article.textContent = a.slug; }, (e) => { article.textContent = e.message; });',
+				'retainnote.article().then((a) => { article.textContent = a.slug; }, (e) => { article.textContent = e.message; });',
 				'lib.textContent = typeof fromLib === "string" ? fromLib : "no lib";',
 				'fetch("./data.json").then((r) => r.json()).then((d) => { data.textContent = d.value; }, (e) => { data.textContent = e.message; });',
 				'fetch("/api/retainnote/apps").then((r) => { api.textContent = String(r.status); }, (e) => { api.textContent = e.message; });',
-				'studio.fetch(new URL("/api/retainnote/apps", location.href).href).then((r) => { local.textContent = String(r.status); }, (e) => { local.textContent = e.message; });',
+				'retainnote.fetch(new URL("/api/retainnote/apps", location.href).href).then((r) => { local.textContent = String(r.status); }, (e) => { local.textContent = e.message; });',
 				'localStorage.setItem("probe", "kept"); stored.textContent = localStorage.getItem("probe");',
 				'</script>',
 			].join(''),
@@ -152,7 +152,7 @@ test('an app is the author’s own, not sandboxed: it loads its own files and th
 			'data.json': JSON.stringify({ value: '数据读到了' }),
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			const frame = appFrame(page, 'probe');
 			await expect(frame.locator('#article')).toHaveText(slug);
@@ -166,20 +166,20 @@ test('an app is the author’s own, not sandboxed: it loads its own files and th
 	);
 });
 
-test('the Studio’s API and its apps are still not another server’s, nor another site’s', async ({ page }) => {
-	await openStudio(page);
+test('the RetainNote’s API and its apps are still not another server’s, nor another site’s', async ({ page }) => {
+	await openRetainNote(page);
 	const own = new URL(page.url()).origin;
-	// A page of another server on this machine (another port) is refused; the Studio's own is not.
+	// A page of another server on this machine (another port) is refused; the RetainNote's own is not.
 	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { origin: 'http://localhost:3999' } })).status()).toBe(403);
 	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { 'sec-fetch-site': 'same-site' } })).status()).toBe(403);
 	expect((await page.request.get(`${own}/api/retainnote/agents`, { headers: { origin: own } })).status()).toBe(200);
-	// Not sandboxed, an app is not another site's to open: it would act as the Studio.
-	expect((await page.request.get(`${own}/studio-apps/energy-units/`, { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
-	expect((await page.request.get(`${own}/studio-apps/energy-units/`, { headers: { 'sec-fetch-site': 'same-origin' } })).status()).toBe(200);
+	// Not sandboxed, an app is not another site's to open: it would act as the RetainNote.
+	expect((await page.request.get(`${own}/retainnote-apps/energy-units/`, { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
+	expect((await page.request.get(`${own}/retainnote-apps/energy-units/`, { headers: { 'sec-fetch-site': 'same-origin' } })).status()).toBe(200);
 });
 
 test('a window opens roomy, is sized from its edges and corners, made large by a double-click, and opens again as it was left', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openApp(page, '能量单位换算');
 	const window = page.locator('.mini-app-window[data-app="energy-units"]');
 	const box = async () => (await window.boundingBox())!;
@@ -222,35 +222,35 @@ test('a window opens roomy, is sized from its edges and corners, made large by a
 	expect([again.x, again.y, again.width, again.height].map(Math.round)).toEqual([left.x, left.y, left.width, left.height].map(Math.round));
 });
 
-test('another page of the app’s own folder is the app’s: it has `studio` too', async ({ page }) => {
+test('another page of the app’s own folder is the app’s: it has `retainnote` too', async ({ page }) => {
 	await withApp(
 		{
 			'app.json': JSON.stringify({ name: '探针', icon: '?' }),
 			'app.html': '<a id="go" href="./second.html">第二页</a>',
-			'second.html': '<p id="out">…</p><script>studio.article().then((a) => { out.textContent = "第二页 " + a.slug; });</script>',
+			'second.html': '<p id="out">…</p><script>retainnote.article().then((a) => { out.textContent = "第二页 " + a.slug; });</script>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			await appFrame(page, 'probe').locator('#go').click();
 			await expect(appFrame(page, 'probe').locator('#out')).toHaveText(`第二页 ${slug}`);
-			await expect(page.locator('.studio-toast', { hasText: '打开了别的网页' })).toHaveCount(0);
+			await expect(page.locator('.retainnote-toast', { hasText: '打开了别的网页' })).toHaveCount(0);
 		},
 	);
 });
 
-test('a page app is loaded again in its window when its file is saved, and keeps `studio`', async ({ page }) => {
+test('a page app is loaded again in its window when its file is saved, and keeps `retainnote`', async ({ page }) => {
 	await withApp(
 		{
 			'app.json': JSON.stringify({ name: '探针', icon: '?' }),
-			'app.html': '<p id="out">…</p><script>studio.article().then((a) => { out.textContent = "一 " + a.slug; });</script>',
+			'app.html': '<p id="out">…</p><script>retainnote.article().then((a) => { out.textContent = "一 " + a.slug; });</script>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			const frame = appFrame(page, 'probe');
 			await expect(frame.locator('#out')).toHaveText(`一 ${slug}`);
-			writeFileSync(join(apps(), 'probe', 'app.html'), '<p id="out">…</p><script>studio.article().then((a) => { out.textContent = "二 " + a.slug; });</script>');
+			writeFileSync(join(apps(), 'probe', 'app.html'), '<p id="out">…</p><script>retainnote.article().then((a) => { out.textContent = "二 " + a.slug; });</script>');
 			await expect(frame.locator('#out')).toHaveText(`二 ${slug}`);
 		},
 	);
@@ -263,7 +263,7 @@ test('what goes wrong in an app shows on its bar, and is put to the AI to mend',
 			'app.html': '<button id="boom">炸</button><script>boom.onclick = () => { throw new Error("算不出来：除以零"); }; console.error("单位不对", { value: 3 });</script>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			const window = page.locator('.mini-app-window[data-app="probe"]');
 			const badge = window.locator('.mini-app-errors');
@@ -284,29 +284,29 @@ test('what goes wrong in an app shows on its bar, and is put to the AI to mend',
 	);
 });
 
-test('a project app runs on its own development server, under the Studio’s address: `studio` works, a change shows, its output is kept', async ({ page }) => {
+test('a project app runs on its own development server, under the RetainNote’s address: `retainnote` works, a change shows, its output is kept', async ({ page }) => {
 	test.setTimeout(90_000);
 	await withApp(
 		{
 			'app.json': JSON.stringify({ name: '项目', icon: 'P', dev: { command: ['node', '../../node_modules/vite/bin/vite.js', '--port', '{port}', '--strictPort', '--base', '{base}'] } }),
 			'index.html': '<!doctype html><html><head><title>项目</title></head><body><p id="out">…</p><script type="module" src="./main.js"></script></body></html>',
-			'main.js': 'import { word } from "./word.js";\nstudio.article().then((a) => { document.querySelector("#out").textContent = word + " " + a.slug; });\n',
+			'main.js': 'import { word } from "./word.js";\nretainnote.article().then((a) => { document.querySelector("#out").textContent = word + " " + a.slug; });\n',
 			'word.js': 'export const word = "一";\n',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '项目');
 			const window = page.locator('.mini-app-window[data-app="probe"]');
 			await expect(window.locator('.mini-app-state')).toHaveText('运行中', { timeout: 60_000 });
 			const frame = appFrame(page, 'probe');
 			await expect(frame.locator('#out')).toHaveText(`一 ${slug}`);
-			// Its own server sees the change, and the page (loaded again) keeps `studio`.
+			// Its own server sees the change, and the page (loaded again) keeps `retainnote`.
 			writeFileSync(join(apps(), 'probe', 'word.js'), 'export const word = "二";\n');
 			await expect(frame.locator('#out')).toHaveText(`二 ${slug}`, { timeout: 20_000 });
 			await window.locator('.mini-app-log').click();
 			await expect(window.locator('.mini-app-sheet pre')).toContainText('vite.js --port');
 			await window.locator('.mini-app-sheet button', { hasText: '关闭' }).click();
-			// Closed with its window? No: it runs on until the Studio's server stops; the window opened again finds it running.
+			// Closed with its window? No: it runs on until the RetainNote's server stops; the window opened again finds it running.
 			await window.locator('.mini-app-bar button', { hasText: '×' }).click();
 			await openApp(page, '项目');
 			await expect(frame.locator('#out')).toHaveText(`二 ${slug}`);
@@ -324,14 +324,14 @@ test('an app gives the articles a block: its page shows it, changes it in the ar
 			'block.html': [
 				'<p id="n">…</p><button id="up">+1</button><script>',
 				'let state = { n: 0 };',
-				'studio.block.get().then((block) => { state = JSON.parse(block.state || "{\\"n\\":0}"); n.textContent = String(state.n); });',
-				'up.onclick = async () => { state.n += 1; n.textContent = String(state.n); await studio.block.set(JSON.stringify(state)); await studio.block.picture(`<svg xmlns="http://www.w3.org/2000/svg"><text>${state.n}</text></svg>`); up.dataset.done = String(state.n); };',
+				'retainnote.block.get().then((block) => { state = JSON.parse(block.state || "{\\"n\\":0}"); n.textContent = String(state.n); });',
+				'up.onclick = async () => { state.n += 1; n.textContent = String(state.n); await retainnote.block.set(JSON.stringify(state)); await retainnote.block.picture(`<svg xmlns="http://www.w3.org/2000/svg"><text>${state.n}</text></svg>`); up.dataset.done = String(state.n); };',
 				'</script>',
 			].join(''),
 		},
 		async () => {
 			appendToFixture('\n```counter\n{"n":1}\n```\n');
-			await openStudio(page);
+			await openRetainNote(page);
 			const holder = editor(page).locator('.app-block');
 			await holder.scrollIntoViewIfNeeded();
 			const frame = page.frameLocator('.app-block-frame');
@@ -367,7 +367,7 @@ test('an app’s ⋯: its code to the AI (kept as it was first), a checkpoint ke
 			'app.html': '<p id="out">第一版</p>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openApp(page, '探针');
 			const window = page.locator('.mini-app-window[data-app="probe"]');
 			const frame = appFrame(page, 'probe');
@@ -377,7 +377,7 @@ test('an app’s ⋯: its code to the AI (kept as it was first), a checkpoint ke
 				await page.getByRole('menuitem', { name: label }).click();
 			};
 			await menu('存一个检查点');
-			await expect(page.locator('.studio-toast', { hasText: '存好了：2 个文件' })).toBeVisible();
+			await expect(page.locator('.retainnote-toast', { hasText: '存好了：2 个文件' })).toBeVisible();
 			// The AI changes it (here, by hand): a file changed, one made.
 			writeFileSync(join(apps(), 'probe', 'app.html'), '<p id="out">第二版</p>');
 			writeFileSync(join(apps(), 'probe', 'extra.js'), '1');
@@ -400,7 +400,7 @@ test('新建小程序: from a template, opened at once, the AI asked to write it
 	test.setTimeout(120_000);
 	const made = ['probe-tool', 'probe-editor'];
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		const create = async (name: string, template: string) => {
 			await openFunction(page, '#open-apps');
 			await page.locator('#apps-new').click();
@@ -431,7 +431,7 @@ test('⌘K finds commands after >: an app opened, or at a command it gives; maki
 			'app.html': '<p id="out">…</p><script>const show = () => { out.textContent = location.hash || "首页"; }; show(); addEventListener("hashchange", show);</script>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await page.keyboard.press('ControlOrMeta+k');
 			await page.locator('#quick-find-input').fill('>探针');
 			const rows = page.locator('#quick-find-dialog .finder-row, #quick-find-dialog [role="option"]');
@@ -452,10 +452,10 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 	await withApp(
 		{
 			'app.json': JSON.stringify({ name: '探针', icon: '◎', description: '测试整页打开' }),
-			'app.html': '<p id="out">首页</p><button id="go" onclick="location.hash = \'#第二页\'">去第二页</button><button id="ask" onclick="studio.article().then((a) => { asked.textContent = \'当前：\' + a.title; })">问</button><p id="asked"></p><script>const show = () => { out.textContent = decodeURIComponent(location.hash.slice(1)) || "首页"; }; show(); addEventListener("hashchange", show); window.loadedAt = Math.random();</script>',
+			'app.html': '<p id="out">首页</p><button id="go" onclick="location.hash = \'#第二页\'">去第二页</button><button id="ask" onclick="retainnote.article().then((a) => { asked.textContent = \'当前：\' + a.title; })">问</button><p id="asked"></p><script>const show = () => { out.textContent = decodeURIComponent(location.hash.slice(1)) || "首页"; }; show(); addEventListener("hashchange", show); window.loadedAt = Math.random();</script>',
 		},
 		async () => {
-			await openStudio(page);
+			await openRetainNote(page);
 			await openFunction(page, '#open-apps');
 			// A page in the middle, as 全部文章 is: every app a card.
 			await expect(page.locator('#apps-view')).toBeVisible();
@@ -508,7 +508,7 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 				await window.locator('.mini-app-layout').click();
 				await page.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
 			};
-			// 悬浮: a window over the Studio; the 小程序 page its list again.
+			// 悬浮: a window over the RetainNote; the 小程序 page its list again.
 			await layoutTo('悬浮');
 			await expect(window).not.toHaveClass(/is-docked/u);
 			await expect(page.locator('#mini-app-layer .mini-app-window[data-app="probe"]')).toBeVisible();
@@ -528,17 +528,17 @@ test('小程序 page: all of them as cards, found by a search; one opened fills 
 			await expect(page.locator('#side-tab-own-app-probe')).toHaveCount(0);
 			await expect(frame.locator('#out')).toHaveText('第二页');
 
-			// 新窗口: a window of its own at the page it was at, asking the Studio as it did; gone from here.
+			// 新窗口: a window of its own at the page it was at, asking the RetainNote as it did; gone from here.
 			const popup = page.waitForEvent('popup');
 			await layoutTo('新窗口');
 			const own = await popup;
 			await expect(page.locator('.mini-app-window[data-app="probe"]')).toHaveCount(0);
-			expect(new URL(own.url()).pathname).toBe('/studio/window');
+			expect(new URL(own.url()).pathname).toBe('/retainnote/window');
 			const ownFrame = own.frameLocator('.window-frame');
 			await expect(ownFrame.locator('#out')).toHaveText('第二页');
 			await ownFrame.locator('#ask').click();
 			await expect(ownFrame.locator('#asked')).toHaveText('当前：RetainNote 测试夹具');
-			// 显示方式 there › 侧栏: back in the Studio's right column, at the page it was at; its window shut.
+			// 显示方式 there › 侧栏: back in the RetainNote's right column, at the page it was at; its window shut.
 			let shut = own.waitForEvent('close');
 			await own.getByRole('button', { name: '显示方式' }).click();
 			await own.getByRole('menuitem', { name: /^侧栏/u }).click();

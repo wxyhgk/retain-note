@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, saveStatus, savedMarkdown } from './studio.ts';
+import { editor, openRetainNote, resetFixture, saveStatus, savedMarkdown } from './retainnote.ts';
 
 // The AI in the editor, as Notion's: ⌘J (or the toolbar's 「AI 改写」) on what is selected opens a box for what to
 // do; Space on an empty line, for what to write there. What the AI writes (a stand-in here: fake-acp.mjs) comes in
@@ -12,7 +12,7 @@ const reviewBar = (page: import('@playwright/test').Page) => page.locator('#revi
 test.beforeEach(() => resetFixture());
 
 test('⌘J on a paragraph: the AI rewrites it in place, to accept; 重试 asks again; rejected, it is as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
 	await page.keyboard.press('ControlOrMeta+j');
 	await expect(box(page)).toBeVisible();
@@ -52,7 +52,7 @@ test('⌘J on a paragraph: the AI rewrites it in place, to accept; 重试 asks a
 });
 
 test('Space on an empty line: the AI writes there; a space anywhere else is a space', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type(' 有空格');

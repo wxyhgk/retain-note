@@ -11,8 +11,8 @@ import { t } from '@blog/i18n/index.mjs';
  *
  *     build.mjs    the blog's build (Node): what its fences become in the page
  *     page.ts      the blog's pages (browser): drawing what the build left
- *     studio.ts    the Studio (browser): its block in the editor, its sheet
- *     server.mjs   the Studio's dev server (Node): its API, its work
+ *     retainnote.ts    the RetainNote (browser): its block in the editor, its sheet
+ *     server.mjs   the RetainNote's dev server (Node): its API, its work
  *
  * each a module `{ name, inject?, apply(ctx, config) }`. The kernel gives
  * every environment the same few services (blocks.mjs, routes.mjs,

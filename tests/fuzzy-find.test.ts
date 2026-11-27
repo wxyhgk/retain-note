@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fuzzyFilter, fuzzyMarks, fuzzyScore, fuzzyScoreWithHint } from '../src/studio/common/fuzzy-find.ts';
+import { fuzzyFilter, fuzzyMarks, fuzzyScore, fuzzyScoreWithHint } from '../src/retainnote/common/fuzzy-find.ts';
 
 const matches = (query: string, text: string) => fuzzyScore(query, text) !== null;
 

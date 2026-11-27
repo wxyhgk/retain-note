@@ -1,5 +1,5 @@
 /**
- * Pictures as figures, the same on the blog and in the Studio: an image
+ * Pictures as figures, the same on the blog and in the RetainNote: an image
  * alone in its paragraph is a figure; its alt text is the caption, numbered
  * 图 1, 图 2…; `{width=60%}` right after it sets its width (Pandoc's way), `{align=left}` where it sits.
  */

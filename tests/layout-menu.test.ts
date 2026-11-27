@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { layoutItems, type Layout } from '../src/studio/common/layout-menu.ts';
+import { layoutItems, type Layout } from '../src/retainnote/common/layout-menu.ts';
 
 test('显示方式: 侧栏, 悬浮, 全屏, then 新窗口; the one shown ticked; the one chosen told', () => {
 	const chosen: Layout[] = [];

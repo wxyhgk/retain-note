@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { expect, test, webkit } from '@playwright/test';
 
-import { editFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { editFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // A book in one article, in WebKit (the Mac app's): the outline takes the editor to a heading far down and leaves it
 // there, and scrolling up and back down comes back to where it was, though formulas are drawn on the way as they come
@@ -21,7 +21,7 @@ test('the outline goes to a heading far down, and scrolling up and back down com
 	test.setTimeout(180_000);
 	resetFixture();
 	editFixture((markdown) => markdown + Array.from({ length: 300 }, (_, index) => PAGE(index + 1)).join(''));
-	await openStudio(page);
+	await openRetainNote(page);
 	const heading = editor(page).locator('h2', { hasText: /^第 200 页$/u });
 	/** How far the heading is from the top of the editor, in pixels, either way. */
 	const fromTop = () => heading.evaluate((node) => Math.abs(Math.round(node.getBoundingClientRect().top - document.querySelector('.editor-scroll')!.getBoundingClientRect().top)));

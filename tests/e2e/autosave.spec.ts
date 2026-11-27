@@ -2,12 +2,12 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, saveStatus, savedMarkdown, slug } from './studio.ts';
+import { editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug } from './retainnote.ts';
 
 test.beforeEach(() => resetFixture());
 
 test('edits save themselves once typing stops', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	await editor(page).getByText(/^结尾段落。/).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('自己保存');
@@ -16,7 +16,7 @@ test('edits save themselves once typing stops', async ({ page }) => {
 });
 
 test('⌘S right after typing saves what was just typed', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText(/^结尾段落。/).click();
 	await page.keyboard.press('End');
 	// No wait: the editor reports typing a moment late, and ⌘S does not wait for it.
@@ -27,7 +27,7 @@ test('⌘S right after typing saves what was just typed', async ({ page }) => {
 });
 
 test('what is typed while a save is under way is saved next', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
 	let saves = 0;
@@ -52,7 +52,7 @@ test('opening another article saves this one first, without asking', async ({ pa
 	try {
 		let dialogs = 0;
 		page.on('dialog', (dialog) => { dialogs += 1; void dialog.dismiss(); });
-		await openStudio(page);
+		await openRetainNote(page);
 		await editor(page).getByText(/^结尾段落。/).click();
 		await page.keyboard.press('End');
 		await page.keyboard.type('切换前');
@@ -67,7 +67,7 @@ test('opening another article saves this one first, without asking', async ({ pa
 });
 
 test('a save that meets a change on disk asks nothing: the change elsewhere is merged with the edits, and both saved', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
 	let saves = 0;
@@ -86,7 +86,7 @@ test('a save that meets a change on disk asks nothing: the change elsewhere is m
 	writeFileSync(file, readFileSync(file, 'utf8').replace('开头段落', '终端改过的开头'));
 	release();
 
-	await expect(page.locator('.studio-toast')).toContainText('已合并磁盘上的改动（1 处）');
+	await expect(page.locator('.retainnote-toast')).toContainText('已合并磁盘上的改动（1 处）');
 	await expect(page.locator('#review-bar')).toBeHidden();
 	await expect(saveStatus(page)).toHaveText('已保存');
 	await expect.poll(savedMarkdown).toContain('结尾段落。我的改动');

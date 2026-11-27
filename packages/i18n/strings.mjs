@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run i18n:strings              what there is to translate: every t('…') of the Studio, once each
+ * npm run i18n:strings              what there is to translate: every t('…') of the RetainNote, once each
  * npm run i18n:strings -- --left    the Chinese not yet given to t(), by file and line
  * npm run i18n:strings -- --locale en
  *                                   locales/en.json brought up to date: the words new since kept empty (to translate),
@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readWords, studioSources } from './sources.mjs';
+import { readWords, retainnoteSources } from './sources.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(here, '../..');
@@ -18,7 +18,7 @@ const args = process.argv.slice(2);
 
 const words = new Set();
 const left = [];
-for (const path of await studioSources(projectRoot)) {
+for (const path of await retainnoteSources(projectRoot)) {
 	const read = await readWords(projectRoot, path);
 	for (const word of read.translatable) words.add(word);
 	for (const piece of read.untranslated) left.push(`${path}:${piece.line}  ${piece.text}`);

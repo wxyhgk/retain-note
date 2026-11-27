@@ -10,7 +10,7 @@ const THREE_D_FORMATS: Readonly<Record<string, MoleculeViewerFormat>> = {
 
 /**
  * Every fence language drawn as a molecule: the build leaves these to the
- * page (no code highlighting, no code-file frame), the Studio makes them
+ * page (no code highlighting, no code-file frame), the RetainNote makes them
  * chemistry blocks. A new format is added in the tables above, and only there.
  */
 export const MOLECULE_LANGUAGES: readonly string[] = Object.freeze(['sdf', 'mol', ...EXPLICIT_TWO_D_FORMATS, ...Object.keys(THREE_D_FORMATS)]);

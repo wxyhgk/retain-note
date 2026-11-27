@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // A heading's section folded away (its arrow, or the block menu), kept folded when the article is opened again, never
 // written in it; 只看这一节 shows one section alone, a bar (or Esc) back to all of it. As SiYuan's 折叠 and 聚焦.
@@ -31,7 +31,7 @@ async function openMenuOf(page: Page, text: string): Promise<void> {
 }
 
 test('the arrow folds a heading’s section and unfolds it; folded, it stays so when the article is opened again, the file as it was', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await pressArrow(page, '第一节');
 	await expect(heading(page, '第一节')).toHaveClass(/is-folded/);
 	await expect(editor(page).getByText('第一节的正文。')).toBeHidden();
@@ -52,7 +52,7 @@ test('the arrow folds a heading’s section and unfolds it; folded, it stays so 
 });
 
 test('⌘F finds what is folded and unfolds it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await pressArrow(page, '第一节');
 	await expect(editor(page).getByText('第一节的正文。')).toBeHidden();
 	await page.keyboard.press('ControlOrMeta+f');
@@ -62,7 +62,7 @@ test('⌘F finds what is folded and unfolds it', async ({ page }) => {
 });
 
 test('只看这一节: that heading and its section alone, the bar or Esc back to all of the article', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openMenuOf(page, '第一节');
 	await item(page, 'focus-section').click();
 	const bar = page.locator('.fold-focus-bar');
@@ -88,7 +88,7 @@ test('只看这一节: that heading and its section alone, the bar or Esc back t
 });
 
 test('标题编号 in the page menu numbers the headings as shown, from the highest used, written only as numbered: true', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '标题编号' }).click();
 	await expect(heading(page, '第一节')).toHaveAttribute('data-number', '1');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { editFixture, editor, openStudio, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './studio.ts';
+import { editFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle } from './retainnote.ts';
 
 // Each article keeps its own undo (SiYuan's): another opened and this one again, unchanged since, ⌘Z goes back over
 // what was done before it was left. Changed on disk meanwhile, it is read anew.
@@ -12,7 +12,7 @@ test.beforeEach(() => {
 test.afterEach(() => removeArticle('undo-other'));
 
 test('back from another article, ⌘Z still takes back what was typed before it was left', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const title = page.locator('#breadcrumb-title');
 	await editor(page).getByText('结尾段落。', { exact: true }).click();
 	await page.keyboard.press('ControlOrMeta+ArrowRight');
@@ -36,7 +36,7 @@ test('back from another article, ⌘Z still takes back what was typed before it 
 });
 
 test('changed on disk while another was open, it is read anew: what was typed before is not brought back by ⌘Z', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const title = page.locator('#breadcrumb-title');
 	await editor(page).getByText('结尾段落。', { exact: true }).click();
 	await page.keyboard.press('ControlOrMeta+ArrowRight');

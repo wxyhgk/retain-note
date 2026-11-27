@@ -18,7 +18,7 @@ import { closesPair, INLINE_NODE, inAddress, inOpenHtmlTag, OPTION_LETTER, planD
  * an input rule's (`# `, `- `, `[] `), gives back what was typed and the caret where it was.
  *
  * Two plugins: `smartRules` is an input-rules plugin in ProseMirror's sense (its state the last conversion, so
- * ProseMirror's own `undoInputRule` and the Studio's history steps treat it as one), `autoPairs` keeps the pairs.
+ * ProseMirror's own `undoInputRule` and the RetainNote's history steps treat it as one), `autoPairs` keeps the pairs.
  */
 
 export type SmartTypingOptions = {
@@ -178,7 +178,7 @@ function takeBack(state: EditorState, last: Undoable): Transaction | null {
 }
 
 /**
- * ⌫ right after a conversion: ours, or another input rule's (`# `, `- `, `[] `, a link; the editor's and the Studio's,
+ * ⌫ right after a conversion: ours, or another input rule's (`# `, `- `, `[] `, a link; the editor's and the RetainNote's,
  * kept by `smartRules` too): what was typed, back as typed, the caret after it.
  */
 export function undoSmartInput(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {

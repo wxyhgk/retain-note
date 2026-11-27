@@ -5,17 +5,17 @@
 	"tsx": true,
 	"tailwind": {
 		"config": "",
-		"css": "src/studio/shell/shell.css",
+		"css": "src/retainnote/shell/shell.css",
 		"baseColor": "neutral",
 		"cssVariables": true,
 		"prefix": ""
 	},
 	"iconLibrary": "lucide",
 	"aliases": {
-		"components": "@studio/shell",
-		"ui": "@studio/ui",
-		"utils": "@studio/lib/utils",
-		"lib": "@studio/lib",
-		"hooks": "@studio/hooks"
+		"components": "@retainnote/shell",
+		"ui": "@retainnote/ui",
+		"utils": "@retainnote/lib/utils",
+		"lib": "@retainnote/lib",
+		"hooks": "@retainnote/hooks"
 	}
 }

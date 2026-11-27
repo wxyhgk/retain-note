@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, runSidebarCommand, sidebarCommands } from './studio.ts';
+import { editor, openRetainNote, resetFixture, runSidebarCommand, sidebarCommands } from './retainnote.ts';
 
 // A plugin's tab in the right column (ctx.panels) and its commands (ctx.commands): on their keys, in the slash menu, the ⋯ menu and the left column.
 
@@ -16,7 +16,7 @@ const folder = (name = 'test-ui') => join(root(), 'plugins', name);
 
 const PLUGIN = `
 export const name = 'test-ui';
-export const inject = ['studio', 'panels', 'commands'];
+export const inject = ['retainnote', 'panels', 'commands'];
 export function apply(ctx: any): void {
 	ctx.panels.register({
 		key: 'notes',
@@ -28,15 +28,15 @@ export function apply(ctx: any): void {
 		shown: () => { (window as any).notesScreen = ((window as any).notesScreen ?? '') + '+'; },
 		hidden: () => { (window as any).notesScreen = ((window as any).notesScreen ?? '') + '-'; },
 	});
-	ctx.commands.register({ id: 'test-ui.title', label: '插入标题', places: ['page-menu'], run: () => ctx.studio.editor.insertText('〔' + ctx.studio.article().title + '〕') });
-	ctx.commands.register({ id: 'test-ui.open', label: '打开便签', icon: '✎', places: ['sidebar'], run: () => ctx.studio.showPanel('notes') });
+	ctx.commands.register({ id: 'test-ui.title', label: '插入标题', places: ['page-menu'], run: () => ctx.retainnote.editor.insertText('〔' + ctx.retainnote.article().title + '〕') });
+	ctx.commands.register({ id: 'test-ui.open', label: '打开便签', icon: '✎', places: ['sidebar'], run: () => ctx.retainnote.showPanel('notes') });
 	ctx.commands.register({
 		id: 'test-ui.stamp',
 		label: '插入印章',
 		keys: 'Mod-Alt-y',
 		keywords: ['stamp'],
 		places: ['slash', 'page-menu'],
-		run: ({ from }: { from: string }) => ctx.studio.editor.insert('印章来自 ' + from + '，全文 ' + ctx.studio.source().length + ' 字'),
+		run: ({ from }: { from: string }) => ctx.retainnote.editor.insert('印章来自 ' + from + '，全文 ' + ctx.retainnote.source().length + ' 字'),
 	});
 	ctx.commands.register({ id: 'test-ui.fail', label: '会失败', places: ['page-menu'], run: () => { throw new Error('故意的'); } });
 }
@@ -55,19 +55,19 @@ async function caretAtEnd(page: Page): Promise<void> {
 }
 
 test('a plugin’s tab and commands come with it and go with it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.evaluate(() => {
 		(window as any).notReloaded = true;
 	});
 	await expect.poll(() => sidebarCommands(page)).not.toContain('打开便签');
 
 	mkdirSync(folder(), { recursive: true });
-	writeFileSync(join(folder(), 'studio.ts'), PLUGIN);
-	await expect(page.locator('.studio-toast', { hasText: '已重新载入插件：test-ui' })).toBeVisible({ timeout: 20_000 });
+	writeFileSync(join(folder(), 'retainnote.ts'), PLUGIN);
+	await expect(page.locator('.retainnote-toast', { hasText: '已重新载入插件：test-ui' })).toBeVisible({ timeout: 20_000 });
 
-	// Its tab, after the Studio's own, drawn when it is first shown; its button in the left column opens it.
+	// Its tab, after the RetainNote's own, drawn when it is first shown; its button in the left column opens it.
 	await expect(tab(page)).toBeVisible();
-	// By name: the Studio's own show icons; a plugin's without one, its name.
+	// By name: the RetainNote's own show icons; a plugin's without one, its name.
 	const tabs = await page.locator('.side-tabs [role="tab"]').evaluateAll((found) => found.map((element) => element.getAttribute('aria-label')));
 	expect(tabs.slice(0, 4)).toEqual(['AI', '文件', '终端', '资料库']);
 	expect(tabs.at(-1)).toBe('便签');
@@ -102,13 +102,13 @@ test('a plugin’s tab and commands come with it and go with it', async ({ page 
 	await page.getByRole('menuitem', { name: '插入印章' }).click();
 	await expect(editor(page)).toContainText('印章来自 page-menu');
 	// The article's title, typed where the caret is.
-	const title = (await page.locator('#article-title-input').inputValue()) || 'studio-fixture';
+	const title = (await page.locator('#article-title-input').inputValue()) || 'retainnote-fixture';
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '插入标题' }).click();
 	await expect(editor(page)).toContainText(`〔${title}〕`);
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '会失败' }).click();
-	await expect(page.locator('.studio-toast', { hasText: '会失败：故意的' })).toBeVisible();
+	await expect(page.locator('.retainnote-toast', { hasText: '会失败：故意的' })).toBeVisible();
 
 	// Gone with its plugin: the tab (what it drew undone, the files shown again), the button, the keys, the menus.
 	rmSync(folder(), { recursive: true, force: true });
@@ -131,8 +131,8 @@ test('a plugin’s tab and commands come with it and go with it', async ({ page 
 
 test('the tab chosen is chosen again after a reload, once its plugin has put it in', async ({ page }) => {
 	mkdirSync(folder('test-ui-kept'), { recursive: true });
-	writeFileSync(join(folder('test-ui-kept'), 'studio.ts'), PLUGIN);
-	await openStudio(page);
+	writeFileSync(join(folder('test-ui-kept'), 'retainnote.ts'), PLUGIN);
+	await openRetainNote(page);
 	await tab(page).click();
 	await expect(page.locator('#side-plugin-notes .test-notes')).toBeVisible();
 	await page.reload();

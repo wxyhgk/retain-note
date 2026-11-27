@@ -44,7 +44,7 @@ const app = agent({ name: 'fake' })
 		state.steered = params.prompt.map((block) => block.text ?? '').join('');
 		return { outcome: 'injected' };
 	})
-	// A session gone on with (after the Studio restarted): what was said in it told again first, as adapters do; one
+	// A session gone on with (after the RetainNote restarted): what was said in it told again first, as adapters do; one
 	// whose id says 「gone」 is not there any more.
 	.onRequest('session/load', async ({ params, client }) => {
 		if (params.sessionId.includes('gone')) throw new Error('Session not found');
@@ -89,7 +89,7 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '新页面是《HF 推导笔记》。');
 			return { stopReason: 'end_turn' };
 		}
-		// Files given with it: read where the Studio says they are, on this machine.
+		// Files given with it: read where the RetainNote says they are, on this machine.
 		const given = [...said.matchAll(/^- (\/.+)$/gmu)].map((match) => match[1]).filter(() => said.includes('随这句话附上的文件'));
 		if (given.length) {
 			const { readFileSync } = await import('node:fs');
@@ -103,7 +103,7 @@ const app = agent({ name: 'fake' })
 		// The model not answering at first: tried again (passing notices, as pi-agent.mjs says them), then it answers.
 		if (said.includes('没回应')) {
 			for (const attempt of [1, 2]) {
-				await update({ sessionUpdate: 'notice', severity: 'info', title: `模型没回应，${attempt} 秒后再试（第 ${attempt}/3 次）`, description: 'server_error: The model failed to generate a response.', _meta: { studio: { passing: true } } });
+				await update({ sessionUpdate: 'notice', severity: 'info', title: `模型没回应，${attempt} 秒后再试（第 ${attempt}/3 次）`, description: 'server_error: The model failed to generate a response.', _meta: { retainnote: { passing: true } } });
 				await pause(said.includes('一直') ? 1500 : 20);
 			}
 			if (said.includes('一直')) {
@@ -302,7 +302,7 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// Something remembered (「记一条 words」), as an agent told of its memory would: a line added to the index of the
-		// folder the Studio told it (from where it works), the folder and the index begun if there are none.
+		// folder the RetainNote told it (from where it works), the folder and the index begun if there are none.
 		if (said.startsWith('记一条')) {
 			const folder = state.memory;
 			const text = said.split('\n')[0].replace(/^记一条\s*/u, '');
@@ -328,7 +328,7 @@ const app = agent({ name: 'fake' })
 		}
 		// The model tried again, as pi tells it (pi-agent.mjs auto_retry_start): how long it waits, counted down; then it answers.
 		if (said.startsWith('重试倒计时')) {
-			await update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'server_error: overloaded', _meta: { studio: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: Date.now() } } } });
+			await update({ sessionUpdate: 'notice', severity: 'info', title: '模型没回应，3 秒后再试（第 1/3 次）', description: 'server_error: overloaded', _meta: { retainnote: { passing: true, retry: { attempt: 1, max: 3, delayMs: 3000, at: Date.now() } } } });
 			// Longer than the wait told: the countdown seen going down however late the panel draws it.
 			await pause(5000);
 			await words('agent_message_chunk', '这次回应了。');
@@ -447,7 +447,7 @@ const app = agent({ name: 'fake' })
 		}
 		// The blog's articles named: by title, by a link to the file, by its path; and one not there.
 		if (said.startsWith('提到')) {
-			await words('agent_message_chunk', '参见《另一篇笔记》，还有[这篇夹具](studio-fixture/index.md)和 `other-note/index.md`；《没有这篇》不是。');
+			await words('agent_message_chunk', '参见《另一篇笔记》，还有[这篇夹具](retainnote-fixture/index.md)和 `other-note/index.md`；《没有这篇》不是。');
 			return { stopReason: 'end_turn' };
 		}
 		// Where in the notes what it says comes from (ai-cite.spec.ts writes cite-note): lines, a range in a formula, one far
@@ -487,7 +487,7 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '质能关系 $E = mc^2$ 说明质量就是能量。\n\n第二段。');
 			return { stopReason: 'end_turn' };
 		}
-		// Subagents at work, as the Studio's pi reports them (pi-agent.mjs subagentsOf): one calling a command while the
+		// Subagents at work, as the RetainNote's pi reports them (pi-agent.mjs subagentsOf): one calling a command while the
 		// other waits; then one done, one failed.
 		if (said.startsWith('子代理')) {
 			const begun = Date.now() - 65_000;
@@ -495,11 +495,11 @@ const app = agent({ name: 'fake' })
 			const scoutGoing = agent({ steps: [{ title: 'grep -rn auth src', kind: 'execute', failed: false }], toolUses: 1, turns: 1, tokens: 1800, doing: 'grep -rn auth src' });
 			const plannerWaiting = agent({ id: 'sub/1', name: 'planner', task: '定计划', status: 'waiting' });
 			await update({ sessionUpdate: 'tool_call', toolCallId: 'sub', title: '2 个子代理并行', kind: 'other', status: 'in_progress' });
-			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'sub', status: 'in_progress', _meta: { studio: { subagents: [scoutGoing, plannerWaiting] } } });
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'sub', status: 'in_progress', _meta: { retainnote: { subagents: [scoutGoing, plannerWaiting] } } });
 			await pause(2500);
 			const scoutDone = agent({ ...scoutGoing, status: 'completed', doing: '', turns: 2, tokens: 3500, cost: 0.004, output: '认证代码在 **src/auth.ts**。', endedAt: begun + 72_000 });
 			const plannerFailed = agent({ id: 'sub/1', name: 'planner', task: '定计划', status: 'failed', error: '模型拒绝了请求', endedAt: begun + 66_000 });
-			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'sub', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Parallel: 1/2 succeeded' } }], _meta: { studio: { subagents: [scoutDone, plannerFailed] } } });
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'sub', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Parallel: 1/2 succeeded' } }], _meta: { retainnote: { subagents: [scoutDone, plannerFailed] } } });
 			await words('agent_message_chunk', '分头做完了。');
 			return { stopReason: 'end_turn' };
 		}
@@ -531,12 +531,12 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', said.includes('[quiet]') ? '[quiet] 查过了 ChemRxiv，没有新的。' : '没有新的。');
 			return { stopReason: 'end_turn' };
 		}
-		// What it was told, as it came (with what the Studio adds of where the author is; what was quoted, before).
+		// What it was told, as it came (with what the RetainNote adds of where the author is; what was quoted, before).
 		if (said.startsWith('上下文') || said.startsWith('> ')) {
 			await words('agent_message_chunk', `收到的是：\n\n~~~~~~text\n${said}\n~~~~~~`);
 			return { stopReason: 'end_turn' };
 		}
-		// 告诉作者：标题｜正文 — as an agent with a shell does: `retainnote tell` (bin/, on its PATH), the Studio it is of
+		// 告诉作者：标题｜正文 — as an agent with a shell does: `retainnote tell` (bin/, on its PATH), the RetainNote it is of
 		// (RETAINNOTE_URL) and its conversation (RETAINNOTE_CONVERSATION) from its environment; what it said back, said.
 		const telling = /^告诉作者：([^｜\n]+)(?:｜([^\n]*))?/u.exec(said);
 		if (telling) {
@@ -547,7 +547,7 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `告诉了：${JSON.parse(out.startsWith('出错') ? '{}' : out).said ?? out}`);
 			return { stopReason: 'end_turn' };
 		}
-		// 这个结果怎么样 — about the notice the Studio told it of (sent to the author's phone, put in 「QQ 上的对话」).
+		// 这个结果怎么样 — about the notice the RetainNote told it of (sent to the author's phone, put in 「QQ 上的对话」).
 		if (said.startsWith('这个结果怎么样')) {
 			const told = /发给作者（QQ）的通知[\s\S]*?\n- [\d-]+ [\d:]+ ([^（\n]+)/u.exec(said)?.[1]?.trim();
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');

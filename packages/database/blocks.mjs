@@ -1,5 +1,5 @@
 /**
- * The Studio's 数据库, as Notion's: a database is a page of its own (`type: database` among its properties), the pages
+ * The RetainNote's 数据库, as Notion's: a database is a page of its own (`type: database` among its properties), the pages
  * under it its rows. What columns it has and how it is shown are a ```database block in it, its definition (its
  * columns in its JSON). Any other page shows it with a ```database block that only names it — `{"source": "<its
  * folder>"}` — as many pages as like, the rows the same everywhere. A block from before databases were pages (its

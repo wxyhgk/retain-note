@@ -102,7 +102,7 @@
           |                Calculation Setup                |
            -------------------------------------------------
 
-          program call               : /opt/homebrew/Caskroom/miniconda/base/envs/studio-chem/bin/xtb ethanol.xyz --opt --cycles 2
+          program call               : /opt/homebrew/Caskroom/miniconda/base/envs/retainnote-chem/bin/xtb ethanol.xyz --opt --cycles 2
           coordinate file            : ethanol.xyz
           omp threads                :                    10
 

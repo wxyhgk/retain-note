@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Selecting blocks from the margin, as SiYuan has it: the blocks are looked for at the inner edge of
 // the box the drag spans, so a drag that stays in one callout or one column selects the blocks in it.
@@ -28,7 +28,7 @@ async function dragFromMargin(page: Page, from: string, to: string, x = 0.3) {
 
 test('a drag from the margin that stays in a callout selects the blocks in it', async ({ page }) => {
 	appendToFixture('\n上面的段落。\n\n> [!TIP]\n> 提示一\n>\n> 提示二\n>\n> 提示三\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await dragFromMargin(page, '提示一', '提示二');
 	await expect(ranges(page)).toHaveText(['提示一', '提示二']);
 	// From outside it: the callout whole.
@@ -39,7 +39,7 @@ test('a drag from the margin that stays in a callout selects the blocks in it', 
 
 test('a drag that stays in a column selects the blocks in it; into the next column, the columns whole', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div>\n\n左一\n\n左二\n\n</div>\n<div>\n\n右一\n\n右二\n\n</div>\n</div>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await dragFromMargin(page, '左一', '左二');
 	await expect(ranges(page)).toHaveText(['左一', '左二']);
 	await dragFromMargin(page, '左一', '右二');

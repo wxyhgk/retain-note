@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseQuote, parseSourceHref, quoteMarkdown, sourceHref, sourceLabel, type Quote } from '../src/studio/editor/retainpdf-quote.ts';
+import { parseQuote, parseSourceHref, quoteMarkdown, sourceHref, sourceLabel, type Quote } from '../src/retainnote/editor/retainpdf-quote.ts';
 
 // A passage quoted from RetainPDF: its translation as the note's own text, after a link to where it is
 // (`retainpdf:<job>/<block>?page&document`); a block quoted before (```retainpdf) still read.

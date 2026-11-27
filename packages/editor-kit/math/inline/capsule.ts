@@ -1,6 +1,6 @@
 /*
  * Behaviour after ArcMD (https://github.com/Ciao1019/ArcMD), internal/editor/inline.go, MIT License
- * (its formula look follows Textus, https://github.com/CatVinci-Studio/Textus, MIT License).
+ * (its formula look follows Textus, https://github.com/CatVinci-RetainNote/Textus, MIT License).
  */
 import type { Mark } from '@milkdown/prose/model';
 import { TextSelection, type EditorState } from '@milkdown/prose/state';

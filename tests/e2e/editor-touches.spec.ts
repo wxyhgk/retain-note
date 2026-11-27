@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // The small touches after ArcMD: a task checked springs, a divider snaps to equal widths with a 50% · 50% pill, files
 // dragged over the article show where they go, and a picture dropped springs in with its room kept from the start and
@@ -47,7 +47,7 @@ function png(width: number, height: number): Buffer {
 
 test('a task checked springs and draws its tick in; with reduced motion it does not move', async ({ page }) => {
 	appendToFixture('\n- [ ] 第一件事\n- [ ] 第二件事\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const item = (text: string) => editor(page).locator('.milkdown-list-item-block', { hasText: text });
 	const first = item('第一件事');
 	await first.scrollIntoViewIfNeeded();
@@ -88,7 +88,7 @@ test('a task checked springs and draws its tick in; with reduced motion it does 
 
 test('a copy button pops when clicked; a key is drawn as a keycap and inline code on a faint fill', async ({ page }) => {
 	appendToFixture('\n按 <kbd>⌘</kbd> 和 `code` 试试。\n\n```python\nprint(1)\n```\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const kbd = editor(page).locator('kbd', { hasText: '⌘' });
 	await kbd.scrollIntoViewIfNeeded();
 	expect(await kbd.evaluate((node) => getComputedStyle(node).boxShadow)).toMatch(/1\.5px/u);
@@ -118,7 +118,7 @@ test('a copy button pops when clicked; a key is drawn as a keycap and inline cod
 
 test('two columns dragged near equal widths snap there, a 50% · 50% pill over the gap; written as equal', async ({ page }) => {
 	appendToFixture('\n<div class="columns">\n<div style="flex: 1.4">\n\n左栏\n\n</div>\n<div style="flex: 0.6">\n\n右栏\n\n</div>\n</div>\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const columns = editor(page).locator('.columns').first();
 	await columns.scrollIntoViewIfNeeded();
 	const column = (index: number) => columns.locator('> .column').nth(index);
@@ -148,7 +148,7 @@ test('two columns dragged near equal widths snap there, a 50% · 50% pill over t
 
 test('a table column dragged near the width of the next snaps to it, with the pill; the widths kept equal', async ({ page }) => {
 	appendToFixture('\n<!-- colwidths: 120 200 80 -->\n| 名字 | 说明 | 数 |\n| --- | --- | --- |\n| 甲 | 一段说明 | 1 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const table = editor(page).locator('.milkdown-table-block table.children');
 	await table.scrollIntoViewIfNeeded();
 	const cell = table.locator('td').first();
@@ -175,7 +175,7 @@ test('a table column dragged near the width of the next snaps to it, with the pi
 });
 
 test('a picture dragged over the article shows where it goes; dropped, it keeps its room before it loads and its caption takes the caret', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	// The picture slow to come, so that the article is seen before it is loaded.
 	await page.route('**/files/img/**', async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 1200));

@@ -2,7 +2,7 @@
  * The key a saved 3D view is stored under in `article.views.json`: a hash of
  * the format and what identifies the molecule, its source text or, for an
  * `@file` block, the path as written. The browser saves views under it and
- * the Studio server moves them when a file is renamed, so both use this one.
+ * the RetainNote server moves them when a file is renamed, so both use this one.
  * @param {string} format
  * @param {string} identity
  * @returns {string}

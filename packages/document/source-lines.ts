@@ -1,5 +1,5 @@
 import { alignBodyBlocks } from './merge.ts';
-import { parseMarkdownBodyBlocks, parseStudioDocument } from './parse.ts';
+import { parseMarkdownBodyBlocks, parseRetainNoteDocument } from './parse.ts';
 import type { MarkdownBlockSlice } from './types.ts';
 
 /**
@@ -11,8 +11,8 @@ import type { MarkdownBlockSlice } from './types.ts';
  * up, and the file's blocks between the marks are the lines.
  */
 
-export const SELECTION_START = 'STUDIOSELECTIONSTARTMARK';
-export const SELECTION_END = 'STUDIOSELECTIONENDMARK';
+export const SELECTION_START = 'RETAINNOTESELECTIONSTARTMARK';
+export const SELECTION_END = 'RETAINNOTESELECTIONENDMARK';
 
 export type SourceLines = {
 	/** The first line, counting from 1, in the whole file (properties and all). */
@@ -31,7 +31,7 @@ function lineAt(source: string, offset: number): number {
 
 /** The lines of `source` the marks in `marked` (the editor's body, as Markdown) stand around; null when they cannot be told. */
 export function sourceLinesOf(source: string, marked: string): SourceLines | null {
-	const blocks = parseStudioDocument(source).body.blocks.filter((block) => block.kind !== 'whitespace');
+	const blocks = parseRetainNoteDocument(source).body.blocks.filter((block) => block.kind !== 'whitespace');
 	const edited = parseMarkdownBodyBlocks(marked);
 	const first = edited.findIndex((block) => block.raw.includes(SELECTION_START));
 	const last = edited.findIndex((block) => block.raw.includes(SELECTION_END));
@@ -62,7 +62,7 @@ export function sourceLinesOf(source: string, marked: string): SourceLines | nul
  * changed matches none of its blocks: those between the kept neighbours stand for it.
  */
 export function shownBlocksOf(source: string, from: number, to: number, shown: readonly string[]): { first: number; last: number } | null {
-	const document = parseStudioDocument(source);
+	const document = parseRetainNoteDocument(source);
 	const blocks = document.body.blocks.filter((block) => block.kind !== 'whitespace');
 	if (!blocks.length || !shown.length) return null;
 	const lineOf = (offset: number) => lineAt(source, offset);

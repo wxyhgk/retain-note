@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, paste, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Links as Notion takes them (link-embeds.ts): an address pasted alone on its line offers what the plugins make of
 // it, a video's player before a bookmark's card; a line that is only a link and those blocks turn into one another.
@@ -31,7 +31,7 @@ async function newLine(page: Page): Promise<void> {
 }
 
 test('a video link pasted alone on its line offers its player first; ↩ takes it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await newLine(page);
 	await paste(page, { text: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42' });
 	await expect(offered(page).getByRole('menuitem')).toHaveText(['视频', '网页书签', '保持链接']);
@@ -43,7 +43,7 @@ test('a video link pasted alone on its line offers its player first; ↩ takes i
 });
 
 test('any page’s link pasted alone becomes its card, the page read; ↓ ↩ chooses another', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await newLine(page);
 	await paste(page, { text: 'https://example.com/paper' });
 	await expect(offered(page).getByRole('menuitem')).toHaveText(['网页书签', '保持链接']);
@@ -63,7 +63,7 @@ test('any page’s link pasted alone becomes its card, the page read; ↓ ↩ ch
 });
 
 test('typing on (or Esc) leaves the link as it is, the key going to the text; in a sentence nothing is offered', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await newLine(page);
 	await paste(page, { text: 'https://example.com/a' });
 	await expect(offered(page)).toBeVisible();
@@ -87,7 +87,7 @@ test('typing on (or Esc) leaves the link as it is, the key going to the text; in
 
 test('a line that is only a link turns into its card or player from the block menu, and back', async ({ page }) => {
 	appendToFixture('\n[B 站演示](https://www.bilibili.com/video/BV1GJ411x7h7)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const menu = page.locator('.milkdown-block-menu');
 	const openMenuOf = async (target: ReturnType<typeof editor>) => {
 		await target.hover();

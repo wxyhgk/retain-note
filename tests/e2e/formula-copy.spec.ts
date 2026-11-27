@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, caretAfter, displayFormulas, editor, inlineFormulas, openStudio, paste, resetFixture, savedMarkdown } from './studio.ts';
+import { appendToFixture, caretAfter, displayFormulas, editor, inlineFormulas, openRetainNote, paste, resetFixture, savedMarkdown } from './retainnote.ts';
 
 // Copied from the editor, formulas go into the HTML as MathML (formula-copy.ts): Word makes equations of them. The plain
 // text stays the Markdown, and the HTML pasted back into the editor is the same formulas again.
@@ -35,7 +35,7 @@ async function copyBetween(page: Page, from: string, to: string): Promise<{ html
 
 test('copied formulas are MathML in the HTML, Markdown in the text, and the same formulas pasted back', async ({ page }) => {
 	appendToFixture('\n复制开始 $a^2$ 这里。\n\n$$\n\\frac{1}{2}\n$$\n\n复制结束。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const inline = await inlineFormulas(page).count();
 	const display = await displayFormulas(page).count();
 	const copied = await copyBetween(page, '复制开始', '复制结束');

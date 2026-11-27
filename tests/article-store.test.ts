@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ArticleStore } from '../src/studio/state/article-store.ts';
+import { ArticleStore } from '../src/retainnote/state/article-store.ts';
 
 test('ArticleStore holds the source and its revision state', () => {
 	const store = new ArticleStore();

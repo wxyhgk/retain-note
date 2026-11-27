@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { caretAfter, displayFormulas, editor, inlineFormulas, openStudio, popup, popupInput, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { caretAfter, displayFormulas, editor, inlineFormulas, openRetainNote, popup, popupInput, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 /**
  * Formulas written as ArcMD writes them: an inline formula being written stays drawn in its line (the capsule), its
@@ -9,7 +9,7 @@ import { caretAfter, displayFormulas, editor, inlineFormulas, openStudio, popup,
 
 test.beforeEach(async ({ page }) => {
 	resetFixture();
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 const bar = (page: Page) => editor(page).locator('.pm-math-bar');

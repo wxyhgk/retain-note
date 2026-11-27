@@ -17,7 +17,7 @@ test('a turn’s tokens as its agent says them; nothing said, nothing noted', ()
 
 test('pi’s turn: its model and cost with the tokens', () => {
 	const { noted, meter: m } = meter();
-	m.turnUsed({ usage: { inputTokens: 1, outputTokens: 2 }, _meta: { studio: { model: 'deepseek-flash', cost: { amount: 0.01, currency: 'CNY' } } } });
+	m.turnUsed({ usage: { inputTokens: 1, outputTokens: 2 }, _meta: { retainnote: { model: 'deepseek-flash', cost: { amount: 0.01, currency: 'CNY' } } } });
 	assert.deepEqual(noted, [{ model: 'deepseek-flash', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0.01, currency: 'CNY', turn: true }]);
 });
 

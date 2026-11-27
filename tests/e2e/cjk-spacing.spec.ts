@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // 中英文之间加空格 (SiYuan's 优化排版): only when asked, from the page's ⋯; code and formulas left as they are; one ⌘Z.
 
@@ -8,7 +8,7 @@ test.beforeEach(() => resetFixture());
 
 test('the page menu puts a space between Chinese and Latin words, not in code, not doubled; ⌘Z takes them all back', async ({ page }) => {
 	appendToFixture('\n用B3LYP算了3个构象，`code中文A`和**粗体B3LYP**结尾，已有 ORCA 空格\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '中英文之间加空格' }).click();
 	await expect(page.getByText(/^加了 \d+ 处空格/u)).toBeVisible();

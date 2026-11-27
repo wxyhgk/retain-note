@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editFixture, editor, openStudio, resetFixture, writeFixtureFile } from './studio.ts';
+import { appendToFixture, editFixture, editor, openRetainNote, resetFixture, writeFixtureFile } from './retainnote.ts';
 
 // The text being read stays where it is while things above it change: a code block put to sleep off screen, a
 // widget loading, a picture drawn, a block selected. Chrome keeps it there by itself (scroll anchoring); WebKit,
-// which shows the Studio in the Mac app, doesn't.
+// which shows the RetainNote in the Mac app, doesn't.
 
 test.beforeEach(() => resetFixture());
 
@@ -15,7 +15,7 @@ const PARAGRAPHS = Array.from({ length: 80 }, (_, i) => `第 ${i + 1} 段，用�
 /** The fixture with a widget and a long run of paragraphs after it, scrolled to the middle of those. */
 async function openLong(page: Page): Promise<void> {
 	appendToFixture(`\n${WIDGET}\n${PARAGRAPHS}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const frame = editor(page).locator('iframe.note-widget-frame');
 	await frame.scrollIntoViewIfNeeded();
 	await expect(frame).toBeVisible();
@@ -55,7 +55,7 @@ test('a code block put to sleep off screen keeps its height, and stays asleep', 
 	await expect(block.locator('iframe.note-widget-frame')).toBeVisible();
 });
 
-test('where the browser doesn’t anchor the scroll, the Studio does: text in view stays put when a block above changes height', async ({ page }) => {
+test('where the browser doesn’t anchor the scroll, the RetainNote does: text in view stays put when a block above changes height', async ({ page }) => {
 	await openLong(page);
 	// As in WebKit.
 	await page.locator('.editor-scroll').evaluate((scroller) => (scroller.style.overflowAnchor = 'none'));
@@ -81,7 +81,7 @@ test('where the browser doesn’t anchor the scroll, the Studio does: text in vi
 test('selecting a formula or a picture whole doesn’t move the article (a heading first in it stays where it is)', async ({ page }) => {
 	writeFixtureFile('img/plot.png', readFileSync(new URL('./fixtures/plot.png', import.meta.url)));
 	editFixture((markdown) => markdown.replace('\n开头段落', '\n# 开头的标题\n\n![势能面](./img/plot.png){width=40%}\n\n开头段落'));
-	await openStudio(page);
+	await openRetainNote(page);
 	const heading = editor(page).locator('h1', { hasText: '开头的标题' });
 	const top = () => heading.evaluate((h) => Math.round(h.getBoundingClientRect().top));
 	const before = await top();

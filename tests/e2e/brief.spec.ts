@@ -5,13 +5,13 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 设置 › AI › 简报和推荐: 每天简报 and 找你可能感兴趣的, each turned on, run now against stand-ins on this machine (DeepSeek's
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 const CHAT = 'chat-20261122-081500';
 const BRIEF = '**昨天做了什么**\n- 找到了苯加氢的过渡态。';
 
@@ -61,7 +61,7 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 	writeFileSync(join(chats(), CHAT, 'index.md'), '---\ntitle: "苯的过渡态"\n---\n\n```ask\n帮我找苯加氢的过渡态\n```\n\n找到了。\n');
 	const stand = await standIns();
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.model, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
 		// The test server asks arXiv's stand-in only when the settings name one of this machine.

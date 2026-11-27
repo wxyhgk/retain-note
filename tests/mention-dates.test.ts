@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dayOf, mentionDates } from '../src/studio/editor/mention-dates.ts';
+import { dayOf, mentionDates } from '../src/retainnote/editor/mention-dates.ts';
 
 const now = new Date(2026, 10, 30, 23, 30);
 

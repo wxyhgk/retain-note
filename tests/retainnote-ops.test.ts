@@ -1,0 +1,476 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { markdownSection } from '../src/retainnote/ops/markdown-section.mjs';
+import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
+import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
+
+// The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
+// MCP server (bin/retainnote-mcp.mjs), on a blog of their own.
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+type Ops = ReturnType<typeof createRetainNoteOps>;
+/** What read_page gives, whichever way it is asked (whole, a part, the outline, a section). */
+type PageRead = { source: string; length: number; from: number; next?: number; nextHeading?: string | null; outline: Array<{ depth: number; title: string }> };
+const readPage = (ops: Ops, args: Parameters<Ops['readPage']>[0]) => ops.readPage(args) as Promise<unknown> as Promise<PageRead>;
+
+function temporaryBlog(t: { after: (fn: () => void) => void }): string {
+	const blog = mkdtempSync(join(tmpdir(), 'retainnote-ops-'));
+	// Notes of their own too (apps/, settings…): never the author's, which this folder's .studio-local.json may name.
+	const notes = mkdtempSync(join(tmpdir(), 'retainnote-ops-notes-'));
+	process.env.RETAINNOTE_BLOG_DIR = blog;
+	process.env.RETAINNOTE_NOTES_DIR = notes;
+	t.after(() => {
+		rmSync(blog, { recursive: true, force: true });
+		rmSync(notes, { recursive: true, force: true });
+		delete process.env.RETAINNOTE_BLOG_DIR;
+		delete process.env.RETAINNOTE_NOTES_DIR;
+	});
+	return blog;
+}
+
+test('a heading’s section in Markdown runs to the next heading as high or higher, at the top level', () => {
+	const body = '前言。\n\n## 方法\n\n甲。\n\n### 细节\n\n乙。\n\n- ## 列表里的\n\n## 结果\n\n丙。\n';
+	const section = markdownSection(body, '方法')!;
+	assert.equal(body.slice(section.from, section.to), '## 方法\n\n甲。\n\n### 细节\n\n乙。\n\n- ## 列表里的\n\n');
+	assert.equal(section.text, '甲。\n\n### 细节\n\n乙。\n\n- ## 列表里的');
+	assert.equal(markdownSection(body, '列表里的'), null);
+	// A line in a formula is no heading.
+	const formula = '## 推导\n\n$$\n# 不是标题\n$$\n\n## 下一节\n';
+	assert.equal(markdownSection(formula, '推导')!.text, '$$\n# 不是标题\n$$');
+	assert.equal(markdownSection(formula, '不是标题'), null);
+});
+
+test('pages made, moved, split, merged, published, deleted and brought back through the operations', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const project = await ops.createPage({ title: '项目', body: '前言。\n\n## 计算方法\n\n先算一遍。\n\n## 结果\n\n结果。' });
+	assert.match(project.slug, /^note-\d{8}-\d{6}$/u);
+	const notes = await ops.createPage({ title: '杂记', parent: project.slug });
+	assert.deepEqual((await ops.pageTree()).map((page) => [page.title, page.children.map((child: { title: string }) => child.title)]), [['项目', ['杂记']]]);
+
+	const split = await ops.splitPage({ slug: project.slug, heading: '计算方法' });
+	const projectSource = (await readPage(ops, { slug: project.slug })).source;
+	assert.match(projectSource, new RegExp(`\\[计算方法\\]\\(/blog/${split.slug}/\\)\\n\\n## 结果`, 'u'));
+	assert.match((await readPage(ops, { slug: split.slug })).source, /先算一遍。\n$/u);
+	// Kept before each change: the link to 杂记 put in it, then the section split off.
+	assert.equal((await ops.listHistory({ slug: project.slug })).length, 2, 'the text before kept');
+
+	await ops.movePage({ slug: split.slug, parent: project.slug, before: notes.slug });
+	assert.deepEqual((await ops.pageTree())[0].children.map((child: { title: string }) => child.title), ['计算方法', '杂记']);
+
+	await ops.updatePage({ slug: split.slug, title: 'Computational Methods', description: '怎么算的' });
+	const published = await ops.publishPage({ slug: split.slug });
+	assert.equal(published.slug, 'computational-methods');
+	// The link to it in the page above follows it: its new address, and its new title (its words were its title).
+	assert.match((await readPage(ops, { slug: project.slug })).source, /\[Computational Methods\]\(\/blog\/computational-methods\/\)/u);
+
+	await ops.mergePage({ slug: 'computational-methods' });
+	assert.match((await readPage(ops, { slug: project.slug })).source, /## Computational Methods\n\n先算一遍。/u);
+
+	const { trashed } = await ops.deletePage({ slug: project.slug });
+	assert.equal(trashed.length, 2, 'with the page under it');
+	assert.equal((await ops.listPages()).length, 0);
+	for (const entry of [...trashed].reverse()) await ops.restorePage({ trashed: entry });
+	assert.equal((await ops.listPages()).length, 2);
+	assert.ok(readFileSync(join(blog, project.slug, 'index.md'), 'utf8'));
+});
+
+test('a long page read in parts, by its outline, or a section; pages listed by what they are; a check that says it passed', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const paragraph = `${'很长的一段。'.repeat(500)}\n\n`;
+	const body = ['## 一、引言', paragraph.repeat(8), '## 二、方法', paragraph.repeat(8), '### 细节', '一小节。', '## 三、结果', '完。'].join('\n\n');
+	const long = await ops.createPage({ title: '长文', body });
+	const short = await ops.createPage({ title: '短文', body: '短。', parent: long.slug });
+
+	// A short one, whole, as before.
+	const whole = await readPage(ops, { slug: short.slug });
+	assert.match(whole.source, /短。/u);
+	assert.equal(whole.next, undefined);
+	// A long one: a part, where the next begins, the heading after it.
+	const first = await readPage(ops, { slug: long.slug });
+	assert.ok(first.source.length <= 40_000 && first.length > 40_000);
+	assert.ok(first.source.endsWith('\n'), 'cut at a line’s end');
+	assert.equal(typeof first.next, 'number');
+	assert.equal(first.nextHeading, '细节');
+	const second = await readPage(ops, { slug: long.slug, offset: first.next });
+	assert.equal(second.from, first.next);
+	// Its outline; a section.
+	const { outline } = await readPage(ops, { slug: long.slug, outline: true });
+	assert.deepEqual(outline.map((entry: { depth: number; title: string }) => `${entry.depth} ${entry.title}`), ['2 一、引言', '2 二、方法', '3 细节', '2 三、结果']);
+	const section = await readPage(ops, { slug: long.slug, heading: '三、结果' });
+	assert.match(section.source, /^## 三、结果\n\n完。/u);
+	assert.equal(section.nextHeading, null);
+	await assert.rejects(readPage(ops, { slug: long.slug, heading: '没有这节' }), /没有标题「没有这节」/u);
+
+	// Listed by where they are, and whether drafts.
+	assert.deepEqual((await ops.listPages({ parent: long.slug })).map((page: { slug: string }) => page.slug), [short.slug]);
+	assert.deepEqual((await ops.listPages({ parent: '' })).map((page: { slug: string }) => page.slug), [long.slug]);
+	assert.equal((await ops.listPages({ draft: false })).length, 0);
+
+	// A check that found nothing says it passed.
+	const checked = await ops.checkPage({ slug: short.slug });
+	assert.equal(checked.ok, true);
+	assert.deepEqual(checked.issues, []);
+	// One page's git state (the blog here is in no repository).
+	assert.deepEqual(Object.keys(await ops.gitStatus({ slug: short.slug })).sort(), ['available', 'slug', 'state']);
+});
+
+test('the command line: one operation per command, JSON out, its mistakes said on stderr', async (t) => {
+	temporaryBlog(t);
+	// Each command a node of its own (most of a second each): those that wait for nothing run side by side.
+	const retainnote = (...args: string[]) =>
+		new Promise<string>((resolve, reject) => {
+			const child = execFile(process.execPath, [join(root, 'bin/retainnote.mjs'), ...args], { env: process.env, encoding: 'utf8' }, (error, stdout, stderr) =>
+				error ? reject(Object.assign(error, { stderr })) : resolve(stdout),
+			);
+			// Nothing given in (`--body -` reads an empty body), as execFileSync gave.
+			child.stdin?.end();
+		});
+	const said = (pattern: RegExp) => (error: { stderr: string }) => pattern.test(error.stderr);
+	const [help, moveHelp, made] = await Promise.all([
+		retainnote('help'),
+		retainnote('help', 'move-page'),
+		retainnote('create-page', '--title', '新页', '--body', '-').then(JSON.parse),
+		assert.rejects(retainnote('read-page'), said(/需要 --slug/u)),
+	]);
+	assert.match(help, /create-page/u);
+	assert.match(moveHelp, /--before/u);
+	assert.match(made.slug, /^note-/u);
+	// The executable provided on the terminal PATH.
+	const named = (...args: string[]) =>
+		new Promise<string>((resolve, reject) => {
+			execFile(join(root, 'bin', 'retainnote'), args, { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+		});
+	await Promise.all([
+		named('help').then((said) => assert.match(said, /^retainnote <命令>/u)),
+		named('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
+		retainnote('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
+		assert.rejects(retainnote('move-page', '--slug', made.slug, '--parent', 'nowhere'), said(/上级页面不存在/u)),
+	]);
+});
+
+test('the MCP server: initialize, the tools with their schemas, a call and its result', async (t) => {
+	temporaryBlog(t);
+	const server = spawn(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], { env: process.env });
+	t.after(() => server.kill());
+	const answers: Array<{ id: number; result?: any; error?: any }> = [];
+	let buffer = '';
+	server.stdout.on('data', (chunk) => {
+		buffer += chunk;
+		for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+			answers.push(JSON.parse(buffer.slice(0, at)));
+			buffer = buffer.slice(at + 1);
+		}
+	});
+	const ask = async (id: number, method: string, params?: unknown) => {
+		server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+		const deadline = Date.now() + 20_000;
+		while (Date.now() < deadline) {
+			const answer = answers.find((entry) => entry.id === id);
+			if (answer) return answer;
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		throw new Error(`no answer to ${method}`);
+	};
+	const init = await ask(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+	assert.equal(init.result.protocolVersion, '2025-06-18');
+	server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+	const tools = (await ask(2, 'tools/list')).result.tools;
+	const create = tools.find((tool: { name: string }) => tool.name === 'create_page');
+	assert.deepEqual(create.inputSchema.required, ['title']);
+	const made = (await ask(3, 'tools/call', { name: 'create_page', arguments: { title: '从 MCP 建的' } })).result;
+	assert.equal(made.isError, false);
+	assert.match(made.structuredContent.slug, /^note-/u);
+	const wrong = (await ask(4, 'tools/call', { name: 'read_page', arguments: {} })).result;
+	assert.equal(wrong.isError, true);
+	assert.equal((await ask(5, 'no/such')).error.code, -32601);
+});
+
+test('the author’s apps for an AI: listed from their folders; how one is now, asked of the RetainNote running', async (t) => {
+	const project = mkdtempSync(join(tmpdir(), 'retainnote-ops-apps-'));
+	const code = mkdtempSync(join(tmpdir(), 'retainnote-ops-code-'));
+	temporaryBlog(t);
+	// The author's apps in their notes; the RetainNote's own in its code.
+	process.env.RETAINNOTE_NOTES_DIR = project;
+	t.after(() => {
+		rmSync(project, { recursive: true, force: true });
+		rmSync(code, { recursive: true, force: true });
+		delete process.env.RETAINNOTE_URL;
+	});
+	const { mkdirSync, writeFileSync } = await import('node:fs');
+	mkdirSync(join(project, 'apps', 'mol'), { recursive: true });
+	writeFileSync(join(project, 'apps', 'mol', 'app.json'), JSON.stringify({ name: '分子', dev: { command: ['npm', 'run', 'dev'] }, blocks: [{ fence: 'molblock' }] }));
+	mkdirSync(join(project, 'apps', 'units'));
+	writeFileSync(join(project, 'apps', 'units', 'app.json'), JSON.stringify({ name: '换算' }));
+	mkdirSync(join(code, 'apps', 'library'), { recursive: true });
+	writeFileSync(join(code, 'apps', 'library', 'app.json'), JSON.stringify({ name: '代码库' }));
+	const ops = createRetainNoteOps({ root: code });
+	// By name, as the RetainNote lists them.
+	assert.deepEqual(await ops.listApps(), [
+		{ id: 'library', name: '代码库', description: '', kind: 'page', folder: join(code, 'apps', 'library'), blocks: [] },
+		{ id: 'mol', name: '分子', description: '', kind: 'project', folder: 'apps/mol', code: 'apps/mol', blocks: ['molblock'] },
+		{ id: 'units', name: '换算', description: '', kind: 'page', folder: 'apps/units', blocks: [] },
+	]);
+
+	// The RetainNote's answer (a stand-in here), the last of its output.
+	const { createServer } = await import('node:http');
+	const retainnote = createServer((request, response) => {
+		response.setHeader('content-type', 'application/json');
+		if (request.url !== '/api/retainnote/apps/mol/status') return response.writeHead(404).end(JSON.stringify({ error: '没有这个小程序' }));
+		response.end(JSON.stringify({ state: 'running', port: 5555, error: null, log: Array.from({ length: 100 }, (_, n) => `line ${n}`).join('\n'), errors: [{ when: 'now', message: 'TypeError: x is undefined' }] }));
+	});
+	await new Promise<void>((resolve) => retainnote.listen(0, '127.0.0.1', resolve));
+	t.after(() => retainnote.close());
+	process.env.RETAINNOTE_URL = `http://127.0.0.1:${(retainnote.address() as { port: number }).port}`;
+	const status = (await ops.appStatus({ id: 'mol' })) as { state: string; errors: Array<{ message: string }>; log: string };
+	assert.equal(status.state, 'running');
+	assert.equal(status.errors[0]!.message, 'TypeError: x is undefined');
+	assert.equal(status.log.split('\n').length, 60);
+	await assert.rejects(ops.appStatus({ id: 'nothing' }), /没有这个小程序/u);
+});
+
+test('代码仓库 for an AI: one of this machine found and added, one made, listed as the RetainNote lists them, one taken off', async (t) => {
+	const blog = temporaryBlog(t);
+	const { mkdirSync, writeFileSync } = await import('node:fs');
+	const home = `${blog}-home`;
+	t.after(() => {
+		rmSync(home, { recursive: true, force: true });
+		rmSync(`${blog}-repos`, { recursive: true, force: true });
+	});
+	const resume = join(home, 'Code', 'resume');
+	mkdirSync(join(resume, 'src'), { recursive: true });
+	writeFileSync(join(resume, 'README.md'), '# resume\n\n我的简历，LaTeX 写的。\n');
+	const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+	execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: resume, env });
+	execFileSync('git', ['add', '.'], { cwd: resume, env });
+	execFileSync('git', ['commit', '-q', '-m', '简历'], { cwd: resume, env });
+	const ops = createRetainNoteOps({ root });
+
+	const { found } = (await ops.addRepo({ found: true })) as { found: Array<{ path: string; name: string }> };
+	assert.deepEqual(found.map((each) => each.name), ['resume']);
+	await assert.rejects(ops.addRepo({}), /要给出仓库的路径/u);
+	await assert.rejects(ops.addRepo({ path: home }), /不是 git 仓库/u);
+	const { added } = (await ops.addRepo({ path: join(resume, 'src') })) as { added: { id: string; name: string; description: string } };
+	assert.deepEqual({ name: added.name, description: added.description }, { name: 'resume', description: '我的简历，LaTeX 写的。' });
+
+	const { created } = (await ops.createRepo({ name: 'ts-search', description: '找过渡态' })) as { created: { id: string; own: boolean } };
+	assert.equal(created.own, true);
+	const listed = (await ops.listRepos()) as Array<{ name: string }>;
+	assert.deepEqual(listed.map((each) => each.name).sort(), ['resume', 'ts-search']);
+
+	assert.deepEqual(await ops.removeRepo({ id: added.id }), { removed: true });
+	await assert.rejects(ops.removeRepo({ id: created.id }), /不在这里删/u);
+	assert.deepEqual(((await ops.listRepos()) as Array<{ name: string }>).map((each) => each.name), ['ts-search']);
+	// The command line has them too.
+	assert.match(execFileSync('node', [join(root, 'bin/retainnote.mjs'), 'help'], { env: { ...process.env, RETAINNOTE_BLOG_DIR: blog } }).toString(), /add-repo/u);
+});
+
+test('a database made and its rows changed through the operations: create_database, create_page and update_page with props', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug: project } = await ops.createPage({ title: '项目' });
+	// A database of its own, shown at the end of the page it is under.
+	const { slug: table, columns } = await ops.createDatabase({ title: '计算记录', parent: project, columns: [{ name: '方法', type: 'select' }, { name: '能量', type: 'number' }, { name: '收敛', type: 'checkbox' }] });
+	assert.deepEqual(columns.map((column: { name: string }) => column.name), ['方法', '能量', '收敛']);
+	assert.match(readFileSync(join(blog, table, 'index.md'), 'utf8'), /^type: database$/mu);
+	assert.ok(readFileSync(join(blog, project, 'index.md'), 'utf8').includes(`\`\`\`database\n{"source":"${table}"}\n\`\`\``));
+	assert.equal(((await ops.listPages({ parent: project })) as Array<{ slug: string; type?: string }>).find((page) => page.slug === table)?.type, 'database');
+	const made = await ops.createPage({ title: 'H2O', parent: table, props: { 方法: 'B3LYP', 能量: -76.41, 收敛: true, 备注: '' } });
+	const row = made.slug;
+	const written = () => readFileSync(join(blog, row, 'index.md'), 'utf8');
+	assert.doesNotMatch(written(), /^database:/mu);
+	assert.match(written(), /^props: \{ "方法": "B3LYP", "能量": -76\.41, "收敛": true \}$/mu);
+	// Values only for a row: the page above a database.
+	await assert.rejects(ops.createPage({ title: 'x', parent: project, props: { 方法: 'PBE0' } }), /只有数据库的行有 props/u);
+	// Not shown anywhere: a full-page database, from the command line too.
+	const quiet = JSON.parse(execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'create-database', '--title', '文献', '--parent', project, '--show', 'false', '--columns', '[{"name": "年份", "type": "number"}]'], { env: process.env, encoding: 'utf8' }));
+	assert.doesNotMatch(readFileSync(join(blog, project, 'index.md'), 'utf8'), new RegExp(quiet.slug, 'u'));
+	assert.deepEqual(quiet.columns, [{ name: '年份', type: 'number' }]);
+	// Only those given changed; null takes one away; the rest of the page as it was.
+	await ops.updatePage({ slug: row, props: { 能量: -76.42, 收敛: null } });
+	assert.match(written(), /^props: \{ "方法": "B3LYP", "能量": -76\.42 \}$/mu);
+	await ops.updatePage({ slug: row, props: { 方法: null, 能量: null } });
+	assert.doesNotMatch(written(), /props:/u);
+	await assert.rejects(ops.updatePage({ slug: row, props: ['B3LYP'] as unknown as Record<string, unknown> }), /props 要写成/u);
+	// On the command line, as JSON.
+	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'update-page', '--slug', row, '--props', '{"方法": "PBE0"}'], { env: process.env, encoding: 'utf8' });
+	assert.match(written(), /^props: \{ "方法": "PBE0" \}$/mu);
+});
+
+test('a page’s link put in the page above: at its end, at the end of a heading’s section, after a sentence’s paragraph', () => {
+	const body = '\n开头一段。\n\n## 计算方法\n\n用 B3LYP。\n\n### 基组\n\ndef2-SVP。\n\n```md\n## 不是标题\n```\n\n## 结果\n\n能量 -76.4。\n';
+	const link = '[基组的选择](/blog/basis/)';
+	assert.equal(withLinkAt(body, link), `${body}\n${link}\n`);
+	// The section's end: past its subsections and a fenced "##" (no heading), before the next heading of its level.
+	assert.equal(withLinkAt(body, link, '## 计算方法'), '\n开头一段。\n\n## 计算方法\n\n用 B3LYP。\n\n### 基组\n\ndef2-SVP。\n\n```md\n## 不是标题\n```\n\n[基组的选择](/blog/basis/)\n\n## 结果\n\n能量 -76.4。\n');
+	assert.equal(withLinkAt(body, link, '基组'), '\n开头一段。\n\n## 计算方法\n\n用 B3LYP。\n\n### 基组\n\ndef2-SVP。\n\n```md\n## 不是标题\n```\n\n[基组的选择](/blog/basis/)\n\n## 结果\n\n能量 -76.4。\n');
+	// After a sentence: the end of its paragraph.
+	assert.equal(withLinkAt(body, link, '用 B3LYP'), '\n开头一段。\n\n## 计算方法\n\n用 B3LYP。\n\n[基组的选择](/blog/basis/)\n\n### 基组\n\ndef2-SVP。\n\n```md\n## 不是标题\n```\n\n## 结果\n\n能量 -76.4。\n');
+	assert.throws(() => withLinkAt(body, link, '没有这句'), /没有「没有这句」/u);
+	assert.equal(withLinkAt('\n', link), `\n${link}\n`);
+});
+
+test('a page made under another is linked from it (where asked); a database’s row is not; edit_page changes a passage of the text only', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const page = (slug: string) => readFileSync(join(blog, slug, 'index.md'), 'utf8');
+	const { slug: project } = await ops.createPage({ title: '项目', body: '## 方法\n\n用 B3LYP。\n\n## 结果\n\n能量 -76.4。' });
+	const { slug: basis, linked } = await ops.createPage({ title: '基组的选择', parent: project, link_after: '方法' });
+	assert.equal(linked, true);
+	assert.match(page(project), new RegExp(`用 B3LYP。\\n\\n\\[基组的选择\\]\\(/blog/${basis}/\\)\\n\\n## 结果`, 'u'));
+	const { slug: end } = await ops.createPage({ title: '附录', parent: project });
+	assert.ok(page(project).trimEnd().endsWith(`[附录](/blog/${end}/)`));
+	await ops.createPage({ title: '不链', parent: project, link: false });
+	assert.doesNotMatch(page(project), /不链/u);
+	// Words not in the page above: nothing made.
+	const before = (await ops.listPages({ parent: project })).length;
+	await assert.rejects(ops.createPage({ title: 'x', parent: project, link_after: '没有这句' }), /link_after/u);
+	assert.equal((await ops.listPages({ parent: project })).length, before);
+	const { slug: table } = await ops.createDatabase({ title: '记录', parent: project, show: false });
+	await ops.createPage({ title: '一行', parent: table, props: {} });
+	assert.doesNotMatch(page(table), /一行/u);
+
+	// A passage changed, once; the properties as they were; what was there kept.
+	const properties = page(project).split('---')[1];
+	const edited = await ops.editPage({ slug: project, old: '能量 -76.4。', new: '能量 -76.41 Hartree。' });
+	assert.equal(edited.changed, 1);
+	assert.ok(edited.line > 1);
+	assert.match(page(project), /能量 -76\.41 Hartree。/u);
+	assert.equal(page(project).split('---')[1], properties);
+	assert.ok(((await ops.listHistory({ slug: project })) as unknown[]).length >= 1);
+	await assert.rejects(ops.editPage({ slug: project, old: '没有这段', new: 'x' }), /正文里没有这段/u);
+	await assert.rejects(ops.editPage({ slug: project, old: '## ', new: '### ' }), /有 2 处/u);
+	assert.equal((await ops.editPage({ slug: project, old: '## ', new: '### ', all: true })).changed, 2);
+	// Its properties are not its text: not found there.
+	await assert.rejects(ops.editPage({ slug: project, old: 'title:', new: 'x' }), /正文里没有这段/u);
+	// From the command line, the new text empty: taken away.
+	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'edit-page', '--slug', project, '--old', '用 B3LYP。', '--new', ''], { env: process.env, encoding: 'utf8' });
+	assert.doesNotMatch(page(project), /用 B3LYP/u);
+});
+
+test('semantic_search: what the RetainNote indexed, searched by meaning; with no model set, said how to set one', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	await assert.rejects(ops.semanticSearch({ query: '怎么确认过渡态' }), /设置 › AI › 按意思搜/u);
+
+	const { FakeEmbeddings } = await import('../src/retainnote/server/semantic/fake-embeddings.mjs');
+	const { EmbeddingSettings } = await import('../src/retainnote/server/semantic/embedding-settings.mjs');
+	const { SemanticIndex, semanticIndexFile } = await import('../src/retainnote/server/semantic/semantic-index.mjs');
+	const service = await new FakeEmbeddings().start();
+	t.after(() => service.stop());
+	const settings = new EmbeddingSettings(join(blog, '.retainnote-settings.json'));
+	await settings.set({ baseUrl: service.baseUrl, model: 'fake' });
+	const page = await ops.createPage({ title: '过渡态', body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
+	// As the RetainNote's server indexes them (the command never does).
+	const index = new SemanticIndex({ file: semanticIndexFile(blog), settings, blogRoot: blog });
+	t.after(() => index.close());
+	await index.refresh();
+
+	const found = (await ops.semanticSearch({ query: '确认过渡态 虚频', limit: 1 })) as { results: Array<Record<string, unknown>> };
+	assert.deepEqual(found.results.map(({ kind, slug, heading, title, passage }) => ({ kind, slug, heading, title, passage })), [{ kind: 'page', slug: page.slug, heading: '验证', title: '过渡态', passage: '确认过渡态：只有一个虚频。' }]);
+});
+
+test('search_pages (every word, from the words kept) and search_passages (the blocks that best answer, by words), under a page when asked', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const project = await ops.createPage({ title: '课题', body: '上面的页面。' });
+	const ts = await ops.createPage({ title: '过渡态', parent: project.slug, body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
+	await ops.createPage({ title: '杂记', body: '虚频是负的频率，过渡态要另说。\n\n```sh\n# 过渡态\n```' });
+
+	const pages = (await ops.searchPages({ query: '虚频 过渡态' })) as Array<{ slug: string; matches: Array<{ text: string; ranges: Array<[number, number]> }> }>;
+	assert.deepEqual(pages.map((page) => page.slug).sort(), [ts.slug, pages.find((page) => page.slug !== ts.slug)!.slug].sort());
+	assert.equal(pages.find((page) => page.slug === ts.slug)!.matches[0]!.text, '确认过渡态：只有一个虚频。');
+	// Kept for the next command: the notes' .retainnote-cache/.
+	assert.ok(existsSync(join(blog, '.retainnote-cache', 'text-index.json')));
+
+	const { passages } = (await ops.searchPassages({ query: '怎么确认过渡态' })) as { passages: Array<{ slug: string; heading?: string; from: number; text: string }> };
+	// Its lines as counted in the whole file.
+	const line = readFileSync(join(blog, ts.slug, 'index.md'), 'utf8').split('\n').indexOf('确认过渡态：只有一个虚频。') + 1;
+	assert.deepEqual({ ...passages[0], score: undefined }, { slug: ts.slug, title: '过渡态', heading: '验证', from: line, to: line, text: '确认过渡态：只有一个虚频。', score: undefined });
+	const under = (await ops.searchPassages({ query: '虚频', scope: project.slug })) as { passages: Array<{ slug: string }> };
+	assert.deepEqual(under.passages.map((passage) => passage.slug), [ts.slug]);
+	assert.match(String(((await ops.searchPassages({ query: '没有的东西' })) as { note?: string }).note), /search_pages/u);
+	await assert.rejects(ops.searchPassages({ query: '虚频', scope: 'no-such-page' }), /no-such-page/u);
+});
+
+test('tell_author: what the AI tells the author, given to the RetainNote running (its conversation by default); `retainnote tell "标题"`; read_conversation', async (t) => {
+	const blog = temporaryBlog(t);
+	t.after(() => {
+		delete process.env.RETAINNOTE_URL;
+		delete process.env.RETAINNOTE_CONVERSATION;
+	});
+	// No RetainNote running: said so.
+	process.env.RETAINNOTE_URL = '';
+	const lone = createRetainNoteOps({ root: blog });
+	await assert.rejects(lone.tellAuthor({ title: '算完了' }), /RetainNote 没有开着/u);
+
+	// The RetainNote's answer (a stand-in here): what it was asked, kept.
+	const { createServer } = await import('node:http');
+	const asked: Array<{ url: string; type: string; body: Record<string, unknown> }> = [];
+	const retainnote = createServer((request, response) => {
+		let text = '';
+		request.on('data', (chunk) => (text += chunk));
+		request.on('end', () => {
+			const body = JSON.parse(text || '{}');
+			asked.push({ url: request.url ?? '', type: String(request.headers['content-type']), body });
+			response.setHeader('content-type', 'application/json');
+			if (body.title === '太多') return response.writeHead(429).end(JSON.stringify({ error: '发得太勤了，这条没有发出去' }));
+			response.end(JSON.stringify({ result: 'sent', said: '已告诉作者' }));
+		});
+	});
+	await new Promise<void>((resolve) => retainnote.listen(0, '127.0.0.1', resolve));
+	t.after(() => retainnote.close());
+	const url = `http://127.0.0.1:${(retainnote.address() as { port: number }).port}`;
+	process.env.RETAINNOTE_URL = url;
+	process.env.RETAINNOTE_CONVERSATION = 'chat-20261123-090000';
+	const ops = createRetainNoteOps({ root });
+	assert.deepEqual(await ops.tellAuthor({ title: '优化跑完了', body: '能垒 12.3', urgent: true }), { result: 'sent', said: '已告诉作者', conversation: 'chat-20261123-090000' });
+	assert.deepEqual(asked[0], { url: '/api/retainnote/notify/tell', type: 'application/json', body: { title: '优化跑完了', body: '能垒 12.3', urgent: true, conversation: 'chat-20261123-090000' } });
+	// Another conversation named; pi's, given as its own (pi-agent.mjs): that one.
+	await ops.tellAuthor({ title: '别的', conversation: 'chat-other' });
+	assert.equal(asked[1]!.body.conversation, 'chat-other');
+	const pi = createRetainNoteOps({ root, conversation: 'chat-pi', url });
+	await pi.tellAuthor({ title: 'pi 的' });
+	assert.equal(asked[2]!.body.conversation, 'chat-pi');
+	await assert.rejects(ops.tellAuthor({ title: '太多' }), /发得太勤了/u);
+
+	// On the command line: `retainnote tell "标题" --body …`, as `tell-author --title`.
+	const said = await new Promise<string>((resolve, reject) => {
+		execFile(join(root, 'bin', 'retainnote'), ['tell', '命令行告诉你', '--body', '细节'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+	});
+	assert.equal(JSON.parse(said).result, 'sent');
+	assert.deepEqual(asked.at(-1)!.body, { title: '命令行告诉你', body: '细节', urgent: false, conversation: 'chat-20261123-090000' });
+
+	// read_conversation: the last turns of one kept in chats/ (beside blog/).
+	const { mkdirSync, writeFileSync } = await import('node:fs');
+	// The conversations beside the folder of articles (bundle-paths.mjs chatsRootOf: `<blog>-chats` for one not named blog).
+	const chat = join(`${blog}-chats`, 'chat-20261123-090000', 'ai');
+	mkdirSync(chat, { recursive: true });
+	t.after(() => rmSync(`${blog}-chats`, { recursive: true, force: true }));
+	const items = [
+		{ kind: 'user', id: 'u1', text: '先算 opt' },
+		{ kind: 'message', id: 'm1', text: '好，开始。' },
+		{ kind: 'tool', id: 't1', title: 'xtb', toolKind: 'execute', status: 'completed', content: [], locations: [], rawInput: { command: 'xtb' }, output: '', exitCode: 0 },
+		{ kind: 'message', id: 'm2', text: '能量 -76.4' },
+		{ kind: 'notified', id: 'n1', notice: 'job', title: '计算完成：opt', body: '用时 2 分', at: Date.parse('2026-11-23T09:05:00Z'), page: 'hf' },
+		{ kind: 'user', id: 'u2', text: '再算频率' },
+		{ kind: 'error', id: 'e1', message: 'xtb 没找到\n细节' },
+	];
+	writeFileSync(join(chat, 'conversation.json'), JSON.stringify({ id: 'chat-20261123-090000', title: '算能垒', agent: { id: 'pi', name: 'pi' }, cwd: blog, created: '2026-11-23T09:00:00Z', updated: '2026-11-23T09:10:00Z', items }));
+	const read = (await createRetainNoteOps({ root }).readConversation({ id: 'chat-20261123-090000', turns: 5 })) as { title: string; total: number; turns: Array<Record<string, unknown>> };
+	assert.equal(read.title, '算能垒');
+	assert.equal(read.total, 2);
+	assert.deepEqual(read.turns, [
+		{ said: '先算 opt', answer: '能量 -76.4', tools: 1, notices: [{ title: '计算完成：opt', body: '用时 2 分', at: '2026-11-23T09:05:00.000Z', page: 'hf' }] },
+		{ said: '再算频率', tools: 0, ended: 'xtb 没找到' },
+	]);
+	await assert.rejects(createRetainNoteOps({ root }).readConversation({ id: 'chat-20990101-000000' }), /没有这个对话/u);
+});

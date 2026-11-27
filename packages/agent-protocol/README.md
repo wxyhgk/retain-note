@@ -11,5 +11,5 @@ AI 面板里一段对话的数据长什么样：**只有类型**，服务器（�
 
 规矩：
 - 只放类型（`export type`），不放代码，不引用任何别的包。
-- 前台（`src/studio/`）从这里 `import type`；`src/studio/api/conversations.ts` 也把它们转出，老代码照旧能从那里拿。
+- 前台（`src/retainnote/`）从这里 `import type`；`src/retainnote/api/conversations.ts` 也把它们转出，老代码照旧能从那里拿。
 - `ServerConversationEvent` 是服务器发出的事件。`ConversationEvent` 还包含浏览器断线时生成的 `lost`。运行 `npx tsc --noEmit -p .` 会检查服务端的事件构造（`packages/agents/conversation-events.ts`、`transcript.mjs`）和前端的消费代码。

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, paste, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // Writing as in Notion: Markdown typed at the start of a line turns the line into its block, marks typed
 // around text apply them, and Enter, ⌫ and Tab on empty or listed lines do what one means.
@@ -15,7 +15,7 @@ async function save(page: Page): Promise<string> {
 
 /** The caret on a new empty line after the fixture's last paragraph. */
 async function newLine(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');

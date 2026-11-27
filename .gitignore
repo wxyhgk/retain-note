@@ -28,20 +28,20 @@ test-results-mac.log
 playwright-report/
 
 # this machine's own: where the notes are (notes-root.mjs)
+.retainnote-local.json
 .studio-local.json
-# what the Studio builds for itself (the server's address, RetainMol's page, checkpoints of apps)
+# what the RetainNote builds for itself (the server's address, RetainMol's page, checkpoints of apps)
 .retainnote-cache/
 .studio-cache/
 # where a project app is on this machine (apps/<名字>/app.local.json)
 apps/*/app.local.json
 
-# notes kept in this folder (when .studio-local.json names none, the Studio's notes are here): the author's, never
-# this repository's
+# Local note data when no separate notes folder is configured.
 /blog/
 /chats/
 /repos/
 /templates/
 .studio-trash/
-.studio-settings.json
+.retainnote-settings.json
 .studio-jobs.json
 .agents/memory/

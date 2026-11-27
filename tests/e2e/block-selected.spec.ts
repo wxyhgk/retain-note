@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Blocks selected, as SiYuan has them: the menu acts on all of them, a key typed by mistake loses
 // nothing, Tab stays in the editor.
@@ -12,7 +12,7 @@ const lines = (page: Page) => editor(page).locator('> p').filter({ hasText: /^[�
 
 async function selectFirstTwo(page: Page) {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段落。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');

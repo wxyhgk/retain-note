@@ -2,11 +2,11 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { openStudio, resetFixture, workspaceMenu } from './studio.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 设置: 语言, the AI's (模型和账号, 识别图片, 用量, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
 test.beforeEach(() => {
 	resetFixture();
@@ -15,7 +15,7 @@ test.beforeEach(() => {
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
 test('one 设置 in the workspace menu: its parts in a column, found by a search, each shown beside it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#workspace-menu').click();
 	// The three that were in the menu are one now.
 	await expect(page.locator('#open-settings')).toHaveText('设置');
@@ -26,7 +26,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 	const nav = dialog.locator('nav [data-section]');
 	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', '高级', 'Notion', 'QQ 和主动消息', '插件', '文件检查', '存储占用', '出错记录']);
 	// 语言 first, the search with the keys.
-	await expect(dialog.locator('#settings-locale #studio-locale')).toBeVisible();
+	await expect(dialog.locator('#settings-locale #retainnote-locale')).toBeVisible();
 	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('语言');
 	await expect(dialog.locator('#settings-search')).toBeFocused();
 
@@ -61,7 +61,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 });
 
 test('设置 › AI › 高级: Claude Code and Codex beside pi in the AI panel, each on or off', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
 	await dialog.locator('nav [data-section="ai-advanced"]').click();

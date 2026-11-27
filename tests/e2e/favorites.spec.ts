@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // 常用: pages starred (☆ in the bar, a page's menu), at the top of the left column; kept on this machine.
 
 test.beforeEach(() => resetFixture());
 
 test('a page starred from the bar is in 常用, opened from there, and unstarred from its menu or the tree’s', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const favorites = page.locator('#favorites');
 	await expect(favorites).toHaveCount(0);
 	const star = page.locator('#page-favorite');

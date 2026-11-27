@@ -1,9 +1,9 @@
 # 给大模型用的接口
 
-AI 可以通过两种方式操作博客的页面，功能完全一样，背后是同一套代码（`src/studio/ops/`）：
+AI 可以通过两种方式操作博客的页面，功能完全一样，背后是同一套代码（`src/retainnote/ops/`）：
 
 - **MCP 服务**：Claude Code 等支持 MCP 的工具直接调用，每个工具的参数都有说明。
-- **`retainnote` 命令**：在终端里运行，结果是 JSON。你自己也能用。旧名字 `studio` 是同一个命令（以前的笔记、技能里写的 `studio <命令>` 照样能用）。
+- **`retainnote` 命令**：在终端里运行，结果是 JSON。你自己也能用。
 
 两者都直接操作 `blog/` 里的文件，RetainNote 开不开都能用。RetainNote 开着时会照常发现改动；改的是正打开的那篇时，会把改动逐处标出来让你接受或拒绝。
 
@@ -11,35 +11,35 @@ AI 可以通过两种方式操作博客的页面，功能完全一样，背后�
 
 ## MCP 服务
 
-项目根目录的 `.mcp.json` 登记了一个叫 `studio` 的服务。在项目根目录启动 Claude Code：
+项目根目录的 `.mcp.json` 登记了一个叫 `retainnote` 的服务。在项目根目录启动 Claude Code：
 
 ```sh
 cd <项目根目录>
 claude
 ```
 
-第一次会问要不要启用这个项目的 MCP 服务，选「是」。之后用 `/mcp` 可以看到它和它的工具。AI 需要时会自己调用，你也可以直接说「用 studio 的工具在这篇下面建三个子页面」。
+第一次会问要不要启用这个项目的 MCP 服务，选「是」。之后用 `/mcp` 可以看到它和它的工具。AI 需要时会自己调用，你也可以直接说「用 retainnote 的工具在这篇下面建三个子页面」。
 
 > 如果在某篇文章的文件夹里启动 Claude Code，它可能找不到根目录的 `.mcp.json`。这时回到根目录启动，或者让 AI 用下面的 `retainnote` 命令。
 
-服务本身是 `bin/studio-mcp.mjs`（stdio，JSON-RPC 2.0），不依赖额外的包。别的 MCP 客户端也可以这样登记：
+服务本身是 `bin/retainnote-mcp.mjs`（stdio，JSON-RPC 2.0），不依赖额外的包。别的 MCP 客户端也可以这样登记：
 
 ```json
 {
   "mcpServers": {
-    "retainnote": { "type": "stdio", "command": "node", "args": ["<项目根目录>/bin/studio-mcp.mjs"] }
+    "retainnote": { "type": "stdio", "command": "node", "args": ["<项目根目录>/bin/retainnote-mcp.mjs"] }
   }
 }
 ```
 
 ## `retainnote` 命令
 
-RetainNote 的终端里直接有 `retainnote` 命令（`bin/retainnote`），`studio` 是它的旧名字，两个一样。在别的终端里，在项目根目录用：
+RetainNote 的终端里直接有 `retainnote` 命令（`bin/retainnote`）。在别的终端里，在项目根目录用：
 
 ```sh
-node bin/studio.mjs <命令> [--参数 值 …]
+node bin/retainnote.mjs <命令> [--参数 值 …]
 # 或
-npm run retainnote -- <命令> [--参数 值 …]   # npm run studio 也行
+npm run retainnote -- <命令> [--参数 值 …]
 ```
 
 - `retainnote help`：列出全部命令；`retainnote help <命令>`：看它的参数。
@@ -128,4 +128,4 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 
 ## 加一个新操作
 
-在 `src/studio/ops/studio-ops.mjs` 里写好操作，再在 `src/studio/ops/operations.mjs` 的表里加一项（名字、说明、参数的 JSON schema、怎么调用）。命令行和 MCP 都从这张表读，不用分别改。测试在 `tests/studio-ops.test.ts`。
+在 `src/retainnote/ops/retainnote-ops.mjs` 里写好操作，再在 `src/retainnote/ops/operations.mjs` 的表里加一项（名字、说明、参数的 JSON schema、怎么调用）。命令行和 MCP 都从这张表读，不用分别改。测试在 `tests/retainnote-ops.test.ts`。

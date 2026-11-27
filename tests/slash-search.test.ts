@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { addSearchWords, pinyinWords } from '../src/studio/editor/slash-search.ts';
+import { addSearchWords, pinyinWords } from '../src/retainnote/editor/slash-search.ts';
 
 test('a Chinese name is found by its pinyin, whole and by initials', () => {
 	assert.deepEqual(pinyinWords('代码'), ['daima', 'dm']);
@@ -20,7 +20,7 @@ test('every item gets its pinyin, and Crepe’s own items their English names', 
 	const groups = [
 		{ key: 'text', items: [{ key: 'h2', label: '标题 2' as string, keywords: undefined as string[] | undefined }] },
 		{ key: 'notion', items: [{ key: 'callout', label: '提示块', keywords: ['callout'] }] },
-		// An item of the Studio's own under a key Crepe also uses takes none of Crepe's words.
+		// An item of the RetainNote's own under a key Crepe also uses takes none of Crepe's words.
 		{ key: 'science', items: [{ key: 'code', label: '化学 SMILES', keywords: ['smiles'] }] },
 	];
 	addSearchWords({ build: () => groups });

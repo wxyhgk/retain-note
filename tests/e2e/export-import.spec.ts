@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 
-import { appendToFixture, openStudio, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './studio.ts';
+import { appendToFixture, openRetainNote, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // 导出 Markdown (article-export.mjs) and 导入 Markdown (article-import.mjs).
 
@@ -11,9 +11,9 @@ test.beforeEach(() => resetFixture());
 test('⋯ › 导出 Markdown: a page with files is a zip of its .md and its files; with the pages under it, theirs too', async ({ page }) => {
 	writeFixtureFile('assets/opt.py', 'x = 1\n');
 	appendToFixture('\n脚本：[opt.py](./assets/opt.py)\n');
-	writeArticle('export-child', '---\ntitle: 子页面\npubDate: 2026-10-01\ndraft: true\nparent: studio-fixture\n---\n\n子页面的正文。\n');
+	writeArticle('export-child', '---\ntitle: 子页面\npubDate: 2026-10-01\ndraft: true\nparent: retainnote-fixture\n---\n\n子页面的正文。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.locator('#page-menu').click();
 		const saving = page.waitForEvent('download');
 		await page.getByRole('menuitem', { name: '导出 Markdown', exact: true }).click();
@@ -42,7 +42,7 @@ const blogFolders = () => readdirSync(process.env.RETAINNOTE_BLOG_DIR!).filter((
 test('导入 Markdown 文件: .md files and the picture they show, made pages; the first opened, the picture there', async ({ page }) => {
 	const before = blogFolders();
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.locator('#workspace-menu').click();
 		const choosing = page.waitForEvent('filechooser');
 		await page.locator('#import-markdown-files').click();
@@ -51,7 +51,7 @@ test('导入 Markdown 文件: .md files and the picture they show, made pages; t
 			{ name: '另一条.md', mimeType: 'text/markdown', buffer: Buffer.from('另一条的正文。\n') },
 			{ name: 'plot.png', mimeType: 'image/png', buffer: readFileSync(new URL('./fixtures/plot.png', import.meta.url)) },
 		]);
-		await expect(page.locator('.studio-toast')).toContainText('导入了 2 个页面、1 个文件');
+		await expect(page.locator('.retainnote-toast')).toContainText('导入了 2 个页面、1 个文件');
 		// The first of them (by name) opened.
 		await expect(page.locator('#breadcrumb-title')).toHaveText('导入的笔记');
 		await expect(page.locator('#article-list .page-row', { hasText: '另一条' })).toBeVisible();
@@ -68,12 +68,12 @@ test('导入 Markdown 到这页下面: a zip (a Notion export) made pages under 
 	zip.file('Book 0123456789abcdef0123456789abcdef.md', '# 一本书\n\n[第一章](Book%200123456789abcdef0123456789abcdef/Ch%20fedcba9876543210fedcba9876543210.md)\n');
 	zip.file('Book 0123456789abcdef0123456789abcdef/Ch fedcba9876543210fedcba9876543210.md', '# 第一章\n\n正文。\n');
 	try {
-		await openStudio(page);
+		await openRetainNote(page);
 		await page.locator('#page-menu').click();
 		const choosing = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: '导入 Markdown 到这页下面…' }).click();
 		await (await choosing).setFiles([{ name: 'export.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) }]);
-		await expect(page.locator('.studio-toast')).toContainText('导入了 2 个页面');
+		await expect(page.locator('.retainnote-toast')).toContainText('导入了 2 个页面');
 		await expect(page.locator('#breadcrumb-title')).toHaveText('一本书');
 		await expect(page.locator('.page-path-link')).toHaveText(['RetainNote 测试夹具']);
 		const made = blogFolders().filter((folder) => !before.includes(folder));

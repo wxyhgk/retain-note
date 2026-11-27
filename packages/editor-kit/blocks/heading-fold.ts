@@ -12,7 +12,7 @@ import { t } from '@blog/i18n/index.mjs';
  *
  * Folded: an arrow left of the heading, pointed at (or always, when folded) to fold or unfold; what is under it
  * hidden. The caret going into what is hidden (a search, ↑↓) unfolds it. Kept with the article by its headings'
- * words (`foldedHeadings`, `foldHeadings`: the Studio keeps them on this machine).
+ * words (`foldedHeadings`, `foldHeadings`: the RetainNote keeps them on this machine).
  *
  * 只看这一节: the article shown as only that heading and its section, a bar over it to go back to all of it (or Esc).
  */

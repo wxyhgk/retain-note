@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from '../src/studio/ai/panel/tool-words.ts';
+import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from '../src/retainnote/ai/panel/tool-words.ts';
 
 const tool = (fields: Record<string, unknown>) => ({ kind: 'tool', id: 't', title: '', toolKind: 'execute', status: 'completed', content: [], locations: [], rawInput: null, output: '', exitCode: 0, ...fields }) as never;
 

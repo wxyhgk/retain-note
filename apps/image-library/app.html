@@ -295,7 +295,7 @@
 
 	/** To the note: at the picture when the note shows it, else the note itself. */
 	function jump(place) {
-		studio.openPage(place.slug, place.referenced && place.path ? { find: place.path } : {}).catch((error) => studio.toast(error.message));
+		retainnote.openPage(place.slug, place.referenced && place.path ? { find: place.path } : {}).catch((error) => retainnote.toast(error.message));
 	}
 
 	async function copyPicture(item) {
@@ -305,9 +305,9 @@
 			// Only PNG goes to the clipboard everywhere: others drawn into one first.
 			const png = blob.type === 'image/png' ? blob : await toPng(blob);
 			await navigator.clipboard.write([new ClipboardItem({ [type]: png })]);
-			studio.toast('已复制图片');
+			retainnote.toast('已复制图片');
 		} catch (error) {
-			studio.toast(`没能复制：${error.message}`);
+			retainnote.toast(`没能复制：${error.message}`);
 		}
 	}
 
@@ -322,7 +322,7 @@
 
 	async function load() {
 		try {
-			state.items = await studio.notes.images();
+			state.items = await retainnote.notes.images();
 		} catch (error) {
 			$('wall').textContent = `读不到笔记里的图片：${error.message}`;
 			return;
@@ -367,6 +367,6 @@
 			draw();
 		}
 	});
-	studio.notes.onChange(load);
+	retainnote.notes.onChange(load);
 	load();
 </script>

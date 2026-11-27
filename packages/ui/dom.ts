@@ -1,6 +1,6 @@
 /**
  * Making the page's elements by hand (the parts drawn without React: block cards and sheets, the Office viewer, the
- * Studio's own few), the same way everywhere.
+ * RetainNote's own few), the same way everywhere.
  */
 
 /** A `tag` element, of `className` when one is given, holding `text` when given. */

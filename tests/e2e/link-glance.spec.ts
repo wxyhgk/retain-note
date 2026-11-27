@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture, saveStatus, savedMarkdown, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
 
 // As SiYuan and Notion have it: a link to another page pointed at shows a card with the page's first words, or the
 // words under the heading it goes to; links go to a page's heading (`/blog/<slug>/#<id>`, the blog's id), written
@@ -32,7 +32,7 @@ test.beforeEach(() => {
 
 test('a link to a page, pointed at, shows its first words; one to a heading, the words under it; a click opens it there', async ({ page }) => {
 	appendToFixture('\n见 [目标页](/blog/target-page/) 和 [方法那节](/blog/target-page/#计算方法)。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const glance = page.locator('.link-glance');
 
 	const whole = editor(page).locator('a', { hasText: '目标页' });
@@ -61,7 +61,7 @@ test('a link to a page, pointed at, shows its first words; one to a heading, the
 
 test('[[ then 页面#: the page’s headings offered; the one chosen linked by the blog’s id, its words after the page’s', async ({ page }) => {
 	appendToFixture('\n## 本页小节\n\n小节的字。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.type(' 参见 [[');
@@ -83,5 +83,5 @@ test('[[ then 页面#: the page’s headings offered; the one chosen linked by t
 	await expect(finder.locator('.quick-find-item')).toHaveCount(1);
 	await expect(finder.locator('.quick-find-item')).toContainText('本页小节');
 	await page.keyboard.press('Enter');
-	await expect(editor(page).locator('a', { hasText: /^本页小节$/u })).toHaveAttribute('href', /\/studio-fixture\/#本页小节$/u);
+	await expect(editor(page).locator('a', { hasText: /^本页小节$/u })).toHaveAttribute('href', /\/retainnote-fixture\/#本页小节$/u);
 });

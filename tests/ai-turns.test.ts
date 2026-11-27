@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
-import { laidOut, rowKey, turnOf, turnsEnded } from '../src/studio/ai/panel/turn-layout.ts';
-import { cacheHitPercent, costText, durationText, perSecond, shortTokens, wholeTokens } from '../src/studio/ai/panel/turn-words.ts';
+import { laidOut, rowKey, turnOf, turnsEnded } from '../src/retainnote/ai/panel/turn-layout.ts';
+import { cacheHitPercent, costText, durationText, perSecond, shortTokens, wholeTokens } from '../src/retainnote/ai/panel/turn-words.ts';
 import { addTurnUsage } from '../packages/agents/usage-meter.mjs';
 
 const done = (fields: Partial<TurnRecord> = {}): TurnRecord => ({ startedAt: 0, endedAt: 63_400, ended: 'done', agent: { id: 'claude', name: 'Claude' }, model: { value: 'small', name: 'Small' }, ...fields });

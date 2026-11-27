@@ -15,12 +15,12 @@
 
 | # | 问题 | 位置 | 后果 |
 |---|---|---|---|
-| 1 | ~~在 RetainNote 里「提交」文章会把 `ai/` 一起提交（`git add -A -- blog/<slug>`，`.gitignore` 只排除了 `ai/history/`）~~ 已修 27df566 | `src/studio/server/articles/article-git.mjs:73` | 仓库 `wxyhgk.github.io` 是公开的：`ai/brief.md`，以及 ⌥↩ 时 AI 写的 `ai/work/` 脚本、数据、记录，推送后都公开 |
-| 2 | ~~小程序的 `studio.fetch` 不限制目标地址，能访问 `127.0.0.1:4321` 上 RetainNote 自己的接口。服务器发出的请求没有 Origin，所以安全检查直接放行~~ 已修 27df566 | `src/studio/server/apps/mini-apps.mjs`（`proxyFetch`） | 一个只有 `net` 权限的小程序，可以先改「AI 助手」的命令，再触发 ⌥↩，从而在本机执行任意命令；也能访问本机别的服务 |
-| 3 | ~~小程序的桥只认「这个 iframe」，不管里面现在是哪个页面~~ 已修 27df566 | `src/studio/panels/mini-apps.ts` | 小程序里点开的外部网页，也能用这个小程序的权限调桥 |
-| 4 | ~~`/studio-apps/…` 和 RetainNote 同一个来源，又没有加沙盒的 CSP~~ 已修 27df566；2026-10-28 作者要小程序不用沙盒，改成按 `Sec-Fetch-Site` 拒绝别的网站打开 | `src/plugins/studio-dev.mjs`（小程序文件的路由） | 任何网站 `window.open` 这个地址，小程序代码就以 RetainNote 的身份运行，能调用全部接口 |
-| 5 | ~~来源检查放行任何端口的 `http://localhost`~~ 已修 27df566 | `studio-dev.mjs` 的安全检查 | 本机别的开发服务器上的页面，也能读、写 RetainNote 接口（终端、AI 助手、⌥↩ 都在其中） |
-| 6 | ~~`.studio-settings.json` 有五个模块各自读、改、写，没有统一的锁；AI 助手保存时还把文件权限从 600 改成了 644~~ 已修 27df566 | `agent-settings.mjs`、`ai-settings.mjs`、`drive.mjs`、`compute-hosts.mjs`、`plugin-settings.mjs` | 存着 API key 的文件变成谁都能读；两处同时保存，有一方的设置会丢（资料库路径、AI key、计算服务器） |
+| 1 | ~~在 RetainNote 里「提交」文章会把 `ai/` 一起提交（`git add -A -- blog/<slug>`，`.gitignore` 只排除了 `ai/history/`）~~ 已修 27df566 | `src/retainnote/server/articles/article-git.mjs:73` | 仓库 `wxyhgk.github.io` 是公开的：`ai/brief.md`，以及 ⌥↩ 时 AI 写的 `ai/work/` 脚本、数据、记录，推送后都公开 |
+| 2 | ~~小程序的 `retainnote.fetch` 不限制目标地址，能访问 `127.0.0.1:4321` 上 RetainNote 自己的接口。服务器发出的请求没有 Origin，所以安全检查直接放行~~ 已修 27df566 | `src/retainnote/server/apps/mini-apps.mjs`（`proxyFetch`） | 一个只有 `net` 权限的小程序，可以先改「AI 助手」的命令，再触发 ⌥↩，从而在本机执行任意命令；也能访问本机别的服务 |
+| 3 | ~~小程序的桥只认「这个 iframe」，不管里面现在是哪个页面~~ 已修 27df566 | `src/retainnote/panels/mini-apps.ts` | 小程序里点开的外部网页，也能用这个小程序的权限调桥 |
+| 4 | ~~`/retainnote-apps/…` 和 RetainNote 同一个来源，又没有加沙盒的 CSP~~ 已修 27df566；2026-10-28 作者要小程序不用沙盒，改成按 `Sec-Fetch-Site` 拒绝别的网站打开 | `src/plugins/retainnote-dev.mjs`（小程序文件的路由） | 任何网站 `window.open` 这个地址，小程序代码就以 RetainNote 的身份运行，能调用全部接口 |
+| 5 | ~~来源检查放行任何端口的 `http://localhost`~~ 已修 27df566 | `retainnote-dev.mjs` 的安全检查 | 本机别的开发服务器上的页面，也能读、写 RetainNote 接口（终端、AI 助手、⌥↩ 都在其中） |
+| 6 | ~~`.retainnote-settings.json` 有五个模块各自读、改、写，没有统一的锁；AI 助手保存时还把文件权限从 600 改成了 644~~ 已修 27df566 | `agent-settings.mjs`、`ai-settings.mjs`、`drive.mjs`、`compute-hosts.mjs`、`plugin-settings.mjs` | 存着 API key 的文件变成谁都能读；两处同时保存，有一方的设置会丢（资料库路径、AI key、计算服务器） |
 
 ### P1：会丢数据或结果错
 
@@ -35,7 +35,7 @@
 | 13 | ~~文章改名（发布时会自动改名）后，正在跑的计算任务就找不到了；取消时也不会去停远端的任务~~ 已修 1e0f133（取消一个已经失联的任务仍然不会去停远端进程） | `plugins/job/server/job-runs.mjs` |
 | 14 | ~~资料库文字索引里的路径没有检查，可以删或读资料库外面的 `.txt`（资料库可能是共享的 Dropbox）~~ 已修 1e0f133 | `drive-text.mjs` |
 | 15 | ~~新建子页面时复制上级的文件，中间的文件夹如果是链接，会把外面的文件复制进来~~ 已修 1e0f133 | `article-repository.mjs` 的 `create` |
-| 16 | ~~小程序加载不了自己文件夹里的其他文件（`./data.json`、模块脚本），因为没有跨域头；可技能里写了可以这么用~~ 已修 27df566：其实是 Astro 开发服务器拦截所有跨站子资源，改为 `studio.appFile(name)` 由 RetainNote 代读 | 小程序文件的路由 |
+| 16 | ~~小程序加载不了自己文件夹里的其他文件（`./data.json`、模块脚本），因为没有跨域头；可技能里写了可以这么用~~ 已修 27df566：其实是 Astro 开发服务器拦截所有跨站子资源，改为 `retainnote.appFile(name)` 由 RetainNote 代读 | 小程序文件的路由 |
 
 ### P2：健壮性
 
@@ -44,7 +44,7 @@
 - ~~需要核实：一个从没跑过 agent 的文件夹里，`codex exec resume --last`、`claude -p --continue` 会不会报错。⌥↩ 默认就是「接着上次」。~~ 绕开了 af04a0d：文章还没有 `ai/work/log.md` 时不接着上次
 - ~~传文件的管道、终端子进程的写入、终端输出的 JSON 解析，有几处出错没处理，可能让开发服务器崩溃。~~ 已修 af04a0d
 - ~~提交时文件夹已经被删（vanished），会让 git 报错，之后每次提交都失败。~~ 已修 af04a0d
-- ~~`/studio-apps/%ZZ/` 这类坏地址会让请求一直挂着~~（已修 27df566）；~~同一秒发起两次 PDF 识别，文件夹名会冲突~~（已修 1e0f133）。
+- ~~`/retainnote-apps/%ZZ/` 这类坏地址会让请求一直挂着~~（已修 27df566）；~~同一秒发起两次 PDF 识别，文件夹名会冲突~~（已修 1e0f133）。
 - ~~PDF 识别的格式转换有几处边界情况：两个相邻的居中块、`$ 5` 这样的货币、表格里的 `|`、带空格的图片名、嵌套的 div、一行两个公式。~~ 已修 af04a0d
 - ~~`commandWords` 处理双引号里的反斜杠和全角空格，和 shell 的规则不一样；fish 这类非 POSIX 的 shell 下，任务和「找 AI 命令」都用不了。~~ 已修 af04a0d
 - pi 没有沙箱，⌥↩ 时它会读文章；文章里如果混进别人写的指令（OCR、资料库的文字），可能被它照做。只在使用说明里写明了风险（af04a0d），没有改预设
@@ -53,17 +53,17 @@
 
 ### P3：耦合，重构时再做
 
-依赖图里**没有循环**。`packages/` 和 `plugins/` 都没有反过来依赖 `src/studio`。`document/`、`state/` 和后端各个模块分得很干净。问题集中在几个「大杂烩」：
+依赖图里**没有循环**。`packages/` 和 `plugins/` 都没有反过来依赖 `src/retainnote`。`document/`、`state/` 和后端各个模块分得很干净。问题集中在几个「大杂烩」：
 
-1. `StudioPage.astro` 里有 970 行 CSS 和整个界面的 id，18 个模块去查 108 个 id。CSS 应该跟着各自的功能拆开。
-2. ~~`studio-dev.mjs` 把约 60 个接口挤在一个函数里，安全检查靠一个个手动加（有 3 个漏了内容类型检查）。应该按领域拆成多个文件，交给统一的路由，检查在一个地方做。这一步也是 P0 第 5 条的根本解法。~~ 已修 c4cac08
+1. `RetainNotePage.astro` 里有 970 行 CSS 和整个界面的 id，18 个模块去查 108 个 id。CSS 应该跟着各自的功能拆开。
+2. ~~`retainnote-dev.mjs` 把约 60 个接口挤在一个函数里，安全检查靠一个个手动加（有 3 个漏了内容类型检查）。应该按领域拆成多个文件，交给统一的路由，检查在一个地方做。这一步也是 P0 第 5 条的根本解法。~~ 已修 c4cac08
 3. 前后端的接口约定靠手写，已经对不上了：多余的旧字段、`retitled` 没有被用上、`HistoryReason` 写了两份；后台任务的类型靠字符串，页面标题靠从任务名里去前缀拿。
 4. ~~Markdown 的语法配置散在六处，配置还不一样。比如反向链接没开 GFM，正文里裸写的 `https://…/blog/x/` 不会被算作反向链接，改名时也不会跟着改。~~ 已修 c4cac08（编辑器是 Milkdown 自己的解析器，用同样的 GFM 选项）
 5. 服务器和 CLI 各自组装同一套服务；「转成子页面」有两种实现，CLI 版遇到标题里有 `]` 会生成坏链接；新页面的文件夹名在页面里有四处各自生成。
 6. ~~越层引用：CLI 和服务端引用了 `pages/page-names.ts`、`editor/split-section.ts`~~ 已修：页面名、文件名、出处、文件地址挪进 `@blog/document`，`store` 挪进 `common/`；编辑器引用了全局的插件注册表（这条还在）。
 7. 已有常量没被用上：`/blog/${slug}/` 硬写了 7 处、`img|assets` 硬写了 6 处；插件快捷键的保留表漏了 ⌥↩。
-8. ~~`main.ts` 混着六类事，还依赖声明的先后顺序。拆法：页面的新建和打开、AI 相关的动作、文献库、插件宿主、视图切换。~~ 已修：各项功能拆到 `src/studio/wiring/`，`main.ts` 只造部件（1293 行 → 502 行）。11-25 它又长回 1136 行，再把数据库的接线（`wiring/databases.ts`）和编辑器的宿主（`wiring/editor-host.ts`）挪出去，到 963 行；剩下的大头是文章打开、保存时要通知的各个部件（`ArticleSession` 的宿主）
+8. ~~`main.ts` 混着六类事，还依赖声明的先后顺序。拆法：页面的新建和打开、AI 相关的动作、文献库、插件宿主、视图切换。~~ 已修：各项功能拆到 `src/retainnote/wiring/`，`main.ts` 只造部件（1293 行 → 502 行）。11-25 它又长回 1136 行，再把数据库的接线（`wiring/databases.ts`）和编辑器的宿主（`wiring/editor-host.ts`）挪出去，到 963 行；剩下的大头是文章打开、保存时要通知的各个部件（`ArticleSession` 的宿主）
 9. ~~`inline-math.ts`（1317 行，现在在 `packages/editor-kit/math/`）可以机械地拆成几块~~ 已拆成 `math/inline/` 下的几块；它自己又写了一套公式切分规则，和 remark-math 不一致（这条还在）。
-10. `studio-editor.ts` 应该拆成 Crepe 配置、长文章分段加载、审阅、⌥↩ 标记几块。
+10. `retainnote-editor.ts` 应该拆成 Crepe 配置、长文章分段加载、审阅、⌥↩ 标记几块。
 11. 目录、滚动锚定、页面快照读的是编辑器的 DOM，不是文档本身。所以折叠块、分栏里的标题不在目录里。
-12. 「这次写入是 RetainNote 自己发起的」要靠约 15 处调用各自记得包一层，应该收进 `src/studio/api/` 里统一处理。
+12. 「这次写入是 RetainNote 自己发起的」要靠约 15 处调用各自记得包一层，应该收进 `src/retainnote/api/` 里统一处理。

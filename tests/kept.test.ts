@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { forget, keep, kept, keepText, keptText, STORED } from '../src/studio/common/kept.ts';
+import { forget, keep, kept, keepText, keptText, STORED } from '../src/retainnote/common/kept.ts';
+import { migrateStorageNames } from '../src/retainnote/common/storage-migration.mjs';
 
 /** A browser's storage, as a map; `refusing`, one that throws at every touch (a private window, storage turned off). */
 function storage(refusing = false): Map<string, string> {
@@ -57,5 +58,19 @@ test('storage refused: the fallback, and nothing thrown', () => {
 });
 
 test('the keys the page reads before anything loads are the ones kept so far', () => {
-	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'studio.side-panel', lastArticle: 'studio.lastArticle', snapshot: 'studio.snapshot' });
+	assert.deepEqual(STORED, { theme: 'theme', sidePanel: 'retainnote.side-panel', lastArticle: 'retainnote.lastArticle', snapshot: 'retainnote.snapshot' });
+});
+
+test('the previous browser-storage namespace migrates while newer values win', () => {
+	const values = new Map([['studio.side-panel', 'old-panel'], ['retainnote.side-panel', 'new-panel'], ['studio.app.mini.count', '3']]);
+	const storage = {
+		get length() { return values.size; },
+		key(index: number) { return [...values.keys()][index] ?? null; },
+		getItem(key: string) { return values.get(key) ?? null; },
+		setItem(key: string, value: string) { values.set(key, value); },
+		removeItem(key: string) { values.delete(key); },
+		clear() { values.clear(); },
+	};
+	migrateStorageNames(storage);
+	assert.deepEqual([...values], [['retainnote.side-panel', 'new-panel'], ['retainnote.app.mini.count', '3']]);
 });

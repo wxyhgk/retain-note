@@ -1,6 +1,6 @@
 // 代码仓库 › 仓库: the repositories on this machine as GitHub shows them — the list; one repository's home (its files,
 // its README); a file. What is shown is in the address after # (`#repo=…&dir=…`, `#repo=…&file=…`), so ‹ › and a
-// link in a README go where they say. Everything comes from the Studio (`studio.repos.*`): this page reads no folder.
+// link in a README go where they say. Everything comes from the RetainNote (`retainnote.repos.*`): this page reads no folder.
 
 const root = document.getElementById('repos');
 
@@ -53,7 +53,7 @@ async function draw() {
 	const { repo, dir, file } = place();
 	if (!repo) return drawList();
 	try {
-		if (!repositories.length) repositories = await studio.repos.list();
+		if (!repositories.length) repositories = await retainnote.repos.list();
 	} catch {}
 	const repository = repositories.find((each) => each.id === repo);
 	if (file) return drawFile(repo, repository, file);
@@ -65,7 +65,7 @@ async function draw() {
 async function drawList(fresh = true) {
 	if (fresh) {
 		try {
-			repositories = await studio.repos.list();
+			repositories = await retainnote.repos.list();
 		} catch (error) {
 			root.replaceChildren(h('div', { class: 'r-page' }, failed(error)));
 			return;
@@ -131,7 +131,7 @@ function newPanel() {
 				status.className = 'r-small r-muted';
 				status.textContent = '正在新建…';
 				try {
-					const made = await studio.repos.create(name.value.trim(), description.value.trim());
+					const made = await retainnote.repos.create(name.value.trim(), description.value.trim());
 					adding = '';
 					repositories = [];
 					go({ repo: made.id });
@@ -156,7 +156,7 @@ function addPanel() {
 		status.className = 'r-small r-muted';
 		status.textContent = `正在添加 ${path}…`;
 		try {
-			const added = await studio.repos.add(path);
+			const added = await retainnote.repos.add(path);
 			adding = '';
 			repositories = [];
 			go({ repo: added.id });
@@ -165,7 +165,7 @@ function addPanel() {
 			status.textContent = error.message;
 		}
 	};
-	studio.repos.found().then(
+	retainnote.repos.found().then(
 		(list) =>
 			found.replaceChildren(
 				...(list.length
@@ -195,7 +195,7 @@ function crumbs(repo, repository, path, last) {
 
 function about(repository) {
 	if (!repository) return null;
-	const copy = () => navigator.clipboard.writeText(repository.path).then(() => studio.toast('已复制路径'));
+	const copy = () => navigator.clipboard.writeText(repository.path).then(() => retainnote.toast('已复制路径'));
 	return h(
 		'div',
 		{ class: 'r-about' },
@@ -220,7 +220,7 @@ function about(repository) {
 				? null
 				: h('button', { id: 'repo-remove', onclick: async () => {
 						if (!confirm(`从列表里移除「${repository.name}」？文件夹不会动。`)) return;
-						await studio.repos.remove(repository.id);
+						await retainnote.repos.remove(repository.id);
 						repositories = [];
 						go({});
 					} }, '从列表移除'),
@@ -231,7 +231,7 @@ function about(repository) {
 async function drawFolder(repo, repository, dir) {
 	let tree;
 	try {
-		tree = await studio.repos.tree(repo, dir);
+		tree = await retainnote.repos.tree(repo, dir);
 	} catch (error) {
 		root.replaceChildren(h('div', { class: 'r-page' }, crumbs(repo, repository, dir, 'dir'), failed(error)));
 		return;
@@ -252,7 +252,7 @@ async function drawFolder(repo, repository, dir) {
 	root.replaceChildren(h('div', { class: 'r-page' }, crumbs(repo, repository, dir, 'dir'), dir ? null : about(repository), files, readme));
 }
 
-/** README's HTML (made safe by the Studio), its links to the repository's files opened here. */
+/** README's HTML (made safe by the RetainNote), its links to the repository's files opened here. */
 function markdown(repo, html) {
 	const box = h('div', { class: 'r-markdown' });
 	box.innerHTML = html;
@@ -269,7 +269,7 @@ function markdown(repo, html) {
 async function drawFile(repo, repository, path) {
 	let file;
 	try {
-		file = await studio.repos.file(repo, path);
+		file = await retainnote.repos.file(repo, path);
 	} catch (error) {
 		root.replaceChildren(h('div', { class: 'r-page' }, crumbs(repo, repository, path, 'file'), failed(error)));
 		return;
@@ -292,13 +292,13 @@ async function drawFile(repo, repository, path) {
 		{ class: 'r-box-head' },
 		h('span', { class: 'grow' }, [file.language, lines ? `${lines} 行` : '', size(file.size)].filter(Boolean).join(' · ')),
 		toggle,
-		file.kind === 'text' ? h('button', { onclick: () => navigator.clipboard.writeText(file.text).then(() => studio.toast('已复制')) }, '复制') : null,
+		file.kind === 'text' ? h('button', { onclick: () => navigator.clipboard.writeText(file.text).then(() => retainnote.toast('已复制')) }, '复制') : null,
 		h('button', { onclick: () => window.open(file.raw, '_blank') }, '原始文件'),
 	);
 	root.replaceChildren(h('div', { class: 'r-page' }, crumbs(repo, repository, path, 'file'), h('div', { class: 'r-box' }, head, body)));
 }
 
-/** The text line by line, numbered; its words drawn by kind (keywords heavier, comments grey) when the Studio read it. */
+/** The text line by line, numbered; its words drawn by kind (keywords heavier, comments grey) when the RetainNote read it. */
 function codeOf(file) {
 	const pre = h('pre', { class: 'r-code' });
 	const lines = file.lines ?? file.text.split('\n').map((line) => (line ? [[line, '']] : []));

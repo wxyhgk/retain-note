@@ -1,14 +1,14 @@
 /*
  * Formulas as they are edited (math/): typed in place with their drawing over them, completions, a display formula
  * opened in its popup. `.math-editor` is on the element around a Milkdown editor that uses them; the colours are the
- * site's (--gray, --surface, --accent, --danger…) and the Studio's pop-up shadow.
+ * site's (--gray, --surface, --accent, --danger…) and the RetainNote's pop-up shadow.
  */
 .math-editor .milkdown .ProseMirror .pm-math-source { color: #9a9a9a; background: none; }
 .math-editor .milkdown .ProseMirror .pm-math-cmd { color: rgb(var(--gray-dark)); font-weight: 600; }
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-source { color: #b5b5b5; }
 .math-editor .pm-display-math-formula.is-stale { opacity: 0.45; }
 .pm-source-popup-error.is-late { animation: pm-error-after-typing 0s 1s both; }
-@keyframes pm-error-after-typing { from { margin: 0; font-size: 0; line-height: 0; } to { font-size: var(--studio-fs-caption, 12px); } }
+@keyframes pm-error-after-typing { from { margin: 0; font-size: 0; line-height: 0; } to { font-size: var(--retainnote-fs-caption, 12px); } }
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-cmd { color: rgb(var(--gray-dark)); }
 /* On the line's baseline, little wider and taller than the words round it (KaTeX's own 1.21em stands out in Chinese text, as Notion's does not). */
 .math-editor .milkdown .ProseMirror .pm-inline-math { display: inline-block; vertical-align: baseline; margin: 0; padding-inline: 0.12em; line-height: 1; color: inherit; cursor: text; user-select: none; }
@@ -41,7 +41,7 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-cmd { color
 .math-editor .milkdown .ProseMirror .pm-math-bar-hint { display: none; position: absolute; top: 5px; left: calc(10px + 1ch + 9px); color: rgb(var(--gray)); font-family: var(--font-sans, system-ui), sans-serif; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .math-editor .milkdown .ProseMirror .pm-math-bar.is-empty .pm-math-bar-hint { display: block; }
 .math-editor .milkdown .ProseMirror .pm-math-bar-tab { flex: none; align-self: center; height: 15px; padding: 0 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-family: system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 15px; }
-.math-editor .milkdown .ProseMirror .pm-math-bar-error { display: none; flex-basis: 100%; margin-top: 3px; color: var(--danger); font-family: var(--font-mono); font-size: var(--studio-fs-caption, 12px); line-height: 1.4; white-space: normal; }
+.math-editor .milkdown .ProseMirror .pm-math-bar-error { display: none; flex-basis: 100%; margin-top: 3px; color: var(--danger); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption, 12px); line-height: 1.4; white-space: normal; }
 .math-editor .milkdown .ProseMirror .pm-math-bar.is-error .pm-math-bar-error:not(:empty) { display: block; animation: pm-error-after-typing 0s 1s both; }
 html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-bar { box-shadow: 0 4px 14px -2px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(255 255 255 / 0.06); }
 .math-editor .milkdown .ProseMirror .pm-inline-math-placeholder { padding: 0 4px; color: rgb(var(--gray)); font-size: 0.85em; }
@@ -64,7 +64,7 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-bar { box-s
 .math-editor .pm-display-math-formula.is-error { text-decoration: underline wavy var(--danger); }
 .math-editor .pm-display-math-formula .katex-display { margin: 0; }
 .math-editor .pm-display-math-formula .katex-mathml { display: none; }
-.pm-source-popup { position: fixed; z-index: 50; box-sizing: border-box; padding: 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.pm-source-popup { position: fixed; z-index: 50; box-sizing: border-box; padding: 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
 .pm-source-popup-bar { display: flex; align-items: center; gap: 4px; margin: -4px 0 6px 2px; }
 .pm-source-popup-caption { flex: 1; min-width: 0; color: rgb(var(--gray)); font-size: 12px; line-height: 18px; user-select: none; }
 .pm-source-popup-action { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -74,7 +74,7 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-bar { box-s
 .pm-source-popup-preview.is-empty { color: rgb(var(--gray)); font-size: 13px; line-height: 28px; }
 .pm-source-popup-preview .katex-display { margin: 0; }
 .pm-source-popup-preview .katex-mathml { display: none; }
-.latex-completion { position: fixed; z-index: 60; box-sizing: border-box; min-width: 240px; max-width: 380px; max-height: 288px; overflow-y: auto; padding: 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--studio-shadow-pop); }
+.latex-completion { position: fixed; z-index: 60; box-sizing: border-box; min-width: 240px; max-width: 380px; max-height: 288px; overflow-y: auto; padding: 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
 .latex-completion[hidden] { display: none; }
 .latex-completion-item { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 34px; padding: 2px 8px; border-radius: 6px; color: rgb(var(--gray-dark)); cursor: pointer; }
 .latex-completion-item.is-selected { background: var(--surface-soft); color: rgb(var(--black)); }
@@ -83,7 +83,7 @@ html[data-theme='dark'] .math-editor .milkdown .ProseMirror .pm-math-bar { box-s
 .latex-completion-preview .katex { font-size: 1.25em; }
 .pm-source-popup.is-formula .pm-source-popup-preview { margin: 0 0 6px; padding: 0; background: none; text-align: left; }
 .pm-source-popup.is-formula .pm-source-popup-error { margin: 0; }
-.pm-source-popup-error { margin: 6px 0 0; color: var(--danger); font-family: var(--font-mono); font-size: var(--studio-fs-caption, 12px); line-height: 1.4; text-align: left; }
+.pm-source-popup-error { margin: 6px 0 0; color: var(--danger); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption, 12px); line-height: 1.4; text-align: left; }
 .pm-source-popup-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0; padding: 8px 10px; border: 0; border-radius: 8px; background: var(--surface); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; resize: none; outline: none; }
 
 /* A formula being typed, drawn as MathLive shows one (formula-marks.ts): the caret in the drawing, blinking; the part

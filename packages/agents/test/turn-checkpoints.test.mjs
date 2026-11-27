@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
-test('a turn’s changes: listed with their lines, looked at, put back; a picture changed said so, one made taken away; the Studio’s own copies left out', async (t) => {
+test('a turn’s changes: listed with their lines, looked at, put back; a picture changed said so, one made taken away; the RetainNote’s own copies left out', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'turn-checkpoint-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const blog = join(root, 'blog');
@@ -23,13 +23,13 @@ test('a turn’s changes: listed with their lines, looked at, put back; a pictur
 	assert.match(before, /^[0-9a-f]{40}$/u);
 	assert.equal(await checkpoints.take(), before, 'nothing changed: the same snapshot');
 
-	// The turn: a paragraph added, a file made, one deleted, a picture redrawn and one drawn; the Studio's history too.
+	// The turn: a paragraph added, a file made, one deleted, a picture redrawn and one drawn; the RetainNote's history too.
 	await writeFile(join(blog, 'hf', 'index.md'), '# HF\n\n第一段\n\n第二段\n');
 	await writeFile(join(blog, 'hf', 'opt.py'), 'print(1)\n');
 	await rm(join(blog, 'hf', 'refs.bib'));
 	await writeFile(join(blog, 'hf', 'img', 'plot.png'), 'png 2, larger');
 	await writeFile(join(blog, 'hf', 'img', 'new.png'), 'png');
-	await writeFile(join(blog, 'hf', 'ai', 'history', 'newer.md'), 'kept by the Studio');
+	await writeFile(join(blog, 'hf', 'ai', 'history', 'newer.md'), 'kept by the RetainNote');
 	const after = await checkpoints.take();
 
 	const changes = await checkpoints.changes(before, after);
@@ -55,7 +55,7 @@ test('a turn’s changes: listed with their lines, looked at, put back; a pictur
 	assert.equal(await readFile(join(blog, 'hf', 'refs.bib'), 'utf8'), '@article{a}\n');
 	assert.equal(existsSync(join(blog, 'hf', 'opt.py')), false);
 	assert.equal(existsSync(join(blog, 'hf', 'img', 'new.png')), false);
-	assert.equal(await readFile(join(blog, 'hf', 'ai', 'history', 'newer.md'), 'utf8'), 'kept by the Studio');
+	assert.equal(await readFile(join(blog, 'hf', 'ai', 'history', 'newer.md'), 'utf8'), 'kept by the RetainNote');
 
 	// Undone too: how it was just before is a snapshot of its own.
 	await checkpoints.restore(undone.before, ['hf/index.md', 'hf/opt.py']);

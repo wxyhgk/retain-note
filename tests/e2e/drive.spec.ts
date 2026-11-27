@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { driveHas, editor, fixtureHas, openStudio, removeArticle, resetDrive, resetFixture, savedMarkdown, saveStatus, writeArticle, openFunction } from './studio.ts';
+import { driveHas, editor, fixtureHas, openRetainNote, removeArticle, resetDrive, resetFixture, savedMarkdown, saveStatus, writeArticle, openFunction } from './retainnote.ts';
 
-// The drive (资料库): a folder of the author's, browsed in the Studio, its files previewed and copied into articles.
+// The drive (资料库): a folder of the author's, browsed in the RetainNote, its files previewed and copied into articles.
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/office/${name}`, import.meta.url));
 const page_ = (page: Page): Locator => page.locator('#drive-view');
@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 		'组会/2026 秋/优化报告.docx': fixture('report.docx'),
 		'计算输出/water opt.log': ' SCF Done:  E(RB3LYP) =  -76.4089 A.U.\n',
 	});
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('the drive is a page of its own: folders opened, crumbs back, the article kept behind it', async ({ page }) => {
@@ -78,7 +78,7 @@ test('uploads, a new folder named, a file moved into it, trashed and put back', 
 	await page.getByRole('menuitem', { name: '移到回收站' }).click();
 	await expect(row(page_(page), '草稿 (旧)')).toHaveCount(0);
 	expect(driveHas('草稿 (旧)')).toBe(false);
-	await page.locator('.studio-toast').getByRole('button', { name: '撤销' }).click();
+	await page.locator('.retainnote-toast').getByRole('button', { name: '撤销' }).click();
 	await expect(row(page_(page), '草稿 (旧)')).toBeVisible();
 	expect(driveHas('草稿 (旧)/methane draft.xyz')).toBe(true);
 });
@@ -104,7 +104,7 @@ test('a file of the drive goes into the article as a copy: from the menu, and dr
 	const box = (await target.boundingBox())!;
 	await page.evaluate(({ x, y }) => {
 		const transfer = new DataTransfer();
-		transfer.setData('application/x-studio-drive', '组会/第 3 次组会 (定稿).pptx');
+		transfer.setData('application/x-retainnote-drive', '组会/第 3 次组会 (定稿).pptx');
 		document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, clientX: x, clientY: y, bubbles: true, cancelable: true }));
 	}, { x: box.x + box.width - 2, y: box.y + box.height / 2 });
 	await expect(editor(page).locator('.office-card .office-card-name')).toHaveText('第-3-次组会-定稿.pptx');
@@ -126,8 +126,8 @@ test('⌘K finds files of the drive by their words, and shows the one chosen', a
 	await expect(page_(page)).toBeVisible();
 	await expect(row(page_(page), '组会/2026 秋/优化报告.docx')).toHaveAttribute('aria-selected', 'true');
 	// The words are kept beside the drive, for an AI to read.
-	expect(driveHas('.studio-text/组会/2026 秋/优化报告.docx.txt')).toBe(true);
-	await expect(page_(page).locator('.drive-name', { hasText: '.studio-text' })).toHaveCount(0);
+	expect(driveHas('.retainnote-text/组会/2026 秋/优化报告.docx.txt')).toBe(true);
+	await expect(page_(page).locator('.drive-name', { hasText: '.retainnote-text' })).toHaveCount(0);
 });
 
 test('⌘K finds a file attached to a page by its words (its assets/), after the pages; chosen, the page opened and the file shown', async ({ page }) => {
@@ -150,24 +150,24 @@ test('⌘K finds a file attached to a page by its words (its assets/), after the
 		// Its words kept in the notes' cache, not beside the page.
 		const blog = process.env.RETAINNOTE_BLOG_DIR!;
 		expect(existsSync(join(blog, '.retainnote-cache', 'file-text', 'attached-report', 'assets', '组会报告.docx.txt'))).toBe(true);
-		expect(existsSync(join(blog, 'attached-report', 'assets', '.studio-text'))).toBe(false);
+		expect(existsSync(join(blog, 'attached-report', 'assets', '.retainnote-text'))).toBe(false);
 	} finally {
 		removeArticle('attached-report');
 	}
 });
 
 test('问 AI: the file and where its words are, typed into a shell in the drive', async ({ page }) => {
-	await page.addInitScript(() => localStorage.setItem('studio.terminal-cwd', 'drive'));
+	await page.addInitScript(() => localStorage.setItem('retainnote.terminal-cwd', 'drive'));
 	await page.reload();
 	await openFunction(page, '#open-drive');
 	await row(page_(page), '组会').dblclick();
 	await row(page_(page), '组会/第 3 次组会 (定稿).pptx').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '问 AI' }).click();
 	await expect(page.locator('#terminal-screen')).toHaveAttribute('data-state', 'running', { timeout: 120_000 });
-	await expect(page.locator('#terminal-cwd')).toHaveText(/^studio-drive-.+\/$/u);
+	await expect(page.locator('#terminal-cwd')).toHaveText(/^retainnote-drive-.+\/$/u);
 	const rows = page.locator('#terminal-screen .xterm-rows');
 	// Without spaces on either side: where the shell's lines wrap (after its prompt, as long as it is) a space may go.
 	const spaceless = (text: string) => text.replace(/\s+/gu, '');
 	await expect.poll(async () => spaceless(await rows.innerText()), { timeout: 20_000 })
-		.toContain(spaceless('资料库里的 组会/第 3 次组会 (定稿).pptx（文字版：.studio-text/组会/第 3 次组会 (定稿).pptx.txt）。要求：'));
+		.toContain(spaceless('资料库里的 组会/第 3 次组会 (定稿).pptx（文字版：.retainnote-text/组会/第 3 次组会 (定稿).pptx.txt）。要求：'));
 });

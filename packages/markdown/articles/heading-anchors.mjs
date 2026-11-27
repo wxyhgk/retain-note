@@ -6,7 +6,7 @@ import { parseArticle } from '../syntax.mjs';
 /**
  * An article's headings as the blog gives them their `id`s (Astro's: GitHub's slugs of their words, counted through
  * the page, so a second 「方法」 is `方法-1`), for links to a heading: `[…](/blog/<slug>/#<id>)`, which go there on
- * the blog and in the Studio alike. And a glance at an article, for a link pointed at: its first words, or a heading's.
+ * the blog and in the RetainNote alike. And a glance at an article, for a link pointed at: its first words, or a heading's.
  */
 
 const FRONTMATTER = /^(?:﻿)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u;

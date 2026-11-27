@@ -1,7 +1,7 @@
 {
   "name": "@blog/editor-kit",
   "private": true,
-  "description": "Parts of the Studio's Milkdown editors that know nothing of the Studio: formulas edited in place (inline and display, completions, \\tag numbers, \\(…\\) brackets), what drawing near the screen and an edit's changed range need, and the blocks: selecting them (by keys and by dragging), the keys at their edges, the block menu's actions, paragraph breaks, table actions, CJK spacing, headings numbered and folded, callouts, toggles and columns.",
+  "description": "Parts of the RetainNote's Milkdown editors that know nothing of the RetainNote: formulas edited in place (inline and display, completions, \\tag numbers, \\(…\\) brackets), what drawing near the screen and an edit's changed range need, and the blocks: selecting them (by keys and by dragging), the keys at their edges, the block menu's actions, paragraph breaks, table actions, CJK spacing, headings numbered and folded, callouts, toggles and columns.",
   "type": "module",
   "exports": {
     "./*": "./*"

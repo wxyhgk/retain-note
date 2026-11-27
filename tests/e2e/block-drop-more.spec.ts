@@ -1,6 +1,6 @@
 import { expect, test, type JSHandle, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // What is left of SiYuan's drag and handle, done: ⌥ copies beside too, no drop that makes an odd
 // document, an ordered item stays numbered, the line in the middle of a gap, the handle's block
@@ -49,7 +49,7 @@ async function dropAt(page: Page, data: JSHandle<DataTransfer>, x: number, y: nu
 
 test('⌥ held, a block dropped beside another is a copy: the columns hold both, the block stays where it was', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const data = await startDrag(page, '甲段落。');
 	const yi = (await editor(page).getByText('乙段落。', { exact: true }).boundingBox())!;
 	await dropAt(page, data, yi.x + yi.width - 10, yi.y + yi.height / 2, true);
@@ -59,7 +59,7 @@ test('⌥ held, a block dropped beside another is a copy: the columns hold both,
 
 test('a paragraph is not dropped between the rows of a table', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n| 头一 | 头二 |\n| --- | --- |\n| 一 | 二 |\n| 三 | 四 |\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const rows = editor(page).locator('table tr');
 	await expect(rows).toHaveCount(3);
 	const data = await startDrag(page, '甲段落。');
@@ -71,7 +71,7 @@ test('a paragraph is not dropped between the rows of a table', async ({ page }) 
 
 test('an item of an ordered list dragged out of it stays numbered', async ({ page }) => {
 	appendToFixture('\n1. 一项\n2. 二项\n\n结束段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const data = await startDrag(page, '二项');
 	const end = (await editor(page).getByText('结束段。', { exact: true }).boundingBox())!;
 	await dropAt(page, data, end.x + end.width / 2, end.y + end.height - 1);
@@ -83,7 +83,7 @@ test('an item of an ordered list dragged out of it stays numbered', async ({ pag
 
 test('the line between two blocks is in the middle of the gap between them', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const data = await startDrag(page, '丙段落。');
 	const jia = (await editor(page).getByText('甲段落。', { exact: true }).boundingBox())!;
 	const yi = (await editor(page).getByText('乙段落。', { exact: true }).boundingBox())!;
@@ -98,7 +98,7 @@ test('the line between two blocks is in the middle of the gap between them', asy
 
 test('the pointer on a handle marks its block; a right click on it opens the menu', async ({ page }) => {
 	appendToFixture('\n甲段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await handleOf(page, '甲段落。');
 	await grip(page).hover();
 	await expect.poll(() => marked(page, '甲段落。')).toBe(true);
@@ -111,7 +111,7 @@ test('the pointer on a handle marks its block; a right click on it opens the men
 
 test('a right click on blocks selected opens their menu', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('Shift+ArrowDown');
@@ -123,7 +123,7 @@ test('a right click on blocks selected opens their menu', async ({ page }) => {
 
 test('a block in a quote, and the first line of a callout, have a handle of their own', async ({ page }) => {
 	appendToFixture('\n> 引一\n>\n> 引二\n\n> [!TIP]\n> 提示第一行\n>\n> 提示第二行\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const box = await handleOf(page, '引二');
 	expect(Math.abs((await grip(page).boundingBox())!.y - box.y)).toBeLessThan(box.height);
 	await grip(page).hover();
@@ -136,7 +136,7 @@ test('a block in a quote, and the first line of a callout, have a handle of thei
 
 test('selecting blocks from the margin scrolls while the pointer is held at the bottom edge', async ({ page }) => {
 	appendToFixture(`\n${Array.from({ length: 40 }, (_, i) => `第${i + 1}段。`).join('\n\n')}\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	const scroller = page.locator('.editor-scroll');
 	const first = editor(page).getByText('第1段。', { exact: true });
 	await first.scrollIntoViewIfNeeded();

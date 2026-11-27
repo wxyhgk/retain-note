@@ -3,12 +3,12 @@ import { t } from '@blog/i18n/index.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 
 /**
- * The machines a job can run on (计算机器), kept with the Studio's other
+ * The machines a job can run on (计算机器), kept with the RetainNote's other
  * settings outside git: this one, and others reached by ssh, where a job
  * runs at once or is handed to Slurm.
  *
  *     { name: 'zh-5090', label: '5090 服务器', kind: 'ssh', ssh: 'zh-5090-nps',
- *       scheduler: 'direct', workdir: '~/studio-jobs', threads: 16,
+ *       scheduler: 'direct', workdir: '~/retainnote-jobs', threads: 16,
  *       programs: { xtb: '/home/me/miniconda3/bin/xtb' }, setup: '' }
  *
  * `name` is what a job's fence says (`host=zh-5090`); `ssh` the address as
@@ -23,7 +23,7 @@ export const LOCAL_HOST = Object.freeze({
 	},
 	kind: 'local',
 	scheduler: 'direct',
-	workdir: '~/studio-jobs',
+	workdir: '~/retainnote-jobs',
 	threads: 4,
 	programs: {},
 	setup: '',
@@ -72,7 +72,7 @@ export function readHost(value) {
 }
 
 export class ComputeHosts {
-	/** @param {string} settingsFile the Studio's settings (.studio-settings.json) */
+	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
 	constructor(settingsFile) {
 		this.settingsFile = settingsFile;
 	}

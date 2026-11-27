@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { richConversation } from './long-chat.ts';
-import { openStudio, resetFixture } from './studio.ts';
+import { openRetainNote, resetFixture } from './retainnote.ts';
 
 /**
  * The AI panel's turns (after DeepSeek Harness and opencode, both MIT; THIRD_PARTY_NOTICES.md): while one goes on, how
@@ -17,7 +17,7 @@ const picker = (page: Page) => page.locator('.ai-picker');
 const pick = (page: Page, name: string) => picker(page).locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: new RegExp(`^${name}$`, 'u') }) }).first();
 
 async function openAi(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
 	await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);

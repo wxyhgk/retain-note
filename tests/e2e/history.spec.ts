@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, saveStatus, savedMarkdown, slug } from './studio.ts';
+import { editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug } from './retainnote.ts';
 
 // 历史版本, as Notion's page history: what is written is kept every ten minutes as it is saved (the article as it
 // was before the save), besides the versions kept before changes on disk; any of them is compared with the article
@@ -15,7 +15,7 @@ test.beforeEach(() => {
 });
 
 test('a save keeps the article as it was before; saved again soon, nothing more; it comes back through review', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const before = savedMarkdown();
 	await editor(page).getByText('结尾段落。').click();
 	await page.keyboard.press('End');

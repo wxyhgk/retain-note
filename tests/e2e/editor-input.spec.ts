@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, resetFixture, savedMarkdown, saveStatus, workspaceMenu } from './studio.ts';
+import { editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, workspaceMenu } from './retainnote.ts';
 
 // Typing as ArcMD has it (@blog/editor-kit/typing/smart-typing.ts): Markdown's inline delimiters taken as soon as they
 // close, `--` a dash, `...` an ellipsis, `---` a divider, a pipe row and ↩ a table, and ⌫ right after any of these (or
@@ -13,7 +13,7 @@ test.use({ deviceScaleFactor: 2 });
 
 /** The caret on a new empty line after the fixture's last paragraph. */
 async function newLine(page: Page): Promise<void> {
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
@@ -200,7 +200,7 @@ test('@ offers today, tomorrow, yesterday by pinyin or English; the date goes in
 });
 
 test('设置 › 编辑: a space between Chinese and Latin as typed, once asked; pairs turned off', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	await page.locator('#settings-dialog nav [data-section="editing"]').click();
 	await page.locator('#editing-auto-space [role="switch"]').click();

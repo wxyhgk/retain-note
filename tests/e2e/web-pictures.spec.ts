@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openStudio, resetFixture, savedMarkdown, saveStatus } from './studio.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
 // 把网络图片存到本页 (SiYuan's): the pictures a page links to on the web downloaded into its img/, the page pointed
 // at them; one that cannot be had keeps its address. A site of the test's own stands for the web.
@@ -29,7 +29,7 @@ test.beforeEach(() => resetFixture());
 
 test('the pictures on the web are saved into the page’s img/ and linked there; one not to be had keeps its address', async ({ page }) => {
 	appendToFixture(`\n![水分子](${origin}/pics/water.png)\n\n![没有](${origin}/gone.png)\n\n![又一张](${origin}/pics/render?id=3)\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#page-menu').click();
 	await page.getByText('把网络图片存到本页').click();
 	await expect(page.getByText('已存到本页 2 张，1 张没下载到，还用网上的地址')).toBeVisible();

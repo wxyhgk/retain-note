@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CHUNK_MAX_CHARS, CHUNK_OVERLAP_CHARS, chunkEmbeddingInput, chunkMarkdown, embeddingMarkdown } from '../src/studio/server/semantic/chunker.mjs';
-import { EMBED_BATCH_SIZE, embedInputs, embeddingsUrl, formatEmbeddingHttpError } from '../src/studio/server/semantic/embedding-client.mjs';
-import { computeIndexPlan, diffChunks } from '../src/studio/server/semantic/index-plan.mjs';
+import { CHUNK_MAX_CHARS, CHUNK_OVERLAP_CHARS, chunkEmbeddingInput, chunkMarkdown, embeddingMarkdown } from '../src/retainnote/server/semantic/chunker.mjs';
+import { EMBED_BATCH_SIZE, embedInputs, embeddingsUrl, formatEmbeddingHttpError } from '../src/retainnote/server/semantic/embedding-client.mjs';
+import { computeIndexPlan, diffChunks } from '../src/retainnote/server/semantic/index-plan.mjs';
 
-// 按意思搜 (src/studio/server/semantic/): how notes are cut into passages, what a model is given for them, which
+// 按意思搜 (src/retainnote/server/semantic/): how notes are cut into passages, what a model is given for them, which
 // sources and passages a pass has to do again.
 
 test('chunker: nothing (or only spaces) is no passage', () => {

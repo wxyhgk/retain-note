@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openSettings, openStudio, removeArticle, resetFixture, runSidebarCommand, sidebarCommands, writeArticle } from './studio.ts';
+import { appendToFixture, editor, openSettings, openRetainNote, removeArticle, resetFixture, runSidebarCommand, sidebarCommands, writeArticle } from './retainnote.ts';
 
 // 字数统计 (plugins/word-count): a tab that counts the open article as it is typed in, and a command that writes the count as a line.
 
@@ -28,7 +28,7 @@ async function caretAtEnd(page: Page): Promise<void> {
 
 test('the tab counts the open article, follows the typing and the next article', async ({ page }) => {
 	appendToFixture('\n[另一篇](/wiki/word-count-other/)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await expect.poll(() => sidebarCommands(page)).toContain('字数统计');
 	await openTab(page);
 
@@ -59,7 +59,7 @@ test('the tab counts the open article, follows the typing and the next article',
 const counts = async (page: Page) => ((await editor(page).textContent()) ?? '').match(/全文 \d+ 字/gu)?.length ?? 0;
 
 test('the command types the count in where the caret is: by its keys, from the slash menu and the ⋯ menu', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 
 	await caretAtEnd(page);
 	await page.keyboard.press('Control+Alt+KeyW');
@@ -82,7 +82,7 @@ test('the command types the count in where the caret is: by its keys, from the s
 });
 
 test('the plugins dialog says what it is, and turning it off takes the tab and the button away', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await openSettings(page, 'plugins');
 	const row = page.locator('#settings-plugins .plugin-row[data-plugin="word-count"]');
 	await expect(row).toContainText('字数统计');

@@ -9,7 +9,7 @@ import { inlineMarkPlugins } from './inline-marks.ts';
 import { mathBracketsRemark } from './math/math-brackets.ts';
 
 /**
- * How articles' Markdown is read (@blog/markdown/syntax.mjs `articleSyntax`, as the blog and the Studio's blocks read
+ * How articles' Markdown is read (@blog/markdown/syntax.mjs `articleSyntax`, as the blog and the RetainNote's blocks read
  * it), for a Milkdown editor: every editor that takes Markdown (the article's, the AI panel's input) is given these, so
  * the same words read the same in all of them (`**公制（mm）**微观` bold, `H<sub>2</sub>O`, `\(…\)` a formula, a
  * line in a table's cell). Formulas themselves are the editor's own plugins (math/).

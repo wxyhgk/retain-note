@@ -26,11 +26,11 @@ export class UsageMeter {
 
 	/**
 	 * What a turn used, as its agent says it with its answer (ACP's `usage`; pi's in this process also its cost and model,
-	 * in `_meta.studio`), noted and returned; an agent that says nothing has nothing noted (null).
+	 * in `_meta.retainnote`), noted and returned; an agent that says nothing has nothing noted (null).
 	 */
 	turnUsed(done) {
 		const usage = done?.usage;
-		const said = done?._meta?.studio ?? {};
+		const said = done?._meta?.retainnote ?? {};
 		if (!usage || typeof usage !== 'object') return null;
 		const count = (value) => (Number.isFinite(value) && value >= 0 ? value : 0);
 		const entry = {

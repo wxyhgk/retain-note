@@ -213,7 +213,7 @@ function decodeHtmlEntities(value) {
 
 /**
  * The frontmatter's YAML and where the body starts, by the same rules as
- * the Studio's document parser: an optional BOM, a `---` line, and the first
+ * the RetainNote's document parser: an optional BOM, a `---` line, and the first
  * later `---` or `...` line closing it.
  */
 function splitSource(source) {

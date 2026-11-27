@@ -1,5 +1,5 @@
 ---
-title: 'Studio 语法夹具'
+title: 'RetainNote 语法夹具'
 description: '每种 Markdown 写法各一块：在任一块里改一个字，只有那一块可以变。'
 pubDate: '2026-10-14'
 tags: []

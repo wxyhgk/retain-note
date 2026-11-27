@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { resetFixture } from './studio.ts';
+import { resetFixture } from './retainnote.ts';
 
 // The blog's pages (「博客首页」, 在博客上打开) are the notes' own blog's, on its own server (serve.mjs, blogPreview): notes
 // without one (as the tests' are: no astro.config.mjs) are told so, not left waiting.

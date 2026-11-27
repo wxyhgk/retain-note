@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { blocksOf, entryHas, entryLine, entryOf } from '../src/studio/common/memory-entries.ts';
+import { blocksOf, entryHas, entryLine, entryOf } from '../src/retainnote/common/memory-entries.ts';
 
 test('an entry: its day, words, where it is from, whether it is confirmed; written back as it was', () => {
 	const line = '- 2026-11-22 xtb 预优化后再上 DFT 才收敛（来源 chat-20261122-101500；待确认）';

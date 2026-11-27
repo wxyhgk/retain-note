@@ -2,7 +2,7 @@
  * Literature cited in an article: `[@becke1993]`, `[@a; @b]`, `[@a, p. 12]`
  * in the text (Pandoc's way of writing them), the entries in the article's
  * `assets/refs.bib`. The blog numbers them as they first come and lists them
- * at the end (remark-citations.mjs); the Studio draws them the same way.
+ * at the end (remark-citations.mjs); the RetainNote draws them the same way.
  */
 
 /** Where an article keeps its literature. */

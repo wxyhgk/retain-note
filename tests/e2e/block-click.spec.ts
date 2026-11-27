@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, resetFixture } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
 
 // Clicks with blocks selected, and presses among the blocks, as SiYuan has them: one press puts the caret,
 // a drag among the blocks selects text, only the margin selects blocks.
@@ -11,7 +11,7 @@ const ranges = (page: Page) => editor(page).locator('.pm-block-range');
 
 async function selectFirstTwo(page: Page) {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('丙段落。', { exact: true }).scrollIntoViewIfNeeded();
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');
@@ -52,7 +52,7 @@ test('blocks selected: one click in the text, and what is typed goes there at on
 
 test('blocks selected, ⇧-click on another block takes the selection to it', async ({ page }) => {
 	appendToFixture('\n甲段落。\n\n乙段落。\n\n丙段落。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('甲段落。', { exact: true }).click();
 	await page.keyboard.press('Escape');
 	await expect(ranges(page)).toHaveText(['甲段落。']);
@@ -65,7 +65,7 @@ test('blocks selected, ⇧-click on another block takes the selection to it', as
 
 test('a drag that starts beside a short line selects text; from the margin, blocks', async ({ page }) => {
 	appendToFixture('\n短的一行。\n\n下面一行。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('下面一行。', { exact: true }).scrollIntoViewIfNeeded();
 	const short = (await editor(page).getByText('短的一行。', { exact: true }).boundingBox())!;
 	const below = await onText(page, '下面一行。', 0.5);
@@ -86,7 +86,7 @@ test('a drag that starts beside a short line selects text; from the margin, bloc
 
 test('a click on the handle leaves the focus in the menu it opens', async ({ page }) => {
 	appendToFixture('\n一段。\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	await editor(page).getByText('一段。', { exact: true }).scrollIntoViewIfNeeded();
 	const block = (await editor(page).getByText('一段。', { exact: true }).boundingBox())!;
 	await page.mouse.move(block.x + 10, block.y + block.height / 2);

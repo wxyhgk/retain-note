@@ -14,17 +14,17 @@ require('katex/contrib/mhchem');
 
 /**
  * Render remark-math nodes with the same KaTeX instance that owns mhchem,
- * with the options the Studio draws formulas with (`katex-options.mjs`):
+ * with the options the RetainNote draws formulas with (`katex-options.mjs`):
  * the macros `macrosFor` gives for the article's own `macros:` (the site's
  * and its own; only its own when not given), equations numbered in
  * order with `\label` / `\eqref` (`equations.mjs`). Only formulas that are
- * blocks of their own are numbered, as in the Studio.
+ * blocks of their own are numbered, as in the RetainNote.
  *
  * A display formula that can be broken into lines (line-breaks.mjs)
  * also has that drawn, hidden after it (`.katex-broken`): the page shows it
  * instead when the formula is wider than its line (fit-formulas.ts).
  *
- * What the page shows wrong is reported on `file` (the Studio's check before
+ * What the page shows wrong is reported on `file` (the RetainNote's check before
  * publishing lists it): a formula KaTeX rejects, drawn in red; a reference
  * no label gives, shown as (??); a label given twice.
  */

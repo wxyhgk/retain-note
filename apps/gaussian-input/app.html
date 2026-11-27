@@ -67,26 +67,26 @@
 
 	function draw() {
 		$('preview').textContent = input();
-		studio.storage.set('choices', Object.fromEntries(fields.filter((id) => id !== 'xyz').map((id) => [id, $(id).value])));
+		retainnote.storage.set('choices', Object.fromEntries(fields.filter((id) => id !== 'xyz').map((id) => [id, $(id).value])));
 	}
 
-	$('insert').addEventListener('click', () => studio.insert(`\`\`\`gaussian\n${input().trimEnd()}\n\`\`\``).catch((error) => studio.toast(error.message)));
+	$('insert').addEventListener('click', () => retainnote.insert(`\`\`\`gaussian\n${input().trimEnd()}\n\`\`\``).catch((error) => retainnote.toast(error.message)));
 	$('save').addEventListener('click', async () => {
 		const name = `${($('title').value || 'job').replace(/[^\w.-]+/g, '-')}.gjf`;
 		try {
-			const path = await studio.files.write(`assets/${name}`, input());
-			studio.toast(`已存成 ${path}`);
+			const path = await retainnote.files.write(`assets/${name}`, input());
+			retainnote.toast(`已存成 ${path}`);
 		} catch (error) {
-			studio.toast(error.message);
+			retainnote.toast(error.message);
 		}
 	});
 	$('source').addEventListener('change', async () => {
 		if (!$('source').value) return;
 		try {
-			$('xyz').value = await studio.files.read($('source').value);
+			$('xyz').value = await retainnote.files.read($('source').value);
 			$('title').value = $('source').value.split('/').pop().replace(/\.xyz$/i, '');
 		} catch (error) {
-			studio.toast(error.message);
+			retainnote.toast(error.message);
 		}
 		draw();
 	});
@@ -94,10 +94,10 @@
 
 	(async () => {
 		// What was chosen last time; the article's XYZ files to take a structure from.
-		const kept = await studio.storage.get('choices');
+		const kept = await retainnote.storage.get('choices');
 		if (kept) for (const [id, value] of Object.entries(kept)) if ($(id)) $(id).value = value;
 		try {
-			for (const file of await studio.files.list()) if (file.kind === 'file' && /\.xyz$/i.test(file.path)) $('source').append(new Option(file.path, file.path));
+			for (const file of await retainnote.files.list()) if (file.kind === 'file' && /\.xyz$/i.test(file.path)) $('source').append(new Option(file.path, file.path));
 		} catch {
 			// No article open: pasted only.
 		}

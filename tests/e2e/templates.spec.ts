@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openStudio, removeArticle, resetFixture } from './studio.ts';
+import { editor, openRetainNote, removeArticle, resetFixture } from './retainnote.ts';
 
 // Page templates (templates/, here the tests' .studio-templates beside their blog/): a page from one, a page
 // kept as one, one put in a page (/模板).
@@ -32,7 +32,7 @@ test.afterEach(() => {
 });
 
 test('⌘K > 新建：计算记录 makes a page from the template, its title and its text filled in', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.locator('#quick-find-input').fill('>计算记录');
 	await page.locator('#quick-find-dialog .quick-find-item', { hasText: '新建：计算记录' }).click();
@@ -42,11 +42,11 @@ test('⌘K > 新建：计算记录 makes a page from the template, its title and
 });
 
 test('a page kept as a template (⋯ › 存为模板…), then put in another page with /模板', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	page.once('dialog', (dialog) => void dialog.accept('我的模板'));
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '存为模板…' }).click();
-	await expect(page.locator('.studio-toast')).toContainText('已存为模板「我的模板」');
+	await expect(page.locator('.retainnote-toast')).toContainText('已存为模板「我的模板」');
 	const kept = readdirSync(templates()).find((file) => readFileSync(join(templates(), file), 'utf8').includes('name: 我的模板'));
 	expect(kept).toBeTruthy();
 	expect(readFileSync(join(templates(), kept!), 'utf8')).toContain('结尾段落');

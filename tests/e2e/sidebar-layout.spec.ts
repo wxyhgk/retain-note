@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openStudio, removeArticle, resetFixture, slug, writeArticle } from './studio.ts';
+import { openRetainNote, removeArticle, resetFixture, slug, writeArticle } from './retainnote.ts';
 
 // The left column as Notion's: the inbox and 新建页面 at the top, the search box, two icon tabs (页面, AI 问答), 常用 as
 // rows (dragged into an order), nothing pinned until the author pins it (自定义侧栏), the other functions in the ⊞
@@ -18,7 +18,7 @@ const pin = async (page: import('@playwright/test').Page, name: string) => {
 };
 
 test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned is a row, taken off by its menu, kept across a reload; 恢复默认 takes all off', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	for (const id of ['#open-inbox', '#new-article-secondary', '#open-search', '#sidebar-pages', '#sidebar-chats', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
 	for (const id of ['#open-table', '#open-drive', '#open-apps']) await expect(page.locator(id)).toHaveCount(0);
 	await expect(page.locator('#favorites')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 	await page.getByRole('menuitem', { name: '从侧栏移除' }).click();
 	await expect(page.locator('#sidebar-pinned #open-drive')).toHaveCount(0);
 
-	// Off the column, not off the Studio: ⌘K has it.
+	// Off the column, not off the RetainNote: ⌘K has it.
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.locator('#quick-find-input').fill('>资料库');
 	await page.locator('#quick-find-dialog [cmdk-item]', { hasText: '打开：资料库' }).click();
@@ -56,7 +56,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 });
 
 test('the order chosen in 自定义侧栏 is the order of the pinned rows, and is kept', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#open-sidebar-custom').click();
 	await pin(page, '全部页面');
 	await pin(page, '资料库');
@@ -72,10 +72,10 @@ test('the order chosen in 自定义侧栏 is the order of the pinned rows, and i
 test('the pages starred are rows under 常用, dragged into an order that is kept; the open one is on', async ({ page }) => {
 	await page.addInitScript(([first, second]) => {
 		try {
-			if (!localStorage.getItem('studio.favorites')) localStorage.setItem('studio.favorites', JSON.stringify([first, second]));
+			if (!localStorage.getItem('retainnote.favorites')) localStorage.setItem('retainnote.favorites', JSON.stringify([first, second]));
 		} catch {}
 	}, [slug, other]);
-	await openStudio(page);
+	await openRetainNote(page);
 	const rows = page.locator('#favorites button');
 	await expect(rows).toHaveText(['RetainNote 测试夹具', '第二个常用页']);
 	await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
@@ -87,7 +87,7 @@ test('the pages starred are rows under 常用, dragged into an order that is kep
 });
 
 test('the pages and the conversations slide into each other; a sideways swipe along them goes to the other', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#article-list').hover();
 	await page.mouse.wheel(150, 0);
 	await expect(page.locator('#sidebar-chats')).toHaveAttribute('aria-selected', 'true');

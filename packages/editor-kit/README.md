@@ -1,6 +1,6 @@
 # @blog/editor-kit
 
-RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些**：不调后端、不碰打开的文章、不引用 `src/studio`。文章编辑器和 AI 面板的输入框都用这一份，所以公式在两处一样好打，同样的 Markdown 在两处读出来一样。
+RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些**：不调后端、不碰打开的文章、不引用 `src/retainnote`。文章编辑器和 AI 面板的输入框都用这一份，所以公式在两处一样好打，同样的 Markdown 在两处读出来一样。
 
 | 文件 | 内容 |
 |---|---|
@@ -40,12 +40,12 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `blocks/columns-block.ts` | 分栏（`<div class="columns">`）：拖到块的左右边放在旁边、拖中缝改宽度、＋ 加一栏；`insertColumns` |
 | `blocks/heading-fold.ts` | 标题折叠和「只看这一节」（只是看的方式，不写进文章）；`foldedHeadings`、`foldHeadings` 让外面记住哪些折着 |
 | `blocks/heading-numbers.ts` | 标题编号（只显示，不写进文章）：`showHeadingNumbers(view, on)` |
-| `blocks/heading-sections.ts` | 一节（标题和下面到同级或更高级标题为止的内容）整个搬走、升降级，小标题跟着升降，一步（一次撤销）：`moveSection`；目录里拖到哪儿算什么位置、什么级：`planOutlineDrop`、`outlineParents`、`sectionEnd`（目录在 `src/studio/pages/outline.ts`、`OutlineTree.tsx`） |
+| `blocks/heading-sections.ts` | 一节（标题和下面到同级或更高级标题为止的内容）整个搬走、升降级，小标题跟着升降，一步（一次撤销）：`moveSection`；目录里拖到哪儿算什么位置、什么级：`planOutlineDrop`、`outlineParents`、`sectionEnd`（目录在 `src/retainnote/pages/outline.ts`、`OutlineTree.tsx`） |
 | `blocks/touches.ts` | 一点小动作（照 ArcMD 的做法和数值）：待办勾上时框弹一下、勾从左画出来（`taskCheckSpring`，动画在 `blocks.css`）；拖表格的列边、分栏的中缝到两边差不多一样宽时吸过去，上面一个 `50% · 50%` 小标签（`snapSplit`、`snapWidth`、`tableColumnSnap`）；每栏至少 48px。`prefers-reduced-motion` 时不动 |
 | `blocks/table-breaks.ts` | 表格单元格里 ↩、⇧↩ 是换行（`tableCellBreaks`） |
-| `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 RetainNote 的选中色、编辑器尺寸（`--studio-select`、`--studio-select-edge`、`--studio-editor-width`、`--studio-editor-padding`、`--studio-fs-caption`、`--studio-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
+| `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 RetainNote 的选中色、编辑器尺寸（`--retainnote-select`、`--retainnote-select-edge`、`--retainnote-editor-width`、`--retainnote-editor-padding`、`--retainnote-fs-caption`、`--retainnote-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
 
-块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 RetainNote 里（`src/studio/editor/`）：它们接着 RetainNote 的 AI、子页面、插件的块、文件这些。
+块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 RetainNote 里（`src/retainnote/editor/`）：它们接着 RetainNote 的 AI、子页面、插件的块、文件这些。
 
 用法：
 
@@ -65,7 +65,7 @@ crepe.editor.config((ctx) => setArticleSyntax(ctx));
 @import '@blog/editor-kit/blocks/blocks.css'; /* 编辑器外层元素加 class="block-editor" */
 ```
 
-块（文章编辑器 `src/studio/editor/studio-editor.ts` 这样接）：
+块（文章编辑器 `src/retainnote/editor/retainnote-editor.ts` 这样接）：
 
 ```ts
 import { blockRangePlugin } from '@blog/editor-kit/blocks/block-range-drag.ts';
@@ -76,6 +76,6 @@ const scroller = () => root.closest<HTMLElement>('.editor-scroll');
 crepe.editor.use(blockRangePlugin({ scroller, ignore: ['.document-header'] })).use(blockEdgePlugin).use(calloutPlugins());
 ```
 
-规矩：这里的代码只能引用 `@milkdown/*`、`prosemirror-*`、`katex` 和别的 `@blog/*` 包，不能引用 `src/studio`。
+规矩：这里的代码只能引用 `@milkdown/*`、`prosemirror-*`、`katex` 和别的 `@blog/*` 包，不能引用 `src/retainnote`。
 
 测试在 `test/`：`node --experimental-strip-types --test packages/editor-kit/test/*.test.ts`（仓库根目录的 `npm test` 会一起跑）；浏览器里的在 `tests/e2e/`（`formula*.spec.ts`、`block-*.spec.ts`、`blocks.spec.ts`、`columns.spec.ts`、`heading-fold.spec.ts`、`cjk-spacing.spec.ts`……）。

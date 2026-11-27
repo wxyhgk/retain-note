@@ -9,7 +9,7 @@
  * show it, linked to the formula. A label on a row without a number names
  * nothing (`untagged`).
  *
- * Pure text in, text out, so the blog's renderer and the Studio's editor
+ * Pure text in, text out, so the blog's renderer and the RetainNote's editor
  * number the same article the same way.
  */
 

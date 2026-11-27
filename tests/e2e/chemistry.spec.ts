@@ -8,13 +8,13 @@ import {
 	caretAfter,
 	closeSheet,
 	openSource,
-	openStudio,
+	openRetainNote,
 	resetFixture,
 	savedMarkdown,
 	saveStatus,
 	scienceBlock,
 	sheetTab,
-} from './studio.ts';
+} from './retainnote.ts';
 
 const WATER = [
 	'Water',
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 	resetFixture();
 	if (test.info().title.includes('@file')) appendToFixture('\n```cube\n@file ../outside.cube\n```\n');
 	if (test.info().title.includes('fence')) appendToFixture(`\n~~~mol title="水"\n${WATER}\n~~~\n`);
-	await openStudio(page);
+	await openRetainNote(page);
 });
 
 test('an article with a bad @file path still opens; that block says why', async ({ page }) => {

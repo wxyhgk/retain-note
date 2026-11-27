@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openStudio, removeArticle, resetFixture, savedMarkdown, slug } from './studio.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, slug } from './retainnote.ts';
 
 // 页面 (/page), as Notion's: a page made under the article, a line linking to it where the slash was, and the
 // editor goes into it, its title to type. The line is a Markdown link (`[标题](/blog/<folder>/)`) that follows
@@ -19,7 +19,7 @@ test.afterEach(() => {
 });
 
 test('/页面 makes a page under the article, linked on its own line, and goes into it; the line follows its title and opens it', async ({ page }) => {
-	await openStudio(page, { autosaveDelay: 300 });
+	await openRetainNote(page, { autosaveDelay: 300 });
 	const before = new Set(readdirSync(blog()));
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
@@ -55,7 +55,7 @@ test('/页面 makes a page under the article, linked on its own line, and goes i
 
 test('page lines stay pages when a line is written under them', async ({ page }) => {
 	appendToFixture('\n[测试计算](/blog/test-calc/)\n\n[公式测试](/blog/test-formula/)\n');
-	await openStudio(page);
+	await openRetainNote(page);
 	const pages = editor(page).locator('p.pm-page-link');
 	await expect(pages).toHaveText(['测试计算', '公式测试']);
 	await editor(page).locator('p', { hasText: '公式测试' }).evaluate((line) => {

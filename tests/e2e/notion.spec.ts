@@ -4,17 +4,17 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { FakeNotion, rich } from '../../src/studio/server/notion/fake-notion.mjs';
-import { editor, openSettings, openStudio, resetFixture, workspaceMenu } from './studio.ts';
+import { FakeNotion, rich } from '../../src/retainnote/server/notion/fake-notion.mjs';
+import { editor, openSettings, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 连接 Notion (server/notion/): its key in 设置 › Notion; a page of Notion's brought in; a page sent there and sent
-// again. Notion is a stand-in on this machine (fake-notion.mjs), its address in the Studio's settings.
+// again. Notion is a stand-in on this machine (fake-notion.mjs), its address in the RetainNote's settings.
 
-const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.studio-settings.json');
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 let server: Server;
 let notion: FakeNotion;
 
-/** The stand-in, over HTTP: what the Studio's server asks it, answered as Notion would. */
+/** The stand-in, over HTTP: what the RetainNote's server asks it, answered as Notion would. */
 test.beforeEach(async () => {
 	resetFixture();
 	notion = new FakeNotion({ base: 'http://placeholder/v1' });
@@ -48,7 +48,7 @@ const keyIn = () => {
 };
 
 test('设置 › Notion: a key Notion does not take, said so; one it does, whom it lets in; never shown again', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	const shown = await openSettings(page, 'notion');
 	await shown.locator('#notion-token').fill('wrong');
 	await shown.locator('#notion-settings-save').click();
@@ -63,7 +63,7 @@ test('设置 › Notion: a key Notion does not take, said so; one it does, whom 
 });
 
 test('从 Notion 导入: without a key, sent to 设置; with one, a page shared with it found and brought in, its sub-page and picture with it', async ({ page }) => {
-	await openStudio(page);
+	await openRetainNote(page);
 	await workspaceMenu(page, 'import-notion');
 	const dialog = page.locator('#notion-dialog');
 	await expect(dialog).toContainText('还没有连上 Notion');
@@ -96,7 +96,7 @@ test('从 Notion 导入: without a key, sent to 设置; with one, a page shared 
 test('⋯ › 发送到 Notion: the first time under a page chosen; again, that page changed; changed there since, asked first', async ({ page }) => {
 	keyIn();
 	const inbox = notion.addPage({ title: '收件箱' });
-	await openStudio(page);
+	await openRetainNote(page);
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '发送到 Notion', exact: true }).click();
 	const dialog = page.locator('#notion-dialog');

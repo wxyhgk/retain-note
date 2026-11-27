@@ -14,7 +14,7 @@ import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
  *     ```
  *
  * Shown as a card of two lines (what it found, and how it was done), its
- * details in a sheet: the same card in the Studio and on the blog. The output
+ * details in a sheet: the same card in the RetainNote and on the blog. The output
  * is read by packages/compute/parsers/qc.
  */
 

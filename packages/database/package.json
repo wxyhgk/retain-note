@@ -1,7 +1,7 @@
 {
   "name": "@blog/database",
   "private": true,
-  "description": "Notion-like databases in notes, as data: a database's columns, views, filters, sorts and sums (its ```database block's config), its rows' values coerced and shown, tables copied and pasted as text, and the ```database blocks of an article found, written and linked. No editor, no DOM: the Studio's database views and its server use it alike.",
+  "description": "Notion-like databases in notes, as data: a database's columns, views, filters, sorts and sums (its ```database block's config), its rows' values coerced and shown, tables copied and pasted as text, and the ```database blocks of an article found, written and linked. No editor, no DOM: the RetainNote's database views and its server use it alike.",
   "type": "module",
   "exports": {
     "./*": "./*"

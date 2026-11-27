@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AsideRecord, ConversationItem } from '../packages/agent-protocol/conversation.ts';
-import { askedLists, firstLine } from '../src/studio/ai/panel/asked-list.ts';
+import { askedLists, firstLine } from '../src/retainnote/ai/panel/asked-list.ts';
 
 const schema = { type: 'object', properties: { basis: { type: 'string', title: '基组' } } } as never;
 

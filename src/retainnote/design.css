@@ -1,0 +1,128 @@
+/*
+ * The RetainNote's look (only the RetainNote's: the blog keeps global.css's). Black and white as Notion's (2026-11-26: the
+ * author found the cool, Apple gray of before old): its warm neutrals, ink rgb(55, 53, 47) on white, a sidebar a shade
+ * warmer than the page, lines and fills of that ink at low alpha; in the dark its #191919 page, a lighter sidebar
+ * (#202020) and lighter pop-ups (#252525). Inter (with its display cut for large titles) and the system's Chinese; one
+ * type scale in whole pixels; controls on a 4px grid; a few corners, nested ones concentric (a 12px pop-up with 4px
+ * inside holds 8px rows); three shadows, each a ring and a soft fall, as Notion's; short motion that settles.
+ *
+ * global.css's colours are set here anew, so what reads them (the shell's Tailwind theme, Crepe's, the panels')
+ * takes these; the rest are the RetainNote's own (--retainnote-…).
+ */
+html:root {
+	/* Notion's ink: the strongest words (--black), the text (--gray-dark), what is said quietly (--gray), lines. */
+	--accent: #2f2e2b;
+	--accent-dark: #1f1e1c;
+	--on-accent: #ffffff;
+	--black: 44, 43, 40;
+	--gray: 120, 119, 116;
+	--gray-light: 233, 233, 231;
+	--gray-dark: 55, 53, 47;
+	--surface: #ffffff;
+	--surface-soft: #f9f9f8;
+	--surface-hover: #f0f0ee;
+	/* What pops up over the page (a menu, a dialog): white here, a shade lighter than the page in the dark. */
+	--surface-raised: #ffffff;
+	--danger: #d92d20;
+	--font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+	--font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
+
+	/* Fills over whatever is under them: a row hovered, pressed, chosen. */
+	--retainnote-fill: rgba(55, 53, 47, 0.05);
+	--retainnote-fill-2: rgba(55, 53, 47, 0.08);
+	--retainnote-fill-3: rgba(55, 53, 47, 0.13);
+	--retainnote-hairline: rgba(55, 53, 47, 0.09);
+	/* Blocks selected, and the box dragged out to select them: a light blue, as Notion's (the one colour asked for). */
+	--retainnote-select: rgba(35, 131, 226, 0.14);
+	--retainnote-select-edge: rgba(35, 131, 226, 0.45);
+	/* The left column's ground. */
+	--retainnote-sidebar: #f8f8f7;
+
+	/*
+	 * Raised a little (a card, a picture); popped up (a menu, a picker, a card on hover); a dialog, a drawer. As Notion's:
+	 * a ring of its warm ink (1px, not a gray hairline), a short shadow under it and a long soft one.
+	 */
+	--retainnote-shadow-sm: 0 0 0 1px rgba(84, 72, 49, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+	--retainnote-shadow-pop: 0 0 0 1px rgba(84, 72, 49, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 14px 28px -6px rgba(0, 0, 0, 0.1);
+	--retainnote-shadow-modal: 0 0 0 1px rgba(84, 72, 49, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.22);
+
+	--retainnote-radius-xs: 6px;
+	--retainnote-radius-sm: 8px;
+	--retainnote-radius-md: 10px;
+	--retainnote-radius-lg: 12px;
+	--retainnote-radius-xl: 16px;
+
+	/*
+	 * Type: notes, small print, the interface, its body (the left column, menus, dialogs). Set for Chinese, not only
+	 * Latin: nothing under 12px (PingFang's strokes run together below it); weights only 400, 500, 600 (PingFang's
+	 * Regular, Medium, Semibold: Inter's in-betweens left the Latin of a line heavier or lighter than its Chinese); no
+	 * negative tracking (Inter's display tightening squeezes Chinese); text of several lines at --retainnote-lh-text.
+	 */
+	--retainnote-fs-caption: 12px;
+	--retainnote-fs-footnote: 12px;
+	--retainnote-fs-ui: 13px;
+	--retainnote-fs-body: 14px;
+	/* Lines of text that run on (a message, a description, a note): Chinese wants more room between them than Latin. */
+	--retainnote-lh-text: 1.6;
+	/* Controls: inline, small, regular (a row of a list or a menu). */
+	--retainnote-h-xs: 24px;
+	--retainnote-h-sm: 28px;
+	--retainnote-h-md: 32px;
+
+	--retainnote-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--retainnote-dur-fast: 120ms;
+	--retainnote-dur: 180ms;
+}
+
+html:root[data-theme='dark'] {
+	--accent: #e9e9e7;
+	--accent-dark: #ffffff;
+	--on-accent: #191919;
+	--black: 240, 239, 237;
+	--gray: 155, 155, 155;
+	--gray-light: 47, 47, 47;
+	--gray-dark: 212, 212, 212;
+	--surface: #191919;
+	--surface-soft: #202020;
+	--surface-hover: #2c2c2c;
+	--surface-raised: #252525;
+	--danger: #ff6961;
+
+	--retainnote-fill: rgba(255, 255, 255, 0.055);
+	--retainnote-fill-2: rgba(255, 255, 255, 0.085);
+	--retainnote-fill-3: rgba(255, 255, 255, 0.13);
+	--retainnote-hairline: rgba(255, 255, 255, 0.094);
+	--retainnote-select: rgba(55, 148, 255, 0.24);
+	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
+	--retainnote-sidebar: #202020;
+
+	--retainnote-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.35);
+	--retainnote-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.094), 0 3px 6px rgba(0, 0, 0, 0.2), 0 9px 24px rgba(0, 0, 0, 0.4);
+	--retainnote-shadow-modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -8px rgba(0, 0, 0, 0.5), 0 32px 80px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Inter with the system's Chinese, cut for its size (a large title in the display cut), as the system draws it. */
+html:root body {
+	font-family: var(--font-text);
+	font-optical-sizing: auto;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	/* A little room between Chinese and Latin or digits (用 B3LYP 算), as Chinese typesetting has it: WebKit's from Safari
+	   18.4 (macOS 15.4); before it, as written. */
+	text-autospace: normal;
+}
+
+/* Headings with no tightening (the blog's -0.035em, for Latin display type, squeezes Chinese). */
+html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
+
+/* Running text (an article, an AI's answer, a row's page beside its table): 。，at a line's end hang past it, the
+   right edge even (WebKit only, which the RetainNote is). */
+.crepe-host .milkdown .ProseMirror :is(p, li), .ai-message :is(p, li), .db-peek-text :is(p, li) { hanging-punctuation: allow-end; }
+
+/* A part of the page React gave up drawing (common/page-errors.ts): said so, in its place. */
+.retainnote-broken-part { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; }
+.retainnote-broken-part p { margin: 0; }
+/* In place of what is drawn over the page (dialogs, menus, the message at the bottom): where that message would be. */
+#ui-layer > .retainnote-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
+.retainnote-broken-part-error { max-width: 100%; overflow-wrap: anywhere; color: var(--danger); font: 12px/1.5 ui-monospace, Menlo, monospace; }
+.retainnote-broken-part button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
