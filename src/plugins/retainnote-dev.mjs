@@ -33,6 +33,7 @@ import { Tasks } from '@blog/process/tasks.mjs';
 import { retainnoteBlogRoot } from '../retainnote/server/articles/page-version.mjs';
 import { atomicWriteText } from '../retainnote/server/files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
+import { RuleExtensions } from '../retainnote/server/capabilities/rule-extensions.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
@@ -74,7 +75,7 @@ function sayWhyItEnds() {
 	process.once('exit', (code) => say(`退出码 ${code}`)); // i18n-ignore: developer log
 }
 
-export default function retainnoteDev({ site, builds } = {}) {
+export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 	return {
 		name: 'local-article-retainnote',
 		apply: 'serve',
@@ -205,6 +206,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
 			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
@@ -357,6 +359,8 @@ export default function retainnoteDev({ site, builds } = {}) {
 				agentSettings,
 				...ai.parts,
 				capabilitySettings,
+				ruleExtensions,
+				desktopReview,
 				toReview,
 				plugins,
 				notesIndex,

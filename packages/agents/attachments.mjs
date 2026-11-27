@@ -153,3 +153,12 @@ export function keepPicture(page, bytes, mimeType) {
 	writeFileSync(path, bytes);
 	return path;
 }
+
+/** Open a previously uploaded file selected from a conversation's own user items. */
+export async function openUploadedFile(page, path) {
+	const name = basename(path);
+	const id = basename(dirname(path));
+	if (!/^[\da-f]{8}$/u.test(id) || name !== plainFileName(name) || name.startsWith('.') ||
+		filesOf(page, [path]).length !== 1) throw fileError(404, t('没有这个对话文件'));
+	return openChatFile(await chatDirectory(page, ['files', id]), name);
+}

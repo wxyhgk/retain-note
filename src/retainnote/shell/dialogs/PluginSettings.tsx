@@ -5,6 +5,7 @@ import type { PluginStatus } from '@blog/kernel/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
 import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPluginEnabled, type PluginEntry } from '../../api/plugins';
+import { RuleExtensionSettings } from './RuleExtensionSettings';
 import { errorText, Status } from './Frame';
 
 /** What 设置 › 插件 asks of the RetainNote's plugins (plugins.ts). */
@@ -86,6 +87,7 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 			</ul>
 			<Status id="plugins-status" {...status} />
 			<CapabilitySettings revision={capabilitiesRevision} />
+			<RuleExtensionSettings />
 		</>
 	);
 }

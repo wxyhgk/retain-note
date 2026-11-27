@@ -11,6 +11,7 @@ import { createServer, mergeConfig } from 'vite';
 import { builtPage, CLIENT_BASE, CLIENT_TYPES, ClientBuilds, sharedConfig, SITE } from './client-build.mjs';
 import milkdownSource from '../plugins/milkdown-source.mjs';
 import { PAGES } from './page/page-styles.mjs';
+import { desktopReview as readDesktopReview } from './server/capabilities/desktop-review.mjs';
 import { notesRoot } from './server/notes-root.mjs';
 import retainnoteDev from '../plugins/retainnote-dev.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -176,7 +177,7 @@ function retainnotePages(root, builds, client) {
  * configuration (the browser tests' own cache, the folders it may serve).
  * @returns {Promise<{ server: import('vite').ViteDevServer, url: string, close(): Promise<void> }>}
  */
-export async function startRetainNote({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {} } = {}) {
+export async function startRetainNote({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {}, desktopReview } = {}) {
 	// The cache by its name before (.studio-cache/), of the code and of the notes, moved to its own (.retainnote-cache/)
 	// before anything here opens a file in it (own-names.mjs).
 	for (const folder of new Set([resolve(root), notesRoot(root)])) moveOldCache(folder);
@@ -210,7 +211,7 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 			// read as one, and the scan given up.
 			rolldownOptions: { plugins: [{ name: 'retainnote-stylesheets-aside', resolveId: (id) => (/\.css(?:$|\?)/u.test(id) ? { id, external: true } : null) }] },
 		},
-		plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), retainnoteDev({ site, builds }), retainnotePages(root, builds, client), blogPreview(notesRoot(root))],
+		plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), retainnoteDev({ site, builds, desktopReview }), retainnotePages(root, builds, client), blogPreview(notesRoot(root))],
 	}, vite));
 	await server.listen();
 	const url = server.resolvedUrls?.local[0] ?? `http://${host}:${port}/`;
@@ -251,7 +252,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		return at > 0 ? process.argv[at + 1] : undefined;
 	};
 	// The RetainNote built, unless asked for its sources (RETAINNOTE_CLIENT=dev): the Mac app's, the one the author works in.
-	const { url } = await startRetainNote({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true, client: ownEnv('CLIENT') === 'dev' ? 'dev' : 'built' });
+	const desktopReview = process.argv.includes('--desktop-review') ? readDesktopReview(process.stdin) : undefined;
+	const { url } = await startRetainNote({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', announce: true, desktopReview, client: ownEnv('CLIENT') === 'dev' ? 'dev' : 'built' });
 	// Stopped by a signal (Ctrl-C), its file stays: it names a process that is gone, which is how it is read (no signal
 	// is listened for: that would change how the process ends, tasks.mjs's way). RetainNote.app's lifeline removes it.
 	console.log(`RetainNote: ${url}retainnote`);

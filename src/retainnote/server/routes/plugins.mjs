@@ -1,3 +1,4 @@
+import { RULE_PACKAGE_PREFIX } from '../capabilities/rule-extensions.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
 import { readAnswer } from '@blog/kernel/routes.mjs';
 import { refuse, reply } from '../api.mjs';
@@ -30,13 +31,13 @@ export function pluginRoutes(api, { projectRoot, plugins, pluginSettings, capabi
 		await (await plugins).setDisabled(disabled);
 		return shown(disabled);
 	});
-	const packages = (request) => ({ packages: capabilities.packages(), canManage: canManage(request) });
+	const packages = (request) => ({ packages: capabilities.packages().filter(({ id }) => !id.startsWith(RULE_PACKAGE_PREFIX)), canManage: canManage(request) });
 	api.get('/capability-packages', ({ request }) => packages(request));
 	api.put('/capability-packages', async ({ request, json }) => {
 		if (!canManage(request)) throw refuse(403, t('能力包只能在这台 Mac 上设置'));
 		const { id, enabled } = (await json()) ?? {};
 		if (typeof id !== 'string' || typeof enabled !== 'boolean') throw refuse(400, t('能力包名称或开关值不对'));
-		if (!capabilities.packages().some((entry) => entry.id === id)) throw refuse(404, t('没有叫 {id} 的能力包', { id }));
+		if (!packages(request).packages.some((entry) => entry.id === id)) throw refuse(404, t('没有叫 {id} 的能力包', { id }));
 		await capabilitySettings.setEnabled(capabilities, id, enabled);
 		return packages(request);
 	});

@@ -42,6 +42,7 @@ apps/*/app.local.json
 /chats/
 /repos/
 /templates/
+/.retainnote-rule-extensions/
 .studio-trash/
 .retainnote-settings.json
 .studio-jobs.json

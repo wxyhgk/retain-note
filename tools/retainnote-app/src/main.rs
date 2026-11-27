@@ -348,12 +348,48 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         })
         // The start page asks for nothing: whenever it (re)loads it is told where things are.
         .on_page_load(|window, payload| {
-            if payload.event() == PageLoadEvent::Finished && payload.url().scheme() == "tauri" {
-                let (message, error) = window.state::<State>().status.lock().unwrap().clone();
-                tell(&window, &message, error);
+            if payload.event() == PageLoadEvent::Finished {
+                if payload.url().scheme() == "tauri" {
+                    let (message, error) = window.state::<State>().status.lock().unwrap().clone();
+                    tell(&window, &message, error);
+                } else {
+                    authorize_rule_review(&window, payload.url());
+                }
             }
         })
         .build()
+}
+
+/// Deliver a fresh review credential to our main page and to the server we spawned.
+fn authorize_rule_review(window: &WebviewWindow, url: &Url) {
+    let state = window.state::<State>();
+    let expected = state.retainnote_url.lock().unwrap();
+    if !is_local(url) || url.path() != "/retainnote" || state.rescuing.load(Ordering::Relaxed)
+        || !expected.as_ref().is_some_and(|page| page.origin() == url.origin())
+    {
+        return;
+    }
+    drop(expected);
+    let mut bytes = [0u8; 32];
+    if unsafe { libc::getentropy(bytes.as_mut_ptr().cast(), bytes.len()) } != 0 {
+        return;
+    }
+    let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    let mut child = state.started.lock().unwrap();
+    let Some(pipe) = child.as_mut().and_then(|child| child.stdin.as_mut()) else {
+        return;
+    };
+    if writeln!(pipe, "retainnote-review {token}").is_err() {
+        return;
+    }
+    drop(child);
+    let origin = serde_json::to_string(&url.origin().ascii_serialization()).unwrap();
+    let _ = window.eval(format!(
+        "if (window.top === window && location.origin === {origin} && location.pathname === '/retainnote') {{
+            window.retainNoteReviewToken = '{token}';
+            window.dispatchEvent(new Event('retainnote-review-ready'));
+        }}"
+    ));
 }
 
 /// A page's `retainnote-action://notify?title=…&body=…` (the AI done, or waiting): said in the Notification Center when no
@@ -683,7 +719,7 @@ fn start_in(app: &AppHandle, repo: &Path, extra: &[(&str, &str)]) -> Result<DevS
     let log = File::create(&log_path).map_err(|error| format!("没能写 {}：{error}", files.log))?;
     // The RetainNote's own server, announcing itself (its lock file); a version without one, `astro dev`.
     let program: &[&str] = if files.own {
-        &[SERVE]
+        &[SERVE, "--desktop-review"]
     } else {
         &["node_modules/astro/bin/astro.mjs", "dev"]
     };

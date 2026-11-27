@@ -1,0 +1,14 @@
+{
+  "id": "transition-state-results",
+  "version": 1,
+  "title": "过渡态计算结果入库预检",
+  "columns": [
+    { "name": "run_id", "checks": ["non-empty", "unique"] },
+    { "name": "energy_hartree", "checks": ["non-empty", "number"] },
+    { "name": "imaginary_modes", "checks": ["non-empty", "integer"] }
+  ],
+  "examples": [
+    { "csv": "run_id,energy_hartree,imaginary_modes\n\"TS,01\",-154.2,1", "expect": [] },
+    { "csv": "run_id,energy_hartree,imaginary_modes\nTS01,-154.2,1\nTS01,missing,1.5", "expect": ["unique", "number", "integer"] }
+  ]
+}
