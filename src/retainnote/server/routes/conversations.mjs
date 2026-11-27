@@ -240,7 +240,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		const session = await conversations.find(params.id);
 		return reply(201, { path: session.keepFile(query.get('name') ?? '', Buffer.concat(chunks)) });
 	}, { body: 'application/octet-stream' });
-	api.get('/conversations/:id/attachments/:item/:name', async ({ params, request, response }) => {
+	api.get('/conversations/:id/attachments/:item/:name', async ({ params, query, request, response }) => {
 		const session = await conversations.find(params.id);
 		const item = session.item(params.item);
 		if (item?.kind !== 'attachment' || params.name !== item.name) throw refuse(404, t('没有这个对话文件'));
@@ -248,7 +248,8 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		try {
 			const fallback = item.name.replace(/[^\x20-\x7e]|["\\]/gu, '_');
 			const name = encodeURIComponent(item.name.toWellFormed()).replace(/['()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-			response.setHeader('Content-Disposition', `attachment; filename="${fallback}"; filename*=UTF-8''${name}`);
+			const disposition = query.get('inline') === '1' && extname(item.name).toLowerCase() === '.pdf' ? 'inline' : 'attachment';
+			response.setHeader('Content-Disposition', `${disposition}; filename="${fallback}"; filename*=UTF-8''${name}`);
 			const range = byteRange(request.headers.range, size);
 			await sendFile(response, { body: range === 'unsatisfiable' ? null : handle.createReadStream(range ?? {}), contentType: resourceContentType(item.name), size, range });
 		} finally {

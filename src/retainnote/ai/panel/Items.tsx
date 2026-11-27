@@ -7,6 +7,7 @@ import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { AsideRecord, ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
 import { fileSize } from '@blog/ui/file-size.mjs';
 import { conversationAttachmentUrl } from '../../api/conversations';
+import { canPreviewChatFile, openChatFilePreview } from '../../files/file-preview';
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
@@ -207,18 +208,28 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 	);
 }
 
-function Attachment({ item }: { item: Extract<ConversationItem, { kind: 'attachment' }> }) {
+export function Attachment({ item }: { item: Extract<ConversationItem, { kind: 'attachment' }> }) {
 	const { conversation } = useItems();
 	if (!conversation) return null;
-	return (
-		<a className="ai-download" href={conversationAttachmentUrl(conversation.id, item.id, item.name)} download={item.name} title={t('下载 {name}', { name: item.name })}>
+	const url = conversationAttachmentUrl(conversation.id, item.id, item.name);
+	const canPreview = canPreviewChatFile(item.name, item.size);
+	const label = t('下载 {name}', { name: item.name });
+	const info = (
+		<>
 			<File aria-hidden />
 			<span className="ai-download-info">
 				<span className="ai-download-name">{item.name}</span>
 				<span className="ai-download-size">{fileSize(item.size)}</span>
 			</span>
-			<Download aria-hidden />
-		</a>
+		</>
+	);
+	return (
+		<div className="ai-download" data-attachment={item.id}>
+			{canPreview ? (
+				<button className="ai-download-main" type="button" title={t('打开 {name}', { name: item.name })} onClick={() => openChatFilePreview(item.name, url)}>{info}</button>
+			) : <span className="ai-download-main">{info}</span>}
+			<a className="ai-download-action" href={url} download={item.name} aria-label={label} title={label}><Download aria-hidden /></a>
+		</div>
 	);
 }
 

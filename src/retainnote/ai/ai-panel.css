@@ -984,9 +984,13 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-limit-auto input { margin: 0; accent-color: rgb(var(--black)); }
 .ai-limit-actions button { padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
 .ai-limit-actions button:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
-.ai-download { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-width: 0; padding: 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--gray-dark)); text-decoration: none; }
-.ai-download:hover { background: var(--surface-soft); color: rgb(var(--black)); }
-.ai-download:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ai-answer-files { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 6px; }
+.ai-download { display: flex; align-items: stretch; width: fit-content; max-width: 100%; min-width: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--gray-dark)); }
+.ai-download-main { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 0; border-radius: 7px 0 0 7px; background: none; color: inherit; font: inherit; text-align: left; }
+button.ai-download-main { cursor: pointer; }
+.ai-download-action { display: grid; flex: none; place-items: center; width: 32px; border-inline-start: 1px solid rgb(var(--gray-light)); border-radius: 0 7px 7px 0; color: inherit; }
+button.ai-download-main:hover, .ai-download-action:hover { background: var(--surface-soft); color: rgb(var(--black)); }
+.ai-download :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .ai-download svg { width: 16px; height: 16px; flex: none; }
 .ai-download-info { display: grid; min-width: 0; }
 .ai-download-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

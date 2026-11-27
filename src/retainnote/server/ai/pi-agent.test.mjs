@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { AppearanceSettings } from '../appearance-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
@@ -18,6 +19,11 @@ import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
+
+const REPORT_REQUEST = '把这次计算整理成 PDF 和 CSV';
+const REPORT_PDF = new URL('../../../../tests/e2e/fixtures/office/report.pdf', import.meta.url);
+const REPORT_CSV = 'step,energy\n1,-76.41\n';
+const quoteShell = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /**
  * A service as OpenAI's chat completions (streamed): asked to run something, it calls pi's shell tool, then says what
@@ -62,8 +68,20 @@ async function fakeService(t, picturePath = '') {
 			chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${asked.length}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
 			chunk({}, 'tool_calls');
 		};
+		const promptAt = messages.findLastIndex((message) => message.role === 'user');
+		const report = promptAt >= 0 && text(messages[promptAt]).includes(REPORT_REQUEST);
+		const reportTools = report ? messages.slice(promptAt + 1).filter((message) => message.role === 'tool') : [];
 		if (summarizing) {
 			chunk({ role: 'assistant', content: '## 目标\n之前聊过的要点。' });
+			chunk({}, 'stop');
+		} else if (report && reportTools.length === 0) call('invoke_capability', { id: 'files.workspace', args: {} });
+		else if (report && reportTools.length === 1) {
+			const { path } = JSON.parse(said);
+			call('bash', { command: `cp report-fixture.pdf ${quoteShell(join(path, 'report.pdf'))} && printf %s ${quoteShell(REPORT_CSV)} > ${quoteShell(join(path, 'results.csv'))}` });
+		} else if (report && reportTools.length <= 3) {
+			call('invoke_capability', { id: 'files.show', args: { path: reportTools.length === 2 ? 'report.pdf' : 'results.csv' } });
+		} else if (report) {
+			chunk({ role: 'assistant', content: '报告已生成。' });
 			chunk({}, 'stop');
 		} else if (last.role === 'user' && said.includes('运行')) call('bash', { command: 'echo "mark=$RETAINNOTE_MARK"' });
 		else if (last.role === 'user' && said.includes('读页面')) call('read_page', { slug: 'note-a' });
@@ -271,6 +289,35 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 	assert.ok(change);
 	await undoCapabilitySetting(change.key);
 	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+
+	// The model stand-in drives the actual in-process Pi, capability registry and session store.
+	await copyFile(REPORT_PDF, join(blogRoot, 'report-fixture.pdf'));
+	const published = [];
+	const stop = session.subscribe((event) => {
+		if (event.type === 'item' && event.item.kind === 'attachment') published.push(event.item);
+	});
+	try {
+		session.prompt(REPORT_REQUEST);
+		markDesktopTurn(session, true);
+		await until(session, (current) => current.state === 'idle');
+	} finally {
+		stop();
+	}
+	assert.match(JSON.stringify(service.asked.find((messages) => messages.some((message) => message.role === 'user' && JSON.stringify(message.content).includes(REPORT_REQUEST)))?.[0]), /files\.workspace first[\s\S]+files\.show/u);
+	assert.deepEqual(published.map(({ name }) => name), ['report.pdf', 'results.csv']);
+	assert.equal(session.items.findLast((item) => item.kind === 'message').text, '报告已生成。');
+	ai.stop();
+	const store = new ChatStore(join(root, 'chats'));
+	const saved = await store.read(session.id);
+	assert.deepEqual(saved.items.filter((item) => item.kind === 'attachment'), published);
+	for (const item of published) {
+		const { handle } = await openGeneratedFile(store.page(session.id), item);
+		try {
+			assert.deepEqual(await handle.readFile(), item.name === 'report.pdf' ? await readFile(REPORT_PDF) : Buffer.from(REPORT_CSV));
+		} finally {
+			await handle.close();
+		}
+	}
 });
 
 test('pi in this process: no process started; words and a command (in the RetainNote’s environment) as an adapter’s; gone on with after a restart; a service that refuses, said', async (t) => {

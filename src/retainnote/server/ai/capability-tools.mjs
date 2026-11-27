@@ -70,7 +70,10 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 			const entries = listed(current);
 			if (entries.length === 0) return '';
 			const operations = entries.map(({ id, access }) => `${id} (${access})`).join(', ');
-			return `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read its argument schema, then invoke_capability to call it.`;
+			const delivery = entries.some(({ id }) => id === 'files.workspace') && entries.some(({ id }) => id === 'files.show')
+				? ' When generating files for the user (such as PDF, CSV, or ZIP), call files.workspace first, write the requested files in that directory, then call files.show with { "path": "<file name>" } once for each finished file. Deliver the files before your final answer so the user can open or download them in the chat.'
+				: '';
+			return `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read its argument schema, then invoke_capability to call it.${delivery}`;
 		},
 		/** Keep operation arguments out of the panel's saved tool call. */
 		activity(name, args) {

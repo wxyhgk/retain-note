@@ -16,7 +16,7 @@ import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
-import { Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
+import { Attachment, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { showCopied } from './copy-button';
@@ -700,7 +700,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		if (id) goToItem(id);
 	}, [rows]);
 	function goToItem(id: string): void {
-		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id : 'work' in row && row.work.some((item) => item.id === id)));
+		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || row.attachments?.some((file) => file.id === id) : 'work' in row && row.work.some((item) => item.id === id)));
 		if (index < 0) {
 			// Of a turn folded: the turn opened, then gone to (once it is laid out again, below).
 			const turn = turnOf(items, id);
@@ -711,7 +711,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			return;
 		}
 		const row = rows[index]!;
-		const item = 'item' in row ? row.item : null;
+		const item = 'item' in row && row.item.id === id ? row.item : null;
 		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
 	useEffect(() => {
@@ -866,7 +866,14 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						) : 'switched' in row ? (
 							<SwitchRow line={row.switched} />
 						) : (
-							<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
+							<>
+								<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
+								{row.attachments && (
+									<div className="ai-answer-files" role="group" aria-label={t('本轮产物')}>
+										{row.attachments.map((item) => <Attachment key={item.id} item={item} />)}
+									</div>
+								)}
+							</>
 						)
 					}
 					rangeChanged={(range) => {
