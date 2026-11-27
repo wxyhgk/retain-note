@@ -243,6 +243,19 @@ export class QQLink {
 		await this.#bot.send(this.owner, markdown);
 	}
 
+	/** The desktop can deliver files only to the account already bound in QQ settings. */
+	async sendFile(file, { signal } = {}) {
+		const bot = this.#bot;
+		const owner = this.owner;
+		const checkBinding = () => {
+			if (!bot || bot.state !== 'connected' || this.#bot !== bot || !owner || this.owner !== owner) {
+				throw Object.assign(new Error(t('请先在设置里连接 QQ 机器人并绑定自己的账号')), { statusCode: 409 });
+			}
+		};
+		checkBinding();
+		return bot.sendFile(owner, file, { signal, checkBinding });
+	}
+
 	async #say(openid, markdown) {
 		try {
 			await this.#bot?.send(openid, markdown);

@@ -5,7 +5,11 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import { CHAT_FILE_LIMIT, copyGeneratedFile, openGeneratedFile } from '@blog/agents/attachments.mjs';
+import { FileRepository } from '../files/file-repository.mjs';
+import { NoticeInbox } from '../notify/notice-inbox.mjs';
+import { QQ_DIRECT_FILE_LIMIT } from '../notify/qq-bot.mjs';
 import { conversationFilesCapability } from './files.mjs';
+import { CapabilityRegistry } from './registry.mjs';
 
 async function fixture(t) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-attachment-'));
@@ -62,4 +66,45 @@ test('file publication rejects paths outside this conversation, links, directori
 	await assert.rejects(show('large.pdf'), { statusCode: 413 });
 	assert.equal(items.length, 0);
 	await assert.rejects(openGeneratedFile(page, { kind: 'attachment', id: '../work', name: 'outside.pdf' }), { statusCode: 404 });
+});
+
+test('QQ delivery sends selected note attachments or registered conversation files and records the delivery', async (t) => {
+	const { root, path, page, items, show } = await fixture(t);
+	const blog = join(root, 'blog');
+	const assets = join(blog, 'sample-note', 'assets');
+	await mkdir(assets, { recursive: true });
+	await writeFile(join(assets, 'paper.pdf'), '%PDF-1.4\npaper');
+	const sent = [];
+	const inbox = new NoticeInbox();
+	const files = new FileRepository(blog);
+	const qq = { sendFile: async (file) => void sent.push(file) };
+	const registry = new CapabilityRegistry({ approve: () => true });
+	registry.register(conversationFilesCapability({ delivery: { files, qq, inbox } }));
+	const session = { id: 'test-chat', page, items };
+	const send = (args, options) => registry.invoke('files.send_to_qq', args, { session }, options);
+	const selection = { slug: 'sample-note', path: 'assets/paper.pdf' };
+	await assert.rejects(send(selection, { readOnly: true }), { code: 'denied' });
+	await assert.rejects(send({ ...selection, openid: 'someone' }), { code: 'invalid_input' });
+	await assert.rejects(send({ ...selection, path: join(assets, 'paper.pdf') }));
+	await assert.rejects(send({ ...selection, path: 'assets/../paper.pdf' }));
+	await assert.rejects(send({ ...selection, path: 'ai/paper.pdf' }), { statusCode: 400 });
+	await assert.rejects(send({ ...selection, path: 'assets/.secret.pdf' }), { statusCode: 400 });
+	await symlink(join(assets, 'paper.pdf'), join(assets, 'symbolic.pdf'));
+	await assert.rejects(send({ ...selection, path: 'assets/symbolic.pdf' }));
+	await link(join(assets, 'paper.pdf'), join(assets, 'hard.pdf'));
+	await assert.rejects(send(selection), { statusCode: 400 });
+	await rm(join(assets, 'hard.pdf'));
+	await writeFile(join(assets, 'large.pdf'), '');
+	await truncate(join(assets, 'large.pdf'), QQ_DIRECT_FILE_LIMIT + 1);
+	await assert.rejects(send({ ...selection, path: 'assets/large.pdf' }), { statusCode: 413 });
+	await assert.rejects(send({ attachmentId: 'another-chat-file' }), { statusCode: 404 });
+	assert.equal(sent.length, 0);
+	assert.equal((await inbox.list()).items.length, 0);
+
+	assert.deepEqual(await send(selection), { sent: true, name: 'paper.pdf', size: 14, logged: true });
+	await writeFile(join(path, 'report.pdf'), '%PDF-1.4\nreport');
+	const attachment = await show('report.pdf');
+	assert.deepEqual(await send({ attachmentId: attachment.id }), { sent: true, name: 'report.pdf', size: 15, logged: true });
+	assert.deepEqual(sent.map(({ name, bytes }) => [name, bytes.toString()]), [['paper.pdf', '%PDF-1.4\npaper'], ['report.pdf', '%PDF-1.4\nreport']]);
+	assert.deepEqual((await inbox.list()).items.map(({ outcome, page, conversation }) => [outcome, page, conversation]), [['sent', null, 'test-chat'], ['sent', 'sample-note', 'test-chat']]);
 });

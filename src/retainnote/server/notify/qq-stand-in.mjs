@@ -8,7 +8,8 @@ import { createServer } from 'node:http';
  * Its WebSocket is the least that does (RFC 6455: text frames, close, ping), so the tests need no package for one.
  */
 export async function qqStandIn({ appId = '102000001', secret = 'stand-in-secret', heartbeat = 30_000, expiresIn = 7200, markdown = true } = {}) {
-	const state = { tasks: /** @type {any[]} */ ([]), polls: 0, tokens: 0, identified: /** @type {any[]} */ ([]), resumed: 0, heartbeats: 0, sent: /** @type {any[]} */ ([]), refused: /** @type {any[]} */ ([]), sockets: new Set(), seq: 0, messages: 0, markdown, proactive: true };
+	const state = { tasks: /** @type {any[]} */ ([]), polls: 0, tokens: 0, identified: /** @type {any[]} */ ([]), resumed: 0, heartbeats: 0, sent: /** @type {any[]} */ ([]), refused: /** @type {any[]} */ ([]), sockets: new Set(), seq: 0, messages: 0, markdown, proactive: true, expireFileReplies: false, dropFileReceipt: false };
+	const uploads = new Map();
 	const server = createServer(async (request, response) => {
 		const chunks = [];
 		for await (const chunk of request) chunks.push(chunk);
@@ -40,6 +41,13 @@ export async function qqStandIn({ appId = '102000001', secret = 'stand-in-secret
 		}
 		if (!/^QQBot token-\d+$/u.test(request.headers.authorization ?? '')) return answer(401, { code: 11244, message: 'token not exist or expire' });
 		if (request.method === 'GET' && url.pathname === '/gateway') return answer(200, { url: `ws://127.0.0.1:${server.address().port}/websocket` });
+		const file = /^\/v2\/users\/([^/]+)\/files$/u.exec(url.pathname);
+		if (request.method === 'POST' && file) {
+			if (body.file_type !== 4 || body.srv_send_msg !== false || !body.file_name || !body.file_data) return answer(400, { code: 10000, message: 'invalid file upload' });
+			const file_info = `file-${uploads.size + 1}`;
+			uploads.set(file_info, { openid: decodeURIComponent(file[1]), name: body.file_name, bytes: Buffer.from(body.file_data, 'base64') });
+			return answer(200, { file_info, ttl: 60 });
+		}
 		const to = /^\/v2\/users\/([^/]+)\/messages$/u.exec(url.pathname);
 		if (request.method === 'POST' && to) {
 			if (body.msg_type === 2 && !state.markdown) {
@@ -47,7 +55,12 @@ export async function qqStandIn({ appId = '102000001', secret = 'stand-in-secret
 				return answer(400, { code: 11255, message: 'markdown is not allowed for this bot' });
 			}
 			if (!body.msg_id && !state.proactive) return answer(400, { code: 40034025, message: 'user refused proactive message' });
-			state.sent.push({ openid: decodeURIComponent(to[1]), ...body, text: body.msg_type === 2 ? body.markdown?.content : body.content });
+			const openid = decodeURIComponent(to[1]);
+			const uploaded = body.msg_type === 7 ? uploads.get(body.media?.file_info) : null;
+			if (body.msg_type === 7 && uploaded?.openid !== openid) return answer(400, { code: 304080, message: 'invalid file info' });
+			if (uploaded && body.msg_id && state.expireFileReplies) return answer(400, { code: 304103, message: 'reply expired' });
+			state.sent.push({ openid, ...body, ...(uploaded ? { file: uploaded } : {}), text: body.msg_type === 2 ? body.markdown?.content : body.content });
+			if (uploaded && state.dropFileReceipt) return response.destroy();
 			return answer(200, { id: `sent-${state.sent.length}`, timestamp: new Date().toISOString() });
 		}
 		answer(404, { code: 404, message: 'not found' });
