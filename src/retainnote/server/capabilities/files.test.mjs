@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { link, mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { CHAT_FILE_LIMIT, copyGeneratedFile, openGeneratedFile } from '@blog/agents/attachments.mjs';
+import { RetainNoteApi } from '../api.mjs';
+import { conversationRoutes } from '../routes/conversations.mjs';
 import { FileRepository } from '../files/file-repository.mjs';
 import { NoticeInbox } from '../notify/notice-inbox.mjs';
 import { QQ_DIRECT_FILE_LIMIT } from '../notify/qq-bot.mjs';
@@ -107,4 +112,61 @@ test('QQ delivery sends selected note attachments or registered conversation fil
 	assert.deepEqual(await send({ attachmentId: attachment.id }), { sent: true, name: 'report.pdf', size: 15, logged: true });
 	assert.deepEqual(sent.map(({ name, bytes }) => [name, bytes.toString()]), [['paper.pdf', '%PDF-1.4\npaper'], ['report.pdf', '%PDF-1.4\nreport']]);
 	assert.deepEqual((await inbox.list()).items.map(({ outcome, page, conversation }) => [outcome, page, conversation]), [['sent', null, 'test-chat'], ['sent', 'sample-note', 'test-chat']]);
+});
+
+test('[FILE-02] the attachment route resolves only registered files in the requested saved conversation', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'retainnote-file-routes-'));
+	const store = new ChatStore(root);
+	const conversations = new AgentSessions({ store, binFolder: root });
+	const api = new RetainNoteApi();
+	conversationRoutes(api, { conversations, panel: {} });
+	const server = createServer((request, response) => void api.handle(request, response));
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	t.after(async () => {
+		conversations.closeAll();
+		server.closeAllConnections();
+		await new Promise((resolve) => server.close(resolve));
+		await rm(root, { recursive: true, force: true });
+	});
+
+	async function saved(step) {
+		const id = store.newId();
+		const page = store.page(id);
+		const items = [];
+		const session = { id, page, addItem: (item) => items.push(item) };
+		const { workspace, show } = conversationFilesCapability().operations;
+		const { path } = await workspace.execute({}, { session });
+		const name = 'results.csv';
+		const content = 'step,energy\n' + step + ',-76.41\n';
+		await writeFile(join(path, name), content);
+		const attachment = await show.execute({ path: name }, { session });
+		// Keep a copy at the expected path without adding an attachment entry to the transcript.
+		const unlisted = await show.execute({ path: name }, { session: { ...session, addItem: () => {} } });
+		const now = new Date().toISOString();
+		await store.save({
+			id, cwd: root, title: 'Fixture ' + step, named: true, agent: { id: 'pi', name: 'pi' },
+			acpSessionId: null, created: now, updated: now, configOptions: [], slug: null, service: null, pageThrough: null, items,
+		});
+		return { id, attachment, unlisted, content };
+	}
+
+	const first = await saved(1);
+	const second = await saved(2);
+	assert.notEqual(first.attachment.id, second.attachment.id);
+	const get = (chat, item) => fetch(
+		'http://127.0.0.1:' + server.address().port + '/api/retainnote/conversations/' +
+		chat.id + '/attachments/' + item.id + '/' + encodeURIComponent(item.name),
+	);
+	for (const chat of [first, second]) {
+		const response = await get(chat, chat.attachment);
+		assert.equal(response.status, 200);
+		assert.equal(await response.text(), chat.content);
+		const hidden = await get(chat, chat.unlisted);
+		assert.equal(hidden.status, 404);
+		await hidden.body.cancel();
+	}
+	for (const response of [await get(first, second.attachment), await get(second, first.attachment)]) {
+		assert.equal(response.status, 404);
+		await response.body.cancel();
+	}
 });

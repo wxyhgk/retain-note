@@ -347,7 +347,7 @@ test('[HOT-01] a server plugin changes runtime controls while Pi keeps its tool 
 	await assert.rejects(registry.invoke('runtime.status'), { code: 'unavailable' });
 });
 
-test('[AUTH-01] [AUTH-02] assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
+test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-assembled-capabilities-')));
 	const blogRoot = join(root, 'blog');
@@ -378,7 +378,7 @@ test('[AUTH-01] [AUTH-02] assembled Pi serves settings and a file workspace boun
 		ai.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5 });
 	});
-	const { conversations, capabilities, markDesktopTurn, inbox, undoCapabilitySetting } = ai.parts;
+	const { conversations, capabilities, inbox, undoCapabilitySetting } = ai.parts;
 	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
 	const env = {
 		PATH: process.env.PATH,
@@ -474,17 +474,45 @@ test('[AUTH-01] [AUTH-02] assembled Pi serves settings and a file workspace boun
 	// The model stand-in drives the actual in-process Pi, capability registry and session store.
 	await copyFile(REPORT_PDF, join(blogRoot, 'report-fixture.pdf'));
 	const published = [];
+	const sse = new AbortController();
+	const address = 'http://127.0.0.1:' + routes.address().port + '/api/retainnote/conversations/' + session.id;
+	const stream = await fetch(address + '/events', { signal: sse.signal });
+	assert.equal(stream.status, 200);
+	const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+	t.after(() => sse.abort());
+	const live = (async () => {
+		let pending = '';
+		const attachments = [];
+		while (attachments.length < 2) {
+			const { done, value } = await reader.read();
+			assert.equal(done, false);
+			pending += value;
+			let end;
+			while ((end = pending.indexOf('\n\n')) !== -1) {
+				const frame = pending.slice(0, end);
+				pending = pending.slice(end + 2);
+				const data = frame.split('\n').find((line) => line.startsWith('data: '));
+				if (!data) continue;
+				const event = JSON.parse(data.slice(6));
+				if (event.type === 'item' && event.item.kind === 'attachment') attachments.push(event.item);
+			}
+		}
+		return attachments;
+	})();
 	const stop = session.subscribe((event) => {
 		if (event.type === 'item' && event.item.kind === 'attachment') published.push(event.item);
 	});
 	try {
-		session.prompt(REPORT_REQUEST);
-		markDesktopTurn(session, true);
+		await prompt(REPORT_REQUEST);
 		await until(session, (current) => current.state === 'idle');
 	} finally {
 		stop();
 	}
 	assert.match(JSON.stringify(service.asked.find((messages) => messages.some((message) => message.role === 'user' && JSON.stringify(message.content).includes(REPORT_REQUEST)))?.[0]), /files\.workspace first[\s\S]+files\.show/u);
+	const timeout = AbortSignal.timeout(10_000);
+	timeout.addEventListener('abort', () => sse.abort(), { once: true });
+	assert.deepEqual(await live, published);
+	await reader.cancel();
 	assert.deepEqual(published.map(({ name }) => name), ['report.pdf', 'results.csv']);
 	assert.equal(session.items.findLast((item) => item.kind === 'message').text, '报告已生成。');
 	ai.stop();
