@@ -12,7 +12,7 @@ import { ContextMenu } from '../shell/ContextMenu';
 import { Dialogs } from '../shell/dialogs/Dialogs';
 import { provideModels } from '../shell/dialogs/ask';
 import { Toast } from '../shell/Toast';
-import { retainnoteLine } from './retainnote-line';
+import { bridgeError, retainnoteLine } from './retainnote-line';
 import { followTheme } from '../common/theme';
 import { followTextSize } from '../common/text-size';
 import { followAppearance } from '../common/appearance';
@@ -175,7 +175,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 			const reply = (more: Record<string, unknown>) => channel.port1.postMessage({ type: 'answer', id: call.id, ...more });
 			line.call('app.call', id, String(call.method), Array.isArray(call.args) ? call.args : []).then(
 				(result) => reply({ result }),
-				(error: unknown) => reply({ error: error instanceof Error ? error.message : String(error) }),
+				(error: unknown) => reply(bridgeError(error)),
 			);
 		};
 		frame.contentWindow?.postMessage({ kind: 'retainnote-app', type: 'port', theme: theme() }, '*', [channel.port2]);

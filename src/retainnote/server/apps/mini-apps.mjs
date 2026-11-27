@@ -85,12 +85,13 @@ export const APP_MESSAGE = 'retainnote-app';
  * What `retainnote` (BRIDGE) asks the RetainNote, by name: the same list as the skill retainnote-mini-apps and the React template's
  * retainnote.d.ts (the tests hold them to it).
  */
-export const RETAINNOTE_CALLS = Object.freeze(['article', 'insert', 'files.list', 'files.read', 'files.write', 'fetch', 'run', 'toast', 'appFile', 'storage.get', 'storage.set', 'openPage', 'block.get', 'block.set', 'block.picture', 'notes.code', 'notes.images', 'repos.list', 'repos.found', 'repos.add', 'repos.create', 'repos.remove', 'repos.tree', 'repos.file']);
+export const RETAINNOTE_CALLS = Object.freeze(['article', 'insert', 'files.list', 'files.read', 'files.write', 'fetch', 'run', 'toast', 'appFile', 'storage.get', 'storage.set', 'data.readJson', 'data.writeJson', 'data.readFile', 'data.writeFile', 'openPage', 'block.get', 'block.set', 'block.picture', 'notes.code', 'notes.images', 'repos.list', 'repos.found', 'repos.add', 'repos.create', 'repos.remove', 'repos.tree', 'repos.file']);
 
 /** What a new app starts as: one page, or a Vite + React + TypeScript project (templates/). */
 export const APP_TEMPLATES = Object.freeze({ page: '一页网页', react: 'Vite + React + TypeScript 项目' }); // i18n-ignore: written into the app
 
 const TEMPLATES = fileURLToPath(new URL('./templates/', import.meta.url));
+const REACT_DEV = fileURLToPath(new URL('./react-dev.mjs', import.meta.url));
 
 /**
  * How a project app is run: its commands (`{port}`, `{base}` put in), in its folder.
@@ -221,7 +222,7 @@ export class MiniApps {
 		const run = command(dev.command);
 		if (!run) return { app: { ...app, problem: t('dev.command 要是一串词，比如 ["npm", "run", "dev", "--", "--port", "{port}", "--base", "{base}"]') }, dev: null };
 		const cwd = typeof dev.cwd === 'string' && dev.cwd.trim() ? resolve(folder, dev.cwd) : folder;
-		return { app, dev: { cwd, command: run, backend: command(dev.backend) } };
+		return { app, dev: { cwd, command: run.map((word) => word === '{retainnoteReactDev}' ? REACT_DEV : word), backend: command(dev.backend) } };
 	}
 
 	/** Where an app's code is: its project's folder (`dev.cwd`), or its own; null for none. */
@@ -369,7 +370,7 @@ const BRIDGE = `
 		if (data.type === 'answer') {
 			const answer = answers.get(data.id);
 			answers.delete(data.id);
-			if (answer) 'error' in data ? answer.reject(new Error(data.error)) : answer.resolve(data.result);
+			if (answer) 'error' in data ? answer.reject(Object.assign(new Error(data.error), { code: data.code })) : answer.resolve(data.result);
 		} else if (data.type === 'theme' && data.theme !== retainnote.theme) {
 			retainnote.theme = root.dataset.theme = data.theme;
 			for (const listener of listeners) listener(retainnote.theme);
@@ -389,6 +390,12 @@ const BRIDGE = `
 		toast: (text) => call('toast', String(text)),
 		appFile: (path) => call('appFile', String(path)),
 		storage: { get: (key) => call('storage.get', String(key)), set: (key, value) => call('storage.set', String(key), value) },
+		data: {
+			readJson: (name) => call('data.readJson', name),
+			writeJson: (name, value, revision) => call('data.writeJson', name, value, revision),
+			readFile: (name) => call('data.readFile', name),
+			writeFile: (name, bytes, revision) => call('data.writeFile', name, bytes, revision),
+		},
 		// Opened at the first block holding \`find\` (a line of code, a picture's path), when given.
 		openPage: (slug, options = {}) => call('openPage', String(slug), options),
 		// What is scattered in all the notes, gathered by the RetainNote: their code, their pictures; \`onChange\` when a note
