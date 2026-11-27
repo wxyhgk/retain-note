@@ -25,6 +25,7 @@ import { FileRepository } from '../retainnote/server/files/file-repository.mjs';
 import { TerminalHost } from '../retainnote/server/system/terminal-host.mjs';
 import { AgentSettings } from '../retainnote/server/ai/agent-settings.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
+import { AppCapabilities } from '../retainnote/server/apps/app-capabilities.mjs';
 import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
 import { ProjectApps } from '../retainnote/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../retainnote/server/apps/app-checkpoints.mjs';
@@ -206,6 +207,14 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
 			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
+			const syncApp = (id, app) => {
+				try {
+					appCapabilities.sync(id, app);
+				} catch (error) {
+					server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`);
+				}
+			};
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
@@ -228,8 +237,12 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			for (const folder of new Set([appsFolder, builtInApps])) {
 				try {
 					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => {
-						const id = String(name ?? '').split(sep, 1)[0];
-						if (!id || changedApps.has(id)) return;
+						const [id, file] = String(name ?? '').split(sep, 2);
+						if (!id) return;
+						if (file === undefined || file === 'app.json' || file === 'app.local.json') {
+							void miniApps.get(id).then((app) => syncApp(id, app)).catch((error) => server.config.logger.warn(String(error)));
+						}
+						if (changedApps.has(id)) return;
 						changedApps.set(id, setTimeout(() => {
 							changedApps.delete(id);
 							void miniApps.get(id).then((app) => {
@@ -243,6 +256,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					// No apps/ there yet.
 				}
 			}
+			for (const app of await miniApps.list()) syncApp(app.id, app);
 			// A project app's development server's live line (its HMR), under its address.
 			server.httpServer?.on('upgrade', (request, socket, head) => {
 				const id = (request.url ?? '').match(/^\/retainnote-apps\/([^/?]+)\//u)?.[1];
@@ -350,6 +364,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				tasks,
 				miniApps,
 				projectApps,
+				appCapabilities,
 				appCheckpoints,
 				pluginSettings,
 				localeSettings,

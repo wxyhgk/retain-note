@@ -51,6 +51,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../system/terminal-host.mjs').TerminalHost} terminals
  * @property {import('@blog/process/tasks.mjs').Tasks} tasks
  * @property {import('../apps/mini-apps.mjs').MiniApps} miniApps
+ * @property {import('../apps/app-capabilities.mjs').AppCapabilities} appCapabilities
  * @property {import('../apps/project-apps.mjs').ProjectApps} projectApps the project apps' development servers
  * @property {import('../apps/app-checkpoints.mjs').AppCheckpoints} appCheckpoints the apps' code as it was before an AI changed it
  * @property {import('../plugin-settings.mjs').PluginSettings} pluginSettings

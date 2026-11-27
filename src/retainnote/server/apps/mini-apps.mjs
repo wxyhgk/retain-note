@@ -99,7 +99,7 @@ const TEMPLATES = fileURLToPath(new URL('./templates/', import.meta.url));
  * @typedef {{ fence: string, entry: string, height: number, title: string }} AppBlock
  * A command an app gives ⌘K (`> …`): its window opened at `entry` (a page of its, or `#…` it reads).
  * @typedef {{ id: string, title: string, entry: string }} AppCommand
- * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], problem?: string }} MiniApp
+ * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], capabilities?: ('status' | 'csv-preflight')[], problem?: string }} MiniApp
  */
 
 /** The commands app.json says the app gives, those written right. */
@@ -203,6 +203,15 @@ export class MiniApps {
 		const size = (value, fallback) => (Number.isFinite(value) ? Math.max(200, Math.min(1600, Math.round(value))) : fallback);
 		const permissions = Array.isArray(manifest.permissions) ? manifest.permissions.filter((name) => name in APP_PERMISSIONS) : [];
 		const app = { id, name: text(manifest.name, id), icon: text(manifest.icon, '◆'), description: text(manifest.description, ''), width: size(manifest.width, plain.width), height: size(manifest.height, plain.height), permissions, kind: 'page', blocks: blocksOf(manifest.blocks, id), commands: commandsOf(manifest.commands) };
+		if (manifest.capabilities !== undefined) {
+			const capabilities = manifest.capabilities;
+			if (!/^[a-z]/u.test(id) || !Array.isArray(capabilities) ||
+				capabilities.some((name) => name !== 'status' && name !== 'csv-preflight') ||
+				new Set(capabilities).size !== capabilities.length) {
+				return { app: { ...app, problem: t('小程序能力声明无效：ID 须以字母开头，capabilities 可声明 status 和 csv-preflight') }, dev: null };
+			}
+			app.capabilities = capabilities;
+		}
 		const written = manifest.dev && typeof manifest.dev === 'object' ? manifest.dev : null;
 		if (!written) return { app, dev: null };
 		app.kind = 'project';

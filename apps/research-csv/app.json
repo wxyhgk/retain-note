@@ -1,0 +1,7 @@
+{
+  "name": "科研 CSV 预检",
+  "description": "检查计算结果表的必填列、数值格式和重复编号",
+  "width": 600,
+  "height": 500,
+  "capabilities": ["status", "csv-preflight"]
+}

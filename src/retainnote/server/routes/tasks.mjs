@@ -12,7 +12,7 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCheckpoints, programEnv, articleFolder, testing }) {
+export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
 	api.get('/tasks/events', ({ request, response }) => sendEvents(request, response, (send) => {
 		send({ type: 'all', tasks: tasks.list() });
 		return tasks.subscribe((event) => {
@@ -86,6 +86,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCh
 		await known(params.id);
 		return statusOf(params.id);
 	});
+	api.get('/apps/:id/csv-preflight', ({ params }) => appCapabilities.preflight(params.id));
 	// Its code as it was (before an AI changes it), kept and brought back.
 	const rootOf = async (id) => {
 		await known(id);

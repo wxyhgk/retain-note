@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<title>科研 CSV 预检</title>
+	<style>
+		main { display: grid; gap: 12px; padding: 18px; }
+		p { margin: 0; }
+		input[type=file] { box-sizing: border-box; max-width: 100%; }
+		input::file-selector-button { font: inherit; }
+		table { border-collapse: collapse; width: 100%; }
+		th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+		[role=alert] { font-weight: 600; }
+	</style>
+</head>
+<body>
+	<main>
+		<label>导入 CSV <input id="file" type="file" accept=".csv,text/csv" disabled></label>
+		<p>请使用 UTF-8，包含 <code>run_id</code>、<code>energy_hartree</code> 和 <code>imaginary_modes</code> 三列。</p>
+		<label><input id="duplicates" type="checkbox" checked disabled> 检查重复的计算编号</label>
+		<p id="summary" role="status">正在读取批次…</p>
+		<p id="error" role="alert" hidden></p>
+		<table id="report" hidden>
+			<thead><tr><th scope="col">记录</th><th scope="col">字段</th><th scope="col">问题</th></tr></thead>
+			<tbody></tbody>
+		</table>
+	</main>
+	<script type="module" src="./app.js"></script>
+</body>
+</html>
