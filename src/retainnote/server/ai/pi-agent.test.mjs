@@ -8,6 +8,12 @@ import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { ArticleRepository } from '../articles/article-repository.mjs';
+import { LocaleSettings } from '../locale-settings.mjs';
+import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
+import { AgentSettings } from './agent-settings.mjs';
+import { AiSettings } from './ai-settings.mjs';
+import { assembleAi } from './assemble.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
@@ -68,6 +74,9 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said === 'list fixture capability') call('list_capabilities', { id: 'fixture.read' });
 		else if (last.role === 'user' && said === 'call fixture capability') call('invoke_capability', { id: 'fixture.read', args: {} });
 		else if (last.role === 'user' && said === 'change fixture capability') call('invoke_capability', { id: 'fixture.write', args: { value: 'next' } });
+		else if (last.role === 'user' && said === 'discover settings') call('list_capabilities', { id: 'settings.read' });
+		else if (last.role === 'user' && said === 'read settings') call('invoke_capability', { id: 'settings.read', args: {} });
+		else if (last.role === 'user' && said === 'find output folder') call('invoke_capability', { id: 'files.workspace', args: {} });
 		else {
 			// Slow, to be spoken to meanwhile.
 			if (said.includes('慢慢说')) await new Promise((done) => setTimeout(done, 1500));
@@ -184,6 +193,67 @@ test('pi discovers live capabilities and binds approval and execution to its Ret
 	assert.doesNotMatch(system(), /Enabled RetainNote capabilities/u);
 	assert.equal(unavailable.status, 'failed');
 	assert.equal(verifiedSessions.length, 2);
+});
+
+test('assembled Pi serves settings and a file workspace bound to the live conversation', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-assembled-capabilities-')));
+	const blogRoot = join(root, 'blog');
+	await mkdir(blogRoot);
+	const settingsFile = join(root, 'settings.json');
+	const secret = 'test-settings-credential';
+	await writeFile(settingsFile, JSON.stringify({
+		ai: { provider: 'openai', model: 'fixture-vision' },
+		embeddings: { model: 'fixture-embedding', baseUrl: 'https://hidden.example', apiKey: secret },
+	}));
+	const service = await fakeService(t);
+	const ai = assembleAi({
+		projectRoot: root,
+		blogRoot,
+		settingsFile,
+		testing: true,
+		agentSettings: new AgentSettings(settingsFile, { env: {} }),
+		aiSettings: new AiSettings(settingsFile, { env: { OPENAI_API_KEY: secret } }),
+		localeSettings: new LocaleSettings(settingsFile),
+		embeddingSettings: new EmbeddingSettings(settingsFile),
+		articles: new ArticleRepository(blogRoot),
+		drive: { root: async () => null },
+		programEnv: () => ({}),
+		articleTitle: async () => null,
+		warn: (message) => assert.fail(message),
+	});
+	t.after(async () => {
+		ai.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5 });
+	});
+	const { conversations, capabilities } = ai.parts;
+	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
+	const env = {
+		PATH: process.env.PATH,
+		PI_CODING_AGENT_DIR: await piFolder(root, service.url, 'good'),
+		RETAINNOTE_CONVERSATION: 'foreign-conversation',
+	};
+	const session = await conversations.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd: blogRoot, env });
+	const resultOf = async (prompt) => {
+		session.prompt(prompt);
+		await until(session, (current) => current.state === 'idle');
+		const tool = session.items.findLast((item) => item.kind === 'tool');
+		assert.equal(tool.status, 'completed', tool.content[0]?.content.text);
+		return tool.content[0].content.text;
+	};
+
+	const listed = JSON.parse(await resultOf('discover settings'));
+	assert.equal(listed.id, 'settings.read');
+	assert.equal(listed.inputSchema.additionalProperties, false);
+	const output = await resultOf('read settings');
+	const settings = JSON.parse(output);
+	assert.deepEqual(settings.imageModel, { provider: 'openai', model: 'fixture-vision', hasKey: true, keySaved: false });
+	assert.deepEqual(settings.embeddings, { model: 'fixture-embedding', configured: true, keySaved: true });
+	assert.ok(!output.includes(secret));
+	assert.ok(!output.includes('hidden.example'));
+	const { path } = JSON.parse(await resultOf('find output folder'));
+	assert.equal(path, join(root, 'chats', session.id, 'ai', 'work'));
+	assert.ok(existsSync(path));
 });
 
 test('pi in this process: no process started; words and a command (in the RetainNote’s environment) as an adapter’s; gone on with after a restart; a service that refuses, said', async (t) => {
