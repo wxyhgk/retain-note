@@ -7,6 +7,7 @@ import test from 'node:test';
 import { AiSettings } from '../ai/ai-settings.mjs';
 import { PanelModels } from '../ai/panel-models.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
+import { AppearanceSettings } from '../appearance-settings.mjs';
 import { Notifier } from '../notify/notifier.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { createSettingsCapability } from './settings.mjs';
@@ -17,16 +18,18 @@ async function settingsAt(t, { initial = {}, reportChange } = {}) {
 	const file = join(folder, 'settings.json');
 	await writeFile(file, JSON.stringify(initial));
 	const localeSettings = new LocaleSettings(file);
+	const appearanceSettings = new AppearanceSettings(file);
 	const notifier = new Notifier({ settingsFile: file });
 	const { capability, undo } = createSettingsCapability({
 		localeSettings,
+		appearanceSettings,
 		notifier,
 		aiSettings: new AiSettings(file, { env: { OPENAI_API_KEY: 'test-environment-secret' } }),
 		embeddingSettings: new EmbeddingSettings(file),
 		panelModels: new PanelModels(file),
 		reportChange,
 	});
-	return { operations: capability.operations, localeSettings, notifier, undo };
+	return { operations: capability.operations, localeSettings, appearanceSettings, notifier, undo };
 }
 
 test('settings read projects the supported values and keeps credentials, URLs and workspace IDs private', async (t) => {
@@ -48,6 +51,22 @@ test('settings read projects the supported values and keeps credentials, URLs an
 	assert.equal(result.chatModels.chosen, 'deepseek');
 	assert.equal(result.chatModels.providers.find(({ id }) => id === 'deepseek').hasKey, true);
 	assert.doesNotMatch(JSON.stringify(result), /secret|hidden\.example/u);
+});
+
+test('appearance imports old choices once and undo guards the changed field', async (t) => {
+	const { appearanceSettings, operations, undo } = await settingsAt(t);
+	const events = [];
+	appearanceSettings.subscribe((value) => events.push(value));
+	await appearanceSettings.set({ theme: 'light', textSize: 17 }, { seed: true });
+	await appearanceSettings.set({ theme: 'system', textSize: 16 }, { seed: true });
+	const theme = await operations.set_theme.execute({ theme: 'dark' });
+	const size = await operations.set_text_size.execute({ textSize: 20 });
+	assert.equal((await operations.read.execute({})).appearance.textSize, 20);
+	await undo(theme.id);
+	await appearanceSettings.set({ textSize: 18 });
+	await assert.rejects(undo(size.id), { statusCode: 409 });
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 5 });
+	assert.deepEqual(events.map((value) => value.revision), [1, 2, 3, 4, 5]);
 });
 
 test('writes use the desktop services and report reversible before and after values', async (t) => {

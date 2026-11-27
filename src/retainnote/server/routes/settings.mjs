@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { keepLastGood } from '../system/last-good.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
+import { refuse } from '../api.mjs';
 
 /**
  * The RetainNote's own settings (not the AI's, not the plugins'): the language it speaks. And whether it has started: the
@@ -12,7 +13,7 @@ import { ownEnv } from '../own-names.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function settingRoutes(api, { localeSettings, projectRoot, remote }) {
+export function settingRoutes(api, { localeSettings, appearanceSettings, projectRoot, remote }) {
 	// 其他设备访问 (remote/remote-access.mjs): seen and changed on this machine only, never from a device let in by it.
 	const here = (request) => {
 		if (request.headers['x-retainnote-remote']) throw Object.assign(new Error(t('其他设备访问只能在这台 Mac 上设置')), { statusCode: 403 });
@@ -35,6 +36,12 @@ export function settingRoutes(api, { localeSettings, projectRoot, remote }) {
 	});
 	api.get('/settings/locale', () => localeSettings.shown());
 	api.put('/settings/locale', async ({ json }) => localeSettings.set((await json())?.locale));
+	api.get('/settings/appearance', () => appearanceSettings.shown());
+	api.put('/settings/appearance', async ({ request, json }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('请在 RetainNote 桌面端修改外观'));
+		const { seed, appearance } = (await json()) ?? {};
+		return (await appearanceSettings.set(appearance, { seed: seed === true })).after;
+	});
 	let started = null;
 	api.post('/started', async () => {
 		started ??= new Date().toISOString();

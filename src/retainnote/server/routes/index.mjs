@@ -54,6 +54,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../apps/app-checkpoints.mjs').AppCheckpoints} appCheckpoints the apps' code as it was before an AI changed it
  * @property {import('../plugin-settings.mjs').PluginSettings} pluginSettings
  * @property {import('../locale-settings.mjs').LocaleSettings} localeSettings the language the RetainNote speaks
+ * @property {import('../appearance-settings.mjs').AppearanceSettings} appearanceSettings
  * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
  * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
@@ -66,6 +67,7 @@ import { webRoutes } from './web.mjs';
  * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['undo']} [undoCapabilitySetting]
  * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities
  * @property {import('../capabilities/package-settings.mjs').CapabilitySettings} capabilitySettings
+ * @property {(session: import('@blog/agents/agent-session.mjs').AgentSession, desktop: boolean) => void} [markDesktopTurn]
  * @property {import('../articles/to-review.mjs').ToReview} toReview 待看: the pages an AI made or changed that the author has not looked at (chats/to-review.json)
  * @property {import('../notify/ai-messages.mjs').AiMessages} aiMessages what an AI writes to the author (tell_author), kept from being too many
  * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: the notices' channel, and the AI talked to from the phone

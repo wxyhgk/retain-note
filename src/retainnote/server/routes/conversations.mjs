@@ -33,7 +33,7 @@ const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -146,22 +146,29 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		const session = await conversations.find(params.id);
 		sendEvents(request, response, (send) => session.subscribe(send));
 	}, { streams: true });
-	api.post('/conversations/:id/prompt', async ({ params, json }) => {
+	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
 		const { text, context, steer, pictures, files, quotes, pastes, chats } = await json();
 		const session = await awake(params.id);
 		// Said while it works (to one that takes it): taken as soon as it can be.
-		if (steer === true && session.state === 'running') session.steer(text);
+		const desktop = !request.headers['x-retainnote-remote'];
+		if (steer === true && session.state === 'running') {
+			if (!desktop) markDesktopTurn?.(session, false);
+			session.steer(text);
+		}
 		// Asked to say where in the notes what it answers comes from (retainnote-agents.mjs CITE_RULE).
 		else {
 			// Other conversations named with @ (or dragged in): each what was said in it, a file given with what is said.
 			const given = [...(Array.isArray(files) ? files : []), ...(await chatFiles(session, chats, params.id))];
 			session.prompt(text, { ...(await contextOf(context)), cite: true }, { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] });
+			markDesktopTurn?.(session, desktop);
 		}
 		return reply(202, { id: params.id });
 	});
 	// The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again.
-	api.post('/conversations/:id/again', async ({ params }) => {
-		(await awake(params.id)).again();
+	api.post('/conversations/:id/again', async ({ params, request }) => {
+		const session = await awake(params.id);
+		session.again();
+		markDesktopTurn?.(session, !request.headers['x-retainnote-remote']);
 		return reply(202, { id: params.id });
 	});
 	// A turn its usage limit stopped: gone on with when that resets, or not (`auto`, 到点自动接着做).

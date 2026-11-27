@@ -1,14 +1,14 @@
 import { dirname, resolve } from 'node:path';
+import { t } from '@blog/i18n/index.mjs';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
+import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
-import { createBrowserCapability } from '../capabilities/browser.mjs';
-import { createPagesCapability } from '../capabilities/pages.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
 import { AiMessages } from '../notify/ai-messages.mjs';
 import { automationNotice } from '../notify/automation-notices.mjs';
@@ -60,8 +60,10 @@ import { filesByPage } from '../articles/to-review.mjs';
  *   agentSettings: import('./agent-settings.mjs').AgentSettings,
  *   aiSettings: import('./ai-settings.mjs').AiSettings,
  *   localeSettings: import('../locale-settings.mjs').LocaleSettings,
+ *   appearanceSettings?: import('../appearance-settings.mjs').AppearanceSettings,
+ *   pluginSettings?: import('../plugin-settings.mjs').PluginSettings,
  *   embeddingSettings: import('../semantic/embedding-settings.mjs').EmbeddingSettings,
- *   articles: import('../articles/article-repository.mjs').ArticleRepository,
+ *   files?: import('../files/file-repository.mjs').FileRepository,
  *   disabledCapabilities?: string[],
  *   drive: import('../drive/drive.mjs').Drive,
  *   programEnv: (slug: string | null, driveRoot: string | null) => Record<string, string>,
@@ -70,7 +72,7 @@ import { filesByPage } from '../articles/to-review.mjs';
  *   toReview?: import('../articles/to-review.mjs').ToReview | null,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, embeddingSettings, articles, disabledCapabilities, drive, programEnv, articleTitle, warn, toReview = null }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, toReview = null }) {
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -92,7 +94,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			capabilityContext: () => {
 				if (!id) return null;
 				try {
-					return { session: conversations.get(id), readOnly: fromQQ.has(id) || automating.has(id) };
+					const session = conversations.get(id);
+					const desktop = desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
+					return { session, desktop, readOnly: !desktop };
 				} catch {
 					return null;
 				}
@@ -117,23 +121,40 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const automating = new Set();
 	// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
 	const fromQQ = new Set();
+	const desktopTurns = new WeakSet();
+	const markDesktopTurn = (session, desktop) => {
+		if (desktop) desktopTurns.add(session);
+		else desktopTurns.delete(session);
+	};
 	const panelModels = new PanelModels(settingsFile);
 	const capabilities = new CapabilityRegistry({
 		disabled: disabledCapabilities,
-		approve: ({ id, access, context }) => context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' }),
+		approve: ({ id, access, context, args }) => {
+			if (id === 'files.send_to_qq') {
+				const name = args.attachmentId
+					? context?.session?.items.find((item) => item.kind === 'attachment' && item.id === args.attachmentId)?.name
+					: typeof args.slug === 'string' && typeof args.path === 'string' && `${args.slug}/${args.path}`;
+				if (!context?.desktop || !name) return false;
+				const shown = [...name.replace(/[\p{Cc}\p{Cf}]/gu, ' ')].slice(0, 220).join('');
+				return context.requestApproval?.({ title: t('发送到已绑定的 QQ：{name}', { name: shown }), kind: 'edit' });
+			}
+			return context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' });
+		},
 	});
 	const settingsCapability = createSettingsCapability({
 		localeSettings,
+		appearanceSettings,
 		notifier,
 		aiSettings,
 		embeddingSettings,
 		panelModels,
+		pluginsShown: pluginSettings && (async () => {
+			const disabled = new Set(await pluginSettings.disabled());
+			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));
+		}),
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
-	capabilities.register(conversationFilesCapability());
-	capabilities.register(createBrowserCapability());
-	capabilities.register(createPagesCapability(articles));
 	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
 	const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
@@ -177,6 +198,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		// Which conversation an agent's program is of (tell_author's, `retainnote tell`'s, by default).
 		envOf: (session) => retainnoteEnv({ CONVERSATION: session.id }),
 		turnOver: (session) => {
+			desktopTurns.delete(session);
 			void memory.turnOver(session);
 			sessionNotices.turnOver(session);
 			settled.turnOver(session);
@@ -228,6 +250,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
 	// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
 	const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: testing });
+	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
 	// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is
 	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
 	// on their own in the browser tests (by hand only, of stand-ins on this machine).
@@ -237,7 +260,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, undoCapabilitySetting: settingsCapability.undo },
+		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

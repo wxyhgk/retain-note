@@ -40,6 +40,7 @@ import { PluginSettings } from '../retainnote/server/plugin-settings.mjs';
 import { AiSettings } from '../retainnote/server/ai/ai-settings.mjs';
 import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-settings.mjs';
 import { CapabilitySettings } from '../retainnote/server/capabilities/package-settings.mjs';
+import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -199,10 +200,11 @@ export default function retainnoteDev({ site, builds } = {}) {
 			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
 			const localeSettings = new LocaleSettings(settingsFile);
+			const appearanceSettings = new AppearanceSettings(settingsFile);
 			const embeddingSettings = new EmbeddingSettings(settingsFile);
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, embeddingSettings, articles, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
@@ -349,6 +351,7 @@ export default function retainnoteDev({ site, builds } = {}) {
 				appCheckpoints,
 				pluginSettings,
 				localeSettings,
+				appearanceSettings,
 				readingBookmarks,
 				aiSettings,
 				agentSettings,

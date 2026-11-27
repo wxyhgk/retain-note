@@ -8,8 +8,8 @@ import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
-import { ArticleRepository } from '../articles/article-repository.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
+import { AppearanceSettings } from '../appearance-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
@@ -76,6 +76,7 @@ async function fakeService(t, picturePath = '') {
 		else if (last.role === 'user' && said === 'change fixture capability') call('invoke_capability', { id: 'fixture.write', args: { value: 'next' } });
 		else if (last.role === 'user' && said === 'discover settings') call('list_capabilities', { id: 'settings.read' });
 		else if (last.role === 'user' && said === 'read settings') call('invoke_capability', { id: 'settings.read', args: {} });
+		else if (last.role === 'user' && said === 'set dark theme') call('invoke_capability', { id: 'settings.set_theme', args: { theme: 'dark' } });
 		else if (last.role === 'user' && said === 'find output folder') call('invoke_capability', { id: 'files.workspace', args: {} });
 		else {
 			// Slow, to be spoken to meanwhile.
@@ -215,8 +216,8 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 		agentSettings: new AgentSettings(settingsFile, { env: {} }),
 		aiSettings: new AiSettings(settingsFile, { env: { OPENAI_API_KEY: secret } }),
 		localeSettings: new LocaleSettings(settingsFile),
+		appearanceSettings: new AppearanceSettings(settingsFile),
 		embeddingSettings: new EmbeddingSettings(settingsFile),
-		articles: new ArticleRepository(blogRoot),
 		drive: { root: async () => null },
 		programEnv: () => ({}),
 		articleTitle: async () => null,
@@ -226,7 +227,7 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 		ai.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5 });
 	});
-	const { conversations, capabilities } = ai.parts;
+	const { conversations, capabilities, markDesktopTurn, inbox, undoCapabilitySetting } = ai.parts;
 	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
 	const env = {
 		PATH: process.env.PATH,
@@ -254,6 +255,22 @@ test('assembled Pi serves settings and a file workspace bound to the live conver
 	const { path } = JSON.parse(await resultOf('find output folder'));
 	assert.equal(path, join(root, 'chats', session.id, 'ai', 'work'));
 	assert.ok(existsSync(path));
+
+	session.prompt('set dark theme');
+	await until(session, (current) => current.state === 'idle');
+	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'failed');
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
+
+	session.prompt('set dark theme');
+	markDesktopTurn(session, true);
+	await until(session, (current) => current.state === 'idle');
+	assert.equal(session.items.findLast((item) => item.kind === 'tool').status, 'completed');
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'dark');
+	const { items } = await inbox.list();
+	const change = items.find((item) => item.kind === 'settings-change');
+	assert.ok(change);
+	await undoCapabilitySetting(change.key);
+	assert.equal((await capabilities.invoke('settings.read')).appearance.theme, 'system');
 });
 
 test('pi in this process: no process started; words and a command (in the RetainNote’s environment) as an adapter’s; gone on with after a restart; a service that refuses, said', async (t) => {

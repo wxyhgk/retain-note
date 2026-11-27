@@ -19,7 +19,7 @@ export function conversationFileWorkspace(session) {
 export function conversationFilesCapability({ delivery } = {}) {
 	return {
 		id: 'files',
-		version: 1,
+		version: delivery ? 2 : 1,
 		operations: {
 			workspace: {
 				description: 'Get the output directory for files generated in this conversation. Use this directory for files you plan to send to the user.',
@@ -29,7 +29,7 @@ export function conversationFilesCapability({ delivery } = {}) {
 				async execute(_args, { session } = {}) {
 					return { path: await conversationFileWorkspace(session) };
 				},
-			},
+		},
 			show: {
 				description: 'Attach a generated file to this conversation for the user to download. The file must be inside the directory returned by files.workspace.',
 				access: 'write',

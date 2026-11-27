@@ -3,7 +3,8 @@
 // What each feature does with the parts is in wiring/: the pages, the AI in the
 // editor, AI 问答, the drive, the library, the plugins, the page's keys.
 import './locale';
-import { followTheme, toggleTheme } from './common/theme';
+import { followTheme } from './common/theme';
+import { changeAppearance, followAppearance } from './common/appearance';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -153,6 +154,7 @@ const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 // Light or dark: as chosen (设置 › 外观), or as the system is, followed as it changes.
 followTheme();
 followTextSize();
+followAppearance();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
 // The headings folded in each article, folded again when it is opened (heading-folds.ts).
 const headingFolds = createHeadingFolds(() => madeEditor?.view() ?? null);
@@ -858,7 +860,7 @@ const quickFind = createQuickFind({
 			{ key: 'retainnote:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
 			{ key: 'retainnote:clip-web', label: t('剪藏网页…'), icon: '⇣', hint: t('网址上的文章存成一个页面'), run: () => void pages.clipWeb() },
 		];
-		const theme = { key: 'retainnote:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: toggleTheme };
+		const theme = { key: 'retainnote:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: () => changeAppearance({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }) };
 		const spacing = { key: 'retainnote:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
 		const pictures = { key: 'retainnote:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
 		const finding = { key: 'retainnote:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };

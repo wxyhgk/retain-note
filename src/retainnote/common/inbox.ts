@@ -76,6 +76,10 @@ export async function undoSettingNotice(id: string): Promise<void> {
 /** A new one, said if the page does not say it itself. */
 function announce(item: InboxItem): void {
 	if (SAID_BY_THE_PAGE.has(item.kind)) return;
+	if (item.kind === 'settings-change' && inbox.get().canUndoSettings && item.key) {
+		showToast(item.body || item.title, { action: { label: t('撤销'), run: () => void undoSettingNotice(item.id) } });
+		return;
+	}
 	showToast(t('{kind}：{title}', { kind: noticeKindName(item.kind), title: item.title }), { action: { label: t('看看'), run: () => goTo(item) } });
 	// The window behind another app's: the Mac's own notification too (RetainNote.app).
 	if (!document.hasFocus()) systemNotice(item.title, item.body.split('\n').find((line) => line.trim())?.replace(/^[-*]\s+/u, '') ?? '');

@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
-import { ArticleRepository } from '../articles/article-repository.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { assembleAi } from './assemble.mjs';
@@ -29,7 +28,6 @@ async function assembled(t) {
 		aiSettings: new AiSettings(settingsFile, { env: {} }),
 		localeSettings: new LocaleSettings(settingsFile),
 		embeddingSettings: new EmbeddingSettings(settingsFile),
-		articles: new ArticleRepository(blogRoot),
 		drive: /** @type {any} */ ({ root: async () => null }),
 		programEnv: () => ({}),
 		articleTitle: async () => null,
@@ -40,9 +38,10 @@ async function assembled(t) {
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['aiMessages', 'aiUsage', 'automations', 'capabilities', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'inbox', 'interestFinder', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting'].sort());
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['aiMessages', 'aiUsage', 'automations', 'capabilities', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
+	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['files', 'settings']);
 	ai.stop();
 });
 
