@@ -35,7 +35,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		{
 			name: LIST,
 			label: t('查看可用能力'),
-			description: 'Discover live RetainNote controls by path. Start at /settings for application settings. Omit path to list other operations, or pass an exact operation ID.',
+			description: 'List a RetainNote directory or inspect an exact control path. Start at /settings for application settings. Omit path to list other operations, or pass an exact operation ID.',
 			parameters: { type: 'object', properties: { path: pathParameter, id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list operations without state paths.' } }, additionalProperties: false },
 			async execute(_call, { id, path }) {
 				const current = await allowed();
@@ -81,11 +81,19 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		{
 			name: WRITE,
 			label: t('调用能力'),
-			description: 'Write a JSON value to a writable RetainNote control node using its value schema.',
-			parameters: { type: 'object', properties: { path: pathParameter, value: {} }, required: ['path', 'value'], additionalProperties: false },
+			description: 'Write a value to a RetainNote control path. Match the JSON type in the schema returned by list_capabilities.',
+			parameters: {
+				type: 'object',
+				properties: {
+					path: pathParameter,
+					value: { description: 'Supply the value directly. For example, use 18 for an integer and "dark" for a string.' },
+				},
+				required: ['path', 'value'],
+				additionalProperties: false,
+			},
 			async execute(call, { path, value }, signal) {
 				const current = await allowed();
-				return toolResult(await registry.writeControl(path, value, callContext(current, call, signal), options(current)));
+				return toolResult(await registry.writeControl(path, value, callContext(current, call, signal), { ...options(current), acceptJsonText: true }));
 			},
 		},
 	];
