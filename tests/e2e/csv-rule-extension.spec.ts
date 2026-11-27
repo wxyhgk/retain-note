@@ -48,6 +48,9 @@ test('[EXT-01] the original Pi conversation can run a CSV rule after desktop app
 		await page.addInitScript((token) => { window.retainNoteReviewToken = token; }, token);
 		await openRetainNote(page);
 		const conversations = '/api/retainnote/conversations';
+		// Preparing another agent drops the spare Pi from the previous test's model server.
+		const other = await page.request.post(conversations, { data: { agent: 'claude' } });
+		expect(other.status()).toBe(201);
 		const created = await page.request.post(conversations, { data: { agent: 'pi' } });
 		expect(created.status()).toBe(201);
 		const { id } = await created.json();
