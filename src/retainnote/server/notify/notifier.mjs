@@ -130,13 +130,19 @@ export class Notifier {
 		return { ...(await this.settings()), channels: [...this.#channels.values()].map((channel) => ({ name: channel.name, ready: channel.ready() })), away: await this.away() };
 	}
 
-	/** The settings changed: `awayAfter` (minutes), `always`, `quiet` ('' or HH:MM-HH:MM), `kinds` ({ job: false…}). */
-	async set(change = {}) {
+	/**
+	 * The settings changed: `awayAfter` (minutes), `always`, `quiet` ('' or HH:MM-HH:MM), `kinds` ({ job: false…}).
+	 * `expectedKinds` guards an edit or undo against a concurrent change to those switches.
+	 */
+	async set(change = {}, { expectedKinds } = {}) {
 		if (change.quiet !== undefined && change.quiet !== '' && !quietWindow(change.quiet)) throw Object.assign(new Error(t('免打扰要写成 22:00-08:00 这样')), { statusCode: 400 });
 		if (change.awayAfter !== undefined && !(Number.isFinite(change.awayAfter) && change.awayAfter >= 1 && change.awayAfter <= 240)) throw Object.assign(new Error(t('离开多久算离开：1 到 240 分钟')), { statusCode: 400 });
 		await updateSettings(this.settingsFile, (settings) => {
 			const was = settings.notify ?? {};
 			const kinds = { ...(was.kinds ?? {}) };
+			if (expectedKinds && KINDS.some((kind) => Object.hasOwn(expectedKinds, kind) && (kinds[kind] !== false) !== expectedKinds[kind])) {
+				throw Object.assign(new Error(t('通知设置已被修改，请重新查看')), { statusCode: 409 });
+			}
 			for (const kind of KINDS) if (typeof change.kinds?.[kind] === 'boolean') kinds[kind] = change.kinds[kind];
 			return {
 				...settings,
