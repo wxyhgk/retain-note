@@ -44,7 +44,7 @@ export const APP_PERMISSIONS = Object.freeze({
 	run: '在后台运行命令', // i18n-ignore: not shown
 });
 
-const ID = /^[a-z0-9][a-z0-9-]{0,47}$/u;
+const ID = /^(?!pkg-[a-f0-9]{24}$)[a-z0-9][a-z0-9-]{0,47}$/u;
 const TEXT = 'text/plain; charset=utf-8';
 const TYPES = {
 	'.html': 'text/html; charset=utf-8',
@@ -133,6 +133,19 @@ function blocksOf(written, id) {
 /** A command as app.json writes it: a list of words, the first the program. */
 const command = (value) => (Array.isArray(value) && value.length && value.every((word) => typeof word === 'string' && word) ? value : null);
 
+export function validControlNodes(nodes) {
+	return Array.isArray(nodes) && nodes.length <= 32 && new Set(nodes.map((node) => node?.path)).size === nodes.length && nodes.every((node) => {
+		if (!node || typeof node !== 'object' || typeof node.path !== 'string' || !/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*$/u.test(node.path) ||
+			typeof node.description !== 'string' || !node.description.trim() || node.description.length > 300 ||
+			!['data', 'backend'].includes(node.source) || !['read', 'write', 'action'].includes(node.mode) ||
+			!node.schema || typeof node.schema !== 'object' || Array.isArray(node.schema) || Buffer.byteLength(JSON.stringify(node.schema)) > 16 * 1024) return false;
+		if (node.mode === 'action' && node.schema.type !== 'object') return false;
+		if (node.source === 'data') return node.mode !== 'action' && typeof node.name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(node.name);
+		return typeof node.endpoint === 'string' && /^\/api\/(?:[a-zA-Z0-9_-]+\/?)*$/u.test(node.endpoint) &&
+			(node.mode === 'read' ? node.method === undefined || node.method === 'GET' : node.method === undefined || node.method === 'POST');
+	});
+}
+
 export class MiniApps {
 	/**
 	 * @param {string} folder the author's apps/ (in their notes), where new ones are made
@@ -215,8 +228,20 @@ export class MiniApps {
 			}
 			app.capabilities = capabilities;
 		}
+		const controlNodes = manifest.controlNodes ?? [];
+		const builtInPaths = new Set([
+			...(app.capabilities?.includes('status') ? ['status'] : []),
+			...(app.capabilities?.includes('csv-preflight') ? ['batch', 'preflight'] : []),
+		]);
+		if (!validControlNodes(controlNodes) || controlNodes.some((node) => builtInPaths.has(node.path))) {
+			return { app: { ...app, problem: t('小程序 controlNodes 声明无效') }, dev: null };
+		}
+		if (controlNodes.length) app.controlNodes = controlNodes;
 		const written = manifest.dev && typeof manifest.dev === 'object' ? manifest.dev : null;
-		if (!written) return { app, dev: null };
+		if (!written) {
+			if (controlNodes.some((node) => node.source === 'backend')) return { app: { ...app, problem: t('backend 控制节点需要托管后端') }, dev: null };
+			return { app, dev: null };
+		}
 		app.kind = 'project';
 		// A path of this machine in what is committed: said, not run.
 		if (typeof written.cwd === 'string' && isAbsolute(written.cwd)) return { app: { ...app, problem: t('app.json 里写了本机路径（dev.cwd）：写进不提交的 app.local.json') }, dev: null };
@@ -301,10 +326,14 @@ export class MiniApps {
 		}
 		const body = await readFile(file).catch(() => null);
 		if (!body) return null;
-		const type = TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
-		// Its pages (app.html and any other of its folder) with `retainnote`; its other files as they are.
-		return extname(name).toLowerCase() === '.html' ? { type, body: appDocument(body.toString('utf8')) } : { type, body };
+		return appAsset(name, body);
 	}
+}
+
+export function appAsset(name, bytes, ticket = null) {
+	const ext = extname(name).toLowerCase();
+	const type = Object.hasOwn(TYPES, ext) ? TYPES[ext] : 'application/octet-stream';
+	return { type, body: ext === '.html' ? appDocument(bytes.toString('utf8'), { ticket }) : bytes };
 }
 
 /** What `retainnote.fetch` asks, fetched by the RetainNote: anywhere, this machine and its network too (an app's own server). */
@@ -359,7 +388,7 @@ const ERRORS = `
 `;
 
 // Runs in the app's frame: `retainnote`, each call a message to the RetainNote, answered.
-const BRIDGE = `
+const bridge = (ticket) => `
 (() => {
 	const KIND = ${JSON.stringify(APP_MESSAGE)};
 	const root = document.documentElement;
@@ -437,27 +466,36 @@ const BRIDGE = `
 	};
 	root.dataset.theme = retainnote.theme;
 	window.retainnote = retainnote;
+	const attach = (connection, theme) => {
+		port = connection;
+		port.onmessage = (message) => heard(message.data);
+		heard({ type: 'theme', theme });
+		for (const message of waiting.splice(0)) port.postMessage(message);
+	};
+	const ticket = ${JSON.stringify(ticket)};
 	addEventListener('message', (event) => {
 		const data = event.data;
-		if (port || event.source !== parent || !data || data.kind !== KIND || data.type !== 'port' || !event.ports[0]) return;
-		port = event.ports[0];
-		port.onmessage = (message) => heard(message.data);
-		heard({ type: 'theme', theme: data.theme });
-		for (const message of waiting.splice(0)) port.postMessage(message);
+		if (port || event.source !== parent || !data || data.kind !== KIND) return;
+		if (!ticket && data.type === 'port' && event.ports[0]) attach(event.ports[0], data.theme);
+		if (ticket && data.type === 'connect' && typeof data.challenge === 'string') {
+			const channel = new MessageChannel();
+			parent.postMessage({ kind: KIND, type: 'package-port', ticket, challenge: data.challenge }, '*', [channel.port2]);
+			attach(channel.port1, data.theme);
+		}
 	});
-	parent.postMessage({ kind: KIND, type: 'ready' }, '*');
+	if (!ticket) parent.postMessage({ kind: KIND, type: 'ready' }, '*');
 })();
 `;
 
 /** What goes first in the head of an app's page: for a page app the notes' style too, for a project its colors only. */
-function appHead(project) {
+function appHead(project, ticket) {
 	const style = project ? COLORS : STYLE;
-	return `${project ? '' : '<meta charset="utf-8"><meta name="viewport" content="width=device-width">'}<style>${style}</style><script>${ERRORS}</script><script>${BRIDGE}</script>`;
+	return `${project ? '' : '<meta charset="utf-8"><meta name="viewport" content="width=device-width">'}<style>${style}</style><script>${ticket ? '' : ERRORS}</script><script>${bridge(ticket)}</script>`;
 }
 
 /** An app's page with the notes' style and `retainnote` first in its head; a project's page (`project`) keeps its own style. */
-export function appDocument(source, { project = false } = {}) {
-	const head = appHead(project);
+export function appDocument(source, { project = false, ticket = null } = {}) {
+	const head = appHead(project, ticket);
 	const text = String(source ?? '');
 	if (/<head[\s>]/iu.test(text)) return text.replace(/<head(\s[^>]*)?>/iu, (tag) => tag + head);
 	if (/<html[\s>]/iu.test(text)) return text.replace(/<html(\s[^>]*)?>/iu, (tag) => `${tag}<head>${head}</head>`);

@@ -30,6 +30,7 @@ import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
 import { AppData } from '../retainnote/server/apps/app-data.mjs';
 import { ProjectApps } from '../retainnote/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../retainnote/server/apps/app-checkpoints.mjs';
+import { AppPackages } from '../retainnote/server/apps/app-packages.mjs';
 import { forwardUpgrade, proxyToApp } from '../retainnote/server/apps/app-proxy.mjs';
 import { Tasks } from '@blog/process/tasks.mjs';
 import { retainnoteBlogRoot } from '../retainnote/server/articles/page-version.mjs';
@@ -181,6 +182,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const projectApps = new ProjectApps({ env: () => programEnv(null, null) });
 			// Their code as it was before an AI changed it, in the RetainNote's cache (out of git).
 			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.retainnote-cache', 'app-checkpoints'));
+			const appPackages = new AppPackages(resolve(privateRoot, 'app-packages'));
 			const tasks = new Tasks();
 			/** Where this server is, once it listens. */
 			const ownUrl = () => {
@@ -276,7 +278,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				parent.unref?.();
 				appsWatchers.push(parent);
 			}
-			for (const app of await miniApps.list()) syncApp(app.id, app);
+			for (const app of [...await miniApps.list(), ...await appPackages.list()]) syncApp(app.id, app);
 			// A project app's development server's live line (its HMR), under its address.
 			server.httpServer?.on('upgrade', (request, socket, head) => {
 				const id = (request.url ?? '').match(/^\/retainnote-apps\/([^/?]+)\//u)?.[1];
@@ -287,6 +289,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				for (const appsWatcher of appsWatchers) appsWatcher.close();
 				for (const timer of changedApps.values()) clearTimeout(timer);
 				projectApps.closeAll();
+				appPackages.close();
 				watcher.close();
 				terminals.close();
 				ai.stop();
@@ -386,6 +389,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				terminals,
 				tasks,
 				miniApps,
+				appPackages,
 				appData,
 				projectApps,
 				appCapabilities,

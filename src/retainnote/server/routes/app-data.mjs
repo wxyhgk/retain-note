@@ -18,9 +18,10 @@ async function fileBody(request) {
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function appDataRoutes(api, { miniApps, appData }) {
+export function appDataRoutes(api, { miniApps, appPackages, appData }) {
 	const readPath = async ({ id, name }) => {
-		const app = await miniApps.get(id);
+		const app = await miniApps.get(id) ?? await appPackages?.metadata(id);
+		if (app?.kind === 'package' && !app.permissions.includes('data')) throw refuse(403, t('小程序没有声明数据权限'));
 		if (!app || app.problem) throw refuse(404, t('没有这个小程序'));
 		return { id, name };
 	};

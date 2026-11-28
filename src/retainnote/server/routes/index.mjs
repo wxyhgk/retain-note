@@ -22,6 +22,7 @@ import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
 import { appDataRoutes } from './app-data.mjs';
+import { appPackageRoutes } from './app-packages.mjs';
 import { taskRoutes } from './tasks.mjs';
 import { upkeepRoutes } from './upkeep.mjs';
 import { webRoutes } from './web.mjs';
@@ -54,6 +55,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../system/terminal-host.mjs').TerminalHost} terminals
  * @property {import('@blog/process/tasks.mjs').Tasks} tasks
  * @property {import('../apps/mini-apps.mjs').MiniApps} miniApps
+ * @property {import('../apps/app-packages.mjs').AppPackages} appPackages
  * @property {import('../apps/app-capabilities.mjs').AppCapabilities} appCapabilities
  * @property {import('../apps/app-data.mjs').AppData} appData
  * @property {import('../apps/project-apps.mjs').ProjectApps} projectApps the project apps' development servers
@@ -109,6 +111,7 @@ export function retainnoteApi(retainnote) {
 	aiRoutes(api, retainnote);
 	taskRoutes(api, retainnote);
 	appDataRoutes(api, retainnote);
+	appPackageRoutes(api, retainnote);
 	conversationRoutes(api, retainnote);
 	memoryRoutes(api, retainnote);
 	libraryRoutes(api, retainnote);
