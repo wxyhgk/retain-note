@@ -64,6 +64,15 @@ function Chip({ label, title, page, onRemove }: { label: string; title: string; 
 	);
 }
 
+function SelectionChip({ label, text, onJump, onRemove }: { label: string; text: string; onJump(): void; onRemove(): void }) {
+	return (
+		<span className="ai-chip ai-selection-chip">
+			<button type="button" className="ai-chip-label" title={text} onClick={onJump}>{label}</button>
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} title={t('不带上选中的内容')} onClick={onRemove}>×</button>
+		</span>
+	);
+}
+
 /**
  * The input: written as articles are (prompt-editor.ts: formulas drawn as they are typed), what is written the
  * panel's `draft` (Markdown) both ways; what it tells, to `handlers` as they are now.
@@ -157,6 +166,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const [mentionAt, setMentionAt] = useState(0);
 	const [mentionsClosed, setMentionsClosed] = useState(false);
 	const [dropping, setDropping] = useState(false);
+	const [dismissedArticle, setDismissedArticle] = useState<string | null>(null);
+	const [dismissedSelection, setDismissedSelection] = useState<string | null>(null);
 	const running = conversation?.state === 'running';
 	/**
 	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
@@ -173,30 +184,58 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const pages = actions.articles();
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
 	const chips: ReactNode[] = [];
-	const { article: currentArticle, selection: currentSelection } = state.currentContext;
+	const { article: currentArticle, selection: currentSelection, selectionLines } = state.currentContext;
 	const sameArticle = Boolean(currentArticle && open?.slug === currentArticle.slug);
 	const attachedSelectionMatches = Boolean(sameArticle && currentSelection && (note?.selection?.words === currentSelection || note?.selection?.text === currentSelection));
+	const currentArticleDismissed = Boolean(currentArticle && dismissedArticle === currentArticle.slug);
+	const currentSelectionKey = currentArticle ? `${currentArticle.slug}\n${selectionLines?.start ?? ''}:${selectionLines?.end ?? ''}\n${currentSelection}` : '';
+	const currentSelectionDismissed = Boolean(currentSelection && dismissedSelection === currentSelectionKey);
+	const currentArticleVisible = Boolean(currentArticle && !currentArticleDismissed);
+	const currentSelectionVisible = Boolean(currentSelection && !currentSelectionDismissed);
 	const currentContextAttached = Boolean(sameArticle && (!currentSelection || attachedSelectionMatches));
-	if (currentArticle) chips.push(
-		<Chip key="current-article" label={currentArticle.title} page={pageOf(currentArticle.slug)} title={t('当前文章')} onRemove={sameArticle ? actions.leaveOutArticle : undefined} />,
-	);
-	if (open && !sameArticle) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
-	if (currentSelection) chips.push(
+	useEffect(() => {
+		if (dismissedArticle && dismissedArticle !== currentArticle?.slug) setDismissedArticle(null);
+	}, [currentArticle?.slug, dismissedArticle]);
+	useEffect(() => {
+		if (dismissedSelection && dismissedSelection !== currentSelectionKey) setDismissedSelection(null);
+	}, [currentSelectionKey, dismissedSelection]);
+	if (currentArticleVisible && currentArticle) chips.push(
 		<Chip
-			key="current-selection"
-			label={sameArticle && note?.selection && !attachedSelectionMatches ? t('当前选中的内容') : t('选中的内容')}
-			title={`${currentContextAttached ? t('随消息附加的选区') : t('当前选区')}\n${currentSelection}`}
-			onRemove={attachedSelectionMatches ? actions.leaveOutSelection : undefined}
+			key="current-article"
+			label={currentArticle.title}
+			page={pageOf(currentArticle.slug)}
+			title={t('当前文章')}
+			onRemove={() => {
+				if (sameArticle) actions.leaveOutArticle();
+				setDismissedArticle(currentArticle.slug);
+			}}
 		/>,
 	);
-	if (note?.selection && !sameArticle) chips.push(<Chip key="selection" label={t('选中的内容')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />);
-	if (sameArticle && note?.selection && !attachedSelectionMatches && currentSelection) chips.push(
-		<Chip key="attached-selection" label={t('已附加的选区')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />,
+	if (open && (!sameArticle || currentArticleDismissed)) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
+	if (currentSelectionVisible) chips.push(
+		<SelectionChip
+			key="current-selection"
+			label={sameArticle && note?.selection && !attachedSelectionMatches ? t('当前选中的内容') : t('选中的内容')}
+			text={currentSelection}
+			onJump={() => currentArticle && (selectionLines
+				? actions.openLines(currentArticle.slug, selectionLines.start, selectionLines.end)
+				: actions.openArticle(currentArticle.slug))}
+			onRemove={() => {
+				if (attachedSelectionMatches) actions.leaveOutSelection();
+				setDismissedSelection(currentSelectionKey);
+			}}
+		/>,
+	);
+	if (note?.selection && !sameArticle) chips.push(
+		<SelectionChip key="selection" label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
+	);
+	if (sameArticle && note?.selection && currentSelection && (!attachedSelectionMatches || currentSelectionDismissed)) chips.push(
+		<SelectionChip key="attached-selection" label={t('已附加的选区')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
 	if (sameArticle && note?.selection && !currentSelection) chips.push(
-		<Chip key="attached-selection" label={t('选中的内容')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />,
+		<SelectionChip key="attached-selection" label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
-	if (currentArticle && !currentContextAttached && actions.canAttachCurrentContext()) chips.push(
+	if (currentArticleVisible && !currentContextAttached && !currentSelectionDismissed && actions.canAttachCurrentContext()) chips.push(
 		<button type="button" key="attach-context" className="ai-context-attach" title={t('附加到这条消息')} aria-label={t('附加到这条消息')} onClick={actions.attachCurrentContext}>
 			<Paperclip aria-hidden />
 		</button>,

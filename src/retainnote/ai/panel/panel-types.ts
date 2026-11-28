@@ -94,7 +94,7 @@ export type PanelServices = {
 export type ArticleRef = { slug: string; title: string };
 export type NoteSelection = { start: number; end: number; text: string; words?: string };
 export type NoteAttachment = { article: ArticleRef; selection?: NoteSelection };
-export type CurrentEditorContext = { article: ArticleRef | null; selection: string };
+export type CurrentEditorContext = { article: ArticleRef | null; selection: string; selectionLines: { start: number; end: number } | null };
 /** An article as the panel shows one it names: its link, and what its card says of it as the pointer rests on it. */
 export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'description' | 'pubDate' | 'tags' | 'draft' | 'kind' | 'modified'>;
 
