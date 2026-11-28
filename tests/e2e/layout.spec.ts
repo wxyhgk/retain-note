@@ -33,6 +33,51 @@ test('the outline lists the headings and takes the editor to one', async ({ page
 	await expect(outline.locator('.outline-marks i')).toHaveCount(4);
 });
 
+test('the outline lists headings inside toggles and columns, and opens a folded toggle before navigating', async ({ page }) => {
+	appendToFixture(`
+<details>
+<summary>推导过程</summary>
+
+### 折叠内标题
+
+折叠块正文。
+
+</details>
+
+<div class="columns">
+<div>
+
+## 左栏标题
+
+左栏正文。
+
+</div>
+<div>
+
+### 右栏标题
+
+右栏正文。
+
+</div>
+</div>
+`);
+	await openRetainNote(page);
+	const outline = page.locator('#editor-outline');
+	await outline.locator('.outline-marks').hover();
+	await expect(outline.locator('a.outline-item')).toHaveText(['折叠内标题', '左栏标题', '右栏标题']);
+	await expect(outline.locator('a.outline-item').first()).toHaveAttribute('draggable', 'false');
+
+	const toggle = editor(page).locator('.toggle-block').first();
+	await toggle.locator('.toggle-arrow').click();
+	await expect(toggle).toHaveClass(/is-folded/u);
+	await outline.locator('a.outline-item', { hasText: '折叠内标题' }).evaluate((item) => (item as HTMLElement).click());
+	await expect(toggle).not.toHaveClass(/is-folded/u);
+	await expect(editor(page).locator('h3', { hasText: '折叠内标题' })).toBeInViewport();
+
+	await outline.locator('a.outline-item', { hasText: '右栏标题' }).evaluate((item) => (item as HTMLElement).click());
+	await expect(editor(page).locator('h3', { hasText: '右栏标题' })).toBeInViewport();
+});
+
 test('the page menu makes the page full width, on the blog too, and says when it was edited', async ({ page }) => {
 	await openRetainNote(page);
 	await expect(page.locator('#edited-at')).toHaveText(/^编辑于/u);

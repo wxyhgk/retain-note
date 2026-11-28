@@ -4,6 +4,7 @@ import { retainnoteRoot } from '../common/page-errors';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { t } from '@blog/i18n/index.mjs';
+import { revealPos } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { moveSection, planOutlineDrop, type OutlineEntry } from '@blog/editor-kit/blocks/heading-sections.ts';
 import { showContextMenu } from '../common/context-menu';
 import { OutlineTree, type OutlineMove } from './OutlineTree.tsx';
@@ -27,6 +28,8 @@ export type OutlineBook = {
 	/** Its window opened at `at`. */
 	reveal(at: number): Promise<void>;
 };
+
+type OutlineHeading = OutlineEntry & { element: HTMLElement; nested: boolean };
 
 export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: OutlineBook, edit?: { view(): EditorView | null }) {
 	const list = rail.querySelector<HTMLElement>('.outline-list')!;
@@ -72,6 +75,24 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		go();
 	}
 
+	/** Opens folded headings and toggle containers around a target before scrolling to it. */
+	function reveal(heading: HTMLElement): void {
+		const view = edit?.view();
+		if (view) {
+			const pos = view.posAtDOM(heading, 0) - 1;
+			if (pos >= 0) revealPos(view, pos);
+			const toggles: HTMLElement[] = [];
+			for (let parent = heading.parentElement; parent; parent = parent.parentElement) {
+				if (parent.classList.contains('toggle-block')) toggles.push(parent);
+			}
+			for (const toggle of toggles.reverse()) {
+				const arrow = toggle.querySelector<HTMLButtonElement>(':scope > .toggle-head > .toggle-arrow');
+				if (arrow?.getAttribute('aria-expanded') === 'false') arrow.click();
+			}
+		}
+		requestAnimationFrame(() => reach(heading));
+	}
+
 	/** A book's headings, all of them (null: an article's, those in the editor), and how many are before its window. */
 	let all: Array<{ level: number; text: string; at: number }> | null = null;
 	let before = 0;
@@ -83,13 +104,28 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		[...marks.children].forEach((line, at) => line.toggleAttribute('data-current', at === index));
 	}
 
-	/** The editor's headings the outline lists (the article's own h1–h3 with words), as they are now. */
+	/** Headings in the editor document, including those inside toggles and columns. */
+	function entries(view: EditorView): OutlineHeading[] {
+		const found: OutlineHeading[] = [];
+		view.state.doc.descendants((node, pos) => {
+			if (node.type.name !== 'heading' || !node.textContent.trim()) return;
+			const element = view.nodeDOM(pos);
+			if (!(element instanceof HTMLElement)) return;
+			found.push({ pos, level: Number(node.attrs.level) || 1, element, nested: view.state.doc.resolve(pos).depth > 0 });
+		});
+		return found;
+	}
+
 	function listedHeadings(): HTMLElement[] {
+		const view = edit?.view();
+		if (view) return entries(view).map((heading) => heading.element);
 		return [...scroller.querySelectorAll<HTMLElement>('.ProseMirror > h1, .ProseMirror > h2, .ProseMirror > h3')].filter((heading) => heading.textContent?.trim());
 	}
 
 	function draw(): void {
-		const found = listedHeadings();
+		const view = edit?.view();
+		const documentHeadings = view ? entries(view) : [];
+		const found = view ? documentHeadings.map((heading) => heading.element) : listedHeadings();
 		headings = found;
 		all = book?.headings() ?? null;
 		const start = book?.start() ?? 0;
@@ -112,7 +148,7 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 				createElement(OutlineTree, {
 					items,
 					// A book's is a window of it in the editor: its headings are not moved from here.
-					movable: !all && Boolean(edit),
+					movable: !all && Boolean(view) && !documentHeadings.some((heading) => heading.nested),
 					go: (index: number) => void go(index),
 					canMove: (move: OutlineMove) => planned(move) !== null,
 					move: (move: OutlineMove) => moved(move),
@@ -129,24 +165,11 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		mark();
 	}
 
-	/** The headings listed, where they are in the editor's article; null when one is not a heading of it. */
-	function entries(view: EditorView): OutlineEntry[] | null {
-		const found: OutlineEntry[] = [];
-		// As they are now: an undo or a redraw makes the editor's elements anew before the outline is drawn again.
-		for (const heading of listedHeadings()) {
-			const pos = view.posAtDOM(heading, 0) - 1;
-			const node = pos >= 0 ? view.state.doc.nodeAt(pos) : null;
-			if (node?.type.name !== 'heading' || view.state.doc.resolve(pos).depth !== 0) return null;
-			found.push({ pos, level: Number(node.attrs.level) || 1 });
-		}
-		return found;
-	}
-
 	/** Where a heading dragged so goes, and at what level; null for nowhere it can. */
 	function planned(move: OutlineMove): { view: EditorView; pos: number; before: number; level: number } | null {
 		const view = edit?.view();
 		const found = view ? entries(view) : null;
-		if (!view || !found?.[move.dragged]) return null;
+		if (!view || !found?.[move.dragged] || found.some((heading) => heading.nested)) return null;
 		const plan = planOutlineDrop(view.state.doc, found, move.dragged, move.parent, move.childIndex);
 		return plan ? { view, pos: found[move.dragged]!.pos, ...plan } : null;
 	}
@@ -174,7 +197,7 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 	function menu(index: number, at: { x: number; y: number }): void {
 		const view = edit?.view();
 		const entry = view ? entries(view)?.[index] : null;
-		if (!view || !entry) return;
+		if (!view || !entry || entry.nested) return;
 		const relevel = (level: number) => {
 			const tr = moveSection(view.state, entry.pos, entry.pos, level);
 			if (tr) view.dispatch(tr);
@@ -191,19 +214,19 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 	/** To the `index`th heading listed: in the editor, or (a book's, outside its window) once the window is there. */
 	async function go(index: number): Promise<void> {
 		if (!all) {
-			if (headings[index]) reach(headings[index]!);
+			if (headings[index]) reveal(headings[index]!);
 			return;
 		}
 		const shown = headings[index - before];
 		const wanted = all[index]!;
 		if (shown && shown.textContent?.trim() === wanted.text) {
-			reach(shown);
+			reveal(shown);
 			return;
 		}
 		await book!.reveal(wanted.at);
 		draw();
 		const there = headings.find((heading) => heading.textContent?.trim() === wanted.text);
-		if (there) reach(there);
+		if (there) reveal(there);
 	}
 
 	/** When the article began to change, since it was last drawn. */
