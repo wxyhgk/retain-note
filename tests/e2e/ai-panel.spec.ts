@@ -430,6 +430,20 @@ test('a note and its selection are sent only when attached; switching notes pres
 	}
 });
 
+test('the current article and editor selection are visible before they are attached to a message', async ({ page }) => {
+	await openAi(page);
+	const current = pane(page).locator('.ai-current-context');
+	await expect(current).toContainText('RetainNote 测试夹具');
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveCount(0);
+
+	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
+	await expect(current.locator('.ai-current-context-selection')).toContainText('结尾段落');
+	const attach = current.getByRole('button', { name: '附加到这条消息' });
+	await attach.click();
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(current.locator('.ai-current-context-status')).toHaveText('已附加');
+});
+
 test('an explicitly attached partial selection includes both the paragraph and the selected words', async ({ page }) => {
 	await openAi(page);
 	const ending = editor(page).locator('p', { hasText: '结尾段落' });

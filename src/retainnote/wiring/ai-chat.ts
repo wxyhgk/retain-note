@@ -71,6 +71,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	}
 	const aiPanel = createAiPanel(aiPane, {
 		article,
+		attachCurrentContext: () => void askNote(hasSelection()),
 		articles() {
 			// The same list while the pages are (the panel's links drawn again only when they change).
 			const listed = retainnote.articleList.articles();
@@ -110,6 +111,27 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		turnOver: () => lookOverHeld(),
 		attention: (what) => wanted(what),
 	});
+	let currentSelection = '';
+	let currentSelectionArticle: string | null = null;
+	function updateCurrentContext(): void {
+		const editorRoot = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
+		const selection = document.getSelection();
+		const anchor = selection?.anchorNode;
+		const currentArticle = article();
+		if (currentSelectionArticle !== currentArticle?.slug) {
+			currentSelectionArticle = currentArticle?.slug ?? null;
+			currentSelection = '';
+		}
+		const selectionChangedInEditor = Boolean(anchor && editorRoot?.contains(anchor));
+		if (selectionChangedInEditor) currentSelection = retainnote.editor.hasSelection() ? retainnote.editor.selectedWords() : '';
+		aiPanel.currentContext(currentArticle, currentSelection);
+	}
+	const articleEditor = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
+	retainnote.session.subscribe(updateCurrentContext);
+	document.addEventListener('selectionchange', updateCurrentContext);
+	articleEditor?.addEventListener('mouseup', updateCurrentContext);
+	articleEditor?.addEventListener('keyup', updateCurrentContext);
+	updateCurrentContext();
 	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
 	provideModels(aiPanel.models);
 

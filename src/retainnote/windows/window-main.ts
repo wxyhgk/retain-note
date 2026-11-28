@@ -254,6 +254,7 @@ function aiWindow(): void {
 			const before = state;
 			const first = before.conversation === null && now.conversation;
 			state = now;
+			panel.currentContext(now.article, '');
 			if (first) await panel.open(now.conversation!);
 		} catch {
 			// The RetainNote shut: what was known stays.
