@@ -214,4 +214,6 @@ Pi 的控制面使用固定的 `list_capabilities`、`read_control`、`write_con
 
 ### 命令隔离
 
-当前命令审计记录适配器上报的执行事件。OS 隔离可用 `@anthropic-ai/sandbox-runtime` 验证，首个验证对象是用独立输出目录和临时文件运行的子进程。SRT 默认允许读取，接入时要显式设置读范围、写范围和网络范围。Pi 目前运行在 RetainNote 服务进程中，Pi 的直接文件工具需要通过受控能力执行，或把 Pi 放到受隔离的子进程后再纳入同一组测试。
+Pi 的 OS 命令沙箱默认关闭。要启用，需要在启动 RetainNote 前设置 `RETAINNOTE_PI_BASH_SANDBOX=1`，并安装 `@anthropic-ai/sandbox-runtime` 所需的系统依赖。未启用时，Pi 的 shell 命令以 RetainNote 当前用户权限运行；现有的危险命令拦截和需要作者确认的规则仍然生效。沙箱模块只在显式启用后才加载。
+
+沙箱使用 `@anthropic-ai/sandbox-runtime`，明确限制读写目录和网络。回归测试在临时目录里验证允许写入、受保护文件读写拒绝及 loopback 网络拒绝。Pi 仍运行在 RetainNote 服务进程中，直接文件工具不经过 shell 沙箱。

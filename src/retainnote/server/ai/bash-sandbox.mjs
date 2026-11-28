@@ -1,7 +1,6 @@
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
 import { createLocalBashOperations } from '@earendil-works/pi-coding-agent';
 import { t } from '@blog/i18n/index.mjs';
 import { containsPath } from './protected-files.mjs';
@@ -21,12 +20,14 @@ export function sandboxedBash({ roots, protectedPaths, agentDir, workspace }) {
 			const privatePaths = await Promise.all(protectedPaths.map((path) => realpath(path).catch(() => path)));
 			const blocked = [...new Set([...protectedPaths, ...privatePaths, ...(agentDir ? [agentDir] : [])])];
 			ready ??= (async () => {
+				const { SandboxManager } = await import('@anthropic-ai/sandbox-runtime');
 				if (!['darwin', 'linux'].includes(process.platform) || !SandboxManager.isSupportedPlatform()) throw new Error(t('当前系统不支持 Pi 命令沙箱'));
 				const { errors } = await SandboxManager.checkDependenciesAsync();
 				if (errors.length) throw new Error(t('Pi 命令沙箱不可用：{error}', { error: errors.join(', ') }));
 				await SandboxManager.initialize({ network, filesystem: { allowWrite: [], denyWrite: [], denyRead: [] } });
+				return SandboxManager;
 			})().catch((error) => { ready = undefined; throw error; });
-			await ready;
+			const SandboxManager = await ready;
 			const env = Object.fromEntries(Object.entries(options.env ?? {}).filter(([name]) =>
 				/^(?:PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z_]+|TERM|RETAINNOTE_(?:NOTES_DIR|ARTICLE|ARTICLE_DIR|ARTICLE_FILE|CONVERSATION))$/u.test(name)));
 			const scratch = await mkdtemp(join(await realpath(tmpdir()), 'retainnote-pi-'));
