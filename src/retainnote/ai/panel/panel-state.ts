@@ -91,6 +91,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		conversation: null,
 		items: [],
 		jumpToItem: null,
+		currentContext: { article: host.article(), selection: '' },
 		starting: false,
 		status: { text: '', error: false },
 		full: false,
@@ -886,6 +887,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const note = get().note;
 			if (note) set({ note: { article: note.article } });
 		},
+		canAttachCurrentContext: () => Boolean(host.attachCurrentContext),
+		attachCurrentContext: () => host.attachCurrentContext?.(),
 		articles: () => host.articles(),
 		openArticle: (slug: string) => host.openArticle(slug),
 		/** Whether a plan can be made a page here (not in a window of its own). */
@@ -970,6 +973,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		attachArticle(article: ArticleRef, selection?: NoteSelection): void {
 			set({ note: { article, ...(selection ? { selection } : {}) }, focusAsked: get().focusAsked + 1 });
+		},
+		currentContext(article: ArticleRef | null, selection = ''): void {
+			const current = get().currentContext;
+			if (current.article?.slug === article?.slug && current.article?.title === article?.title && current.selection === selection) return;
+			set({ currentContext: { article, selection } });
 		},
 		/** Shown whole in the middle (AI 问答), or in the side: the same panel, its ⤢ then ⤡. */
 		/** Floating over the RetainNote, or not: its bar says which way it is shown. */

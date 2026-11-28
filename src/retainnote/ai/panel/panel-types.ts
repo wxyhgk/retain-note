@@ -14,6 +14,8 @@ import type { OrganizeStyle } from './conversation-words.ts';
 export type AiPanelHost = {
 	/** The article open, if one is. */
 	article(): { slug: string; title: string } | null;
+	/** Attaches the current article and selected editor text to the next message. */
+	attachCurrentContext?(): void;
 	/** The articles, to name one with @, and to show one the conversation names. */
 	articles(): PageInfo[];
 	/** Opens one of the articles (from AI 问答, back in the editor). */
@@ -92,6 +94,7 @@ export type PanelServices = {
 export type ArticleRef = { slug: string; title: string };
 export type NoteSelection = { start: number; end: number; text: string; words?: string };
 export type NoteAttachment = { article: ArticleRef; selection?: NoteSelection };
+export type CurrentEditorContext = { article: ArticleRef | null; selection: string };
 /** An article as the panel shows one it names: its link, and what its card says of it as the pointer rests on it. */
 export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'description' | 'pubDate' | 'tags' | 'draft' | 'kind' | 'modified'>;
 
@@ -115,6 +118,8 @@ export type PanelState = {
 	floating: boolean;
 	/** The note explicitly attached to this draft, with a snapshot of selected text if given. */
 	note: NoteAttachment | null;
+	/** The live editor context shown in the composer; it is not sent until attached. */
+	currentContext: CurrentEditorContext;
 	/** What is typed. */
 	draft: string;
 	/** Asked to take the keys (focus): counted, so each ask is one. */

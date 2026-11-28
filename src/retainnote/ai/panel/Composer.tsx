@@ -76,6 +76,24 @@ function SelectionChip({ text, onRemove }: { text: string; onRemove(): void }) {
 	);
 }
 
+function CurrentContext({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { article, selection } = state.currentContext;
+	if (!article) return null;
+	const page = actions.articles().find((entry) => entry.slug === article.slug);
+	const attached = state.note?.article.slug === article.slug && (!selection || state.note.selection?.words === selection || state.note.selection?.text === selection);
+	const excerpt = selection.length > 1200 ? `${selection.slice(0, 1200)}…` : selection;
+	return (
+		<div className="ai-current-context">
+			<div className="ai-current-context-heading">
+				<span>{t('当前文章')}</span>
+				{page ? <PageChip page={page} label={article.title} /> : <span className="ai-chip-label">{article.title}</span>}
+				{attached ? <span className="ai-current-context-status">{t('已附加')}</span> : actions.canAttachCurrentContext() && <button type="button" onClick={actions.attachCurrentContext}>{t('附加到这条消息')}</button>}
+			</div>
+			{excerpt && <div className="ai-current-context-selection"><span>{t('当前选区')}</span><div>{excerpt}</div></div>}
+		</div>
+	);
+}
+
 /**
  * The input: written as articles are (prompt-editor.ts: formulas drawn as they are typed), what is written the
  * panel's `draft` (Markdown) both ways; what it tells, to `handlers` as they are now.
@@ -483,6 +501,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			))}
 			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
 			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+			<CurrentContext state={state} actions={actions} />
 			{/* What is told with what is said: the article open, what is selected in it, the articles named with @, pictures. */}
 			<div className="ai-context" hidden={!chips.length}>
 				{chips}
