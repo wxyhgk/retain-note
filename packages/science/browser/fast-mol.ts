@@ -32,24 +32,31 @@ export function pageInk(): string {
 }
 
 /** A viewer in `root`, its colors (background, a mode's arrows) following the page's theme until `root` leaves the page. */
-export async function createMoleculeViewer(root: HTMLElement): Promise<FastMolViewer> {
+export async function createMoleculeViewer(root: HTMLElement, signal?: AbortSignal): Promise<FastMolViewer> {
 	const { createViewer } = await loadFastMol();
+	signal?.throwIfAborted();
 	const viewer = createViewer(root);
 	// Still, as the author saved it: fast-mol turns a molecule by itself unless told not to.
 	viewer.set({ background: pageBackground(), autoRotate: false });
 	// Black, white and gray: fast-mol's arrows are red, which here says something went wrong.
 	viewer.modes.arrowColor = pageInk();
+	let frame = 0;
 	const follow = () => {
 		if (!root.isConnected) {
 			window.removeEventListener('themechange', follow);
 			return;
 		}
 		// The page's colors change with its theme attribute, after the event.
-		requestAnimationFrame(() => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(() => {
 			viewer.set({ background: pageBackground() });
 			viewer.modes.arrowColor = pageInk();
 		});
 	};
-	window.addEventListener('themechange', follow);
+	window.addEventListener('themechange', follow, { signal });
+	signal?.addEventListener('abort', () => {
+		cancelAnimationFrame(frame);
+		viewer.dispose();
+	}, { once: true });
 	return viewer;
 }

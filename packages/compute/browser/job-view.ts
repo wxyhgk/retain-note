@@ -5,6 +5,7 @@ import { RUN_STATE_NAMES } from '../job-fence.mjs';
 import { HARTREE_IN_KCAL, type ensembleTable } from '../parsers/crest.ts';
 import type { NormalModes, parseG98Modes, VibrationalMode } from '../parsers/xtb.ts';
 import { formulaOf, frameToXyz, parseXyzFrames, type XyzFrame } from '../parsers/xyz-frames.ts';
+import { broaden, spectrumChart, spectrumNumber } from './spectrum.ts';
 import './job-view.css';
 
 /**
@@ -121,7 +122,7 @@ export type MoleculeStage = {
 };
 
 /** A 3D view (fast-mol) of a structure, which changes: another frame, or a mode vibrating. */
-export function moleculeStage(label: string): MoleculeStage {
+export function moleculeStage(label: string, signal?: AbortSignal): MoleculeStage {
 	const root = element('div', 'job-stage');
 	root.setAttribute('role', 'img');
 	root.setAttribute('aria-label', label);
@@ -130,7 +131,7 @@ export function moleculeStage(label: string): MoleculeStage {
 	const ready = async () => {
 		viewer ??= (async () => {
 			root.textContent = '';
-			return createMoleculeViewer(root);
+			return createMoleculeViewer(root, signal);
 		})();
 		return viewer;
 	};
@@ -145,13 +146,13 @@ export function moleculeStage(label: string): MoleculeStage {
 		root,
 		async show(xyz) {
 			const shown = await ready();
-			if (!root.isConnected) return;
+			if (signal?.aborted || !root.isConnected) return;
 			loadedModes = null;
 			keepingView(shown, () => shown.loadText(xyz, 'xyz'));
 		},
 		async showModes(normal, index) {
 			const shown = await ready();
-			if (!root.isConnected) return;
+			if (signal?.aborted || !root.isConnected) return;
 			if (loadedModes !== normal) {
 				// The modes as our readers read them (fast-mol plays any program's displacements alike).
 				const frame = Float32Array.from(normal.atoms.flatMap((atom) => [atom.x, atom.y, atom.z]));
@@ -194,47 +195,6 @@ export function energyChart(points: Array<{ energy: number; gradientNorm: number
 	const caption = element('figcaption', '', t('结构优化：每一步的能量（相对最后一步）'));
 	figure.append(chart, caption);
 	return figure;
-}
-
-/** An IR spectrum: each mode a stick, under the curve they make broadened (Lorentzian, 20 cm⁻¹ wide). */
-export function irSpectrum(modes: VibrationalMode[], { selected = -1, pick }: { selected?: number; pick?: (index: number) => void } = {}): SVGSVGElement {
-	const width = 560;
-	const height = 190;
-	const pad = { left: 14, right: 14, top: 10, bottom: 30 };
-	const from = 4000;
-	const to = 400;
-	const strongest = Math.max(...modes.map((mode) => mode.intensity), 1e-9);
-	const x = (wavenumber: number) => pad.left + ((from - wavenumber) / (from - to)) * (width - pad.left - pad.right);
-	const base = height - pad.bottom;
-	const chart = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'job-chart-svg', role: 'img', 'aria-label': t('红外光谱：{count} 个振动', { count: modes.length }) });
-	const half = 10;
-	const curve: number[] = [];
-	for (let wavenumber = from; wavenumber >= to; wavenumber -= 4) {
-		curve.push(modes.reduce((sum, mode) => sum + (mode.intensity * half * half) / ((wavenumber - mode.frequency) ** 2 + half * half), 0));
-	}
-	const peak = Math.max(...curve, 1e-9);
-	chart.append(svg('polyline', { points: curve.map((value, index) => `${x(from - index * 4)},${base - (value / peak) * (base - pad.top)}`).join(' '), class: 'job-line is-soft' }));
-	modes.forEach((mode, index) => {
-		if (mode.frequency < to || mode.frequency > from) return;
-		const stick = svg('line', { x1: x(mode.frequency), x2: x(mode.frequency), y1: base, y2: base - (mode.intensity / strongest) * (base - pad.top), class: `job-stick${index === selected ? ' is-selected' : ''}` });
-		if (pick) {
-			stick.addEventListener('click', () => pick(index));
-			const hit = svg('rect', { x: x(mode.frequency) - 4, y: pad.top, width: 8, height: base - pad.top, class: 'job-hit' });
-			const title = svg('title');
-			title.textContent = `${mode.frequency.toFixed(1)} cm⁻¹ · ${mode.intensity.toFixed(1)} km/mol`;
-			hit.append(title);
-			hit.addEventListener('click', () => pick(index));
-			chart.append(hit);
-		}
-		chart.append(stick);
-	});
-	chart.append(svg('line', { x1: pad.left, x2: width - pad.right, y1: base, y2: base, class: 'job-grid' }));
-	for (const tick of [4000, 3000, 2000, 1500, 1000, 500]) {
-		const label = svg('text', { x: x(tick), y: height - 10, class: 'job-axis', 'text-anchor': 'middle' });
-		label.textContent = String(tick);
-		chart.append(label);
-	}
-	return chart;
 }
 
 export function section(title: string, ...children: Array<Node | null>): HTMLElement {
@@ -415,47 +375,124 @@ export function structureThumbnail(xyz: string, size = { width: 96, height: 72 }
 	return picture;
 }
 
-export function structureSection(title: string, xyz: string): HTMLElement {
+export function structureSection(title: string, xyz: string, signal?: AbortSignal): HTMLElement {
 	const frames = parseXyzFrames(xyz);
-	const stage = moleculeStage(t('{title}，可拖动旋转', { title }));
+	const stage = moleculeStage(t('{title}，可拖动旋转', { title }), signal);
 	const part = section(title, stage.root);
 	if (frames[0]) part.querySelector('.job-section-title')?.append(element('span', 'job-section-note', t(' {formula} · {count} 个原子', { formula: formulaOf(frames[0].atoms), count: frames[0].atoms.length })));
-	queueMicrotask(() => void stage.show(frames[0] ? frameToXyz(frames[0]) : xyz).catch(() => (stage.root.textContent = t('三维结构画不出来'))));
+	queueMicrotask(() => void stage.show(frames[0] ? frameToXyz(frames[0]) : xyz).catch(() => {
+		if (!signal?.aborted) stage.root.textContent = t('三维结构画不出来');
+	}));
 	return part;
 }
 
-export function vibrationSection(modes: VibrationalMode[], normal: ReturnType<typeof parseG98Modes>): HTMLElement {
-	const stage = moleculeStage(t('振动，可拖动旋转'));
+export function vibrationSection(modes: VibrationalMode[], normal: ReturnType<typeof parseG98Modes>, signal?: AbortSignal): HTMLElement {
+	const stage = normal ? moleculeStage(t('振动，可拖动旋转'), signal) : null;
 	const spectrum = element('div', 'job-spectrum');
 	const list = element('ol', 'job-modes');
+	const imaginary = element('ol', 'job-modes');
 	const label = element('p', 'job-mode-label');
-	const pick = (index: number) => {
-		spectrum.replaceChildren(irSpectrum(modes, { selected: index, pick }));
-		for (const [position, row] of [...list.children].entries()) row.classList.toggle('is-selected', position === index);
+	label.setAttribute('aria-live', 'polite');
+	const halfWidthField = spectrumNumber(t('半峰宽（cm⁻¹）'), { value: 10, min: 1, max: 200, step: 1 });
+	const scaleField = spectrumNumber(t('频率校正因子'), { value: 1, min: 0.1, max: 2, step: 0.001 });
+	const settings = element('div', 'job-spectrum-controls');
+	settings.append(halfWidthField, scaleField);
+	let halfWidth = 10;
+	let scale = 1;
+	let selected = -1;
+	const buttons: HTMLButtonElement[] = [];
+	const renderChart = () => {
+		const sticks = modes.flatMap((mode, index) => {
+			if (mode.frequency <= 0 || mode.intensity <= 0) return [];
+			const center = mode.frequency * scale;
+			return [{ center, intensity: mode.intensity, index, label: `${center.toFixed(1)} cm⁻¹ · ${mode.intensity.toFixed(1)} km/mol` }];
+		});
+		if (!sticks.length) {
+			spectrum.replaceChildren(element('p', 'job-section-note', t('没有可绘制的红外吸收峰')));
+			return;
+		}
+		const from = sticks.reduce((max, line) => Math.max(max, Math.ceil((line.center + 4 * halfWidth) / 500) * 500), 4000);
+		spectrum.replaceChildren(spectrumChart({
+			label: t('红外光谱'),
+			unit: 'cm⁻¹',
+			yLabel: 'km/mol',
+			from,
+			to: 0,
+			sticks,
+			intensity: (at) => broaden(sticks, at, halfWidth, 'lorentzian'),
+			selected,
+			pick,
+		}));
+	};
+	const updateLabel = (index: number) => {
 		const mode = modes[index];
-		const words = mode && { mode: mode.mode, frequency: mode.frequency.toFixed(1), intensity: mode.intensity.toFixed(1) };
-		if (index < 0) label.textContent = t('最终结构');
-		else if (mode.frequency < 0) label.textContent = t('第 {mode} 个振动：{frequency} cm⁻¹（虚频），强度 {intensity} km/mol', words);
-		else label.textContent = t('第 {mode} 个振动：{frequency} cm⁻¹，强度 {intensity} km/mol', words);
+		if (!mode) {
+			label.textContent = stage ? t('最终结构') : '';
+			return;
+		}
+		const frequency = mode.frequency < 0 ? mode.frequency : mode.frequency * scale;
+		const words = { mode: mode.mode, frequency: frequency.toFixed(1), intensity: mode.intensity.toFixed(1) };
+		label.textContent = mode.frequency < 0
+			? t('第 {mode} 个振动：{frequency} cm⁻¹（虚频）', words)
+			: t('第 {mode} 个振动：{frequency} cm⁻¹，强度 {intensity} km/mol', words);
+	};
+	const pick = (index: number) => {
+		selected = index;
+		for (const [position, button] of buttons.entries()) {
+			button.closest('li')!.classList.toggle('is-selected', position === index);
+			button.setAttribute('aria-pressed', String(position === index));
+		}
+		for (const stick of spectrum.querySelectorAll('.job-stick')) stick.classList.toggle('is-selected', stick.getAttribute('data-line') === String(index));
+		updateLabel(index);
 		// g98.out lists the same modes as vibspectrum, without translations and rotations.
-		if (normal) void stage.showModes(normal, index).catch(() => (stage.root.textContent = t('三维结构画不出来')));
+		if (stage && normal) {
+			const displacements = normal.modes[index]?.displacements;
+			const playable = displacements?.length === normal.atoms.length;
+			if (index >= 0 && !playable) label.append(' · ', t('输出中没有这个模式的位移'));
+			void stage.showModes(normal, playable ? index : -1).catch(() => {
+				if (!signal?.aborted) stage.root.textContent = t('三维结构画不出来');
+			});
+		}
 	};
 	modes.forEach((mode, index) => {
 		const row = element('li', `job-mode${mode.frequency < 0 ? ' is-imaginary' : ''}`);
 		const button = element('button', '', `${mode.frequency.toFixed(1)}`);
 		button.type = 'button';
 		button.title = `${mode.intensity.toFixed(1)} km/mol`;
+		button.setAttribute('aria-pressed', 'false');
 		button.addEventListener('click', () => pick(index));
 		row.append(button);
-		list.append(row);
+		(mode.frequency < 0 ? imaginary : list).append(row);
+		buttons.push(button);
 	});
+
+	const modeLists = element('div', 'job-mode-lists');
+	if (list.childElementCount) modeLists.append(element('p', 'job-section-note', t('振动频率（cm⁻¹）')), list);
+	if (imaginary.childElementCount) modeLists.append(element('p', 'job-section-note', t('虚频（cm⁻¹）')), imaginary);
 	const body = element('div', 'job-vibrations');
 	const view = element('div', 'job-vibration-view');
-	view.append(stage.root, label);
-	body.append(view, list);
-	const part = section(t('振动与红外光谱'), spectrum, body);
-	part.querySelector('.job-section-title')?.append(element('span', 'job-section-note', t(' 点谱线或频率看它怎么振动 · cm⁻¹')));
-	queueMicrotask(() => pick(-1));
+	if (stage) view.append(stage.root);
+	view.append(label);
+	body.append(view, modeLists);
+	const part = section(t('振动与红外光谱'), settings, spectrum, body);
+	const updateSpectrum = () => {
+		const halfWidthInput = halfWidthField.querySelector('input')!;
+		const scaleInput = scaleField.querySelector('input')!;
+		if (halfWidthInput.validity.valid) halfWidth = halfWidthInput.valueAsNumber;
+		else halfWidthInput.value = String(halfWidth);
+		if (scaleInput.validity.valid) scale = scaleInput.valueAsNumber;
+		else scaleInput.value = String(scale);
+		for (const [index, mode] of modes.entries()) {
+			if (mode.frequency > 0) buttons[index].textContent = (mode.frequency * scale).toFixed(1);
+		}
+		renderChart();
+		updateLabel(selected);
+	};
+	settings.addEventListener('change', updateSpectrum);
+	renderChart();
+	queueMicrotask(() => {
+		if (part.isConnected && !signal?.aborted) pick(-1);
+	});
 	return part;
 }
 
