@@ -5,6 +5,7 @@ import { openBlockSheet, type OpenSheet, type SheetTab } from '@blog/ui/block-sh
 import { element } from '@blog/ui/dom.ts';
 
 import { qcDescribe, qcProblem, qcProgramLabel, qcStructure } from './qc-card.mjs';
+import { excitedSpectrum } from './qc-spectrum.ts';
 
 /**
  * A calculation's result in the browser (the blog's page and the RetainNote): its
@@ -26,7 +27,7 @@ const eh = (value: number | null) => (value === null ? null : `${signed(value, 6
 const orbital = (value: number | null) => (value === null ? null : `${signed(value, 5)} Eh（${signed(value * HARTREE_IN_EV, 2)} eV）`);
 
 /** What a calculation found, drawn into `root`. */
-export function drawResult(root: HTMLElement, result: QcOutput): void {
+export function drawResult(root: HTMLElement, result: QcOutput, signal?: AbortSignal): void {
 	const problem = qcProblem(result);
 	const imaginary = result.vibrations.filter((mode) => mode.frequency < 0);
 	const parts: Array<HTMLElement | null> = [
@@ -54,14 +55,18 @@ export function drawResult(root: HTMLElement, result: QcOutput): void {
 		parts.push(chart);
 	}
 	const structure = qcStructure(result);
-	if (result.vibrations.length && result.atoms) {
+	if (result.vibrations.length) {
 		const modes = result.vibrations.map((mode, index) => ({ mode: index + 1, frequency: mode.frequency, intensity: mode.intensity ?? 0 }));
-		const normal = { atoms: result.atoms, modes: result.vibrations.map((mode) => ({ frequency: mode.frequency, intensity: mode.intensity ?? 0, displacements: mode.displacements })) };
-		parts.push(vibrationSection(modes, normal));
+		const normal = result.atoms?.length ? {
+			atoms: result.atoms,
+			modes: result.vibrations.map((mode) => ({ frequency: mode.frequency, intensity: mode.intensity ?? 0, displacements: mode.displacements })),
+		} : null;
+		parts.push(vibrationSection(modes, normal, signal));
 	} else if (structure) {
-		parts.push(structureSection(result.optimization ? t('最后的结构') : t('结构'), structure));
+		parts.push(structureSection(result.optimization ? t('最后的结构') : t('结构'), structure, signal));
 	}
 	if (result.excited.length) {
+		parts.push(excitedSpectrum(result.excited));
 		const table = element('table', 'qc-excited');
 		const head = element('tr');
 		for (const name of [t('态'), t('激发能'), t('波长'), t('振子强度 f'), t('对称性')]) head.append(element('th', '', name));
@@ -102,8 +107,13 @@ export function openQcSheet(sheet: QcSheet): OpenSheet {
 				key: 'result',
 				label: t('结果'),
 				draw: (panel) => {
-					if (result) drawResult(panel, result);
-					else panel.append(notes('error', [sheet.problem ?? t('没有读出结果')])!);
+					if (!result) {
+						panel.append(notes('error', [sheet.problem ?? t('没有读出结果')])!);
+						return;
+					}
+					const scope = new AbortController();
+					drawResult(panel, result, scope.signal);
+					return () => scope.abort();
 				},
 			},
 			...(text === null ? [] : [{ key: 'output', label: t('输出'), draw: (panel: HTMLElement) => drawOutput(panel, text, sheet.url, sheet.name) }]),
