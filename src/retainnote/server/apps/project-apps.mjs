@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -10,8 +11,7 @@ import { retainnoteEnv } from '../own-names.mjs';
  * its own, with its own base (`/retainnote-apps/<id>/`), and its backend beside it if it has one. Each runs through a
  * login shell (found as the author's terminal finds it), in a process group of its own that ends with the RetainNote's
  * server however that ends (tasks.mjs). One whose development server ends by itself is said to have stopped; it is
- * started again when asked, not by itself. Its backend ending is written in its output only: the page goes on (one
- * already running elsewhere, on the same port, answers it). What they write is kept, the last few hundred lines.
+ * started again when asked. Managed backends have independent status and a loopback API port.
  *
  * @typedef {'stopped' | 'starting' | 'running' | 'failed'} AppState
  * @typedef {{ state: AppState, port: number | null, error: string | null }} AppStatus
@@ -36,7 +36,6 @@ function freePort() {
 }
 
 export class ProjectApps {
-	/** @type {Map<string, { state: AppState, port: number | null, error: string | null, base: string, log: string[], groups: number[], letGo: Array<() => void>, ready: Promise<number> | null }>} */
 	#apps = new Map();
 	#listeners = new Set();
 	#closed = false;
@@ -62,6 +61,20 @@ export class ProjectApps {
 		return app?.state === 'running' ? app.port : null;
 	}
 
+	backendStatus(id) {
+		const backend = this.#apps.get(id)?.backend;
+		return backend ? { state: backend.state, error: backend.error, healthy: backend.healthy } : null;
+	}
+
+	backendPort(id) {
+		const backend = this.#apps.get(id)?.backend;
+		return backend?.state === 'running' && backend.healthy ? backend.port : null;
+	}
+
+	ownsBackend(id) {
+		return Boolean(this.#apps.get(id)?.managedBackend);
+	}
+
 	/** What the app's commands wrote, the last lines. */
 	log(id) {
 		return this.#apps.get(id)?.log.join('') ?? '';
@@ -85,30 +98,111 @@ export class ProjectApps {
 		const known = this.#apps.get(id);
 		if (known?.ready && (known.state === 'starting' || known.state === 'running')) return known.ready;
 		const base = `/retainnote-apps/${encodeURIComponent(id)}/`;
-		const app = { state: /** @type {AppState} */ ('starting'), port: null, error: null, base, log: known?.log ?? [], groups: [], letGo: [], ready: null };
+		const managedBackend = dev.backend && !Array.isArray(dev.backend) ? dev.backend : null;
+		const app = { state: 'starting', port: null, error: null, base, log: known?.log ?? [], children: [], ready: null, managedBackend, backend: null, cwd: dev.cwd };
 		this.#apps.set(id, app);
 		this.#told(id);
 		app.ready = (async () => {
 			try {
 				app.port = await freePort();
+				if (app.state !== 'starting') throw new Error(t('开发服务器停了'));
 				const words = (argv) => argv.map((word) => word.replaceAll('{port}', String(app.port)).replaceAll('{base}', base));
 				const ended = new Promise((_, reject) => {
 					this.#run(id, app, words(dev.command), dev.cwd, (code, signal) => reject(new Error(t('开发服务器退出了（{how}）', { how: signal ?? code }))), true);
 				});
-				if (dev.backend) this.#run(id, app, words(dev.backend), dev.cwd, () => {}, false);
-				await Promise.race([this.#answers(app.port, base), ended]);
+				if (Array.isArray(dev.backend)) this.#run(id, app, words(dev.backend), dev.cwd, () => {}, false);
+				if (managedBackend) void this.restartBackend(id);
+				await Promise.race([this.#answers(app.port, base, () => app.state === 'starting'), ended]);
 				if (app.state !== 'starting') throw new Error(app.error ?? t('开发服务器停了'));
 				app.state = 'running';
 				this.#told(id);
 				return app.port;
 			} catch (error) {
-				this.#end(id, app, 'failed', error instanceof Error ? error.message : String(error));
+				if (app.state !== 'stopped' || app.error) this.#end(id, app, 'failed', error instanceof Error ? error.message : String(error));
 				throw error;
 			}
 		})();
 		// A start no one waits for (asked again later) fails quietly; its state says why.
 		app.ready.catch(() => {});
 		return app.ready;
+	}
+
+	restartBackend(id) {
+		const app = this.#apps.get(id);
+		if (!app?.managedBackend || !['starting', 'running'].includes(app.state)) return null;
+		const previous = app.backend;
+		if (previous?.state === 'starting') return previous.ready;
+		if (previous) this.#endBackend(id, app, previous, 'stopped', null);
+		const backend = { state: 'starting', port: null, healthy: false, error: null, stop: new AbortController(), child: null, ready: null };
+		app.backend = backend;
+		const base = app.base + 'api/';
+		backend.ready = (async () => {
+			try {
+				backend.port = await freePort();
+				backend.stop.signal.throwIfAborted();
+				const argv = app.managedBackend.command.map((word) => word.replaceAll('{port}', String(backend.port)).replaceAll('{base}', base));
+				backend.child = this.#run(id, app, argv, app.cwd, (code, signal) => {
+					this.#endBackend(id, app, backend, 'failed', t('后端退出了（{how}）', { how: signal ?? code ?? '?' }));
+				}, false, { port: backend.port, base, backend: true });
+				const deadline = Date.now() + this.patience;
+				while (!backend.stop.signal.aborted) {
+					const healthy = await this.#backendHealthy(backend, app.managedBackend.health);
+					backend.stop.signal.throwIfAborted();
+					if (healthy) {
+						backend.state = 'running';
+						backend.healthy = true;
+						this.#told(id);
+						void this.#monitorBackend(id, backend, app.managedBackend.health);
+						return;
+					}
+					if (Date.now() >= deadline) throw new Error(t('后端健康检查超时'));
+					await delay(250, undefined, { signal: backend.stop.signal, ref: false });
+				}
+			} catch (error) {
+				if (!backend.stop.signal.aborted) this.#endBackend(id, app, backend, 'failed', error.message);
+			}
+		})();
+		this.#told(id);
+		return backend.ready;
+	}
+
+	async #backendHealthy(backend, path) {
+		try {
+			const response = await fetch(`http://127.0.0.1:${backend.port}${path}`, {
+				redirect: 'manual',
+				signal: AbortSignal.any([backend.stop.signal, AbortSignal.timeout(1500)]),
+			});
+			await response.body?.cancel();
+			return response.ok;
+		} catch {
+			return false;
+		}
+	}
+
+	async #monitorBackend(id, backend, path) {
+		const signal = backend.stop.signal;
+		try {
+			while (!signal.aborted) {
+				await delay(3000, undefined, { signal, ref: false });
+				const healthy = await this.#backendHealthy(backend, path);
+				if (signal.aborted || healthy === backend.healthy) continue;
+				backend.healthy = healthy;
+				backend.error = healthy ? null : t('后端健康检查失败');
+				this.#told(id);
+			}
+		} catch {
+			// Stopped during the wait.
+		}
+	}
+
+	#endBackend(id, app, backend, state, error) {
+		if (backend.stop.signal.aborted) return;
+		backend.stop.abort();
+		backend.child?.stop();
+		backend.state = state;
+		backend.healthy = false;
+		backend.error = error;
+		if (this.#apps.get(id) === app) this.#told(id);
 	}
 
 	/** Stops an app's commands (and what they started). */
@@ -128,19 +222,29 @@ export class ProjectApps {
 	 * Runs one of the app's commands through a login shell, its output kept; `ended` told when it ends by itself, and the
 	 * app stopped with it when it is the one the app cannot be without (`vital`: its development server).
 	 */
-	#run(id, app, argv, cwd, ended, vital) {
+	#run(id, app, argv, cwd, ended, vital, { port = app.port, base = app.base, backend = false } = {}) {
 		this.#write(app, `$ ${argv.join(' ')}\n`);
 		const child = spawn(loginShell(this.shell), ['-lc', 'exec "$@"', 'retainnote-app', ...argv], {
 			cwd,
-			env: { ...process.env, ...this.env(), PORT: String(app.port), ...retainnoteEnv({ APP_BASE: app.base }) },
+			env: { ...process.env, ...this.env(), PORT: String(port), ...retainnoteEnv({ APP_BASE: base, ...(backend ? { APP_HOST: '127.0.0.1' } : {}) }) },
 			stdio: ['ignore', 'pipe', 'pipe'],
 			// Its own process group: stopping it stops what it started (npm → vite).
 			detached: true,
 		});
-		if (child.pid) {
-			app.groups.push(child.pid);
-			app.letGo.push(endWithServer(child.pid));
-		}
+		const letGo = child.pid ? endWithServer(child.pid) : () => {};
+		const program = { stop() {
+			try {
+				if (child.pid) process.kill(-child.pid, 'SIGTERM');
+			} catch {
+				// Already exited.
+			}
+		} };
+		app.children.push(program);
+		child.once('close', () => {
+			program.stop();
+			letGo();
+			app.children = app.children.filter((entry) => entry !== program);
+		});
 		for (const stream of [child.stdout, child.stderr]) {
 			stream.setEncoding('utf8');
 			stream.on('data', (text) => this.#write(app, text));
@@ -158,12 +262,13 @@ export class ProjectApps {
 				this.#end(id, app, 'stopped', t('{program} 退出了（{how}）', { program: argv[0], how: signal ?? code }));
 			}
 		});
+		return program;
 	}
 
 	/** Waits for the server at `port` to answer at its base. */
-	async #answers(port, base) {
+	async #answers(port, base, starting) {
 		const deadline = Date.now() + this.patience;
-		while (Date.now() < deadline) {
+		while (starting() && Date.now() < deadline) {
 			try {
 				const response = await fetch(`http://localhost:${port}${base}`, { signal: AbortSignal.timeout(2000) });
 				await response.body?.cancel();
@@ -176,16 +281,8 @@ export class ProjectApps {
 	}
 
 	#end(id, app, state, error) {
-		for (const group of app.groups) {
-			try {
-				process.kill(-group, 'SIGTERM');
-			} catch {
-				// Over already.
-			}
-		}
-		for (const letGo of app.letGo) letGo();
-		app.groups = [];
-		app.letGo = [];
+		if (app.backend) this.#endBackend(id, app, app.backend, 'stopped', null);
+		for (const child of app.children) child.stop();
 		if (app.state === state && app.error === error) return;
 		app.state = state;
 		app.error = error;

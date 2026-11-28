@@ -358,6 +358,53 @@ test('a project app runs on its own development server, under the RetainNote’s
 	);
 });
 
+test('a managed app backend restarts independently and the app reports bridge call outcomes', async ({ page }) => {
+	await withApp({
+		'app.json': JSON.stringify({ name: '托管项目', dev: {
+			command: ['node', 'frontend.mjs', '{port}'],
+			backend: { command: ['node', 'backend.mjs', '{port}'] },
+		} }),
+		'frontend.mjs': `import { createServer } from 'node:http';
+			createServer((_request, response) => {
+				response.setHeader('content-type', 'text/html');
+				response.end('<p id="marker">ready</p><script>window.marker = Math.random(); retainnote.data.readJson("batch").then(() => retainnote.data.readJson("../invalid")).catch(() => {});</script>');
+			}).listen(Number(process.argv[2]), 'localhost');`,
+		'backend.mjs': `import { createServer } from 'node:http';
+			createServer((request, response) => {
+				if (request.url === '/exit') process.exit(1);
+				response.end(request.url + ' ' + process.argv[2]);
+			}).listen(Number(process.argv[2]), process.env.RETAINNOTE_APP_HOST);`,
+	}, async () => {
+		await openRetainNote(page);
+		await openApp(page, '托管项目');
+		const window = page.locator('.mini-app-window[data-app="probe"]');
+		const frame = appFrame(page, 'probe');
+		const status = window.locator('.mini-app-state');
+		await expect(status).toHaveText('运行中 · 后端 运行中');
+		await expect(frame.locator('#marker')).toHaveText('ready');
+		const marker = () => frame.locator('#marker').evaluate(() => (globalThis as typeof globalThis & { marker: number }).marker);
+		const original = await marker();
+		const base = '/retainnote-apps/probe/api';
+		const response = await page.request.get(base + '/health?sample=1');
+		expect(await response.text()).toMatch(/^\/health\?sample=1 \d+$/u);
+		await window.locator('.mini-app-more').click();
+		await page.getByRole('menuitem', { name: '桥接调用' }).click();
+		const sheet = window.locator('.mini-app-sheet');
+		await expect(sheet.locator('pre')).toContainText(/data.readJson  \d+ ms  成功/u);
+		await expect(sheet.locator('pre')).toContainText(/data.readJson  \d+ ms  失败/u);
+		await expect(sheet.locator('pre')).not.toContainText('../invalid');
+		await sheet.getByRole('button', { name: '关闭' }).click();
+		expect((await page.request.get(base + '/exit')).status()).toBe(503);
+		await expect(status).toHaveText('运行中 · 后端 出错');
+		await window.locator('.mini-app-log').click();
+		await sheet.getByRole('button', { name: '重启后端' }).click();
+		await expect(status).toHaveText('运行中 · 后端 运行中');
+		expect((await page.request.get(base + '/health')).ok()).toBe(true);
+		expect(await marker()).toBe(original);
+		await page.request.post('/api/retainnote/apps/probe/stop', { data: {} });
+	});
+});
+
 test('an app gives the articles a block: its page shows it, changes it in the article without loading again, and keeps its picture for the blog', async ({ page }) => {
 	await withApp(
 		{

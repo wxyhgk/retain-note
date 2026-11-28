@@ -95,12 +95,12 @@ const REACT_DEV = fileURLToPath(new URL('./react-dev.mjs', import.meta.url));
 
 /**
  * How a project app is run: its commands (`{port}`, `{base}` put in), in its folder.
- * @typedef {{ cwd: string, command: string[], backend: string[] | null }} AppDev
+ * @typedef {{ cwd: string, command: string[], backend: string[] | { command: string[], health: string } | null }} AppDev
  * A block an app gives the articles: its fence, the page of the app that shows it, how tall it starts.
  * @typedef {{ fence: string, entry: string, height: number, title: string }} AppBlock
  * A command an app gives ⌘K (`> …`): its window opened at `entry` (a page of its, or `#…` it reads).
  * @typedef {{ id: string, title: string, entry: string }} AppCommand
- * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], capabilities?: ('status' | 'csv-preflight')[], problem?: string }} MiniApp
+ * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], capabilities?: ('status' | 'csv-preflight')[], managedBackend?: boolean, problem?: string }} MiniApp
  */
 
 /** The commands app.json says the app gives, those written right. */
@@ -224,7 +224,17 @@ export class MiniApps {
 		const run = command(dev.command);
 		if (!run) return { app: { ...app, problem: t('dev.command 要是一串词，比如 ["npm", "run", "dev", "--", "--port", "{port}", "--base", "{base}"]') }, dev: null };
 		const cwd = typeof dev.cwd === 'string' && dev.cwd.trim() ? resolve(folder, dev.cwd) : folder;
-		return { app, dev: { cwd, command: run.map((word) => word === '{retainnoteReactDev}' ? REACT_DEV : word), backend: command(dev.backend) } };
+		let backend = command(dev.backend);
+		if (dev.backend && typeof dev.backend === 'object' && !Array.isArray(dev.backend)) {
+			const runBackend = command(dev.backend.command);
+			const health = dev.backend.health ?? '/health';
+			if (!runBackend || typeof health !== 'string' || !/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]*$/u.test(health)) {
+				return { app: { ...app, problem: t('dev.backend 需要命令和有效的健康检查路径') }, dev: null };
+			}
+			backend = { command: runBackend, health };
+			app.managedBackend = true;
+		}
+		return { app, dev: { cwd, command: run.map((word) => word === '{retainnoteReactDev}' ? REACT_DEV : word), backend } };
 	}
 
 	/** Where an app's code is: its project's folder (`dev.cwd`), or its own; null for none. */

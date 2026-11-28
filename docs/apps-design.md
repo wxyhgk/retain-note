@@ -126,7 +126,9 @@ E2E_ISOLATED=1 E2E_PORT=4740 E2E_WORKERS=1 E2E_RUNTIME_CONTROLS=1 \
   npm run test:e2e -- app-capabilities.spec.ts --browser webkit
 ```
 
-下一轮给显式启用托管的后端分配独立 loopback 端口，通过 `/retainnote-apps/<id>/api/` 转发，显示后端健康状态和重启结果。两个应用同时运行时，停止其中一个只影响它自己的 API。共享 hooks 和界面组件从样板中有复用需求的部分提取。调用日志先展示方法、耗时和结果，便于从窗口和 `app_status` 排查。
+项目型应用可用对象形式的 `dev.backend` 启用托管后端，例如 `{"command":["node","backend.mjs","{port}"],"health":"/health"}`。后端使用独立的 `PORT`，监听 `RETAINNOTE_APP_HOST`（`127.0.0.1`）。健康检查路径默认是 `/health`，应返回 2xx。宿主把 `/retainnote-apps/<id>/api/<path>` 转发为后端的 `/<path>`，保留查询参数和请求体。后端不可用时返回 503，应用的标题栏显示健康状态。可从开发服务器日志面板单独重启后端。数组形式的 `dev.backend` 继续沿用原有启动方式。
+
+窗口菜单的「桥接调用」和 `app_status` 显示最近调用的方法、耗时与结果。记录在服务运行期间保留，只收集方法名和结果状态。共享 React hooks 和界面组件从样板中有复用需求的部分提取。
 
 ### 控制树的后续接入
 

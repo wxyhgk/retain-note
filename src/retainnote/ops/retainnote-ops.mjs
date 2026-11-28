@@ -630,7 +630,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!answer) throw new RetainNoteOpsError(t('连不上 RetainNote（{url}）', { url }));
 			const status = await answer.json();
 			if (!answer.ok) throw new RetainNoteOpsError(status.error ?? t('没有这个小程序'));
-			return { id, state: status.state, error: status.error, errors: status.errors, log: String(status.log ?? '').split('\n').slice(-60).join('\n') };
+			return { id, state: status.state, backend: status.backend, error: status.error, errors: status.errors, bridgeCalls: status.bridgeCalls?.slice(-20), log: String(status.log ?? '').split('\n').slice(-60).join('\n') };
 		},
 	};
 }

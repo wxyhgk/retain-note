@@ -12,7 +12,16 @@ export type AppCommand = { id: string; title: string; entry: string };
 export type AppBlock = { fence: string; entry: string; height: number; title: string };
 
 /** A project app's development server: how it is, and what it wrote last. */
-export type AppStatus = { state: 'stopped' | 'starting' | 'running' | 'failed'; port: number | null; error: string | null; log: string };
+type AppState = 'stopped' | 'starting' | 'running' | 'failed';
+export type AppBridgeCall = { when: string; method: string; durationMs: number; ok: boolean };
+export type AppStatus = {
+	state: AppState;
+	port: number | null;
+	error: string | null;
+	log: string;
+	backend?: { state: AppState; healthy: boolean; error: string | null } | null;
+	bridgeCalls?: AppBridgeCall[];
+};
 
 /** An app's code as it was (before an AI changed it): kept now (`why`), listed, or brought back. */
 export type AppCheckpoint = { stamp: string; when: string; why: string; files: number };
@@ -45,9 +54,13 @@ export function createApp(name: string, template: 'page' | 'react'): Promise<Min
 }
 
 /** A project app's development server started (`start`, answered once it answers or has failed), started again, or how it is. */
-export function appServer(id: string, action: 'start' | 'restart' | 'status'): Promise<AppStatus> {
+export function appServer(id: string, action: 'start' | 'restart' | 'restart-backend' | 'status'): Promise<AppStatus> {
 	const path = `/api/retainnote/apps/${encodeURIComponent(id)}/${action}`;
 	return action === 'status' ? request(path) : request(path, jsonOptions('POST', {}));
+}
+
+export function reportAppBridgeCall(id: string, method: string, durationMs: number, ok: boolean): void {
+	void request(`/api/retainnote/apps/${encodeURIComponent(id)}/bridge-calls`, jsonOptions('POST', { method, durationMs, ok })).catch(() => {});
 }
 
 export async function listMiniApps(): Promise<MiniApp[]> {
