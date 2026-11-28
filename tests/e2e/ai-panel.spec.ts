@@ -384,7 +384,8 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
 		await expect(chips).toHaveCount(0);
 		await attachNote(page, '问选中内容');
-		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await expect(chips).toHaveCount(0);
+		await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
 		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 		await page.locator('#article-list').getByText('另一篇笔记', { exact: true }).click();
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
@@ -419,8 +420,9 @@ test('a note and its selection are sent only when attached; switching notes pres
 
 		await expect(chips).toHaveCount(0);
 		await attachNote(page, '问这篇');
-		await expect(chips).toHaveText('另一篇笔记');
-		await pane(page).locator('.ai-context .ai-chip-remove').click();
+		await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
+		await expect(chips).toHaveCount(0);
+		await pane(page).locator('.ai-current-context-remove').click();
 		await expect(pane(page).locator('.ai-context')).toBeHidden();
 		await tell(page, '上下文');
 		await expect(pane(page).locator('.ai-message')).toHaveCount(2);
@@ -440,8 +442,11 @@ test('the current article and editor selection are visible before they are attac
 	await expect(current.locator('.ai-current-context-selection')).toContainText('结尾段落');
 	const attach = current.getByRole('button', { name: '附加到这条消息' });
 	await attach.click();
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveCount(0);
 	await expect(current.locator('.ai-current-context-status')).toHaveText('已附加');
+	await current.locator('.ai-current-context-remove').click();
+	await expect(current.locator('.ai-current-context-status')).toHaveCount(0);
+	await expect(current.getByRole('button', { name: '附加到这条消息' })).toBeVisible();
 });
 
 test('an explicitly attached partial selection includes both the paragraph and the selected words', async ({ page }) => {
@@ -453,7 +458,7 @@ test('an explicitly attached partial selection includes both the paragraph and t
 	await page.keyboard.press('ArrowLeft');
 	for (let index = 0; index < 2; index += 1) await page.keyboard.press('Shift+ArrowLeft');
 	await attachNote(page, '问选中内容');
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
 	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('段落');
 	await input(page).fill('上下文 这个词');
 	await input(page).press('Enter');
