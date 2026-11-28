@@ -1,0 +1,134 @@
+ Entering Gaussian System, Link 0=g16
+ Gaussian 16:  EM64M-G16RevA.03 25-Dec-2016
+ ------------------------------------
+ #p HF/STO-3G Opt=ModRedundant NoSymm
+ ------------------------------------
+ Charge =  0 Multiplicity = 1
+                           !    Initial Parameters    !
+ ! R1    R(1,2)                  0.96           Scan                            !
+ ! R2    R(1,3)                  0.96           estimate D2E/DX2                !
+ ! A1    A(2,1,3)              104.5            estimate D2E/DX2                !
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000    0.000000    0.000000
+      2          1           0        0.000000    0.000000    0.960000
+      3          1           0        0.000000    0.929422   -0.240365
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9633190943     A.U. after    7 cycles
+ Step number   1 out of a maximum of   20 on scan point     1 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.034429   -0.011808
+      2          1           0        0.000000    0.026679    0.946245
+      3          1           0        0.000000    0.937172   -0.214803
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9645874338     A.U. after    8 cycles
+ Step number   2 out of a maximum of   20 on scan point     1 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.024064   -0.004815
+      2          1           0        0.000000    0.012553    0.954486
+      3          1           0        0.000000    0.940933   -0.230036
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9648203399     A.U. after    7 cycles
+ Step number   3 out of a maximum of   20 on scan point     1 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.024406   -0.006615
+      2          1           0        0.000000    0.015602    0.952550
+      3          1           0        0.000000    0.938226   -0.226300
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9648446885     A.U. after    7 cycles
+ Step number   4 out of a maximum of   20 on scan point     1 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.024552   -0.006563
+      2          1           0        0.000000    0.015549    0.952599
+      3          1           0        0.000000    0.938425   -0.226400
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9648448488     A.U. after    6 cycles
+ Step number   5 out of a maximum of   20 on scan point     1 out of     3
+ Optimization completed.
+                           !   Optimized Parameters   !
+ ! R1    R(1,2)                  0.96           -DE/DX =    0.0391              !
+ ! R2    R(1,3)                  0.9878         -DE/DX =    0.0                 !
+ ! A1    A(2,1,3)              100.4655         -DE/DX =    0.0                 !
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.022217   -0.027031
+      2          1           0        0.000000    0.008428    0.982504
+      3          1           0        0.000000    0.943211   -0.235838
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9653987798     A.U. after    8 cycles
+ Step number   1 out of a maximum of   20 on scan point     2 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.025840   -0.028643
+      2          1           0        0.000000    0.011742    0.980658
+      3          1           0        0.000000    0.943520   -0.232380
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9654293400     A.U. after    7 cycles
+ Step number   2 out of a maximum of   20 on scan point     2 out of     3
+ Optimization completed.
+                           !   Optimized Parameters   !
+ ! R1    R(1,2)                  1.01           -DE/DX =   -0.0238              !
+ ! R2    R(1,3)                  0.9905         -DE/DX =    0.0                 !
+ ! A1    A(2,1,3)               99.7371         -DE/DX =    0.0                 !
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.023312   -0.048980
+      2          1           0        0.000000    0.004535    1.010654
+      3          1           0        0.000000    0.948199   -0.242038
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9608055482     A.U. after    8 cycles
+ Step number   1 out of a maximum of   20 on scan point     3 out of     3
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.026605   -0.050574
+      2          1           0        0.000000    0.007619    1.008873
+      3          1           0        0.000000    0.948408   -0.238664
+ ---------------------------------------------------------------------
+ SCF Done:  E(RHF) =  -74.9608307260     A.U. after    7 cycles
+ Step number   2 out of a maximum of   20 on scan point     3 out of     3
+ Optimization completed.
+                           !   Optimized Parameters   !
+ ! R1    R(1,2)                  1.06           -DE/DX =   -0.0713              !
+ ! R2    R(1,3)                  0.993          -DE/DX =    0.0                 !
+ ! A1    A(2,1,3)               99.0687         -DE/DX =    0.0                 !
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.000000   -0.026605   -0.050574
+      2          1           0        0.000000    0.007619    1.008873
+      3          1           0        0.000000    0.948408   -0.238664
+ ---------------------------------------------------------------------
+ Normal termination of Gaussian 16

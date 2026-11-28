@@ -1,0 +1,141 @@
+                                 * O   R   C   A *
+                         Program Version 6.1.1  -  RELEASE   -
+Your calculation utilizes the basis: STO-3G
+|  1> ! HF STO-3G Opt
+|  2> %maxcore 512
+|  3> %geom Scan B 0 1 = 0.95, 1.05, 3 end end
+|  4> * xyz 0 1
+|  5> O 0.000000 0.000000 0.000000
+|  6> H 0.000000 0.000000 0.960000
+|  7> H 0.000000 0.929422 -0.240365
+|  8> *
+|  9>
+| 10>                          ****END OF INPUT****
+         *               RELAXED SURFACE SCAN STEP   1               *
+         *                 Bond (  1,   0)  :   0.95000000           *
+         *                GEOMETRY OPTIMIZATION CYCLE   1            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.000538    0.004029
+  H      0.000000    0.001614    0.954026
+  H      0.000000    0.928346   -0.238420
+
+Total Energy       :        -74.96253029270113 Eh           -2039.83415 eV
+FINAL SINGLE POINT ENERGY       -74.962530292701
+         *                GEOMETRY OPTIMIZATION CYCLE   2            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.024069    0.001230
+  H      0.000000    0.011262    0.950573
+  H      0.000000    0.942228   -0.232167
+
+Total Energy       :        -74.96387356868638 Eh           -2039.87070 eV
+FINAL SINGLE POINT ENERGY       -74.963873568686
+         *                GEOMETRY OPTIMIZATION CYCLE   3            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.024815   -0.002156
+  H      0.000000    0.017050    0.946921
+  H      0.000000    0.937188   -0.225131
+
+Total Energy       :        -74.96396732929270 Eh           -2039.87326 eV
+FINAL SINGLE POINT ENERGY       -74.963967329293
+         *                GEOMETRY OPTIMIZATION CYCLE   4            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.024348   -0.001960
+  H      0.000000    0.016615    0.947157
+  H      0.000000    0.937155   -0.225562
+
+Total Energy       :        -74.96396784370495 Eh           -2039.87327 eV
+FINAL SINGLE POINT ENERGY       -74.963967843705
+                    ***        THE OPTIMIZATION HAS CONVERGED     ***
+                 *** FINAL ENERGY EVALUATION AT THE STATIONARY POINT ***
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.024349   -0.001959
+  H      0.000000    0.016615    0.947157
+  H      0.000000    0.937156   -0.225563
+
+Total Energy       :        -74.96396784371389 Eh           -2039.87327 eV
+FINAL SINGLE POINT ENERGY       -74.963967843714
+         *               RELAXED SURFACE SCAN STEP   2               *
+         *                 Bond (  1,   0)  :   1.00000000           *
+         *                GEOMETRY OPTIMIZATION CYCLE   1            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.022209   -0.022539
+  H      0.000000    0.009691    0.976952
+  H      0.000000    0.941939   -0.234778
+
+Total Energy       :        -74.96574476027239 Eh           -2039.92162 eV
+FINAL SINGLE POINT ENERGY       -74.965744760272
+         *                GEOMETRY OPTIMIZATION CYCLE   2            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.025744   -0.023813
+  H      0.000000    0.012475    0.975457
+  H      0.000000    0.942691   -0.232009
+
+Total Energy       :        -74.96577340370133 Eh           -2039.92240 eV
+FINAL SINGLE POINT ENERGY       -74.965773403701
+         *                GEOMETRY OPTIMIZATION CYCLE   3            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.025771   -0.024171
+  H      0.000000    0.013061    0.975075
+  H      0.000000    0.942132   -0.231269
+
+Total Energy       :        -74.96577398959764 Eh           -2039.92242 eV
+FINAL SINGLE POINT ENERGY       -74.965773989598
+                    ***        THE OPTIMIZATION HAS CONVERGED     ***
+                 *** FINAL ENERGY EVALUATION AT THE STATIONARY POINT ***
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.025756   -0.024083
+  H      0.000000    0.012915    0.975169
+  H      0.000000    0.942263   -0.231452
+
+Total Energy       :        -74.96577405171310 Eh           -2039.92242 eV
+FINAL SINGLE POINT ENERGY       -74.965774051713
+         *               RELAXED SURFACE SCAN STEP   3               *
+         *                 Bond (  1,   0)  :   1.05000000           *
+         *                GEOMETRY OPTIMIZATION CYCLE   1            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.023409   -0.044518
+  H      0.000000    0.005873    1.005074
+  H      0.000000    0.946958   -0.240921
+
+Total Energy       :        -74.96207476136428 Eh           -2039.82176 eV
+FINAL SINGLE POINT ENERGY       -74.962074761364
+         *                GEOMETRY OPTIMIZATION CYCLE   2            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.026704   -0.045836
+  H      0.000000    0.008553    1.003572
+  H      0.000000    0.947572   -0.238101
+
+Total Energy       :        -74.96209838714283 Eh           -2039.82240 eV
+FINAL SINGLE POINT ENERGY       -74.962098387143
+         *                GEOMETRY OPTIMIZATION CYCLE   3            *
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.026644   -0.046119
+  H      0.000000    0.008990    1.003276
+  H      0.000000    0.947076   -0.237521
+
+Total Energy       :        -74.96209881994517 Eh           -2039.82241 eV
+FINAL SINGLE POINT ENERGY       -74.962098819945
+                    ***        THE OPTIMIZATION HAS CONVERGED     ***
+                 *** FINAL ENERGY EVALUATION AT THE STATIONARY POINT ***
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  O      0.000000   -0.026635   -0.046042
+  H      0.000000    0.008866    1.003358
+  H      0.000000    0.947190   -0.237681
+
+Total Energy       :        -74.96209886543653 Eh           -2039.82241 eV
+FINAL SINGLE POINT ENERGY       -74.962098865437
+                             ****ORCA TERMINATED NORMALLY****
+TOTAL RUN TIME: 0 days 0 hours 0 minutes 24 seconds 480 msec

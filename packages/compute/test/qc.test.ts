@@ -10,6 +10,8 @@ import { NUMBER, parseQcOutput, qcProgram, readRules } from '../parsers/qc/qc.mj
 
 const FIXTURES = new URL('./fixtures/qc/', import.meta.url);
 const outputs = readdirSync(FIXTURES).filter((name) => /\.(log|out)$/u.test(name));
+const ircOrca = 'hcn-irc-orca.out';
+const ircTrajectory = () => readFileSync(new URL('hcn-irc-orca_IRC_Full_trj.xyz', FIXTURES), 'utf8');
 
 /** Where `actual` differs from what `expected` gives, as paths and both values. */
 function differences(actual: unknown, expected: unknown, path = ''): string[] {
@@ -37,10 +39,26 @@ for (const output of outputs) {
 	test(`${output} is read as its answer says`, () => {
 		const text = readFileSync(new URL(output, FIXTURES), 'utf8');
 		const answer = JSON.parse(readFileSync(new URL(output.replace(/\.(log|out)$/u, '.answer.json'), FIXTURES), 'utf8'));
-		const read = parseQcOutput(text);
+		const read = parseQcOutput(text, output === ircOrca ? { trajectory: ircTrajectory() } : undefined);
 		assert.deepEqual(differences(read, answer), []);
 	});
 }
+
+test('ORCA IRC omits the path without a complete matching XYZ trajectory', () => {
+	const output = readFileSync(new URL(ircOrca, FIXTURES), 'utf8');
+	const trajectory = ircTrajectory();
+	const mismatches = [
+		undefined,
+		trajectory.split('\n').slice(0, -5).join('\n'),
+		trajectory.replace('-93.233279413507', '-93.232279413507'),
+		trajectory.replace(/\n  C /u, '\n  O '),
+	];
+	for (const suspect of mismatches) {
+		const result = parseQcOutput(output, { trajectory: suspect });
+		assert.equal(result?.path, null);
+		assert.equal(result?.energy, -93.22428089894659);
+	}
+});
 
 test('the program is told from the start of its output; another file is neither', () => {
 	for (const output of outputs) {
