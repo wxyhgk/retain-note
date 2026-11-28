@@ -491,7 +491,7 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
  */
 function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean; goBack?: Said }) {
 	const { actions } = useItems();
-	const needsCapabilityGrant = item.message.includes('没有有效授权');
+	const needsCapabilityGrant = item.message.includes(t('没有有效授权'));
 	// Refused for what is in the conversation: trying again sends it again, so gone back to before it (another
 	// service may take it: 换个模型重试).
 	if (item.refused) {
