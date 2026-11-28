@@ -1,6 +1,6 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appServer, createApp, keepAppCheckpoint, listMiniApps, reportAppError, restoreAppCheckpoint, revealApp, type AppStatus, type MiniApp } from '../api/client';
-import { appPackageDownload, importAppPackage, reportAppBridgeCall, trackAppView } from '../api/apps';
+import { appDataFiles, appPackageDownload, importAppPackage, reportAppBridgeCall, trackAppView } from '../api/apps';
 import { packageFrame } from './package-frame';
 import { answerAppBridgeCall, type AppBlockLink } from './app-bridge';
 import { bridgeError } from '../windows/retainnote-line';
@@ -448,11 +448,21 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	async function showBridgeCalls(shown: AppWindow): Promise<void> {
 		try {
-			const { bridgeCalls } = await appServer(shown.app.id, 'status');
+			const [{ bridgeCalls }, { files }] = await Promise.all([appServer(shown.app.id, 'status'), appDataFiles(shown.app.id)]);
 			if (open.get(shown.app.id) !== shown) return;
-			const lines = bridgeCalls?.map(({ when, method, durationMs, ok }) =>
-				`${new Date(when).toLocaleTimeString()}  ${method}  ${durationMs} ms  ${ok ? t('成功') : t('失败')}`);
-			showSheet(shown, 'bridge', t('桥接调用'), lines?.join('\n') || t('还没有桥接调用'), [
+			const calls = bridgeCalls?.map(({ when, method, durationMs, ok }) =>
+				`${new Date(when).toLocaleTimeString()}  ${method}  ${durationMs} ms  ${ok ? t('成功') : t('失败')}`) ?? [];
+			const storage = files.map(({ name, size }) => `${name}  ${size} B`);
+			const errors = shown.errors.slice(-5);
+			const lines = [
+				t('桥接调用'),
+				...(calls.length ? calls : [t('还没有桥接调用')]),
+				'',
+				t('持久化数据'),
+				...(storage.length ? storage : [t('还没有应用数据')]),
+				...(errors.length ? ['', t('页面控制台错误'), ...errors] : []),
+			];
+			showSheet(shown, 'bridge', t('调试信息'), lines.join('\n'), [
 				[t('刷新'), () => void showBridgeCalls(shown)],
 			]);
 		} catch (error) {

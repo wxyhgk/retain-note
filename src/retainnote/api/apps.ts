@@ -112,6 +112,10 @@ export async function appRun(id: string, argv: string[], slug: string | null): P
 
 const appDataUrl = (id: string, kind: 'json' | 'file', name: string) => `/api/retainnote/apps/${encodeURIComponent(id)}/data/${kind}/${encodeURIComponent(name)}`;
 
+export function appDataFiles(id: string): Promise<{ files: Array<{ name: string; size: number; kind: 'json' | 'file' }> }> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/data`);
+}
+
 export function readAppJson(id: string, name: string): Promise<{ value: unknown; revision: string } | null> {
 	return request(appDataUrl(id, 'json', name));
 }

@@ -29,6 +29,10 @@ export function appDataRoutes(api, { miniApps, appPackages, appData }) {
 		const { id, name } = await readPath(params);
 		return appData.readJson(id, name);
 	});
+	api.get('/apps/:id/data', async ({ params }) => {
+		const { id } = await readPath(params);
+		return { files: await appData.list(id) };
+	});
 	api.put('/apps/:id/data/json/:name', async ({ params, json }) => {
 		const { id, name } = await readPath(params);
 		const { value, expectedRevision } = await json();

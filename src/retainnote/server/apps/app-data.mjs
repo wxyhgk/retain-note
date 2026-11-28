@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -84,6 +84,21 @@ export class AppData {
 		} catch {
 			throw refuse(422, t('小程序数据不是有效的 JSON'));
 		}
+	}
+
+	async list(id) {
+		if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,47}$/u.test(id)) throw refuse(400, t('小程序数据文件名无效'));
+		const folder = join(this.root, id);
+		if (!await checkDirectory(this.root, false) || !await checkDirectory(folder, false)) return [];
+		const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+		const files = [];
+		for (const entry of entries) {
+			if (!entry.isFile() || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(entry.name)) continue;
+			const info = await lstat(join(folder, entry.name)).catch(() => null);
+			if (!info?.isFile() || info.nlink !== 1) continue;
+			files.push({ name: entry.name, size: info.size, kind: entry.name.endsWith('.json') ? 'json' : 'file' });
+		}
+		return files.sort((a, b) => a.name.localeCompare(b.name));
 	}
 
 	readFile(id, name) {
