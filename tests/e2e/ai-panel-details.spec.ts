@@ -133,7 +133,7 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	await page.getByRole('menuitem', { name: '问选中内容', exact: true }).click();
 	const context = pane(page).locator('.ai-context .ai-chip-label');
 	await expect(context).toHaveText(['RetainNote 测试夹具', '选中的内容']);
-	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
+	await expect(pane(page).locator('.ai-context .ai-chip').last()).toHaveAttribute('title', /结尾段落/u);
 	await tell(page, '换个说法');
 	const queued = pane(page).locator('.ai-queued');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
@@ -142,7 +142,7 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	await expect(queued).toHaveCount(0);
 	await expect(input(page)).toHaveText('换个说法');
 	await expect(context).toHaveText(['RetainNote 测试夹具', '选中的内容']);
-	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
+	await expect(pane(page).locator('.ai-context .ai-chip').last()).toHaveAttribute('title', /结尾段落/u);
 	await input(page).press('Enter');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
 	// Queued with something selected: no 插话 (it would go without what is selected); said once it is done, with it.
@@ -152,8 +152,9 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	// Removing both attachments makes the deliberately queued message available for 插话.
 	await pane(page).getByRole('button', { name: '不带上选中的内容' }).click();
 	await pane(page).getByRole('button', { name: '不带上RetainNote 测试夹具' }).click();
-	await expect(context).toHaveCount(0);
-	await expect(pane(page).locator('.ai-selection-context-text')).toHaveCount(0);
+	await expect(context).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
 	await input(page).click();
 	await input(page).press('ControlOrMeta+Enter');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
