@@ -146,6 +146,9 @@ test('[SET-02] settings undo is local, marks the original notice and follows it 
 	const undo = (id, headers = {}) => routes.get('post /notices/:id/undo-setting')({ request: { headers }, params: { id } });
 	assert.equal((await list({})).canUndoSettings, true);
 	assert.equal((await list({ 'x-retainnote-remote': '1' })).canUndoSettings, false);
+	assert.equal((await list({})).canMarkRead, true);
+	assert.equal((await list({ 'x-retainnote-remote': '1' })).canMarkRead, false);
+	await assert.rejects(routes.get('post /notices/read')({ request: { headers: { 'x-retainnote-remote': '1' } }, json: async () => ({}) }), { statusCode: 403 });
 	await assert.rejects(undo(setting.id, { 'x-retainnote-remote': '1' }), { statusCode: 403 });
 	await assert.rejects(undo(other.id), { statusCode: 404 });
 	assert.deepEqual(calls, []);

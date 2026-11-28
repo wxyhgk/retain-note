@@ -137,6 +137,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 <html lang="${escape(spoken)}" data-retainnote-locale="${escape(spoken)}">
 	<head>
 		${head(`RetainNote · ${SITE_TITLE}`, title, 'retainnote')}
+		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
 		${STYLES}
 	</head>

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { retainnoteRoot } from '../common/page-errors';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -30,7 +30,7 @@ export type OutlineBook = {
 
 export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: OutlineBook, edit?: { view(): EditorView | null }) {
 	const list = rail.querySelector<HTMLElement>('.outline-list')!;
-	const root = createRoot(list);
+	const root = retainnoteRoot(list, '.outline-list');
 	const marks = rail.querySelector<HTMLElement>('.outline-marks')!;
 	let headings: HTMLElement[] = [];
 	let timer = 0;
