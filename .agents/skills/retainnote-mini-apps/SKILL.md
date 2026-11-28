@@ -105,7 +105,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 
 ## 能做什么：`retainnote`
 
-小程序是作者自己的工具，不在沙盒里：它跟 RetainNote 同一个来源（地址是 `/retainnote-apps/<名字>/`），能用浏览器的一切（`localStorage`、剪贴板、模块脚本），所有调用都直接可用，不用申请权限。新代码使用宿主注入的 `window.retainnote`。旧应用的 `window.studio` 指向同一对象，供已有代码继续运行。
+小程序是作者自己的工具，不在沙盒里：它跟 RetainNote 同一个来源（地址是 `/retainnote-apps/<名字>/`），能用浏览器的一切（`localStorage`、剪贴板、模块脚本），所有调用都直接可用，不用申请权限。小程序使用宿主注入的 `window.retainnote`。
 
 | 调用 | 作用 |
 |---|---|

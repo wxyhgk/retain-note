@@ -27,7 +27,7 @@ const readPage = (ops: Ops, args: Parameters<Ops['readPage']>[0]) => ops.readPag
 
 function temporaryBlog(t: { after: (fn: () => void) => void }): string {
 	const blog = mkdtempSync(join(tmpdir(), 'retainnote-ops-'));
-	// Notes of their own too (apps/, settings…): never the author's, which this folder's .studio-local.json may name.
+	// Notes of their own too (apps/, settings…): never the author's, which this folder's .retainnote-local.json may name.
 	const notes = mkdtempSync(join(tmpdir(), 'retainnote-ops-notes-'));
 	process.env.RETAINNOTE_BLOG_DIR = blog;
 	process.env.RETAINNOTE_NOTES_DIR = notes;

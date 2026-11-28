@@ -19,7 +19,7 @@ import { NoticeInbox } from '../notify/notice-inbox.mjs';
 import { Notifier } from '../notify/notifier.mjs';
 import { QQLink, untoldNotices } from '../notify/qq-link.mjs';
 import { SessionNotices } from '../notify/session-notices.mjs';
-import { retainnoteEnv, ownEnv } from '../own-names.mjs';
+import { retainnoteEnv, ownEnv, LEGACY_SETTINGS_FILE } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
 import { AiUsage } from './ai-usage.mjs';
 import { agentDispatch } from './automation-dispatch.mjs';
@@ -94,10 +94,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			capabilities,
 			bashSandbox: {
 				roots: [...new Set([blogRoot, dirname(settingsFile)])],
-				privateFiles: [settingsFile, resolve(dirname(settingsFile), '.studio-settings.json'), resolve(dirname(settingsFile), '.retainnote-rule-extensions')],
+				privateFiles: [settingsFile, resolve(dirname(settingsFile), LEGACY_SETTINGS_FILE), resolve(dirname(settingsFile), '.retainnote-rule-extensions')],
 				protectedPaths: [
 					settingsFile, resolve(dirname(settingsFile), '.retainnote-rule-extensions'),
-					resolve(dirname(settingsFile), '.studio-settings.json'),
+					resolve(dirname(settingsFile), LEGACY_SETTINGS_FILE),
 					resolve(projectRoot, '.git'), resolve(projectRoot, '.retainnote-local.json'),
 					resolve(dirname(settingsFile), '.retainnote-cache'), resolve(projectRoot, '.retainnote-cache'),
 					resolve(projectRoot, 'src'), resolve(projectRoot, 'packages'), resolve(projectRoot, 'plugins'),

@@ -1,19 +1,19 @@
-# Studio 编辑器引擎调研
+# RetainNote 编辑器引擎调研
 
 ## 决策摘要
 
-Studio 不再以“补齐自研 ProseMirror 编辑器”为主线。
+RetainNote 不再以“补齐自研 ProseMirror 编辑器”为主线。
 
 第一轮真实页面实验后，候选优先级调整为：
 
 1. **Milkdown Crepe：下一优先实测。** Crepe 已经在 Milkdown 内核之上提供块手柄、添加按钮、斜杠菜单和浮动编辑组件，交互模型更接近 Notion。
-2. **Vditor：不作为正式 Studio 主编辑器。** 实验确认其传统 Markdown 工具栏和源码痕迹与目标体验差异过大；仅暂时保留实验页用于 Markdown 往返对照。
+2. **Vditor：不作为正式 RetainNote 主编辑器。** 实验确认其传统 Markdown 工具栏和源码痕迹与目标体验差异过大；仅暂时保留实验页用于 Markdown 往返对照。
 
 BlockNote、Tiptap 和 SiYuan Protyle 不进入当前实测阶段。现有编辑器暂时保留，只作为对照和回退，不继续扩展通用编辑能力。
 
-> 2026-08-09 实测记录：Vditor 可以渲染真实文章公式，但在未编辑时就把 Hartree–Fock 测试文章从 1221 字符规范化为 1218 字符（合并空行），并且默认交互明显是传统 Markdown 编辑器而非 Notion 风格。因此停止向正式 Studio 迁移 Vditor。
+> 2026-08-09 实测记录：Vditor 可以渲染真实文章公式，但在未编辑时就把 Hartree–Fock 测试文章从 1221 字符规范化为 1218 字符（合并空行），并且默认交互明显是传统 Markdown 编辑器而非 Notion 风格。因此停止向正式 RetainNote 迁移 Vditor。
 
-> 2026-08-09 Crepe 首轮实测：块加号、拖拽手柄、分组斜杠菜单、浮动工具栏、表格、代码块与普通 LaTeX 均可工作，整体交互方向符合 Studio。frontmatter 已从编辑器输入中分离并由文档层原样保留。Crepe 仍会规范化正文空行（1221 → 1218、1605 → 1604），实验页只报告差异，不会在用户真正编辑前把规范化结果标记为待保存。`mhchem` 的 `\\ce{}` 尚未渲染，科学 fenced code 当前可保留但尚未接入分子预览。
+> 2026-08-09 Crepe 首轮实测：块加号、拖拽手柄、分组斜杠菜单、浮动工具栏、表格、代码块与普通 LaTeX 均可工作，整体交互方向符合 RetainNote。frontmatter 已从编辑器输入中分离并由文档层原样保留。Crepe 仍会规范化正文空行（1221 → 1218、1605 → 1604），实验页只报告差异，不会在用户真正编辑前把规范化结果标记为待保存。`mhchem` 的 `\\ce{}` 尚未渲染，科学 fenced code 当前可保留但尚未接入分子预览。
 
 ## 不能继续自研的原因
 
@@ -74,7 +74,7 @@ Protyle 不是独立发布的通用编辑器组件，依赖 SiYuan App、Kernel 
 
 ## 兼容性实验方案
 
-使用独立的 `/studio/editor-lab` 并排运行候选编辑器，不替换当前 `/studio/`。Vditor 第一轮已经完成并被排除；下一轮切换为 Milkdown Crepe。
+使用独立的 `/retainnote/editor-lab` 并排运行候选编辑器，不替换当前 `/retainnote/`。Vditor 第一轮已经完成并被排除；下一轮切换为 Milkdown Crepe。
 
 ### 测试材料
 
@@ -102,14 +102,14 @@ Protyle 不是独立发布的通用编辑器组件，依赖 SiYuan App、Kernel 
 - 未知 frontmatter 和 Markdown 节点不得丢失。
 - 四类科学 fenced code 必须原样往返，并能显示预览。
 - 中文输入、粘贴、表格、列表、撤销和重做没有阻断性问题。
-- Studio 的文件 API 继续只读写 article bundle，不引入第二套文档数据库。
+- RetainNote 的文件 API 继续只读写 article bundle，不引入第二套文档数据库。
 
 ## 下一步
 
-下一实现切片不是重写 `/studio/`，而是：
+下一实现切片不是重写 `/retainnote/`，而是：
 
-1. 保留 Vditor 实验结果，不迁移到正式 `/studio/`。
-2. 把 `/studio/editor-lab` 的编辑内核换成 Milkdown Crepe。
+1. 保留 Vditor 实验结果，不迁移到正式 `/retainnote/`。
+2. 把 `/retainnote/editor-lab` 的编辑内核换成 Milkdown Crepe。
 3. 先验证块手柄、加号、斜杠菜单、浮动工具栏与 Notion 式留白体验。
 4. 复用相同的 round-trip fixture，记录所有 Markdown 规范化差异。
 5. 加入一个科学 fenced code 节点，验证扩展和序列化生命周期。

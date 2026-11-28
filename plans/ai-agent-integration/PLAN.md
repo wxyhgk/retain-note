@@ -3,8 +3,8 @@
 ## 状态
 
 - 当前状态：暂缓实施
-- 当前主线：完善类似 Notion 的 Studio 编辑平台
-- 重新评估时机：Studio 的文章编辑、资源管理、版本保存和发布流程稳定之后
+- 当前主线：完善类似 Notion 的 RetainNote 编辑平台
+- 重新评估时机：RetainNote 的文章编辑、资源管理、版本保存和发布流程稳定之后
 
 ## 目标
 
@@ -20,16 +20,16 @@ blog/<slug>/
 └── article.views.json
 ```
 
-AI 可以读取正文和科学文件、提出修改、生成摘要或解释计算结果，但不能绕过 Studio 的保存与审核流程。
+AI 可以读取正文和科学文件、提出修改、生成摘要或解释计算结果，但不能绕过 RetainNote 的保存与审核流程。
 
 ## 推荐架构
 
-不将 Grok Build 的终端 TUI 移植到浏览器。Studio 作为 Web 客户端，本地后端通过官方进程接口连接 Agent：
+不将 Grok Build 的终端 TUI 移植到浏览器。RetainNote 作为 Web 客户端，本地后端通过官方进程接口连接 Agent：
 
 ```text
-Studio Web UI
+RetainNote Web UI
     ↓ WebSocket / SSE
-本地 Studio 后端
+本地 RetainNote 后端
     ↓ ACP JSON-RPC / stdio
 Grok Build Agent
 ```
@@ -42,14 +42,14 @@ Grok Build Agent
 
 - Agent 工作目录锁定到当前 `blog/<slug>/`。
 - 只能读取 `index.md`、`img/`、`assets/`、`ai/`、`article.config.yaml` 和 `article.views.json`。
-- Studio 展示流式回答，不允许 Agent 写文件或执行 shell。
+- RetainNote 展示流式回答，不允许 Agent 写文件或执行 shell。
 - 验证认证、会话恢复、取消和事件映射。
 
 ### 阶段 2：受控修改
 
 - Agent 只生成 patch，不直接覆盖文件。
-- Studio 展示 Markdown diff。
-- 用户确认后，由 Studio 现有的安全保存接口执行写入。
+- RetainNote 展示 Markdown diff。
+- 用户确认后，由 RetainNote 现有的安全保存接口执行写入。
 - 修改前创建 checkpoint，支持撤销。
 - 将计划、会话摘要和 patch 保存到文章的 `ai/` 目录。
 
@@ -75,11 +75,11 @@ Grok Build Agent
 - 不 fork Grok Build 的完整 Rust workspace。
 - 不允许 Agent 自动发布文章。
 - 不在浏览器中保存模型密钥。
-- 不在 Studio 基础编辑体验稳定前开发多 Agent、skills、plugins 或 MCP 管理界面。
+- 不在 RetainNote 基础编辑体验稳定前开发多 Agent、skills、plugins 或 MCP 管理界面。
 
 ## 恢复开发的前置条件
 
-- Studio 已能稳定创建、编辑、保存和恢复文章。
+- RetainNote 已能稳定创建、编辑、保存和恢复文章。
 - `img/` 与 `assets/` 已有完整的上传、引用和删除流程。
 - Markdown、公式、2D/3D 分子及轨迹均能在编辑状态下可靠预览。
 - Git checkpoint、diff 和撤销流程已经建立。

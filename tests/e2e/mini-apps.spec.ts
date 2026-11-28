@@ -341,7 +341,7 @@ test('a page app reports browser and bridge activity after drawing and running a
 				run.disabled = false;
 			};
 			run.onclick = async () => {
-				const calculation = await window.studio.run(['/bin/echo', '42']);
+				const calculation = await window.retainnote.run(['/bin/echo', '42']);
 				result.textContent = calculation.log.trim();
 				if ((await window.retainnote.run(['/usr/bin/false'])).state === 'failed') console.error('Fixture calculation failed');
 			};
@@ -354,6 +354,7 @@ test('a page app reports browser and bridge activity after drawing and running a
 		await expect.poll(status).toMatchObject({ state: 'not-required', pageOpen: true });
 		const frame = appFrame(page, id);
 		const window = page.locator(`.mini-app-window[data-app="${id}"]`);
+		expect(await frame.locator('body').evaluate(() => 'studio' in globalThis)).toBe(false);
 		await frame.getByRole('button', { name: 'Draw' }).click();
 		await expect(frame.locator('#plot svg')).toBeVisible();
 		await frame.getByRole('button', { name: 'Calculate' }).click();

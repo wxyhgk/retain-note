@@ -34,8 +34,9 @@ const NOT_COPIED = new Set([
 /** Folders never looked into: tools' own, and the RetainNote's own history of the files (ai/history). */
 const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.retainnote-cache', '.studio-cache', '__pycache__']);
 /** Where a snapshot notes the files not copied (path → [size, mtime ms]). */
-// This filename is part of the format of existing checkpoint trees.
-const SKIPPED_FILE = '.studio-not-copied.json';
+const SKIPPED_FILE = '.retainnote-not-copied.json';
+const LEGACY_SKIPPED_FILE = '.studio-not-copied.json';
+const isMetadata = (path) => path === SKIPPED_FILE || path === LEGACY_SKIPPED_FILE;
 
 /**
  * @typedef {{ path: string, status: 'added' | 'changed' | 'deleted', added?: number, removed?: number, copied: boolean }} Changed
@@ -130,7 +131,7 @@ export class TurnCheckpoints {
 		const named = (await this.#git(['diff-tree', '-r', '-z', '--no-renames', '--name-status', from, to])).toString('utf8').split('\0');
 		for (let at = 0; at + 1 < named.length; at += 2) {
 			const [status, path] = [named[at], named[at + 1]];
-			if (!path || path === SKIPPED_FILE) continue;
+			if (!path || isMetadata(path)) continue;
 			found.set(path, { path, status: STATUS[status[0]] ?? 'changed', copied: true });
 		}
 		const counted = (await this.#git(['diff-tree', '-r', '-z', '--no-renames', '--numstat', from, to])).toString('utf8').split('\0');
@@ -211,11 +212,14 @@ export class TurnCheckpoints {
 	}
 
 	async #noted(tree) {
-		try {
-			return JSON.parse((await this.#git(['cat-file', 'blob', `${tree}:${SKIPPED_FILE}`])).toString('utf8'));
-		} catch {
-			return {};
+		for (const file of [SKIPPED_FILE, LEGACY_SKIPPED_FILE]) {
+			try {
+				return JSON.parse((await this.#git(['cat-file', 'blob', `${tree}:${file}`])).toString('utf8'));
+			} catch {
+				// Trees written before the rename store their metadata under the previous name.
+			}
 		}
+		return {};
 	}
 
 	async #text(tree, path) {
@@ -235,7 +239,7 @@ const extensionOf = (path) => (/\.([^./]+)$/u.exec(path)?.[1] ?? '').toLowerCase
 /** A path under the root, as kept (forward slashes); one going out of it refused. */
 function safePath(path) {
 	const name = typeof path === 'string' ? normalize(path).split(sep).join('/') : '';
-	if (!name || isAbsolute(name) || name.split('/').includes('..') || name === SKIPPED_FILE) throw Object.assign(new Error(t('文件的位置不对：{path}', { path: String(path) })), { statusCode: 400 });
+	if (!name || isAbsolute(name) || name.split('/').includes('..') || isMetadata(name)) throw Object.assign(new Error(t('文件的位置不对：{path}', { path: String(path) })), { statusCode: 400 });
 	return name;
 }
 
@@ -250,7 +254,7 @@ async function walk(root, under = '', found = new Map()) {
 		if (entry.isDirectory()) {
 			if (entry.name === 'history' && under.split('/').at(-1) === 'ai') continue;
 			await walk(root, path, found);
-		} else if (entry.isFile()) {
+		} else if (entry.isFile() && !isMetadata(path)) {
 			files.push(path);
 		}
 	}

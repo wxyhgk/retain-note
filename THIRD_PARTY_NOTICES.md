@@ -4,7 +4,7 @@
 
 <https://github.com/web3claw/ReinAgent>，MIT License。下面这些文件改写自它（每个文件开头也写着出处）：
 
-| Studio 里的文件 | ReinAgent 里的来源 |
+| RetainNote 里的文件 | ReinAgent 里的来源 |
 |---|---|
 | `packages/agents/goal.mjs` | `src/lib/goals/goalState.ts` |
 | `packages/agents/test/goal.test.mjs` | `src/lib/goals/goalState.test.mjs` |
@@ -53,7 +53,7 @@ SOFTWARE.
 
 <https://github.com/OpenMuseAgent/OpenMuse>，MIT License。下面这些文件改写自它（每个文件开头也写着出处）：
 
-| Studio 里的文件 | OpenMuse 里的来源 |
+| RetainNote 里的文件 | OpenMuse 里的来源 |
 |---|---|
 | `src/retainnote/server/ai/memory-guards.mjs` | `openmuse/memory/consolidate.py`（整理记忆的检查：改写的一行不添新词、不删作者自己写的、一次最多改五分之一） |
 | `packages/agents/quiet.mjs` | `openmuse/prompts.py`（`QUIET_MARKER`、`split_quiet`；告诉 AI 的话照它的 `SURFACING` 写在 `src/retainnote/server/ai/automation-dispatch.mjs`） |
@@ -86,7 +86,7 @@ SOFTWARE.
 
 <https://github.com/Ciao1019/ArcMD>，MIT License。下面这些文件照它的做法和数值重写（Go 写成网页的；每个文件开头也写着出处）：
 
-| Studio 里的文件 | ArcMD 里的来源 |
+| RetainNote 里的文件 | ArcMD 里的来源 |
 |---|---|
 | `packages/editor-kit/blocks/touches.ts`、`packages/editor-kit/blocks/blocks.css`（待办勾上的弹一下、分隔线吸到等宽和 `50% · 50%` 小标签）、`packages/editor-kit/blocks/columns-block.ts`（分栏拖中缝吸到等宽，每栏至少 48px）、`src/retainnote/editor/editor-touches.ts`、`editor-touches.css`（复制按钮弹一下、拖文件进来的虚线槽和斜着的小卡片、新图片弹开）、`src/retainnote/editor/figure-block.ts`（`welcomeFigures`：新图片的图注接着写）、`src/retainnote/page/retainnote-page.css`、`packages/ui/global.css`（按键画成键帽、行内代码的浅底） | `internal/editor/view.go`（任务框、复制按钮、`paintKeycaps`）、`internal/editor/table.go`（`clampedResizeDelta`、`paintColumnResizePreview`）、`internal/editor/columns.go`、`internal/editor/images.go`（`paintFileDropPreview`、`FocusInsertedImage`）、`internal/app/theme.go`（颜色） |
 | `src/retainnote/common/fuzzy-find.ts` | `internal/pinyin/pinyin.go`（`ScoreToken`）、`internal/fuzzy/fuzzy.go`（`Score`、`ScoreWithHint`）；字的读音改用 pinyin-pro |
@@ -134,7 +134,7 @@ SOFTWARE.
 
 <https://github.com/bidyut10/opensourceui>，MIT License。手绘标注的十二种样子（SVG 路径、位置）来自它的 AnnotatedText（经 ArcMD 的移植）：
 
-| Studio 里的文件 | Opensource UI 里的来源 |
+| RetainNote 里的文件 | Opensource UI 里的来源 |
 |---|---|
 | `src/retainnote/reading/annotations/looks.ts` | AnnotatedText（`annotationLooks` 里的路径和位置） |
 
@@ -166,7 +166,7 @@ SOFTWARE.
 
 <https://github.com/anomalyco/opencode>（原 sst/opencode，commit 092c116），MIT License。AI 面板里下面这些改写自它（每个文件开头也写着出处）：
 
-| Studio 里的文件 | opencode 里的来源 |
+| RetainNote 里的文件 | opencode 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/live-title.ts` | `packages/session-ui/src/timeline/projection.ts`（`reasoningHeading`、`cleanHeading`） |
 | `src/retainnote/ai/panel/paced-text.ts` | `packages/session-ui/src/message/paced-text-machine.ts`（加了中文标点作断句处） |
@@ -213,7 +213,7 @@ SOFTWARE.
 
 <https://github.com/deepseek-ai/deepseek-harness>（commit 4b399c3），MIT License。AI 面板里下面这些改写自它（每个文件开头也写着出处）。界面里不用它的名字和图标（它的 `BRAND_GUIDELINES.md`）。
 
-| Studio 里的文件 | DeepSeek Harness 里的来源 |
+| RetainNote 里的文件 | DeepSeek Harness 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/live-title.ts` | `packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts`（`liveReasoningDetail`、`normalizeLiveToolText`、工具参数的顺序）、`packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`（`latestCompletedParagraphFirstLine`） |
 | `src/retainnote/ai/panel/use-stable-title.ts` | `packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx`（`useStableLiveProcessTitle`） |

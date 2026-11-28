@@ -44,7 +44,10 @@ apps/*/app.local.json
 /repos/
 /templates/
 /.retainnote-rule-extensions/
+.retainnote-trash/
 .studio-trash/
 .retainnote-settings.json
+.studio-settings.json
+.retainnote-jobs.json
 .studio-jobs.json
 .agents/memory/

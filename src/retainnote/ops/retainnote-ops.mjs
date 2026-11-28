@@ -38,7 +38,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/pag
 import { filesNamed } from '@blog/document/files-named.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { CACHE_FOLDER, LEGACY_CACHE_FOLDER, ownEnv, settingsFile } from '../server/own-names.mjs';
+import { CACHE_FOLDER, ownEnv, settingsFile } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -120,7 +120,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	 */
 	const retainnoteUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said(`${LEGACY_CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
+		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
 	// 按意思搜: the index the RetainNote's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
@@ -639,7 +639,6 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		async appStatus({ id }) {
 			const url = await retainnoteUrl();
 			if (!url) throw new RetainNoteOpsError(t('RetainNote 没有开着：小程序的状态要在 RetainNote 开着时才看得到'));
-			// By the API's address before 2026-11-23, which servers of before and after both answer: one of before may be running.
 			const answer = await fetch(new URL(`/api/retainnote/apps/${encodeURIComponent(String(id ?? ''))}/status`, url)).catch(() => null);
 			if (!answer) throw new RetainNoteOpsError(t('连不上 RetainNote（{url}）', { url }));
 			const status = await answer.json();

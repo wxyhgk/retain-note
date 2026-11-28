@@ -2,13 +2,13 @@
 
 ## 结论
 
-不建议把 SiYuan 的 Protyle 编辑器源码直接搬进当前 Astro Studio。
+不建议把 SiYuan 的 Protyle 编辑器源码直接搬进当前 Astro RetainNote。
 
 推荐方案是：
 
 1. 不直接复用 Protyle；通用编辑器主线已改为评估成熟的可嵌入方案，见 [EDITOR_ENGINE_EVALUATION.md](./EDITOR_ENGINE_EVALUATION.md)。
 2. 将 Markdown 与 Article Bundle 继续作为唯一真实数据。
-3. 如果以后确实需要 SiYuan 的数据库、双链和查询能力，把完整 SiYuan 作为独立服务，通过 API 做可选同步，不把 Protyle 源码嵌入 Studio。
+3. 如果以后确实需要 SiYuan 的数据库、双链和查询能力，把完整 SiYuan 作为独立服务，通过 API 做可选同步，不把 Protyle 源码嵌入 RetainNote。
 4. 可以单独评估 Lute 作为 Markdown 转换/兼容性工具，但不直接采用 SiYuan 的 `.sy` 文档格式。
 
 ## 为什么不能当成普通编辑器组件使用

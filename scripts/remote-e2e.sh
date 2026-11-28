@@ -29,7 +29,8 @@ mac_only=(
 
 remote() {
 	rsync -az --delete \
-		--exclude=node_modules --exclude=.retainnote-cache --exclude=.studio-cache --exclude=.retainnote-local.json --exclude=.studio-local.json --exclude=.studio-settings.json \
+		--exclude=node_modules --exclude=.retainnote-cache --exclude=.studio-cache --exclude=.retainnote-local.json --exclude=.studio-local.json --exclude=.retainnote-settings.json --exclude=.studio-settings.json \
+		--exclude=.retainnote-jobs.json --exclude=.studio-jobs.json --exclude=.retainnote-trash --exclude=.studio-trash \
 		--exclude=test-results --exclude=test-results-remote --exclude=playwright-report \
 		--exclude='tools/*/target' --exclude=tools/retainnote-app/gen --exclude=third_party/siyuan --exclude=.DS_Store \
 		--exclude=.deps-sum --exclude=e2e.log \

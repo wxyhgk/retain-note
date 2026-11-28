@@ -23,7 +23,7 @@ if (!Number.isInteger(port) || port < 4400 || port > maxPort) {
 }
 // Each invocation gets its own Playwright slots, test notes and settings.
 for (const name of Object.keys(process.env)) {
-	if (/^(?:E2E_|RETAINNOTE_|STUDIO_)/u.test(name) || name === 'TEST_PARALLEL_INDEX') delete process.env[name];
+	if (/^(?:E2E_|RETAINNOTE_)/u.test(name) || name === 'TEST_PARALLEL_INDEX') delete process.env[name];
 }
 const require = createRequire(import.meta.url);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
