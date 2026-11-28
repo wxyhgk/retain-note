@@ -73,7 +73,8 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 
 - 先看错误和输出，找到原因再改，不要乱试。
 - 不用自己先提交：作者点「让 AI 修」「AI」之前，RetainNote 已经给这个小程序的文件存了检查点，改坏了作者在窗口的 ⋯ →「回到检查点…」一键回去。不要为此去提交作者的仓库。
-- 改完用工具 `app_status`（`retainnote app-status --id <名字>`）看它的开发服务器输出和页面最近的错误清掉没有；`list_apps` 列出所有小程序。
+- 在打开的小程序里实际走一遍用户操作。有绘图后启动计算的按钮，就先绘图再点击按钮，核对后台结果和页面反馈。
+- 用 `app_status`（`retainnote app-status --id <名字>`）查看页面是否已经连上桥接（`pageOpen`）、最近的桥接调用和页面错误。单页应用的 `state` 为 `not-required`（无须开发服务器）。项目型应用还能看到开发服务器输出；`list_apps` 列出所有小程序。
 - 修了三次还不行，就停下来，告诉作者卡在哪里。
 
 ## 命令
@@ -104,7 +105,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 
 ## 能做什么：`retainnote`
 
-小程序是作者自己的工具，不在沙盒里：它跟 RetainNote 同一个来源（地址是 `/retainnote-apps/<名字>/`），能用浏览器的一切（`localStorage`、剪贴板、模块脚本），所有调用都直接可用，不用申请权限。页面里自带一个 `retainnote` 对象，做网页自己做不了的事，都返回 Promise：
+小程序是作者自己的工具，不在沙盒里：它跟 RetainNote 同一个来源（地址是 `/retainnote-apps/<名字>/`），能用浏览器的一切（`localStorage`、剪贴板、模块脚本），所有调用都直接可用，不用申请权限。新代码使用宿主注入的 `window.retainnote`。旧应用的 `window.studio` 指向同一对象，供已有代码继续运行。
 
 | 调用 | 作用 |
 |---|---|
@@ -114,7 +115,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 | `retainnote.files.read(path)` | 读文章里的一个文本文件，如 `assets/opt.log` |
 | `retainnote.files.write(path, text)` | 写一个文本文件进文章（同名覆盖），如 `assets/data.csv` |
 | `retainnote.fetch(url, { method, headers, body })` | 由 RetainNote 代为请求，不受浏览器跨域限制，本机和局域网的地址也行；返回 `{ status, ok, headers, text }` |
-| `retainnote.run(argv, { inArticle })` | 在后台运行一条命令（`argv` 是参数数组，不经 shell），右下角能看进度；做完返回 `{ state, log, error }`。`inArticle: true` 在当前文章的文件夹里运行，否则在仓库根目录 |
+| `window.retainnote.run(argv, { inArticle })` | 在后台运行一条命令（`argv` 是参数数组，不经 shell），右下角能看进度。做完返回 `{ state, log, error }`，检查 `state === 'done'` 再显示成功。`inArticle: true` 在当前文章的文件夹里运行，否则在笔记库根目录 |
 | `retainnote.toast(text)` | 在 RetainNote 底部提示一句话 |
 | `retainnote.appFile(name)` | 读自己文件夹里的一个文件，返回文字（也可以直接 `fetch('./name')`） |
 | `retainnote.storage.get(key)`、`retainnote.storage.set(key, value)` | 存自己的设置（只在这台电脑上）；也可以直接用 `localStorage` |

@@ -92,8 +92,8 @@ test('Gaussian 输入生成 takes a structure of the article and saves an input 
 });
 
 /** An app of the test's own in apps/, removed after `run`. */
-async function withApp(files: Record<string, string>, run: () => Promise<void>): Promise<void> {
-	const folder = join(apps(), 'probe');
+async function withApp(files: Record<string, string>, run: () => Promise<void>, id = 'probe'): Promise<void> {
+	const folder = join(apps(), id);
 	mkdirSync(folder, { recursive: true });
 	for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
 	try {
@@ -324,6 +324,64 @@ test('what goes wrong in an app shows on its bar, and is put to the AI to mend',
 			await expect(badge).toHaveText('● 1');
 		},
 	);
+});
+
+test('a page app reports browser and bridge activity after drawing and running a calculation', async ({ page }) => {
+	const id = 'calculation-probe';
+	await withApp({
+		'app.json': JSON.stringify({ name: '计算示例' }),
+		'app.html': `<!doctype html><div id="plot"></div><button id="draw">Draw</button>
+			<button id="run" disabled>Calculate</button><output id="result"></output>
+			<script>
+			const draw = document.querySelector('#draw');
+			const run = document.querySelector('#run');
+			const result = document.querySelector('#result');
+			draw.onclick = () => {
+				document.querySelector('#plot').innerHTML = '<svg width="50" height="50"><circle cx="25" cy="25" r="10"></circle></svg>';
+				run.disabled = false;
+			};
+			run.onclick = async () => {
+				const calculation = await window.studio.run(['/bin/echo', '42']);
+				result.textContent = calculation.log.trim();
+				if ((await window.retainnote.run(['/usr/bin/false'])).state === 'failed') console.error('Fixture calculation failed');
+			};
+			</script>`,
+	}, async () => {
+		await openRetainNote(page);
+		const status = () => page.request.get(`/api/retainnote/apps/${id}/status`).then((response) => response.json());
+		expect(await status()).toMatchObject({ state: 'not-required', pageOpen: false });
+		await openApp(page, '计算示例');
+		await expect.poll(status).toMatchObject({ state: 'not-required', pageOpen: true });
+		const frame = appFrame(page, id);
+		const window = page.locator(`.mini-app-window[data-app="${id}"]`);
+		await frame.getByRole('button', { name: 'Draw' }).click();
+		await expect(frame.locator('#plot svg')).toBeVisible();
+		await frame.getByRole('button', { name: 'Calculate' }).click();
+		await expect(frame.locator('#result')).toHaveText('42');
+		await expect.poll(status).toMatchObject({
+			bridgeCalls: [{ method: 'run', ok: true }, { method: 'run', ok: false }],
+			errors: [{ message: 'Fixture calculation failed' }],
+		});
+		await window.locator('.mini-app-more').click();
+		await page.getByRole('menuitem', { name: '桥接调用' }).click();
+		const sheet = window.locator('.mini-app-sheet');
+		await expect(sheet.locator('pre')).toContainText(/run  \d+ ms  成功/u);
+		await expect(sheet.locator('pre')).toContainText(/run  \d+ ms  失败/u);
+		await sheet.getByRole('button', { name: '关闭' }).click();
+		await window.getByRole('button', { name: '关闭 计算示例' }).click();
+		await expect.poll(status).toMatchObject({ pageOpen: false, errors: [{ message: 'Fixture calculation failed' }] });
+		await openApp(page, '计算示例');
+		const popup = page.waitForEvent('popup');
+		await window.locator('.mini-app-layout').click();
+		await page.getByRole('menuitem', { name: /^新窗口/u }).click();
+		const detached = await popup;
+		await expect(detached.frameLocator('.window-frame').getByRole('button', { name: 'Draw' })).toBeVisible();
+		await expect(window).toHaveCount(0);
+		await expect.poll(status).toMatchObject({ pageOpen: true });
+		await detached.goto('about:blank');
+		await expect.poll(status).toMatchObject({ pageOpen: false });
+		await detached.close();
+	}, id);
 });
 
 test('a project app runs on its own development server, under the RetainNote’s address: `retainnote` works, a change shows, its output is kept', async ({ page }) => {

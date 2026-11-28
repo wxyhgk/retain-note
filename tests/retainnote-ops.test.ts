@@ -259,13 +259,14 @@ test('the author’s apps for an AI: listed from their folders; how one is now, 
 	const retainnote = createServer((request, response) => {
 		response.setHeader('content-type', 'application/json');
 		if (request.url !== '/api/retainnote/apps/mol/status') return response.writeHead(404).end(JSON.stringify({ error: '没有这个小程序' }));
-		response.end(JSON.stringify({ state: 'running', port: 5555, error: null, log: Array.from({ length: 100 }, (_, n) => `line ${n}`).join('\n'), errors: [{ when: 'now', message: 'TypeError: x is undefined' }] }));
+		response.end(JSON.stringify({ state: 'running', pageOpen: true, port: 5555, error: null, log: Array.from({ length: 100 }, (_, n) => `line ${n}`).join('\n'), errors: [{ when: 'now', message: 'TypeError: x is undefined' }] }));
 	});
 	await new Promise<void>((resolve) => retainnote.listen(0, '127.0.0.1', resolve));
 	t.after(() => retainnote.close());
 	process.env.RETAINNOTE_URL = `http://127.0.0.1:${(retainnote.address() as { port: number }).port}`;
-	const status = (await ops.appStatus({ id: 'mol' })) as { state: string; errors: Array<{ message: string }>; log: string };
+	const status = (await ops.appStatus({ id: 'mol' })) as { state: string; pageOpen: boolean; errors: Array<{ message: string }>; log: string };
 	assert.equal(status.state, 'running');
+	assert.equal(status.pageOpen, true);
 	assert.equal(status.errors[0]!.message, 'TypeError: x is undefined');
 	assert.equal(status.log.split('\n').length, 60);
 	await assert.rejects(ops.appStatus({ id: 'nothing' }), /没有这个小程序/u);

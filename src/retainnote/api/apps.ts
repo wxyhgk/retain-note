@@ -15,7 +15,8 @@ export type AppBlock = { fence: string; entry: string; height: number; title: st
 type AppState = 'stopped' | 'starting' | 'running' | 'failed';
 export type AppBridgeCall = { when: string; method: string; durationMs: number; ok: boolean };
 export type AppStatus = {
-	state: AppState;
+	state: AppState | 'not-required';
+	pageOpen?: boolean;
 	port: number | null;
 	error: string | null;
 	log: string;
@@ -61,6 +62,35 @@ export function appServer(id: string, action: 'start' | 'restart' | 'restart-bac
 
 export function reportAppBridgeCall(id: string, method: string, durationMs: number, ok: boolean): void {
 	void request(`/api/retainnote/apps/${encodeURIComponent(id)}/bridge-calls`, jsonOptions('POST', { method, durationMs, ok })).catch(() => {});
+}
+
+/** Track a connected app window until it closes or navigates away from the app. */
+export function trackAppView(id: string): () => void {
+	const path = `/api/retainnote/apps/${encodeURIComponent(id)}/view`;
+	const report = (viewId: string, open: boolean) => {
+		void request(path, { ...jsonOptions('POST', { viewId, open }), keepalive: true }).catch(() => {});
+	};
+	let viewId = crypto.randomUUID();
+	const renew = () => report(viewId, true);
+	let timer = window.setInterval(renew, 15_000);
+	renew();
+	const pause = () => {
+		clearInterval(timer);
+		report(viewId, false);
+	};
+	const resume = ({ persisted }: PageTransitionEvent) => {
+		if (!persisted) return;
+		viewId = crypto.randomUUID();
+		renew();
+		timer = window.setInterval(renew, 15_000);
+	};
+	window.addEventListener('pagehide', pause);
+	window.addEventListener('pageshow', resume);
+	return () => {
+		window.removeEventListener('pagehide', pause);
+		window.removeEventListener('pageshow', resume);
+		pause();
+	};
 }
 
 export async function listMiniApps(): Promise<MiniApp[]> {
