@@ -2,14 +2,15 @@ import { t } from '@blog/i18n/index.mjs';
 
 /**
  * A reaction's energy profile, written in the article as a fence: a species a
- * line, its name then its energy; `# 名字` starts another path, and a line
+ * line, its name then its energy and optional `@./assets/output.log`;
+ * `# 名字` starts another path, and a line
  * `y: …` names the axis, `title: …` the figure.
  *
  *     ```energy
  *     y: ΔG / kcal·mol⁻¹
  *     # 分步
  *     反应物 0
- *     TS1 12.3
+ *     TS1 12.3 @./assets/ts1.log
  *     中间体 -4.1
  *     TS2 8.0
  *     产物 -15.2
@@ -31,13 +32,23 @@ export const ENERGY_LANGUAGE = 'energy';
 export const ENERGY_STARTER = 'y: ΔG / kcal·mol⁻¹\n反应物 0\nTS1 12.3\n中间体 -4.1\nTS2 8.0\n产物 -15.2'; // i18n-ignore: written into the article
 
 /**
- * @typedef {{ name: string, value: number, shown: string, line: number }} Level
+ * @typedef {{ name: string, value: number, shown: string, line: number, file?: string }} Level
  * @typedef {{ name: string, levels: Level[] }} EnergyPath
  * @typedef {{ axis: string, title: string, paths: EnergyPath[], problems: { line: number, reason: string }[] }} EnergyProfile
  */
 
 const NUMBER = /^[+\-−–]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-−]?\d+)?$/u;
 const OPTION = /^(y|title)\s*[:：]\s*(.*)$/iu;
+const FILE_SUFFIX = /\s+@(\S+)$/u;
+
+/** A Gaussian or ORCA output under the article's published assets directory. */
+export function energyOutputPath(written) {
+	const path = written.replace(/^\.\//u, '');
+	const [root, ...segments] = path.split('/');
+	return root === 'assets' && /\.(?:log|out)$/iu.test(path)
+		&& segments.every((segment) => segment && segment !== '.' && segment !== '..' && !/[\\%?#\s\x00-\x1f\x7f]/u.test(segment))
+		? path : null;
+}
 
 /** A profile's text read: its options, its paths, and the lines that could not be read (numbered from 1). */
 export function parseEnergy(text) {
@@ -60,19 +71,27 @@ export function parseEnergy(text) {
 				profile.paths.push(path);
 				return;
 			}
-			const cut = line.search(/\S+$/u);
-			const number = line.slice(cut);
-			const name = line.slice(0, cut).trim();
+			const reference = FILE_SUFFIX.exec(line);
+			const words = reference ? line.slice(0, reference.index) : line;
+			const cut = words.search(/\S+$/u);
+			const number = words.slice(cut);
+			const name = words.slice(0, cut).trim();
 			if (!NUMBER.test(number) || !name) {
 				profile.problems.push({ line: index + 1, reason: t('读不出「{text}」：要写成「名字 能量」，比如「TS1 12.3」', { text: line }) });
 				return;
 			}
+			const value = Number(number.replace(/[−–]/gu, '-'));
+			if (!Number.isFinite(value)) {
+				profile.problems.push({ line: index + 1, reason: t('能量必须是有限数值') });
+				return;
+			}
+			const file = reference ? energyOutputPath(reference[1]) : null;
+			if (reference && !file) profile.problems.push({ line: index + 1, reason: t('输出文件要写成 @./assets/ 下的 .log 或 .out') });
 			if (!path) {
 				path = { name: '', levels: [] };
 				profile.paths.push(path);
 			}
-			const value = Number(number.replace(/[−–]/gu, '-'));
-			path.levels.push({ name, value, shown: number.replace(/^[-–]/u, '−').replace(/^\+/u, ''), line: index + 1 });
+			path.levels.push({ name, value, shown: number.replace(/^[-–]/u, '−').replace(/^\+/u, ''), line: index + 1, ...(file ? { file } : {}) });
 		});
 	profile.paths = profile.paths.filter((each) => each.levels.length);
 	return profile;
@@ -187,17 +206,26 @@ export function energyFigure(profile) {
 				const before = path.levels[index - 1];
 				links.push(el('line', { className: ['energy-link', style], x1: round(x(at[index - 1]) + BAR), y1: y(before.value), x2: round(from), y2: levelY }));
 			}
-			// A species the paths share is drawn once.
+			// A species the paths share is drawn once. Keep its file if only one path names it.
 			const key = `${at[index]}|${level.value}`;
-			if (!drawn.has(key)) drawn.set(key, { column: at[index], from, y: levelY, level, style });
+			const prior = drawn.get(key);
+			if (!prior) drawn.set(key, { column: at[index], from, y: levelY, level, style });
+			else if (level.file && !prior.level.file) prior.level = level;
 		});
 	});
 	const labels = [];
+	const controls = [];
 	let lowest = top + PLOT;
 	for (const column of energyLabels([...drawn.values()])) {
 		for (const bar of column) {
 			const center = round(bar.from + BAR / 2);
-			bars.push(el('line', { className: ['energy-level', bar.style], x1: round(bar.from), y1: bar.y, x2: round(bar.from + BAR), y2: bar.y }));
+			const line = { x1: round(bar.from), y1: bar.y, x2: round(bar.from + BAR), y2: bar.y };
+			bars.push(el('line', { className: ['energy-level', bar.style, ...(bar.level.file ? ['has-structure'] : [])], ...line }));
+			if (bar.level.file) controls.push(el('rect', {
+				className: ['energy-structure-link'], x: line.x1 - 4, y: bar.y - 7, width: BAR + 8, height: 14, rx: 7,
+				role: 'button', tabIndex: 0, ariaHasPopup: 'dialog',
+				ariaLabel: t('查看 {name} 的结构', { name: bar.level.name }), dataFile: bar.level.file, dataLevel: bar.level.name,
+			}));
 			const valueY = bar.valueBelow ? bar.y + SIZE + 6 : bar.y - 6;
 			labels.push(el('text', { className: ['energy-value'], x: center, y: round(valueY) }, [txt(bar.level.shown)]));
 			if (!bar.named) continue;
@@ -206,7 +234,7 @@ export function energyFigure(profile) {
 			lowest = Math.max(lowest, nameY);
 		}
 	}
-	shapes.push(...links, ...bars, ...labels);
+	shapes.push(...links, ...bars, ...labels, ...controls);
 
 	if (legend) {
 		let along = left + 16;
@@ -221,7 +249,7 @@ export function energyFigure(profile) {
 	const height = Math.ceil(Math.max(top + PLOT + 34, lowest + 8));
 	const svg = el(
 		'svg',
-		{ className: ['note-energy-plot'], viewBox: `0 0 ${width} ${height}`, role: 'img', ariaLabel: profile.title || t('反应能量图'), style: `max-width:${width}px` },
+		{ className: ['note-energy-plot'], viewBox: `0 0 ${width} ${height}`, role: controls.length ? 'group' : 'img', ariaLabel: profile.title || t('反应能量图'), style: `max-width:${width}px` },
 		shapes,
 	);
 	const caption = profile.title ? [el('figcaption', {}, [txt(profile.title)])] : [];

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import rehypeStringify from 'rehype-stringify';
@@ -14,14 +17,14 @@ import { energyColumns, energyLabels, parseEnergy } from '../energy.mjs';
 
 const { remarkPlugins, rehypePlugins } = markdownPlugins({ blocks: await buildBlocks(energy) });
 
-async function render(markdown: string) {
+async function render(markdown: string, path = '/blog/note/index.md') {
 	const file = await unified()
 		.use(remarkParse)
 		.use(remarkPlugins as never)
 		.use(remarkRehype, { allowDangerousHtml: true })
 		.use(rehypePlugins as never)
 		.use(rehypeStringify)
-		.process(new VFile({ value: markdown, path: '/blog/note/index.md' }));
+		.process(new VFile({ value: markdown, path }));
 	return { html: String(file), messages: file.messages.map((message) => [message.ruleId, message.reason]) };
 }
 
@@ -96,4 +99,31 @@ test('what could not be read is reported for the check before publishing; an emp
 		['energy-empty', '能量图还没有数据'],
 	]);
 	assert.match(html, /<figure class="note-energy is-empty"><p class="note-energy-empty">能量图还没有数据/u);
+});
+
+test('levels accept a local calculation output and keep their energies when the link is invalid', () => {
+	const profile = parseEnergy('TS 12.3 @./assets/run/结构.out\nI 2 @../other.out\nJ 3 @./assets/%2e%2e/other.log\nP 4 @./assets/plots.pdf');
+	assert.deepEqual(profile.paths[0].levels.map(({ value, file }) => [value, file]), [[12.3, 'assets/run/结构.out'], [2, undefined], [3, undefined], [4, undefined]]);
+	assert.deepEqual(profile.problems.map(({ line }) => line), [2, 3, 4]);
+});
+
+test('a shared level keeps its output link, and the blog checks referenced files', async () => {
+	const article = mkdtempSync(join(tmpdir(), 'energy-'));
+	try {
+		const assets = join(article, 'assets');
+		mkdirSync(assets);
+		writeFileSync(join(assets, 'ts.out'), readFileSync(new URL('../../../packages/compute/test/fixtures/qc/hcn-ts-orca.out', import.meta.url)));
+		writeFileSync(join(assets, 'unknown.log'), 'ordinary log');
+		writeFileSync(join(article, 'private.log'), 'ordinary log');
+		symlinkSync(join(article, 'private.log'), join(assets, 'escaped.log'));
+		const { html, messages } = await render('<sup>1</sup>\n\n```energy\nTS 12.3\n# 水中\nTS 12.3 @./assets/ts.out\nI 4 @./assets/unknown.log\nP 5 @./assets/escaped.log\n```', join(article, 'index.md'));
+		assert.match(html, /class="energy-structure-link"[^>]*role="button"[^>]*tabindex="0"[^>]*data-file="assets\/ts.out" data-level="TS"/u);
+		assert.equal(html.match(/data-file="assets\/ts.out"/gu)?.length, 1);
+		assert.deepEqual(messages, [
+			['energy-output', './assets/unknown.log 认不出是 Gaussian 或 ORCA 的输出'],
+			['energy-output', '找不到能量图的输出 ./assets/escaped.log'],
+		]);
+	} finally {
+		rmSync(article, { recursive: true, force: true });
+	}
 });
