@@ -9,6 +9,9 @@
 .note-energy-plot .energy-axis { stroke: currentColor; stroke-width: 1.2; }
 .note-energy-plot .energy-arrow { fill: currentColor; }
 .note-energy-plot .energy-level { stroke-width: 3; stroke-linecap: round; }
+.note-energy-plot .energy-level.has-structure { stroke-width: 4; }
+.note-energy-plot .energy-structure-link { fill: transparent; cursor: pointer; }
+.note-energy-plot .energy-structure-link:hover, .note-energy-plot .energy-structure-link:focus-visible { fill: currentColor; fill-opacity: 0.18; }
 .note-energy-plot .energy-link { stroke-width: 1.2; fill: none; }
 .note-energy-plot .energy-path-0 { stroke: rgb(var(--gray-dark)); }
 .note-energy-plot .energy-link.energy-path-0 { stroke-dasharray: 5 4; }
