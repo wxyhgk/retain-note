@@ -1,6 +1,6 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
-import { readAppFile, readAppJson, reportAppBridgeCall, writeAppFile, writeAppJson } from '../api/apps';
+import { readAppFile, readAppJson, reportAppBridgeCall, trackAppView, writeAppFile, writeAppJson } from '../api/apps';
 import { bridgeError } from '../windows/retainnote-line';
 import { showContextMenu } from '../common/context-menu';
 import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
@@ -75,6 +75,7 @@ type AppWindow = {
 	root: HTMLElement;
 	frame: HTMLIFrameElement;
 	port: MessagePort | null;
+	stopTracking: (() => void) | null;
 	loading: boolean;
 	loaded: boolean;
 	/** What went wrong in its page, the last few (the red dot on its bar). */
@@ -237,7 +238,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	function close(id: string): void {
 		const shown = open.get(id);
-		shown?.port?.close();
+		if (shown) cut(shown);
 		if (shown?.polling) clearInterval(shown.polling);
 		shown?.root.remove();
 		open.delete(id);
@@ -521,7 +522,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		shown.sheet.hidden = true;
 	}
 
-	const STATES: Record<AppStatus['state'], string> = { stopped: t('已停止'), starting: t('启动中…'), running: t('运行中'), failed: t('出错') };
+	const STATES: Record<AppStatus['state'], string> = { 'not-required': t('无须开发服务器'), stopped: t('已停止'), starting: t('启动中…'), running: t('运行中'), failed: t('出错') };
 
 	function backendLabel(backend: NonNullable<AppStatus['backend']>): string {
 		const state = backend.state === 'running' && !backend.healthy ? t('健康检查失败') : STATES[backend.state];
@@ -578,12 +579,15 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	function cut(shown: AppWindow): void {
 		shown.port?.close();
 		shown.port = null;
+		shown.stopTracking?.();
+		shown.stopTracking = null;
 	}
 
 	/** The app's page is ready: its line to the RetainNote, through which alone it is answered. */
 	function connect(shown: AppWindow): void {
 		cut(shown);
 		shown.port = lineTo(shown.frame, shown.app, null);
+		shown.stopTracking = trackAppView(shown.app.id);
 	}
 
 	/** A line to the app's page in `frame` (just ready), through which alone it is answered; `link`: the block it shows. */
@@ -778,7 +782,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			onEnd: () => (frame.style.pointerEvents = ''),
 		});
 		if (floating) box.place(firstPlace);
-		const shown: AppWindow = { app, root, frame, port: null, loading: false, loaded: false, errors: [], errorBadge, state, status: null, polling: null, sheet, entry, where, floating: box };
+		const shown: AppWindow = { app, root, frame, port: null, stopTracking: null, loading: false, loaded: false, errors: [], errorBadge, state, status: null, polling: null, sheet, entry, where, floating: box };
 		layoutButton.addEventListener('click', () => showLayoutMenu(shown, layoutButton));
 		errorBadge.addEventListener('click', () => showErrors(shown));
 		more.addEventListener('click', () => showMenu(shown, more));
@@ -827,7 +831,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		let ok = false;
 		try {
 			const result = await answer(app, method, args, link);
-			ok = true;
+			ok = method !== 'run' || (result as { state: string }).state === 'done';
 			return result;
 		} finally {
 			reportAppBridgeCall(app.id, method, performance.now() - start, ok);

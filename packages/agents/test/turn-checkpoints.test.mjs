@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -71,4 +72,25 @@ test('a turn’s changes: listed with their lines, looked at, put back; a pictur
 
 	await assert.rejects(checkpoints.texts(before, after, '../etc/passwd'), /位置不对/u);
 	await assert.rejects(checkpoints.changes('HEAD', after), /没有这个快照/u);
+});
+
+test('a checkpoint kept before the rename still describes files omitted from its tree', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'turn-checkpoint-upgrade-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const blog = join(root, 'blog');
+	await mkdir(blog);
+	const plot = join(blog, 'plot.png');
+	await writeFile(plot, 'first');
+	const checkpoints = new TurnCheckpoints(blog, join(root, 'cache'));
+	const tree = await checkpoints.take();
+	const git = (args, input) => execFileSync('git', ['--git-dir', checkpoints.gitDir, ...args], { encoding: 'utf8', input });
+	const entries = git(['ls-tree', tree]);
+	assert.match(entries, /\.retainnote-not-copied\.json/u);
+	const previous = git(['mktree'], entries.replace('.retainnote-not-copied.json', '.studio-not-copied.json')).trim();
+	assert.deepEqual(await checkpoints.changes(previous, tree), []);
+
+	await writeFile(plot, 'second, larger');
+	assert.deepEqual(await checkpoints.changes(previous, await checkpoints.take()), [
+		{ path: 'plot.png', status: 'changed', copied: false },
+	]);
 });

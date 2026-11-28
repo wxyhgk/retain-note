@@ -130,7 +130,7 @@ E2E_ISOLATED=1 E2E_PORT=4740 E2E_WORKERS=1 E2E_RUNTIME_CONTROLS=1 \
 
 项目型应用可用对象形式的 `dev.backend` 启用托管后端，例如 `{"command":["node","backend.mjs","{port}"],"health":"/health"}`。后端使用独立的 `PORT`，监听 `RETAINNOTE_APP_HOST`（`127.0.0.1`）。健康检查路径默认是 `/health`，应返回 2xx。宿主把 `/retainnote-apps/<id>/api/<path>` 转发为后端的 `/<path>`，保留查询参数和请求体。后端不可用时返回 503，应用的标题栏显示健康状态。可从开发服务器日志面板单独重启后端。数组形式的 `dev.backend` 继续沿用原有启动方式。
 
-窗口菜单的「桥接调用」和 `app_status` 显示最近调用的方法、耗时与结果。记录在服务运行期间保留，只收集方法名和结果状态。React 模板提供 `useAppJson` 和 `AppButton`，用常用插入文字的保存与恢复展示版本校验和宿主配色。生成的应用包含 SDK 源码，可直接复用。
+窗口菜单的「桥接调用」和 `app_status` 显示最近调用的方法、耗时与结果。记录在服务运行期间保留，关闭窗口后仍可查询。单页应用的开发服务器状态为 `not-required`，`pageOpen` 表示至少一个应用窗口的页面已连上桥接。React 模板提供 `useAppJson` 和 `AppButton`，用常用插入文字的保存与恢复展示版本校验和宿主配色。生成的应用包含 SDK 源码，可直接复用。
 
 ### 控制树的后续接入
 

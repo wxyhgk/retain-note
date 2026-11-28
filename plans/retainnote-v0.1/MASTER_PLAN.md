@@ -1,4 +1,4 @@
-# Studio v0.1 主计划
+# RetainNote v0.1 主计划
 
 ## 目标
 
@@ -35,7 +35,7 @@
 建议文件归属：
 
 ```text
-src/studio/
+src/retainnote/
 ├── document/
 ├── editor/
 │   ├── commands/
@@ -73,7 +73,7 @@ src/studio/
 建议文件归属：
 
 ```text
-src/studio/server/
+src/retainnote/server/
 ├── article-repository.ts
 ├── bundle-paths.ts
 ├── schemas.ts
@@ -88,7 +88,7 @@ src/studio/server/
 非 Git 辅助状态放在：
 
 ```text
-.studio/
+.retainnote-cache/
 ├── recovery/
 ├── cache/
 ├── trash/
@@ -99,7 +99,7 @@ src/studio/server/
 首轮交付 D1：
 
 - 建立唯一的 Article Repository 和 frontmatter/config schema。
-- 让 Studio 和 Astro 共用校验逻辑，不再用正则单独提取标题。
+- 让 RetainNote 和 Astro 共用校验逻辑，不再用正则单独提取标题。
 - 保留现有读取、保存与 revision 冲突检测行为。
 - 修复草稿公开路由泄漏。
 
@@ -112,7 +112,7 @@ src/studio/server/
 - `math`、`molecule-2d`、`molecule-3d`、`image`、`attachment`、`trajectory` 内容块。
 - KaTeX、RDKit 和 3Dmol.js 的懒加载与生命周期管理。
 - SMILES、SDF、MOL、XYZ、GJF/COM、PDB 等格式识别。
-- 博客渲染适配器和 Studio NodeView 适配器。
+- 博客渲染适配器和 RetainNote NodeView 适配器。
 - 内联内容与 `@file ./assets/...` 引用的统一模型。
 
 不负责：
@@ -131,7 +131,7 @@ src/science/
 └── resources/
 
 src/components/science/
-src/studio/blocks/science/
+src/retainnote/blocks/science/
 src/plugins/science-markdown/
 ```
 
@@ -161,8 +161,8 @@ type ArticlePayload = {
 ```
 
 ```http
-GET /api/studio/articles/:slug
-PUT /api/studio/articles/:slug
+GET /api/retainnote/articles/:slug
+PUT /api/retainnote/articles/:slug
 ```
 
 保存请求使用：
@@ -231,7 +231,7 @@ type ScienceBlock = {
 
 - 编辑器组：ProseMirror 基础块、单栏编辑、源码模式切换。
 - 数据组：文章 CRUD、资源列表和文件 API。
-- 组件组：语义化 Science Block，以及博客和 Studio 两个适配器。
+- 组件组：语义化 Science Block，以及博客和 RetainNote 两个适配器。
 
 集成门：
 
@@ -258,11 +258,11 @@ type ScienceBlock = {
 - 单文章 Git checkpoint、diff 和恢复。
 - 草稿到发布的明确操作。
 - 可重建的全文索引；只有规模或并发确实需要时再引入 SQLite。
-- Studio 稳定后再恢复 `plans/ai-agent-integration/PLAN.md` 中的 AI 工作流。
+- RetainNote 稳定后再恢复 `plans/ai-agent-integration/PLAN.md` 中的 AI 工作流。
 
 ## 避免并行冲突的规则
 
-- `src/studio/main.ts` 只做装配，不允许任何一组继续把核心实现堆进去。
+- `src/retainnote/main.ts` 只做装配，不允许任何一组继续把核心实现堆进去。
 - 编辑器组不修改 server/repository；数据组不修改 ProseMirror schema；组件组不实现文件写入。
 - 共享类型先在接口文件中评审确定，再由各组实现适配器。
 - 跨组改动拆成“接口提交”和“实现提交”，不在一个提交中大范围移动三组文件。
@@ -290,4 +290,4 @@ type ScienceBlock = {
 3. 组件组为现有化学渲染建立测试并抽取 parser。
 4. 三项都通过后，再接入 ProseMirror 的段落、标题、列表和代码块。
 
-这四步完成后，Studio 才具备继续做 Notion 式交互的可靠地基。
+这四步完成后，RetainNote 才具备继续做 Notion 式交互的可靠地基。

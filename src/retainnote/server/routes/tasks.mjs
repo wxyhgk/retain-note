@@ -69,8 +69,33 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 		calls.set(params.id, kept.slice(-100));
 		return { kept: Math.min(kept.length, 100) };
 	});
-	const statusOf = (id) => ({
-		...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id),
+	// A window registers when its page connects to the bridge. Expire it if the browser
+	// disappears without sending a close, and briefly keep closes ahead of in-flight renewals.
+	const views = new Map();
+	const activeViews = () => {
+		const now = Date.now();
+		for (const [viewId, view] of views) {
+			if (view.expires <= now) views.delete(viewId);
+		}
+		return views;
+	};
+	api.post('/apps/:id/view', async ({ params, json }) => {
+		await known(params.id);
+		const { viewId, open } = await json();
+		if (typeof viewId !== 'string' || !/^[a-f0-9-]{36}$/u.test(viewId) || typeof open !== 'boolean') {
+			throw refuse(400, t('小程序页面状态无效'));
+		}
+		const current = activeViews().get(viewId);
+		if (!current || (current.id === params.id && (!open || current.open))) {
+			views.set(viewId, { id: params.id, open, expires: Date.now() + 60_000 });
+		}
+		return { ok: true };
+	});
+	const statusOf = (id, app = null) => ({
+		...(app?.kind === 'page'
+			? { state: 'not-required', port: null, error: app.problem ?? null, backend: null, log: '' }
+			: { ...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id) }),
+		pageOpen: [...activeViews().values()].some((view) => view.id === id && view.open),
 		errors: errors.get(id) ?? [], bridgeCalls: calls.get(id) ?? [],
 	});
 	api.post('/apps/:id/start', async ({ params }) => {
@@ -104,10 +129,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 		await started;
 		return statusOf(params.id);
 	});
-	api.get('/apps/:id/status', async ({ params }) => {
-		await known(params.id);
-		return statusOf(params.id);
-	});
+	api.get('/apps/:id/status', async ({ params }) => statusOf(params.id, await known(params.id)));
 	api.get('/apps/:id/csv-preflight', ({ params }) => appCapabilities.preflight(params.id));
 	// Its code as it was (before an AI changes it), kept and brought back.
 	const rootOf = async (id) => {

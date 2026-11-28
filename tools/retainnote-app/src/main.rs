@@ -518,16 +518,16 @@ fn choose(app: &AppHandle, action: &str) {
     }
 }
 
-/// The commit kept as the last good version (`.retainnote-cache/last-good.json`, or the old cache's), if any.
+/// The commit kept as the last good version (`.retainnote-cache/last-good.json`), if any.
 fn last_good(repo: &Path) -> Option<String> {
-    let text = [NEW_CACHE].iter().find_map(|cache| fs::read_to_string(repo.join(cache).join("last-good.json")).ok())?;
+    let text = fs::read_to_string(repo.join(NEW_CACHE).join("last-good.json")).ok()?;
     let kept: serde_json::Value = serde_json::from_str(&text).ok()?;
     let commit = kept.get("commit")?.as_str()?.to_owned();
     (commit.len() >= 7 && commit.chars().all(|c| c.is_ascii_hexdigit())).then_some(commit)
 }
 
 /// What a rescue links to the real ones: the author's things, and what the code needs that git does not hold.
-const LINKED: &[&str] = &["blog", "apps", "chats", ".retainnote-settings.json", ".retainnote-trash", ".retainnote-local.json", ".retainnote-local.json", "node_modules", "third_party/milkdown"];
+const LINKED: &[&str] = &["blog", "apps", "chats", ".retainnote-settings.json", ".retainnote-trash", ".retainnote-local.json", "node_modules", "third_party/milkdown"];
 
 /// The last good version made ready in `.retainnote-cache/rescue` (`.retainnote-cache/rescue` for a version of the code from
 /// before the new name; the RetainNote's folder as it was in that commit, the author's things linked in): its folder.
@@ -572,14 +572,7 @@ fn prepare_rescue(repo: &Path, commit: &str, git: &Path) -> Result<PathBuf, Stri
         return Err(String::from_utf8_lossy(&untarred.stderr).trim().to_owned());
     }
     for name in LINKED {
-        let source = if *name == ".retainnote-local.json" && !place.join(SERVE).is_file()
-            && repo.join(".retainnote-local.json").is_file()
-        {
-            ".retainnote-local.json"
-        } else {
-            name
-        };
-        let real = repo.join(source);
+        let real = repo.join(name);
         if fs::symlink_metadata(&real).is_err() {
             continue;
         }
@@ -699,7 +692,7 @@ fn server_locks(repo: &Path) -> Vec<&'static str> {
 /// naming it) and stops. Run in the blog's folder, where the lock file is. `--import` runs it in each worker thread
 /// too (pi resizes a picture it reads in one), whose stdin is no pipe and ends at once: there it does nothing, or the
 /// server would stop whenever a worker starts.
-const LIFELINE: &str = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
+const LIFELINE: &str = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
 
 fn start(app: &AppHandle, repo: &Path) -> Result<DevServer, String> {
     start_in(app, repo, &[])
@@ -1203,7 +1196,7 @@ mod tests {
 
     /// A server found in the RetainNote cache.
     #[test]
-    fn the_server_is_found_in_the_new_cache_then_the_old_one() {
+    fn the_server_is_found_in_the_retainnote_cache() {
         let repo = env::temp_dir().join(format!("retainnote-lock-{}", std::process::id()));
         let _ = fs::remove_dir_all(&repo);
         fs::create_dir_all(repo.join("src/retainnote")).unwrap();

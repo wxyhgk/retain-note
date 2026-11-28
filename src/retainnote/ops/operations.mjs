@@ -362,7 +362,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'app_status',
-		description: '查看小程序的开发服务器、托管后端健康状态、最近的进程输出、桥接调用及页面错误。要 RetainNote 开着。', // i18n-ignore: for the AI
+		description: '查看小程序页面是否已打开并连上桥接（pageOpen）、开发服务器状态（单页应用为 not-required）、托管后端健康状态、最近的进程输出、桥接调用及页面错误。要 RetainNote 开着。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { id: text('小程序的文件夹名（apps/<文件夹名>）') }, required: ['id'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.appStatus(args),
 	},

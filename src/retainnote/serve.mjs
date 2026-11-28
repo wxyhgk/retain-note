@@ -178,8 +178,7 @@ function retainnotePages(root, builds, client) {
  * @returns {Promise<{ server: import('vite').ViteDevServer, url: string, close(): Promise<void> }>}
  */
 export async function startRetainNote({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {}, desktopReview } = {}) {
-	// The cache by its name before (.studio-cache/), of the code and of the notes, moved to its own (.retainnote-cache/)
-	// before anything here opens a file in it (own-names.mjs).
+	// Migrate the code and notes caches before any part of the server opens them.
 	for (const folder of new Set([resolve(root), notesRoot(root)])) moveOldCache(folder);
 	// The RetainNote built for other devices; the browser tests' built once before they start (RETAINNOTE_CLIENT_DIR).
 	const builds = new ClientBuilds({ root, ...(ownEnv('CLIENT_DIR') ? { folder: resolve(ownEnv('CLIENT_DIR')), fixed: true } : {}) });

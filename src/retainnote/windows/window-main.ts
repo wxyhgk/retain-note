@@ -4,6 +4,7 @@ import { retainnoteRoot } from '../common/page-errors';
 
 import { t } from '@blog/i18n/index.mjs';
 import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client';
+import { trackAppView } from '../api/apps';
 import { createAiPanel } from '../ai/ai-panel';
 import type { ArticleRef, NoteSelection } from '../ai/panel/panel-types';
 import { layoutMenu, type Layout } from '../common/layout-menu';
@@ -122,7 +123,26 @@ async function appWindow(id: string, at: string): Promise<void> {
 	frame.className = 'window-frame';
 	frame.title = app.name;
 	frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+	let port: MessagePort | null = null;
+	let stopTracking: (() => void) | null = null;
+	const disconnect = () => {
+		port?.close();
+		port = null;
+		stopTracking?.();
+		stopTracking = null;
+	};
+	const isAppPage = () => {
+		try {
+			return frame.contentWindow?.location.pathname.startsWith(home) ?? false;
+		} catch {
+			return false;
+		}
+	};
+	frame.addEventListener('load', () => {
+		if (!isAppPage()) disconnect();
+	});
 	const reload = barButton('↻', t('重新加载（改了它的代码之后）'), () => {
+		disconnect();
 		errors.length = 0;
 		badge.hidden = true;
 		frame.src = `${home}?${Date.now()}`;
@@ -145,7 +165,6 @@ async function appWindow(id: string, at: string): Promise<void> {
 	bar.append(title, badge, reload, layout);
 	body.append(bar, frame);
 
-	let port: MessagePort | null = null;
 	const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 	addEventListener('message', (event) => {
 		const data = event.data as { kind?: unknown; type?: unknown; message?: unknown } | null;
@@ -158,16 +177,9 @@ async function appWindow(id: string, at: string): Promise<void> {
 			badge.textContent = `● ${errors.length}`;
 			return;
 		}
-		if (data.type !== 'ready') return;
 		// Only to the app's own page: one it went to elsewhere gets nothing of the RetainNote.
-		let path = '';
-		try {
-			path = frame.contentWindow?.location.pathname ?? '';
-		} catch {
-			// Another site's page.
-		}
-		if (!path.startsWith(home)) return;
-		port?.close();
+		if (data.type !== 'ready' || !isAppPage()) return;
+		disconnect();
 		const channel = new MessageChannel();
 		channel.port1.onmessage = (message: MessageEvent) => {
 			const call = message.data as { type?: unknown; id?: unknown; method?: unknown; args?: unknown } | null;
@@ -180,6 +192,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 		};
 		frame.contentWindow?.postMessage({ kind: 'retainnote-app', type: 'port', theme: theme() }, '*', [channel.port2]);
 		port = channel.port1;
+		stopTracking = trackAppView(app.id);
 	});
 	line.on((event) => {
 		if (event === 'notes-changed') port?.postMessage({ type: 'notes-changed' });

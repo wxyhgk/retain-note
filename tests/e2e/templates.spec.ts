@@ -4,11 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { editor, openRetainNote, removeArticle, resetFixture } from './retainnote.ts';
 
-// Page templates (templates/, here the tests' .studio-templates beside their blog/): a page from one, a page
+// Page templates (templates/, here the tests' .retainnote-templates beside their blog/): a page from one, a page
 // kept as one, one put in a page (/模板).
 
 const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
-const templates = () => join(blog(), '.studio-templates');
+const templates = () => join(blog(), '.retainnote-templates');
 const title = (page: Page) => page.locator('#breadcrumb-title');
 const two = (number: number) => String(number).padStart(2, '0');
 const now = new Date();

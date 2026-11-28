@@ -98,7 +98,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `restore_page` | `retainnote restore-page` | `trashed` | 从回收站恢复一个页面。 |
 | `check_page` | `retainnote check-page` | `slug` | 发布前检查：照现在的样子发布，哪些会让博客构建失败（error），哪些会在页面上显示出错（warning）。 |
 | `list_apps` | `retainnote list-apps` | — | 作者的小程序：名字、文件夹、一页网页还是项目（项目代码在哪）、它给文章的块。 |
-| `app_status` | `retainnote app-status` | `id` | 一个小程序现在怎么样：开发服务器在不在跑、最近的输出、页面最近出的错（要 RetainNote 开着）。 |
+| `app_status` | `retainnote app-status` | `id` | 查看小程序页面是否已连上桥接（`pageOpen`）、最近桥接调用和页面错误，以及开发服务器状态与输出。单页应用的 `state` 为 `not-required`（要 RetainNote 开着）。 |
 | `list_repos` | `retainnote list-repos` | — | 「代码仓库」里的仓库：RetainNote 自己的（`repos/`）和作者添加的本机仓库，各自的路径、说明、分支、最近提交、没提交的改动、语言。 |
 | `add_repo` | `retainnote add-repo` | `path`，或 `found` | 把本机已有的 git 仓库加进「代码仓库」（只记路径）；`found: true` 先列出常见位置里还没加的。 |
 | `create_repo` | `retainnote create-repo` | `name`、`description` | 在 `repos/` 里新建一个仓库（git、README、第一次提交）；代码写进仓库，不写进笔记。 |

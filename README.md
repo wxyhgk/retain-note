@@ -1,6 +1,6 @@
 # RetainNote
 
-RetainPDF 的笔记软件（2026-11-02 搬进 RetainPDF 仓库的 `frontend/studio`，2026-11-06 拿回这个仓库）。一个在本机写计算化学笔记的工具，像 Notion：文章是普通的 Markdown 文件夹，RetainNote 用来写、整理、算、让 AI 帮忙。公式、分子结构、计算任务（xtb、CREST）、Gaussian/ORCA 输出、数据库、小程序都能放进笔记里。
+RetainPDF 的笔记软件（2026-11-02 搬进 RetainPDF 仓库的前端目录，2026-11-06 拿回这个仓库）。一个在本机写计算化学笔记的工具，像 Notion：文章是普通的 Markdown 文件夹，RetainNote 用来写、整理、算、让 AI 帮忙。公式、分子结构、计算任务（xtb、CREST）、Gaussian/ORCA 输出、数据库、小程序都能放进笔记里。
 
 代码在这个仓库，**笔记在另一个文件夹**（你自己的，比如一个 git 仓库）：RetainNote 打开那个文件夹，读写里面的 `blog/`。
 
@@ -39,7 +39,7 @@ my-notes/
 └── chats/ repos/ .retainnote-settings.json …   RetainNote 自己生成，别提交
 ```
 
-未指定路径时，RetainNote 会读取旧版的 `.studio-local.json`，再使用当前文件夹（`blog/` 等已在 `.gitignore`）。
+RetainNote 会迁移已有的旧版路径配置。没有配置时使用当前文件夹（`blog/` 等已在 `.gitignore`）。
 
 ## 运行和测试
 
