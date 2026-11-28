@@ -354,7 +354,6 @@ test('a page app reports browser and bridge activity after drawing and running a
 		await expect.poll(status).toMatchObject({ state: 'not-required', pageOpen: true });
 		const frame = appFrame(page, id);
 		const window = page.locator(`.mini-app-window[data-app="${id}"]`);
-		expect(await frame.locator('body').evaluate(() => 'studio' in globalThis)).toBe(false);
 		await frame.getByRole('button', { name: 'Draw' }).click();
 		await expect(frame.locator('#plot svg')).toBeVisible();
 		await frame.getByRole('button', { name: 'Calculate' }).click();

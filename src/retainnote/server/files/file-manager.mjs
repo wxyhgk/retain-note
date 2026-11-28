@@ -11,7 +11,6 @@ import { toldMade } from './atomic-write.mjs';
 import { ArticleFileHistory } from './file-history.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from './safe-fs.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { moveLegacyDirectory } from '../own-names.mjs';
 
 export { FileConflictError, FileNotFoundError };
 
@@ -39,7 +38,6 @@ export class ArticleFileManager {
 		/** What a file was before it was written over (file-history.mjs). */
 		this.history = new ArticleFileHistory(this.blogRoot);
 		this.trashRoot = resolve(trashRoot);
-		moveLegacyDirectory(resolve(dirname(this.trashRoot), '.studio-trash'), this.trashRoot);
 		this.uploadSizeLimit = uploadSizeLimit;
 	}
 

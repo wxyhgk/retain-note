@@ -65,7 +65,8 @@ tests/                单元测试（tests/fixtures/articles 是它们用的示�
 ## 从旧版本升级
 
 - 终端脚本改用 `retainnote` 和 `RETAINNOTE_*`，MCP 客户端改用 `bin/retainnote-mcp.mjs`。
-- 网页入口是 `/retainnote`，独立窗口是 `/retainnote/window`。Mac 和 iPad 客户端用新路径重新构建。已有笔记的本地路径配置、设置和回收站沿用原文件。
+- 网页入口是 `/retainnote`，独立窗口是 `/retainnote/window`。Mac 和 iPad 客户端用新路径重新构建。
+- 当前版本读写 `retainnote` 命名。仍有旧名的本地配置、设置、缓存、任务状态、回收站或浏览器数据时，升级前先核对并备份并存的新旧文件，再用过渡版本 `961757e` 在原地址打开一次。
 - 小程序使用 `window.retainnote`，写死的接口地址统一到 `/api/retainnote/`。自写插件的浏览器入口改为 `retainnote.ts`，宿主对象改用 `ctx.retainnote`。
 
 ## 编辑器
@@ -142,7 +143,6 @@ E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 - 后端：`src/plugins/retainnote-dev.mjs`（组装各个模块、接口、小程序和文章的文件）。
 - 依赖：启动时从 `src/retainnote/**/*.tsx` 找出来预先打包（和 Astro 一样），样式表不算依赖。
 - 它在跑时把进程号和地址写进 `.retainnote-cache/server.json`；RetainNote.app 和 `retainnote` 命令从这里找到它。RetainNote.app 起的服务器，输出在 `.retainnote-cache/server.log`（上一次的在 `server.previous.log`），每次意外退出记进 `.retainnote-cache/server-exits.log`。
-- 服务器启动时会把仍使用旧目录名的缓存迁移到 `.retainnote-cache`，已有新目录时使用新目录。
 - 默认端口 4321，被占着就用下一个空着的。只听本机。
 - 其他设备访问（`src/retainnote/server/remote/remote-access.mjs`）：一个单独的 HTTPS 入口（默认 4343，默认关着），在 `0.0.0.0` 上听；只放配对过的设备（cookie 里的钥匙，设置里存哈希），把请求原样转给只听本机的 RetainNote（`Host`、`Origin` 改成 RetainNote 自己的，WebSocket 也转），并加上 `x-retainnote-remote: 1`：`/api/retainnote/remote*`见到它就拒绝。没配对的浏览器要页面时给它输配对码的页面（`pairing-page.mjs`，脚本只按 nonce 跑、不许别的网站嵌），别的请求一律 401。证书用系统的 `/usr/bin/openssl` 生成一次，App 按二维码里的指纹认它，浏览器靠作者核对设置里显示的指纹。测试服务器上它只听本机、端口由系统给。它把 RetainNote 发出去的脚本、样式、页面压缩了再传（`compressionFor`：有长度的才压，一边来一边发的照旧）。
 - RetainNote 是打包好的（`src/retainnote/client-build.mjs`）：给别的设备，也给这台 Mac（RetainNote.app、`node src/retainnote/serve.mjs` 起的服务器；2026-11-07 起，React、Vue 用正式版，Mac 应用里换一篇文章快很多）。按源码发的那一份（几百个模块、React 的调试版、整个图标库，四十多 MB）只在 `RETAINNOTE_CLIENT=dev` 起的服务器、页面地址带 `?dev`、浏览器测试的服务器（`tests/e2e/server.mjs`）上给，和打包版还没跟上代码的时候。服务器一起来就在后台另起一个进程 `vite build` 进 `.retainnote-cache/client/`（几秒），每个页面（`page/page-styles.mjs` 的 `PAGES`）单独打包：先是页面的样式表、按原来的顺序，再是它的脚本；脚本里又 import 了页面已有的样式表，当作已经有了（和这台 Mac 上一样，不挪到后面去）。打包好、和现在的代码对得上（`sourceStamp`：src/、packages/、plugins/、编辑器源码的文件数、大小、最后修改时间）时，页面换成打包好的文件（`/retainnote-client/…`，按内容起名，浏览器一直缓存）；对不上就照旧给源码版，同时重新打包，代码一改（Vite 的 watcher）三秒后再打包。没有 Vite 的热更新：RetainNote 的代码改了，已经打开的页面不会自己变，过几秒刷新（⌘R）就是新的；小程序文件改了靠 `/api/retainnote/events` 的 `app-changed` 事件让它的窗口重新载入。

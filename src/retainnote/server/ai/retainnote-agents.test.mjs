@@ -93,7 +93,6 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 	// What the RetainNote added, not taken for the title.
 	assert.equal(retainnoteTell.untold(withContext('上下文', where)), '上下文\n\n');
 	// Said before 2026-11-23 (a conversation of then, imported or gone on with): its old mark, as well known.
-	assert.equal(retainnoteTell.untold('上下文\n\n<studio-context>\n当前打开的文章：《方法》\n</studio-context>'), '上下文\n\n');
 });
 
 test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {

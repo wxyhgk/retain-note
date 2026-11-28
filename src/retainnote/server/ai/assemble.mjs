@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -19,7 +20,7 @@ import { NoticeInbox } from '../notify/notice-inbox.mjs';
 import { Notifier } from '../notify/notifier.mjs';
 import { QQLink, untoldNotices } from '../notify/qq-link.mjs';
 import { SessionNotices } from '../notify/session-notices.mjs';
-import { retainnoteEnv, ownEnv, LEGACY_SETTINGS_FILE } from '../own-names.mjs';
+import { retainnoteEnv, ownEnv } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
 import { AiUsage } from './ai-usage.mjs';
 import { agentDispatch } from './automation-dispatch.mjs';
@@ -90,16 +91,24 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const inProcess = async (env) => {
 		const id = ownEnv('CONVERSATION', env);
 		const { piInProcess } = await import('./pi-agent.mjs');
+		const settingsRoot = dirname(settingsFile);
+		// Protect remaining copies of private settings alongside the active file.
+		const settingsNames = await readdir(settingsRoot);
+		const privateFiles = [
+			settingsFile,
+			resolve(settingsRoot, '.retainnote-rule-extensions'),
+			...settingsNames.filter((name) => name.startsWith('.') && name.endsWith('-settings.json') && resolve(settingsRoot, name) !== settingsFile)
+				.map((name) => resolve(settingsRoot, name)),
+		];
 		return piInProcess(env, {
 			capabilities,
 			bashSandbox: {
-				roots: [...new Set([blogRoot, dirname(settingsFile)])],
-				privateFiles: [settingsFile, resolve(dirname(settingsFile), LEGACY_SETTINGS_FILE), resolve(dirname(settingsFile), '.retainnote-rule-extensions')],
+				roots: [...new Set([blogRoot, settingsRoot])],
+				privateFiles,
 				protectedPaths: [
-					settingsFile, resolve(dirname(settingsFile), '.retainnote-rule-extensions'),
-					resolve(dirname(settingsFile), LEGACY_SETTINGS_FILE),
+					...privateFiles,
 					resolve(projectRoot, '.git'), resolve(projectRoot, '.retainnote-local.json'),
-					resolve(dirname(settingsFile), '.retainnote-cache'), resolve(projectRoot, '.retainnote-cache'),
+					resolve(settingsRoot, '.retainnote-cache'), resolve(projectRoot, '.retainnote-cache'),
 					resolve(projectRoot, 'src'), resolve(projectRoot, 'packages'), resolve(projectRoot, 'plugins'),
 					resolve(projectRoot, 'bin'), resolve(projectRoot, 'tools'), resolve(projectRoot, 'node_modules'),
 					resolve(projectRoot, 'third_party'), resolve(projectRoot, 'package.json'), resolve(projectRoot, 'package-lock.json'),

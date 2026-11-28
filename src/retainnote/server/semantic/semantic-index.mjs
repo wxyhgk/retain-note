@@ -8,7 +8,7 @@ import { chunkEmbeddingInput, chunkMarkdown, embeddingMarkdown } from './chunker
 import { embedInputs, embeddingsUrl, EmbeddingError } from './embedding-client.mjs';
 import { computeIndexPlan, diffChunks } from './index-plan.mjs';
 import { SemanticStore } from './semantic-store.mjs';
-import { cacheFolderNow } from '../own-names.mjs';
+import { cacheFolder } from '../own-names.mjs';
 
 /**
  * 按意思搜: the notes (blog/), the drive's files as text (drive-text.mjs) and the AI panel's conversations (chats/) cut
@@ -35,7 +35,7 @@ const CHAT_ID = /^chat-\d{8}-\d{6}(-\d+)?$/u;
 const MARKDOWN_TEXT = new Set(['.md', '.markdown', '.docx', '.pptx', '.xlsx', '.xlsm', '.xls', '.ods']);
 
 /** Where the index is kept: the notes' `.retainnote-cache/` (out of git), as the browser tests' beside their blog. */
-export const semanticIndexFile = (privateRoot) => cacheFolderNow(privateRoot, 'semantic-index.sqlite');
+export const semanticIndexFile = (privateRoot) => cacheFolder(privateRoot, 'semantic-index.sqlite');
 
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 

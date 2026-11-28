@@ -86,7 +86,7 @@ test('a checkpoint kept before the rename still describes files omitted from its
 	const git = (args, input) => execFileSync('git', ['--git-dir', checkpoints.gitDir, ...args], { encoding: 'utf8', input });
 	const entries = git(['ls-tree', tree]);
 	assert.match(entries, /\.retainnote-not-copied\.json/u);
-	const previous = git(['mktree'], entries.replace('.retainnote-not-copied.json', '.studio-not-copied.json')).trim();
+	const previous = git(['mktree'], entries.replace('.retainnote-not-copied.json', '.previous-not-copied.json')).trim();
 	assert.deepEqual(await checkpoints.changes(previous, tree), []);
 
 	await writeFile(plot, 'second, larger');

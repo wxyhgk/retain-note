@@ -39,7 +39,7 @@ my-notes/
 └── chats/ repos/ .retainnote-settings.json …   RetainNote 自己生成，别提交
 ```
 
-RetainNote 会迁移已有的旧版路径配置。没有配置时使用当前文件夹（`blog/` 等已在 `.gitignore`）。
+没有配置时，RetainNote 使用当前文件夹（`blog/` 等已在 `.gitignore`）。
 
 ## 运行和测试
 

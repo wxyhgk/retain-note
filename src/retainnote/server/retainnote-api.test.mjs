@@ -75,7 +75,7 @@ test('the API answers only under /api/retainnote/', async (t) => {
 	const { response } = await get(middleware, '/api/retainnote/articles/api-note/files/assets/nested/water.xyz');
 	assert.equal(response.statusCode, 200);
 	assert.equal(response.body.toString('utf8'), '3\nwater\n');
-	for (const url of ['/api/retainnotex/articles', '/api/studio/articles']) {
+	for (const url of ['/api/retainnotex/articles', '/api/notes/articles']) {
 		let passed = false;
 		await middleware({ url, method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } }, fakeResponse(), () => { passed = true; });
 		assert.equal(passed, true, url);

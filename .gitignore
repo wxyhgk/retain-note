@@ -29,11 +29,9 @@ test-results-mac.log
 playwright-report/
 
 # this machine's own: where the notes are (notes-root.mjs)
-.retainnote-local.json
-.studio-local.json
+.*-local.json
 # what the RetainNote builds for itself (the server's address, RetainMol's page, checkpoints of apps)
-.retainnote-cache/
-.studio-cache/
+.*-cache/
 # where a project app is on this machine (apps/<名字>/app.local.json)
 apps/*/app.local.json
 
@@ -44,10 +42,7 @@ apps/*/app.local.json
 /repos/
 /templates/
 /.retainnote-rule-extensions/
-.retainnote-trash/
-.studio-trash/
-.retainnote-settings.json
-.studio-settings.json
-.retainnote-jobs.json
-.studio-jobs.json
+.*-trash/
+.*-settings.json
+.*-jobs.json
 .agents/memory/

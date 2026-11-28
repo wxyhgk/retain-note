@@ -41,7 +41,7 @@ test('the space taken, by kind, and the biggest files, each counted once', async
 		appsRoot: join(root, 'apps'),
 		reposRoot: join(root, 'repos'),
 		trashRoot: join(root, '.retainnote-trash'),
-		notesCaches: [join(root, 'blog', '.retainnote-cache'), join(root, 'blog', '.studio-cache')],
+		notesCaches: [join(root, 'blog', '.retainnote-cache')],
 		driveText: join(root, 'drive', '.retainnote-text'),
 		codeCaches: [join(root, 'code', '.retainnote-cache'), join(root, 'blog', '.retainnote-cache')],
 	});

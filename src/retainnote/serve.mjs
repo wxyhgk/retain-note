@@ -15,7 +15,7 @@ import { desktopReview as readDesktopReview } from './server/capabilities/deskto
 import { notesRoot } from './server/notes-root.mjs';
 import retainnoteDev from '../plugins/retainnote-dev.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { moveOldCache, ownEnv } from './server/own-names.mjs';
+import { ownEnv } from './server/own-names.mjs';
 
 /**
  * The RetainNote on a server of its own: Vite's, with the RetainNote's parts (retainnote-dev.mjs: its API, the files of articles
@@ -178,8 +178,6 @@ function retainnotePages(root, builds, client) {
  * @returns {Promise<{ server: import('vite').ViteDevServer, url: string, close(): Promise<void> }>}
  */
 export async function startRetainNote({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {}, desktopReview } = {}) {
-	// Migrate the code and notes caches before any part of the server opens them.
-	for (const folder of new Set([resolve(root), notesRoot(root)])) moveOldCache(folder);
 	// The RetainNote built for other devices; the browser tests' built once before they start (RETAINNOTE_CLIENT_DIR).
 	const builds = new ClientBuilds({ root, ...(ownEnv('CLIENT_DIR') ? { folder: resolve(ownEnv('CLIENT_DIR')), fixed: true } : {}) });
 	// Served built here too: built now, out of the way (a process of its own, behind the author's), for the first page.
