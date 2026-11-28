@@ -126,12 +126,17 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		if (selectionChangedInEditor) currentSelection = retainnote.editor.hasSelection() ? retainnote.editor.selectedWords() : '';
 		aiPanel.currentContext(currentArticle, currentSelection);
 	}
-	const articleEditor = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
-	retainnote.session.subscribe(updateCurrentContext);
-	document.addEventListener('selectionchange', updateCurrentContext);
-	articleEditor?.addEventListener('mouseup', updateCurrentContext);
-	articleEditor?.addEventListener('keyup', updateCurrentContext);
-	updateCurrentContext();
+	let contextTracking = false;
+	function startContextTracking(): void {
+		if (contextTracking) return;
+		contextTracking = true;
+		const articleEditor = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
+		retainnote.session.subscribe(updateCurrentContext);
+		document.addEventListener('selectionchange', updateCurrentContext);
+		articleEditor?.addEventListener('mouseup', updateCurrentContext);
+		articleEditor?.addEventListener('keyup', updateCurrentContext);
+		updateCurrentContext();
+	}
 	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
 	provideModels(aiPanel.models);
 
@@ -375,6 +380,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 
 	return {
 		aiPanel,
+		startContextTracking,
 		chatList,
 		openChat,
 		openLatestChat,

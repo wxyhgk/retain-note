@@ -40,7 +40,7 @@ export function settingRoutes(api, { localeSettings, appearanceSettings, project
 	api.put('/settings/appearance', async ({ request, json }) => {
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('请在 RetainNote 桌面端修改外观'));
 		const { seed, appearance } = (await json()) ?? {};
-		return (await appearanceSettings.set(appearance, { seed: seed === true })).after;
+		return { ...(await appearanceSettings.set(appearance, { seed: seed === true })).after, canWrite: true };
 	});
 	let started = null;
 	api.post('/started', async () => {

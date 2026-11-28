@@ -738,6 +738,7 @@ const session = new ArticleSession(
 	},
 	testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 );
+chat.startContextTracking();
 // Not while an article is being shown: its files are read once it is (a book's take a while).
 session.subscribe(() => saveState !== 'loading' && filePanel.sourceChanged());
 

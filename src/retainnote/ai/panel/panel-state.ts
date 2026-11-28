@@ -91,7 +91,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		conversation: null,
 		items: [],
 		jumpToItem: null,
-		currentContext: { article: host.article(), selection: '' },
+		currentContext: { article: null, selection: '' },
 		starting: false,
 		status: { text: '', error: false },
 		full: false,
