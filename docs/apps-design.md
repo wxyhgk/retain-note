@@ -118,7 +118,9 @@ RetainNote 怎么跑它：
 | React 模板 | 在与代码仓分开的笔记目录新建 React 应用，应用能启动并调用类型化的数据接口 |
 | AI 控制 | 导入包含错误的 CSV 后关闭应用窗口，Pi 取得与界面一致的记录号、列名和问题类型。在同一对话验证停用后重新发现及直接调用均失败。新增、更改和移除清单能力均即时反映在宿主的能力包列表 |
 
-在 `010fe7d` 上，相关后端测试 47 项通过，CSV 控制面在隔离 Chromium 和 Playwright WebKit 各通过 1 项。应用数据跨窗口、页面热重载和 React 模板在集成分支上另有两种浏览器各 3 项通过。CSV 测试使用进程内 Pi 和本地模型替身，原生 RetainNote.app 待实测。
+在 `010fe7d` 上，相关后端测试 47 项通过，CSV 控制面在隔离 Chromium 和 Playwright WebKit 各通过 1 项。应用数据跨窗口、页面热重载和 React 模板在集成分支上另有两种浏览器各 3 项通过。CSV 控制面测试使用进程内 Pi 和本地模型替身。
+
+合入 `main` 的 `cd897e3` 已在 macOS 15.3.1 的独立 RetainNote.app 副本上冒烟。原生 WKWebView 导入两条 CSV 记录，关闭窗口后重开，文件名和三项预检问题均恢复。测试使用独立服务和临时笔记。
 
 ```sh
 node --test src/retainnote/server/apps/*.test.mjs src/retainnote/server/capabilities/*.test.mjs
