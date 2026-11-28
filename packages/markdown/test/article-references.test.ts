@@ -133,3 +133,9 @@ test('a name a bare link cannot hold is encoded', () => {
 	assert.equal(result.source, '![a](./img/my%20plot%20(1).png)\n');
 	assert.deepEqual([...referencedPaths(result.source)], ['img/my plot (1).png']);
 });
+
+test('both structure comparison paths follow a file or folder rename', () => {
+	const source = '> ```compare\r\n> @file ./assets/run/ref structure.xyz\r\n>\r\n> @file ./assets/run/target.out\r\n> ```\r\n';
+	assert.deepEqual([...referencedPaths(source)], ['assets/run/ref structure.xyz', 'assets/run/target.out']);
+	assert.equal(rewriteMovedReferences(source, 'assets/run', 'assets/final').source, source.replaceAll('assets/run', 'assets/final'));
+});
