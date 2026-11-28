@@ -5,6 +5,8 @@ import { openBlockSheet, type OpenSheet, type SheetTab } from '@blog/ui/block-sh
 import { element } from '@blog/ui/dom.ts';
 
 import { qcDescribe, qcProblem, qcProgramLabel, qcStructure } from './qc-card.mjs';
+import { pathData } from './qc-path-data.mjs';
+import { pathTab, type PublishedPath } from './qc-path.ts';
 import { excitedSpectrum } from './qc-spectrum.ts';
 
 /**
@@ -94,11 +96,12 @@ export function drawOutput(root: HTMLElement, text: string, url: string, name: s
 	root.replaceChildren(head, element('pre', 'job-log-text qc-output', shown.join('\n')));
 }
 
-export type QcSheet = { title: string; result: QcOutput | null; text: string | null; url: string; name: string; problem?: string | null; extraTabs?: SheetTab[] };
+export type QcSheet = { title: string; result: QcOutput | null; text: string | null; url: string; name: string; trajectory?: PublishedPath | null; problem?: string | null; extraTabs?: SheetTab[] };
 
-/** Its sheet: 结果, 输出 (and what the RetainNote adds: 设置). */
+/** Result, optional trajectory and output, plus RetainNote's settings. */
 export function openQcSheet(sheet: QcSheet): OpenSheet {
 	const { result, text } = sheet;
+	const trajectory = sheet.trajectory?.data ?? pathData(result?.path ?? null);
 	return openBlockSheet({
 		kind: result ? qcProgramLabel(result) : t('计算结果'),
 		title: sheet.title,
@@ -116,6 +119,7 @@ export function openQcSheet(sheet: QcSheet): OpenSheet {
 					return () => scope.abort();
 				},
 			},
+			...(trajectory ? [pathTab(trajectory, sheet.trajectory?.chart)] : []),
 			...(text === null ? [] : [{ key: 'output', label: t('输出'), draw: (panel: HTMLElement) => drawOutput(panel, text, sheet.url, sheet.name) }]),
 			...(sheet.extraTabs ?? []),
 		],

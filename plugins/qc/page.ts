@@ -3,6 +3,7 @@ import type { Context } from '@blog/kernel/index.mjs';
 import type {} from '@blog/kernel/page.ts';
 
 import { openQcSheet, paintPicture } from './qc-sheet.ts';
+import { publishedPath } from './qc-path.ts';
 import './qc.css';
 
 /**
@@ -29,7 +30,7 @@ export function apply(ctx: Context): void {
 					text = null;
 				}
 				const result = text === null ? null : parseQcOutput(text);
-				openQcSheet({ title, result, text, url, name: path.replace(/^.*\//u, ''), problem: text === null ? `读不到 ${path}` : '认不出是 Gaussian 或 ORCA 的输出' }); // i18n-ignore: the blog's page
+				openQcSheet({ title, result, text, url, name: path.replace(/^.*\//u, ''), trajectory: publishedPath(card), problem: text === null ? `读不到 ${path}` : '认不出是 Gaussian 或 ORCA 的输出' }); // i18n-ignore: the blog's page
 			};
 			card.tabIndex = 0;
 			card.setAttribute('role', 'button');

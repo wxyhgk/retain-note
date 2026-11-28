@@ -5,9 +5,14 @@
  * commit), a chunk of its own loaded when a molecule is first drawn.
  */
 
-import type { FastMolViewer } from '../third-party/fast-mol/fast-mol-viewer.js';
+import type { FastMolViewer as VendorViewer } from '../third-party/fast-mol/fast-mol-viewer.js';
 
-export type { FastMolViewer };
+export type FastMolViewer = VendorViewer & {
+	/** The current geometry in a multi-frame load, indexed from zero. */
+	readonly playback: { readonly frameCount: number; frame: number };
+	/** Whether to recalculate bonds from the current frame's geometry. */
+	readonly display: { bondsPerFrame: boolean };
+};
 
 let loading: Promise<typeof import('../third-party/fast-mol/fast-mol-viewer.js')> | null = null;
 
@@ -35,7 +40,7 @@ export function pageInk(): string {
 export async function createMoleculeViewer(root: HTMLElement, signal?: AbortSignal): Promise<FastMolViewer> {
 	const { createViewer } = await loadFastMol();
 	signal?.throwIfAborted();
-	const viewer = createViewer(root);
+	const viewer = createViewer(root) as FastMolViewer;
 	// Still, as the author saved it: fast-mol turns a molecule by itself unless told not to.
 	viewer.set({ background: pageBackground(), autoRotate: false });
 	// Black, white and gray: fast-mol's arrows are red, which here says something went wrong.
@@ -49,6 +54,7 @@ export async function createMoleculeViewer(root: HTMLElement, signal?: AbortSign
 		// The page's colors change with its theme attribute, after the event.
 		cancelAnimationFrame(frame);
 		frame = requestAnimationFrame(() => {
+			if (!root.isConnected) return;
 			viewer.set({ background: pageBackground() });
 			viewer.modes.arrowColor = pageInk();
 		});
