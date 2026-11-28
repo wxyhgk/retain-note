@@ -254,6 +254,11 @@ function aiWindow(): void {
 	// ⚙ here: 设置 › AI › 模型和账号 in this window, telling this panel what was saved.
 	provideModels(panel.models);
 	line.on((event, data) => {
+		if (event === 'ai-paste' && typeof data.text === 'string') {
+			panel.attach(data.text);
+			window.focus();
+			return;
+		}
 		if (event !== 'ai-note' || !data.article) return;
 		panel.attachArticle(data.article as ArticleRef, (data.selection as NoteSelection | null) ?? undefined);
 		window.focus();

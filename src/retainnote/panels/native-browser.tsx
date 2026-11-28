@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, MessageSquarePlus, RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -11,8 +11,11 @@ type Action =
 	| { kind: 'status' | 'back' | 'forward' | 'reload' | 'openOutside' }
 	| { kind: 'place'; bounds: Bounds | null }
 	| { kind: 'navigate'; url: string; bounds: Bounds };
-type BrowserState = { url: string | null };
-type Invoke = (command: string, args: { action: Action }) => Promise<BrowserState>;
+type BrowserState = { url: string | null; selection_available?: boolean };
+type Invoke = {
+	(command: 'sidebar_browser', args: { action: Action }): Promise<BrowserState>;
+	(command: 'sidebar_browser_selection'): Promise<string>;
+};
 
 const URL_CHANGED = 'retainnote-browser-url';
 
@@ -29,11 +32,12 @@ function boundsOf(surface: HTMLElement): Bounds | null {
 	return { x, y, width, height };
 }
 
-function Browser({ send, pane }: { send(action: Action): Promise<BrowserState>; pane: HTMLElement }) {
+function Browser({ send, shareSelection, pane }: { send(action: Action): Promise<BrowserState>; shareSelection?: () => Promise<boolean>; pane: HTMLElement }) {
 	const surface = useRef<HTMLDivElement>(null);
 	const address = useRef<HTMLInputElement>(null);
 	const [url, setUrl] = useState<string | null>(null);
 	const [error, setError] = useState('');
+	const [sharing, setSharing] = useState(false);
 
 	useEffect(() => {
 		const host = surface.current!;
@@ -118,12 +122,26 @@ function Browser({ send, pane }: { send(action: Action): Promise<BrowserState>; 
 		run({ kind: 'navigate', url: target, bounds });
 	}
 
+	async function share() {
+		if (!shareSelection) return;
+		setError('');
+		setSharing(true);
+		try {
+			if (!(await shareSelection())) setError(t('请先在网页中选中文字'));
+		} catch {
+			setError(t('没能附上网页选区，请重试'));
+		} finally {
+			setSharing(false);
+		}
+	}
+
 	return <>
 		<form className="native-browser-bar" onSubmit={navigate}>
 			<button type="button" disabled={!url} title={t('后退')} aria-label={t('后退')} onClick={() => run({ kind: 'back' })}><ArrowLeft aria-hidden /></button>
 			<button type="button" disabled={!url} title={t('前进')} aria-label={t('前进')} onClick={() => run({ kind: 'forward' })}><ArrowRight aria-hidden /></button>
 			<button type="button" disabled={!url} title={t('重新加载')} aria-label={t('重新加载')} onClick={() => run({ kind: 'reload' })}><RotateCw aria-hidden /></button>
 			<input ref={address} aria-label={t('网址')} placeholder={t('输入网址')} spellCheck={false} autoComplete="off" onFocus={(event) => event.currentTarget.select()} />
+			{shareSelection && <button type="button" disabled={!url || sharing} title={t('把网页选区附到 AI 草稿')} aria-label={t('把网页选区附到 AI 草稿')} onClick={() => void share()}><MessageSquarePlus aria-hidden /></button>}
 			<button type="button" disabled={!url} title={t('在系统浏览器中打开')} aria-label={t('在系统浏览器中打开')} onClick={() => run({ kind: 'openOutside' })}><ExternalLink aria-hidden /></button>
 		</form>
 		{error && <p className="native-browser-error" role="alert">{error}</p>}
@@ -133,17 +151,23 @@ function Browser({ send, pane }: { send(action: Action): Promise<BrowserState>; 
 	</>;
 }
 
-export function registerNativeBrowser(register: (panel: RetainNotePanel) => void): void {
+export function registerNativeBrowser(register: (panel: RetainNotePanel) => void, attach: (text: string) => void): void {
 	const { __TAURI_INTERNALS__: desktop } = window as Window & { __TAURI_INTERNALS__?: { invoke: Invoke } };
 	if (!desktop?.invoke) return;
 	const send = (action: Action) => desktop.invoke('sidebar_browser', { action });
 	// An older desktop build has no command for the native view.
-	void send({ kind: 'status' }).then(() => register({
+	const shareSelection = async () => {
+		const text = await desktop.invoke('sidebar_browser_selection');
+		if (!text.trim()) return false;
+		attach(text);
+		return true;
+	};
+	void send({ kind: 'status' }).then((state) => register({
 		key: 'web-browser',
 		label: t('浏览器'),
 		draw(pane) {
 			const root = retainnoteRoot(pane, 'native-browser');
-			root.render(<Browser send={send} pane={pane} />);
+			root.render(<Browser send={send} pane={pane} shareSelection={state.selection_available ? shareSelection : undefined} />);
 			return () => root.unmount();
 		},
 	}), () => {});

@@ -1,7 +1,9 @@
 use std::net::IpAddr;
 
-use objc2::{msg_send, runtime::AnyObject};
-use objc2_foundation::NSProcessInfo;
+use block2::RcBlock;
+use objc2::{msg_send, runtime::AnyObject, MainThreadMarker};
+use objc2_foundation::{NSError, NSProcessInfo, NSString};
+use objc2_web_kit::{WKContentWorld, WKWebView};
 use serde::{Deserialize, Serialize};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, PermissionResponse, WebviewBuilder};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl};
@@ -55,6 +57,7 @@ impl Bounds {
 #[derive(Serialize)]
 pub(crate) struct BrowserState {
     url: Option<String>,
+    selection_available: bool,
 }
 
 fn browser_url(url: &Url) -> bool {
@@ -108,6 +111,7 @@ fn checked_url(value: &str) -> Result<Url, &'static str> {
 
 fn current(app: &AppHandle) -> BrowserState {
     BrowserState {
+        selection_available: true,
         url: app
             .get_webview(LABEL)
             .and_then(|webview| webview.url().ok())
@@ -184,6 +188,44 @@ fn authorized(main: &Webview) -> bool {
         && expected
             .as_ref()
             .is_some_and(|page| page.origin() == url.origin())
+}
+
+/// Read only the user's selection in the top document, using WebKit's isolated script world.
+#[tauri::command]
+pub(crate) async fn sidebar_browser_selection(webview: Webview) -> Result<String, &'static str> {
+    if !authorized(&webview) {
+        return Err("unauthorized");
+    }
+    let child = webview
+        .app_handle()
+        .get_webview(LABEL)
+        .filter(|child| child.url().is_ok_and(|url| browser_url(&url)))
+        .ok_or("no-page")?;
+    let (send, mut received) = tauri::async_runtime::channel(1);
+    child
+        .with_webview(move |view| {
+            let main = MainThreadMarker::new().expect("WebKit runs on the main thread");
+            let script = NSString::from_str(
+                "Array.from(window.getSelection()?.toString().trim() ?? '').slice(0, 12000).join('')",
+            );
+            let completion = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
+                let text = if error.is_null() {
+                    unsafe { value.as_ref() }.and_then(AnyObject::downcast_ref::<NSString>)
+                } else {
+                    None
+                };
+                let _ = send.try_send(text.map(ToString::to_string).ok_or("selection"));
+            });
+            unsafe {
+                let view = &*view.inner().cast::<WKWebView>();
+                let world = WKContentWorld::defaultClientWorld(main);
+                view.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
+                    &script, None, &world, Some(&completion),
+                );
+            }
+        })
+        .map_err(|_| "webview")?;
+    received.recv().await.ok_or("webview")?
 }
 
 #[tauri::command]

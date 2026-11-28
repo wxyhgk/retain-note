@@ -376,7 +376,7 @@ watchInbox({
 });
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
-registerNativeBrowser(sidePanel.registerTab);
+registerNativeBrowser(sidePanel.registerTab, chat.attachText);
 chat.restoreLayout();
 const terminal = createTerminalPane(shell.querySelector<HTMLElement>('#side-terminal')!, {
 	// A path in what it printed clicked: a page's file opened as 设置 › 打开文件 says (the page, for its index.md), the

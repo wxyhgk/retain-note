@@ -58,3 +58,42 @@ test('the native browser opens the address and yields to other panes and dialogs
 	await page.keyboard.press('Escape');
 	await expect.poll(placement).toEqual(expect.objectContaining({ width: expect.any(Number) }));
 });
+
+test('attaches the browser selection to the AI draft without submitting it', async ({ page }) => {
+	await page.addInitScript(() => {
+		let url: string | null = null;
+		let selection = '';
+		Object.assign(window, {
+			setBrowserSelection(text: string) { selection = text; },
+			__TAURI_INTERNALS__: {
+				async invoke(command: string, args?: { action: BrowserAction }) {
+					if (command === 'sidebar_browser_selection') return selection;
+					if (command !== 'sidebar_browser') throw new Error('Unknown command');
+					if (args?.action.kind === 'navigate') {
+						url = new URL(args.action.url!).href;
+						window.dispatchEvent(new CustomEvent('retainnote-browser-url', { detail: url }));
+					}
+					return { url, selection_available: true };
+				},
+			},
+		});
+	});
+	const prompts: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'POST' && request.url().endsWith('/prompt')) prompts.push(request.url());
+	});
+	await openRetainNote(page);
+	await page.locator(TAB).click();
+	const address = page.locator('#side-own-web-browser input');
+	await address.fill('example.org');
+	await address.press('Enter');
+	const share = page.getByRole('button', { name: '把网页选区附到 AI 草稿' });
+	await share.click();
+	await expect(page.getByRole('alert')).toHaveText('请先在网页中选中文字');
+
+	const excerpt = 'A selected sentence from the browser.';
+	await page.evaluate((text) => (window as Window & { setBrowserSelection?(text: string): void }).setBrowserSelection?.(text), excerpt);
+	await share.click();
+	await expect(page.locator('.ai-composer .ai-paste-chip')).toHaveAttribute('title', excerpt);
+	expect(prompts).toEqual([]);
+});

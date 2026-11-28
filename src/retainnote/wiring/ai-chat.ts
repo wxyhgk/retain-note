@@ -385,6 +385,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		showChat,
 		hold,
 		showAi,
+		attachText(text: string): void {
+			if (inWindow && windows) {
+				windows.tell('ai-paste', { text });
+				return;
+			}
+			showAi();
+			aiPanel.attach(text);
+		},
 		askNote,
 		answerWindow,
 		/** The line to the windows of their own: the AI's window shut, the AI is back here where it was. */

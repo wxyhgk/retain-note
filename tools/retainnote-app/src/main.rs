@@ -103,7 +103,10 @@ struct Place {
 fn main() {
     let app = tauri::Builder::default()
         .manage(State::default())
-        .invoke_handler(tauri::generate_handler![browser::sidebar_browser])
+        .invoke_handler(tauri::generate_handler![
+            browser::sidebar_browser,
+            browser::sidebar_browser_selection
+        ])
         .setup(|app| {
             app.set_menu(menu(app.handle())?)?;
             let window = open_window(app.handle())?;
