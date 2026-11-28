@@ -12,6 +12,8 @@ import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { byteRange, resourceContentType } from '../files/file-repository.mjs';
+import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
+import { officeKind } from '@blog/office/kinds.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
 
@@ -25,6 +27,7 @@ const CHATS_MAX = 3;
 const CHAT_WORDS_MAX = 32_000;
 /** The pictures an AI's answer may show from this machine, by extension. */
 const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif', '.bmp', '.heic', '.mp4', '.mov', '.m4v', '.webm', '.mp3', '.m4a', '.wav', '.aac', '.flac', '.ogg', '.opus', '.csv', '.tsv']);
 
 /**
  * The AI panel's conversations (@blog/agents/agent-sessions.mjs): the agents it can talk to (those with an ACP adapter) and the
@@ -248,10 +251,14 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		try {
 			const fallback = item.name.replace(/[^\x20-\x7e]|["\\]/gu, '_');
 			const name = encodeURIComponent(item.name.toWellFormed()).replace(/['()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-			const disposition = query.get('inline') === '1' && extname(item.name).toLowerCase() === '.pdf' ? 'inline' : 'attachment';
+			const extension = extname(item.name).toLowerCase();
+			const previewable = INLINE_MEDIA.has(extension) || officeKind(item.name) !== null || Boolean(textFileLanguage(item.name));
+			const disposition = query.get('inline') === '1' && previewable ? 'inline' : 'attachment';
 			response.setHeader('Content-Disposition', `${disposition}; filename="${fallback}"; filename*=UTF-8''${name}`);
 			const range = byteRange(request.headers.range, size);
-			await sendFile(response, { body: range === 'unsatisfiable' ? null : handle.createReadStream(range ?? {}), contentType: resourceContentType(item.name), size, range });
+			const previewTypes = { '.aac': 'audio/aac', '.flac': 'audio/flac', '.heic': 'image/heic', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg; codecs=opus', '.wav': 'audio/wav' };
+			const contentType = previewTypes[extension] ?? resourceContentType(item.name);
+			await sendFile(response, { body: range === 'unsatisfiable' ? null : handle.createReadStream(range ?? {}), contentType, size, range });
 		} finally {
 			await handle.close();
 		}

@@ -12,6 +12,8 @@ const pdfName = '计算结果 (终稿).pdf';
 const csvName = '数据.csv';
 const csv = 'step,energy\n1,-76.41\n';
 const report = new URL('./fixtures/office/report.pdf', import.meta.url);
+const workbook = new URL('./fixtures/office/report.docx', import.meta.url);
+const picture = new URL('./fixtures/plot.png', import.meta.url);
 
 test('a restored turn shows its generated files under the answer, with preview and download', async ({ page }) => {
 	const cwd = process.env.RETAINNOTE_BLOG_DIR!;
@@ -24,13 +26,21 @@ test('a restored turn shows its generated files under the answer, with preview a
 		const work = await fileWorkspace(note);
 		await writeFile(join(work, name), content);
 		await writeFile(join(work, csvName), csv);
+		await writeFile(join(work, '图.png'), await readFile(picture));
+		await writeFile(join(work, '损坏.png'), 'not a png');
+		await writeFile(join(work, '摘要.docx'), await readFile(workbook));
+		await writeFile(join(work, '结果.txt'), '计算完成');
 		const attachment = await keepGeneratedFile(note, name);
 		const table = await keepGeneratedFile(note, csvName);
+		const image = await keepGeneratedFile(note, '图.png');
+		const brokenImage = await keepGeneratedFile(note, '损坏.png');
+		const document = await keepGeneratedFile(note, '摘要.docx');
+		const textFile = await keepGeneratedFile(note, '结果.txt');
 		const now = new Date().toISOString();
 		const record: ConversationRecord = {
 			id, cwd, title: '对话附件测试', named: true, agent: { id: 'claude', name: 'Claude' }, acpSessionId: null,
 			created: now, updated: now, configOptions: [], slug: null, service: null, pageThrough: null,
-			items: [{ kind: 'user', id: 'user', text: '发一份报告' }, attachment, { kind: 'message', id: 'progress', text: '正在整理数据。' }, table, { kind: 'message', id: 'answer', text: '报告已生成。' }],
+			items: [{ kind: 'user', id: 'user', text: '发一份报告' }, attachment, { kind: 'message', id: 'progress', text: '正在整理数据。' }, table, image, brokenImage, document, textFile, { kind: 'message', id: 'answer', text: '报告已生成。' }],
 		};
 		await store.save(record);
 		await page.goto(`/retainnote?chat=${encodeURIComponent(id)}`);
@@ -45,7 +55,7 @@ async function checkFiles(page: Page, content: Buffer) {
 	const chat = page.locator('#chat-view');
 	const results = chat.getByRole('group', { name: '本轮产物' });
 	await expect(chat.locator('.ai-answer', { hasText: '报告已生成。' }).locator('xpath=following-sibling::*[1]').and(chat.locator('.ai-answer-files'))).toBeVisible();
-	await expect(results.getByRole('link')).toHaveCount(2);
+	await expect(results.getByRole('link')).toHaveCount(6);
 	const link = results.getByRole('link', { name: `下载 ${name}`, exact: true });
 	await expect(link).toBeVisible();
 	const href = (await link.getAttribute('href'))!;
@@ -68,7 +78,23 @@ async function checkFiles(page: Page, content: Buffer) {
 	await expect(csvSheet.getByRole('cell', { name: '-76.41' })).toBeVisible();
 	await csvSheet.getByRole('button', { name: '关闭' }).click();
 	const csvUrl = (await results.getByRole('link', { name: `下载 ${csvName}` }).getAttribute('href'))!;
-	expect((await page.request.get(`${csvUrl}?inline=1`)).headers()['content-disposition']).toMatch(/^attachment;/u);
+	expect((await page.request.get(`${csvUrl}?inline=1`)).headers()['content-disposition']).toMatch(/^inline;/u);
+	const imageUrl = (await results.getByRole('link', { name: '下载 图.png' }).getAttribute('href'))!;
+	const imageResponse = await page.request.get(`${imageUrl}?inline=1`);
+	expect(imageResponse.headers()['content-disposition']).toMatch(/^inline;/u);
+	expect(imageResponse.headers()['content-type']).toBe('image/png');
+	await results.getByRole('button', { name: /图\.png/u }).click();
+	await expect.poll(() => page.getByRole('dialog', { name: '图.png' }).locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+	await page.getByRole('dialog', { name: '图.png' }).getByRole('button', { name: '关闭' }).click();
+	await results.getByRole('button', { name: /损坏\.png/u }).click();
+	await expect(page.getByRole('dialog', { name: '损坏.png' })).toContainText('读不到图片 损坏.png');
+	await page.getByRole('dialog', { name: '损坏.png' }).getByRole('button', { name: '关闭' }).click();
+	await results.getByRole('button', { name: /摘要\.docx/u }).click();
+	await expect(page.getByRole('dialog', { name: '摘要.docx' }).locator('.office-document')).toBeVisible();
+	await page.getByRole('dialog', { name: '摘要.docx' }).getByRole('button', { name: '关闭' }).click();
+	await results.getByRole('button', { name: /结果\.txt/u }).click();
+	await expect(page.getByRole('dialog', { name: '结果.txt' }).locator('.file-preview-text')).toHaveText('计算完成');
+	await page.getByRole('dialog', { name: '结果.txt' }).getByRole('button', { name: '关闭' }).click();
 
 	const download = page.waitForEvent('download');
 	await link.click();
@@ -81,7 +107,7 @@ async function checkFiles(page: Page, content: Buffer) {
 	expect((await page.request.get(href.replace(/\/attachments\/[^/]+\//u, '/attachments/other-file/'))).status()).toBe(404);
 	await page.reload();
 	await expect(link).toBeVisible();
-	await expect(results.getByRole('link')).toHaveCount(2);
+	await expect(results.getByRole('link')).toHaveCount(6);
 }
 
 if (process.env.E2E_FILE_ACCEPTANCE === '1') {

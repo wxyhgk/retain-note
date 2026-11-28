@@ -2,9 +2,12 @@ import { t } from '@blog/i18n/index.mjs';
 import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
+import { drawOffice, officeBytes } from '@blog/office/render.ts';
+import '@blog/office/office.css';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';
 import { openArticleFileInApp, revealArticleFile } from '../api/client';
 import { drawFileHistory } from './file-history-view';
+import { parseDelimited } from './table-text';
 
 /**
  * What the RetainNote shows a file of the article as, opened in it (设置 › 打开文件 › 在 RetainNote 里打开): a PDF in the
@@ -25,36 +28,6 @@ export function previewKind(path: string): PreviewKind | null {
 	if (officeKind(path)) return 'office';
 	if (textFileLanguage(path)) return 'text';
 	return null;
-}
-
-/** The rows of a CSV or TSV file (quotes as CSV has them: a field in "", "" a quote in it), at most `limit`. */
-export function tableRows(text: string, separator: string, limit = 2000): string[][] {
-	const rows: string[][] = [];
-	let row: string[] = [];
-	let field = '';
-	let quoted = false;
-	for (let at = 0; at < text.length && rows.length < limit; at += 1) {
-		const character = text[at]!;
-		if (quoted) {
-			if (character === '"' && text[at + 1] === '"') {
-				field += '"';
-				at += 1;
-			} else if (character === '"') quoted = false;
-			else field += character;
-		} else if (character === '"' && field === '') quoted = true;
-		else if (character === separator) {
-			row.push(field);
-			field = '';
-		} else if (character === '\n' || character === '\r') {
-			if (character === '\r' && text[at + 1] === '\n') at += 1;
-			row.push(field);
-			rows.push(row);
-			row = [];
-			field = '';
-		} else field += character;
-	}
-	if (field || row.length) rows.push([...row, field]);
-	return rows;
 }
 
 type PreviewHost = {
@@ -103,16 +76,20 @@ const CHAT_TABLE_PREVIEW_BYTES = 256 * 1024;
 
 export function canPreviewChatFile(name: string, size: number): boolean {
 	const kind = previewKind(name);
-	return kind === 'pdf' || (kind === 'table' && size <= CHAT_TABLE_PREVIEW_BYTES);
+	if (!kind) return false;
+	if (kind === 'table') return size <= CHAT_TABLE_PREVIEW_BYTES;
+	if (kind === 'text') return size <= 1024 * 1024;
+	if (kind === 'office') return officeKind(name) !== 'old' && size <= 32 * 1024 * 1024;
+	return true;
 }
 
 export function openChatFilePreview(name: string, url: string): void {
 	const kind = previewKind(name);
-	if (kind !== 'pdf' && kind !== 'table') return;
+	if (!kind) return;
 	openBlockSheet({
 		kind: extension(name).toUpperCase(),
 		title: name,
-		tabs: [{ key: 'preview', label: t('预览'), wide: true, draw: (panel) => drawPreview(panel, kind, kind === 'pdf' ? `${url}?inline=1` : url, name, true) }],
+		tabs: [{ key: 'preview', label: t('预览'), wide: true, draw: (panel) => drawPreview(panel, kind, `${url}?inline=1`, name, true) }],
 	});
 }
 
@@ -134,6 +111,8 @@ function drawPreview(panel: HTMLElement, kind: PreviewKind, url: string, path: s
 	}
 	if (kind === 'image') return drawPicture(panel, fresh, path);
 	if (kind === 'table') void drawTable(panel, fresh, path, bounded);
+	if (kind === 'text') void drawText(panel, fresh, path);
+	if (kind === 'office') void drawOfficePreview(panel, fresh, path);
 }
 
 /** A picture: whole in the window at first; − + and 100% to look closer (scrolled about), a double-click to switch. */
@@ -141,6 +120,9 @@ function drawPicture(panel: HTMLElement, url: string, path: string): void {
 	const stage = document.createElement('div');
 	stage.className = 'file-preview-stage';
 	const picture = Object.assign(document.createElement('img'), { src: url, alt: path, draggable: false });
+	picture.addEventListener('error', () => {
+		stage.replaceChildren(Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('读不到图片 {path}', { path }) }));
+	});
 	stage.append(picture);
 	const bar = document.createElement('div');
 	bar.className = 'file-preview-bar';
@@ -204,7 +186,7 @@ async function drawTable(panel: HTMLElement, url: string, path: string, bounded:
 		return;
 	}
 	const limit = bounded ? 200 : 2000;
-	const rows = tableRows(text, extension(path) === 'tsv' ? '\t' : ',', limit + 1);
+	const rows = parseDelimited(text, extension(path) === 'tsv' ? '\t' : ',', { limit: limit + 1 });
 	const short = rows.length > limit || (bounded && rows.some((row) => row.length > 50));
 	const table = document.createElement('table');
 	table.className = 'file-preview-table';
@@ -218,4 +200,37 @@ async function drawTable(panel: HTMLElement, url: string, path: string, bounded:
 	scroller.append(table);
 	note.replaceWith(scroller);
 	if (short) panel.append(Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: bounded ? t('预览最多显示 200 行、50 列') : t('只显示了前 2000 行') }));
+}
+
+async function drawText(panel: HTMLElement, url: string, path: string): Promise<void> {
+	const note = Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('正在读 {path}…', { path }) });
+	panel.append(note);
+	try {
+		const response = await fetch(url, { cache: 'no-store' });
+		if (!response.ok) throw new Error(t('读不到 {path}', { path }));
+		const text = await response.text();
+		note.replaceWith(Object.assign(document.createElement('pre'), { className: 'file-preview-text', textContent: text }));
+	} catch (error) {
+		note.textContent = error instanceof Error ? error.message : String(error);
+	}
+}
+
+async function drawOfficePreview(panel: HTMLElement, url: string, path: string): Promise<void> {
+	const kind = officeKind(path);
+	if (!kind) return;
+	if (kind === 'old') {
+		panel.append(Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('{name} 是旧的 Office 格式，网页里打不开。可以下载后用 Word / PowerPoint 另存为新格式。', { name: path }) }));
+		return;
+	}
+	const note = Object.assign(document.createElement('p'), { className: 'file-editor-note', textContent: t('正在读 {path}…', { path }) });
+	panel.append(note);
+	try {
+		const bytes = await officeBytes(url);
+		const surface = document.createElement('div');
+		surface.className = 'file-preview-office';
+		await drawOffice(kind, bytes, surface, { width: Math.max(320, Math.min(1100, surface.clientWidth || 800)), start: true });
+		note.replaceWith(surface);
+	} catch (error) {
+		note.textContent = error instanceof Error ? error.message : String(error);
+	}
 }
