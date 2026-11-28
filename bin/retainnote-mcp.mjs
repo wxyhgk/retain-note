@@ -11,7 +11,7 @@ import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const path = { type: 'string', description: 'Absolute path in the live RetainNote control tree.' };
 const controls = [
-	['list', 'List live RetainNote control nodes. Start at /. ', { path }, []],
+	['list', 'List live RetainNote control nodes. Start at /.', { path }, []],
 	['read', 'Read the current value of a RetainNote control node.', { path }, ['path']],
 	['invoke', 'Call a read operation discovered in the RetainNote tree.', { id: { type: 'string' }, args: { type: 'object' } }, ['id', 'args']],
 	['write', 'Request a control write. This MCP connection has read-only access.', { path, value: {} }, ['path', 'value']],
