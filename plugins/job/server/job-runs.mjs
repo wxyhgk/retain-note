@@ -338,6 +338,18 @@ export class JobRuns {
 		return runs;
 	}
 
+	/** Public status fields for runs currently tracked by the scheduler. */
+	async active() {
+		const statuses = await Promise.all([...this.#entries.values()].map(async (entry) => {
+			const { slug, id, run } = entry;
+			const record = await this.#read(slug, id, run).catch(() => null);
+			if (!record) return null;
+			const { program, state, created, started, finished, exitCode } = record;
+			return { slug, id, run, program, state, created, started, finished, exitCode };
+		}));
+		return statuses.filter(Boolean);
+	}
+
 	/** Takes up the runs that were going when the RetainNote last stopped. */
 	async resume() {
 		let kept = {};

@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Tasks } from '@blog/process/tasks.mjs';
+import { CapabilityRegistry } from './registry.mjs';
+import { createPagesCapability } from './pages.mjs';
+import { createRuntimeStatusCapability } from './runtime-status.mjs';
+
+test('[TREE-02] page paths discover the existing read operations', async () => {
+	const registry = new CapabilityRegistry();
+	registry.register(createPagesCapability({
+		list: () => [{ slug: 'draft', title: 'Draft' }],
+		read: () => ({ source: '# Draft' }),
+	}));
+	const [, read] = registry.listControls('/pages');
+	assert.deepEqual(await registry.invoke(read.id, { slug: 'draft' }), { slug: 'draft', markdown: '# Draft', truncated: false });
+	await assert.rejects(registry.invoke(read.id, { slug: 'missing' }), { statusCode: 404 });
+});
+
+test('[TREE-03] task status follows work finishing and keeps private result fields out', async () => {
+	const tasks = new Tasks();
+	const registry = new CapabilityRegistry();
+	const first = Promise.withResolvers();
+	const second = Promise.withResolvers();
+	registry.register(createRuntimeStatusCapability({
+		tasks,
+		semantic: { describe: () => ({ configured: false, state: 'off', done: 0, total: 0, available: true, sources: 0, chunks: 0, failed: 0, error: 'private-path' }) },
+	}));
+	const a = tasks.start({ kind: 'compute', title: 'private command' }, () => first.promise);
+	const b = tasks.start({ kind: 'compute', title: 'other' }, () => second.promise);
+	const read = () => registry.readControl('/tasks/background');
+	const states = async () => (await read()).map(({ id, state, hasResult }) => [id, state, hasResult]);
+	assert.deepEqual(await states(), [[b.id, 'running', false], [a.id, 'running', false]]);
+	first.resolve({ secret: 'private-result' });
+	await first.promise;
+	assert.deepEqual(await states(), [[b.id, 'running', false], [a.id, 'done', true]]);
+	assert.doesNotMatch(JSON.stringify(await read()), /private/u);
+	assert.doesNotMatch(JSON.stringify(await registry.readControl('/settings/vector-index')), /private/u);
+	second.resolve();
+});

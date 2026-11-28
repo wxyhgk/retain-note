@@ -123,6 +123,9 @@ test('a run here: kept in the article with what was run, its output and results,
 	assert.equal(started.molecule, 'H2O');
 	assert.match(started.run, /^\d{8}-\d{6}$/u);
 	assert.equal(started.command, 'xtb input.xyz --opt tight --parallel 2');
+	assert.deepEqual((await runs.active()).map(({ slug, id, run, program }) => ({ slug, id, run, program })), [
+		{ slug: 'note', id: 'water-opt', run: started.run, program: 'xtb' },
+	]);
 	assert.equal(await readFile(join(article, 'assets/jobs/water-opt', started.run, 'input.xyz'), 'utf8'), WATER);
 
 	const done = await until(() => record(article, 'water-opt', started.run), (value) => value.state === 'done');

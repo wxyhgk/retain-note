@@ -153,6 +153,11 @@ export function createBrowserCapability({ readDocument = readPublicDocument, lau
 	return {
 		id: 'browser',
 		version: 1,
+		nodes: {
+			'/browser/read-text': { action: 'read_text' },
+			'/browser/snapshot': { action: 'snapshot' },
+			'/browser/screenshot': { action: 'screenshot' },
+		},
 		operations: {
 			read_text: operation(t('读取公开网页静态呈现的正文'), async (page) => textResult(await page.locator('body').innerText())),
 			snapshot: operation(t('读取公开网页静态呈现的无障碍结构'), async (page) => textResult(await page.locator('body').ariaSnapshot())),

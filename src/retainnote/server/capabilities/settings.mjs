@@ -67,17 +67,32 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 
 	const capability = {
 		id: 'settings',
-		version: appearanceSettings ? 3 : 1,
-		...(appearanceSettings && { nodes: {
-			'/settings/theme': {
-				read: 'read', write: 'set_theme', schema: { type: 'string', enum: [...THEMES] },
-				select: (settings) => settings.appearance.theme, input: (theme) => ({ theme }),
+		version: 4,
+		nodes: {
+			'/settings/locale': {
+				read: 'read', write: 'set_locale', schema: { type: 'string', enum: ['system', ...availableLocales().map(({ id }) => id)] },
+				select: ({ locale }) => locale.chosen, input: (locale) => ({ locale }),
 			},
-			'/settings/text-size': {
-				read: 'read', write: 'set_text_size', schema: { type: 'integer', enum: [...TEXT_SIZES] },
-				select: (settings) => settings.appearance.textSize, input: (textSize) => ({ textSize }),
-			},
-		} }),
+			...Object.fromEntries(KINDS.map((kind) => [`/settings/notifications/${kind}`, {
+				read: 'read', schema: { type: 'boolean' },
+				select: ({ notifications }) => notifications.kinds[kind],
+				...(Object.hasOwn(NOTICE_LABELS, kind) && { write: 'set_notifications', input: (enabled) => ({ kind, enabled }) }),
+			}])),
+			'/settings/image-model': { read: 'read', schema: { type: 'object' }, select: ({ imageModel }) => imageModel },
+			'/settings/embedding-model': { read: 'read', schema: { type: 'object' }, select: ({ embeddings }) => embeddings },
+			...(panelModels && { '/settings/chat-models': { read: 'read', schema: { type: 'object' }, select: ({ chatModels }) => chatModels } }),
+			...(pluginsShown && { '/plugins/enabled': { read: 'read', schema: { type: 'array', items: { type: 'object' } }, select: ({ plugins }) => plugins } }),
+			...(appearanceSettings && {
+				'/settings/theme': {
+					read: 'read', write: 'set_theme', schema: { type: 'string', enum: [...THEMES] },
+					select: (settings) => settings.appearance.theme, input: (theme) => ({ theme }),
+				},
+				'/settings/text-size': {
+					read: 'read', write: 'set_text_size', schema: { type: 'integer', enum: [...TEXT_SIZES] },
+					select: (settings) => settings.appearance.textSize, input: (textSize) => ({ textSize }),
+				},
+			}),
+		},
 		operations: {
 			read: {
 				description: 'Read appearance, enabled plugins, language, notification switches and model configuration status. Credentials and service URLs are omitted.',

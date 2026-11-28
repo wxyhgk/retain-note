@@ -36,6 +36,9 @@ import { retainnoteBlogRoot } from '../retainnote/server/articles/page-version.m
 import { atomicWriteText } from '../retainnote/server/files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
 import { RuleExtensions } from '../retainnote/server/capabilities/rule-extensions.mjs';
+import { createBrowserCapability } from '../retainnote/server/capabilities/browser.mjs';
+import { createPagesCapability } from '../retainnote/server/capabilities/pages.mjs';
+import { createRuntimeStatusCapability } from '../retainnote/server/capabilities/runtime-status.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
@@ -336,6 +339,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				driveText,
 				warn: (message) => server.config.logger.warn(`[retainnote] ${message}`),
 			});
+			ai.parts.capabilities.register(createBrowserCapability());
+			ai.parts.capabilities.register(createPagesCapability(articles));
+			ai.parts.capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
 			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
 			const unwatchPages = watcher.subscribe(() => semantic.schedule());
 			let chatsWatcher = null;

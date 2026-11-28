@@ -31,11 +31,12 @@ function fixture() {
 test('[VFS-01] discovers live settings and reads their typed values', async () => {
 	const { registry } = fixture();
 	assert.deepEqual(registry.listControls(), [{ path: '/settings', kind: 'directory' }]);
-	assert.deepEqual(registry.listControls('/settings').map(({ path, schema, version, writable }) => [path, schema.type, version, writable]), [
-		['/settings/text-size', 'integer', 3, true],
-		['/settings/theme', 'string', 3, true],
+	const appearance = registry.listControls('/settings').filter(({ path }) => ['/settings/text-size', '/settings/theme'].includes(path));
+	assert.deepEqual(appearance.map(({ path, schema, version, writable }) => [path, schema.type, version, writable]), [
+		['/settings/text-size', 'integer', 4, true],
+		['/settings/theme', 'string', 4, true],
 	]);
-	assert.deepEqual(registry.listControls('/settings/text-size'), [registry.listControls('/settings')[0]]);
+	assert.deepEqual(registry.listControls('/settings/text-size'), [appearance[0]]);
 	assert.ok(registry.listControls('/settings', { readOnly: true }).every((node) => !node.writable));
 	assert.equal(await registry.readControl('/settings/theme'), 'light');
 	assert.equal(await registry.readControl('/settings/text-size'), 16);

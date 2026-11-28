@@ -8,6 +8,10 @@ export function createPagesCapability(articles) {
 	return {
 		id: 'pages',
 		version: 1,
+		nodes: {
+			'/pages/list': { action: 'list' },
+			'/pages/read': { action: 'read' },
+		},
 		operations: {
 			list: {
 				description: 'Find accessible note titles and slugs by a search term.',
