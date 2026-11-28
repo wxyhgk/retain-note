@@ -11,6 +11,7 @@ test('CSV as rows: quotes, quoted commas and newlines, CRLF, empty rows at the e
 		['a "b"', 'x\ny'],
 	]);
 	assert.deepEqual(parseDelimited('a\tb\n1\t2', '\t'), [['a', 'b'], ['1', '2']]);
+	assert.deepEqual(parseDelimited('a,b\n1,2\n3,4', ',', { limit: 2 }), [['a', 'b'], ['1', '2']]);
 });
 
 test('rows as a Markdown table, numbers to the right', () => {

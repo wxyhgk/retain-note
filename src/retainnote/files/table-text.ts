@@ -4,14 +4,14 @@
  */
 
 /** The rows and cells of delimited text, quotes as CSV has them (`"a, b"`, `""` for a quote). */
-export function parseDelimited(text: string, delimiter = ',', { strict = false } = {}): string[][] {
+export function parseDelimited(text: string, delimiter = ',', { strict = false, limit = Infinity }: { strict?: boolean; limit?: number } = {}): string[][] {
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let cell = '';
 	let quoted = false;
 	let closedQuote = false;
 	const source = text.replace(/^﻿/u, '');
-	for (let at = 0; at < source.length; at += 1) {
+	for (let at = 0; at < source.length && rows.length < limit; at += 1) {
 		const char = source[at]!;
 		if (quoted) {
 			if (char === '"' && source[at + 1] === '"') {
@@ -41,7 +41,7 @@ export function parseDelimited(text: string, delimiter = ',', { strict = false }
 		} else cell += char;
 	}
 	if (strict && quoted) throw new SyntaxError('Unclosed CSV quote');
-	if (cell !== '' || row.length || strict && closedQuote) {
+	if (rows.length < limit && (cell !== '' || row.length || strict && closedQuote)) {
 		row.push(cell);
 		rows.push(row);
 	}
