@@ -112,6 +112,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		attention: (what) => wanted(what),
 	});
 	let currentSelection = '';
+	let currentSelectionLines: { start: number; end: number } | null = null;
 	let currentSelectionArticle: string | null = null;
 	function updateCurrentContext(): void {
 		const editorRoot = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
@@ -121,10 +122,16 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		if (currentSelectionArticle !== currentArticle?.slug) {
 			currentSelectionArticle = currentArticle?.slug ?? null;
 			currentSelection = '';
+			currentSelectionLines = null;
 		}
 		const selectionChangedInEditor = Boolean(anchor && editorRoot?.contains(anchor));
-		if (selectionChangedInEditor) currentSelection = retainnote.editor.hasSelection() ? retainnote.editor.selectedWords() : '';
-		aiPanel.currentContext(currentArticle, currentSelection);
+		if (selectionChangedInEditor) {
+			currentSelection = retainnote.editor.hasSelection() ? retainnote.editor.selectedWords() : '';
+			const marked = currentSelection ? retainnote.editor.markSelection() : null;
+			const lines = marked && currentArticle ? sourceLinesOf(retainnote.session.current.source, marked) : null;
+			currentSelectionLines = lines ? { start: lines.start, end: lines.end } : null;
+		}
+		aiPanel.currentContext(currentArticle, currentSelection, currentSelectionLines);
 	}
 	let contextTracking = false;
 	function startContextTracking(): void {
