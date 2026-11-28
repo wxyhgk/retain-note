@@ -1,5 +1,6 @@
 import { constants } from 'node:fs';
-import { lstat, mkdir, open } from 'node:fs/promises';
+import { lstat, mkdir, open, rename, rm, writeFile } from 'node:fs/promises';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { extname, join } from 'node:path';
 
 import { openGeneratedFile, openUploadedFile } from '@blog/agents/attachments.mjs';
@@ -81,6 +82,74 @@ export class RuleExtensions {
 		return join(this.folder, digest + '.json');
 	}
 
+	async #save(approved) {
+		await this.#checkFolder(true);
+		const path = join(this.folder, 'approved.json');
+		const temp = path + '.' + randomUUID();
+		const key = await this.#approvalKey(true);
+		try {
+			const active = [...approved.values()].filter((entry) => entry.dispose).map(({ pack, digest }) => ({ id: pack.id, digest }));
+			const signature = createHmac('sha256', key).update(JSON.stringify(active)).digest('hex');
+			await writeFile(temp, JSON.stringify({ active, signature }), { flag: 'wx', mode: 0o600 });
+			await rename(temp, path);
+		} finally {
+			await rm(temp, { force: true }).catch(() => {});
+		}
+	}
+
+	async #approvalKey(create = false) {
+		const path = join(this.folder, 'approval-key');
+		if (create) await writeFile(path, randomBytes(32), { flag: 'wx', mode: 0o600 }).catch((error) => {
+			if (error.code !== 'EEXIST') throw error;
+		});
+		const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+		try {
+			const stat = await handle.stat();
+			if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 32 || (stat.mode & 0o077)) throw new Error('Invalid approval key');
+			const key = Buffer.alloc(32);
+			if ((await handle.read(key, 0, 32, 0)).bytesRead !== key.length) throw new Error('Invalid approval key');
+			return key;
+		} finally {
+			await handle.close();
+		}
+	}
+
+	restore() {
+		return this.#serial(async () => {
+			let entries;
+			try {
+				await this.#checkFolder();
+				const handle = await open(join(this.folder, 'approved.json'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+				try {
+					const stat = await handle.stat();
+					if (!stat.isFile() || stat.nlink !== 1) return;
+					const { active, signature } = JSON.parse((await readBytes(handle, 8192, 'Approval list too large')).toString('utf8')) ?? {};
+					if (!Array.isArray(active) || typeof signature !== 'string' || !/^[a-f0-9]{64}$/u.test(signature)) return;
+					const expected = createHmac('sha256', await this.#approvalKey()).update(JSON.stringify(active)).digest();
+					if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return;
+					entries = active;
+				} finally {
+					await handle.close();
+				}
+			} catch (error) {
+				if (error.code === 'ENOENT' || error instanceof SyntaxError || error.statusCode === 413) return;
+				throw error;
+			}
+			if (!Array.isArray(entries) || entries.length > PACK_LIMIT) return;
+			for (const { id, digest } of entries.filter((entry) => entry && typeof entry === 'object')) {
+				if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/u.test(digest) || this.#approved.has(id)) continue;
+				try {
+					const { pack } = validateRulePack(await this.#verified(digest));
+					if (pack.id !== id) continue;
+					const dispose = this.#mount(pack, digest);
+					this.#approved.set(id, { pack, digest, dispose });
+				} catch {
+					// Only valid, previously approved content is mounted.
+				}
+			}
+		});
+	}
+
 	async #checkFolder(create = false) {
 		if (create) await mkdir(this.folder, { mode: 0o700 }).catch((error) => {
 			if (error.code !== 'EEXIST') throw error;
@@ -142,39 +211,58 @@ export class RuleExtensions {
 			const pending = this.#pending.get(id);
 			if (!pending || pending.digest !== digest) throw refuse(409, t('待批准的内容已变化，请刷新后重新审阅'));
 			const { pack } = validateRulePack(await this.#verified(digest));
-			const path = '/extensions/' + id;
-			const dispose = this.registry.register({
-				id: RULE_PACKAGE_PREFIX + id,
-				version: pack.version,
-				nodes: { [path + '/preflight']: { action: 'preflight' } },
-				operations: {
-					preflight: {
-						description: 'Check a research CSV in the current conversation against the approved rules for this extension. Return issue codes, record numbers and column names for the user.',
-						access: 'read',
-						inputSchema: {
-							type: 'object',
-							properties: { attachment: { type: 'string', minLength: 1, maxLength: 8192, description: 'Generated attachment ID or the exact uploaded CSV path shown in this conversation.' } },
-							required: ['attachment'],
-							additionalProperties: false,
-						},
-						execute: async ({ attachment }, context) => {
-							if (!context?.desktop) throw refuse(403, t('请在桌面对话中运行扩展'));
-							const verified = await this.#verified(digest);
-							return checkCsv(verified, await readCsv(context.session, attachment));
-						},
-					},
-				},
-			}, OWNER);
+			const previous = this.#approved.get(id);
+			const next = new Map(this.#approved);
+			next.set(id, { pack, digest, dispose: true });
+			await this.#save(next);
+			let dispose;
+			try {
+				dispose = this.#mount(pack, digest);
+			} catch (error) {
+				await this.#save(this.#approved);
+				throw error;
+			}
+			previous?.dispose?.();
 			this.#approved.set(id, { pack, digest, dispose });
 			this.#pending.delete(id);
 			return this.list();
 		});
 	}
 
+	#mount(pack, digest) {
+		const id = pack.id;
+		const path = '/extensions/' + id;
+		return this.registry.register({
+			id: RULE_PACKAGE_PREFIX + id,
+			version: pack.version,
+			nodes: { [path + '/preflight']: { action: 'preflight' } },
+			operations: {
+				preflight: {
+					description: 'Check a research CSV in the current conversation against the approved rules for this extension. Return issue codes, record numbers and column names for the user.',
+					access: 'read',
+					inputSchema: {
+						type: 'object',
+						properties: { attachment: { type: 'string', minLength: 1, maxLength: 8192, description: 'Generated attachment ID or the exact uploaded CSV path shown in this conversation.' } },
+						required: ['attachment'],
+						additionalProperties: false,
+					},
+					execute: async ({ attachment }, context) => {
+						if (!context?.desktop) throw refuse(403, t('请在桌面对话中运行扩展'));
+						const verified = await this.#verified(digest);
+						return checkCsv(verified, await readCsv(context.session, attachment));
+					},
+				},
+			},
+		}, OWNER);
+	}
+
 	disable(id, digest) {
-		return this.#serial(() => {
+		return this.#serial(async () => {
 			const active = this.#approved.get(id);
 			if (!active?.dispose || active.digest !== digest) throw refuse(409, t('启用的规则已变化，请刷新后再试'));
+			const next = new Map(this.#approved);
+			next.delete(id);
+			await this.#save(next);
 			active.dispose();
 			active.dispose = null;
 			return this.list();

@@ -272,6 +272,12 @@ export class CapabilityRegistry {
 		return true;
 	}
 
+	grantOptions() {
+		return this.list().filter(({ permission }) => permission === 'grant').map(({ id, description }) => ({
+			id, description, expiresAt: this.granted(id) ? this.#grants.get(id).expiresAt : null,
+		}));
+	}
+
 	#compatibleGrant(grant, operation, owner) {
 		return operation?.permission === 'grant' && grant.owner === owner && grant.access === operation.access &&
 			grant.schema === JSON.stringify(operation.inputSchema);

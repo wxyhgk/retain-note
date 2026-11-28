@@ -221,6 +221,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				}
 			};
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
+			await ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,

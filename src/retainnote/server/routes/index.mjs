@@ -1,5 +1,6 @@
 import { RetainNoteApi } from '../api.mjs';
 import { controlTreeRoutes } from './control-tree.mjs';
+import { capabilityGovernanceRoutes } from './capability-governance.mjs';
 import { aiRoutes } from './ai.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
@@ -72,6 +73,7 @@ import { webRoutes } from './web.mjs';
  * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['undo']} [undoCapabilitySetting]
  * @property {ReturnType<typeof import('../capabilities/settings.mjs').createSettingsCapability>['hasUndo']} [hasCapabilitySettingUndo]
  * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities
+ * @property {import('../capabilities/audit.mjs').CapabilityAudit} capabilityAudit
  * @property {import('../capabilities/package-settings.mjs').CapabilitySettings} capabilitySettings
  * @property {import('../capabilities/rule-extensions.mjs').RuleExtensions} ruleExtensions
  * @property {(token: unknown) => boolean} [desktopReview]
@@ -100,6 +102,7 @@ import { webRoutes } from './web.mjs';
 export function retainnoteApi(retainnote) {
 	const api = new RetainNoteApi();
 	controlTreeRoutes(api, retainnote.capabilities);
+	capabilityGovernanceRoutes(api, retainnote);
 	articleRoutes(api, retainnote);
 	articleFileRoutes(api, retainnote);
 	driveRoutes(api, retainnote);
