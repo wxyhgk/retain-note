@@ -70,7 +70,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .outline-pop a:hover { background: var(--surface-hover); color: rgb(var(--black)); }
 .outline-pop a[aria-current] { color: rgb(var(--black)); font-weight: 600; }
 /* A short line a heading, the lower levels shorter: their shape, not a ruler. The one the reader is in, dark. */
-.outline-marks { display: grid; justify-items: end; gap: 8px; width: 24px; padding: 8px 4px; pointer-events: auto; }
+.outline-marks { display: grid; justify-items: end; gap: 8px; width: 24px; max-height: min(68vh, 520px); box-sizing: border-box; padding: 8px 4px; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; }
 .outline-marks i { display: block; width: 16px; height: 2px; border-radius: 2px; background: rgba(var(--gray), 0.32); transition: background-color 120ms ease; }
 .outline-marks i.child { width: 9px; }
 .outline-marks i[data-current] { background: rgb(var(--gray-dark)); }
