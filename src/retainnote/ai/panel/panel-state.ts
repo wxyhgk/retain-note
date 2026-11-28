@@ -53,6 +53,7 @@ async function fitted(file: Blob): Promise<Blob> {
 }
 
 const CONVERSATION_KEY = 'retainnote.ai.conversation';
+const SHELL_SANDBOX_KEY = 'retainnote.ai.pi-shell-sandbox';
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
@@ -86,6 +87,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	const store: Store<PanelState> = createStore<PanelState>({
 		agents: [],
 		agent: '',
+		shellSandbox: remembered(SHELL_SANDBOX_KEY) === 'true',
 		conversation: null,
 		items: [],
 		jumpToItem: null,
@@ -177,7 +179,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		set({ starting: true });
 		say(t('正在启动 {name}…', { name: get().agents.find((entry) => entry.id === agent)?.name ?? 'AI' }));
 		// Listed (AI 问答) once something is said in it, not before.
-		const started = api.startConversation(agent).then(chosenAgain).then(
+		const started = api.startConversation(agent, { shellSandbox: get().shellSandbox }).then(chosenAgain).then(
 			(made) => {
 				if (starting === started) {
 					starting = null;
@@ -663,6 +665,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ agent });
 			if (get().conversation && get().items.length) void switchTo({ agent, provider: null, value: '', name: '' });
 			else void beginAfresh();
+		},
+		setShellSandbox(enabled: boolean): void {
+			remember(SHELL_SANDBOX_KEY, enabled ? 'true' : 'false');
+			set({ shellSandbox: enabled });
 		},
 		switchTo: (choice: ModelChoice) => void switchTo(choice),
 		currentService,

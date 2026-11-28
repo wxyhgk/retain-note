@@ -126,6 +126,15 @@ async function settled(): Promise<void> {
 
 const claude: ModelChoice = { agent: 'claude', provider: null, value: '', name: 'Claude Code' };
 
+test('the OS shell sandbox choice is remembered and attached to the next conversation', async () => {
+	const panel = await shownPanel();
+	panel.actions.setShellSandbox(true);
+	panel.actions.newConversation();
+	await settled();
+	assert.deepEqual(panel.named('startConversation').at(-1)?.slice(1), ['pi', { shellSandbox: true }]);
+	assert.equal(panel.kept.get('retainnote.ai.pi-shell-sandbox'), 'true');
+});
+
 test('the conversation kept from before is followed once the panel is on screen', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1']);

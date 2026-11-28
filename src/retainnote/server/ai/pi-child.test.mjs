@@ -25,18 +25,30 @@ test('pi in the RetainNote’s server: pi started again by its extensions is pi-
 	}
 });
 
-test('a subagent’s shell commands: what may not be done, and what the author would be asked first, refused; the rest let be', () => {
+test('a subagent runs unrestricted by default; a sandboxed conversation applies the command and article guards', async () => {
 	let hook = null;
 	retainnoteGuard({ on: (name, listener) => void (name === 'tool_call' && (hook = listener)) });
 	const run = (command) => hook({ toolName: 'bash', input: { command } }, { cwd: tmpdir() });
-	assert.equal(run('ls -la'), undefined);
-	assert.equal(hook({ toolName: 'read', input: { path: 'a' } }, {}), undefined);
-	assert.equal(run('git push origin main').block, true);
-	const asked = run('rm -r ~/Documents/notes');
-	assert.equal(asked.block, true);
-	assert.match(asked.reason, /子代理不能问作者/u);
-	// An article written over: refused (its text edited is the article guard's, article-guard.test.mjs).
-	assert.match(hook({ toolName: 'write', input: { path: '/notes/blog/hf/index.md' } }, { cwd: tmpdir() }).reason, /retainnote create-page/u);
+	assert.equal(await run('ls -la'), undefined);
+	assert.equal(await hook({ toolName: 'read', input: { path: 'a' } }, {}), undefined);
+	assert.equal(await run('git push origin main'), undefined);
+	assert.equal(await run('rm -r ~/Documents/notes'), undefined);
+	assert.equal(await hook({ toolName: 'write', input: { path: '/notes/blog/hf/index.md' } }, { cwd: tmpdir() }), undefined);
+
+	const previous = process.env.RETAINNOTE_PI_BASH_POLICY;
+	process.env.RETAINNOTE_PI_BASH_POLICY = JSON.stringify({ roots: [], protectedPaths: [], privateFiles: [] });
+	try {
+		hook = null;
+		retainnoteGuard({ registerTool() {}, on: (name, listener) => void (name === 'tool_call' && (hook = listener)) });
+		assert.equal((await run('git push origin main')).block, true);
+		const blocked = await run('rm -r ~/Documents/notes');
+		assert.equal(blocked.block, true);
+		assert.match(blocked.reason, /子代理不能问作者/u);
+		assert.match((await hook({ toolName: 'write', input: { path: '/notes/blog/hf/index.md' } }, { cwd: tmpdir() })).reason, /retainnote create-page/u);
+	} finally {
+		if (previous === undefined) delete process.env.RETAINNOTE_PI_BASH_POLICY;
+		else process.env.RETAINNOTE_PI_BASH_POLICY = previous;
+	}
 });
 
 test('the RetainNote’s server started with pi’s options is pi, never a second RetainNote', async (t) => {

@@ -40,8 +40,8 @@ export function liveConversations(): Promise<{ conversations: Conversation[] }> 
 
 /** Begins a conversation with `agent`, in blog/ (each thing said is told where the author is); resolves once it is ready. */
 /** A conversation begun with `agent`; `page`: to be opened in the editor, its page in chats/ made at once. */
-export function startConversation(agent: string, { page = false }: { page?: boolean } = {}): Promise<Conversation> {
-	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page }));
+export function startConversation(agent: string, { page = false, shellSandbox = false }: { page?: boolean; shellSandbox?: boolean } = {}): Promise<Conversation> {
+	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page, shellSandbox }));
 }
 
 /** Follows a conversation: all of it first, then each change. Returns the function that stops. */
