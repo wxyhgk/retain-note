@@ -1,16 +1,16 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
-import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
-import { appPackageDownload, importAppPackage, readAppFile, readAppJson, reportAppBridgeCall, trackAppView, writeAppFile, writeAppJson } from '../api/apps';
+import { appCheckpoints, appServer, createApp, keepAppCheckpoint, listMiniApps, reportAppError, restoreAppCheckpoint, revealApp, type AppStatus, type MiniApp } from '../api/client';
+import { appPackageDownload, importAppPackage, reportAppBridgeCall, trackAppView } from '../api/apps';
 import { packageFrame } from './package-frame';
+import { answerAppBridgeCall, type AppBlockLink } from './app-bridge';
 import { bridgeError } from '../windows/retainnote-line';
 import { showContextMenu } from '../common/context-menu';
 import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
-import { kept } from '../common/kept';
 import { layoutMenu } from '../common/layout-menu';
 import { watchApps } from '../common/disk-events';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import { t } from '@blog/i18n/index.mjs';
-import { approvePackageCall } from '../server/apps/app-permissions.mjs';
+import { approvePackageCall } from './app-permissions.mjs';
 
 /** What the 小程序 may reach of the RetainNote around them, through their bridge (server/apps/mini-apps.mjs). */
 export type MiniAppsHost = {
@@ -38,13 +38,6 @@ const MESSAGE = 'retainnote-app';
  * What a block of an article gives the app's page showing it (`retainnote.block`): the block's state (its fence's body) and
  * options (its info string), changed by the page, and its picture kept for the blog.
  */
-export type AppBlockLink = {
-	state(): string;
-	meta(): string;
-	set(state: string): void;
-	picture(data: string, type: string): Promise<string>;
-};
-
 /** A block of an article shown by an app's page, in a frame of its own. */
 type BlockFrame = { app: MiniApp; root: HTMLElement; frame: HTMLIFrameElement; port: MessagePort | null; link: AppBlockLink; errors: string[] };
 
@@ -908,126 +901,11 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 				signal?.throwIfAborted();
 				if (target && host.article()?.slug !== target.slug) throw new Error(t('当前文章已切换'));
 			}
-			const result = await answer(app, method, args, link, target);
+			const result = await answerAppBridgeCall(app, method, args, link, host, target);
 			ok = method !== 'run' || (result as { state: string }).state === 'done';
 			return result;
 		} finally {
 			reportAppBridgeCall(app.id, method, performance.now() - start, ok);
-		}
-	}
-
-	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null, target?: ReturnType<MiniAppsHost['article']>): Promise<unknown> {
-		const article = () => {
-			const shown = target === undefined ? host.article() : target;
-			if (!shown) throw new Error(t('还没有打开页面'));
-			return shown;
-		};
-		const dataName = () => {
-			if (typeof args[0] !== 'string') throw new Error(t('小程序数据文件名无效'));
-			return args[0];
-		};
-		switch (method) {
-			case 'article':
-				return article();
-			case 'insert':
-				article();
-				host.insert(String(args[0] ?? ''));
-				return true;
-			case 'files.list':
-				return (await listArticleFiles(article().slug)).map((entry) => ({ path: entry.path, kind: entry.kind, size: entry.size }));
-			case 'files.read': {
-				const response = await fetch(articleFileUrl(article().slug, `./${String(args[0] ?? '').replace(/^\.\//u, '')}`), { cache: 'no-store' });
-				if (!response.ok) throw new Error(t('读不到 {path}', { path: String(args[0]) }));
-				return response.text();
-			}
-			case 'files.write': {
-				const path = String(args[0] ?? '').replace(/^\.\//u, '');
-				const slash = path.lastIndexOf('/');
-				const name = path.slice(slash + 1);
-				if (!name) throw new Error(t('要给出文件名'));
-				return (await uploadArticleFile(article().slug, slash < 0 ? '' : path.slice(0, slash), new File([String(args[1] ?? '')], name), { replace: true })).path;
-			}
-			case 'fetch': {
-				const init = (args[1] ?? {}) as { method?: string; headers?: Record<string, string>; body?: string };
-				return appFetch(app.id, { url: String(args[0]), method: init.method, headers: init.headers, body: init.body });
-			}
-			case 'run': {
-				const argv = Array.isArray(args[0]) ? args[0].map(String) : [];
-				const options = (args[1] ?? {}) as { inArticle?: boolean };
-				const id = await appRun(app.id, argv, options.inArticle ? article().slug : null);
-				// Answered once it is over: what it wrote, and how it ended.
-				for (;;) {
-					await new Promise((resolve) => setTimeout(resolve, 400));
-					const task = await getTask(id);
-					if (task.state !== 'running') return { state: task.state, log: task.log, error: task.error };
-				}
-			}
-			case 'toast':
-				host.toast(String(args[0] ?? ''));
-				return true;
-			// A file of its own folder (data.json…), as text; it can also load it itself (`fetch('./data.json')`).
-			case 'appFile': {
-				const path = String(args[0] ?? '').split('/').map(encodeURIComponent).join('/');
-				const url = app.kind === 'package'
-					? `/api/retainnote/apps/packages/${encodeURIComponent(app.id)}/file/${path}`
-					: `/retainnote-apps/${encodeURIComponent(app.id)}/${path}`;
-				const response = await fetch(url);
-				if (!response.ok) throw new Error(t('「{name}」的文件夹里没有 {path}', { name: app.name, path: String(args[0]) }));
-				return response.text();
-			}
-			// Its own settings (a key it asks for…), kept in this browser (its own `localStorage` is there too now).
-			case 'storage.get':
-				return kept(`retainnote.app.${app.id}.${String(args[0])}`, null);
-			// Not kept (storage refused or full): the app is told, its call failing.
-			case 'storage.set':
-				localStorage.setItem(`retainnote.app.${app.id}.${String(args[0])}`, JSON.stringify(args[1] ?? null));
-				return true;
-			case 'data.readJson':
-				return readAppJson(app.id, dataName());
-			case 'data.writeJson':
-				return writeAppJson(app.id, dataName(), args[1], args[2]);
-			case 'data.readFile':
-				return readAppFile(app.id, dataName());
-			case 'data.writeFile':
-				if (!(args[1] instanceof ArrayBuffer)) throw new Error(t('小程序数据必须是二进制文件'));
-				return writeAppFile(app.id, dataName(), args[1], args[2]);
-			case 'openPage': {
-				const options = (args[1] ?? {}) as { find?: unknown };
-				host.openPage(String(args[0] ?? ''), typeof options.find === 'string' ? options.find : undefined);
-				return true;
-			}
-			// All the notes' code and pictures, gathered by the server (notes-index.mjs).
-			case 'notes.code':
-				return notesCode();
-			case 'notes.images':
-				return notesImages();
-			// 代码仓库 (server repos/repositories.mjs).
-			case 'repos.list':
-				return repos.list();
-			case 'repos.found':
-				return repos.found();
-			case 'repos.add':
-				return repos.add(String(args[0] ?? ''));
-			case 'repos.create':
-				return repos.create(String(args[0] ?? ''), String(args[1] ?? ''));
-			case 'repos.remove':
-				return repos.remove(String(args[0] ?? ''));
-			case 'repos.tree':
-				return repos.tree(String(args[0] ?? ''), String(args[1] ?? ''));
-			case 'repos.file':
-				return repos.file(String(args[0] ?? ''), String(args[1] ?? ''));
-			// In a block of an article: its state and options; changed; its picture kept for the blog.
-			case 'block.get':
-				return link ? { state: link.state(), meta: link.meta() } : null;
-			case 'block.set':
-				if (!link) throw new Error(t('它不在页面的块里'));
-				link.set(String(args[0] ?? ''));
-				return true;
-			case 'block.picture':
-				if (!link) throw new Error(t('它不在页面的块里'));
-				return link.picture(String(args[0] ?? ''), String(args[1] ?? 'image/svg+xml'));
-			default:
-				throw new Error(t('没有 retainnote.{method}', { method }));
 		}
 	}
 

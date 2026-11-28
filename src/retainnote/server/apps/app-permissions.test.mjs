@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { approvePackageCall } from './app-permissions.mjs';
+import { approvePackageCall } from '../../panels/app-permissions.mjs';
 
 const article = { slug: 'paper', title: 'Paper', source: '# Paper' };
 const app = { id: 'pkg-demo', name: 'Demo', permissions: ['article', 'data'] };
