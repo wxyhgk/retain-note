@@ -95,7 +95,6 @@ import { watchMemoryDream } from './wiring/memory-notice';
 import { watchPresence } from './wiring/presence';
 import { inbox, watchInbox } from './common/inbox';
 import { reviewing, toReview, watchToReview } from './common/to-review';
-import { ToReviewBar } from './shell/ToReview';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -366,7 +365,6 @@ watchToReview({
 	},
 	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 });
-retainnoteRoot(shell.querySelector<HTMLElement>('#to-review-root')!, 'to-review').render(createElement(ToReviewBar));
 // 消息: the notices told the author, followed; what each is about opened from it.
 watchInbox({
 	openChat: (id) => chat.openChat(id),

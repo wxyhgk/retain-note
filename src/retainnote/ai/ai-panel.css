@@ -264,6 +264,9 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-context[hidden] { display: none; }
 .ai-chip { display: inline-flex; align-items: center; max-width: 100%; height: 22px; padding: 0 2px 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; }
 .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-selection-context { height: auto; min-height: 22px; max-width: min(100%, 520px); align-items: flex-start; gap: 5px; padding-block: 3px; }
+.ai-selection-context-label { flex: none; color: rgb(var(--gray)); }
+.ai-selection-context-text { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ai-chip-remove { flex: none; width: 18px; height: 18px; margin-left: 2px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 12px; line-height: 1; cursor: pointer; }
 .ai-chip-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
 .ai-user { flex-direction: column; align-items: flex-end; gap: 3px; }

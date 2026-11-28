@@ -41,9 +41,10 @@ test('an article changed during an AI turn is still offered for review after swi
 		await openFunction(page, '#open-to-review');
 		await page.locator(`#to-review [data-review="${fixtureSlug}"] button`).first().click();
 		await expect(editor(page)).toContainText('结尾段落，AI 改的。');
-		await expect(page.locator('#to-review-bar')).toContainText('AI 改过这一页，你还没看过');
-		await page.locator('#to-review-seen').click();
 		await expect(page.locator('#to-review-bar')).toHaveCount(0);
+		await openFunction(page, '#open-to-review');
+		await page.locator(`#to-review [data-review="${fixtureSlug}"] [data-seen]`).click();
+		await expect(page.locator(`#to-review [data-review="${fixtureSlug}"]`)).toHaveCount(0);
 	} finally {
 		removeArticle(other);
 	}
@@ -68,23 +69,17 @@ test('a page an AI changed: in 待看 with its file and its conversation, barred
 		await expect(row).toContainText('fig.html');
 		await expect(row).toContainText('在对话《');
 
-		// Gone to: the page opened, the bar over it.
+		// Gone to: the page opens without the passive review banner.
 		await row.locator('button').first().click();
 		await expect(page.locator('#to-review')).toHaveCount(0);
-		const bar = page.locator('#to-review-bar');
-		await expect(bar).toContainText('AI 改过这一页，你还没看过');
-		await expect(bar).toContainText('fig.html');
+		await expect(page.locator('#to-review-bar')).toHaveCount(0);
+		await expect(pane(page).locator('.ai-changes').first()).toBeVisible();
 
-		// 看改了什么: the conversation, its 改动 card; then back to the page from 待看.
-		await bar.locator('#to-review-look').click();
+		// The conversation's change record remains available, and the page can still be marked seen from 待看.
 		await expect(page.locator('.ai-changes').first()).toBeVisible();
 		await openFunction(page, '#open-to-review');
-		await row.locator('button').first().click();
-		await expect(bar).toBeVisible();
-
-		// 看过了: no bar, not listed, after a reload too.
-		await bar.locator('#to-review-seen').click();
-		await expect(bar).toHaveCount(0);
+		await row.locator('[data-seen]').click();
+		await expect(row).toHaveCount(0);
 		await expect.poll(async () => (await (await page.request.get('/api/retainnote/to-review')).json()).pages.some((each: { slug: string }) => each.slug === slug)).toBe(false);
 		await page.reload();
 		await expect(page.locator('#crepe-editor .milkdown .ProseMirror')).toBeVisible();
