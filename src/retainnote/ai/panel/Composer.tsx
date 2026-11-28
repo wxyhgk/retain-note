@@ -66,6 +66,16 @@ function Chip({ label, title, page, onRemove }: { label: string; title: string; 
 	);
 }
 
+function SelectionChip({ text, onRemove }: { text: string; onRemove(): void }) {
+	return (
+		<div className="ai-selection-context" title={text}>
+			<span className="ai-chip-label">{t('选中的内容')}</span>
+			<div className="ai-selection-context-text">{text}</div>
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} onClick={onRemove}>×</button>
+		</div>
+	);
+}
+
 /**
  * The input: written as articles are (prompt-editor.ts: formulas drawn as they are typed), what is written the
  * panel's `draft` (Markdown) both ways; what it tells, to `handlers` as they are now.
@@ -176,13 +186,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
 	const chips: ReactNode[] = [];
 	if (open) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
-	if (note?.selection) chips.push(
-		<span key="selection" className="ai-chip ai-selection-context" title={note.selection.text}>
-			<span className="ai-selection-context-label">{t('选中的内容')}</span>
-			<span className="ai-selection-context-text">{note.selection.text}</span>
-			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} onClick={actions.leaveOutSelection}>×</button>
-		</span>,
-	);
+	if (note?.selection) chips.push(<SelectionChip key="selection" text={note.selection.text} onRemove={actions.leaveOutSelection} />);
 	for (const picture of pictures) {
 		chips.push(
 			<span key={picture.id} className="ai-chip ai-picture-chip">

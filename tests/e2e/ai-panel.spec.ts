@@ -379,34 +379,31 @@ test('a note and its selection are sent only when attached; switching notes pres
 	writeFixtureFile('ai/brief.md', '写给刚学量子化学的本科生。\n');
 	try {
 		await openAi(page);
-		const articleChip = pane(page).locator('.ai-context .ai-chip-label');
-		const selectionContext = pane(page).locator('.ai-selection-context-text');
-		await expect(articleChip).toHaveCount(0);
+		const chips = pane(page).locator('.ai-context .ai-chip-label');
+		await expect(chips).toHaveCount(0);
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
-		await expect(articleChip).toHaveCount(0);
+		await expect(chips).toHaveCount(0);
 		await attachNote(page, '问选中内容');
-		await expect(articleChip).toHaveText('RetainNote 测试夹具');
-		await expect(selectionContext).toContainText('结尾段落');
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 		await page.locator('#article-list').getByText('另一篇笔记', { exact: true }).click();
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
-		await expect(articleChip).toHaveText('RetainNote 测试夹具');
-		await expect(selectionContext).toContainText('结尾段落');
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 		// @ names another article, from the list: a link to it where the @ was, in what is written.
 		await input(page).fill('上下文 看看 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(1);
 		await input(page).press('Enter');
 		await expect(input(page)).toHaveText('上下文 看看 另一篇笔记');
 		await expect(input(page).locator('a')).toHaveText('另一篇笔记');
-		await expect(articleChip).toHaveText('RetainNote 测试夹具');
-		await expect(selectionContext).toContainText('结尾段落');
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 		// Named once: not offered again.
 		await input(page).pressSequentially('和 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(0);
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(pane(page).locator('.ai-user-context').last()).toContainText('RetainNote 测试夹具');
-		await expect(pane(page).locator('.ai-user-context').last()).toContainText('结尾段落');
 		await expect(answer).toContainText('《RetainNote 测试夹具》，文件 retainnote-fixture/index.md；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
 		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
@@ -417,12 +414,12 @@ test('a note and its selection are sent only when attached; switching notes pres
 		// What was said is shown as said, what it named a link to it (not again under it).
 		await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('上下文 看看 另一篇笔记 和');
 		await expect(pane(page).locator('.ai-user .ai-bubble .ai-page-link')).toHaveText('另一篇笔记');
-		await expect(pane(page).locator('.ai-user-context')).not.toContainText('另一篇笔记');
+		await expect(pane(page).locator('.ai-user-context').last()).toContainText('RetainNote 测试夹具');
+		await expect(pane(page).locator('.ai-user-selection')).toContainText('结尾段落');
 
-		await expect(articleChip).toHaveCount(0);
-		await expect(selectionContext).toHaveCount(0);
+		await expect(chips).toHaveCount(0);
 		await attachNote(page, '问这篇');
-		await expect(articleChip).toHaveText('另一篇笔记');
+		await expect(chips).toHaveText('另一篇笔记');
 		await pane(page).locator('.ai-context .ai-chip-remove').click();
 		await expect(pane(page).locator('.ai-context')).toBeHidden();
 		await tell(page, '上下文');
@@ -442,7 +439,7 @@ test('an explicitly attached partial selection includes both the paragraph and t
 	await page.keyboard.press('ArrowLeft');
 	for (let index = 0; index < 2; index += 1) await page.keyboard.press('Shift+ArrowLeft');
 	await attachNote(page, '问选中内容');
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText('RetainNote 测试夹具');
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('段落');
 	await input(page).fill('上下文 这个词');
 	await input(page).press('Enter');

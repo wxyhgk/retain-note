@@ -121,7 +121,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 	// Named as they are now (an article renamed since: its new title), as it was said when gone.
 	const article = told?.article ? find(told.article, told.articleSlug) : undefined;
 	const named = [
-		...(told?.article ? [{ label: `${article?.title ?? told.article}${told.selection ? ` · ${told.selection}` : ''}`, page: article }] : []),
+		...(told?.article ? [{ label: `${article?.title ?? told.article}${told.selection && !told.selectionText ? ` · ${told.selection}` : ''}`, page: article }] : []),
 		...(told?.mentions ?? [])
 			.map((title, at) => {
 				const page = find(title, told?.mentionSlugs?.[at]);
@@ -175,6 +175,12 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 					{named.map(({ label, page }, at) => (
 						<PageChip key={at} page={page} label={label} />
 					))}
+				</div>
+			)}
+			{told?.selectionText && (
+				<div className="ai-user-selection">
+					<span>{t('选中的内容')}</span>
+					<div>{told.selectionText}{told.selectionTextCut ? '…' : ''}</div>
 				</div>
 			)}
 		</div>

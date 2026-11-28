@@ -102,7 +102,7 @@ export type ConversationItem =
 	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
 	 * kept before 2026-11-25.
 	 */
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
 	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number }
 	/** A file the agent published for download, stored beside the conversation. */

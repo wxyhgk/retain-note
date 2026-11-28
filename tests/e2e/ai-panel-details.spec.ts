@@ -132,9 +132,8 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '问选中内容', exact: true }).click();
 	const context = pane(page).locator('.ai-context .ai-chip-label');
-	const selectionContext = pane(page).locator('.ai-selection-context-text');
-	await expect(context).toHaveText('RetainNote 测试夹具');
-	await expect(selectionContext).toContainText('结尾段落');
+	await expect(context).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 	await tell(page, '换个说法');
 	const queued = pane(page).locator('.ai-queued');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
@@ -142,8 +141,8 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	await queued.locator('.ai-queued-text').click();
 	await expect(queued).toHaveCount(0);
 	await expect(input(page)).toHaveText('换个说法');
-	await expect(context).toHaveText('RetainNote 测试夹具');
-	await expect(selectionContext).toContainText('结尾段落');
+	await expect(context).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
 	await input(page).press('Enter');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');
 	// Queued with something selected: no 插话 (it would go without what is selected); said once it is done, with it.
@@ -154,7 +153,7 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	await pane(page).getByRole('button', { name: '不带上选中的内容' }).click();
 	await pane(page).getByRole('button', { name: '不带上RetainNote 测试夹具' }).click();
 	await expect(context).toHaveCount(0);
-	await expect(selectionContext).toHaveCount(0);
+	await expect(pane(page).locator('.ai-selection-context-text')).toHaveCount(0);
 	await input(page).click();
 	await input(page).press('ControlOrMeta+Enter');
 	await expect(queued.locator('.ai-queued-text')).toHaveText('换个说法');

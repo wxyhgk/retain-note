@@ -1,5 +1,5 @@
-// 待看 (server/articles/to-review.mjs, shell/ToReview.tsx): a page an AI of the panel changed is listed in the left
-// column and barred over until the author says 看过了; the author's own edits are not.
+// 待看 (server/articles/to-review.mjs, shell/ToReview.tsx): pages changed by an AI stay in the left-column review list
+// until opened or marked 看过了; the author's own edits are not listed.
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -37,6 +37,7 @@ test('an article changed during an AI turn is still offered for review after swi
 		await pane(page).locator('.ai-send').click();
 		await expect(page.locator('#review-bar')).toBeHidden();
 		await expect(editor(page)).toContainText('另一页的正文');
+		await expect(page.locator('#to-review-bar')).toHaveCount(0);
 
 		await openFunction(page, '#open-to-review');
 		await page.locator(`#to-review [data-review="${fixtureSlug}"] button`).first().click();
@@ -50,7 +51,7 @@ test('an article changed during an AI turn is still offered for review after swi
 	}
 });
 
-test('a page an AI changed: in 待看 with its file and its conversation, barred over when opened; 看过了 lets it go, after a reload too', async ({ page }) => {
+test('a page an AI changed: 待看 still opens it and marks it seen without an editor banner', async ({ page }) => {
 	const slug = `review-${test.info().workerIndex}-${Date.now()}`;
 	writeArticle(slug, '---\ntitle: 待看测试页\n---\n\n作者写的。\n');
 	try {
@@ -69,14 +70,13 @@ test('a page an AI changed: in 待看 with its file and its conversation, barred
 		await expect(row).toContainText('fig.html');
 		await expect(row).toContainText('在对话《');
 
-		// Gone to: the page opens without the passive review banner.
+		// The page opens without an editor banner.
 		await row.locator('button').first().click();
 		await expect(page.locator('#to-review')).toHaveCount(0);
 		await expect(page.locator('#to-review-bar')).toHaveCount(0);
 		await expect(pane(page).locator('.ai-changes').first()).toBeVisible();
 
-		// The conversation's change record remains available, and the page can still be marked seen from 待看.
-		await expect(page.locator('.ai-changes').first()).toBeVisible();
+		// The sidebar list remains the place to mark it seen.
 		await openFunction(page, '#open-to-review');
 		await row.locator('[data-seen]').click();
 		await expect(row).toHaveCount(0);

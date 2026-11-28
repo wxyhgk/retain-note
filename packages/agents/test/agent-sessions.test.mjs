@@ -395,7 +395,7 @@ test('what goes with what is said is told as the host’s tell says; none given,
 		const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 		session.prompt('上下文', where);
 		await until(session, (s) => s.state === 'idle');
-		return session.items.at(-1).text;
+		return { text: session.items.at(-1).text, user: session.items.findLast((item) => item.kind === 'user') };
 	};
 	// The host's: each part asked of it, as it says it.
 	const asked = [];
@@ -409,12 +409,16 @@ test('what goes with what is said is told as the host’s tell says; none given,
 	};
 	const hosted = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell });
 	assert.equal(hosted.tell, tell);
-	assert.match(await told(hosted), /~~~~~~text\n上下文\n\n\[all: method\/index\.md, 3\]\n~~~~~~/u);
+	const hostedResult = await told(hosted);
+	assert.match(hostedResult.text, /~~~~~~text\n上下文\n\n\[all: method\/index\.md, 3\]\n~~~~~~/u);
+	assert.equal(hostedResult.user.context.selection, '第 3–4 行');
+	assert.equal(hostedResult.user.context.selectionText, '两行');
 	assert.deepEqual(asked, ['all']);
 	// None given: plainly, marked <context>, no host's conventions.
 	const plain = await told(new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env }));
-	assert.match(plain, /~~~~~~text\n上下文\n\n<context>\n打开的文件：method\/index\.md\n选中的是它的第 3–4 行：\n```\n两行\n```\n<\/context>\n~~~~~~/u);
-	assert.doesNotMatch(plain, /《|retainnote-context|brief/u);
+	assert.match(plain.text, /~~~~~~text\n上下文\n\n<context>\n打开的文件：method\/index\.md\n选中的是它的第 3–4 行：\n```\n两行\n```\n<\/context>\n~~~~~~/u);
+	assert.equal(plain.user.context.selectionText, '两行');
+	assert.doesNotMatch(plain.text, /《|retainnote-context|brief/u);
 });
 
 test('one made ready is taken by the next begun with the same (no adapter started then); the idle beyond the latest few are put to sleep, woken when spoken to', async (t) => {

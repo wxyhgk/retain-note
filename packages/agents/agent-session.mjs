@@ -493,6 +493,10 @@ export class AgentSession {
 		const named = {
 			article: context.article?.title ?? null,
 			selection: context.selection ? lineRange(context.selection) : null,
+			...(context.selection ? {
+				selectionText: context.selection.text.slice(0, SELECTION_PREVIEW_MAX),
+				...(context.selection.text.length > SELECTION_PREVIEW_MAX ? { selectionTextCut: true } : {}),
+			} : {}),
 			mentions: (context.mentions ?? []).map((mention) => mention.title),
 			// Which articles they are, for the panel to open them.
 			articleSlug: context.article?.slug ?? null,
@@ -1237,6 +1241,7 @@ function modelChoices(option) {
 }
 
 /** The lines selected, as the conversation shows them (what the author said is about). */
+const SELECTION_PREVIEW_MAX = 1200;
 const lineRange = ({ start, end }) => (start === end ? t('第 {start} 行', { start }) : t('第 {start}–{end} 行', { start, end }));
 
 /**

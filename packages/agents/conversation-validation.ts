@@ -110,6 +110,8 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 			.object({
 				article: stringOrNull,
 				selection: stringOrNull,
+				selectionText: z.string().optional(),
+				selectionTextCut: z.boolean().optional(),
 				mentions: stringArray,
 				articleSlug: stringOrNull.optional(),
 				mentionSlugs: stringArray.optional(),

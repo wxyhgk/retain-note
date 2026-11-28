@@ -26,43 +26,7 @@ function whoText(page: ReviewPage): string {
 	return last.agent ? t('{agent} 在对话《{title}》里', { agent: last.agent, title }) : t('对话《{title}》', { title });
 }
 
-/** What it was changed from, opened: the conversation (its 改动 card shows each file's change), else the page's versions. */
-function look(page: ReviewPage): void {
-	const last = page.by.at(-1);
-	const host = reviewHost();
-	if (!host) return;
-	if (last && 'conversation' in last) host.openChat(last.conversation);
-	else host.openHistory(page.slug);
-}
-
 const quietButton = 'rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-[var(--retainnote-fill-2)] hover:text-foreground';
-
-/**
- * The bar over a page an AI made or changed that the author has not looked at since: what was changed, by whom, when;
- * 看改了什么 (the conversation, or the page's versions), 看过了. Nothing over any other page.
- */
-export function ToReviewBar() {
-	const { pages, current } = useStore(toReview);
-	useStore(shell);
-	const page = current ? pages.find((each) => each.slug === current) : undefined;
-	if (!page) return null;
-	const made = page.files.some((file) => file.path === 'index.md' && file.status === 'added');
-	return (
-		<div id="to-review-bar" role="status" className="flex flex-none items-center gap-2 border-b border-border bg-[var(--retainnote-fill)] py-1.5 pr-3 pl-5 text-[13px] text-foreground">
-			<Eye aria-hidden className="size-4 flex-none text-muted-foreground" />
-			<span className="flex-none font-medium">{made ? t('AI 写的页面，你还没看过') : t('AI 改过这一页，你还没看过')}</span>
-			<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={page.files.map((file) => file.path).join('\n')}>
-				{[filesText(page.files), whoText(page), timeAgo(page.last)].join(' · ')}
-			</span>
-			<button id="to-review-look" type="button" className={quietButton} onClick={() => look(page)}>
-				{t('看改了什么')}
-			</button>
-			<button id="to-review-seen" type="button" className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-[var(--retainnote-fill-2)]" onClick={() => markSeen(page.slug)}>
-				{t('看过了')}
-			</button>
-		</div>
-	);
-}
 
 function Row({ page }: { page: ReviewPage }) {
 	const title = reviewHost()?.title(page.slug) || page.slug;
