@@ -70,6 +70,34 @@ test('its backend ending (its port taken by one already running) is written down
 	assert.match(await get(port, '/retainnote-apps/demo/'), /retainnote-apps\/demo/u);
 });
 
+test('two managed applications use separate backend ports and stop independently', { timeout: 20_000 }, async (t) => {
+	const { apps, dev } = await project(t);
+	await writeFile(join(dev.cwd, 'backend.mjs'), `
+		import { createServer } from 'node:http';
+		createServer((_request, response) => response.end(process.env.PORT))
+			.listen(Number(process.env.PORT), process.env.RETAINNOTE_APP_HOST);
+	`);
+	const managed = { ...dev, backend: { command: [process.execPath, 'backend.mjs'], health: '/health' } };
+	const available = (id) => new Promise((resolve, reject) => {
+		const stop = apps.subscribe((changed) => {
+			if (changed !== id) return;
+			const port = apps.backendPort(id);
+			const status = apps.backendStatus(id);
+			if (!port && status?.state !== 'failed') return;
+			stop();
+			if (port) resolve(port);
+			else reject(new Error(status.error));
+		});
+	});
+	const backends = Promise.all(['first', 'second'].map(available));
+	const frontends = Promise.all(['first', 'second'].map((id) => apps.start(id, managed)));
+	const [frontPorts, [first, second]] = await Promise.all([frontends, backends]);
+	assert.equal(new Set([...frontPorts, first, second]).size, 4);
+	apps.stop('first');
+	assert.equal(apps.backendPort('first'), null);
+	assert.equal(await fetch(`http://127.0.0.1:${second}/health`).then((response) => response.text()), String(second));
+});
+
 test('a project app that cannot start has failed, and says why', async (t) => {
 	const { apps, dev } = await project(t);
 	await assert.rejects(apps.start('broken', { ...dev, command: [process.execPath, '-e', 'console.error("no such module"); process.exit(1)'] }), /退出了/u);
