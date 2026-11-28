@@ -34,11 +34,12 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const slug = retainnote.session.slug;
 		const marked = slug && hasSelection() ? retainnote.editor.markSelection() : null;
 		if (!marked) return null;
-		// The words, before saving (which may draw the article again).
-		const words = retainnote.editor.selectedWords();
+		// The excerpt, before saving (which may draw the article again).
+		const selected = retainnote.editor.selectedContent();
 		if (!(await retainnote.session.flush()) || slug !== retainnote.session.slug) return null;
 		const lines = sourceLinesOf(retainnote.session.current.source, marked);
-		return lines && words ? { ...lines, words } : lines;
+		if (!lines || !selected?.text) return lines;
+		return selected.wholeBlocks ? { ...lines, text: selected.text } : { ...lines, words: selected.text };
 	}
 	async function askNote(selected: boolean): Promise<void> {
 		const note = article();
@@ -111,37 +112,24 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		turnOver: () => lookOverHeld(),
 		attention: (what) => wanted(what),
 	});
-	let currentSelection = '';
-	let currentSelectionLines: { start: number; end: number } | null = null;
-	let currentSelectionArticle: string | null = null;
 	function updateCurrentContext(): void {
-		const editorRoot = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
-		const selection = document.getSelection();
-		const anchor = selection?.anchorNode;
 		const currentArticle = article();
-		if (currentSelectionArticle !== currentArticle?.slug) {
-			currentSelectionArticle = currentArticle?.slug ?? null;
-			currentSelection = '';
-			currentSelectionLines = null;
-		}
-		const selectionChangedInEditor = Boolean(anchor && editorRoot?.contains(anchor));
-		if (selectionChangedInEditor) {
-			currentSelection = retainnote.editor.hasSelection() ? retainnote.editor.selectedWords() : '';
-			const marked = currentSelection ? retainnote.editor.markSelection() : null;
-			const lines = marked && currentArticle ? sourceLinesOf(retainnote.session.current.source, marked) : null;
-			currentSelectionLines = lines ? { start: lines.start, end: lines.end } : null;
-		}
-		aiPanel.currentContext(currentArticle, currentSelection, currentSelectionLines);
+		const selected = currentArticle ? retainnote.editor.selectedContent()?.text ?? '' : '';
+		const marked = selected ? retainnote.editor.markSelection() : null;
+		const lines = marked ? sourceLinesOf(retainnote.session.current.source, marked) : null;
+		aiPanel.currentContext(currentArticle, selected, lines ? { start: lines.start, end: lines.end } : null);
+	}
+	let selectionUpdate = 0;
+	function selectionChanged(): void {
+		// Wait for the editor transaction and avoid lining up Markdown on every mouse move during a drag.
+		window.clearTimeout(selectionUpdate);
+		selectionUpdate = window.setTimeout(updateCurrentContext, 100);
 	}
 	let contextTracking = false;
 	function startContextTracking(): void {
 		if (contextTracking) return;
 		contextTracking = true;
-		const articleEditor = retainnote.shell.querySelector<HTMLElement>('#crepe-editor');
 		retainnote.session.subscribe(updateCurrentContext);
-		document.addEventListener('selectionchange', updateCurrentContext);
-		articleEditor?.addEventListener('mouseup', updateCurrentContext);
-		articleEditor?.addEventListener('keyup', updateCurrentContext);
 		updateCurrentContext();
 	}
 	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
@@ -388,6 +376,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	return {
 		aiPanel,
 		startContextTracking,
+		selectionChanged,
 		chatList,
 		openChat,
 		openLatestChat,

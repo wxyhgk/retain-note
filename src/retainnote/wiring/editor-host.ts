@@ -25,7 +25,7 @@ export type EditorHostParts = {
  * What an editor of a page asks of the RetainNote, for the page `slugOf()` names: the open article's (the editor in the
  * middle), or a database row's (the one in its side peek, wiring/peek-editor.ts). `own`: what differs between them.
  */
-export type OwnEditorHost = Pick<RetainNoteEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading'>;
+export type OwnEditorHost = Pick<RetainNoteEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'selectionChanged' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading'>;
 
 /** The hosts of the RetainNote's editors (the article's in the middle, a database row's in its side peek). */
 export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (slugOf: () => string | null, own: OwnEditorHost) => RetainNoteEditorHost {

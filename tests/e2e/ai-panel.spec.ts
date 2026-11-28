@@ -453,6 +453,37 @@ test('the current article and editor selection are visible before they are attac
 	await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 });
 
+test('a drag from the article margin offers the selected blocks to the AI', async ({ page }) => {
+	appendToFixture('\n框选的第一段。\n\n框选的第二段。\n\n框外的第三段。\n');
+	await openAi(page);
+	const body = editor(page);
+	const first = body.getByText('框选的第一段。', { exact: true });
+	const last = body.getByText('框选的第二段。', { exact: true });
+	await last.scrollIntoViewIfNeeded();
+	const marginX = (await body.boundingBox())!.x + 4;
+	const start = (await last.boundingBox())!;
+	const end = (await first.boundingBox())!;
+	await page.mouse.move(marginX, start.y + start.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(end.x + 100, end.y + end.height / 2, { steps: 10 });
+	await expect(page.locator('.pm-block-marquee')).toBeVisible();
+	await page.mouse.up();
+	await expect(body.locator('.pm-block-range')).toHaveText(['框选的第一段。', '框选的第二段。']);
+
+	const selection = pane(page).getByRole('button', { name: '选中的内容', exact: true });
+	await expect(selection).toHaveAttribute('title', '框选的第一段。\n\n框选的第二段。');
+	await pane(page).locator('.ai-context-attach').click();
+	await selection.click();
+	await expect(page.locator('.editor-scroll .cite-flash')).toBeVisible();
+	await tell(page, '上下文');
+
+	const answer = pane(page).locator('.ai-message').last();
+	await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
+	await expect(answer).toContainText('框选的第一段。');
+	await expect(answer).toContainText('框选的第二段。');
+	await expect(answer).not.toContainText('框外的第三段。');
+});
+
 test('long article titles stay compact in the composer context chip', async ({ page }) => {
 	const title = '长文章标题'.repeat(20);
 	editFixture((markdown) => markdown.replace("title: 'RetainNote 测试夹具'", `title: '${title}'`));
