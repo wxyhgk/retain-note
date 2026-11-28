@@ -34,6 +34,7 @@
 //! ⌘= ⌘- ⌘0 (View › 放大 / 缩小 / 实际大小) make all of the RetainNote's window larger or smaller, as a browser's zoom
 //! (WKWebView's own: the page laid out again, not scaled); how far is kept with the places (`zoom.txt`).
 
+mod browser;
 mod dialogs;
 mod notice;
 
@@ -102,6 +103,7 @@ struct Place {
 fn main() {
     let app = tauri::Builder::default()
         .manage(State::default())
+        .invoke_handler(tauri::generate_handler![browser::sidebar_browser])
         .setup(|app| {
             app.set_menu(menu(app.handle())?)?;
             let window = open_window(app.handle())?;
@@ -144,7 +146,7 @@ fn main() {
         }
         // The app's icon clicked (or the app opened again) with its window hidden: shown again.
         RunEvent::Reopen { .. } => {
-            if let Some(window) = handle.get_webview_window("main") {
+            if let Some(window) = handle.get_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -187,7 +189,7 @@ fn zoom_of(app: &AppHandle) -> f64 {
 /// The RetainNote's page shown `size` times as large, and kept so for next time.
 fn set_zoom(app: &AppHandle, size: f64) {
     *app.state::<State>().zoom.lock().unwrap() = Some(size);
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview("main") {
         let _ = window.set_zoom(size);
     }
     if let Some(file) = zoom_file(app) {
@@ -348,10 +350,12 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         })
         // The start page asks for nothing: whenever it (re)loads it is told where things are.
         .on_page_load(|window, payload| {
-            if payload.event() == PageLoadEvent::Finished {
+            if payload.event() == PageLoadEvent::Started {
+                browser::hide_sidebar(window.app_handle());
+            } else if payload.event() == PageLoadEvent::Finished {
                 if payload.url().scheme() == "tauri" {
                     let (message, error) = window.state::<State>().status.lock().unwrap().clone();
-                    tell(&window, &message, error);
+                    tell(window.as_ref(), &message, error);
                 } else {
                     authorize_rule_review(&window, payload.url());
                 }
@@ -404,7 +408,7 @@ fn asked_notice(app: &AppHandle, window: &str, url: &Url) {
     let (app, window) = (app.clone(), window.to_owned());
     let handle = app.clone();
     let _ = handle.run_on_main_thread(move || {
-        if app.webview_windows().values().any(|open| open.is_focused().unwrap_or(false)) {
+        if app.windows().values().any(|open| open.is_focused().unwrap_or(false)) {
             return;
         }
         notice::notify(&app, &window, &title, &body);
@@ -414,12 +418,12 @@ fn asked_notice(app: &AppHandle, window: &str, url: &Url) {
 /// Shows `message` on the start page.
 fn show(app: &AppHandle, message: &str, error: bool) {
     *app.state::<State>().status.lock().unwrap() = (message.to_owned(), error);
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview("main") {
         tell(&window, message, error);
     }
 }
 
-fn tell(window: &WebviewWindow, message: &str, error: bool) {
+fn tell(window: &tauri::Webview, message: &str, error: bool) {
     let choices = window.state::<State>().choices.lock().unwrap().clone();
     let _ = window.eval(format!(
         "window.retainnoteStatus?.({}, {error}, {})",
@@ -432,7 +436,7 @@ fn tell(window: &WebviewWindow, message: &str, error: bool) {
 fn open_retainnote(app: &AppHandle, url: Url) {
     *app.state::<State>().retainnote_url.lock().unwrap() = Some(url.clone());
     *app.state::<State>().choices.lock().unwrap() = Vec::new();
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview("main") {
         let _ = window.navigate(url.clone());
     }
     watch_start(app.clone(), url);
@@ -456,7 +460,7 @@ fn watch_start(app: AppHandle, url: Url) {
         if app.state::<State>().retainnote_url.lock().unwrap().as_ref() != Some(&url) {
             return;
         }
-        if let Some(window) = app.get_webview_window("main") {
+        if let Some(window) = app.get_webview("main") {
             app.state::<State>().retainnote_open.store(false, Ordering::Relaxed);
             let _ = window.navigate(Url::parse("tauri://localhost/index.html").unwrap());
         }
@@ -879,17 +883,19 @@ fn watch_started(app: AppHandle, repo: PathBuf) {
         match again {
             Ok(url) => {
                 // Started on another port (the old one still taken): the window goes there.
-                if let Some(window) = app.get_webview_window("main") {
+                if let Some(window) = app.get_webview("main") {
                     let moved = window.url().map_or(true, |now| {
                         now.port_or_known_default() != url.port_or_known_default()
                     });
                     if moved {
+                        *app.state::<State>().retainnote_url.lock().unwrap() = Some(url.clone());
                         let _ = window.navigate(url);
                     }
                 }
             }
             Err(message) => {
-                if let Some(window) = app.get_webview_window("main") {
+                browser::hide_sidebar(&app);
+                if let Some(window) = app.get_webview("main") {
                     let _ = window.navigate(Url::parse("tauri://localhost/index.html").unwrap());
                 }
                 show(&app, &message, true);

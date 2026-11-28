@@ -1,0 +1,47 @@
+.native-browser-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	padding: 6px 8px;
+	border-block: 1px solid var(--retainnote-hairline);
+}
+
+.native-browser-bar input {
+	box-sizing: border-box;
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	padding: 0 8px;
+	border: 1px solid var(--retainnote-hairline);
+	border-radius: 6px;
+	background: var(--surface-soft);
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+}
+
+.native-browser-bar input:focus-visible {
+	outline: 1px solid var(--accent);
+}
+
+.native-browser-bar button {
+	display: grid;
+	flex: none;
+	width: 26px;
+	height: 28px;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.native-browser-bar button:disabled { opacity: 0.35; cursor: default; }
+.native-browser-bar button:not(:disabled):hover { background: var(--surface-soft); }
+.native-browser-bar svg { width: 15px; height: 15px; }
+.native-browser-surface { display: grid; flex: 1; min-height: 0; place-items: center; }
+.native-browser-surface p, .native-browser-error { margin: 12px; font-size: 12px; color: rgb(var(--gray)); }
+.native-browser-error { color: var(--danger); }

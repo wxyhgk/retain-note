@@ -71,6 +71,7 @@ import { createPageHeader } from './pages/page-header';
 import { createReviewBar } from './pages/review-bar';
 import { createMergeReview } from './pages/merge-review';
 import { createSidePanel } from './panels/side-panel';
+import { registerNativeBrowser } from './panels/native-browser';
 import { createTerminalPane } from './panels/terminal';
 import { createMiniApps } from './panels/mini-apps';
 import { showToast } from './common/toast';
@@ -375,6 +376,7 @@ watchInbox({
 });
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });
+registerNativeBrowser(sidePanel.registerTab);
 chat.restoreLayout();
 const terminal = createTerminalPane(shell.querySelector<HTMLElement>('#side-terminal')!, {
 	// A path in what it printed clicked: a page's file opened as 设置 › 打开文件 says (the page, for its index.md), the
