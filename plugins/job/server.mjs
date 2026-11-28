@@ -23,7 +23,7 @@ import { runNotice } from './server/run-notice.mjs';
  *     GET  programs                                 the programs there are (ctx.jobs: plugins/xtb, plugins/crest…)
  */
 export const name = 'server-job';
-export const inject = ['server', 'routes'];
+export const inject = ['server', 'routes', 'capabilities'];
 
 export async function apply(ctx) {
 	await ctx.plugin(JobPrograms);
@@ -44,7 +44,7 @@ export async function apply(ctx) {
 		if (error?.code !== 'ENOENT' && error?.code !== 'EEXIST') throw error;
 	});
 	const runs = new JobRuns(server.files, { programs, hosts, stateFile, ended });
-	ctx.capabilities?.register({
+	ctx.capabilities.register({
 		id: 'compute-jobs',
 		version: 1,
 		nodes: { '/tasks/jobs': { read: 'active', schema: { type: 'array', items: { type: 'object' } }, select: (value) => value } },
