@@ -7,7 +7,7 @@ import test from 'node:test';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
-import { assembleAi } from './assemble.mjs';
+import { assembleAi, piBashSandboxEnabled } from './assemble.mjs';
 import { AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
 
@@ -52,4 +52,10 @@ test('made, nothing written; started for the browser tests and stopped: no servi
 	await new Promise((done) => setTimeout(done, 50));
 	ai.stop();
 	assert.deepEqual(warned, []);
+});
+
+test('the Pi OS shell sandbox is opt-in', () => {
+	assert.equal(piBashSandboxEnabled({}), false);
+	assert.equal(piBashSandboxEnabled({ RETAINNOTE_PI_BASH_SANDBOX: '0' }), false);
+	assert.equal(piBashSandboxEnabled({ RETAINNOTE_PI_BASH_SANDBOX: '1' }), true);
 });
