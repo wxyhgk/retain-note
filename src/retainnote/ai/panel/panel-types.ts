@@ -100,6 +100,8 @@ export type PanelState = {
 	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>;
 	/** The AI chosen for what is begun next. */
 	agent: string;
+	/** OS shell sandbox preference for the next Pi conversation. */
+	shellSandbox: boolean;
 	conversation: Conversation | null;
 	items: ConversationItem[];
 	jumpToItem: string | null;

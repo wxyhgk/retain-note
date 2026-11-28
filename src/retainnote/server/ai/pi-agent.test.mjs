@@ -753,7 +753,7 @@ test('pi’s subagents (its subagent extension): each shown apart as it goes, wh
 	assert.equal(call.status, 'completed');
 });
 
-test('pi asks no one before a command, so the RetainNote does: a push refused, deleting a folder asked of the author first', async (t) => {
+test('pi conversations run shell and file tools unrestricted unless the OS sandbox was selected', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-risky-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
@@ -764,32 +764,19 @@ test('pi asks no one before a command, so the RetainNote does: a push refused, d
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder } });
 
-	// A push: not done, nothing asked, the model told why.
+	// A push command runs. It fails here because this fixture is not a git repository, not because RetainNote blocked it.
 	session.prompt('推上去');
 	await until(session, (s) => s.state === 'idle');
 	const pushed = session.items.find((item) => item.kind === 'tool' && item.rawInput?.command?.includes('push'));
 	assert.equal(pushed.status, 'failed');
 	assert.equal(session.items.some((item) => item.kind === 'permission'), false);
-	assert.match(JSON.stringify(service.asked.at(-1).at(-1)), /推送由作者自己做/u);
+	assert.doesNotMatch(JSON.stringify(service.asked.at(-1).at(-1)), /推送由作者自己做/u);
 
-	// A folder deleted: asked; said no, not done.
+	// The shell deletes the folder without a RetainNote permission round-trip.
 	session.prompt('删掉旧的');
-	await until(session, (s) => s.items.some((item) => item.kind === 'permission' && !item.chosen));
-	const asked = session.items.find((item) => item.kind === 'permission');
-	assert.match(asked.title, /rm -rf old-notes.*会删掉文件夹/u);
-	assert.deepEqual(asked.options.map((option) => option.optionId), ['allow', 'reject']);
-	session.answer(asked.id, 'reject');
-	await until(session, (s) => s.state === 'idle');
-	assert.ok(existsSync(join(cwd, 'old-notes')));
-	assert.equal(session.items.find((item) => item.kind === 'tool' && item.id === asked.toolCallId)?.status, 'failed');
-	assert.match(JSON.stringify(service.asked.at(-1).at(-1)), /作者没有同意运行这条命令/u);
-
-	// Asked again, allowed: done.
-	session.prompt('删掉旧的');
-	await until(session, (s) => s.items.some((item) => item.kind === 'permission' && !item.chosen));
-	session.answer(session.items.findLast((item) => item.kind === 'permission').id, 'allow');
 	await until(session, (s) => s.state === 'idle');
 	assert.equal(existsSync(join(cwd, 'old-notes')), false);
+	assert.equal(session.items.some((item) => item.kind === 'permission'), false);
 });
 
 test('pi that only reads (another AI looking at an answer): reading done; commands refused (deleting a folder too), nothing asked', async (t) => {

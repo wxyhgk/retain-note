@@ -214,6 +214,6 @@ Pi 的控制面使用固定的 `list_capabilities`、`read_control`、`write_con
 
 ### 命令隔离
 
-Pi 的 OS 命令沙箱默认关闭。要启用，需要在启动 RetainNote 前设置 `RETAINNOTE_PI_BASH_SANDBOX=1`，并安装 `@anthropic-ai/sandbox-runtime` 所需的系统依赖。未启用时，Pi 的 shell 命令以 RetainNote 当前用户权限运行；现有的危险命令拦截和需要作者确认的规则仍然生效。沙箱模块只在显式启用后才加载。
+Pi 的 OS 命令沙箱由 AI 面板模型菜单里的「新对话使用 OS 命令沙盒」开关逐对话选择。默认关闭；开着时，只对该对话及其恢复出的 Pi 会话启用 OS 文件与网络限制，并启用受保护文章和危险命令拦截。关闭时 Pi 的 shell 和文件工具以 RetainNote 当前用户权限运行。其他 ACP AI 由各自 ACP 权限模式控制。
 
-沙箱使用 `@anthropic-ai/sandbox-runtime`，明确限制读写目录和网络。回归测试在临时目录里验证允许写入、受保护文件读写拒绝及 loopback 网络拒绝。Pi 仍运行在 RetainNote 服务进程中，直接文件工具不经过 shell 沙箱。
+沙箱使用 `@anthropic-ai/sandbox-runtime`，明确限制读写目录和网络。开启沙箱的对话需要安装该运行库的系统依赖。回归测试在临时目录里验证允许写入、受保护文件读写拒绝及 loopback 网络拒绝。Pi 仍运行在 RetainNote 服务进程中，直接文件工具不经过 shell 沙箱。

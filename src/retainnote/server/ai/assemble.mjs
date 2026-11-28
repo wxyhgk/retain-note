@@ -35,10 +35,6 @@ import { PanelModels } from './panel-models.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 
-export function piBashSandboxEnabled(env = process.env) {
-	return env.RETAINNOTE_PI_BASH_SANDBOX === '1';
-}
-
 /**
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
  * conversations (@blog/agents' AgentSessions, told as the RetainNote tells: retainnote-agents.mjs) and what goes on around them:
@@ -91,7 +87,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 	setTimeout(() => void checkpoints.take().catch(() => {}), 5000).unref();
 	// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
-	const bashSandbox = piBashSandboxEnabled() ? {
+	const bashSandbox = {
 		roots: [...new Set([blogRoot, dirname(settingsFile)])],
 		privateFiles: [settingsFile, resolve(dirname(settingsFile), LEGACY_SETTINGS_FILE), resolve(dirname(settingsFile), '.retainnote-rule-extensions')],
 		protectedPaths: [
@@ -103,13 +99,13 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			resolve(projectRoot, 'bin'), resolve(projectRoot, 'tools'), resolve(projectRoot, 'node_modules'),
 			resolve(projectRoot, 'third_party'), resolve(projectRoot, 'package.json'), resolve(projectRoot, 'package-lock.json'),
 		],
-	} : undefined;
-	const inProcess = async (env) => {
+	};
+	const inProcess = async (env, { shellSandbox = false } = {}) => {
 		const id = ownEnv('CONVERSATION', env);
 		const { piInProcess } = await import('./pi-agent.mjs');
 		return piInProcess(env, {
 			capabilities,
-			bashSandbox,
+			bashSandbox: shellSandbox ? bashSandbox : undefined,
 			capabilityContext: () => {
 				if (!id) return null;
 				try {

@@ -57,8 +57,9 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	// A conversation goes on in blog/ whatever article is open (blog/AGENTS.md read there): each thing said is told
 	// which one is, with the lines selected and the articles named with @ (contextOf).
 	api.post('/conversations', async ({ json }) => {
-		const { agent: wanted, page } = await json();
-		const begun = await panel.begun(wanted);
+		const { agent: wanted, page, shellSandbox = false } = await json();
+		if (typeof shellSandbox !== 'boolean') throw refuse(400, t('沙盒设置无效'));
+		const begun = await panel.begun(wanted, { shellSandbox });
 		const session = await conversations.start(begun);
 		if (page === true) await conversations.makePage(session);
 		// The next one begun with this AI made ready meanwhile (its agent takes seconds to start).

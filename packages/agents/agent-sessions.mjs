@@ -158,9 +158,9 @@ export class AgentSessions {
 	 * `models`: the service it was started for (panel-models.mjs), whose models are shown: Claude Code's tiers by the
 	 * names of the models they stand for (`main`, `fast`), or pi's models of one service (`provider`), the first of
 	 * them chosen if another was.
-	 * @param {{ agent: { id: string, name: string, acp: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null }} options
+	 * @param {{ agent: { id: string, name: string, acp: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean }} options
 	 */
-	async start({ agent, cwd, slug = null, env = {}, models = null, listed = true }) {
+	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true }) {
 		// The one made ready for these, if it is.
 		const spare = listed ? await this.#takeSpare(spareKey(agent, cwd, env, models)) : null;
 		if (spare) {
@@ -169,7 +169,7 @@ export class AgentSessions {
 			return spare;
 		}
 		// As the agent sees it (no link in it: /private/var… on a Mac), so the paths it names are shown under it.
-		const session = new AgentSession({ agent, cwd: await realpath(cwd), slug, models, id: listed ? this.store?.newId() : undefined, tell: this.tell });
+		const session = new AgentSession({ agent, cwd: await realpath(cwd), slug, models, shellSandbox, id: listed ? this.store?.newId() : undefined, tell: this.tell });
 		if (listed) {
 			this.#list(session);
 		} else {
@@ -186,11 +186,11 @@ export class AgentSessions {
 	 * A conversation made ready with `agent` (its adapter started, a session of its own), for the next begun with the
 	 * same; one made ready for others before is let go.
 	 */
-	prepare({ agent, cwd, env = {}, models = null }) {
+	prepare({ agent, cwd, env = {}, models = null, shellSandbox = false }) {
 		const key = spareKey(agent, cwd, env, models);
 		if (this.#closed || this.#spare?.key === key) return;
 		this.#dropSpare();
-		const session = new AgentSession({ agent, cwd, slug: null, models, id: this.store?.newId(), tell: this.tell });
+		const session = new AgentSession({ agent, cwd, slug: null, models, shellSandbox, id: this.store?.newId(), tell: this.tell });
 		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		const ready = (async () => {
 			session.cwd = await realpath(cwd);
@@ -540,7 +540,7 @@ export class AgentSessions {
 		const summary = source.summary();
 		const kept = new Set(items.map((entry) => entry.id));
 		const asides = structuredClone(source.asides.filter((aside) => kept.has(aside.item)));
-		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, forkOrigin: { conversationId: source.id, itemId: item }, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
+		const record = { id: this.store.newId(), agent: source.agent, acpSessionId: null, cwd: source.cwd, slug: source.slug, title: t('{title}（分支）', { title: summary.title || t('新对话') }), named: true, created: now, updated: now, service: summary.service, shellSandbox: source.shellSandbox, configOptions: source.configOptions, items, pageThrough: items.at(-1)?.id ?? null, forkOrigin: { conversationId: source.id, itemId: item }, ...(asides.length ? { asides } : {}), ...(source.goal ? { goal: structuredClone(source.goal) } : {}) };
 		for (const entry of items) if (entry.kind === 'attachment') await copyGeneratedFile(source.page, this.store.page(record.id), entry);
 		await this.store.save(record);
 		await this.store.rewrite(record, items);

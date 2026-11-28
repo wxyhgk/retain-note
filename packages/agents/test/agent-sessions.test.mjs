@@ -6,11 +6,24 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { AgentSessions, titleFrom } from '../agent-sessions.mjs';
+import { AgentSession } from '../agent-session.mjs';
 import { ChatStore } from '../chat-store.mjs';
 import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
 const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
+
+test('a conversation keeps its Pi shell sandbox choice in its record and summary', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sandbox-choice-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const session = new AgentSession({ agent: { id: 'pi', name: 'pi' }, cwd, slug: null, shellSandbox: true, id: 'chat-20261128-120000' });
+	assert.equal(session.summary().shellSandbox, true);
+	await store.save(session.record());
+	assert.equal((await store.read(session.id)).shellSandbox, true);
+	const restored = AgentSession.kept(await store.read(session.id), null);
+	assert.equal(restored.summary().shellSandbox, true);
+});
 
 /** A conversation with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs), and every event it sends. */
 async function conversation(t) {

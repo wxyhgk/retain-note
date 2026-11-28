@@ -163,7 +163,7 @@ export class AgentSession {
 	#forget = () => {};
 
 	/** @param {{ agent: { id: string, name: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
-	constructor({ agent, cwd, slug, models = null, id = randomUUID(), tell = plainTell }) {
+	constructor({ agent, cwd, slug, models = null, shellSandbox = false, id = randomUUID(), tell = plainTell }) {
 		this.id = id;
 		/** How it tells its agent where the author is (AgentSessions' `tell`). */
 		this.tell = tell;
@@ -171,6 +171,7 @@ export class AgentSession {
 		this.cwd = cwd;
 		this.slug = slug;
 		this.models = models;
+		this.shellSandbox = shellSandbox === true;
 		this.created = new Date().toISOString();
 		/** When it was last spoken in (said to, or said something): the list's order. Opened, woken, its model chosen: not. */
 		this.updated = this.created;
@@ -198,6 +199,7 @@ export class AgentSession {
 	 */
 	static kept(record, page, tell = plainTell) {
 		const session = new AgentSession({ agent: record.agent, cwd: record.cwd, slug: record.slug ?? null, id: record.id, tell });
+		session.shellSandbox = record.shellSandbox === true;
 		session.state = 'saved';
 		session.title = record.named ? (record.title ?? '') : titleFrom(record.title ?? '');
 		session.named = record.named === true;
@@ -231,6 +233,7 @@ export class AgentSession {
 			title: this.#title(),
 			configOptions: this.#shownOptions(),
 			service: this.models?.name ?? null,
+			shellSandbox: this.shellSandbox,
 			serviceId: this.models?.id ?? null,
 			canSteer: this.#here !== null || this.#steering,
 			seesPictures: this.#seesPictures,
@@ -302,6 +305,7 @@ export class AgentSession {
 			created: this.created,
 			updated: this.updated,
 			service: this.models?.name ?? null,
+			shellSandbox: this.shellSandbox,
 			configOptions: this.configOptions,
 			items,
 			pageThrough: this.pageThrough,
@@ -372,7 +376,7 @@ export class AgentSession {
 		let exited;
 		if (inProcess && servedHere(argv)) {
 			// The project's pi-acp: pi in this process instead, no process started.
-			const pi = await inProcess(env);
+			const pi = await inProcess(env, { shellSandbox: this.shellSandbox });
 			this.#child = null;
 			this.#here = pi.stop;
 			exited = new Promise(() => {});
@@ -1222,7 +1226,7 @@ const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
  * pi served in this process (the RetainNote's pi-agent.mjs `piInProcess`): given the environment it would have had as a
  * process, the ACP stream to speak to it over, and how to stop it.
  * @typedef {{ stream: ReturnType<typeof ndJsonStream>, stop: () => void }} PiServed
- * @typedef {(env: Record<string, string>) => PiServed | Promise<PiServed>} InProcess
+ * @typedef {(env: Record<string, string>, options: { shellSandbox: boolean }) => PiServed | Promise<PiServed>} InProcess
  */
 
 /**

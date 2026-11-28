@@ -36,6 +36,8 @@ export type Conversation = {
 	usage: { used: number; size: number; cost: { amount: number; currency: string } | null } | null;
 	/** The service Claude Code or pi talks to (its name, its id), when not the Claude account or pi's own setting. */
 	service: string | null;
+	/** Whether Pi's OS shell sandbox was enabled when this conversation started. */
+	shellSandbox?: boolean;
 	serviceId?: string | null;
 	/** The last item written on its page (chats/<id>/index.md); what comes after is the turn going on. */
 	pageThrough: string | null;
@@ -72,6 +74,7 @@ export type ConversationRecord = {
 	created: string;
 	updated: string;
 	service: string | null;
+	shellSandbox?: boolean;
 	configOptions: ConversationOption[];
 	items: ConversationItem[];
 	pageThrough: string | null;

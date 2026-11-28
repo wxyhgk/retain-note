@@ -25,9 +25,18 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		return { env: {}, models: null };
 	};
 	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */
-	const startOf = async (agent) => {
+	const startOf = async (agent, { shellSandbox = false } = {}) => {
 		const service = await serviceOf(agent);
-		return { agent, env: { ...programEnv(null, await drive.root()), ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), ...service.env }, models: service.models };
+		return {
+			agent,
+			env: {
+				...programEnv(null, await drive.root()),
+				...noPushEnv(process.env, { helper: NO_PUSH_HELPER }),
+				...service.env,
+			},
+			models: service.models,
+			shellSandbox: isPi(agent) && shellSandbox,
+		};
 	};
 	/** The AI `id`, if the panel can talk to it. */
 	const agentOf = async (id) => (await agents()).find((candidate) => candidate.id === id) ?? null;
@@ -39,10 +48,10 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		serviceOf,
 		startOf,
 		/** How a conversation with the AI `id` is begun (refused, 404, if there is no such AI). */
-		async begun(id) {
+		async begun(id, options) {
 			const agent = await agentOf(id);
 			if (!agent) throw Object.assign(new Error(t('没有能在面板里用的 AI「{id}」', { id })), { statusCode: 404 });
-			return { ...(await startOf(agent)), cwd: blogRoot };
+			return { ...(await startOf(agent, options)), cwd: blogRoot };
 		},
 		/** A conversation to speak to: one over (kept in chats/, its agent gone) gone on with, its agent started again. */
 		async awake(id) {
@@ -52,7 +61,9 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 			if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
 			const agent = await agentOf(session.agent.id);
 			if (!agent) throw Object.assign(new Error(t('「{name}」不能在面板里用了：新开一个对话', { name: session.agent.name })), { statusCode: 404 });
-			return conversations.wake(session, await startOf(agent));
+			const shellSandbox = isPi(agent) && session.shellSandbox;
+			session.shellSandbox = shellSandbox;
+			return conversations.wake(session, await startOf(agent, { shellSandbox }));
 		},
 	};
 }

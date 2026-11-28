@@ -286,6 +286,7 @@ const conversationRecordSchema = z
 		created: z.string(),
 		updated: z.string(),
 		service: stringOrNull,
+		shellSandbox: z.boolean().optional(),
 		configOptions: z.array(conversationOptionSchema),
 		items: z.array(conversationItemSchema),
 		pageThrough: stringOrNull,

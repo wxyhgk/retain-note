@@ -6,6 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
+import { Switch } from '@retainnote/ui/switch';
 import { LOGOS, type Vendor } from '../logos/logos';
 import type { ConversationOption } from '@blog/agent-protocol/conversation.ts';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
@@ -332,6 +333,10 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 					)}
 				</div>
 				<div className="ai-picker-foot" hidden={purpose === 'opinion'}>
+					{kind === 'pi' && <label className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground">
+						<span>{t('新对话使用 OS 命令沙盒')}</span>
+						<Switch checked={state.shellSandbox} onCheckedChange={actions.setShellSandbox} aria-label={t('新对话使用 OS 命令沙盒')} />
+					</label>}
 					<FootMenu label={t('程序')} value={agent?.name ?? 'AI'} disabled={busy}>
 						<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => { setOpen(false); actions.chooseAgent(value); }}>
 							{agents.map((entry) => (

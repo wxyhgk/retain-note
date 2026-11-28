@@ -16,6 +16,7 @@ export default function retainnoteGuard(pi) {
 	if (policy) pi.registerTool(createBashToolDefinition(process.cwd(), { operations: sandboxedBash(policy) }));
 	pi.on('tool_result', (event) => articles.after(event));
 	pi.on('tool_call', async (event, context) => {
+		if (!policy) return undefined;
 		const cwd = context?.cwd ?? process.cwd();
 		const protectedPath = await protectedFileCall(event, cwd, policy?.privateFiles);
 		if (protectedPath) return protectedPath;

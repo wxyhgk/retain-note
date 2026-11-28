@@ -242,8 +242,7 @@ async function compactedIfOver(session) {
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
 function servePi(stream, env, capabilities, capabilityContext, bashSandbox) {
-	childPi(env);
-	if (bashSandbox) process.env.RETAINNOTE_PI_BASH_POLICY = JSON.stringify(bashSandbox);
+	childPi({ ...env, ...(bashSandbox ? { RETAINNOTE_PI_BASH_POLICY: JSON.stringify(bashSandbox) } : {}) });
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
 	const sessionDir = agentDir ? join(agentDir, 'sessions') : undefined;
@@ -327,13 +326,14 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox) {
 						return message ? { message } : undefined;
 					});
 					// An article's text edited as any file, but not its properties, not written over (article-guard.mjs).
-					const articles = articleGuard({ tools: true });
-					pi.on('tool_result', (event) => articles.after(event));
+					const articles = bashSandbox ? articleGuard({ tools: true }) : null;
+					pi.on('tool_result', (event) => articles?.after(event));
 					pi.on('tool_call', async (event, context) => {
 						// A session that only reads (another AI looking at an answer: InlineAi.take's `readOnly`): what is not
 						// reading, searching or fetching refused, whatever it is (a command, a write, a page changed, a subagent).
 						const activity = capability?.activity(event.toolName, event.input);
 						if (readOnly && !LOOKING.has(activity?.kind ?? KINDS[event.toolName])) return { block: true, reason: t('这次只看不改：不能改文件、不能运行命令，也不能用会改东西的工具；只用读、搜的工具') };
+						if (!bashSandbox) return undefined;
 						const article = articles.before(event, cwd);
 						if (article) return article;
 						const protectedPath = await protectedFileCall(event, context.cwd ?? cwd, bashSandbox?.privateFiles);
