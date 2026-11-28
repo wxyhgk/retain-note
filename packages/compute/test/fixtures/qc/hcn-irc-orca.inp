@@ -1,0 +1,11 @@
+! B3LYP def2-SVP IRC
+%maxcore 512
+%irc
+ MaxIter 3
+ InitHess calc_anfreq
+end
+* xyz 0 1
+C  -0.004497 -0.002642 0.000000
+N   1.183916 -0.000387 0.000000
+H   0.368582  1.135029 0.000000
+*

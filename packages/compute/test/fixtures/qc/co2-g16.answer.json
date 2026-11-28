@@ -1,4 +1,5 @@
 {
+	"path": {"kind":"opt","coordinate":null,"points":[{"x":1,"energy":-188.437817765,"atoms":[{},{"symbol":"O","z":1.2},{}]},{"x":2,"energy":-188.443032023,"atoms":[{},{"symbol":"O","z":1.164147},{}]},{"x":3,"energy":-188.44303669,"atoms":[{},{"symbol":"O","z":1.163086},{}]}]},
 	"program": "gaussian",
 	"version": "16 Rev. C.01",
 	"route": "#p B3LYP/def2SVP Opt Freq",

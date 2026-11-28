@@ -15,6 +15,8 @@
  * @typedef {import('@blog/science/chem/chem.mjs').Atom} Atom
  * @typedef {{ frequency: number, intensity: number | null, symmetry: string | null, displacements: [number, number, number][] }} Vibration
  * @typedef {{ state: number, energy: number, wavelength: number, strength: number, symmetry: string | null }} ExcitedState
+ * @typedef {{ x: number | null, energy: number, atoms: Atom[] }} QcPathPoint
+ * @typedef {{ kind: 'opt' | 'irc' | 'scan', coordinate: string | null, points: QcPathPoint[] }} QcPath
  * @typedef {{
  *   program: 'gaussian' | 'orca',
  *   version: string | null,
@@ -29,6 +31,7 @@
  *   errors: string[],
  *   energy: number | null,
  *   steps: number[],
+ *   path: QcPath | null,
  *   optimization: { converged: boolean, cycles: number } | null,
  *   atoms: Atom[] | null,
  *   vibrations: Vibration[],
@@ -48,6 +51,8 @@
  * correction; `enthalpy` and `freeEnergy` are totals (electronic energy included).
  * `jobs`: 'sp', 'opt', 'ts', 'freq', 'td', 'irc', 'scan', as the input asked for them. `method` is
  * without its R, U or RO (`reference`: restricted, unrestricted, restricted open-shell).
+ * `path` pairs geometries with Hartree energies. The x values are printed reaction or scan
+ * coordinates, or step numbers when the program reports the path only in steps.
  */
 
 import { parseGaussianOutput } from './gaussian.mjs';
@@ -65,11 +70,12 @@ export function qcProgram(/** @type {string} */ head) {
 /**
  * An output read, whichever program wrote it; null when it is neither Gaussian's nor ORCA's.
  * @param {string} text
+ * @param {{ trajectory?: string }} [options] ORCA's companion full IRC trajectory in XYZ format.
  * @returns {QcOutput | null}
  */
-export function parseQcOutput(text) {
+export function parseQcOutput(text, { trajectory } = {}) {
 	const program = qcProgram(text.slice(0, 16384));
 	if (program === 'gaussian') return parseGaussianOutput(text);
-	if (program === 'orca') return parseOrcaOutput(text);
+	if (program === 'orca') return parseOrcaOutput(text, trajectory);
 	return null;
 }

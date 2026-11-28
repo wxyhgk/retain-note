@@ -1,0 +1,12 @@
+{
+	"program": "orca",
+	"jobs": ["opt", "scan"],
+	"terminated": true,
+	"path": {"kind":"scan","coordinate":"B(2,1) (Å)",
+		"points":[
+			{"x":0.95,"energy":-74.963967843714,"atoms":[{},{"symbol":"H","z":0.947157},{}]},
+			{"x":1.0,"energy":-74.965774051713,"atoms":[{},{"symbol":"H","z":0.975169},{}]},
+			{"x":1.05,"energy":-74.962098865437,"atoms":[{},{"symbol":"H","z":1.003358},{}]}
+		]
+	}
+}

@@ -1,0 +1,183 @@
+ Entering Gaussian System, Link 0=g16
+ Gaussian 16:  EM64M-G16RevA.03 25-Dec-2016
+ ----------------------------------------------------------
+ #p B3LYP/def2SVP IRC(CalcFC,MaxPoints=3,Stepsize=7) NoSymm
+ ----------------------------------------------------------
+ Charge =  0 Multiplicity = 1
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.081174    0.620803    0.000000
+      2          7           0        0.081174   -0.567189    0.000000
+      3          1           0       -1.055265    0.245505    0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2758251242     A.U. after   12 cycles
+ Point Number:   0          Path Number:   1
+ Point Number  1 in FORWARD path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.045016    0.631877    0.000000
+      2          7           0        0.039774   -0.557194    0.000000
+      3          1           0       -1.088637    0.218195    0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2759619038     A.U. after   11 cycles
+ Pt  1 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.275962
+ Point Number:   1          Path Number:   1
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.045008    0.631972    0.000000
+      2          7                    0.039774   -0.557279   -0.000000
+      3          1                   -1.088540    0.218246   -0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.07562
+ Point Number  2 in FORWARD path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.047609    0.633958    0.000000
+      2          7           0        0.037141   -0.556365   -0.000000
+      3          1           0       -1.082926    0.181892   -0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2763599563     A.U. after   11 cycles
+ Pt  2 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.276360
+ Point Number:   2          Path Number:   1
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.047596    0.633943    0.000000
+      2          7                    0.037137   -0.556353   -0.000000
+      3          1                   -1.082708    0.181914   -0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.15124
+ Point Number  3 in FORWARD path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.050177    0.635894    0.000000
+      2          7           0        0.034498   -0.555411   -0.000000
+      3          1           0       -1.076773    0.145584   -0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2770006880     A.U. after   11 cycles
+ Pt  3 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.277001
+ Point Number:   3          Path Number:   1
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.050173    0.635882    0.000000
+      2          7                    0.034497   -0.555401   -0.000000
+      3          1                   -1.076706    0.145589   -0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.22686
+ Point Number  1 in REVERSE path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.039789    0.627894    0.000000
+      2          7           0        0.045031   -0.559019    0.000000
+      3          1           0       -1.099436    0.290980    0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2759607463     A.U. after   12 cycles
+ Pt  4 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.275961
+ Point Number:   1          Path Number:   2
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.039775    0.627971   -0.000000
+      2          7                    0.045031   -0.559087    0.000000
+      3          1                   -1.099273    0.291014   -0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.07564
+ Point Number  2 in REVERSE path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.037142    0.625994   -0.000000
+      2          7           0        0.047657   -0.560013    0.000000
+      3          1           0       -1.104407    0.327420   -0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2763715172     A.U. after   11 cycles
+ Pt  5 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.276372
+ Point Number:   2          Path Number:   2
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.037112    0.625979   -0.000000
+      2          7                    0.047652   -0.560002    0.000000
+      3          1                   -1.103981    0.327450    0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.15125
+ Point Number  3 in REVERSE path direction.
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.034435    0.623952   -0.000000
+      2          7           0        0.050268   -0.560886    0.000000
+      3          1           0       -1.108460    0.363899    0.000000
+ ---------------------------------------------------------------------
+ SCF Done:  E(RB3LYP) =  -93.2770540280     A.U. after   11 cycles
+ Pt  6 Step number   1 out of a maximum of  20
+   Corrected End Point Energy =   -93.277054
+ Point Number:   3          Path Number:   2
+                Cartesian Coordinates (Ang):
+ ---------------------------------------------------------------------
+ Center     Atomic                     Coordinates (Angstroms)
+ Number     Number                        X           Y           Z
+ ---------------------------------------------------------------------
+      1          6                    0.034408    0.623942   -0.000000
+      2          7                    0.050263   -0.560878    0.000000
+      3          1                   -1.108079    0.363919    0.000000
+ ---------------------------------------------------------------------
+   NET REACTION COORDINATE UP TO THIS POINT =    0.22686
+ --------------------------------------------------------------------------
+    Summary of reaction path following
+ --------------------------------------------------------------------------
+                        Energy    RxCoord
+   1                   -0.00123  -0.22686
+   2                   -0.00055  -0.15125
+   3                   -0.00014  -0.07564
+   4                    0.00000   0.00000
+   5                   -0.00014   0.07562
+   6                   -0.00053   0.15124
+   7                   -0.00118   0.22686
+ --------------------------------------------------------------------------
+                          Input orientation:
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          6           0        0.034435    0.623952   -0.000000
+      2          7           0        0.050268   -0.560886    0.000000
+      3          1           0       -1.108460    0.363899    0.000000
+ ---------------------------------------------------------------------
+ Normal termination of Gaussian 16

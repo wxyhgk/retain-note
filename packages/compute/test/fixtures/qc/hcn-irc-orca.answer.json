@@ -1,0 +1,16 @@
+{
+	"program": "orca",
+	"jobs": ["irc"],
+	"terminated": true,
+	"path": {"kind":"irc","coordinate":"IRC step",
+		"points":[
+			{"x":-3,"energy":-93.233279413507,"atoms":[{},{"symbol":"N","x":1.213669},{}]},
+			{"x":-2,"energy":-93.231018217433,"atoms":[{},{"symbol":"N","x":1.210894},{}]},
+			{"x":-1,"energy":-93.226265277969,"atoms":[{},{"symbol":"N","x":1.187428},{}]},
+			{"x":0,"energy":-93.224280898947,"atoms":[{},{"symbol":"N","x":1.183916},{}]},
+			{"x":1,"energy":-93.226143860582,"atoms":[{},{"symbol":"N","x":1.180404},{}]},
+			{"x":2,"energy":-93.230107505582,"atoms":[{},{"symbol":"N","x":1.154681},{}]},
+			{"x":3,"energy":-93.23419404854,"atoms":[{},{"symbol":"N","x":1.134442},{}]}
+		]
+	}
+}

@@ -1,4 +1,5 @@
-import { ELEMENTS, NUMBER, lastLine, linesOf, readRules, seconds, toNumber } from './common.mjs';
+import { NUMBER, lastLine, linesOf, readRules, seconds, toNumber } from './common.mjs';
+import { gaussianPath, orientationAt } from './gaussian-path.mjs';
 
 /**
  * A Gaussian output (`.log`) read into a QcOutput (qc.mjs). An input of
@@ -67,14 +68,7 @@ function archiveOf(lines) {
 function atomsOf(lines) {
 	let at = lastLine(lines, /^\s+Standard orientation:/u);
 	if (at < 0) at = lastLine(lines, /^\s+Input orientation:/u);
-	if (at < 0) return null;
-	const atoms = [];
-	for (const line of lines.slice(at + 5)) {
-		const parts = line.trim().split(/\s+/u);
-		if (parts.length !== 6 || !/^\d+$/u.test(parts[0])) break;
-		atoms.push({ symbol: ELEMENTS[Number(parts[1])] ?? 'X', x: Number(parts[3]), y: Number(parts[4]), z: Number(parts[5]) });
-	}
-	return atoms.length ? atoms : null;
+	return at < 0 ? null : orientationAt(lines, at);
 }
 
 /** The last frequency calculation's modes: frequency, IR intensity, symmetry, how each atom moves. */
@@ -170,6 +164,7 @@ export function parseGaussianOutput(text) {
 		errors: values.errors.map((/** @type {string} */ error) => error.replace(/\s+/gu, ' ')),
 		energy: values.energy,
 		steps,
+		path: gaussianPath(lines, jobs),
 		optimization,
 		atoms,
 		vibrations,

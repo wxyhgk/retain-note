@@ -1,0 +1,11 @@
+%nprocshared=1
+%mem=512MB
+#p B3LYP/def2SVP IRC(CalcFC,MaxPoints=3,Stepsize=7) NoSymm
+
+HCN to HNC
+
+0 1
+C    0.081174   0.620803   0.000000
+N    0.081174  -0.567189   0.000000
+H   -1.055265   0.245505   0.000000
+
