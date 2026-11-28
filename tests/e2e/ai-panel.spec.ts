@@ -380,25 +380,23 @@ test('a note and its selection are sent only when attached; switching notes pres
 	try {
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveCount(0);
+		await expect(chips).toHaveText('RetainNote 测试夹具');
+		await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
-		await expect(chips).toHaveCount(0);
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		await attachNote(page, '问选中内容');
-		await expect(chips).toHaveCount(0);
-		await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
-		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
+		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(2);
 		await page.locator('#article-list').getByText('另一篇笔记', { exact: true }).click();
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
-		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
-		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
+		await expect(chips).toHaveText(['另一篇笔记', 'RetainNote 测试夹具', '选中的内容']);
 		// @ names another article, from the list: a link to it where the @ was, in what is written.
 		await input(page).fill('上下文 看看 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(1);
 		await input(page).press('Enter');
 		await expect(input(page)).toHaveText('上下文 看看 另一篇笔记');
 		await expect(input(page).locator('a')).toHaveText('另一篇笔记');
-		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
-		await expect(pane(page).locator('.ai-selection-context-text')).toContainText('结尾段落');
+		await expect(chips).toHaveText(['另一篇笔记', 'RetainNote 测试夹具', '选中的内容']);
 		// Named once: not offered again.
 		await input(page).pressSequentially('和 @另一');
 		await expect(pane(page).locator('.ai-mention')).toHaveCount(0);
@@ -418,12 +416,13 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await expect(pane(page).locator('.ai-user-context').last()).toContainText('RetainNote 测试夹具');
 		await expect(pane(page).locator('.ai-user-selection')).toContainText('结尾段落');
 
-		await expect(chips).toHaveCount(0);
+		await expect(chips).toHaveText('另一篇笔记');
 		await attachNote(page, '问这篇');
-		await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
-		await expect(chips).toHaveCount(0);
-		await pane(page).locator('.ai-current-context-remove').click();
-		await expect(pane(page).locator('.ai-context')).toBeHidden();
+		await expect(chips).toHaveText('另一篇笔记');
+		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(1);
+		await pane(page).locator('.ai-context .ai-chip-remove').click();
+		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+		await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
 		await tell(page, '上下文');
 		await expect(pane(page).locator('.ai-message')).toHaveCount(2);
 		await expect(pane(page).locator('.ai-message').last()).not.toContainText(/retainnote-fixture\/index\.md|other-note\/index\.md/u);
@@ -434,19 +433,18 @@ test('a note and its selection are sent only when attached; switching notes pres
 
 test('the current article and editor selection are visible before they are attached to a message', async ({ page }) => {
 	await openAi(page);
-	const current = pane(page).locator('.ai-current-context');
-	await expect(current).toContainText('RetainNote 测试夹具');
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveCount(0);
+	const chips = pane(page).locator('.ai-context .ai-chip-label');
+	await expect(chips).toHaveText('RetainNote 测试夹具');
+	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
 
 	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
-	await expect(current.locator('.ai-current-context-selection')).toContainText('结尾段落');
-	const attach = current.getByRole('button', { name: '附加到这条消息' });
+	await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	const attach = pane(page).locator('.ai-context-attach');
 	await attach.click();
-	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveCount(0);
-	await expect(current.locator('.ai-current-context-status')).toHaveText('已附加');
-	await current.locator('.ai-current-context-remove').click();
-	await expect(current.locator('.ai-current-context-status')).toHaveCount(0);
-	await expect(current.getByRole('button', { name: '附加到这条消息' })).toBeVisible();
+	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(2);
+	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
+	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
 });
 
 test('an explicitly attached partial selection includes both the paragraph and the selected words', async ({ page }) => {
@@ -458,8 +456,8 @@ test('an explicitly attached partial selection includes both the paragraph and t
 	await page.keyboard.press('ArrowLeft');
 	for (let index = 0; index < 2; index += 1) await page.keyboard.press('Shift+ArrowLeft');
 	await attachNote(page, '问选中内容');
-	await expect(pane(page).locator('.ai-current-context-status')).toHaveText('已附加');
-	await expect(pane(page).locator('.ai-selection-context-text')).toContainText('段落');
+	await expect(pane(page).locator('.ai-context .ai-chip-label')).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(pane(page).locator('.ai-context .ai-chip').last()).toHaveAttribute('title', /段落/u);
 	await input(page).fill('上下文 这个词');
 	await input(page).press('Enter');
 	const answer = pane(page).locator('.ai-message').last();
@@ -519,7 +517,7 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await links.first().click();
 		await expect(card).toBeHidden();
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
-		await expect(chips).toHaveCount(0);
+		await expect(chips).toHaveText('另一篇笔记');
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 
 		// What was told with what was said too: from AI 问答 whole, back in the editor.
@@ -527,7 +525,7 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await page.getByRole('menuitem', { name: /^全屏/u }).click();
 		await expect(page.locator('#chat-view')).toBeVisible();
 		await pane(page).locator('.ai-user-context').getByRole('button', { name: 'RetainNote 测试夹具' }).click();
-		await expect(chips).toHaveCount(0);
+		await expect(chips).toHaveText('RetainNote 测试夹具');
 		await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 		await expect(page.locator('#chat-view')).toBeHidden();
 	} finally {

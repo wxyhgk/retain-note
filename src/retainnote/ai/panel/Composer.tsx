@@ -55,55 +55,12 @@ function naming(draft: string, caret: number): { from: number; query: string } |
 }
 
 /** What is told with what is said; an article's, a link to it. */
-function Chip({ label, title, page, onRemove }: { label: string; title: string; page?: PageInfo; onRemove(): void }) {
+function Chip({ label, title, page, onRemove }: { label: string; title: string; page?: PageInfo; onRemove?: () => void }) {
 	return (
-		<span className="ai-chip" title={page ? undefined : title}>
+		<span className={cn('ai-chip', !onRemove && 'is-live-context')} title={page ? undefined : title}>
 			{page ? <PageChip page={page} label={label} title={title} /> : <span className="ai-chip-label">{label}</span>}
-			<button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} onClick={onRemove}>
-				×
-			</button>
+			{onRemove && <button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onRemove}>×</button>}
 		</span>
-	);
-}
-
-function SelectionChip({ text, onRemove }: { text: string; onRemove(): void }) {
-	return (
-		<div className="ai-selection-context" title={text}>
-			<span className="ai-chip-label">{t('选中的内容')}</span>
-			<div className="ai-selection-context-text">{text}</div>
-			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} onClick={onRemove}>×</button>
-		</div>
-	);
-}
-
-function CurrentContext({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { article, selection } = state.currentContext;
-	if (!article) return null;
-	const page = actions.articles().find((entry) => entry.slug === article.slug);
-	const sameArticle = state.note?.article.slug === article.slug;
-	const attachedSelection = sameArticle ? state.note?.selection?.text ?? '' : '';
-	const selectionAttached = Boolean(selection && sameArticle && (state.note?.selection?.words === selection || attachedSelection === selection));
-	const attached = Boolean(sameArticle && (!selection || selectionAttached));
-	const excerpt = (text: string) => text.length > 220 ? `${text.slice(0, 220)}…` : text;
-	return (
-		<div className="ai-current-context">
-			<div className="ai-current-context-heading">
-				<span className="ai-current-context-label">{t('当前文章')}</span>
-				{page ? <PageChip page={page} label={article.title} /> : <span className="ai-chip-label">{article.title}</span>}
-				{attached && <span className="ai-current-context-status">{t('已附加')}</span>}
-				{sameArticle && !attached && <span className="ai-current-context-status">{t('文章已附加')}</span>}
-				{!attached && actions.canAttachCurrentContext() && <button type="button" onClick={actions.attachCurrentContext}>{sameArticle ? t('附加选区') : t('附加到这条消息')}</button>}
-				{sameArticle && <button type="button" className="ai-current-context-remove" aria-label={t('不带上这篇文章和选区')} title={t('不带上这篇文章和选区')} onClick={actions.leaveOutArticle}>×</button>}
-			</div>
-			{selection && <div className="ai-current-context-selection">
-				<span>{t('当前选区')}</span>
-				<div className="ai-selection-context-text">{excerpt(selection)}</div>
-			</div>}
-			{attachedSelection && !selectionAttached && <div className="ai-current-context-selection">
-				<span>{t('随消息附加的选区')}</span>
-				<div className="ai-selection-context-text">{excerpt(attachedSelection)}</div>
-			</div>}
-		</div>
 	);
 }
 
@@ -216,9 +173,34 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const pages = actions.articles();
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
 	const chips: ReactNode[] = [];
-	const currentHasAttachedArticle = state.currentContext.article?.slug === open?.slug;
-	if (open && !currentHasAttachedArticle) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
-	if (note?.selection && !currentHasAttachedArticle) chips.push(<SelectionChip key="selection" text={note.selection.text} onRemove={actions.leaveOutSelection} />);
+	const { article: currentArticle, selection: currentSelection } = state.currentContext;
+	const sameArticle = Boolean(currentArticle && open?.slug === currentArticle.slug);
+	const attachedSelectionMatches = Boolean(sameArticle && currentSelection && (note?.selection?.words === currentSelection || note?.selection?.text === currentSelection));
+	const currentContextAttached = Boolean(sameArticle && (!currentSelection || attachedSelectionMatches));
+	if (currentArticle) chips.push(
+		<Chip key="current-article" label={currentArticle.title} page={pageOf(currentArticle.slug)} title={t('当前文章')} onRemove={sameArticle ? actions.leaveOutArticle : undefined} />,
+	);
+	if (open && !sameArticle) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
+	if (currentSelection) chips.push(
+		<Chip
+			key="current-selection"
+			label={sameArticle && note?.selection && !attachedSelectionMatches ? t('当前选中的内容') : t('选中的内容')}
+			title={`${currentContextAttached ? t('随消息附加的选区') : t('当前选区')}\n${currentSelection}`}
+			onRemove={attachedSelectionMatches ? actions.leaveOutSelection : undefined}
+		/>,
+	);
+	if (note?.selection && !sameArticle) chips.push(<Chip key="selection" label={t('选中的内容')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />);
+	if (sameArticle && note?.selection && !attachedSelectionMatches && currentSelection) chips.push(
+		<Chip key="attached-selection" label={t('已附加的选区')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />,
+	);
+	if (sameArticle && note?.selection && !currentSelection) chips.push(
+		<Chip key="attached-selection" label={t('选中的内容')} title={`${t('随消息附加的选区')}\n${note.selection.text}`} onRemove={actions.leaveOutSelection} />,
+	);
+	if (currentArticle && !currentContextAttached && actions.canAttachCurrentContext()) chips.push(
+		<button type="button" key="attach-context" className="ai-context-attach" title={t('附加到这条消息')} aria-label={t('附加到这条消息')} onClick={actions.attachCurrentContext}>
+			<Paperclip aria-hidden />
+		</button>,
+	);
 	for (const picture of pictures) {
 		chips.push(
 			<span key={picture.id} className="ai-chip ai-picture-chip">
@@ -515,8 +497,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			))}
 			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
 			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
-			<CurrentContext state={state} actions={actions} />
-			{/* What is told with what is said: the article open, what is selected in it, the articles named with @, pictures. */}
+			{/* What is attached or currently available as context: small chips above the input. */}
 			<div className="ai-context" hidden={!chips.length}>
 				{chips}
 			</div>

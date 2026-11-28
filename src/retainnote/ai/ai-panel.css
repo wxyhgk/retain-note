@@ -258,31 +258,18 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet-result[data-tone='error'] { color: var(--danger); }
 .ai-status-fix { padding: 0 4px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; cursor: pointer; }
 
-/* What is told with what is said: the article open, what is selected, the articles named with @ (ai-panel.ts). */
+/* What goes with the next message: a compact row, like attached files, above the input. */
 .ai-composer { position: relative; }
-.ai-context { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 2px 6px; }
+.ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 4px 7px; }
 .ai-context[hidden] { display: none; }
-.ai-current-context { display: flex; flex-direction: column; gap: 3px; margin: 0 2px 5px; padding: 2px 8px; border-left: 2px solid rgb(var(--gray-light)); color: rgb(var(--gray-dark)); font-size: 12px; }
-.ai-current-context-heading { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 22px; }
-.ai-current-context-label, .ai-current-context-selection > span { flex: none; color: rgb(var(--gray)); }
-.ai-current-context-heading .ai-chip-label { min-width: 0; }
-.ai-current-context-heading > button:not(.ai-current-context-remove) { flex: none; margin-left: auto; padding: 2px 4px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
-.ai-current-context-status { flex: none; margin-left: auto; color: rgb(var(--gray)); }
-.ai-current-context-remove { flex: none; width: 20px; height: 20px; margin-left: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 14px; cursor: pointer; }
-.ai-current-context-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-.ai-current-context-selection { display: flex; gap: 7px; min-width: 0; margin-left: 2px; color: rgb(var(--gray-dark)); }
-.ai-current-context-selection > div { min-width: 0; max-height: 3.2em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.ai-chip { display: inline-flex; align-items: center; max-width: 100%; height: 22px; padding: 0 2px 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; }
-.ai-selection-context { position: relative; flex: 1 0 100%; min-width: 0; padding: 5px 30px 6px 9px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; }
-.ai-selection-context .ai-chip-label { display: block; color: rgb(var(--gray)); }
-.ai-selection-context-text { max-height: 4.5em; margin-top: 2px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.ai-selection-context .ai-chip-remove { position: absolute; top: 4px; right: 4px; }
+.ai-chip { display: inline-flex; align-items: center; gap: 4px; max-width: min(100%, 360px); height: 28px; padding: 0 5px 0 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 14px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-chip.is-live-context { color: rgb(var(--gray-dark)); }
 .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-selection-context { height: auto; min-height: 22px; max-width: min(100%, 520px); align-items: flex-start; gap: 5px; padding-block: 3px; }
-.ai-selection-context-label { flex: none; color: rgb(var(--gray)); }
-.ai-selection-context-text { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ai-chip-remove { flex: none; width: 18px; height: 18px; margin-left: 2px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 12px; line-height: 1; cursor: pointer; }
+.ai-chip-remove { flex: none; width: 20px; height: 20px; margin: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 14px; line-height: 1; cursor: pointer; }
 .ai-chip-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-context-attach { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-context-attach:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-context-attach svg { width: 15px; height: 15px; }
 .ai-user { flex-direction: column; align-items: flex-end; gap: 3px; }
 .ai-user-context { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 88%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-user-selection { max-width: 88%; padding: 5px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); text-align: left; }
