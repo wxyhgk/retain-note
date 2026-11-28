@@ -1,41 +1,45 @@
 import { useEffect, useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
-import { jsonOptions, request } from '../../api/http';
+import { listCapabilityAudit, listCapabilityGrants, reviewCapabilityGrant } from '../../api/capability-governance';
 import { errorText, Status } from './Frame';
 
-type Grants = { grants: { id: string; description: string; expiresAt: number | null }[] };
-type Audit = { records: { kind: string; at: number; id?: string; version?: number; outcome?: string; requestId?: string }[] };
-
-export function CapabilityGovernance() {
-	const [grants, setGrants] = useState<Grants>();
-	const [audit, setAudit] = useState<Audit>();
+export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
+	const [grants, setGrants] = useState<Awaited<ReturnType<typeof listCapabilityGrants>>>();
+	const [audit, setAudit] = useState<Awaited<ReturnType<typeof listCapabilityAudit>>>();
 	const [token, setToken] = useState(window.retainNoteReviewToken);
 	const [busy, setBusy] = useState(false);
 	const [query, setQuery] = useState('');
 	const [status, setStatus] = useState({ text: '', error: false });
 	const [minutes, setMinutes] = useState(15);
 	const [now, setNow] = useState(Date.now);
+	const [expanded, setExpanded] = useState(false);
 	useEffect(() => {
 		const ready = () => setToken(window.retainNoteReviewToken);
 		window.addEventListener('retainnote-review-ready', ready);
 		ready();
-		const timer = window.setInterval(() => setNow(Date.now()), 1000);
 		return () => {
 			window.removeEventListener('retainnote-review-ready', ready);
-			window.clearInterval(timer);
 		};
 	}, []);
+	useEffect(() => {
+		if (!expanded || !grants?.grants.some(({ expiresAt }) => expiresAt !== null && expiresAt > Date.now())) return;
+		const timer = window.setInterval(() => setNow(Date.now()), 1000);
+		return () => window.clearInterval(timer);
+	}, [expanded, grants, now]);
+	useEffect(() => {
+		if (expanded) void refresh();
+	}, [revision]);
 
 	async function refresh(id?: string, duration = 0) {
 		setBusy(true);
 		setStatus({ text: '', error: false });
 		try {
-			const base = '/api/retainnote';
-			const options = id ? jsonOptions('POST', { id, minutes: duration }) : undefined;
-			if (options) options.headers = { ...options.headers, 'x-retainnote-review': token ?? '' };
-			setGrants(await request<Grants>(base + '/capability-grants', options));
-			setAudit(await request<Audit>(base + '/capability-audit?' + new URLSearchParams({ requestId: query.trim() })));
+			if (id) {
+				if (!token) throw new Error(t('请在 RetainNote.app 主窗口操作'));
+				setGrants(await reviewCapabilityGrant(id, duration, token));
+			} else setGrants(await listCapabilityGrants());
+			setAudit(await listCapabilityAudit(query.trim()));
 		} catch (error) {
 			setStatus({ text: errorText(error, t('无法读取授权或审计记录')), error: true });
 		} finally {
@@ -46,24 +50,30 @@ export function CapabilityGovernance() {
 
 	return (
 		<details className="mt-4 border-t px-2 pt-3" onToggle={(event) => {
-			if (event.currentTarget.open && !busy) void refresh();
+			const open = event.currentTarget.open;
+			setExpanded(open);
+			if (open) void refresh();
 		}}>
 			<summary className="cursor-pointer text-[13px] font-medium">{t('能力授权与审计')}</summary>
 			<div className="mt-2 grid gap-2 text-sm">
+				<div className="flex flex-wrap items-center gap-2">
+					<Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>{t('刷新')}</Button>
+				</div>
+				{!token && <p className="text-xs text-muted-foreground">{t('授权和撤销需要在 RetainNote.app 主窗口操作。这里仍可查看授权与审计记录。')}</p>}
 				{grants?.grants.map(({ id, description, expiresAt }) => {
 					const active = expiresAt !== null && expiresAt > now;
 					return (
 						<div className="flex flex-wrap items-center gap-2" key={id}>
 							<span title={description} className="break-all font-mono">{id}</span>
-							{active && <time dateTime={new Date(expiresAt).toISOString()}>{new Date(expiresAt).toLocaleString()}</time>}
-							<Button size="sm" variant="outline" disabled={busy || !token} onClick={() => void refresh(id, active ? 0 : minutes)}>
+							{active && <time dateTime={new Date(expiresAt).toISOString()}>{t('剩余 {seconds} 秒', { seconds: Math.max(0, Math.ceil((expiresAt - now) / 1000)) })}</time>}
+							{!active && <label className="flex items-center gap-1">{t('授权有效期')} <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>{[5, 15, 60].map((value) => <option key={value} value={value}>{t('{minutes} 分钟', { minutes: value })}</option>)}</select></label>}
+							<Button size="sm" variant="outline" disabled={busy || !token} title={!token ? t('请在 RetainNote.app 主窗口操作') : undefined} onClick={() => void refresh(id, active ? 0 : minutes)}>
 								{active ? t('撤销授权') : t('限时授权')}
 							</Button>
 						</div>
 					);
 				})}
 				{grants?.grants.length === 0 && <span className="text-muted-foreground">{t('暂无支持限时授权的能力')}</span>}
-				{Boolean(grants?.grants.length) && <label>{t('授权分钟数')} <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>{[5, 15, 60].map((value) => <option key={value}>{value}</option>)}</select></label>}
 				<form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void refresh(); }}>
 					<input className="rounded border bg-background px-2 py-1" aria-label={t('请求 ID')} placeholder={t('请求 ID')} value={query} onChange={(event) => setQuery(event.target.value)} />
 					<Button size="sm" variant="outline" disabled={busy}>{t('查询')}</Button>

@@ -52,14 +52,24 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 	async function turn(plugin: PluginEntry, enabled: boolean): Promise<void> {
 		setBusy(plugin.id);
 		say(enabled ? t('正在打开 {id}…', { id: plugin.id }) : t('正在关闭 {id}…', { id: plugin.id }));
+		let serverChanged = false;
 		try {
 			const listed = await setPluginEnabled(plugin.id, enabled);
+			serverChanged = true;
 			setCapabilitiesRevision((now) => now + 1);
-			await host.setEnabled(plugin.id, enabled);
 			setPlugins(listed);
+			await host.setEnabled(plugin.id, enabled);
 			say(enabled ? t('已打开 {id}', { id: plugin.id }) : t('已关闭 {id}；它在 RetainNote 里注册的东西都撤掉了', { id: plugin.id }));
 		} catch (error) {
-			say(errorText(error, t('没能改成')), true);
+			if (serverChanged) {
+				const message = errorText(error, t('没能改成'));
+				try {
+					setPlugins(await listPlugins());
+					say(t('插件已在服务端更新，但 RetainNote 里的运行状态同步失败：{error}', { error: message }), true);
+				} catch (refreshError) {
+					say(t('插件已在服务端更新，但列表刷新失败：{error}', { error: errorText(refreshError, message) }), true);
+				}
+			} else say(errorText(error, t('没能改成')), true);
 		} finally {
 			setBusy(null);
 		}
@@ -88,8 +98,8 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 			</ul>
 			<Status id="plugins-status" {...status} />
 			<CapabilitySettings revision={capabilitiesRevision} />
-			<RuleExtensionSettings />
-			<CapabilityGovernance />
+			<RuleExtensionSettings revision={capabilitiesRevision} />
+			<CapabilityGovernance revision={capabilitiesRevision} />
 		</>
 	);
 }
