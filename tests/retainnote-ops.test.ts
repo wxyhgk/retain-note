@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -9,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { markdownSection } from '../src/retainnote/ops/markdown-section.mjs';
 import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
+import { RetainNoteApi } from '../src/retainnote/server/api.mjs';
+import { CapabilityRegistry } from '../src/retainnote/server/capabilities/registry.mjs';
+import { controlTreeRoutes } from '../src/retainnote/server/routes/control-tree.mjs';
 
 // The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
 // MCP server (bin/retainnote-mcp.mjs), on a blog of their own.
@@ -157,9 +162,26 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	]);
 });
 
-test('the MCP server: initialize, the tools with their schemas, a call and its result', async (t) => {
+test('[CLIENT-01] MCP uses the live registry for discovery, reads and write denials', async (t) => {
 	temporaryBlog(t);
-	const server = spawn(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], { env: process.env });
+	const registry = new CapabilityRegistry();
+	const api = new RetainNoteApi();
+	controlTreeRoutes(api, registry);
+	const host = createServer((request, response) => void api.handle(request, response));
+	await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', resolve));
+	t.after(() => host.close());
+	let value = 'light';
+	registry.register({
+		id: 'fixture', version: 1,
+		nodes: { '/fixture/theme': { read: 'read', write: 'write', schema: { type: 'string' }, select: (value: string) => value, input: (value: string) => ({ value }) } },
+		operations: {
+			read: { access: 'read', description: 'Read theme', inputSchema: { type: 'object' }, execute: () => value },
+			write: { access: 'write', permission: 'allow', description: 'Write theme', inputSchema: { type: 'object' }, execute: (args: { value: string }) => { value = args.value; } },
+		},
+	});
+	const server = spawn(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], { env: {
+		...process.env, RETAINNOTE_URL: 'http://127.0.0.1:' + (host.address() as AddressInfo).port,
+	} });
 	t.after(() => server.kill());
 	const answers: Array<{ id: number; result?: any; error?: any }> = [];
 	let buffer = '';
@@ -192,6 +214,18 @@ test('the MCP server: initialize, the tools with their schemas, a call and its r
 	const wrong = (await ask(4, 'tools/call', { name: 'read_page', arguments: {} })).result;
 	assert.equal(wrong.isError, true);
 	assert.equal((await ask(5, 'no/such')).error.code, -32601);
+	const control = (id: number, name: string, args: object) => ask(id, 'tools/call', { name: 'control_' + name, arguments: args });
+	const listed = await control(6, 'list', { path: '/fixture' });
+	assert.deepEqual(listed.result.structuredContent.items, registry.listControls('/fixture', { readOnly: true }));
+	const read = await control(7, 'read', { path: '/fixture/theme' });
+	assert.equal(JSON.parse(read.result.content[0].text), await registry.readControl('/fixture/theme'));
+	const write = await control(8, 'write', { path: '/fixture/theme', value: 'dark', desktop: true });
+	assert.equal(write.result.isError, true);
+	assert.equal(value, 'light');
+	assert.equal(registry.auditLog().at(-1)?.outcome, 'denied');
+	registry.setEnabled('fixture', false);
+	assert.deepEqual((await control(9, 'list', { path: '/' })).result.structuredContent.items, []);
+	assert.equal((await control(10, 'invoke', { id: 'fixture.read', args: {} })).result.isError, true);
 });
 
 test('the author’s apps for an AI: listed from their folders; how one is now, asked of the RetainNote running', async (t) => {

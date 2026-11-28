@@ -189,6 +189,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,
+		mcpServersOf: (session) => {
+			const url = programEnv(null, null).RETAINNOTE_URL;
+			if (!url || !['claude', 'codex'].includes(session.agent)) return [];
+			return [{
+				name: 'retainnote-controls', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
+				env: [{ name: 'RETAINNOTE_URL', value: url }, { name: 'RETAINNOTE_MCP_CONTROLS_ONLY', value: '1' }],
+			}];
+		},
 		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
 		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
 		beforeTurn: async (session) => {

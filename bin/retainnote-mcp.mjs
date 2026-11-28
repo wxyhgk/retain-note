@@ -4,10 +4,22 @@
 // alone, anything else goes to stderr. Registered for Claude Code in the project's .mcp.json.
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { ownEnv } from '../src/retainnote/server/own-names.mjs';
 
 import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const path = { type: 'string', description: 'Absolute path in the live RetainNote control tree.' };
+const controls = [
+	['list', 'List live RetainNote control nodes. Start at /. ', { path }, []],
+	['read', 'Read the current value of a RetainNote control node.', { path }, ['path']],
+	['invoke', 'Call a read operation discovered in the RetainNote tree.', { id: { type: 'string' }, args: { type: 'object' } }, ['id', 'args']],
+	['write', 'Request a control write. This MCP connection has read-only access.', { path, value: {} }, ['path', 'value']],
+].map(([method, description, properties, required]) => ({
+	name: 'control_' + method, description, input: { type: 'object', properties, required, additionalProperties: false },
+	run: (ops, args) => ops.controlTree(method, args),
+}));
+const tools = ownEnv('MCP_CONTROLS_ONLY') === '1' ? controls : [...OPERATIONS, ...controls];
 let ops;
 
 function operations() {
@@ -40,9 +52,9 @@ async function handle(message) {
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: OPERATIONS.map((operation) => ({ name: operation.name, description: operation.description, inputSchema: operation.input })) });
+			return reply(id, { tools: tools.map((operation) => ({ name: operation.name, description: operation.description, inputSchema: operation.input })) });
 		case 'tools/call': {
-			const operation = OPERATIONS.find((entry) => entry.name === params?.name);
+			const operation = tools.find((entry) => entry.name === params?.name);
 			if (!operation) return fail(id, -32602, `没有这个工具：${params?.name}`);
 			const args = params?.arguments ?? {};
 			const missing = (operation.input.required ?? []).filter((key) => args[key] === undefined);

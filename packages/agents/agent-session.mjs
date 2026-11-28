@@ -146,6 +146,7 @@ export class AgentSession {
 	afterTurn = null;
 	/** Asked as each turn begins what more to tell its agent (AgentSessions' `beforeTurn`). */
 	beforeTurn = null;
+	mcpServers = [];
 	/** Told of each turn over, however it ended (AgentSessions' `turnOver`). */
 	turnOver = null;
 	/**
@@ -408,7 +409,7 @@ export class AgentSession {
 				if (again && this.items.length) this.#forgot = true;
 				this.#memoryTold = null;
 				this.#citeTold = false;
-				return agent.request('session/new', { cwd: this.cwd, mcpServers: [] });
+				return agent.request('session/new', { cwd: this.cwd, mcpServers: this.mcpServers });
 			})();
 			// An adapter that exits before it answers (not installed, not logged in) says so on stderr.
 			const made = await Promise.race([opening, exited.then((error) => Promise.reject(error ?? new Error(t('提前退出了'))))]);
@@ -455,7 +456,7 @@ export class AgentSession {
 	 */
 	async #loadAgain(agent, capabilities) {
 		if (!this.#acpId) return null;
-		const asked = { sessionId: this.#acpId, cwd: this.cwd, mcpServers: [] };
+		const asked = { sessionId: this.#acpId, cwd: this.cwd, mcpServers: this.mcpServers };
 		try {
 			if (capabilities.sessionCapabilities?.resume) return { sessionId: this.#acpId, ...(await agent.request('session/resume', asked)) };
 			if (!capabilities.loadSession) return null;
