@@ -1,18 +1,33 @@
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
+import { OPERATIONS } from '../../ops/operations.mjs';
 
 const MAX_PAGES = 50;
 const MAX_TEXT = 50_000;
 
-export function createPagesCapability(articles) {
+const READS = ['page_tree', 'search_pages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history'];
+const WRITES = ['create_page', 'edit_page', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'publish_page', 'unpublish_page', 'commit_page'];
+
+export function createPagesCapability(articles, notesOps) {
+	const nodes = { '/pages/list': { action: 'list' }, '/pages/read': { action: 'read' } };
+	const actions = {};
+	if (notesOps) {
+		for (const name of [...READS, ...WRITES]) {
+			const operation = OPERATIONS.find((entry) => entry.name === name);
+			nodes['/pages/' + name.replaceAll('_', '-')] = { action: name };
+			actions[name] = {
+				description: operation.description, access: WRITES.includes(name) ? 'write' : 'read',
+				inputSchema: { ...operation.input, additionalProperties: false },
+				execute: (args) => operation.run(notesOps, args),
+			};
+		}
+	}
 	return {
 		id: 'pages',
 		version: 1,
-		nodes: {
-			'/pages/list': { action: 'list' },
-			'/pages/read': { action: 'read' },
-		},
+		nodes,
 		operations: {
+			...actions,
 			list: {
 				description: 'Find accessible note titles and slugs by a search term.',
 				access: 'read',

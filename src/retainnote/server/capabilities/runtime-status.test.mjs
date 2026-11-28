@@ -6,14 +6,21 @@ import { createPagesCapability } from './pages.mjs';
 import { createRuntimeStatusCapability } from './runtime-status.mjs';
 
 test('[TREE-02] page paths discover the existing read operations', async () => {
-	const registry = new CapabilityRegistry();
+	let approved = false;
+	let created = 0;
+	const registry = new CapabilityRegistry({ approve: () => approved });
 	registry.register(createPagesCapability({
 		list: () => [{ slug: 'draft', title: 'Draft' }],
 		read: () => ({ source: '# Draft' }),
-	}));
-	const [, read] = registry.listControls('/pages');
+	}, { createPage: ({ title }) => ({ title, revision: ++created }) }));
+	const [read] = registry.listControls('/pages/read');
 	assert.deepEqual(await registry.invoke(read.id, { slug: 'draft' }), { slug: 'draft', markdown: '# Draft', truncated: false });
 	await assert.rejects(registry.invoke(read.id, { slug: 'missing' }), { statusCode: 404 });
+	const [create] = registry.listControls('/pages/create-page');
+	await assert.rejects(registry.invoke(create.id, { title: 'Test' }), { code: 'denied' });
+	assert.equal(created, 0);
+	approved = true;
+	assert.deepEqual(await registry.invoke(create.id, { title: 'Test' }), { title: 'Test', revision: 1 });
 });
 
 test('[TREE-03] task status follows work finishing and keeps private result fields out', async () => {
