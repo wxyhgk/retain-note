@@ -23,6 +23,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 | 文件 | 是什么 |
 |---|---|
 | `app.json` | 名字、图标、说明、窗口大小 |
+| `pages`（`app.json` 字段） | 可选的具名页面清单，在窗口 ⋯ 菜单里切换；每项含 `id`、`title`、`entry` |
 | `app.html` | 入口页面：界面和逻辑 |
 | 别的文件 | 随便放：脚本、样式、图片、数据、分子文件（`lib.js`、`style.css`、`data.json`、`a.png`、`mol.sdf`……），页面里照普通网页用相对路径加载：`<script src="./lib.js">`、`<script type="module">`、`fetch('./data.json')`、`<img src="./a.png">` |
 
@@ -106,6 +107,8 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 ## 能做什么：`retainnote`
 
 小程序是作者自己的工具，不在沙盒里：它跟 RetainNote 同一个来源（地址是 `/retainnote-apps/<名字>/`），能用浏览器的一切（`localStorage`、剪贴板、模块脚本），所有调用都直接可用，不用申请权限。小程序使用宿主注入的 `window.retainnote`。
+
+从「导入小程序」安装的 `.retainnoteapp` 包运行在隔离 iframe 中。它必须在 `app.json` 声明 `permissions`。访问文章、文件、网络、命令或应用数据时，RetainNote 每次都会显示确认；未声明的调用直接拒绝。代码库自带和作者在 `apps/` 开发的小程序仍按可信本机代码运行。
 
 | 调用 | 作用 |
 |---|---|

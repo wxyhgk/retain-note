@@ -27,6 +27,17 @@ test('app data persists across host instances and keeps JSON and binary bytes wi
 	assert.deepEqual(await reopened.readJson('one', 'state.json'), { value, ...saved });
 });
 
+test('app data diagnostics list file names and sizes without reading file contents', async (t) => {
+	const { data } = await fixture(t);
+	await data.writeJson('one', 'state.json', { private: 'value' }, null);
+	await data.writeFile('one', 'report.bin', Buffer.from([0, 1, 2]), null);
+	assert.deepEqual(await data.list('one'), [
+		{ name: 'report.bin', size: 3, kind: 'file' },
+		{ name: 'state.json', size: 19, kind: 'json' },
+	]);
+	assert.deepEqual(await data.list('empty'), []);
+});
+
 test('only one concurrent revision-matched write wins and a stale write leaves the winner intact', async (t) => {
 	const { data } = await fixture(t);
 	const { revision } = await data.writeJson('one', 'state.json', { count: 0 }, null);

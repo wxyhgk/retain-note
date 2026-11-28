@@ -3,10 +3,13 @@ import { jsonOptions, request, RetainNoteApiError } from './http.ts';
 /** The 小程序 (server/routes/tasks.mjs, server/apps/). */
 
 /** A 小程序 (server/apps/mini-apps.mjs): what it is, how big its window opens, what it may do (`problem`: its app.json is wrong). */
-export type MiniApp = { id: string; name: string; icon: string; description: string; width: number; height: number; permissions: string[]; kind: 'page' | 'project' | 'package'; blocks: AppBlock[]; commands: AppCommand[]; problem?: string };
+export type MiniApp = { id: string; name: string; icon: string; description: string; width: number; height: number; permissions: string[]; kind: 'page' | 'project' | 'package'; blocks: AppBlock[]; commands: AppCommand[]; pages?: AppPage[]; problem?: string };
 
 /** A command an app gives ⌘K: its window opened at `entry`. */
 export type AppCommand = { id: string; title: string; entry: string };
+
+/** A named in-app route from app.json. */
+export type AppPage = { id: string; title: string; entry: string };
 
 /** A block an app gives the articles (its app.json's `blocks`): its fence, the page of the app showing it, how tall it starts. */
 export type AppBlock = { fence: string; entry: string; height: number; title: string };
@@ -182,6 +185,10 @@ export async function appRun(id: string, argv: string[], slug: string | null): P
 
 const appDataUrl = (id: string, kind: 'json' | 'file', name: string) => `/api/retainnote/apps/${encodeURIComponent(id)}/data/${kind}/${encodeURIComponent(name)}`;
 
+export function appDataFiles(id: string): Promise<{ files: Array<{ name: string; size: number; kind: 'json' | 'file' }> }> {
+	return request(`/api/retainnote/apps/${encodeURIComponent(id)}/data`);
+}
+
 export function readAppJson(id: string, name: string): Promise<{ value: unknown; revision: string } | null> {
 	return request(appDataUrl(id, 'json', name));
 }
@@ -216,6 +223,6 @@ export function appPackageDownload(id: string): string {
 	return `/api/retainnote/apps/packages/${encodeURIComponent(id)}/export`;
 }
 
-export function openAppPackage(id: string): Promise<{ url: string; ticket: string }> {
-	return request(`/api/retainnote/apps/packages/${encodeURIComponent(id)}/view`, jsonOptions('POST', {}));
+export function openAppPackage(id: string, entry = ''): Promise<{ url: string; ticket: string }> {
+	return request(`/api/retainnote/apps/packages/${encodeURIComponent(id)}/view`, jsonOptions('POST', { entry }));
 }

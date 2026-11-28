@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
-import { appAsset, validControlNodes } from './mini-apps.mjs';
+import { appAsset, pagesOf, validControlNodes } from './mini-apps.mjs';
 
 const MAX_PACKAGE = 4 * 1024 * 1024;
 const MAX_FILES = 300;
@@ -37,7 +37,8 @@ function unpack(bundle) {
 	if (manifest.permissions !== undefined && (!Array.isArray(manifest.permissions) || manifest.permissions.some((permission) => !['article', 'insert', 'files', 'net', 'data', 'run'].includes(permission)) || new Set(manifest.permissions).size !== manifest.permissions.length)) throw invalid();
 	if (Object.hasOwn(manifest, 'dev')) throw refuse(400, t('第三方包需要已构建的静态页面'));
 	if (!validControlNodes(manifest.controlNodes ?? []) || (manifest.controlNodes ?? []).some((node) => node.source !== 'data')) throw invalid();
-	return { files, manifest: { ...manifest, permissions: manifest.permissions ?? [] } };
+	if (manifest.pages !== undefined && (!Array.isArray(manifest.pages) || pagesOf(manifest.pages).length !== manifest.pages.length)) throw invalid();
+	return { files, manifest: { ...manifest, permissions: manifest.permissions ?? [], pages: pagesOf(manifest.pages) } };
 }
 
 export class AppPackages {
@@ -79,6 +80,7 @@ export class AppPackages {
 			description: typeof manifest.description === 'string' ? manifest.description.slice(0, 500) : '',
 			width: size(manifest.width, 380), height: size(manifest.height, 480),
 			permissions: manifest.permissions, kind: 'package', blocks: [], commands: [],
+			pages: manifest.pages,
 			...(manifest.controlNodes?.length ? { controlNodes: manifest.controlNodes } : {}),
 		};
 	}
@@ -153,9 +155,11 @@ export class AppPackages {
 		return bytes ? { type: extname(path).toLowerCase(), body: bytes } : null;
 	}
 
-	async view(id) {
+	async view(id, entry = '') {
 		const pkg = await this.read(id);
 		if (!pkg) throw refuse(404, t('没有这个小程序'));
+		const selected = entry || 'app.html';
+		if (!safeEntry(selected) || !pkg.files.has(selected)) throw refuse(404, t('没有这个小程序页面'));
 		// The assets server has no routes to the notes, plugins or host APIs.
 		if (!this.#listening) {
 			const http = createServer((request, response) => {
@@ -198,11 +202,11 @@ export class AppPackages {
 		}
 		const origin = await this.#listening;
 		const existing = [...this.#tickets].find(([, view]) => view.id === id);
-		if (existing) return { url: origin + '/' + existing[0] + '/', ticket: existing[0] };
+		if (existing) return { url: origin + '/' + existing[0] + '/' + selected.split('/').map(encodeURIComponent).join('/'), ticket: existing[0] };
 		const ticket = randomUUID();
 		if (this.#tickets.size >= 64) this.#tickets.delete(this.#tickets.keys().next().value);
 		this.#tickets.set(ticket, { id, files: pkg.files });
-		return { url: origin + '/' + ticket + '/', ticket };
+		return { url: origin + '/' + ticket + '/' + selected.split('/').map(encodeURIComponent).join('/'), ticket };
 	}
 
 

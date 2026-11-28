@@ -100,7 +100,9 @@ const REACT_DEV = fileURLToPath(new URL('./react-dev.mjs', import.meta.url));
  * @typedef {{ fence: string, entry: string, height: number, title: string }} AppBlock
  * A command an app gives ⌘K (`> …`): its window opened at `entry` (a page of its, or `#…` it reads).
  * @typedef {{ id: string, title: string, entry: string }} AppCommand
- * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], capabilities?: ('status' | 'csv-preflight')[], managedBackend?: boolean, problem?: string }} MiniApp
+ * A named page an app exposes in its window's page menu.
+ * @typedef {{ id: string, title: string, entry: string }} AppPage
+ * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], pages: AppPage[], capabilities?: ('status' | 'csv-preflight')[], managedBackend?: boolean, problem?: string }} MiniApp
  */
 
 /** The commands app.json says the app gives, those written right. */
@@ -113,6 +115,19 @@ function commandsOf(written) {
 		if (entry.split('/').includes('..')) return [];
 		return [{ id: command.id, title: command.title.trim(), entry }];
 	});
+}
+
+/** Named app pages are kept separate from commands because they navigate an already-open app. */
+export function pagesOf(written) {
+	if (!Array.isArray(written) || written.length > 32) return [];
+	const pages = written.flatMap((page) => {
+		if (!page || typeof page !== 'object' || typeof page.id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/u.test(page.id)) return [];
+		if (typeof page.title !== 'string' || !page.title.trim() || page.title.length > 100) return [];
+		const entry = typeof page.entry === 'string' ? page.entry.replace(/^\.?\/+|\/+$/gu, '') : '';
+		if (!entry || entry.split('/').some((part) => !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/u.test(part) || part === '.' || part === '..')) return [];
+		return [{ id: page.id, title: page.title.trim(), entry }];
+	});
+	return new Set(pages.map(({ id }) => id)).size === pages.length ? pages : [];
 }
 
 /** A fence an app's block may take: a word of its own, not a language of code. */
@@ -218,7 +233,8 @@ export class MiniApps {
 		const text = (value, fallback) => (typeof value === 'string' && value.trim() ? value.trim() : fallback);
 		const size = (value, fallback) => (Number.isFinite(value) ? Math.max(200, Math.min(1600, Math.round(value))) : fallback);
 		const permissions = Array.isArray(manifest.permissions) ? manifest.permissions.filter((name) => name in APP_PERMISSIONS) : [];
-		const app = { id, name: text(manifest.name, id), icon: text(manifest.icon, '◆'), description: text(manifest.description, ''), width: size(manifest.width, plain.width), height: size(manifest.height, plain.height), permissions, kind: 'page', blocks: blocksOf(manifest.blocks, id), commands: commandsOf(manifest.commands) };
+		const pages = pagesOf(manifest.pages);
+		const app = { id, name: text(manifest.name, id), icon: text(manifest.icon, '◆'), description: text(manifest.description, ''), width: size(manifest.width, plain.width), height: size(manifest.height, plain.height), permissions, kind: 'page', blocks: blocksOf(manifest.blocks, id), commands: commandsOf(manifest.commands), ...(pages.length ? { pages } : {}) };
 		if (manifest.capabilities !== undefined) {
 			const capabilities = manifest.capabilities;
 			if (!/^[a-z]/u.test(id) || !Array.isArray(capabilities) ||

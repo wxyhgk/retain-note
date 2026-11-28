@@ -27,5 +27,5 @@ export function appPackageRoutes(api, { appPackages, miniApps, appCapabilities }
 		response.end(bundle);
 		return undefined;
 	}, { streams: true });
-	api.post('/apps/packages/:id/view', async ({ params }) => appPackages.view(params.id));
+	api.post('/apps/packages/:id/view', async ({ params, json }) => appPackages.view(params.id, (await json())?.entry));
 }
