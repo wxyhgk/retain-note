@@ -57,8 +57,8 @@ function naming(draft: string, caret: number): { from: number; query: string } |
 /** What is told with what is said; an article's, a link to it. */
 function Chip({ label, title, page, onRemove }: { label: string; title: string; page?: PageInfo; onRemove?: () => void }) {
 	return (
-		<span className={cn('ai-chip', !onRemove && 'is-live-context')} title={page ? undefined : title}>
-			{page ? <PageChip page={page} label={label} title={title} /> : <span className="ai-chip-label">{label}</span>}
+		<span className={cn('ai-chip', page && 'ai-page-context-chip', !onRemove && 'is-live-context')} title={page ? undefined : title}>
+			{page ? <PageChip page={page} label={label} title={label} /> : <span className="ai-chip-label">{label}</span>}
 			{onRemove && <button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onRemove}>×</button>}
 		</span>
 	);

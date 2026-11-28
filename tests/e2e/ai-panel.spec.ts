@@ -453,6 +453,17 @@ test('the current article and editor selection are visible before they are attac
 	await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 });
 
+test('long article titles stay compact in the composer context chip', async ({ page }) => {
+	const title = '长文章标题'.repeat(20);
+	editFixture((markdown) => markdown.replace("title: 'RetainNote 测试夹具'", `title: '${title}'`));
+	await openAi(page);
+	const chip = pane(page).locator('.ai-page-context-chip');
+	const pageTitle = chip.locator('.ai-page-chip');
+	await expect(pageTitle).toHaveAttribute('title', title);
+	expect(await chip.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(240);
+	expect(await pageTitle.evaluate((element) => getComputedStyle(element.querySelector('.ai-page-title')!).textOverflow)).toBe('ellipsis');
+});
+
 test('the live article and selection chips can be closed before attachment', async ({ page }) => {
 	await openAi(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
