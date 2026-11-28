@@ -610,6 +610,7 @@ const editor = createRetainNoteEditor(
 		changed: (markdown) => {
 			session.editBody(markdown);
 		},
+		selectionChanged: chat.selectionChanged,
 		// A link to a heading (`#…`): the article opened there.
 		openArticle: (slug, heading) => void (heading ? pages.openHeading(slug, heading) : session.open(slug)),
 		// 页面 (/page): a page under the open one, linked where the caret is, and gone into.

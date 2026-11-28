@@ -46,7 +46,7 @@ import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './ar
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
 import { blockKeyPlugins } from './block-key-plugins';
-import { selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
+import { BlockRangeSelection, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
 import { calloutPlugins } from '@blog/editor-kit/blocks/callout-block.ts';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
@@ -98,6 +98,8 @@ export type RetainNoteEditorHost = {
 	fileMenu(path: string, anchor: HTMLElement): void;
 	/** The author edited: the whole body as Markdown. */
 	changed(markdown: string): void;
+	/** The editor's selection changed, including ranges drawn by the editor itself. */
+	selectionChanged?(): void;
 	/** How many changes are left to review, or null when none is under review. */
 	reviewing(pending: number | null): void;
 	/** The article mounted is on the page: a long one's first part, the rest coming in after. */
@@ -167,8 +169,8 @@ export type RetainNoteEditor = {
 	blocksAtLines(source: string, from: number, to: number): Promise<HTMLElement[]>;
 	/** Whether something is selected in the article (not a caret alone). */
 	hasSelection(): boolean;
-	/** The words selected (as text, a line for each block); empty for none, or for a block selected whole (a picture, a formula). */
-	selectedWords(): string;
+	/** The exact selected text, or the selected blocks as Markdown. */
+	selectedContent(): { text: string; wholeBlocks: boolean } | null;
 	/** The article's library (assets/refs.bib), to number its citations by; null when it has none. */
 	setLibrary(library: Map<string, BibEntry> | null): void;
 	/**
@@ -889,6 +891,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe.on((listener) => {
 			// Opening the body is not an edit, nor is deciding a change under review.
 			listener.updated(() => report());
+			listener.selectionUpdated(() => host.selectionChanged?.());
 		});
 		await crepe.create();
 		// ProseMirror keeps the text where it was itself, at a change that does not go to the caret (a click, an article
@@ -1347,11 +1350,15 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		markSelection,
 		blocksAtLines,
 		hasSelection: () => crepe?.editor.action((ctx) => !ctx.get(editorViewCtx).state.selection.empty) ?? false,
-		selectedWords: () =>
+		selectedContent: () =>
 			crepe?.editor.action((ctx) => {
 				const { selection, doc } = ctx.get(editorViewCtx).state;
-				return selection instanceof TextSelection ? doc.textBetween(selection.from, selection.to, '\n', ' ') : '';
-			}) ?? '',
+				if (selection.empty) return null;
+				const { from, to } = selection;
+				if (selection instanceof TextSelection) return { text: doc.textBetween(from, to, '\n', ' '), wholeBlocks: false };
+				if (!(selection instanceof BlockRangeSelection)) return null;
+				return { text: ctx.get(serializerCtx)(doc.cut(from, to)).trim(), wholeBlocks: true };
+			}) ?? null,
 		insertMarkdown(markdown, where = 'caret', { focus = false } = {}) {
 			const placed = putMarkdown(markdown, where);
 			if (placed && focus) crepe?.editor.action((ctx) => ctx.get(editorViewCtx).focus());
