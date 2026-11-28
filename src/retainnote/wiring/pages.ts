@@ -92,7 +92,7 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
 			// Not named: its title to type, or not (a note may have none, as in Notion); the page above links to it.
-			await createArticle(slug, '', parent, { link: true });
+			await trackWrite(() => createArticle(slug, '', parent, { link: true }));
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return;
@@ -305,7 +305,7 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		}
 		await articleList.load();
 		showToast(t('已新建子页面「{title}」', { title }), { action: { label: t('打开'), run: () => void session.open(slug) } });
-		return { title, href: `/blog/${slug}/` };
+		return { title, href: articleAddress('blog', slug) };
 	}
 
 	/** 页面 (/page): a page under the open one, linked where the caret is (and gone into, by the editor). */
@@ -331,7 +331,7 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return null;
 		}
-		return { slug, title: '无标题', href: `/blog/${slug}/` }; // i18n-ignore: the link written into the article
+		return { slug, title: '无标题', href: articleAddress('blog', slug) }; // i18n-ignore: the link written into the article
 	}
 
 	/** 转成子页面: a page under the open article, made with a section of it. */

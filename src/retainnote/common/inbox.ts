@@ -14,9 +14,9 @@ import { showToast } from './toast.ts';
  * calculation, the AI done or waiting are said already by the page (job-watch.ts, wiring/ai-chat.ts), once.
  */
 
-export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; loaded: boolean; open: boolean };
+export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; canMarkRead: boolean; loaded: boolean; open: boolean };
 
-export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, loaded: false, open: false });
+export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, canMarkRead: false, loaded: false, open: false });
 
 /** Kinds the page says by itself as they happen: kept in the inbox quietly. */
 const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
@@ -55,12 +55,21 @@ export function goTo(item: InboxItem): void {
 }
 
 /** Read (these; none: all), here at once and on the server. */
-export function markRead(ids?: string[]): void {
+export async function markRead(ids?: string[]): Promise<void> {
 	const { items } = inbox.get();
 	const wanted = ids ? new Set(ids) : null;
 	const next = items.map((item) => (!item.read && (!wanted || wanted.has(item.id)) ? { ...item, read: true } : item));
-	inbox.set({ items: next, unread: next.filter((item) => !item.read).length });
-	void readNotices(ids).catch(() => {});
+	if (!inbox.get().canMarkRead) {
+		showToast(t('只能在 RetainNote 桌面端标记消息已读'), true);
+		return;
+	}
+	try {
+		await readNotices(ids);
+		inbox.set({ items: next, unread: next.filter((item) => !item.read).length });
+	} catch (error) {
+		showToast(error instanceof Error ? error.message : t('没能标记消息已读'), true);
+		await load();
+	}
 }
 
 export async function undoSettingNotice(id: string): Promise<void> {

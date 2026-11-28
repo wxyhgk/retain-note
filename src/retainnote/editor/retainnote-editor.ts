@@ -77,6 +77,7 @@ import { sourcePlugins } from './retainpdf-source';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
 import { t } from '@blog/i18n/index.mjs';
+import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { showToast } from '../common/toast';
 
 /** What the editor needs from the RetainNote around it. */
@@ -1145,7 +1146,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		const page = schema.topNodeType.createAndFill(null, content) ?? schema.topNodeType.createAndFill()!;
 		const body = crepe.editor.action((ctx) => withoutTrailingEmptyLines(ctx.get(serializerCtx)(page)));
 		const title = section.title || '无标题'; // i18n-ignore: saved as the page's title
-		const link = schema.marks.link?.create({ href: `/blog/${slug}/`, title: null });
+		const link = schema.marks.link?.create({ href: articleAddress('blog', slug), title: null });
 		const paragraph = schema.nodes.paragraph!.create(null, schema.text(title, link ? [link] : []));
 		const before = view.state.doc;
 		view.dispatch(view.state.tr.replaceWith(section.from, section.to, paragraph).scrollIntoView());

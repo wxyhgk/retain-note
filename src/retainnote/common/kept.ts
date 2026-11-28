@@ -22,6 +22,8 @@ export const STORED = {
 	lastArticle: 'retainnote.lastArticle',
 	/** The page as it was left (JSON). pages/page-snapshot.ts. */
 	snapshot: 'retainnote.snapshot',
+	/** The article's text size (JSON). common/text-size.ts. */
+	textSize: 'retainnote.textSize',
 } as const;
 
 /**

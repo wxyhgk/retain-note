@@ -21,7 +21,7 @@ export type InboxItem = {
 	settingUndo?: 'undone' | 'unavailable';
 };
 
-export type InboxShown = { items: InboxItem[]; unread: number; canUndoSettings: boolean };
+export type InboxShown = { items: InboxItem[]; unread: number; canUndoSettings: boolean; canMarkRead: boolean };
 
 /** What the server says as it goes (`event: notice` of /api/retainnote/events). */
 export type InboxEvent = { type: 'added'; item: InboxItem; unread: number } | { type: 'updated'; item: InboxItem; unread: number } | { type: 'read'; ids: string[]; unread: number };

@@ -25,6 +25,7 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilityS
 		return {
 			unread,
 			canUndoSettings: canUndo(request),
+			canMarkRead: !request.headers['x-retainnote-remote'],
 			items: items.map((item) => item.kind === 'settings-change' && item.key && !item.settingUndo &&
 				!pendingUndos.has(item.id) && hasCapabilitySettingUndo?.(item.key) === false
 				? { ...item, settingUndo: 'unavailable' }
@@ -32,7 +33,10 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilityS
 		};
 	});
 	// { ids? }: those read; none, all of them.
-	api.post('/notices/read', async ({ json }) => inbox.read((await json())?.ids ?? null));
+	api.post('/notices/read', async ({ request, json }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在 RetainNote 桌面端标记消息已读'));
+		return inbox.read((await json())?.ids ?? null);
+	});
 	api.post('/notices/:id/undo-setting', async ({ request, params }) => {
 		if (!canUndo(request)) throw refuse(403, t('只能在这台 Mac 上撤销设置修改'));
 		const existing = pendingUndos.get(params.id);

@@ -36,7 +36,7 @@ export function settingRoutes(api, { localeSettings, appearanceSettings, project
 	});
 	api.get('/settings/locale', () => localeSettings.shown());
 	api.put('/settings/locale', async ({ json }) => localeSettings.set((await json())?.locale));
-	api.get('/settings/appearance', () => appearanceSettings.shown());
+	api.get('/settings/appearance', async ({ request }) => ({ ...(await appearanceSettings.shown()), canWrite: !request.headers['x-retainnote-remote'] }));
 	api.put('/settings/appearance', async ({ request, json }) => {
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('请在 RetainNote 桌面端修改外观'));
 		const { seed, appearance } = (await json()) ?? {};

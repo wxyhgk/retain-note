@@ -7,9 +7,9 @@ import { setTheme, themeChoice, type ThemeChoice } from './theme';
 import { setTextSize, textSize } from './text-size';
 import { showToast } from './toast';
 
-type Appearance = { theme: ThemeChoice; textSize: number; revision: number };
+type Appearance = { theme: ThemeChoice; textSize: number; revision: number; canWrite: boolean };
 const URL = '/api/retainnote/settings/appearance';
-export const appearance = createStore<Appearance>({ theme: themeChoice(), textSize: textSize(), revision: 0 });
+export const appearance = createStore<Appearance>({ theme: themeChoice(), textSize: textSize(), revision: 0, canWrite: false });
 
 function accept(value: unknown): void {
 	if (typeof value !== 'object' || !value) return;
@@ -17,7 +17,7 @@ function accept(value: unknown): void {
 	if (!isTheme(next.theme) || !isTextSize(next.textSize) || !Number.isSafeInteger(next.revision) || next.revision < 1 || next.revision < appearance.get().revision) return;
 	setTheme(next.theme);
 	setTextSize(next.textSize);
-	appearance.set(next);
+	appearance.set({ ...next, canWrite: typeof next.canWrite === 'boolean' ? next.canWrite : appearance.get().canWrite });
 }
 
 export function followAppearance(): void {

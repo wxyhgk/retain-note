@@ -106,7 +106,7 @@ function Row({ item, canUndoSettings }: { item: InboxItem; canUndoSettings: bool
  * (common/inbox.ts), the latest first, each opened at what it is about; 全部已读.
  */
 export function Inbox() {
-	const { items, unread, open, canUndoSettings } = useStore(inbox);
+	const { items, unread, open, canUndoSettings, canMarkRead } = useStore(inbox);
 	const label = unread ? t('消息（{count} 条未读）', { count: unread }) : t('消息');
 	return (
 		<Popover open={open} onOpenChange={(next) => inbox.set({ open: next })}>
@@ -122,7 +122,7 @@ export function Inbox() {
 			<PopoverContent id="inbox" align="start" side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center justify-between border-b border-border pr-2 pl-3">
 					<h2 className="text-[13px] font-semibold text-foreground">{t('消息')}</h2>
-					<button id="inbox-read-all" type="button" disabled={!unread} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-[var(--retainnote-fill)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40" onClick={() => markRead()}>
+					<button id="inbox-read-all" type="button" disabled={!unread || !canMarkRead} title={!canMarkRead ? t('只能在 RetainNote 桌面端标记消息已读') : undefined} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-[var(--retainnote-fill)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40" onClick={() => void markRead()}>
 						{t('全部已读')}
 					</button>
 				</div>
