@@ -12,7 +12,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 作者在 RetainNote 的「小程序」页面点「新建小程序」（或 ⌘K 输入 `> 新建小程序`），起个名字、选模板，RetainNote 就建好文件夹，打开它，再把「做小程序……我想要：」放进 AI 面板，作者说完要什么交给你。模板有两个：
 
 - **一页网页**：`app.json` + `app.html`。
-- **React + TypeScript 项目**：`app.json`（带 `dev`）、`index.html`、`vite.config.ts`、`src/main.tsx`、`src/App.tsx`、`src/retainnote.d.ts`（`window.retainnote` 的类型）。它用仓库根目录已有的 React 和 Vite，建好就能跑；要别的 npm 包，在它自己的文件夹里 `npm install`。
+- **React + TypeScript 项目**：`app.json`（带 `dev`）、`index.html`、`vite.config.ts`、`src/main.tsx`、`src/App.tsx`、`src/retainnote.d.ts`（`window.retainnote` 的类型）。仓库内的小程序直接使用仓库根目录已有的 React 和 Vite，不用在小程序文件夹里重复安装它们；需要仓库里没有的 npm 包时，再在小程序文件夹里安装。
 
 作者没点新建、直接让你做时，你自己照下面建文件夹也一样。
 
@@ -61,7 +61,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 
 - `dev.command` 启动开发服务器：`{port}` 会换成 RetainNote 挑的端口，`{base}` 换成 `/retainnote-apps/<名字>/`。两个都要传给 Vite。
 - `dev.backend`（可选）是它的后端，另起一个进程。
-- 项目就在 `apps/<名字>/` 里时不用写 `cwd`；`npm install` 在它自己的文件夹里装，不并进仓库根目录。
+- 项目就在 `apps/<名字>/` 里时不用写 `cwd`；`npm run` 会沿目录向上找到仓库根目录的依赖。不要重复安装 React/Vite；只为仓库里没有的应用专属依赖运行 `npm install`。
 - 项目在仓库外面（作者另有仓库的，比如 structura）时，`apps/<名字>/` 里只放 `app.json`，项目的位置写进同一文件夹的 `app.local.json`（不提交，仓库是公开的）：`{ "dev": { "cwd": "/本机/路径" } }`。不要把本机路径写进 `app.json`，写了 RetainNote 不运行它。
 - **所有请求都要带上 base**：页面挂在 `/retainnote-apps/<名字>/` 下，写死的 `/api/…`、`/x.png` 会打到 RetainNote 上。用 `import.meta.env.BASE_URL` 开头（`${import.meta.env.BASE_URL}api/templates`）；Vite 的 `server.proxy`、插件里 `server.middlewares.use('/api/…')` 也要照顾到 base。
 - 打开它的窗口时才启动，标题栏显示状态（启动中、运行中、已停止、出错）；≡ 是开发服务器的输出，「重启」再起一次。RetainNote 关掉时它跟着停。
@@ -74,7 +74,7 @@ description: 作者要一个小工具、小程序、小应用（单位换算、�
 - 先看错误和输出，找到原因再改，不要乱试。
 - 不用自己先提交：作者点「让 AI 修」「AI」之前，RetainNote 已经给这个小程序的文件存了检查点，改坏了作者在窗口的 ⋯ →「回到检查点…」一键回去。不要为此去提交作者的仓库。
 - 在打开的小程序里实际走一遍用户操作。有绘图后启动计算的按钮，就先绘图再点击按钮，核对后台结果和页面反馈。
-- 用 `app_status`（`retainnote app-status --id <名字>`）查看页面是否已经连上桥接（`pageOpen`）、最近的桥接调用和页面错误。单页应用的 `state` 为 `not-required`（无须开发服务器）。项目型应用还能看到开发服务器输出；`list_apps` 列出所有小程序。
+- 用 `app_status`（`retainnote app-status --id <名字>`）查看页面是否已经连上桥接（`pageOpen`）、最近的桥接调用和页面错误。`layout` 给出最近连上桥接的同源页面 CSS 视口、文档滚动尺寸、设备像素比和 `visualViewport.scale`。单页应用的 `state` 为 `not-required`（无须开发服务器）。项目型应用还能看到开发服务器输出；`list_apps` 列出所有小程序。
 - 修了三次还不行，就停下来，告诉作者卡在哪里。
 
 ## 命令

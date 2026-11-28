@@ -14,9 +14,15 @@ export type AppBlock = { fence: string; entry: string; height: number; title: st
 /** A project app's development server: how it is, and what it wrote last. */
 type AppState = 'stopped' | 'starting' | 'running' | 'failed';
 export type AppBridgeCall = { when: string; method: string; durationMs: number; ok: boolean };
+export type AppLayout = {
+	measuredAt: string;
+	viewport: { width: number; height: number; dpr: number; scale: number | null };
+	document: { scrollWidth: number; scrollHeight: number };
+};
 export type AppStatus = {
 	state: AppState | 'not-required';
 	pageOpen?: boolean;
+	layout?: AppLayout | null;
 	port: number | null;
 	error: string | null;
 	log: string;
@@ -65,18 +71,76 @@ export function reportAppBridgeCall(id: string, method: string, durationMs: numb
 }
 
 /** Track a connected app window until it closes or navigates away from the app. */
-export function trackAppView(id: string): () => void {
+export function trackAppView(id: string, frame?: HTMLIFrameElement): () => void {
 	const path = `/api/retainnote/apps/${encodeURIComponent(id)}/view`;
-	const report = (viewId: string, open: boolean) => {
-		void request(path, { ...jsonOptions('POST', { viewId, open }), keepalive: true }).catch(() => {});
+	const report = (viewId: string, open: boolean, layout?: Omit<AppLayout, 'measuredAt'>) => {
+		void request(path, { ...jsonOptions('POST', { viewId, open, layout }), keepalive: true }).catch(() => {});
 	};
 	let viewId = crypto.randomUUID();
-	const renew = () => report(viewId, true);
+	let lastLayout = '';
+	let resizeObserver: ResizeObserver | undefined;
+	let mutationObserver: MutationObserver | undefined;
+	let resizeTimer = 0;
+	const measure = (): Omit<AppLayout, 'measuredAt'> | undefined => {
+		try {
+			const child = frame?.contentWindow;
+			const page = child?.document;
+			if (!child || !page) return undefined;
+			const result = {
+				viewport: {
+					width: Math.round(child.innerWidth),
+					height: Math.round(child.innerHeight),
+					dpr: Math.round(child.devicePixelRatio * 100) / 100,
+					scale: child.visualViewport ? Math.round(child.visualViewport.scale * 100) / 100 : null,
+				},
+				document: {
+					scrollWidth: Math.round(page.documentElement.scrollWidth),
+					scrollHeight: Math.round(page.documentElement.scrollHeight),
+				},
+			};
+			return result;
+		} catch {
+			return undefined;
+		}
+	};
+	const sendLayout = () => {
+		const layout = measure();
+		if (!layout) return;
+		const encoded = JSON.stringify(layout);
+		if (encoded === lastLayout) return;
+		lastLayout = encoded;
+		report(viewId, true, layout);
+	};
+	const scheduleLayout = () => {
+		window.clearTimeout(resizeTimer);
+		resizeTimer = window.setTimeout(sendLayout, 100);
+	};
+	const observe = () => {
+		resizeObserver?.disconnect();
+		mutationObserver?.disconnect();
+		try {
+			const page = frame?.contentDocument;
+			const child = frame?.contentWindow;
+			if (!page || !child) return;
+			child.addEventListener('resize', scheduleLayout);
+			child.visualViewport?.addEventListener('resize', scheduleLayout);
+			resizeObserver = new ResizeObserver(scheduleLayout);
+			for (const element of [page.documentElement, page.body]) if (element) resizeObserver.observe(element);
+			mutationObserver = new MutationObserver(scheduleLayout);
+			mutationObserver.observe(page.documentElement, { childList: true, subtree: true });
+		} catch {
+			// A sandboxed app has an opaque origin and cannot be inspected by its host.
+		}
+	};
+	const renew = () => report(viewId, true, measure());
 	let timer = window.setInterval(renew, 15_000);
 	renew();
+	frame?.addEventListener('load', observe);
+	observe();
 	const pause = () => {
 		clearInterval(timer);
-		report(viewId, false);
+		window.clearTimeout(resizeTimer);
+		report(viewId, false, measure());
 	};
 	const resume = ({ persisted }: PageTransitionEvent) => {
 		if (!persisted) return;
@@ -89,6 +153,15 @@ export function trackAppView(id: string): () => void {
 	return () => {
 		window.removeEventListener('pagehide', pause);
 		window.removeEventListener('pageshow', resume);
+		frame?.removeEventListener('load', observe);
+		try {
+			frame?.contentWindow?.removeEventListener('resize', scheduleLayout);
+			frame?.contentWindow?.visualViewport?.removeEventListener('resize', scheduleLayout);
+		} catch {
+			// A sandboxed app has an opaque origin and cannot be inspected by its host.
+		}
+		resizeObserver?.disconnect();
+		mutationObserver?.disconnect();
 		pause();
 	};
 }

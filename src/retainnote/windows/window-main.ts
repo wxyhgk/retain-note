@@ -202,7 +202,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 		};
 		frame.contentWindow?.postMessage({ kind: 'retainnote-app', type: 'port', theme: theme() }, '*', [channel.port2]);
 		port = channel.port1;
-		stopTracking = trackAppView(app.id);
+		stopTracking = trackAppView(app.id, frame);
 	});
 	line.on((event) => {
 		if (event === 'notes-changed') port?.postMessage({ type: 'notes-changed' });

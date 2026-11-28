@@ -72,7 +72,7 @@ RetainNote 怎么跑它：
 
 - **新建小程序**：「小程序」页面的「新建小程序」或 ⌘K `> 新建小程序`：起名、选模板（一页网页；Vite + React + TS 项目，用仓库已有的 React 和 Vite，建好就能跑），建好就打开，并把「做小程序……我想要：」放进 AI 面板。模板在 `src/retainnote/server/apps/templates/`。
 - **`retainnote.*` 清单**：`RETAINNOTE_CALLS`（mini-apps.mjs）、技能 retainnote-mini-apps 的表、React 模板的 `retainnote.d.ts` 三处一致，测试管着。
-- **AI 的工具**：`list_apps`（有哪些小程序、代码在哪、给了什么块）、`app_status`（开发服务器在不在跑、最近的输出、页面最近的错误：窗口和块里出的错都报给服务器）。
+- **AI 的工具**：`list_apps`（有哪些小程序、代码在哪、给了什么块）、`app_status`（开发服务器在不在跑、最近的输出、页面最近的错误：窗口和块里出的错都报给服务器；同源应用还会报告最近的 CSS 视口、文档滚动尺寸、DPR 和 `visualViewport.scale`）。
 - **命令（Emacs 的 M-x）**：⌘K 输入 `>` 列出所有命令：插件的、每个小程序的「打开」、小程序在 `app.json` 的 `commands` 里给的（打开窗口停在某个页面）、「新建小程序…」。
 - **能运行的代码块（org-babel）**：插件 `plugins/run-blocks/`。python、sh、js、R、julia 的代码块，⌘⇧↵（在块里）、块菜单「运行」或 ⌘K `> 运行` 就在文章的文件夹里跑（经登录 shell，最多 10 分钟），输出写在下面的 ```` ```output title="运行结果" ````，再跑就换掉。顺带：插件的块菜单可以叠加（每个插件拿到前面留下的再加），插件可以登记不认领代码块名的块（只加菜单）。
 

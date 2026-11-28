@@ -4,7 +4,7 @@ import { AppButton, useAppJson } from './sdk';
 /**
  * 一个用 React 写的小程序：RetainNote 用它自己的开发服务器跑（app.json 的 dev），改了热更新。
  * window.retainnote 能做什么见技能 retainnote-mini-apps（类型在 retainnote.d.ts）。请求自己的文件和接口要以
- * import.meta.env.BASE_URL 开头。要别的 npm 包，在这个文件夹里 npm install。
+ * import.meta.env.BASE_URL 开头。仓库已有的 React/Vite 可直接使用，额外依赖才在这个文件夹里 npm install。
  */
 export function App() {
 	const [article, setArticle] = useState('…');
