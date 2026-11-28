@@ -14,10 +14,10 @@ import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { watchWrites } from '../files/atomic-write.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { cacheFolderNow } from '../own-names.mjs';
+import { cacheFolder } from '../own-names.mjs';
 
 /** Where the index is kept: in the notes' (the browser tests': beside their blog/) .retainnote-cache/. */
-export const textIndexFile = (privateRoot) => cacheFolderNow(privateRoot, 'text-index.json');
+export const textIndexFile = (privateRoot) => cacheFolder(privateRoot, 'text-index.json');
 
 /** What is kept on disk changes shape: one of another version is read as none. */
 const VERSION = 1;

@@ -32,11 +32,10 @@ const NOT_COPIED = new Set([
 	'npz', 'npy', 'pkl', 'pyc', 'chk', 'docx', 'pptx', 'xlsx', 'doc', 'ppt', 'xls',
 ]);
 /** Folders never looked into: tools' own, and the RetainNote's own history of the files (ai/history). */
-const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.retainnote-cache', '.studio-cache', '__pycache__']);
+const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '__pycache__']);
 /** Where a snapshot notes the files not copied (path → [size, mtime ms]). */
 const SKIPPED_FILE = '.retainnote-not-copied.json';
-const LEGACY_SKIPPED_FILE = '.studio-not-copied.json';
-const isMetadata = (path) => path === SKIPPED_FILE || path === LEGACY_SKIPPED_FILE;
+const isMetadata = (path) => /^\.[a-z][a-z0-9-]*-not-copied\.json$/u.test(path);
 
 /**
  * @typedef {{ path: string, status: 'added' | 'changed' | 'deleted', added?: number, removed?: number, copied: boolean }} Changed
@@ -212,14 +211,17 @@ export class TurnCheckpoints {
 	}
 
 	async #noted(tree) {
-		for (const file of [SKIPPED_FILE, LEGACY_SKIPPED_FILE]) {
-			try {
-				return JSON.parse((await this.#git(['cat-file', 'blob', `${tree}:${file}`])).toString('utf8'));
-			} catch {
-				// Trees written before the rename store their metadata under the previous name.
+		try {
+			return JSON.parse((await this.#git(['cat-file', 'blob', `${tree}:${SKIPPED_FILE}`])).toString('utf8'));
+		} catch {
+			// Find the sidecar by its file format in historical trees, whose IDs must stay stable.
+			const entries = (await this.#git(['ls-tree', '-z', '--name-only', tree])).toString('utf8').split('\0');
+			const metadata = entries.filter(isMetadata);
+			if (metadata.length !== 1 || metadata[0] === SKIPPED_FILE) {
+				throw Object.assign(new Error(t('没能读取快照的文件记录')), { statusCode: 422 });
 			}
+			return JSON.parse((await this.#git(['cat-file', 'blob', `${tree}:${metadata[0]}`])).toString('utf8'));
 		}
-		return {};
 	}
 
 	async #text(tree, path) {
@@ -249,6 +251,7 @@ async function walk(root, under = '', found = new Map()) {
 	const files = [];
 	for (const entry of entries) {
 		if (entry.name === '.DS_Store' || SKIPPED_FOLDERS.has(entry.name)) continue;
+		if (entry.isDirectory() && /^\..+-cache$/u.test(entry.name)) continue;
 		const path = under ? `${under}/${entry.name}` : entry.name;
 		// The RetainNote's own copies of a page's files (ai/history), and of its versions.
 		if (entry.isDirectory()) {

@@ -3,10 +3,10 @@ import { dirname, join } from 'node:path';
 
 import { PUBLISHED_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { DriveText } from '../drive/drive-text.mjs';
-import { cacheFolderNow } from '../own-names.mjs';
+import { cacheFolder } from '../own-names.mjs';
 
 /** Where the words are kept: in the notes' (the browser tests': beside their blog/) .retainnote-cache/. */
-export const articleFilesTextFolder = (privateRoot) => cacheFolderNow(privateRoot, 'file-text');
+export const articleFilesTextFolder = (privateRoot) => cacheFolder(privateRoot, 'file-text');
 
 /**
  * The words of the files attached to the pages (a PDF, a Word file, a log in a page's img/ or assets/), for ⌘K (after

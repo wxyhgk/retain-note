@@ -69,7 +69,7 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 
 | 注入点 | 接口 | 默认 | RetainNote 的 |
 |---|---|---|---|
-| `AgentSessions` 的 `tell` | `context(where, part)`：作者在哪里（打开的文章、选中的行、@ 的文章、附的文件、之前的对话在哪、交接的要点），说成一段话，放在作者的话后面（`part` 为 `all`）；进程内的 pi 分两段：`standing` 进系统提示，`message` 跟着这句话。没有要说的给空字符串。`untold(text)`：AI 拿说给它的话起的标题，去掉 `context` 加的部分。`editing(article)`：编辑器里的 AI 的提示词第一行（改的是什么） | `plainTell`：`<context>…</context>` 里平铺直叙（打开的文件、选中的行、提到的文件、附上的文件、交接的要点或之前的话在哪） | `retainnoteTell`：`<retainnote-context>`（旧对话里的 `<studio-context>` 也认），文章的标题和文件、`ai/brief.md`、《》链接、交互模块的状态；「计算化学手记、写法见 blog/AGENTS.md」 |
+| `AgentSessions` 的 `tell` | `context(where, part)`：作者在哪里（打开的文章、选中的行、@ 的文章、附的文件、之前的对话在哪、交接的要点），说成一段话，放在作者的话后面（`part` 为 `all`）；进程内的 pi 分两段：`standing` 进系统提示，`message` 跟着这句话。没有要说的给空字符串。`untold(text)`：AI 拿说给它的话起的标题，去掉 `context` 加的部分。`editing(article)`：编辑器里的 AI 的提示词第一行（改的是什么） | `plainTell`：`<context>…</context>` 里平铺直叙（打开的文件、选中的行、提到的文件、附上的文件、交接的要点或之前的话在哪） | `retainnoteTell`：`<retainnote-context>`，文章的标题和文件、`ai/brief.md`、《》链接、交互模块的状态；「计算化学手记、写法见 blog/AGENTS.md」 |
 | `ChatStore` 的 `page` | `front(record)`：页面开头的 YAML 头，要有 `title:` 一行（还没标题时写 `"新对话"`，有了由包换掉；改名也由包改这一行）；`said(items)`：一轮（或全部）说的话写成 Markdown 块 | `plainPage`：`title`、`created`；作者的话用 `>` 引起来，回答原样 | `retainnoteChatPage`：文章草稿（`pubDate`、`draft: true`），作者的话在 ` ```ask ` 块里，RetainNote 能把它当页面打开 |
 | `noPushEnv` 的 `helper` | git 的 remote helper 名字：推送都改去 `<helper>::`，git 找 PATH 上的 `git-remote-<helper>` | `ai-may-not-push`：PATH 上没有，git 找不到 helper，照样推不出去（只是说不清为什么） | `retainnote-ai-may-not-push`：仓库 `bin/` 里的脚本，说明推送由作者做（`bin/` 在 AI 程序的 PATH 上） |
 

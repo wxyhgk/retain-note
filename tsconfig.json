@@ -8,7 +8,6 @@
     "vendor/yiitap",
     "third_party",
     ".retainnote-cache",
-    ".studio-cache",
     "src/retainnote/server/apps/templates"
   ],
   "compilerOptions": {

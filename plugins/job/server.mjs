@@ -1,5 +1,3 @@
-import { rename } from 'node:fs/promises';
-
 import { JobPrograms } from '@blog/compute/programs.mjs';
 import { created } from '@blog/kernel/routes.mjs';
 
@@ -40,9 +38,6 @@ export async function apply(ctx) {
 				})().catch((error) => server.logger.warn(`[job] ${error instanceof Error ? error.message : error}`))
 		: null;
 	const stateFile = server.privateFile('.retainnote-jobs.json');
-	await rename(server.privateFile('.studio-jobs.json'), stateFile).catch((error) => {
-		if (error?.code !== 'ENOENT' && error?.code !== 'EEXIST') throw error;
-	});
 	const runs = new JobRuns(server.files, { programs, hosts, stateFile, ended });
 	ctx.capabilities.register({
 		id: 'compute-jobs',
