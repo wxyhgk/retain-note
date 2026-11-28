@@ -4,6 +4,7 @@ import { retainnoteRoot } from '../common/page-errors';
 
 import { t } from '@blog/i18n/index.mjs';
 import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client';
+import { packageFrame } from '../panels/package-frame';
 import { trackAppView } from '../api/apps';
 import { createAiPanel } from '../ai/ai-panel';
 import type { ArticleRef, NoteSelection } from '../ai/panel/panel-types';
@@ -122,10 +123,13 @@ async function appWindow(id: string, at: string): Promise<void> {
 	const frame = document.createElement('iframe');
 	frame.className = 'window-frame';
 	frame.title = app.name;
-	frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+	if (app.kind !== 'package') frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
 	let port: MessagePort | null = null;
+	let packaged: ReturnType<typeof packageFrame> | null = null;
 	let stopTracking: (() => void) | null = null;
 	const disconnect = () => {
+		packaged?.dispose();
+		packaged = null;
 		port?.close();
 		port = null;
 		stopTracking?.();
@@ -139,12 +143,17 @@ async function appWindow(id: string, at: string): Promise<void> {
 		}
 	};
 	frame.addEventListener('load', () => {
+		if (app.kind === 'package') return;
 		if (!isAppPage()) disconnect();
 	});
 	const reload = barButton('↻', t('重新加载（改了它的代码之后）'), () => {
-		disconnect();
 		errors.length = 0;
 		badge.hidden = true;
+		if (packaged) {
+			void packaged.load();
+			return;
+		}
+		disconnect();
 		frame.src = `${home}?${Date.now()}`;
 	});
 	// 显示方式, as in the RetainNote: back into it, shown there as chosen, at the page it is at here.
@@ -167,6 +176,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 
 	const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 	addEventListener('message', (event) => {
+		if (app.kind === 'package') return;
 		const data = event.data as { kind?: unknown; type?: unknown; message?: unknown } | null;
 		if (event.source !== frame.contentWindow || data?.kind !== 'retainnote-app') return;
 		if (data.type === 'error') {
@@ -200,7 +210,18 @@ async function appWindow(id: string, at: string): Promise<void> {
 	new MutationObserver(() => port?.postMessage({ type: 'theme', theme: theme() })).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 	// A project app: its own development server, started if it is not.
 	if (app.kind === 'project') await appServer(app.id, 'start').catch(() => null);
-	frame.src = at.startsWith(home) ? at : home;
+	if (app.kind === 'package') {
+		packaged = packageFrame(frame, app.id, {
+			call: (method, args) => line.call('app.call', id, method, args),
+			error: (error) => {
+				reportAppError(app.id, bridgeError(error).error);
+				errors.push(bridgeError(error).error);
+				badge.hidden = false;
+				badge.textContent = `● ${errors.length}`;
+			},
+		});
+		void packaged.load();
+	} else frame.src = at.startsWith(home) ? at : home;
 }
 
 type AiState = { article: { slug: string; title: string } | null; articles: ReturnType<Parameters<typeof createAiPanel>[1]['articles']>; conversation: string | null };

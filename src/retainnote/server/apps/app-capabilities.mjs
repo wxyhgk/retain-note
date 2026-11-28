@@ -66,18 +66,99 @@ export class AppCapabilities {
 		return { revision: batch.revision, ...checkCsv({ columns: rules }, batch.csv) };
 	}
 
+	async #readDeclared(app, node) {
+		if (node.source === 'data') return (await this.appData.readJson(app.id, node.name))?.value ?? null;
+		const port = this.projectApps.backendPort(app.id);
+		if (!port) throw refuse(503, t('小程序托管后端暂不可用'));
+		return this.#backend(port, node.endpoint, 'GET');
+	}
+
+	async #writeDeclared(app, node, value) {
+		if (node.source === 'data') {
+			const previous = await this.appData.readJson(app.id, node.name);
+			await this.appData.writeJson(app.id, node.name, value, previous?.revision ?? null);
+			return value;
+		}
+		const port = this.projectApps.backendPort(app.id);
+		if (!port) throw refuse(503, t('小程序托管后端暂不可用'));
+		return this.#backend(port, node.endpoint, 'POST', value);
+	}
+
+	async #backend(port, endpoint, method, value) {
+		const response = await fetch(`http://127.0.0.1:${port}${endpoint}`, {
+			method,
+			headers: value === undefined ? undefined : { 'Content-Type': 'application/json' },
+			body: value === undefined ? undefined : JSON.stringify(value),
+			signal: AbortSignal.timeout(5000),
+		});
+		const reader = response.body?.getReader();
+		if (!reader) return null;
+		const chunks = [];
+		let size = 0;
+		for (;;) {
+			const { done, value: chunk } = await reader.read();
+			if (done) break;
+			size += chunk.byteLength;
+			if (size > 1024 * 1024) {
+				await reader.cancel();
+				throw refuse(413, t('控制节点返回内容过大'));
+			}
+			chunks.push(chunk);
+		}
+		if (!response.ok) throw refuse(502, t('小程序控制节点请求失败'));
+		try {
+			return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+		} catch {
+			throw refuse(502, t('小程序控制节点没有返回有效 JSON'));
+		}
+	}
+
+	#declared(app) {
+		const operations = {};
+		const nodes = {};
+		for (const [index, node] of (app.controlNodes ?? []).entries()) {
+			const name = `declared_${index}`;
+			const path = `/apps/${app.id}/${node.path}`;
+			if (node.mode === 'action') {
+				operations[name] = {
+					description: node.description,
+					access: 'write', permission: 'confirm', inputSchema: node.schema,
+					execute: (input) => this.#writeDeclared(app, node, input),
+				};
+				nodes[path] = { action: name };
+				continue;
+			}
+			operations[name + '_read'] = {
+				description: node.description, access: 'read', inputSchema: NO_ARGS,
+				execute: () => this.#readDeclared(app, node),
+			};
+			const state = { read: name + '_read', schema: node.schema, select: (value) => value };
+			if (node.mode === 'write') {
+				operations[name + '_write'] = {
+					description: node.description, access: 'write', permission: 'confirm',
+					inputSchema: { type: 'object', properties: { value: node.schema }, required: ['value'], additionalProperties: false },
+					execute: ({ value }) => this.#writeDeclared(app, node, value),
+				};
+				state.write = name + '_write';
+				state.input = (value) => ({ value });
+			}
+			nodes[path] = state;
+		}
+		return { operations, nodes };
+	}
+
 	sync(id, app) {
 		const names = app?.problem ? [] : app?.capabilities ?? [];
-		const signature = JSON.stringify([app?.kind, [...names].sort()]);
+		const declarations = app?.problem ? [] : app?.controlNodes ?? [];
+		const signature = JSON.stringify([app?.kind, [...names].sort(), declarations]);
 		const current = this.#mounted.get(id);
 		if (current?.signature === signature) return;
-		if (!names.length) {
+		if (!names.length && !declarations.length) {
 			current?.dispose();
 			this.#mounted.delete(id);
 			return;
 		}
-		const operations = {};
-		const nodes = {};
+		const { operations, nodes } = this.#declared(app);
 		const path = '/apps/' + id;
 		if (names.includes('status')) {
 			operations.status = {

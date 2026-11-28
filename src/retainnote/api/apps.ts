@@ -3,7 +3,7 @@ import { jsonOptions, request, RetainNoteApiError } from './http.ts';
 /** The 小程序 (server/routes/tasks.mjs, server/apps/). */
 
 /** A 小程序 (server/apps/mini-apps.mjs): what it is, how big its window opens, what it may do (`problem`: its app.json is wrong). */
-export type MiniApp = { id: string; name: string; icon: string; description: string; width: number; height: number; permissions: string[]; kind: 'page' | 'project'; blocks: AppBlock[]; commands: AppCommand[]; problem?: string };
+export type MiniApp = { id: string; name: string; icon: string; description: string; width: number; height: number; permissions: string[]; kind: 'page' | 'project' | 'package'; blocks: AppBlock[]; commands: AppCommand[]; problem?: string };
 
 /** A command an app gives ⌘K: its window opened at `entry`. */
 export type AppCommand = { id: string; title: string; entry: string };
@@ -131,4 +131,18 @@ export function writeAppFile(id: string, name: string, bytes: ArrayBuffer, expec
 	const revision = expectedRevision === null ? 'new' : typeof expectedRevision === 'string' ? expectedRevision : '';
 	const query = new URLSearchParams({ revision });
 	return request(`${appDataUrl(id, 'file', name)}?${query}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes });
+}
+
+export function importAppPackage(source: string): Promise<{ id: string }> {
+	return request('/api/retainnote/apps/packages', {
+		method: 'POST', headers: { 'Content-Type': 'application/json' }, body: source,
+	});
+}
+
+export function appPackageDownload(id: string): string {
+	return `/api/retainnote/apps/packages/${encodeURIComponent(id)}/export`;
+}
+
+export function openAppPackage(id: string): Promise<{ url: string; ticket: string }> {
+	return request(`/api/retainnote/apps/packages/${encodeURIComponent(id)}/view`, jsonOptions('POST', {}));
 }

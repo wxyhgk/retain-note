@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 
+import { publicFetch } from '../apps/public-fetch.mjs';
 import { proxyFetch, RETAINNOTE_CALLS } from '../apps/mini-apps.mjs';
 import { runProgram } from '@blog/process/tasks.mjs';
 import { refuse, reply, sendEvents } from '../api.mjs';
@@ -12,7 +13,7 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
+export function taskRoutes(api, { notesRoot, tasks, miniApps, appPackages, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
 	api.get('/tasks/events', ({ request, response }) => sendEvents(request, response, (send) => {
 		send({ type: 'all', tasks: tasks.list() });
 		return tasks.subscribe((event) => {
@@ -28,7 +29,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 	});
 	api.post('/tasks/:id/cancel', ({ params }) => ({ cancelled: tasks.cancel(params.id) }));
 
-	api.get('/apps', async () => ({ apps: await miniApps.list() }));
+	api.get('/apps', async () => ({ apps: [...await miniApps.list(), ...await appPackages.list()] }));
 	// A new app, from a template (新建小程序).
 	api.post('/apps', async ({ json }) => {
 		const { name, template } = await json();
@@ -36,7 +37,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 	});
 	/** The app `id` (every app may do all it asks: they are the author's own tools). */
 	const known = async (id) => {
-		const app = await miniApps.get(id);
+		const app = await miniApps.get(id) ?? await appPackages?.metadata(id);
 		if (!app) throw refuse(404, t('没有这个小程序'));
 		return app;
 	};
@@ -92,7 +93,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 		return { ok: true };
 	});
 	const statusOf = (id, app = null) => ({
-		...(app?.kind === 'page'
+		...((app?.kind === 'page' || app?.kind === 'package')
 			? { state: 'not-required', port: null, error: app.problem ?? null, backend: null, log: '' }
 			: { ...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id) }),
 		pageOpen: [...activeViews().values()].some((view) => view.id === id && view.open),
@@ -154,12 +155,16 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 		return { path: root };
 	});
 	api.post('/apps/:id/fetch', async ({ params, json }) => {
-		await known(params.id);
-		return proxyFetch(await json());
+		const app = await known(params.id);
+		if (app.kind !== 'package') return proxyFetch(await json());
+		if (!app.permissions.includes('net')) throw refuse(403, t('小程序没有声明联网权限'));
+		const { url } = await json();
+		return publicFetch({ url }, { limit: 1024 * 1024, timeout: 15_000 });
 	});
 	api.post('/apps/:id/run', async ({ params, json }) => {
 		const app = await known(params.id);
 		const asked = await json();
+		if (app.kind === 'package' && !app.permissions.includes('run')) throw refuse(403, t('小程序没有声明本机命令权限'));
 		const argv = Array.isArray(asked.argv) ? asked.argv.map(String) : [];
 		if (!argv.length) throw refuse(400, t('要给出运行的命令（argv）'));
 		const slug = typeof asked.slug === 'string' && asked.slug ? asked.slug : null;

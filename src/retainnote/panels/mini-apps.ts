@@ -1,6 +1,7 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
-import { readAppFile, readAppJson, reportAppBridgeCall, trackAppView, writeAppFile, writeAppJson } from '../api/apps';
+import { appPackageDownload, importAppPackage, readAppFile, readAppJson, reportAppBridgeCall, trackAppView, writeAppFile, writeAppJson } from '../api/apps';
+import { packageFrame } from './package-frame';
 import { bridgeError } from '../windows/retainnote-line';
 import { showContextMenu } from '../common/context-menu';
 import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
@@ -71,6 +72,7 @@ const MARGIN = 16;
  * the RetainNote has just set the frame's address and waits for the app's `ready`; `loaded`: the app's page loaded.
  */
 type AppWindow = {
+	packageFrame?: ReturnType<typeof packageFrame>;
 	app: MiniApp;
 	root: HTMLElement;
 	frame: HTMLIFrameElement;
@@ -170,7 +172,26 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		make.className = 'apps-new';
 		make.textContent = t('新建小程序');
 		make.addEventListener('click', () => openDialog('newApp', { done: (asked) => asked && void makeApp(asked.name, asked.template) }));
-		head.append(title, count, search, make);
+		const importButton = document.createElement('button');
+		importButton.type = 'button';
+		importButton.className = 'apps-new';
+		importButton.textContent = t('导入小程序');
+		const packageFile = document.createElement('input');
+		packageFile.type = 'file';
+		packageFile.accept = '.retainnoteapp';
+		packageFile.hidden = true;
+		importButton.addEventListener('click', () => packageFile.click());
+		packageFile.addEventListener('change', () => {
+			const file = packageFile.files?.[0];
+			packageFile.value = '';
+			if (!file) return;
+			if (file.size > 4 * 1024 * 1024) {
+				host.toast(t('小程序包超出大小或文件数量限制'));
+				return;
+			}
+			void file.text().then(importAppPackage).then(() => drawGallery(), (error: unknown) => host.toast(bridgeError(error).error));
+		});
+		head.append(title, count, search, make, importButton, packageFile);
 		const hint = document.createElement('p');
 		hint.className = 'apps-hint';
 		hint.textContent = t('点开一个，整页使用；⧉ 在浮动窗口里打开，边写边用。');
@@ -215,7 +236,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		if (app.problem) description.classList.add('is-error');
 		const tags = document.createElement('span');
 		tags.className = 'app-card-tags';
-		tags.textContent = [app.kind === 'project' ? t('项目') : t('一页网页'), ...app.blocks.map((block) => `\`\`\`${block.fence}`), open.has(app.id) ? t('打开着') : ''].filter(Boolean).join(' · ');
+		tags.textContent = [app.kind === 'package' ? t('第三方包') : app.kind === 'project' ? t('项目') : t('一页网页'), ...app.blocks.map((block) => `\`\`\`${block.fence}`), open.has(app.id) ? t('打开着') : ''].filter(Boolean).join(' · ');
 		opener.append(icon, name, description, tags);
 		opener.addEventListener('click', () => (app.problem ? host.toast(`${app.name}：${app.problem}`) : show(app)));
 		const windowed = document.createElement('button');
@@ -238,7 +259,9 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	function close(id: string): void {
 		const shown = open.get(id);
-		if (shown) cut(shown);
+		if (!shown) return;
+		shown.packageFrame?.dispose();
+		cut(shown);
 		if (shown?.polling) clearInterval(shown.polling);
 		shown?.root.remove();
 		open.delete(id);
@@ -310,6 +333,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			shown.root.hidden = false;
 			host.addSideTab({ key: sideKey(shown.app.id), label: shown.app.name, icon: shown.app.icon, draw: (pane) => void pane.append(shown.root) });
 		}
+		if (shown.packageFrame) {
+			void shown.packageFrame.load();
+			return;
+		}
 		cut(shown);
 		shown.loading = true;
 		shown.loaded = false;
@@ -335,6 +362,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	/** Puts the app's own page in its frame (again, with `query`), to be given a line when it is ready. */
 	function load(shown: AppWindow, query = ''): void {
+		if (shown.packageFrame) {
+			void shown.packageFrame.load();
+			return;
+		}
 		cut(shown);
 		shown.loading = true;
 		shown.loaded = false;
@@ -474,7 +505,23 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	/** Its menu: its code, to the AI, its checkpoints. */
 	function showMenu(shown: AppWindow, button: HTMLElement): void {
 		const { app } = shown;
+		const exportPackage = { label: t('导出小程序包'), action: () => {
+			void fetch(appPackageDownload(app.id)).then(async (response) => {
+				if (!response.ok) throw new Error((await response.json()).error);
+				const url = URL.createObjectURL(await response.blob());
+				const download = document.createElement('a');
+				download.href = url;
+				download.download = app.id + '.retainnoteapp';
+				download.click();
+				window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+			}).catch((error: unknown) => host.toast(bridgeError(error).error));
+		} };
+		if (app.kind === 'package') {
+			showContextMenu([exportPackage, { label: t('桥接调用'), action: () => void showBridgeCalls(shown) }], button);
+			return;
+		}
 		showContextMenu([
+			...(app.kind === 'page' ? [exportPackage] : []),
 			{ label: t('看源码（在访达里显示）'), action: () => void revealApp(app.id).then(({ path }) => host.toast(t('代码在 {path}', { path })), (error: unknown) => host.toast(error instanceof Error ? error.message : String(error))) },
 			{ label: t('让 AI 改这个…'), action: () => askToChange(app, shown.errors) },
 			{ label: t('桥接调用'), action: () => void showBridgeCalls(shown) },
@@ -763,7 +810,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		frame.className = 'mini-app-frame';
 		frame.title = app.name;
 		// Not sandboxed: the author's own tool, of the RetainNote's origin (its files load as a page's; `retainnote` does the rest).
-		frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+		if (app.kind !== 'package') frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
 		root.append(bar, frame, sheet);
 		// Double-click on the bar: as large as the RetainNote's window allows, and back to where it was.
 		let enlarged: Place | null = null;
@@ -783,11 +830,18 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		});
 		if (floating) box.place(firstPlace);
 		const shown: AppWindow = { app, root, frame, port: null, stopTracking: null, loading: false, loaded: false, errors: [], errorBadge, state, status: null, polling: null, sheet, entry, where, floating: box };
+		if (app.kind === 'package') {
+			shown.packageFrame = packageFrame(frame, app.id, {
+				call: (method, args, signal) => observeCall(app, method, args, null, signal),
+				error: (error) => failed(shown, bridgeError(error).error),
+			});
+		}
 		layoutButton.addEventListener('click', () => showLayoutMenu(shown, layoutButton));
 		errorBadge.addEventListener('click', () => showErrors(shown));
 		more.addEventListener('click', () => showMenu(shown, more));
 		// Any page loaded after the app's own that is not of the app's is another one: the app followed a link elsewhere.
 		frame.addEventListener('load', () => {
+			if (app.kind === 'package') return;
 			if (shown.loaded && !ours(shown)) leave(shown);
 			else if (!shown.loading) shown.loaded = true;
 		});
@@ -826,11 +880,17 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	}
 
 	/** What an app asks, if it may: its answer, or why not. */
-	async function observeCall(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null): Promise<unknown> {
+	async function observeCall(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null, signal?: AbortSignal): Promise<unknown> {
 		const start = performance.now();
 		let ok = false;
 		try {
-			const result = await answer(app, method, args, link);
+			let target: ReturnType<MiniAppsHost['article']> | undefined;
+			if (app.kind === 'package') {
+				target = approvePackageCall(app, method, args);
+				signal?.throwIfAborted();
+				if (target && host.article()?.slug !== target.slug) throw new Error(t('当前文章已切换'));
+			}
+			const result = await answer(app, method, args, link, target);
 			ok = method !== 'run' || (result as { state: string }).state === 'done';
 			return result;
 		} finally {
@@ -838,9 +898,42 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		}
 	}
 
-	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null): Promise<unknown> {
+	function approvePackageCall(app: MiniApp, method: string, args: unknown[]): ReturnType<MiniAppsHost['article']> | undefined {
+		if (method === 'toast') return undefined;
+		const permission = new Map([
+			['article', 'article'], ['insert', 'insert'], ['openPage', 'article'],
+			['files.list', 'files'], ['files.read', 'files'], ['files.write', 'files'],
+			['fetch', 'net'], ['run', 'run'], ['data.readJson', 'data'], ['data.writeJson', 'data'],
+			['data.readFile', 'data'], ['data.writeFile', 'data'], ['storage.get', 'data'], ['storage.set', 'data'],
+		]).get(method);
+		if (!permission || !app.permissions.includes(permission)) throw new Error(t('小程序没有这项权限'));
+		const inArticle = method === 'run' && Boolean((args[1] as { inArticle?: unknown } | undefined)?.inArticle);
+		if (inArticle && !app.permissions.includes('article')) throw new Error(t('小程序没有读取当前文章的权限'));
+		const needsArticle = ['article', 'insert', 'files'].includes(permission) || inArticle;
+		const article = needsArticle ? host.article() : undefined;
+		if (needsArticle && !article) throw new Error(t('还没有打开页面'));
+		let operation: string;
+		switch (method) {
+			case 'article': operation = t('读取当前文章正文'); break;
+			case 'insert': operation = t('往当前文章插入内容'); break;
+			case 'files.list': operation = t('列出当前文章的文件'); break;
+			case 'files.read': operation = t('读取当前文章的文件'); break;
+			case 'files.write': operation = t('写入当前文章的文件'); break;
+			case 'fetch': operation = t('发送网络 GET 请求'); break;
+			case 'run': operation = t('在 RetainNote 主机以当前用户权限运行命令'); break;
+			case 'openPage': operation = t('打开文章'); break;
+			default: operation = t('访问该小程序自己的数据'); break;
+		}
+		const detail = [article?.title, method === 'run' && Array.isArray(args[0]) ? args[0].map(String).join(' ').slice(0, 500) : typeof args[0] === 'string' ? args[0].slice(0, 200) : ''].filter(Boolean).join('\n');
+		if (!window.confirm(t('允许第三方小程序「{name}」{operation}这一次吗？', { name: app.name, operation }) + (detail ? '\n\n' + detail : ''))) {
+			throw new Error(t('这次小程序调用未获批准'));
+		}
+		return article;
+	}
+
+	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null, target?: ReturnType<MiniAppsHost['article']>): Promise<unknown> {
 		const article = () => {
-			const shown = host.article();
+			const shown = target === undefined ? host.article() : target;
 			if (!shown) throw new Error(t('还没有打开页面'));
 			return shown;
 		};
@@ -890,7 +983,10 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			// A file of its own folder (data.json…), as text; it can also load it itself (`fetch('./data.json')`).
 			case 'appFile': {
 				const path = String(args[0] ?? '').split('/').map(encodeURIComponent).join('/');
-				const response = await fetch(`/retainnote-apps/${encodeURIComponent(app.id)}/${path}`);
+				const url = app.kind === 'package'
+					? `/api/retainnote/apps/packages/${encodeURIComponent(app.id)}/file/${path}`
+					: `/retainnote-apps/${encodeURIComponent(app.id)}/${path}`;
+				const response = await fetch(url);
 				if (!response.ok) throw new Error(t('「{name}」的文件夹里没有 {path}', { name: app.name, path: String(args[0]) }));
 				return response.text();
 			}
@@ -981,6 +1077,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			}
 			return;
 		}
+		if (shown.app.kind === 'package') return;
 		if (data.type === 'error') return failed(shown, String(data.message ?? ''));
 		if (data.type !== 'ready') return;
 		// Its own page loaded again (its server's reload, a change saved): a new line for it.

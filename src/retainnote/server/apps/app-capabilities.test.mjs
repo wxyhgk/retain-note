@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
 import { test } from 'node:test';
 
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
@@ -59,4 +60,48 @@ test('app controls expose the declared app only and follow activation and manife
 	await rm(join(folder, id), { recursive: true });
 	controls.sync(id, await miniApps.get(id));
 	assert.throws(() => registry.listControls(path), { code: 'unavailable' });
+});
+
+test('apps can declare validated JSON data and managed backend control nodes', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-app-controls-'));
+	const saved = new Map([['preferences.json', { theme: 'light' }]]);
+	const schema = { type: 'object', properties: { theme: { enum: ['light', 'dark'] } }, required: ['theme'], additionalProperties: false };
+	const declarations = [
+		{ path: 'preferences', description: 'Read or change the app preferences.', source: 'data', name: 'preferences.json', mode: 'write', schema },
+		{ path: 'backend/state', description: 'Read the managed app state.', source: 'backend', endpoint: '/api/control/state', mode: 'read', schema: { type: 'object', properties: { running: { type: 'boolean' } }, required: ['running'], additionalProperties: false } },
+	];
+	await mkdir(join(folder, 'control-demo'), { recursive: true });
+	await writeFile(join(folder, 'control-demo', 'app.json'), JSON.stringify({
+		name: 'Control demo', controlNodes: declarations,
+		dev: { command: ['npm', 'run', 'dev'], backend: { command: ['npm', 'run', 'backend'] } },
+	}));
+	const backend = createServer((request, response) => {
+		response.setHeader('Content-Type', 'application/json');
+		response.end(JSON.stringify({ running: request.url === '/api/control/state' }));
+	});
+	await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve));
+	t.after(async () => {
+		backend.close();
+		await rm(folder, { recursive: true, force: true });
+	});
+	const port = backend.address().port;
+	const appData = {
+		async readJson(_id, name) { return saved.has(name) ? { value: saved.get(name), revision: 'rev-1' } : null; },
+		async writeJson(_id, name, value, revision) { assert.equal(revision, 'rev-1'); saved.set(name, value); },
+	};
+	const registry = new CapabilityRegistry({ approve: async () => true });
+	const apps = new MiniApps(folder);
+	const projectApps = { backendPort: () => port, status: () => ({ state: 'running' }) };
+	const controls = new AppCapabilities(registry, { miniApps: apps, projectApps, appData });
+	const app = await apps.get('control-demo');
+	assert.equal(app.managedBackend, true);
+	controls.sync(app.id, app);
+	assert.deepEqual(await registry.readControl('/apps/control-demo/preferences'), { theme: 'light' });
+	await registry.writeControl('/apps/control-demo/preferences', { theme: 'dark' });
+	assert.deepEqual(await registry.readControl('/apps/control-demo/preferences'), { theme: 'dark' });
+	assert.deepEqual(await registry.readControl('/apps/control-demo/backend/state'), { running: true });
+	assert.equal(registry.listControls('/apps/control-demo').length, 2);
+	await rm(join(folder, 'control-demo', 'app.json'));
+	await writeFile(join(folder, 'control-demo', 'app.json'), JSON.stringify({ name: 'Control demo', controlNodes: [{ ...declarations[0], path: '../escape' }] }));
+	assert.match((await apps.get('control-demo')).problem, /controlNodes/u);
 });
