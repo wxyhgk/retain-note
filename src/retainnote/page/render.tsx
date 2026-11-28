@@ -160,8 +160,6 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						<button id="review-reject-all" type="button">${say.rejectAll}</button>
 						<button id="review-accept-all" type="button" class="review-accept">${say.acceptAll}</button>
 					</div>
-					<!-- 待看: over a page an AI changed that the author has not looked at (shell/ToReview.tsx). -->
-					<div id="to-review-root" data-ui></div>
 					<div class="editor-scroll">
 					<!-- The cover, the icon, the title, the properties: drawn by React (pages/header/), here as the server draws it. -->
 					<header class="document-header">${html(<PageHeader store={header.store} actions={header.actions} />)}</header>
