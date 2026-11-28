@@ -506,7 +506,13 @@ test('新建小程序: from a template, opened at once, the AI asked to write it
 		const window = page.locator('.mini-app-window[data-app="probe-editor"]');
 		await expect(window.locator('.mini-app-state')).toHaveText('运行中', { timeout: 60_000 });
 		await expect(appFrame(page, 'probe-editor').locator('h1')).toHaveText('Probe Editor');
-		await expect(appFrame(page, 'probe-editor').locator('p')).toHaveText('当前文章：RetainNote 测试夹具');
+		const frame = appFrame(page, 'probe-editor');
+		await expect(frame.getByText('当前文章：RetainNote 测试夹具')).toBeVisible();
+		await frame.getByLabel('要插入的文字').fill('保存的模板文字');
+		await frame.getByRole('button', { name: '保存常用文字' }).click();
+		await expect.poll(async () => (await (await page.request.get('/api/retainnote/apps/probe-editor/data/json/insert-text')).json())?.value).toBe('保存的模板文字');
+		await window.locator('.mini-app-bar button', { hasText: '↻' }).click();
+		await expect(frame.getByLabel('要插入的文字')).toHaveValue('保存的模板文字');
 	} finally {
 		await page.evaluate(() => fetch('/api/retainnote/apps/probe-editor/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).catch(() => {});
 		for (const id of made) rmSync(join(apps(), id), { recursive: true, force: true });

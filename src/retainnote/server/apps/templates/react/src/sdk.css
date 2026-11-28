@@ -1,0 +1,17 @@
+.retainnote-app-button {
+	padding: 5px 10px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	color: var(--ink);
+	background: var(--surface);
+	font: inherit;
+}
+
+.retainnote-app-button:not(:disabled):hover {
+	background: var(--soft);
+	cursor: pointer;
+}
+
+.retainnote-app-button:disabled {
+	opacity: .55;
+}
