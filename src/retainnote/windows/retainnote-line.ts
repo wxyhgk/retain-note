@@ -12,9 +12,15 @@ const PATIENCE = 3000;
 
 type Message =
 	| { type: 'call'; from: string; id: number; method: string; args: unknown[] }
-	| { type: 'ack' | 'answer'; to: string; id: number; result?: unknown; error?: string }
+	| { type: 'ack' | 'answer'; to: string; id: number; result?: unknown; error?: string; code?: string }
 	| { type: 'event'; event: string; [more: string]: unknown }
 	| { type: 'window'; from: string; what: 'hello' | 'bye'; kind: string };
+
+/** The fields of a refusal that can travel across window and app message channels. */
+export function bridgeError(error: unknown): { error: string; code?: string } {
+	const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+	return { error: error instanceof Error ? error.message : String(error), code };
+}
 
 /** The RetainNote's end: each call answered by `answer`; what to tell the windows, and what they say of themselves. */
 export function answerWindows(answer: (method: string, args: unknown[]) => Promise<unknown>) {
@@ -27,7 +33,7 @@ export function answerWindows(answer: (method: string, args: unknown[]) => Promi
 		channel.postMessage({ type: 'ack', to: data.from, id: data.id } satisfies Message);
 		answer(data.method, Array.isArray(data.args) ? data.args : []).then(
 			(result) => channel.postMessage({ type: 'answer', to: data.from, id: data.id, result } satisfies Message),
-			(error: unknown) => channel.postMessage({ type: 'answer', to: data.from, id: data.id, error: error instanceof Error ? error.message : String(error) } satisfies Message),
+			(error: unknown) => channel.postMessage({ type: 'answer', to: data.from, id: data.id, ...bridgeError(error) } satisfies Message),
 		);
 	};
 	return {
@@ -63,7 +69,7 @@ export function retainnoteLine(kind: string) {
 		clearTimeout(call.timer);
 		if (data.type === 'ack') return;
 		waiting.delete(data.id);
-		if (data.error !== undefined) call.reject(new Error(data.error));
+		if (data.error !== undefined) call.reject(Object.assign(new Error(data.error), { code: data.code }));
 		else call.resolve(data.result);
 	};
 	const say = (what: 'hello' | 'bye') => channel.postMessage({ type: 'window', from: me, what, kind } satisfies Message);

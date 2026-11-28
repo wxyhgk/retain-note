@@ -85,12 +85,13 @@ export const APP_MESSAGE = 'retainnote-app';
  * What `retainnote` (BRIDGE) asks the RetainNote, by name: the same list as the skill retainnote-mini-apps and the React template's
  * retainnote.d.ts (the tests hold them to it).
  */
-export const RETAINNOTE_CALLS = Object.freeze(['article', 'insert', 'files.list', 'files.read', 'files.write', 'fetch', 'run', 'toast', 'appFile', 'storage.get', 'storage.set', 'openPage', 'block.get', 'block.set', 'block.picture', 'notes.code', 'notes.images', 'repos.list', 'repos.found', 'repos.add', 'repos.create', 'repos.remove', 'repos.tree', 'repos.file']);
+export const RETAINNOTE_CALLS = Object.freeze(['article', 'insert', 'files.list', 'files.read', 'files.write', 'fetch', 'run', 'toast', 'appFile', 'storage.get', 'storage.set', 'data.readJson', 'data.writeJson', 'data.readFile', 'data.writeFile', 'openPage', 'block.get', 'block.set', 'block.picture', 'notes.code', 'notes.images', 'repos.list', 'repos.found', 'repos.add', 'repos.create', 'repos.remove', 'repos.tree', 'repos.file']);
 
 /** What a new app starts as: one page, or a Vite + React + TypeScript project (templates/). */
 export const APP_TEMPLATES = Object.freeze({ page: '一页网页', react: 'Vite + React + TypeScript 项目' }); // i18n-ignore: written into the app
 
 const TEMPLATES = fileURLToPath(new URL('./templates/', import.meta.url));
+const REACT_DEV = fileURLToPath(new URL('./react-dev.mjs', import.meta.url));
 
 /**
  * How a project app is run: its commands (`{port}`, `{base}` put in), in its folder.
@@ -99,7 +100,7 @@ const TEMPLATES = fileURLToPath(new URL('./templates/', import.meta.url));
  * @typedef {{ fence: string, entry: string, height: number, title: string }} AppBlock
  * A command an app gives ⌘K (`> …`): its window opened at `entry` (a page of its, or `#…` it reads).
  * @typedef {{ id: string, title: string, entry: string }} AppCommand
- * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], problem?: string }} MiniApp
+ * @typedef {{ id: string, name: string, icon: string, description: string, width: number, height: number, permissions: string[], kind: 'page' | 'project', blocks: AppBlock[], commands: AppCommand[], capabilities?: ('status' | 'csv-preflight')[], problem?: string }} MiniApp
  */
 
 /** The commands app.json says the app gives, those written right. */
@@ -190,12 +191,14 @@ export class MiniApps {
 		let manifest;
 		try {
 			manifest = JSON.parse(await readFile(join(folder, 'app.json'), 'utf8'));
+			if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new TypeError(t('app.json 必须是对象'));
 		} catch (error) {
 			return { app: { ...plain, problem: t('app.json 读不了：{error}', { error: error instanceof Error ? error.message : String(error) }) }, dev: null };
 		}
 		let local = {};
 		try {
 			local = JSON.parse(await readFile(join(folder, 'app.local.json'), 'utf8'));
+			if (!local || typeof local !== 'object' || Array.isArray(local)) throw new TypeError(t('app.local.json 必须是对象'));
 		} catch (error) {
 			if (error?.code !== 'ENOENT') return { app: { ...plain, problem: t('app.local.json 读不了：{error}', { error: error instanceof Error ? error.message : String(error) }) }, dev: null };
 		}
@@ -203,6 +206,15 @@ export class MiniApps {
 		const size = (value, fallback) => (Number.isFinite(value) ? Math.max(200, Math.min(1600, Math.round(value))) : fallback);
 		const permissions = Array.isArray(manifest.permissions) ? manifest.permissions.filter((name) => name in APP_PERMISSIONS) : [];
 		const app = { id, name: text(manifest.name, id), icon: text(manifest.icon, '◆'), description: text(manifest.description, ''), width: size(manifest.width, plain.width), height: size(manifest.height, plain.height), permissions, kind: 'page', blocks: blocksOf(manifest.blocks, id), commands: commandsOf(manifest.commands) };
+		if (manifest.capabilities !== undefined) {
+			const capabilities = manifest.capabilities;
+			if (!/^[a-z]/u.test(id) || !Array.isArray(capabilities) ||
+				capabilities.some((name) => name !== 'status' && name !== 'csv-preflight') ||
+				new Set(capabilities).size !== capabilities.length) {
+				return { app: { ...app, problem: t('小程序能力声明无效：ID 须以字母开头，capabilities 可声明 status 和 csv-preflight') }, dev: null };
+			}
+			app.capabilities = capabilities;
+		}
 		const written = manifest.dev && typeof manifest.dev === 'object' ? manifest.dev : null;
 		if (!written) return { app, dev: null };
 		app.kind = 'project';
@@ -212,7 +224,7 @@ export class MiniApps {
 		const run = command(dev.command);
 		if (!run) return { app: { ...app, problem: t('dev.command 要是一串词，比如 ["npm", "run", "dev", "--", "--port", "{port}", "--base", "{base}"]') }, dev: null };
 		const cwd = typeof dev.cwd === 'string' && dev.cwd.trim() ? resolve(folder, dev.cwd) : folder;
-		return { app, dev: { cwd, command: run, backend: command(dev.backend) } };
+		return { app, dev: { cwd, command: run.map((word) => word === '{retainnoteReactDev}' ? REACT_DEV : word), backend: command(dev.backend) } };
 	}
 
 	/** Where an app's code is: its project's folder (`dev.cwd`), or its own; null for none. */
@@ -360,7 +372,7 @@ const BRIDGE = `
 		if (data.type === 'answer') {
 			const answer = answers.get(data.id);
 			answers.delete(data.id);
-			if (answer) 'error' in data ? answer.reject(new Error(data.error)) : answer.resolve(data.result);
+			if (answer) 'error' in data ? answer.reject(Object.assign(new Error(data.error), { code: data.code })) : answer.resolve(data.result);
 		} else if (data.type === 'theme' && data.theme !== retainnote.theme) {
 			retainnote.theme = root.dataset.theme = data.theme;
 			for (const listener of listeners) listener(retainnote.theme);
@@ -380,6 +392,12 @@ const BRIDGE = `
 		toast: (text) => call('toast', String(text)),
 		appFile: (path) => call('appFile', String(path)),
 		storage: { get: (key) => call('storage.get', String(key)), set: (key, value) => call('storage.set', String(key), value) },
+		data: {
+			readJson: (name) => call('data.readJson', name),
+			writeJson: (name, value, revision) => call('data.writeJson', name, value, revision),
+			readFile: (name) => call('data.readFile', name),
+			writeFile: (name, bytes, revision) => call('data.writeFile', name, bytes, revision),
+		},
 		// Opened at the first block holding \`find\` (a line of code, a picture's path), when given.
 		openPage: (slug, options = {}) => call('openPage', String(slug), options),
 		// What is scattered in all the notes, gathered by the RetainNote: their code, their pictures; \`onChange\` when a note

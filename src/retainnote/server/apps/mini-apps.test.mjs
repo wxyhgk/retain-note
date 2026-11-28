@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { readFile } from 'node:fs/promises';
 import { MiniApps, RETAINNOTE_CALLS, appDocument } from './mini-apps.mjs';
@@ -101,7 +102,7 @@ test('a new app from a template: a folder of its own, its name put in; a project
 	assert.match(project.id, /^app-[0-9a-z]+$/u);
 	assert.equal(project.name, '结构式编辑器');
 	assert.equal(project.kind, 'project');
-	assert.deepEqual((await apps.dev(project.id)).command.slice(0, 2), ['node', '../../node_modules/vite/bin/vite.js']);
+	assert.deepEqual((await apps.dev(project.id)).command.slice(0, 2), ['node', fileURLToPath(new URL('./react-dev.mjs', import.meta.url))]);
 	assert.match(await readFile(join(root, 'apps', project.id, 'src', 'App.tsx'), 'utf8'), /<h1 [^>]*>结构式编辑器<\/h1>/u);
 	await assert.rejects(apps.create({ name: '', template: 'page' }), /起个名字/u);
 	await assert.rejects(apps.create({ name: 'x', template: 'vue' }), /没有这个模板/u);

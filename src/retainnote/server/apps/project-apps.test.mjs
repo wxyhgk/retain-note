@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { forwardUpgrade, proxyToApp } from './app-proxy.mjs';
+import { MiniApps } from './mini-apps.mjs';
 import { ProjectApps } from './project-apps.mjs';
 
 // A development server of a few lines: it answers under its base, says what it was asked, and ends when told to.
@@ -117,4 +118,23 @@ test('its pages through the RetainNote: as it answers, a page with `retainnote` 
 	assert.equal(incoming.url, '/retainnote-apps/demo/?token=1');
 	assert.equal(incoming.headers.host, `localhost:${incoming.socket.localPort}`);
 	assert.equal(incoming.headers['sec-websocket-protocol'], 'vite-hmr');
+});
+
+test('a React template app starts in a notes folder outside the code checkout', async (t) => {
+	const notes = await mkdtemp(join(tmpdir(), 'retainnote-app-notes-'));
+	t.after(() => rm(notes, { recursive: true, force: true }));
+	const miniApps = new MiniApps(join(notes, 'apps'));
+	const projects = new ProjectApps({ shell: '/bin/sh', patience: 15_000 });
+	t.after(() => projects.closeAll());
+
+	const app = await miniApps.create({ name: 'Separate Notes', template: 'react' });
+	const port = await projects.start(app.id, await miniApps.dev(app.id));
+	const base = `/retainnote-apps/${app.id}/`;
+	assert.match(await get(port, base), /src\/main\.tsx/u);
+	const main = await get(port, `${base}src/main.tsx`);
+	assert.match(main, /from .*react/u);
+	assert.match(main, /createRoot/u);
+	const source = await get(port, `${base}src/App.tsx`);
+	assert.match(source, /Separate Notes/u);
+	assert.doesNotMatch(source, /Failed to resolve import/u);
 });

@@ -25,7 +25,9 @@ import { FileRepository } from '../retainnote/server/files/file-repository.mjs';
 import { TerminalHost } from '../retainnote/server/system/terminal-host.mjs';
 import { AgentSettings } from '../retainnote/server/ai/agent-settings.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
+import { AppCapabilities } from '../retainnote/server/apps/app-capabilities.mjs';
 import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
+import { AppData } from '../retainnote/server/apps/app-data.mjs';
 import { ProjectApps } from '../retainnote/server/apps/project-apps.mjs';
 import { AppCheckpoints } from '../retainnote/server/apps/app-checkpoints.mjs';
 import { forwardUpgrade, proxyToApp } from '../retainnote/server/apps/app-proxy.mjs';
@@ -83,7 +85,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 		// apps/ is the apps' own: a page app is reloaded in its window when its files change (below), a project app by its
 		// own server; the RetainNote's page is not reloaded for them (an .html outside its modules would reload it all).
 		// .retainnote-cache/ is the RetainNote's own (the last good version's copy among it), not its source.
-		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/.retainnote-cache/**'] } } }),
+		config: () => ({ server: { warmup: { clientFiles: ['./src/retainnote/main.ts'] }, watch: { ignored: ['**/apps/**', '**/app-data/**', '**/.retainnote-cache/**'] } } }),
 		// A plugin's file that nothing imports any more (its plugin was removed, and now it is written
 		// again) is no dead end that would load the page again: the plugins' list (src/retainnote/plugin-modules.ts)
 		// takes it in, and the RetainNote puts the plugin in without loading the page (src/retainnote/plugins.ts).
@@ -170,6 +172,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appsFolder = resolve(notes, 'apps');
 			const builtInApps = resolve(server.config.root, 'apps');
 			const miniApps = new MiniApps(appsFolder, { builtIn: builtInApps });
+			const appData = new AppData(resolve(privateRoot, 'app-data'));
 			// Those that are projects of their own, each run by its own development server (docs/apps-design.md).
 			const projectApps = new ProjectApps({ env: () => programEnv(null, null) });
 			// Their code as it was before an AI changed it, in the RetainNote's cache (out of git).
@@ -206,6 +209,14 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
 			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
+			const syncApp = (id, app) => {
+				try {
+					appCapabilities.sync(id, app);
+				} catch (error) {
+					server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`);
+				}
+			};
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			server.httpServer?.once('listening', () => ai.start());
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
@@ -225,24 +236,42 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appListeners = new Set();
 			const appChanges = { subscribe: (listener) => (appListeners.add(listener), () => appListeners.delete(listener)) };
 			const appsWatchers = [];
-			for (const folder of new Set([appsFolder, builtInApps])) {
+			const refreshApp = (id) => {
+				if (!id) return;
+				clearTimeout(changedApps.get(id));
+				changedApps.set(id, setTimeout(() => {
+					changedApps.delete(id);
+					void miniApps.get(id).then((app) => {
+						syncApp(id, app);
+						if (app?.kind === 'page') for (const listener of appListeners) listener(id);
+					}).catch((error) => server.config.logger.warn(String(error)));
+				}, 150));
+			};
+			const watchApps = (folder) => {
 				try {
-					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => {
-						const id = String(name ?? '').split(sep, 1)[0];
-						if (!id || changedApps.has(id)) return;
-						changedApps.set(id, setTimeout(() => {
-							changedApps.delete(id);
-							void miniApps.get(id).then((app) => {
-								if (app?.kind === 'page') for (const listener of appListeners) listener(id);
-							});
-						}, 150));
-					});
+					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => refreshApp(String(name ?? '').split(sep, 1)[0]));
 					appsWatcher.unref?.();
 					appsWatchers.push(appsWatcher);
-				} catch {
-					// No apps/ there yet.
+					return true;
+				} catch (error) {
+					if (error.code !== 'ENOENT') server.config.logger.warn(String(error));
+					return false;
 				}
+			};
+			for (const folder of new Set([appsFolder, builtInApps])) {
+				if (watchApps(folder) || folder !== appsFolder) continue;
+				// A new notes folder can acquire its first apps directory after startup.
+				const parent = watch(notes, (_event, name) => {
+					if (name !== 'apps' || !watchApps(folder)) return;
+					parent.close();
+					void miniApps.list().then((apps) => {
+						for (const app of apps) refreshApp(app.id);
+					}).catch((error) => server.config.logger.warn(String(error)));
+				});
+				parent.unref?.();
+				appsWatchers.push(parent);
 			}
+			for (const app of await miniApps.list()) syncApp(app.id, app);
 			// A project app's development server's live line (its HMR), under its address.
 			server.httpServer?.on('upgrade', (request, socket, head) => {
 				const id = (request.url ?? '').match(/^\/retainnote-apps\/([^/?]+)\//u)?.[1];
@@ -349,7 +378,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				terminals,
 				tasks,
 				miniApps,
+				appData,
 				projectApps,
+				appCapabilities,
 				appCheckpoints,
 				pluginSettings,
 				localeSettings,
