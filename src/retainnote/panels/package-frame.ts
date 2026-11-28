@@ -72,14 +72,14 @@ export function packageFrame(frame: HTMLIFrameElement, id: string, options: {
 	const observer = new MutationObserver(() => port?.postMessage({ type: 'theme', theme: theme() }));
 	observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 	return {
-		async load() {
+		async load(entry = '') {
 			const attempt = ++generation;
 			ticket = undefined;
 			challenge = undefined;
 			handshakeUsed = false;
 			disconnect();
 			try {
-				const view = await openAppPackage(id);
+				const view = await openAppPackage(id, entry);
 				if (attempt !== generation) return;
 				ticket = view.ticket;
 				frame.src = view.url;

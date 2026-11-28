@@ -10,6 +10,7 @@ import { layoutMenu } from '../common/layout-menu';
 import { watchApps } from '../common/disk-events';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import { t } from '@blog/i18n/index.mjs';
+import { approvePackageCall } from '../server/apps/app-permissions.mjs';
 
 /** What the 小程序 may reach of the RetainNote around them, through their bridge (server/apps/mini-apps.mjs). */
 export type MiniAppsHost = {
@@ -334,7 +335,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			host.addSideTab({ key: sideKey(shown.app.id), label: shown.app.name, icon: shown.app.icon, draw: (pane) => void pane.append(shown.root) });
 		}
 		if (shown.packageFrame) {
-			void shown.packageFrame.load();
+			void shown.packageFrame.load(shown.entry);
 			return;
 		}
 		cut(shown);
@@ -363,7 +364,8 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	/** Puts the app's own page in its frame (again, with `query`), to be given a line when it is ready. */
 	function load(shown: AppWindow, query = ''): void {
 		if (shown.packageFrame) {
-			void shown.packageFrame.load();
+			shown.entry = query;
+			void shown.packageFrame.load(query);
 			return;
 		}
 		cut(shown);
@@ -505,6 +507,15 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	/** Its menu: its code, to the AI, its checkpoints. */
 	function showMenu(shown: AppWindow, button: HTMLElement): void {
 		const { app } = shown;
+		const pages = app.pages ?? [];
+		const openPage = (entry: string) => {
+			if (app.kind === 'project' && shown.status?.state !== 'running') {
+				host.toast(t('开发服务器运行后才能切换页面'));
+				return;
+			}
+			shown.entry = entry;
+			load(shown, entry);
+		};
 		const exportPackage = { label: t('导出小程序包'), action: () => {
 			void fetch(appPackageDownload(app.id)).then(async (response) => {
 				if (!response.ok) throw new Error((await response.json()).error);
@@ -517,11 +528,18 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			}).catch((error: unknown) => host.toast(bridgeError(error).error));
 		} };
 		if (app.kind === 'package') {
-			showContextMenu([exportPackage, { label: t('桥接调用'), action: () => void showBridgeCalls(shown) }], button);
+			showContextMenu([
+				...pages.map((page) => ({ label: t('打开页面：{title}', { title: page.title }), action: () => openPage(page.entry) })),
+				...(pages.length ? ['separator' as const] : []),
+				exportPackage,
+				{ label: t('桥接调用'), action: () => void showBridgeCalls(shown) },
+			], button);
 			return;
 		}
 		showContextMenu([
 			...(app.kind === 'page' ? [exportPackage] : []),
+			...pages.map((page) => ({ label: t('打开页面：{title}', { title: page.title }), action: () => openPage(page.entry) })),
+			...(pages.length ? ['separator' as const] : []),
 			{ label: t('看源码（在访达里显示）'), action: () => void revealApp(app.id).then(({ path }) => host.toast(t('代码在 {path}', { path })), (error: unknown) => host.toast(error instanceof Error ? error.message : String(error))) },
 			{ label: t('让 AI 改这个…'), action: () => askToChange(app, shown.errors) },
 			{ label: t('桥接调用'), action: () => void showBridgeCalls(shown) },
@@ -886,7 +904,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		try {
 			let target: ReturnType<MiniAppsHost['article']> | undefined;
 			if (app.kind === 'package') {
-				target = approvePackageCall(app, method, args);
+				target = approvePackageCall(app, method, args, (message: string) => window.confirm(message));
 				signal?.throwIfAborted();
 				if (target && host.article()?.slug !== target.slug) throw new Error(t('当前文章已切换'));
 			}
@@ -896,39 +914,6 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		} finally {
 			reportAppBridgeCall(app.id, method, performance.now() - start, ok);
 		}
-	}
-
-	function approvePackageCall(app: MiniApp, method: string, args: unknown[]): ReturnType<MiniAppsHost['article']> | undefined {
-		if (method === 'toast') return undefined;
-		const permission = new Map([
-			['article', 'article'], ['insert', 'insert'], ['openPage', 'article'],
-			['files.list', 'files'], ['files.read', 'files'], ['files.write', 'files'],
-			['fetch', 'net'], ['run', 'run'], ['data.readJson', 'data'], ['data.writeJson', 'data'],
-			['data.readFile', 'data'], ['data.writeFile', 'data'], ['storage.get', 'data'], ['storage.set', 'data'],
-		]).get(method);
-		if (!permission || !app.permissions.includes(permission)) throw new Error(t('小程序没有这项权限'));
-		const inArticle = method === 'run' && Boolean((args[1] as { inArticle?: unknown } | undefined)?.inArticle);
-		if (inArticle && !app.permissions.includes('article')) throw new Error(t('小程序没有读取当前文章的权限'));
-		const needsArticle = ['article', 'insert', 'files'].includes(permission) || inArticle;
-		const article = needsArticle ? host.article() : undefined;
-		if (needsArticle && !article) throw new Error(t('还没有打开页面'));
-		let operation: string;
-		switch (method) {
-			case 'article': operation = t('读取当前文章正文'); break;
-			case 'insert': operation = t('往当前文章插入内容'); break;
-			case 'files.list': operation = t('列出当前文章的文件'); break;
-			case 'files.read': operation = t('读取当前文章的文件'); break;
-			case 'files.write': operation = t('写入当前文章的文件'); break;
-			case 'fetch': operation = t('发送网络 GET 请求'); break;
-			case 'run': operation = t('在 RetainNote 主机以当前用户权限运行命令'); break;
-			case 'openPage': operation = t('打开文章'); break;
-			default: operation = t('访问该小程序自己的数据'); break;
-		}
-		const detail = [article?.title, method === 'run' && Array.isArray(args[0]) ? args[0].map(String).join(' ').slice(0, 500) : typeof args[0] === 'string' ? args[0].slice(0, 200) : ''].filter(Boolean).join('\n');
-		if (!window.confirm(t('允许第三方小程序「{name}」{operation}这一次吗？', { name: app.name, operation }) + (detail ? '\n\n' + detail : ''))) {
-			throw new Error(t('这次小程序调用未获批准'));
-		}
-		return article;
 	}
 
 	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null, target?: ReturnType<MiniAppsHost['article']>): Promise<unknown> {
