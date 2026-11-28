@@ -78,6 +78,17 @@ test('the outline lists headings inside toggles and columns, and opens a folded 
 	await expect(editor(page).locator('h3', { hasText: '右栏标题' })).toBeInViewport();
 });
 
+test('a long outline keeps its visible heading marks within a bounded rail', async ({ page }) => {
+	appendToFixture(`\n${Array.from({ length: 100 }, (_, index) => `## 第 ${index + 1} 节\n\n正文。`).join('\n\n')}\n`);
+	await openRetainNote(page);
+	const rail = page.locator('#editor-outline .outline-marks');
+	await expect(rail.locator('i')).toHaveCount(100);
+	const dimensions = await rail.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight, max: window.innerHeight * 0.68 }));
+	expect(dimensions.client).toBeLessThanOrEqual(520);
+	expect(dimensions.client).toBeLessThanOrEqual(dimensions.max);
+	expect(dimensions.scroll).toBeGreaterThan(dimensions.client);
+});
+
 test('the page menu makes the page full width, on the blog too, and says when it was edited', async ({ page }) => {
 	await openRetainNote(page);
 	await expect(page.locator('#edited-at')).toHaveText(/^编辑于/u);
