@@ -22,6 +22,10 @@ export type FastMolViewer = {
 	/** How it is turned, how near and where: saved, set later. */
 	view: FastMolView;
 	resetView(): void;
+	/** The current geometry in a multi-frame load, indexed from zero. */
+	readonly playback: { readonly frameCount: number; frame: number };
+	/** Recalculate visible bonds from the geometry of the current frame. */
+	readonly display: { bondsPerFrame: boolean };
 	/** A cube's field as an isosurface (its atoms the structure): an orbital's two phases, a density. */
 	readonly volume: {
 		load(text: string, options?: { orbital?: number; iso?: number }): void;
