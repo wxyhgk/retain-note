@@ -50,7 +50,7 @@ export function packageFrame(frame: HTMLIFrameElement, id: string, options: {
 		const current = new AbortController();
 		port = connection;
 		active = current;
-		untrack = trackAppView(id);
+		untrack = trackAppView(id, frame);
 		let busy = false;
 		connection.onmessage = ({ data: call }: MessageEvent) => {
 			if (current.signal.aborted || call?.type !== 'call' || !Number.isSafeInteger(call.id) || typeof call.method !== 'string' || !Array.isArray(call.args)) return;

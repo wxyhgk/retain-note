@@ -353,6 +353,17 @@ test('a page app reports browser and bridge activity after drawing and running a
 		await openApp(page, '计算示例');
 		await expect.poll(status).toMatchObject({ state: 'not-required', pageOpen: true });
 		const frame = appFrame(page, id);
+		const viewport = await frame.locator('body').evaluate(() => ({ width: innerWidth, height: innerHeight }));
+		await expect.poll(async () => (await status()).layout?.viewport?.width).toBe(viewport.width);
+		await expect.poll(async () => (await status()).layout?.viewport?.height).toBe(viewport.height);
+		await expect.poll(async () => (await status()).layout?.document?.scrollWidth).toBeGreaterThan(0);
+		const invalidLayout = await page.request.post(`/api/retainnote/apps/${id}/view`, {
+			data: {
+				viewId: '00000000-0000-4000-8000-000000000000', open: false,
+				layout: { viewport: { width: 0, height: 100, dpr: 1, scale: 1 }, document: { scrollWidth: 100, scrollHeight: 100 } },
+			},
+		});
+		expect(invalidLayout.status()).toBe(400);
 		const window = page.locator(`.mini-app-window[data-app="${id}"]`);
 		await frame.getByRole('button', { name: 'Draw' }).click();
 		await expect(frame.locator('#plot svg')).toBeVisible();

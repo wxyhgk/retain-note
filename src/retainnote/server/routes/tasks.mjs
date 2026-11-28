@@ -82,23 +82,44 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, appPackages, proje
 	};
 	api.post('/apps/:id/view', async ({ params, json }) => {
 		await known(params.id);
-		const { viewId, open } = await json();
+		const { viewId, open, layout } = await json();
 		if (typeof viewId !== 'string' || !/^[a-f0-9-]{36}$/u.test(viewId) || typeof open !== 'boolean') {
 			throw refuse(400, t('小程序页面状态无效'));
 		}
+		const boundedInt = (value, max) => Number.isInteger(value) && value > 0 && value <= max;
+		const boundedSize = (value) => Number.isInteger(value) && value >= 0 && value <= 10_000_000;
+		if (layout !== undefined && (!layout || typeof layout !== 'object'
+			|| !layout.viewport || !layout.document
+			|| !boundedInt(layout.viewport.width, 100_000) || !boundedInt(layout.viewport.height, 100_000)
+			|| !Number.isFinite(layout.viewport.dpr) || layout.viewport.dpr <= 0 || layout.viewport.dpr > 20
+			|| !(layout.viewport.scale === null || (Number.isFinite(layout.viewport.scale) && layout.viewport.scale > 0 && layout.viewport.scale <= 20))
+			|| !boundedSize(layout.document.scrollWidth) || !boundedSize(layout.document.scrollHeight))) {
+			throw refuse(400, t('小程序页面尺寸无效'));
+		}
 		const current = activeViews().get(viewId);
 		if (!current || (current.id === params.id && (!open || current.open))) {
-			views.set(viewId, { id: params.id, open, expires: Date.now() + 60_000 });
+			views.set(viewId, {
+				id: params.id,
+				open,
+				layout: layout ? { ...layout, measuredAt: new Date().toISOString() } : current?.layout,
+				expires: Date.now() + 60_000,
+			});
 		}
 		return { ok: true };
 	});
-	const statusOf = (id, app = null) => ({
-		...((app?.kind === 'page' || app?.kind === 'package')
-			? { state: 'not-required', port: null, error: app.problem ?? null, backend: null, log: '' }
-			: { ...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id) }),
-		pageOpen: [...activeViews().values()].some((view) => view.id === id && view.open),
-		errors: errors.get(id) ?? [], bridgeCalls: calls.get(id) ?? [],
-	});
+	const statusOf = (id, app = null) => {
+		const appViews = [...activeViews().values()].filter((view) => view.id === id);
+		const recentLayout = appViews
+			.filter((view) => view.layout)
+			.sort((left, right) => right.layout.measuredAt.localeCompare(left.layout.measuredAt))[0]?.layout ?? null;
+		return {
+			...((app?.kind === 'page' || app?.kind === 'package')
+				? { state: 'not-required', port: null, error: app.problem ?? null, backend: null, log: '' }
+				: { ...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id) }),
+			pageOpen: appViews.some((view) => view.open), layout: recentLayout,
+			errors: errors.get(id) ?? [], bridgeCalls: calls.get(id) ?? [],
+		};
+	};
 	api.post('/apps/:id/start', async ({ params }) => {
 		const dev = await project(params.id);
 		try {

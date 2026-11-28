@@ -634,7 +634,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	function connect(shown: AppWindow): void {
 		cut(shown);
 		shown.port = lineTo(shown.frame, shown.app, null);
-		shown.stopTracking = trackAppView(shown.app.id);
+		shown.stopTracking = trackAppView(shown.app.id, shown.frame);
 	}
 
 	/** A line to the app's page in `frame` (just ready), through which alone it is answered; `link`: the block it shows. */
