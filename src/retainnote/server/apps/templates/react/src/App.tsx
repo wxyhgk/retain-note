@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppButton, useAppJson } from './sdk';
 
 /**
  * 一个用 React 写的小程序：RetainNote 用它自己的开发服务器跑（app.json 的 dev），改了热更新。
@@ -7,6 +8,10 @@ import { useEffect, useState } from 'react';
  */
 export function App() {
 	const [article, setArticle] = useState('…');
+	const saved = useAppJson<string>('insert-text');
+	const [text, setText] = useState<string>();
+	const [saving, setSaving] = useState(false);
+	const draft = text ?? saved.value ?? '这是小程序「{{name}}」插进来的一句话。';
 	useEffect(() => {
 		window.retainnote.article().then(
 			(shown) => setArticle(`当前文章：${shown.title}`),
@@ -17,9 +22,16 @@ export function App() {
 		<main style={{ padding: 16, fontFamily: 'system-ui, sans-serif', color: 'var(--ink)' }}>
 			<h1 style={{ margin: '0 0 8px', fontSize: 18 }}>{{name}}</h1>
 			<p>{article}</p>
-			<button type="button" onClick={() => void window.retainnote.insert('这是小程序「{{name}}」插进来的一句话。')}>
+			<p><label>要插入的文字 <input value={draft} onChange={(event) => setText(event.target.value)} /></label></p>
+			<AppButton disabled={!draft.trim()} onClick={() => void window.retainnote.insert(draft)}>
 				插一句话进文章
-			</button>
+			</AppButton>{' '}
+			<AppButton disabled={!saved.ready || saving} onClick={async () => {
+				setSaving(true);
+				await saved.save(draft).catch(() => {});
+				setSaving(false);
+			}}>保存常用文字</AppButton>
+			{saved.error && <p role="alert">{saved.error.message} <AppButton onClick={() => { setText(undefined); saved.reload(); }}>重新读取</AppButton></p>}
 		</main>
 	);
 }

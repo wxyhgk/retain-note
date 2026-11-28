@@ -362,7 +362,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'app_status',
-		description: '一个小程序现在怎么样：项目型的开发服务器是否在跑、它最近的输出，以及它的页面（窗口里、文章的块里）最近出的错。改完小程序用它看错误清掉没有。要 RetainNote 开着。', // i18n-ignore: for the AI
+		description: '查看小程序的开发服务器、托管后端健康状态、最近的进程输出、桥接调用及页面错误。要 RetainNote 开着。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { id: text('小程序的文件夹名（apps/<文件夹名>）') }, required: ['id'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.appStatus(args),
 	},

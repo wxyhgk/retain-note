@@ -410,6 +410,13 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					const site = request.headers['sec-fetch-site'];
 					if (site && site !== 'same-origin' && site !== 'none') return sendJson(response, 403, { error: t('小程序只能在 RetainNote 里打开') });
 					const id = decodePathComponent(appFileMatch[1]);
+					const tail = appFileMatch[2];
+					if ((tail === 'api' || tail.startsWith('api/')) && (projectApps.ownsBackend(id) || (await miniApps.get(id))?.managedBackend)) {
+						const port = projectApps.backendPort(id);
+						if (!port) return sendJson(response, 503, { error: t('这个应用的后端暂不可用') });
+						const path = tail.slice(3) || '/';
+						return proxyToApp(request, response, port, path + (request.url ?? '').slice(rawPathname.length));
+					}
 					// A project app: what its own development server answers, once it runs (its window starts it).
 					const port = projectApps.port(id);
 					if (port) return proxyToApp(request, response, port);

@@ -118,7 +118,9 @@ RetainNote 怎么跑它：
 | React 模板 | 在与代码仓分开的笔记目录新建 React 应用，应用能启动并调用类型化的数据接口 |
 | AI 控制 | 导入包含错误的 CSV 后关闭应用窗口，Pi 取得与界面一致的记录号、列名和问题类型。在同一对话验证停用后重新发现及直接调用均失败。新增、更改和移除清单能力均即时反映在宿主的能力包列表 |
 
-在 `010fe7d` 上，相关后端测试 47 项通过，CSV 控制面在隔离 Chromium 和 Playwright WebKit 各通过 1 项。应用数据跨窗口、页面热重载和 React 模板在集成分支上另有两种浏览器各 3 项通过。CSV 测试使用进程内 Pi 和本地模型替身，原生 RetainNote.app 待实测。
+在 `010fe7d` 上，相关后端测试 47 项通过，CSV 控制面在隔离 Chromium 和 Playwright WebKit 各通过 1 项。应用数据跨窗口、页面热重载和 React 模板在集成分支上另有两种浏览器各 3 项通过。CSV 控制面测试使用进程内 Pi 和本地模型替身。
+
+合入 `main` 的 `cd897e3` 已在 macOS 15.3.1 的独立 RetainNote.app 副本上冒烟。原生 WKWebView 导入两条 CSV 记录，关闭窗口后重开，文件名和三项预检问题均恢复。测试使用独立服务和临时笔记。
 
 ```sh
 node --test src/retainnote/server/apps/*.test.mjs src/retainnote/server/capabilities/*.test.mjs
@@ -126,7 +128,9 @@ E2E_ISOLATED=1 E2E_PORT=4740 E2E_WORKERS=1 E2E_RUNTIME_CONTROLS=1 \
   npm run test:e2e -- app-capabilities.spec.ts --browser webkit
 ```
 
-下一轮给显式启用托管的后端分配独立 loopback 端口，通过 `/retainnote-apps/<id>/api/` 转发，显示后端健康状态和重启结果。两个应用同时运行时，停止其中一个只影响它自己的 API。共享 hooks 和界面组件从样板中有复用需求的部分提取。调用日志先展示方法、耗时和结果，便于从窗口和 `app_status` 排查。
+项目型应用可用对象形式的 `dev.backend` 启用托管后端，例如 `{"command":["node","backend.mjs","{port}"],"health":"/health"}`。后端使用独立的 `PORT`，监听 `RETAINNOTE_APP_HOST`（`127.0.0.1`）。健康检查路径默认是 `/health`，应返回 2xx。宿主把 `/retainnote-apps/<id>/api/<path>` 转发为后端的 `/<path>`，保留查询参数和请求体。后端不可用时返回 503，应用的标题栏显示健康状态。可从开发服务器日志面板单独重启后端。数组形式的 `dev.backend` 继续沿用原有启动方式。
+
+窗口菜单的「桥接调用」和 `app_status` 显示最近调用的方法、耗时与结果。记录在服务运行期间保留，只收集方法名和结果状态。React 模板提供 `useAppJson` 和 `AppButton`，用常用插入文字的保存与恢复展示版本校验和宿主配色。生成的应用包含 SDK 源码，可直接复用。
 
 ### 控制树的后续接入
 

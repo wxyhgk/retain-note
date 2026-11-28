@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 
-import { proxyFetch } from '../apps/mini-apps.mjs';
+import { proxyFetch, RETAINNOTE_CALLS } from '../apps/mini-apps.mjs';
 import { runProgram } from '@blog/process/tasks.mjs';
 import { refuse, reply, sendEvents } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -57,7 +57,22 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 		errors.set(params.id, kept.slice(-20));
 		return { kept: kept.length };
 	});
-	const statusOf = (id) => ({ ...projectApps.status(id), log: projectApps.log(id), errors: errors.get(id) ?? [] });
+	const calls = new Map();
+	api.post('/apps/:id/bridge-calls', async ({ params, json }) => {
+		await known(params.id);
+		const { method, durationMs, ok } = await json();
+		if (!RETAINNOTE_CALLS.includes(method) || !Number.isFinite(durationMs) || durationMs < 0 || typeof ok !== 'boolean') {
+			throw refuse(400, t('小程序调用记录无效'));
+		}
+		const kept = calls.get(params.id) ?? [];
+		kept.push({ when: new Date().toISOString(), method, durationMs: Math.round(durationMs), ok });
+		calls.set(params.id, kept.slice(-100));
+		return { kept: Math.min(kept.length, 100) };
+	});
+	const statusOf = (id) => ({
+		...projectApps.status(id), backend: projectApps.backendStatus(id), log: projectApps.log(id),
+		errors: errors.get(id) ?? [], bridgeCalls: calls.get(id) ?? [],
+	});
 	api.post('/apps/:id/start', async ({ params }) => {
 		const dev = await project(params.id);
 		try {
@@ -80,6 +95,13 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, projectApps, appCa
 	api.post('/apps/:id/stop', async ({ params }) => {
 		await project(params.id);
 		projectApps.stop(params.id);
+		return statusOf(params.id);
+	});
+	api.post('/apps/:id/restart-backend', async ({ params }) => {
+		await project(params.id);
+		const started = projectApps.restartBackend(params.id);
+		if (!started) throw refuse(409, t('请先启动带托管后端的小程序'));
+		await started;
 		return statusOf(params.id);
 	});
 	api.get('/apps/:id/status', async ({ params }) => {

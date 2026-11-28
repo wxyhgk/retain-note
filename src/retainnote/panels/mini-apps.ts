@@ -1,6 +1,6 @@
 import type { RetainNotePanel } from '@blog/kernel/ui.ts';
 import { appCheckpoints, appFetch, appRun, appServer, articleFileUrl, createApp, getTask, keepAppCheckpoint, listArticleFiles, listMiniApps, notesCode, notesImages, reportAppError, repos, restoreAppCheckpoint, revealApp, uploadArticleFile, type AppStatus, type MiniApp } from '../api/client';
-import { readAppFile, readAppJson, writeAppFile, writeAppJson } from '../api/apps';
+import { readAppFile, readAppJson, reportAppBridgeCall, writeAppFile, writeAppJson } from '../api/apps';
 import { bridgeError } from '../windows/retainnote-line';
 import { showContextMenu } from '../common/context-menu';
 import { fitted, floatingBox, type FloatingBox, type Place } from '../common/floating-box';
@@ -399,9 +399,38 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	}
 
 	function showLog(shown: AppWindow): void {
-		showSheet(shown, 'log', t('「{name}」的开发服务器', { name: shown.app.name }), shown.status?.log || t('（还没有输出）'), [
-			[t('重启'), () => void restart(shown)],
-		]);
+		const backend = shown.status?.backend;
+		const text = backend
+			? [backendLabel(backend), backend.error, shown.status?.log].filter(Boolean).join('\n\n')
+			: shown.status?.log;
+		const actions: Array<[string, () => void]> = [[t('重启'), () => void restart(shown)]];
+		if (backend) actions.push([t('重启后端'), () => void restartBackend(shown)]);
+		showSheet(shown, 'log', t('「{name}」的开发服务器', { name: shown.app.name }), text || t('（还没有输出）'), actions);
+	}
+
+	async function restartBackend(shown: AppWindow): Promise<void> {
+		for (const button of shown.sheet.querySelectorAll('button')) button.disabled = true;
+		try {
+			told(shown, await appServer(shown.app.id, 'restart-backend'));
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : String(error));
+		} finally {
+			if (open.get(shown.app.id) === shown && shown.sheet.dataset.showing === 'log') showLog(shown);
+		}
+	}
+
+	async function showBridgeCalls(shown: AppWindow): Promise<void> {
+		try {
+			const { bridgeCalls } = await appServer(shown.app.id, 'status');
+			if (open.get(shown.app.id) !== shown) return;
+			const lines = bridgeCalls?.map(({ when, method, durationMs, ok }) =>
+				`${new Date(when).toLocaleTimeString()}  ${method}  ${durationMs} ms  ${ok ? t('成功') : t('失败')}`);
+			showSheet(shown, 'bridge', t('桥接调用'), lines?.join('\n') || t('还没有桥接调用'), [
+				[t('刷新'), () => void showBridgeCalls(shown)],
+			]);
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : String(error));
+		}
 	}
 
 	/** Its code as it is now kept, before the AI is asked to change it: one click brings it back (its window's ⋯). */
@@ -447,6 +476,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		showContextMenu([
 			{ label: t('看源码（在访达里显示）'), action: () => void revealApp(app.id).then(({ path }) => host.toast(t('代码在 {path}', { path })), (error: unknown) => host.toast(error instanceof Error ? error.message : String(error))) },
 			{ label: t('让 AI 改这个…'), action: () => askToChange(app, shown.errors) },
+			{ label: t('桥接调用'), action: () => void showBridgeCalls(shown) },
 			'separator',
 			{ label: t('存一个检查点'), action: () => void keepAppCheckpoint(app.id, t('手动存的')).then((kept) => host.toast(t('存好了：{count} 个文件', { count: kept.files })), (error: unknown) => host.toast(error instanceof Error ? error.message : String(error))) },
 			{ label: t('回到检查点…'), action: () => void showCheckpoints(shown) },
@@ -493,14 +523,19 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 
 	const STATES: Record<AppStatus['state'], string> = { stopped: t('已停止'), starting: t('启动中…'), running: t('运行中'), failed: t('出错') };
 
+	function backendLabel(backend: NonNullable<AppStatus['backend']>): string {
+		const state = backend.state === 'running' && !backend.healthy ? t('健康检查失败') : STATES[backend.state];
+		return t('后端 {state}', { state });
+	}
+
 	/** What a project app's bar says of its server, and whether its page can be shown. */
 	function told(shown: AppWindow, status: AppStatus): void {
 		const before = shown.status?.state;
 		shown.status = status;
 		if (shown.state) {
-			shown.state.textContent = STATES[status.state];
+			shown.state.textContent = status.backend ? `${STATES[status.state]} · ${backendLabel(status.backend)}` : STATES[status.state];
 			shown.state.dataset.state = status.state;
-			shown.state.title = status.error ?? '';
+			shown.state.title = status.error ?? status.backend?.error ?? '';
 		}
 		if (status.state === 'running' && before !== 'running') load(shown, shown.entry);
 		if ((status.state === 'failed' || status.state === 'stopped') && before !== status.state) {
@@ -523,8 +558,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		// Watched while its window is open: one that stops by itself says so.
 		shown.polling ??= window.setInterval(() => {
 			void appServer(shown.app.id, 'status').then((status) => {
-				if (open.get(shown.app.id) === shown && status.state !== shown.status?.state) told(shown, status);
-				else if (shown.status) shown.status.log = status.log;
+				if (open.get(shown.app.id) === shown) told(shown, status);
 			}, () => {});
 		}, 3000);
 	}
@@ -559,7 +593,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			const data = event.data as { type?: unknown; id?: unknown; method?: unknown; args?: unknown } | null;
 			if (!data || data.type !== 'call') return;
 			const reply = (message: Record<string, unknown>) => channel.port1.postMessage({ type: 'answer', id: data.id, ...message });
-			answer(app, String(data.method), Array.isArray(data.args) ? data.args : [], link).then(
+			observeCall(app, String(data.method), Array.isArray(data.args) ? data.args : [], link).then(
 				(result) => reply({ result }),
 				(error: unknown) => reply(bridgeError(error)),
 			);
@@ -788,7 +822,19 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 	}
 
 	/** What an app asks, if it may: its answer, or why not. */
-	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null = null): Promise<unknown> {
+	async function observeCall(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null): Promise<unknown> {
+		const start = performance.now();
+		let ok = false;
+		try {
+			const result = await answer(app, method, args, link);
+			ok = true;
+			return result;
+		} finally {
+			reportAppBridgeCall(app.id, method, performance.now() - start, ok);
+		}
+	}
+
+	async function answer(app: MiniApp, method: string, args: unknown[], link: AppBlockLink | null): Promise<unknown> {
 		const article = () => {
 			const shown = host.article();
 			if (!shown) throw new Error(t('还没有打开页面'));
@@ -986,7 +1032,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		async answerFor(id: string, method: string, args: unknown[]): Promise<unknown> {
 			const app = (await listMiniApps()).find((candidate) => candidate.id === id);
 			if (!app || app.problem) throw new Error(t('没有小程序「{id}」', { id }));
-			return answer(app, method, args, null);
+			return observeCall(app, method, args, null);
 		},
 		/** 新建小程序…: its name and template asked, then made. */
 		create(): void {
