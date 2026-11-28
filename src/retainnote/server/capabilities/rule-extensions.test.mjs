@@ -34,7 +34,7 @@ test('declarative preflight examples check exact failures and strict CSV', () =>
 	assert.throws(() => validateRulePack({ ...fixture, examples: [fixture.examples[0], { ...fixture.examples[1], expect: ['number'] }] }), { statusCode: 422 });
 });
 
-test('desktop approval hot-mounts the reviewed bytes and revokes them immediately', async (t) => {
+test('[EXT-04] desktop approval hot-mounts reviewed bytes, reloads them and remembers revocation', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-rule-extension-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const folder = join(root, 'rules');
@@ -89,6 +89,20 @@ test('desktop approval hot-mounts the reviewed bytes and revokes them immediatel
 	assert.equal((await call('list_capabilities', { path }))[0].id, operation);
 	assert.equal((await run(generated.id)).ok, true);
 	assert.equal((await run(upload)).issueCount, 3);
+	const restarted = async () => {
+		const next = new CapabilityRegistry();
+		await new RuleExtensions(next, folder).restore();
+		return next;
+	};
+	assert.equal((await (await restarted()).invoke(operation, { attachment: generated.id }, context)).ok, true);
+	const manifest = join(folder, 'approved.json');
+	const signed = await readFile(manifest);
+	const altered = JSON.parse(signed.toString('utf8'));
+	altered.active[0].digest = version1.digest;
+	await writeFile(manifest, JSON.stringify(altered));
+	const forged = await restarted();
+	assert.throws(() => forged.listControls(path), { code: 'unavailable' });
+	await writeFile(manifest, signed);
 	await assert.rejects(run(join(workspace, 'results.csv')), { statusCode: 404 });
 	await assert.rejects(registry.invoke(operation, { attachment: generated.id }, { session }), { statusCode: 403 });
 
@@ -102,7 +116,12 @@ test('desktop approval hot-mounts the reviewed bytes and revokes them immediatel
 	const bytes = await readFile(rulePath);
 	await writeFile(rulePath, Buffer.concat([bytes, Buffer.from(' ')]));
 	await assert.rejects(run(generated.id), { statusCode: 409 });
+	const tampered = await restarted();
+	assert.throws(() => tampered.listControls(path), { code: 'unavailable' });
 	assert.equal((await request('/disable', version3, approval)).status, 409);
 	assert.equal((await request('/disable', version2, approval)).status, 200);
 	await assert.rejects(run(generated.id), { code: 'unavailable' });
+	await writeFile(rulePath, bytes);
+	const revoked = await restarted();
+	assert.throws(() => revoked.listControls(path), { code: 'unavailable' });
 });

@@ -10,6 +10,9 @@ import { createRetainNoteOps } from '../../ops/retainnote-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
 import { capabilityTools } from './capability-tools.mjs';
+import { sandboxedBash } from './bash-sandbox.mjs';
+import { protectedFileCall } from './protected-files.mjs';
+import { fileWorkspace } from '@blog/agents/attachments.mjs';
 import { contextTokens, tooLong, USABLE_CONTEXT, withinBudget } from '@blog/agents/context-budget.mjs';
 import { plainTextAfterCalls } from '@blog/agents/pi-messages.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
@@ -199,10 +202,10 @@ function spentSaid(spent) {
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
-export function piInProcess(env, { capabilities, capabilityContext } = {}) {
+export function piInProcess(env, { capabilities, capabilityContext, bashSandbox } = {}) {
 	const toAgent = new TransformStream();
 	const toClient = new TransformStream();
-	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext);
+	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox);
 	return { stream: ndJsonStream(toAgent.writable, toClient.readable), stop };
 }
 
@@ -238,8 +241,9 @@ async function compactedIfOver(session) {
 }
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
-function servePi(stream, env, capabilities, capabilityContext) {
+function servePi(stream, env, capabilities, capabilityContext, bashSandbox) {
 	childPi(env);
+	if (bashSandbox) process.env.RETAINNOTE_PI_BASH_POLICY = JSON.stringify(bashSandbox);
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
 	const sessionDir = agentDir ? join(agentDir, 'sessions') : undefined;
@@ -265,7 +269,16 @@ function servePi(stream, env, capabilities, capabilityContext) {
 	async function open(cwd, manager, client) {
 		const modelRuntime = await models();
 		// The shell tool as pi's own, its commands given the RetainNote's environment.
-		const bash = createBashToolDefinition(cwd, { spawnHook: (context) => ({ ...context, env: { ...context.env, ...env } }) });
+		const bash = createBashToolDefinition(cwd, {
+			spawnHook: (context) => ({ ...context, env: { ...context.env, ...env } }),
+			...(bashSandbox && { operations: sandboxedBash({
+				...bashSandbox, agentDir: agentDir ?? getAgentDir(),
+				workspace: async () => {
+					const page = (await capabilityContext?.())?.session?.page;
+					return page ? fileWorkspace(page) : null;
+				},
+			}) }),
+		});
 		/** Where the author is, for the next run (its prompt's `_meta.retainnoteContext`). */
 		const where = { context: '' };
 		/** Its session's id, once it has one (asked of the author with it). */
@@ -323,6 +336,8 @@ function servePi(stream, env, capabilities, capabilityContext) {
 						if (readOnly && !LOOKING.has(activity?.kind ?? KINDS[event.toolName])) return { block: true, reason: t('这次只看不改：不能改文件、不能运行命令，也不能用会改东西的工具；只用读、搜的工具') };
 						const article = articles.before(event, cwd);
 						if (article) return article;
+						const protectedPath = await protectedFileCall(event, context.cwd ?? cwd, bashSandbox?.privateFiles);
+						if (protectedPath) return protectedPath;
 						if (event.toolName !== 'bash' || typeof event.input?.command !== 'string') return undefined;
 						const risk = riskOf(event.input.command, cwd);
 						if (!risk) return undefined;

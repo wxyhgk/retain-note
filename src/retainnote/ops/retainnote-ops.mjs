@@ -153,6 +153,20 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	};
 
 	return {
+		async controlTree(method, input) {
+			const address = await retainnoteUrl();
+			if (!address) throw new RetainNoteOpsError(t('请先启动 RetainNote'));
+			const url = new URL('/api/retainnote/control-tree/' + method, address);
+			if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw new RetainNoteOpsError(t('控制树接口仅供本机客户端使用'));
+			const response = await fetch(url, {
+				method: 'POST', headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(input), redirect: 'error', signal: AbortSignal.timeout(60_000),
+			}).catch(() => null);
+			if (!response) throw new RetainNoteOpsError(t('连不上 RetainNote（{url}）', { url: address }));
+			const result = await response.json();
+			if (!response.ok) throw new RetainNoteOpsError(result.error);
+			return result;
+		},
 		blogRoot,
 
 		/**

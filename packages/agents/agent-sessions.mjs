@@ -133,7 +133,7 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
 		this.binFolder = binFolder;
@@ -142,6 +142,7 @@ export class AgentSessions {
 		this.tell = tell;
 		this.afterTurn = afterTurn;
 		this.beforeTurn = beforeTurn;
+		this.mcpServersOf = mcpServersOf;
 		this.turnOver = turnOver;
 		this.changed = changed;
 		this.shell = shell;
@@ -190,6 +191,7 @@ export class AgentSessions {
 		if (this.#closed || this.#spare?.key === key) return;
 		this.#dropSpare();
 		const session = new AgentSession({ agent, cwd, slug: null, models, id: this.store?.newId(), tell: this.tell });
+		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		const ready = (async () => {
 			session.cwd = await realpath(cwd);
 			await this.#open(session, agent, env, false);
@@ -217,6 +219,7 @@ export class AgentSessions {
 
 	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`) and of each change (`changed`), given a conversation listed. */
 	#hooks(session) {
+		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);

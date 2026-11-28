@@ -1,5 +1,8 @@
 import { articleGuard } from './article-guard.mjs';
 import { riskOf } from '@blog/agents/risky-commands.mjs';
+import { createBashToolDefinition } from '@earendil-works/pi-coding-agent';
+import { sandboxedBash } from './bash-sandbox.mjs';
+import { protectedFileCall } from './protected-files.mjs';
 
 /**
  * A pi extension for the pi a subagent is (pi-child.mjs): its shell commands held to what the RetainNote's AIs may do
@@ -9,9 +12,14 @@ import { riskOf } from '@blog/agents/risky-commands.mjs';
  */
 export default function retainnoteGuard(pi) {
 	const articles = articleGuard();
+	const policy = JSON.parse(process.env.RETAINNOTE_PI_BASH_POLICY ?? 'null');
+	if (policy) pi.registerTool(createBashToolDefinition(process.cwd(), { operations: sandboxedBash(policy) }));
 	pi.on('tool_result', (event) => articles.after(event));
-	pi.on('tool_call', (event, context) => {
-		const article = articles.before(event, context?.cwd ?? process.cwd());
+	pi.on('tool_call', async (event, context) => {
+		const cwd = context?.cwd ?? process.cwd();
+		const protectedPath = await protectedFileCall(event, cwd, policy?.privateFiles);
+		if (protectedPath) return protectedPath;
+		const article = articles.before(event, cwd);
 		if (article) return article;
 		if (event.toolName !== 'bash' || typeof event.input?.command !== 'string') return undefined;
 		const risk = riskOf(event.input.command, context?.cwd ?? process.cwd());

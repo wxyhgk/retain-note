@@ -20,6 +20,10 @@ export function conversationFilesCapability({ delivery } = {}) {
 	return {
 		id: 'files',
 		version: delivery ? 2 : 1,
+		nodes: {
+			'/files/workspace': { action: 'workspace' },
+			'/files/show': { action: 'show' },
+		},
 		operations: {
 			workspace: {
 				description: 'Get the output directory for files generated in this conversation. Use this directory for files you plan to send to the user.',

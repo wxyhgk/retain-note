@@ -8,6 +8,7 @@ import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
+import { CapabilityAudit } from '../capabilities/audit.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
 import { AiMessages } from '../notify/ai-messages.mjs';
@@ -91,6 +92,19 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		const { piInProcess } = await import('./pi-agent.mjs');
 		return piInProcess(env, {
 			capabilities,
+			bashSandbox: {
+				roots: [...new Set([blogRoot, dirname(settingsFile)])],
+				privateFiles: [settingsFile, resolve(dirname(settingsFile), '.studio-settings.json'), resolve(dirname(settingsFile), '.retainnote-rule-extensions')],
+				protectedPaths: [
+					settingsFile, resolve(dirname(settingsFile), '.retainnote-rule-extensions'),
+					resolve(dirname(settingsFile), '.studio-settings.json'),
+					resolve(projectRoot, '.git'), resolve(projectRoot, '.retainnote-local.json'),
+					resolve(dirname(settingsFile), '.retainnote-cache'), resolve(projectRoot, '.retainnote-cache'),
+					resolve(projectRoot, 'src'), resolve(projectRoot, 'packages'), resolve(projectRoot, 'plugins'),
+					resolve(projectRoot, 'bin'), resolve(projectRoot, 'tools'), resolve(projectRoot, 'node_modules'),
+					resolve(projectRoot, 'third_party'), resolve(projectRoot, 'package.json'), resolve(projectRoot, 'package-lock.json'),
+				],
+			},
 			capabilityContext: () => {
 				if (!id) return null;
 				try {
@@ -127,8 +141,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		else desktopTurns.delete(session);
 	};
 	const panelModels = new PanelModels(settingsFile);
+	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
 	const capabilities = new CapabilityRegistry({
 		disabled: disabledCapabilities,
+		audit: (event) => capabilityAudit.record(event),
 		approve: ({ id, access, context, args }) => {
 			if (id === 'files.send_to_qq') {
 				const name = args.attachmentId
@@ -189,6 +205,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,
+		mcpServersOf: (session) => {
+			const url = programEnv(null, null).RETAINNOTE_URL;
+			if (!url || !['claude', 'codex'].includes(session.agent.id)) return [];
+			return [{
+				name: 'retainnote-controls', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
+				env: [{ name: 'RETAINNOTE_URL', value: url }, { name: 'RETAINNOTE_MCP_CONTROLS_ONLY', value: '1' }],
+			}];
+		},
 		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
 		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
 		beforeTurn: async (session) => {
@@ -260,7 +284,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
+		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

@@ -22,13 +22,15 @@ async function fixture(t) {
 	const page = join(root, 'chats', 'chat-20261127-120000', 'index.md');
 	const items = [];
 	const session = { page, addItem: (item) => items.push(item) };
-	const { workspace, show } = conversationFilesCapability().operations;
-	const { path } = await workspace.execute({}, { session });
-	return { root, path, page, items, show: (file) => show.execute({ path: file }, { session }) };
+	const registry = new CapabilityRegistry();
+	registry.register(conversationFilesCapability());
+	const [publish, workspace] = registry.listControls('/files');
+	const { path } = await registry.invoke(workspace.id, {}, { session });
+	return { root, path, page, items, registry, publish, show: (file) => registry.invoke(publish.id, { path: file }, { session }) };
 }
 
-test('file publication keeps a downloadable copy and a fork keeps its own copy', async (t) => {
-	const { root, path, page, items, show } = await fixture(t);
+test('[TREE-02] file publication discovered in the tree keeps a downloadable copy', async (t) => {
+	const { root, path, page, items, registry, publish, show } = await fixture(t);
 	const name = '计算结果 (终稿).pdf';
 	const source = join(path, name);
 	await writeFile(source, '%PDF-1.4\n');
@@ -47,6 +49,11 @@ test('file publication keeps a downloadable copy and a fork keeps its own copy',
 	} finally {
 		await handle.close();
 	}
+	assert.equal(publish.path, '/files/show');
+	assert.deepEqual(publish.inputSchema.required, ['path']);
+	registry.setEnabled('files', false);
+	assert.throws(() => registry.listControls('/files'), { code: 'unavailable' });
+	await assert.rejects(show(source), { code: 'unavailable' });
 });
 
 test('file publication rejects paths outside this conversation, links, directories and oversized files', async (t) => {

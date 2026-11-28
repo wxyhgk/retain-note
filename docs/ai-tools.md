@@ -11,6 +11,8 @@ AI 可以通过两种方式操作博客的页面，功能完全一样，背后�
 
 ## MCP 服务
 
+运行中的 RetainNote 提供 `control_list`、`control_read`、`control_invoke` 和 `control_write`。先从 `control_list` 的根路径 `/` 发现当前能力。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。RetainNote 内的 Claude Code 和 Codex 适配器自动收到控制面 MCP 配置。外部 MCP 客户端从项目的服务地址配置发现宿主，也可用 `RETAINNOTE_URL` 指向指定的本机实例。
+
 项目根目录的 `.mcp.json` 登记了一个叫 `retainnote` 的服务。在项目根目录启动 Claude Code：
 
 ```sh

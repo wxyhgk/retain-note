@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 
 import { createBrowserCapability, readPublicDocument } from './browser.mjs';
+import { CapabilityRegistry } from './registry.mjs';
 import { launchWebBrowser } from '../web/web-render.mjs';
 
 function response(statusCode, headers, body = '') {
@@ -112,14 +113,16 @@ test('browser inspects static content in a fresh Chromium context for each opera
 		}),
 	});
 	const args = { url: 'https://docs.example.com/' };
-	const { read_text: read, snapshot, screenshot } = capability.operations;
-	assert.deepEqual(await read.execute(args), {
+	const registry = new CapabilityRegistry();
+	registry.register(capability);
+	const [read, screenshot, snapshot] = registry.listControls('/browser');
+	assert.deepEqual(await registry.invoke(read.id, args), {
 		title: 'Guide', url: args.url, text: 'Public guide\n\nRead the documentation.', truncated: false,
 	});
-	const structure = await snapshot.execute(args);
+	const structure = await registry.invoke(snapshot.id, args);
 	assert.match(structure.text, /heading "Public guide" \[level=1\]/u);
 	assert.doesNotMatch(structure.text, /Script ran|Hidden frame content/u);
-	const image = (await screenshot.execute(args)).image;
+	const image = (await registry.invoke(screenshot.id, args)).image;
 	assert.equal(image.mediaType, 'image/png');
 	assert.equal(Buffer.from(image.data, 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
 	assert.equal(contexts, 3);

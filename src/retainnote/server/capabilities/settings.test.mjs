@@ -11,6 +11,7 @@ import { AppearanceSettings } from '../appearance-settings.mjs';
 import { Notifier } from '../notify/notifier.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { createSettingsCapability } from './settings.mjs';
+import { CapabilityRegistry } from './registry.mjs';
 
 async function settingsAt(t, { initial = {}, reportChange } = {}) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-settings-capability-'));
@@ -29,11 +30,11 @@ async function settingsAt(t, { initial = {}, reportChange } = {}) {
 		panelModels: new PanelModels(file),
 		reportChange,
 	});
-	return { file, operations: capability.operations, localeSettings, appearanceSettings, notifier, undo, hasUndo };
+	return { file, capability, operations: capability.operations, localeSettings, appearanceSettings, notifier, undo, hasUndo };
 }
 
-test('settings read projects the supported values and keeps credentials, URLs and workspace IDs private', async (t) => {
-	const { operations } = await settingsAt(t, {
+test('[TREE-01] settings paths retain live values and keep credentials, URLs and workspace IDs private', async (t) => {
+	const { operations, capability, localeSettings, notifier } = await settingsAt(t, {
 		initial: {
 			ai: { provider: 'openai', model: 'vision-test', baseUrl: 'https://hidden.example', workspaceId: 'workspace-secret' },
 			embeddings: { model: 'embedding-test', baseUrl: 'https://hidden.example', apiKey: 'test-embedding-secret' },
@@ -51,6 +52,17 @@ test('settings read projects the supported values and keeps credentials, URLs an
 	assert.equal(result.chatModels.chosen, 'deepseek');
 	assert.equal(result.chatModels.providers.find(({ id }) => id === 'deepseek').hasKey, true);
 	assert.doesNotMatch(JSON.stringify(result), /secret|hidden\.example/u);
+	const registry = new CapabilityRegistry();
+	registry.register(capability);
+	assert.deepEqual(await registry.readControl('/settings/chat-models'), result.chatModels);
+	assert.deepEqual(await registry.readControl('/settings/embedding-model'), result.embeddings);
+	await registry.writeControl('/settings/locale', 'zh-CN');
+	await registry.writeControl('/settings/notifications/job', true);
+	assert.equal(await localeSettings.chosen(), 'zh-CN');
+	assert.equal((await notifier.settings()).kinds.job, true);
+	await assert.rejects(registry.writeControl('/settings/notifications/job', false, {}, { readOnly: true }), { code: 'denied' });
+	assert.equal(await registry.readControl('/settings/notifications/job'), true);
+	assert.equal(registry.listControls('/settings/notifications/ai-waiting')[0].writable, false);
 });
 
 test('appearance imports old choices once and undo guards the changed field', async (t) => {

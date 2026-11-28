@@ -108,13 +108,26 @@ SET-02 的迁移夹具覆盖只有全局修订号的旧数据。第一次变更�
 | EXT-04 | 批准科研 CSV 规则后重启，再修改磁盘上已经批准的文件并重启 | 相同摘要可恢复原批准，修改后的内容在发现和调用时均不可用。撤销在重启后继续生效 |
 | SHELL-01 | 在隔离子进程中运行普通命令，使用临时目录和受控网络夹具验证权限 | 指定目录和网络范围可用，范围外操作被拒且夹具内容保持原样。macOS 和 Linux 分别记录结果 |
 
+`d8131d9` 在 macOS 15.3.1 通过 73 项定向测试和 TypeScript 检查。外部 MCP 使用真实 stdio 进程，接入测试宿主的实时注册表。Claude Code 和 Codex 的真实模型会话待验证。Pi 的沙箱已验证临时工作目录写入、保护目录和本机网络拒绝，Linux 待验证。
+
+```sh
+node --test src/retainnote/server/capabilities/*.test.mjs \
+  src/retainnote/server/ai/bash-sandbox.test.mjs src/retainnote/server/ai/pi-agent.test.mjs \
+  tests/retainnote-ops.test.ts plugins/job/test/job-runs.test.mjs packages/i18n/test/i18n.test.ts
+E2E_PORT=4960 npm run test:ai-capabilities -- phase2
+```
+
+同一提交的二期回归为 Node 39/39、Chromium 9/9、WebKit 9/9。报告位于 `test-results-ai-capabilities/run-t1mJ1w/summary.json`。
+
 ## CSV 规则扩展
 
 在 Pi 桌面对话中，请 AI 为过渡态计算结果提交预检规则。样板要求运行 ID 非空且唯一、能量为有限十进制数、虚频计数为整数。样板里的第二份 CSV 的第 3 条记录（含表头）包含三项错误。可把 JSON 样板贴进对话，请 Pi 调用 `extensions.propose`。[科研 CSV 样板](../../tests/fixtures/research-csv-rule.json)
 
 打开 RetainNote.app 主窗口的「设置 › 插件 › CSV 规则扩展」。核对列、检查项、正反样例及 SHA-256，点击「批准并启用」。回到原对话，上传 UTF-8 CSV 并请 Pi 用刚批准的规则预检。Pi 从 `/extensions/transition-state-results` 发现动作，结果给出记录号、列名和问题类型。预检仅生成报告，入库需要单独操作。
 
-JSON 保存在笔记目录的 `.retainnote-rule-extensions/`。本版的待审记录和批准状态保存在服务内存中，重启后需要从对话重新提交并批准。审阅需要新版 RetainNote.app 启动该服务。主窗口每次加载时生成的随机令牌经父子进程管道送到服务，批准操作同时核对该令牌和待审摘要。每次预检都会读取规则文件并重新计算摘要。摘要匹配后，预检使用刚核验的同一份字节。摘要变化时拒绝运行。
+JSON 保存在笔记目录的 `.retainnote-rule-extensions/`。待审记录随服务退出失效。通过桌面批准的规则进入带完整性校验的批准清单。服务启动时核对清单与规则字节的摘要，停用也会更新清单。审阅需要 RetainNote.app 启动服务。主窗口每次加载时生成的随机令牌经父子进程管道送到服务，批准操作同时核对该令牌和待审摘要。每次预检都重新验证并使用该次读取的规则字节。
+
+设置的「插件 › 能力授权与审计」显示支持限时授权的操作及到期时间，主窗口可发放 5、15 或 60 分钟的授权，也可以立即撤销。授权期限随进程结束失效。审计包含请求 ID、操作、版本、时间和结果，支持重启后查询。Pi 的 Bash 在受支持的系统上通过 sandbox-runtime 执行，允许笔记、对话产物与独立临时目录的写入，并限制核心文件、批准清单及网络。macOS 已运行文件和 loopback 网络夹具，Linux 待验证。
 
 | 验收 | 操作 | 期望 |
 | --- | --- | --- |
