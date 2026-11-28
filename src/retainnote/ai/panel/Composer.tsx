@@ -80,16 +80,29 @@ function CurrentContext({ state, actions }: { state: PanelState; actions: PanelA
 	const { article, selection } = state.currentContext;
 	if (!article) return null;
 	const page = actions.articles().find((entry) => entry.slug === article.slug);
-	const attached = state.note?.article.slug === article.slug && (!selection || state.note.selection?.words === selection || state.note.selection?.text === selection);
-	const excerpt = selection.length > 1200 ? `${selection.slice(0, 1200)}…` : selection;
+	const sameArticle = state.note?.article.slug === article.slug;
+	const attachedSelection = sameArticle ? state.note?.selection?.text ?? '' : '';
+	const selectionAttached = Boolean(selection && sameArticle && (state.note?.selection?.words === selection || attachedSelection === selection));
+	const attached = Boolean(sameArticle && (!selection || selectionAttached));
+	const excerpt = (text: string) => text.length > 220 ? `${text.slice(0, 220)}…` : text;
 	return (
 		<div className="ai-current-context">
 			<div className="ai-current-context-heading">
-				<span>{t('当前文章')}</span>
+				<span className="ai-current-context-label">{t('当前文章')}</span>
 				{page ? <PageChip page={page} label={article.title} /> : <span className="ai-chip-label">{article.title}</span>}
-				{attached ? <span className="ai-current-context-status">{t('已附加')}</span> : actions.canAttachCurrentContext() && <button type="button" onClick={actions.attachCurrentContext}>{t('附加到这条消息')}</button>}
+				{attached && <span className="ai-current-context-status">{t('已附加')}</span>}
+				{sameArticle && !attached && <span className="ai-current-context-status">{t('文章已附加')}</span>}
+				{!attached && actions.canAttachCurrentContext() && <button type="button" onClick={actions.attachCurrentContext}>{sameArticle ? t('附加选区') : t('附加到这条消息')}</button>}
+				{sameArticle && <button type="button" className="ai-current-context-remove" aria-label={t('不带上这篇文章和选区')} title={t('不带上这篇文章和选区')} onClick={actions.leaveOutArticle}>×</button>}
 			</div>
-			{excerpt && <div className="ai-current-context-selection"><span>{t('当前选区')}</span><div>{excerpt}</div></div>}
+			{selection && <div className="ai-current-context-selection">
+				<span>{t('当前选区')}</span>
+				<div className="ai-selection-context-text">{excerpt(selection)}</div>
+			</div>}
+			{attachedSelection && !selectionAttached && <div className="ai-current-context-selection">
+				<span>{t('随消息附加的选区')}</span>
+				<div className="ai-selection-context-text">{excerpt(attachedSelection)}</div>
+			</div>}
 		</div>
 	);
 }
@@ -203,8 +216,9 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const pages = actions.articles();
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
 	const chips: ReactNode[] = [];
-	if (open) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
-	if (note?.selection) chips.push(<SelectionChip key="selection" text={note.selection.text} onRemove={actions.leaveOutSelection} />);
+	const currentHasAttachedArticle = state.currentContext.article?.slug === open?.slug;
+	if (open && !currentHasAttachedArticle) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
+	if (note?.selection && !currentHasAttachedArticle) chips.push(<SelectionChip key="selection" text={note.selection.text} onRemove={actions.leaveOutSelection} />);
 	for (const picture of pictures) {
 		chips.push(
 			<span key={picture.id} className="ai-chip ai-picture-chip">
