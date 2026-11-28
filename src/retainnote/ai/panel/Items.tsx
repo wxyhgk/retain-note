@@ -29,6 +29,7 @@ import { useScrollEdges } from './use-scroll-edges';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
 import { AnswerDetails } from './TurnChrome';
+import { openSettings } from '../../shell/dialogs/ask';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -490,6 +491,7 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
  */
 function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean; goBack?: Said }) {
 	const { actions } = useItems();
+	const needsCapabilityGrant = item.message.includes('没有有效授权');
 	// Refused for what is in the conversation: trying again sends it again, so gone back to before it (another
 	// service may take it: 换个模型重试).
 	if (item.refused) {
@@ -537,6 +539,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 					<button type="button" onClick={() => actions.pick('retry')}>
 						{t('换个模型重试')}
 					</button>
+					{needsCapabilityGrant && <button type="button" onClick={() => openSettings('plugins')}>{t('前往设置 › 插件 › 能力授权')}</button>}
 					<SettingsFix />
 				</div>
 			)}
