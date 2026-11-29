@@ -34,6 +34,16 @@ claude
 }
 ```
 
+### Agent 笔记 API
+
+MCP 初始化返回 RetainNote 的语义版本和 capabilities。默认服务保留既有工具，并额外提供 `notes.create`、`notes.search`、`notes.get`、`notes.update` 四个输入/输出均带 JSON Schema 的工具，以及 `note://{id}` resources。搜索使用 query 绑定的 cursor。资源列表也支持 MCP cursor 分页。
+
+`notes.create` 和 `notes.update` 需要 `idempotencyKey`。stdio 没有 HTTP header，因此这个字段是 `Idempotency-Key` 的等价形式。相同 key 和相同请求会重放原结果；相同 key 搭配不同请求会返回 `IDEMPOTENCY_KEY_REUSED`。结果 ledger 存在笔记的 `.retainnote-cache/mcp-idempotency.json`，保留最近 7 天、最多 1000 条记录。创建请求还会用 key 派生稳定的笔记 UUID，因此即使进程在创建后、写入 ledger 前退出，重试也会找到同一篇笔记。
+
+`notes.create` 和 `notes.update` 的成功、失败事件追加到 `.retainnote-cache/mcp-audit.jsonl`，包含时间、操作、结果码、request id、笔记 URI/slug 和幂等 key 的 SHA-256 摘要。日志不保存正文、标题或完整参数；失败也会写一条脱敏 JSON 事件到 stderr，成功日志只进审计文件。并发追加通过文件锁串行化。
+
+新建笔记的 UUID 保存在页面 frontmatter 中，改文件夹名后 `note://` URI 保持不变。没有 UUID 的旧笔记继续使用 `note://<slug>`；旧 URI 在重命名后需要更新为新 slug URI。MCP 直接读写本机笔记，不依赖 RetainNote 窗口、截图或 OCR。需要最小工具权限时，可在客户端配置环境变量 `RETAINNOTE_MCP_NOTES_ONLY=1`，只暴露四个 `notes.*` 工具和只读 resources。RetainNote 内部的 `RETAINNOTE_MCP_CONTROLS_ONLY=1` 模式仍只开放只读控制树。
+
 ## `retainnote` 命令
 
 RetainNote 的终端里直接有 `retainnote` 命令（`bin/retainnote`）。在别的终端里，在项目根目录用：

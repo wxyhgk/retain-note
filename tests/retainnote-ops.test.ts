@@ -87,6 +87,30 @@ test('pages made, moved, split, merged, published, deleted and brought back thro
 	assert.ok(readFileSync(join(blog, project.slug, 'index.md'), 'utf8'));
 });
 
+test('notes API returns a stable URI across rename, supports query-bound cursors, and updates by URI', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const made = await ops.createNote({ title: 'Stable note', body: 'mcp cursor needle alpha' });
+	assert.match(made.uri, /^note:\/\/[0-9a-f-]{36}$/u);
+	const originalUri = made.uri;
+	await ops.renamePage({ slug: made.slug, to: 'stable-renamed-note' });
+	const afterRename = await ops.getNote({ uri: originalUri });
+	assert.equal(afterRename.uri, originalUri);
+	assert.equal(afterRename.body.trim(), 'mcp cursor needle alpha');
+	const updated = await ops.updateNote({ uri: originalUri, body: 'mcp cursor needle beta' });
+	assert.equal(updated.uri, originalUri);
+	assert.equal((await ops.getNote({ uri: originalUri })).body.trim(), 'mcp cursor needle beta');
+
+	await Promise.all(['first', 'second', 'third'].map((word) => ops.createNote({ title: `Page ${word}`, body: `mcp page cursor token ${word}` })));
+	const first = await ops.searchNotes({ query: 'mcp page cursor token', limit: 1 });
+	assert.equal(first.results.length, 1);
+	assert.ok(first.nextCursor);
+	const second = await ops.searchNotes({ query: 'mcp page cursor token', limit: 1, cursor: first.nextCursor! });
+	assert.equal(second.results.length, 1);
+	assert.notEqual(second.results[0].uri, first.results[0].uri);
+	await assert.rejects(ops.searchNotes({ query: 'different query', limit: 1, cursor: first.nextCursor! }), /游标无效/u);
+});
+
 test('a long page read in parts, by its outline, or a section; pages listed by what they are; a check that says it passed', async (t) => {
 	temporaryBlog(t);
 	const ops = createRetainNoteOps({ root });
@@ -163,7 +187,7 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 });
 
 test('[CLIENT-01] MCP uses the live registry for discovery, reads and write denials', async (t) => {
-	temporaryBlog(t);
+	const blog = temporaryBlog(t);
 	const registry = new CapabilityRegistry();
 	const api = new RetainNoteApi();
 	controlTreeRoutes(api, registry);
@@ -183,6 +207,8 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 		...process.env, RETAINNOTE_URL: 'http://127.0.0.1:' + (host.address() as AddressInfo).port,
 	} });
 	t.after(() => server.kill());
+	let stderr = '';
+	server.stderr.on('data', (chunk) => { stderr += chunk; });
 	const answers: Array<{ id: number; result?: any; error?: any }> = [];
 	let buffer = '';
 	server.stdout.on('data', (chunk) => {
@@ -204,10 +230,17 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	};
 	const init = await ask(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
 	assert.equal(init.result.protocolVersion, '2025-06-18');
+	assert.equal(init.result.serverInfo.name, 'retainnote');
+	assert.equal(typeof init.result.serverInfo.version, 'string');
+	assert.ok(init.result.capabilities.resources);
 	server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
 	const tools = (await ask(2, 'tools/list')).result.tools;
 	const create = tools.find((tool: { name: string }) => tool.name === 'create_page');
 	assert.deepEqual(create.inputSchema.required, ['title']);
+	const notesCreate = tools.find((tool: { name: string }) => tool.name === 'notes.create');
+	assert.deepEqual(notesCreate.inputSchema.required, ['title', 'idempotencyKey']);
+	assert.deepEqual(notesCreate.outputSchema.required, ['uri', 'id', 'slug', 'title', 'body', 'properties', 'problems']);
+	assert.equal(tools.find((tool: { name: string }) => tool.name === 'notes.update').inputSchema.properties.idempotencyKey.type, 'string');
 	const made = (await ask(3, 'tools/call', { name: 'create_page', arguments: { title: '从 MCP 建的' } })).result;
 	assert.equal(made.isError, false);
 	assert.match(made.structuredContent.slug, /^note-/u);
@@ -226,6 +259,123 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	registry.setEnabled('fixture', false);
 	assert.deepEqual((await control(9, 'list', { path: '/' })).result.structuredContent.items, []);
 	assert.equal((await control(10, 'invoke', { id: 'fixture.read', args: {} })).result.isError, true);
+	const noteArgs = { title: 'MCP Notes API', body: 'mcp smoke search token BODY_SECRET_MARKER', idempotencyKey: 'notes-create-1' };
+	const noteMade = (await ask(11, 'tools/call', { name: 'notes.create', arguments: noteArgs })).result;
+	assert.equal(noteMade.isError, false);
+	assert.match(noteMade.structuredContent.uri, /^note:\/\/[0-9a-f-]{36}$/u);
+	const repeated = (await ask(12, 'tools/call', { name: 'notes.create', arguments: noteArgs })).result;
+	assert.deepEqual(repeated.structuredContent, noteMade.structuredContent);
+	const noteTwo = (await ask(13, 'tools/call', { name: 'notes.create', arguments: { title: 'MCP Notes API 2', body: 'mcp smoke search token second', idempotencyKey: 'notes-create-2' } })).result;
+	const search = (await ask(14, 'tools/call', { name: 'notes.search', arguments: { query: 'mcp smoke search token', limit: 1 } })).result;
+	assert.equal(search.isError, false);
+	assert.equal(search.structuredContent.results[0].uri, noteMade.structuredContent.uri);
+	assert.equal(typeof search.structuredContent.nextCursor, 'string');
+	const nextSearch = (await ask(15, 'tools/call', { name: 'notes.search', arguments: { query: 'mcp smoke search token', limit: 1, cursor: search.structuredContent.nextCursor } })).result;
+	assert.equal(nextSearch.structuredContent.results[0].uri, noteTwo.structuredContent.uri);
+	const wrongCursor = (await ask(16, 'tools/call', { name: 'notes.search', arguments: { query: 'different words', cursor: search.structuredContent.nextCursor } })).result;
+	assert.equal(wrongCursor.isError, true);
+	assert.equal(wrongCursor.structuredContent.error.code, 'INVALID_CURSOR');
+	const updateArgs = { uri: noteMade.structuredContent.uri, body: 'mcp smoke updated token UPDATE_BODY_SECRET_MARKER', idempotencyKey: 'notes-update-1' };
+	const updated = (await ask(17, 'tools/call', { name: 'notes.update', arguments: updateArgs })).result;
+	assert.equal(updated.structuredContent.body.trim(), 'mcp smoke updated token UPDATE_BODY_SECRET_MARKER');
+	const repeatedUpdate = (await ask(18, 'tools/call', { name: 'notes.update', arguments: updateArgs })).result;
+	assert.deepEqual(repeatedUpdate.structuredContent, updated.structuredContent);
+	const reusedKey = (await ask(19, 'tools/call', { name: 'notes.create', arguments: { ...noteArgs, title: 'TITLE_SECRET_MARKER' } })).result;
+	assert.equal(reusedKey.isError, true);
+	assert.equal(reusedKey.structuredContent.error.code, 'IDEMPOTENCY_KEY_REUSED');
+	const failedUpdate = (await ask(22, 'tools/call', { name: 'notes.update', arguments: { ...updateArgs, body: 'FAILED_UPDATE_SECRET_MARKER' } })).result;
+	assert.equal(failedUpdate.isError, true);
+	assert.equal(failedUpdate.structuredContent.error.code, 'IDEMPOTENCY_KEY_REUSED');
+	const oversizedKey = 'x'.repeat(10_000);
+	const invalidKey = (await ask(23, 'tools/call', { name: 'notes.create', arguments: { title: 'Rejected key', idempotencyKey: oversizedKey } })).result;
+	assert.equal(invalidKey.isError, true);
+	assert.equal(invalidKey.structuredContent.error.code, 'IDEMPOTENCY_KEY_REQUIRED');
+	const resource = await ask(20, 'resources/read', { uri: noteMade.structuredContent.uri });
+	assert.match(resource.result.contents[0].text, /mcp smoke updated token UPDATE_BODY_SECRET_MARKER/u);
+	const resourceList = await ask(21, 'resources/list');
+	assert.ok(resourceList.result.resources.some((entry: { uri: string }) => entry.uri === noteMade.structuredContent.uri));
+	const auditText = readFileSync(join(blog, '.retainnote-cache', 'mcp-audit.jsonl'), 'utf8');
+	const auditEvents = auditText.trim().split('\n').map((line) => JSON.parse(line));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'success' && event.requestId === 11));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.update' && event.outcome === 'success' && event.requestId === 17));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REUSED' && event.requestId === 19));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.update' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REUSED' && event.requestId === 22));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REQUIRED' && event.requestId === 23));
+	assert.ok(auditEvents.filter((event: any) => event.idempotencyKeyDigest).every((event: any) => /^[a-f0-9]{64}$/u.test(event.idempotencyKeyDigest)));
+	assert.equal(auditEvents.find((event: any) => event.requestId === 23).idempotencyKeyDigest, undefined);
+	assert.doesNotMatch(auditText, /BODY_SECRET_MARKER|UPDATE_BODY_SECRET_MARKER|FAILED_UPDATE_SECRET_MARKER|TITLE_SECRET_MARKER|x{201}/u);
+	const stderrEvents = stderr.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+	assert.equal(stderrEvents.length, 3);
+	assert.ok(stderrEvents.every((event) => event.type === 'retainnote.mcp.operation' && event.outcome === 'failure'));
+	assert.doesNotMatch(stderr, /BODY_SECRET_MARKER|UPDATE_BODY_SECRET_MARKER|FAILED_UPDATE_SECRET_MARKER|TITLE_SECRET_MARKER|x{201}/u);
+});
+
+test('MCP notes-only mode exposes note operations without the broader page tools or control tree', async (t) => {
+	temporaryBlog(t);
+	const server = spawn(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], { env: { ...process.env, RETAINNOTE_MCP_NOTES_ONLY: '1' } });
+	t.after(() => server.kill());
+	const answers: Array<{ id: number; result?: any }> = [];
+	let buffer = '';
+	server.stdout.on('data', (chunk) => {
+		buffer += chunk;
+		for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+			answers.push(JSON.parse(buffer.slice(0, at)));
+			buffer = buffer.slice(at + 1);
+		}
+	});
+	const ask = async (id: number, method: string, params?: unknown) => {
+		server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+		const deadline = Date.now() + 20_000;
+		while (Date.now() < deadline) {
+			const answer = answers.find((entry) => entry.id === id);
+			if (answer) return answer;
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		throw new Error(`no answer to ${method}`);
+	};
+	await ask(1, 'initialize', { protocolVersion: '2025-06-18' });
+	const tools = (await ask(2, 'tools/list')).result.tools;
+	assert.deepEqual(tools.map((tool: { name: string }) => tool.name).sort(), ['notes.create', 'notes.get', 'notes.search', 'notes.update']);
+	assert.ok(tools.every((tool: { outputSchema?: object }) => tool.outputSchema));
+});
+
+test('MCP create retry after server restart replays the persisted result', async (t) => {
+	temporaryBlog(t);
+	const args = { title: 'Restarted MCP', body: 'one note only', idempotencyKey: 'restart-create-key' };
+	const run = async (requestId: number) => {
+		const server = spawn(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], { env: process.env });
+		let buffer = '';
+		const answers: Array<{ id: number; result?: any }> = [];
+		server.stdout.on('data', (chunk) => {
+			buffer += chunk;
+			for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+				answers.push(JSON.parse(buffer.slice(0, at)));
+				buffer = buffer.slice(at + 1);
+			}
+		});
+		const ask = async (id: number, method: string, params?: unknown) => {
+			server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+			const deadline = Date.now() + 20_000;
+			while (Date.now() < deadline) {
+				const answer = answers.find((entry) => entry.id === id);
+				if (answer) return answer;
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			throw new Error(`no answer to ${method}`);
+		};
+		try {
+			await ask(1, 'initialize', { protocolVersion: '2025-06-18' });
+			return (await ask(requestId, 'tools/call', { name: 'notes.create', arguments: args })).result;
+		} finally {
+			server.kill();
+			await new Promise<void>((resolve) => server.once('exit', () => resolve()));
+		}
+	};
+	const original = await run(2);
+	const replayed = await run(3);
+	assert.equal(original.isError, false);
+	assert.deepEqual(replayed.structuredContent, original.structuredContent);
+	assert.equal((await createRetainNoteOps({ root }).listPages()).filter((page) => page.title === 'Restarted MCP').length, 1);
 });
 
 test('the author’s apps for an AI: listed from their folders; how one is now, asked of the RetainNote running', async (t) => {
