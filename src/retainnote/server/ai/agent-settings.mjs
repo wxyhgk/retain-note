@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { commandWords } from '@blog/process/tasks.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
@@ -16,13 +17,15 @@ import { ownEnv } from '../own-names.mjs';
  * added with an adapter of its own is listed after these; its other command lines are let be.
  */
 
-export const AGENT_PRESETS = Object.freeze([
-	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true },
-	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false },
-	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false },
-]);
-
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
+
+export const AGENT_PRESETS = Object.freeze([
+	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true, testingAdapter: true },
+	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
+	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
+	{ id: 'deepseek-harness', name: 'DeepSeek Harness', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
+]);
 
 /**
  * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent
@@ -61,7 +64,7 @@ export class AgentSettings {
 		const selectable = list.filter((agent) => agent.id !== 'pi');
 		const selected = Array.isArray(saved.on)
 			? saved.on
-			: [...(testing ?? (await used())), ...added.filter((agent) => agent.enabled !== false).map(({ id }) => id)];
+			: [...(testing ?? (await used())), ...(testing ? [] : list.filter((agent) => agent.enabledByDefault === true).map(({ id }) => id)), ...added.filter((agent) => agent.enabled !== false).map(({ id }) => id)];
 		const on = [...new Set(selected)].filter((id) => selectable.some((agent) => agent.id === id));
 		const listed = list.filter((agent) => agent.id === 'pi' || on.includes(agent.id));
 		const first = testing?.find((id) => listed.some((agent) => agent.id === id));
@@ -132,6 +135,7 @@ export class AgentSettings {
 		if (!folder) return list;
 		const realPi = ownEnv('E2E_REAL_PI', this.env) === '1';
 		return list.map((agent) => {
+			if (agent.testingAdapter === false) return agent;
 			if (realPi && agent.id === 'pi') return agent;
 			return { ...agent, acp: agent.acp.replace(/^(\S+)/u, (word) => (word.startsWith(folder) ? word : join(folder, word))) };
 		});
