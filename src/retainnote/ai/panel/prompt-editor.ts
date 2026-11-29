@@ -1,5 +1,5 @@
 import { Crepe, CrepeFeature } from '@milkdown/crepe';
-import { editorViewCtx, editorViewOptionsCtx, serializerCtx } from '@milkdown/kit/core';
+import { editorViewCtx, editorViewOptionsCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { NodeSelection, Plugin, TextSelection } from '@milkdown/prose/state';
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import type { EditorView } from '@milkdown/prose/view';
@@ -12,6 +12,9 @@ import 'katex/contrib/mhchem';
 import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
+import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
+import { pasteShapedText } from '@blog/editor-kit/text-paste.ts';
+import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { formulaTakesEnter, inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
@@ -157,7 +160,11 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 				const sends = !$from.parent.type.spec.code && !formulaTakesEnter(view.state);
 				return host.key(event, sends);
 			},
-			handlePaste: (_view, event) => host.paste(event),
+			// The panel's first (pictures, words at length as a chip); then columns as a table, Markdown a chat app copied as
+			// Markdown, as in articles (text-paste.ts).
+			handlePaste: (view, event) => host.paste(event) || pasteShapedText(ctx.get(parserCtx), view, event),
+			// Formulas pasted (from an article, a page drawn with KaTeX or MathJax, Wikipedia): formulas, as in articles.
+			transformPastedHTML: (html) => wordListsAsLists(formulasAsText(html)),
 			handleDrop: (_view, event) => host.drop(event as DragEvent),
 			handleDOMEvents: {
 				focus: () => {

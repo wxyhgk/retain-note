@@ -16,7 +16,11 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `math/equation-numbers.ts` | 作者写的 `\tag{…}` 编号 |
 | `math/math-brackets.ts` | `\(…\)`、`\[…\]` 写法也当公式（用 `@blog/math` 的 remark 插件） |
 | `math/formula-block.ts` | 哪些代码块算公式（`$$` 块、```math） |
-| `math/formula-copy.ts` | 复制出去的 HTML 里公式是 MathML（`@blog/math/mathml.ts`），贴进 Word 是能编辑的公式；纯文本还是 Markdown。公式块是 `<div data-formula-block>`，贴回编辑器时由 `smart-paste.ts` 还原成公式块 |
+| `math/formula-copy.ts` | 复制出去的 HTML 里公式是 MathML（`@blog/math/mathml.ts`），贴进 Word 是能编辑的公式；纯文本还是 Markdown。公式块是 `<div data-formula-block>`，贴回编辑器时由 `formula-paste.ts` 还原成公式块 |
+| `math/formula-paste.ts` | 贴进来的公式（编辑器里复制的、网页上 KaTeX / MathJax / 维基百科的）变回 `$…$`、`$$…$$` 和公式块；文章和 AI 输入框都用 |
+| `text-paste.ts` | 贴进来的纯文本：一列列用 Tab 隔开的成表格；聊天软件当 HTML 复制出来的 Markdown 按 Markdown 读 |
+| `word-paste.ts` | 从 Word 复制的编号、项目符号列表还是列表（Word 给的是一段段带 `mso-list` 的段落） |
+| `blocks/caret-past-pasted.ts` | 贴进来的公式块、分子块：光标放在它后面，不打开它的编辑框 |
 | `math/source-popup.ts` | 行间公式的源码弹窗 |
 | `math/math.css` | 上面这些的样式。在编辑器外面那个元素上加 `math-editor` 类才生效；用网站的颜色变量 |
 | `syntax.ts` | 文章的 Markdown 语法给编辑器用（和 `@blog/markdown/syntax.mjs` 一致）：`syntaxPlugins`（`\(…\)` 公式、中文标点旁的 `**粗体**`、`<sub>` `<mark>` 这类行内标记）、`tableBreaksRemark`（表格单元格里的 `<br>`，最后加）、`setArticleSyntax(ctx)`（GFM 选项）。每个编辑器都用它，不要自己再拼一份 |

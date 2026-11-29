@@ -13,7 +13,7 @@ import { isFormulaBlock } from './formula-block.ts';
  * there, not a picture or its TeX (SiYuan's 复制为 MathML). An inline formula keeps the editor's own element round it
  * (`data-type="math_inline"`, its TeX in `data-value`), which is what the editor reads back; a formula block is a
  * `<div data-formula-block>` holding the `<math display="block">`, its code block's attributes on it, which the
- * editor's paste makes a formula block again (smart-paste.ts, `formulasAsText`).
+ * editor's paste makes a formula block again (formula-paste.ts, `formulasAsText`).
  */
 
 export const FORMULA_BLOCK_ATTRIBUTE = 'data-formula-block';
