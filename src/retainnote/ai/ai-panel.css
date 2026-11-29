@@ -227,14 +227,20 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* The input: an editor as articles' (prompt-editor.ts), in the panel's size; its words while it is empty over it. */
 .ai-input { position: relative; box-sizing: border-box; width: 100%; border: 1px solid rgb(var(--gray-light)); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); }
 /* Not a scroller of its own: a formula's preview pops out over it (a long one is a chip: PASTE_LINES). */
-.ai-input-editor { cursor: text; }
+.ai-input-editor { max-height: 40vh; overflow-y: auto; cursor: text; }
+/* Made larger for a long piece (展开输入框): most of the panel's height, scrolled in past it. */
+.ai-input.is-expanded .ai-input-editor { height: 62vh; max-height: 62vh; }
+.ai-input-expand { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity 0.15s, background-color 0.15s; }
+.ai-input:hover .ai-input-expand, .ai-input:focus-within .ai-input-expand, .ai-input.is-expanded .ai-input-expand, .ai-input-expand:focus-visible { opacity: 1; }
+.ai-input-expand:hover { background: var(--retainnote-fill); color: rgb(var(--black)); }
+.ai-input-expand svg { width: 14px; height: 14px; }
 .ai-input .milkdown { --crepe-base-font-size: 14px; --crepe-font-default: inherit; --crepe-color-background: transparent; background: transparent; color: inherit; font-size: var(--retainnote-fs-body); }
-.ai-input .milkdown .ProseMirror { min-height: 54px; padding: 10px 12px 6px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.ai-input .milkdown .ProseMirror { min-height: 54px; padding: 10px 34px 6px 12px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
 .ai-input .milkdown .ProseMirror p { margin: 0; padding: 0; font-size: var(--retainnote-fs-body); line-height: 1.55; }
 .ai-input .milkdown .ProseMirror ul, .ai-input .milkdown .ProseMirror ol { padding-left: 4px; }
 .ai-input .milkdown .ProseMirror li p { padding: 0; }
 .ai-input .milkdown .ProseMirror pre, .ai-input .milkdown .milkdown-code-block { margin: 4px 0; }
-.ai-input-placeholder { position: absolute; top: 10px; right: 12px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ai-input-placeholder { position: absolute; top: 10px; right: 34px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .ai-composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; border: 1px solid rgb(var(--gray-light)); border-top: 0; border-radius: 0 0 12px 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-sm); }
 .ai-composer:focus-within .ai-input, .ai-composer:focus-within .ai-composer-bar { border-color: rgb(var(--gray)); }
 /* The model and how hard it thinks, as Notion's: a name and bars under the input, each a menu (ModelMenu.tsx). */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ClipboardList, Goal, MessageCircle, Paperclip } from 'lucide-react';
+import { ClipboardList, Goal, Maximize2, MessageCircle, Minimize2, Paperclip } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -105,14 +105,31 @@ function PromptInput({ draft, placeholder, editor, handlers }: { draft: string; 
 		};
 	}, []);
 	useEffect(() => editor.current?.set(draft), [draft]);
+	// Made larger for a long piece (most of the panel), smaller again; back to small once it is sent (emptied).
+	const [expanded, setExpanded] = useState(false);
+	useEffect(() => {
+		if (!draft.trim()) setExpanded(false);
+	}, [draft]);
 	return (
-		<div className="ai-input math-editor">
+		<div className={cn('ai-input math-editor', expanded && 'is-expanded')}>
 			<div ref={root} className="ai-input-editor" data-host />
 			{!draft.trim() && (
 				<div className="ai-input-placeholder" aria-hidden="true">
 					{placeholder}
 				</div>
 			)}
+			<button
+				type="button"
+				className="ai-input-expand"
+				aria-pressed={expanded}
+				aria-label={expanded ? t('收起输入框') : t('展开输入框')}
+				title={expanded ? t('收起输入框') : t('展开输入框（写长一点的内容）')}
+				// The caret stays in the input.
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={() => setExpanded(!expanded)}
+			>
+				{expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+			</button>
 		</div>
 	);
 }

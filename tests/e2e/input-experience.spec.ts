@@ -37,3 +37,27 @@ test('a link pasted, then words typed after it: they are words, not the link’s
 	await expect(line.locator('a')).toHaveText('https://example.com/c');
 	await expect(line).toHaveText('https://example.com/c后面的字');
 });
+
+test('the AI’s input made larger for a long piece and smaller again; small once it is sent', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await aiInput(page).click();
+	await page.keyboard.type('第一行');
+	await page.keyboard.press('Shift+Enter');
+	await page.keyboard.type('第二行');
+	const box = page.locator('#side-ai .ai-input-editor');
+	const small = (await box.boundingBox())!.height;
+	await page.locator('#side-ai').getByRole('button', { name: '展开输入框' }).click();
+	await expect.poll(async () => (await box.boundingBox())!.height).toBeGreaterThan(small + 200);
+	// The caret still in it: typing goes on.
+	await page.keyboard.type('，第三句');
+	await expect(aiInput(page)).toContainText('第二行，第三句');
+	if (process.env.E2E_WELCOME_SHOTS) await page.locator('#side-ai').screenshot({ path: `${process.env.E2E_WELCOME_SHOTS}/input-expanded.png` });
+	await page.locator('#side-ai').getByRole('button', { name: '收起输入框' }).click();
+	await expect.poll(async () => (await box.boundingBox())!.height).toBeLessThan(small + 20);
+	// Larger again, then sent: small.
+	await page.locator('#side-ai').getByRole('button', { name: '展开输入框' }).click();
+	await aiInput(page).press('Enter');
+	await expect(aiInput(page)).toHaveText('');
+	await expect(page.locator('#side-ai').getByRole('button', { name: '展开输入框' })).toHaveAttribute('aria-pressed', 'false');
+});
