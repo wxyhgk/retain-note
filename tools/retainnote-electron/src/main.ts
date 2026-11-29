@@ -1,4 +1,4 @@
-import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, shell, session } from 'electron';
+import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, screen, shell, session } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -73,7 +73,13 @@ function configPath(name: string): string {
 function readPlace(): Place | null {
 	try {
 		const place = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place;
-		if ([place.x, place.y, place.width, place.height].every(Number.isFinite) && place.width >= 820 && place.height >= 560) return place;
+		if (![place.x, place.y, place.width, place.height].every(Number.isFinite) || place.width < 820 || place.height < 560) return null;
+		const visible = screen.getAllDisplays().some(({ workArea }) => {
+			const overlapWidth = Math.min(place.x + place.width, workArea.x + workArea.width) - Math.max(place.x, workArea.x);
+			const overlapHeight = Math.min(place.y + place.height, workArea.y + workArea.height) - Math.max(place.y, workArea.y);
+			return overlapWidth >= 120 && overlapHeight >= 80;
+		});
+		return visible ? place : null;
 	} catch {}
 	return null;
 }
