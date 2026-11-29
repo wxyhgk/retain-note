@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { loadRDKit } from '@blog/science/browser/molecule-renderer.ts';
 import { isEmptyMolfile } from './science-block.ts';
+import { adoptStructuraStyle } from './structura-style.ts';
 
 /** What a drawn structure becomes in the block: its new source, and its fence info when that has to change. */
 export type DrawnStructure = { info: string; source: string };
@@ -12,11 +13,15 @@ let standalone: Promise<Standalone> | null = null;
 /**
  * chem-structura is about a megabyte, so it loads when a structure is first
  * drawn. Its own RDKit stays separate from the site's: it loads from its CDN
- * only if the editor itself reads SMILES.
+ * only if the editor itself reads SMILES. Its stylesheet is put on the page
+ * with its Tailwind utilities kept to the editor (structura-style.ts).
  */
 function loadStandalone(): Promise<Standalone> {
-	standalone ??= Promise.all([import('chem-structura/standalone'), import('chem-structura/style.css')]).then(
-		([module]) => module,
+	standalone ??= Promise.all([import('chem-structura/standalone'), import('chem-structura/style.css?raw')]).then(
+		([module, style]) => {
+			adoptStructuraStyle(style.default);
+			return module;
+		},
 	);
 	standalone.catch(() => {
 		standalone = null;

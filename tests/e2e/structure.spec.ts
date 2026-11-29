@@ -87,6 +87,44 @@ test('structura popups open inside the sheet, above its backdrop, and take click
 	await closeSheet(page);
 });
 
+test("structura's look keeps to it: the RetainNote's own menus and dialogs, of the same class names, keep theirs", async ({ page }) => {
+	// A piece of the shell with classes Structura's Tailwind has too (its utilities are global in its stylesheet).
+	const probe = async () =>
+		page.evaluate(() => {
+			let box = document.getElementById('structura-probe');
+			if (!box) {
+				box = document.createElement('div');
+				box.dataset.ui = '';
+				box.innerHTML = '<div id="structura-probe-inner" class="bg-background bg-accent flex p-2 text-sm rounded-md hidden">x</div>';
+				box.id = 'structura-probe';
+				document.querySelector('.retainnote-shell')!.append(box);
+			}
+			const style = getComputedStyle(document.getElementById('structura-probe-inner')!);
+			return { background: style.backgroundColor, display: style.display, padding: style.padding, font: style.fontSize, radius: style.borderRadius };
+		});
+	const before = await probe();
+	await scienceBlock(page, 'SDF').locator('.science-block-preview').dblclick();
+	const editor = editorIn(page);
+	await expect(editor).toBeVisible();
+	expect(await probe()).toEqual(before);
+	// Within it, its utilities still hold: on its root, and on what is in it.
+	const held = await editor.evaluate((app) => {
+		const all = [app, ...app.querySelectorAll<HTMLElement>('*')];
+		const flex = all.filter((element) => element.classList.contains('flex'));
+		const hidden = all.filter((element) => element.classList.contains('hidden'));
+		return {
+			flex: flex.length,
+			flexHeld: flex.every((element) => getComputedStyle(element).display === 'flex'),
+			hiddenHeld: hidden.every((element) => getComputedStyle(element).display === 'none'),
+		};
+	});
+	expect(held.flex).toBeGreaterThan(0);
+	expect(held.flexHeld).toBe(true);
+	expect(held.hiddenHeld).toBe(true);
+	await closeSheet(page);
+	expect(await probe()).toEqual(before);
+});
+
 test('a SMILES made 3D: RetainMol is given its flat structure, and the block becomes the 3D SDF it built', async ({ page }) => {
 	await scienceBlock(page, 'SMILES').locator('.science-block-preview').dblclick();
 	await blockSheet(page).locator('.block-sheet-action', { hasText: '生成三维结构' }).click();
