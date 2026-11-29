@@ -187,7 +187,7 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 });
 
 test('[CLIENT-01] MCP uses the live registry for discovery, reads and write denials', async (t) => {
-	temporaryBlog(t);
+	const blog = temporaryBlog(t);
 	const registry = new CapabilityRegistry();
 	const api = new RetainNoteApi();
 	controlTreeRoutes(api, registry);
@@ -207,6 +207,8 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 		...process.env, RETAINNOTE_URL: 'http://127.0.0.1:' + (host.address() as AddressInfo).port,
 	} });
 	t.after(() => server.kill());
+	let stderr = '';
+	server.stderr.on('data', (chunk) => { stderr += chunk; });
 	const answers: Array<{ id: number; result?: any; error?: any }> = [];
 	let buffer = '';
 	server.stdout.on('data', (chunk) => {
@@ -257,7 +259,7 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	registry.setEnabled('fixture', false);
 	assert.deepEqual((await control(9, 'list', { path: '/' })).result.structuredContent.items, []);
 	assert.equal((await control(10, 'invoke', { id: 'fixture.read', args: {} })).result.isError, true);
-	const noteArgs = { title: 'MCP Notes API', body: 'mcp smoke search token', idempotencyKey: 'notes-create-1' };
+	const noteArgs = { title: 'MCP Notes API', body: 'mcp smoke search token BODY_SECRET_MARKER', idempotencyKey: 'notes-create-1' };
 	const noteMade = (await ask(11, 'tools/call', { name: 'notes.create', arguments: noteArgs })).result;
 	assert.equal(noteMade.isError, false);
 	assert.match(noteMade.structuredContent.uri, /^note:\/\/[0-9a-f-]{36}$/u);
@@ -273,18 +275,39 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	const wrongCursor = (await ask(16, 'tools/call', { name: 'notes.search', arguments: { query: 'different words', cursor: search.structuredContent.nextCursor } })).result;
 	assert.equal(wrongCursor.isError, true);
 	assert.equal(wrongCursor.structuredContent.error.code, 'INVALID_CURSOR');
-	const updateArgs = { uri: noteMade.structuredContent.uri, body: 'mcp smoke updated token', idempotencyKey: 'notes-update-1' };
+	const updateArgs = { uri: noteMade.structuredContent.uri, body: 'mcp smoke updated token UPDATE_BODY_SECRET_MARKER', idempotencyKey: 'notes-update-1' };
 	const updated = (await ask(17, 'tools/call', { name: 'notes.update', arguments: updateArgs })).result;
-	assert.equal(updated.structuredContent.body.trim(), 'mcp smoke updated token');
+	assert.equal(updated.structuredContent.body.trim(), 'mcp smoke updated token UPDATE_BODY_SECRET_MARKER');
 	const repeatedUpdate = (await ask(18, 'tools/call', { name: 'notes.update', arguments: updateArgs })).result;
 	assert.deepEqual(repeatedUpdate.structuredContent, updated.structuredContent);
-	const reusedKey = (await ask(19, 'tools/call', { name: 'notes.create', arguments: { ...noteArgs, title: 'different title' } })).result;
+	const reusedKey = (await ask(19, 'tools/call', { name: 'notes.create', arguments: { ...noteArgs, title: 'TITLE_SECRET_MARKER' } })).result;
 	assert.equal(reusedKey.isError, true);
 	assert.equal(reusedKey.structuredContent.error.code, 'IDEMPOTENCY_KEY_REUSED');
+	const failedUpdate = (await ask(22, 'tools/call', { name: 'notes.update', arguments: { ...updateArgs, body: 'FAILED_UPDATE_SECRET_MARKER' } })).result;
+	assert.equal(failedUpdate.isError, true);
+	assert.equal(failedUpdate.structuredContent.error.code, 'IDEMPOTENCY_KEY_REUSED');
+	const oversizedKey = 'x'.repeat(10_000);
+	const invalidKey = (await ask(23, 'tools/call', { name: 'notes.create', arguments: { title: 'Rejected key', idempotencyKey: oversizedKey } })).result;
+	assert.equal(invalidKey.isError, true);
+	assert.equal(invalidKey.structuredContent.error.code, 'IDEMPOTENCY_KEY_REQUIRED');
 	const resource = await ask(20, 'resources/read', { uri: noteMade.structuredContent.uri });
-	assert.match(resource.result.contents[0].text, /mcp smoke updated token/u);
+	assert.match(resource.result.contents[0].text, /mcp smoke updated token UPDATE_BODY_SECRET_MARKER/u);
 	const resourceList = await ask(21, 'resources/list');
 	assert.ok(resourceList.result.resources.some((entry: { uri: string }) => entry.uri === noteMade.structuredContent.uri));
+	const auditText = readFileSync(join(blog, '.retainnote-cache', 'mcp-audit.jsonl'), 'utf8');
+	const auditEvents = auditText.trim().split('\n').map((line) => JSON.parse(line));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'success' && event.requestId === 11));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.update' && event.outcome === 'success' && event.requestId === 17));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REUSED' && event.requestId === 19));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.update' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REUSED' && event.requestId === 22));
+	assert.ok(auditEvents.some((event: any) => event.operation === 'notes.create' && event.outcome === 'failure' && event.resultCode === 'IDEMPOTENCY_KEY_REQUIRED' && event.requestId === 23));
+	assert.ok(auditEvents.filter((event: any) => event.idempotencyKeyDigest).every((event: any) => /^[a-f0-9]{64}$/u.test(event.idempotencyKeyDigest)));
+	assert.equal(auditEvents.find((event: any) => event.requestId === 23).idempotencyKeyDigest, undefined);
+	assert.doesNotMatch(auditText, /BODY_SECRET_MARKER|UPDATE_BODY_SECRET_MARKER|FAILED_UPDATE_SECRET_MARKER|TITLE_SECRET_MARKER|x{201}/u);
+	const stderrEvents = stderr.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+	assert.equal(stderrEvents.length, 3);
+	assert.ok(stderrEvents.every((event) => event.type === 'retainnote.mcp.operation' && event.outcome === 'failure'));
+	assert.doesNotMatch(stderr, /BODY_SECRET_MARKER|UPDATE_BODY_SECRET_MARKER|FAILED_UPDATE_SECRET_MARKER|TITLE_SECRET_MARKER|x{201}/u);
 });
 
 test('MCP notes-only mode exposes note operations without the broader page tools or control tree', async (t) => {

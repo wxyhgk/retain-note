@@ -3,6 +3,7 @@
 // schema (src/retainnote/ops/operations.mjs). Messages are JSON-RPC 2.0, one per line; stdout carries them
 // alone, anything else goes to stderr. Registered for Claude Code in the project's .mcp.json.
 import { createInterface } from 'node:readline';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,7 @@ import { cacheFolder, ownEnv } from '../src/retainnote/server/own-names.mjs';
 
 import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
+import { McpAudit, sanitizeMcpAuditEvent } from '../src/retainnote/ops/mcp-audit.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -105,12 +107,44 @@ const notesTools = [
 const tools = controlsOnly ? controls : notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
 let ops;
 let idempotency;
+let audit;
 
 function operations() {
 	return ops ??= import('../src/retainnote/ops/retainnote-ops.mjs').then(({ createRetainNoteOps }) => createRetainNoteOps({ root }));
 }
 function ledgerFor(operations) {
 	return idempotency ??= new IdempotencyLedger(cacheFolder(operations.cacheRoot, 'mcp-idempotency.json'));
+}
+function auditFor(operations) {
+	return audit ??= new McpAudit(cacheFolder(operations.cacheRoot, 'mcp-audit.jsonl'));
+}
+function safeRequestId(id) {
+	if (typeof id === 'number' && Number.isFinite(id)) return id;
+	if (typeof id !== 'string') return null;
+	return id.length <= 128 ? id : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 16)}`;
+}
+function resultCode(error) {
+	if (typeof error?.code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/u.test(error.code)) return error.code;
+	if (Number.isInteger(error?.statusCode)) return `HTTP_${error.statusCode}`;
+	return 'INTERNAL_ERROR';
+}
+function auditIdentifiers(name, args, result) {
+	if (typeof result?.uri === 'string') return { uri: result.uri, ...(typeof result.slug === 'string' ? { slug: result.slug } : {}) };
+	if (name === 'notes.update' && typeof args?.uri === 'string') return { uri: args.uri };
+	if (name === 'notes.create' && typeof args?.idempotencyKey === 'string' && /^[A-Za-z0-9._~:-]{1,200}$/u.test(args.idempotencyKey)) {
+		const id = idempotencyUuid(args.idempotencyKey, name);
+		return { uri: `note://${id}`, slug: `note-${id}` };
+	}
+	return {};
+}
+function idempotencyKeyDigest(args) {
+	const key = args?.idempotencyKey;
+	return typeof key === 'string' && /^[A-Za-z0-9._~:-]{1,200}$/u.test(key)
+		? createHash('sha256').update(key).digest('hex')
+		: undefined;
+}
+function writeStderrEvent(event) {
+	process.stderr.write(`${JSON.stringify(sanitizeMcpAuditEvent(event))}\n`);
 }
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const INSTRUCTIONS = [
@@ -168,18 +202,58 @@ async function handle(message) {
 			if (!operation) return fail(id, -32602, `没有这个工具：${params?.name}`);
 			const args = params?.arguments ?? {};
 			const missing = (operation.input.required ?? []).filter((key) => args[key] === undefined);
-			if (missing.length) return reply(id, { content: [{ type: 'text', text: `缺少参数：${missing.join('、')}` }], isError: true });
+			const audited = operation.name === 'notes.create' || operation.name === 'notes.update';
+			let currentOps;
 			try {
-				const result = await operation.run(await operations(), args);
+				if (audited) currentOps = await operations();
+				if (missing.length) throw Object.assign(new Error(`缺少参数：${missing.join('、')}`), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+				currentOps ??= await operations();
+				const result = await operation.run(currentOps, args, id);
+				if (audited) {
+					const event = {
+						time: new Date().toISOString(),
+						operation: operation.name,
+						outcome: 'success',
+						resultCode: 'OK',
+						requestId: safeRequestId(id),
+						...auditIdentifiers(operation.name, args, result),
+						...(idempotencyKeyDigest(args) ? { idempotencyKeyDigest: idempotencyKeyDigest(args) } : {}),
+					};
+					try {
+						await auditFor(currentOps).record(event);
+					} catch {
+						writeStderrEvent({ type: 'retainnote.mcp.audit_write_failed', ...event, outcome: 'failure', resultCode: 'MCP_AUDIT_WRITE_FAILED' });
+						throw Object.assign(new Error('MCP 审计写入失败'), { code: 'MCP_AUDIT_WRITE_FAILED', statusCode: 503 });
+					}
+				}
 				const content = [{ type: 'text', text: JSON.stringify(result ?? null, null, 2) }];
 				// An object goes as structured content too; a list is wrapped, as that must be an object.
 				const structured = result && typeof result === 'object' ? (Array.isArray(result) ? { items: result } : result) : undefined;
 				return reply(id, { content, ...(structured ? { structuredContent: structured } : {}), isError: false });
 			} catch (error) {
 				const detail = {
-					code: typeof error?.code === 'string' ? error.code : Number.isInteger(error?.statusCode) ? `HTTP_${error.statusCode}` : 'INTERNAL_ERROR',
+					code: resultCode(error),
 					message: error instanceof Error ? error.message : String(error),
 				};
+				if (audited) {
+					const event = {
+						time: new Date().toISOString(),
+						operation: operation.name,
+						outcome: 'failure',
+						resultCode: detail.code,
+						requestId: safeRequestId(id),
+						...auditIdentifiers(operation.name, args),
+						...(idempotencyKeyDigest(args) ? { idempotencyKeyDigest: idempotencyKeyDigest(args) } : {}),
+					};
+					if (currentOps) {
+						try {
+							await auditFor(currentOps).record(event);
+						} catch {
+						writeStderrEvent({ type: 'retainnote.mcp.audit_write_failed', ...event, resultCode: 'MCP_AUDIT_WRITE_FAILED' });
+					}
+					}
+					writeStderrEvent({ type: 'retainnote.mcp.operation', ...event });
+				}
 				return reply(id, { content: [{ type: 'text', text: JSON.stringify(detail) }], structuredContent: { error: detail }, isError: true });
 			}
 		}
