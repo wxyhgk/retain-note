@@ -5,7 +5,7 @@ export type CdpTab = { id: string; webContents: CdpWebContents };
 
 export interface BrowserTabsPort {
 	list(): TabSummary[];
-	select(id: string): boolean | Promise<boolean>;
+	select(id: string): void | Promise<void>;
 	navigate(id: string, url: string): unknown | Promise<unknown>;
 	active(): CdpTab | null;
 	on?(event: 'closed', listener: (tab: { id: string }) => void): unknown;
@@ -108,7 +108,7 @@ export class CdpBridge {
 	}
 
 	async #target(id?: string): Promise<BrowserCdp> {
-		if (id !== undefined && !(await this.#tabs.select(tabId(id)))) throw new Error('Browser tab not found');
+		if (id !== undefined) await this.#tabs.select(tabId(id));
 		const active = this.#tabs.active();
 		if (!active) throw new Error('No browser tab is active');
 		const known = this.#controllers.get(active.id);
@@ -128,7 +128,7 @@ export class CdpBridge {
 			case 'select': {
 				exactKeys(request, ['action', 'tabId']);
 				const id = tabId(request.tabId);
-				if (!(await this.#tabs.select(id))) throw new Error('Browser tab not found');
+				await this.#tabs.select(id);
 				return this.#tabs.list();
 			}
 			case 'navigate': {
