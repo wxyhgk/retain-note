@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { chmod, lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFile as runFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 
 const execFile = promisify(runFile);
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
+const INSTALL_MANIFEST = '.retainnote-install.json';
 const installs = new Map();
 
 async function withInstallLock(key, task) {
@@ -120,7 +121,7 @@ export class AcpAgentInstaller {
 	}
 
 	async install(entry, platform, signal) {
-		const key = join(resolve(this.cacheFolder), String(entry?.id ?? ''), String(entry?.version ?? ''), platform);
+		const key = join(resolve(this.cacheFolder), String(entry?.id ?? ''), String(entry?.version ?? ''));
 		return withInstallLock(key, () => this.#install(entry, platform, signal));
 	}
 
@@ -137,10 +138,18 @@ export class AcpAgentInstaller {
 		await mkdir(this.cacheFolder, { recursive: true });
 		const final = join(this.cacheFolder, entry.id, entry.version);
 		const finalCommand = join(final, executable);
-		try {
-			const info = await lstat(finalCommand);
-			if (info.isFile() && !info.isSymbolicLink()) return finalCommand;
-		} catch {}
+		const manifest = {
+			format: 1,
+			id: entry.id,
+			version: entry.version,
+			platform,
+			archive: selected.archive,
+			sha256: selected.sha256?.toLowerCase() ?? null,
+			archiveFormat: tool[0],
+			command: executable,
+			layout: 'archive-tree',
+		};
+		if (await usableInstall(final, executable, manifest)) return finalCommand;
 
 		const stage = await mkdtemp(join(this.cacheFolder, `${entry.id}-`));
 		const archive = join(stage, basename(new URL(selected.archive).pathname));
@@ -169,14 +178,66 @@ export class AcpAgentInstaller {
 			const info = await lstat(sourceCommand);
 			if (!info.isFile() || info.isSymbolicLink()) throw new Error('ACP command is not a regular file');
 			await chmod(sourceCommand, 0o700);
+			await writeFile(join(unpacked, INSTALL_MANIFEST), `${JSON.stringify(manifest)}\n`, { mode: 0o600, flag: 'wx' });
 			await mkdir(dirname(final), { recursive: true });
-			await rm(final, { recursive: true, force: true });
-			await rename(unpacked, final);
+			await publishInstall(unpacked, final);
 			return finalCommand;
 		} finally {
 			await rm(stage, { recursive: true, force: true });
 		}
 	}
+}
+
+async function usableInstall(root, command, expectedManifest) {
+	try {
+		const rootInfo = await lstat(root);
+		if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) return false;
+		const manifestPath = join(root, INSTALL_MANIFEST);
+		const manifestInfo = await lstat(manifestPath);
+		if (!manifestInfo.isFile() || manifestInfo.isSymbolicLink() || manifestInfo.size > 16 * 1024) return false;
+		const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+		if (JSON.stringify(manifest) !== JSON.stringify(expectedManifest)) return false;
+		const commandPathname = join(root, command);
+		const commandInfo = await lstat(commandPathname);
+		if (!commandInfo.isFile() || commandInfo.isSymbolicLink()) return false;
+		const actualRoot = await realpath(root);
+		const actualCommand = await ensureInside(root, join(root, command));
+		const relativeCommand = relative(actualRoot, actualCommand);
+		const directoryParts = relativeCommand.split(sep).slice(0, -1);
+		let directory = root;
+		for (const part of directoryParts) {
+			directory = join(directory, part);
+			const info = await lstat(directory);
+			if (!info.isDirectory() || info.isSymbolicLink()) return false;
+		}
+		return expectedManifest.platform.startsWith('windows-') || (commandInfo.mode & 0o111) !== 0;
+	} catch {
+		return false;
+	}
+}
+
+async function publishInstall(unpacked, final) {
+	const backup = `${final}.previous-${randomUUID()}`;
+	let hadPrevious = false;
+	try {
+		await rename(final, backup);
+		hadPrevious = true;
+	} catch (error) {
+		if (error?.code !== 'ENOENT') throw error;
+	}
+	try {
+		await rename(unpacked, final);
+	} catch (error) {
+		if (hadPrevious) {
+			try {
+				await rename(backup, final);
+			} catch (restoreError) {
+				throw new AggregateError([error, restoreError], 'ACP install failed and the previous cache could not be restored');
+			}
+		}
+		throw error;
+	}
+	if (hadPrevious) await rm(backup, { recursive: true, force: true }).catch(() => {});
 }
 
 export function binaryDistribution(value) {
