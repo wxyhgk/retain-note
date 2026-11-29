@@ -36,8 +36,9 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, acpCatalog, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
+	openCodeProviderRoutes(api, opencodeCredentials);
 
 	api.get('/conversations', async () => {
 		const known = await agentSettings.config(used);
@@ -417,5 +418,14 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.post('/conversations/:id/close', ({ params }) => {
 		conversations.close(params.id);
 		return { id: params.id };
+	});
+}
+
+/** OpenCode account metadata routes, kept independently testable from conversation setup. */
+export function openCodeProviderRoutes(api, opencodeCredentials) {
+	api.get('/opencode/providers', async ({ request }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上查看 OpenCode Provider'));
+		if (!opencodeCredentials) throw refuse(503, t('OpenCode Provider 状态暂不可用'));
+		return { providers: await opencodeCredentials.list() };
 	});
 }
