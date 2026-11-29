@@ -1,7 +1,7 @@
 export type BrowserTab = { id: string; title: string; url: string; active: boolean };
 export type BrowserBounds = { x: number; y: number; width: number; height: number };
-export type BrowserAction = { type: 'click' | 'type' | 'fill' | 'press'; ref: string; text?: string; key?: string };
-export type BrowserSnapshot = { url: string; title: string; tree: string; refs?: number; revision?: number };
+export type BrowserAction = { type: 'click' | 'type' | 'fill'; ref: string; text?: string };
+export type BrowserSnapshot = { snapshot: string; refs: number; revision: number; url: string; title: string };
 export type BrowserScreenshot = { mediaType: 'image/png'; data: string };
 export type BrowserApi = {
 	listTabs(): Promise<BrowserTab[]>;
@@ -24,6 +24,7 @@ export type ElectronDesktop = {
 		close(): Promise<void>;
 		setZoom(value: 'in' | 'out' | 'reset' | number): Promise<number>;
 		notify(notice: { title: string; body?: string }): Promise<void>;
+		choose(action: 'rescue' | 'wait'): Promise<void>;
 	};
 	browser: BrowserApi;
 };
@@ -35,7 +36,7 @@ type TauriInternals = {
 declare global {
 	interface Window {
 		retainNoteDesktop?: ElectronDesktop;
-		retainNoteReviewToken?: string;
+		retainNoteReviewToken?: string | null;
 		__TAURI_INTERNALS__?: TauriInternals;
 	}
 }
