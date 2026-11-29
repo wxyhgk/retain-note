@@ -1,10 +1,12 @@
 // The RetainNote page: its parts, and how they talk to each other. Each part
 // keeps to its own corner of the page; the open article lives in the session.
 // What each feature does with the parts is in wiring/: the pages, the AI in the
-// editor, AI 问答, the drive, the library, the plugins, the page's keys.
+// editor, AI 问答, the drive, the library, the plugins, the page's keys, the
+// article's files, templates, the windows of their own, ⌘K's commands, changes
+// on disk. A new feature goes there, given the parts here.
 import './locale';
 import { followTheme } from './common/theme';
-import { changeAppearance, followAppearance } from './common/appearance';
+import { followAppearance } from './common/appearance';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -19,14 +21,9 @@ import {
 	RetainNoteApiError,
 	uploadArticleFile,
 	keepVersion,
-	listMiniApps,
-	listTemplates,
 	databaseConfig,
 	addDatabaseOption,
-	renderTemplate,
 	tellStarted,
-	openArticleFileInApp,
-	revealArticleFile,
 	articleGlance,
 } from './api/client';
 import { bindTitleFocus } from './editor/block-menu';
@@ -35,30 +32,20 @@ import { createRetainNoteEditor, type RetainNoteEditor } from './editor/retainno
 import { createPeekEditor } from './wiring/peek-editor';
 import { wireDatabases } from './wiring/databases';
 import { editorHosts } from './wiring/editor-host';
-import type { EditorView } from '@milkdown/prose/view';
-import { createElement } from 'react';
-import { retainnoteRoot } from './common/page-errors';
-import { AppWindow, Copy, Eye, FolderSearch, History, LayoutTemplate } from 'lucide-react';
-import { showContextMenu } from './common/context-menu';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
 import { useMacros } from '@blog/math/render.ts';
 import { macrosFor } from '@blog/math/macros.mjs';
-import { ARTICLE_TEXT_FILES, ArticleSession, type SaveState } from './state/article-session';
+import { ArticleSession, type SaveState } from './state/article-session';
 import type { ArticlePayload } from './types';
 import { createArticleActions } from './pages/article-actions';
 import { favoriteSlugs } from './pages/favorites';
 import { createArticleList } from './pages/article-list';
-import { watchDisk, watchSemanticIndex } from './common/disk-events';
-import { semanticStatus, type SemanticProgress } from './api/semantic';
 import { t } from '@blog/i18n/index.mjs';
-import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
-import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
-import { officeFilesChanged } from '@blog/office/card.ts';
 import { firstSheetRows } from '@blog/office/render.ts';
 import { openOfficeFile } from '@blog/office/viewer.ts';
 import { createFilePanel } from './files/file-panel';
 import { isImage } from './files/article-files';
-import { pluginCommands, setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
+import { setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
 import { safeModeNow, showSafeModeBar, startFinished } from './safe-mode';
 import { createOutline } from './pages/outline';
 import { keepFormulasFitted } from '@blog/math/browser/fit-formulas.ts';
@@ -79,23 +66,22 @@ import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { openCustom } from './shell/sidebar-layout';
-import { confirmPublish, createQuickFind, openMemory, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
-import { answerWindows } from './windows/retainnote-line';
-import { openFileEditor } from './files/file-editor';
-import { openFileHistory } from './files/file-history-view';
-import { openFilePreview } from './files/file-preview';
+import { confirmPublish, createQuickFind, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
 import { trackWrite } from './state/writes';
-import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
-import { fileOpenWayFor, type FileClick } from './files/file-open';
 import type { RetainNote } from './wiring/retainnote';
+import { createArticleFiles } from './wiring/article-files';
+import { insertTemplate } from './wiring/templates';
+import { connectWindows } from './wiring/windows';
+import { followDisk } from './wiring/disk-changes';
+import { showIndexingProgress } from './wiring/indexing-progress';
+import { quickCommands } from './wiring/quick-commands';
 import { createPages } from './wiring/pages';
 import { createEditorAi } from './wiring/editor-ai';
 import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
 import { watchPresence } from './wiring/presence';
-import { inbox, watchInbox } from './common/inbox';
-import { reviewing, toReview, watchToReview } from './common/to-review';
+import { watchInbox } from './common/inbox';
+import { reviewing, watchToReview } from './common/to-review';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
@@ -238,6 +224,8 @@ const retainnote: RetainNote = {
 	showEditor,
 	showView: (view, folder) => showView(view, folder),
 };
+// The open article's files: opened, shown, edited, their history (wiring/article-files.ts).
+const articleFiles = createArticleFiles(retainnote);
 
 const topBar = createTopBar(shell);
 // The page as it is left, drawn at once on the next visit (page-snapshot.ts).
@@ -388,7 +376,7 @@ const terminal = createTerminalPane(shell.querySelector<HTMLElement>('#side-term
 			return;
 		}
 		void pages.openAt(place.slug).then(() => {
-			if (place.path && place.path !== 'index.md' && session.slug === place.slug) openArticleFile(place.path);
+			if (place.path && place.path !== 'index.md' && session.slug === place.slug) articleFiles.open(place.path);
 		});
 	},
 	// Lines selected in it, 问 AI: sent with what is said next.
@@ -423,131 +411,10 @@ const miniApps = createMiniApps(appsView, shell.querySelector<HTMLElement>('#min
 	},
 	addSideTab: (panel) => sidePanel.addTab(panel),
 	removeSideTab: (key) => sidePanel.removeOwnTab(key),
-	opened: (kind) => windowOpened(kind),
+	opened: (kind) => windows.opened(kind),
 });
-
-/** A text file of the article open (a script, an input, data) to read and change; its previews drawn again once saved. */
-function editArticleFile(path: string, initial?: 'history'): void {
-	if (!session.slug) return;
-	openFileEditor({
-		slug: session.slug,
-		path,
-		initial,
-		toast: (message, error) => showToast(message, error),
-		saved(changed) {
-			editor.redrawCodeFile(changed);
-			void filePanel.refresh();
-		},
-	});
-}
-
-/** /模板: the templates listed where the caret is; the one chosen, filled in, put there. */
-async function insertTemplate(view: EditorView): Promise<void> {
-	const { templates } = await listTemplates().catch(() => ({ templates: [] }));
-	if (!templates.length) {
-		showToast(t('还没有模板：在页面的 ⋯ 里「存为模板…」，或在仓库的 templates/ 里放一个 .md'));
-		return;
-	}
-	const caret = view.coordsAtPos(view.state.selection.from);
-	showContextMenu(
-		templates.map((template) => ({
-			label: template.name,
-			icon: LayoutTemplate,
-			action: () => void renderTemplate(template.id, openTitle).then(({ body }) => editor.insertMarkdown(body), (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true)),
-		})),
-		{ x: caret.left, y: caret.bottom + 4 },
-	);
-}
-
-/** A file card's ⋯ (article-links.ts): its file opened, shown, its history, its path. */
-function fileMenu(path: string, anchor: HTMLElement): void {
-	const slug = session.slug;
-	if (!slug) return;
-	const failed = (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true);
-	showContextMenu(
-		[
-			{ label: t('打开'), icon: Eye, action: () => previewArticleFile(path) },
-			{ label: t('用默认程序打开'), icon: AppWindow, action: () => void openArticleFileInApp(slug, path).catch(failed) },
-			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(slug, path).catch(failed) },
-			{ label: t('历史版本…'), icon: History, action: () => showFileHistory(path) },
-			'separator',
-			{ label: t('复制路径'), icon: Copy, action: () => void navigator.clipboard.writeText(`./${path}`).then(() => showToast(t('已复制路径')), failed) },
-		],
-		anchor,
-	);
-}
-
-/** A file of the article shown in the RetainNote as what it is (file-preview.ts): a PDF, a picture, a table, its editor… */
-function previewArticleFile(path: string): void {
-	const slug = session.slug;
-	if (!slug) return;
-	openFilePreview({
-		slug,
-		path,
-		toast: (message, error) => showToast(message, error),
-		edit: (file) => editArticleFile(file),
-		viewOffice: (url, name) => void openOfficeFile(url, name),
-		restored() {
-			editor.redrawCodeFile(path);
-			void filePanel.refresh();
-		},
-	});
-}
-
-/** A file's earlier versions (kept before it was written over): in its editor's 历史版本 tab, or alone for a file not edited here. */
-function showFileHistory(path: string): void {
-	const slug = session.slug;
-	if (!slug) return;
-	if (textFileLanguage(path)) return editArticleFile(path, 'history');
-	openFileHistory({
-		slug,
-		path,
-		toast: (message, error) => showToast(message, error),
-		restored() {
-			editor.redrawCodeFile(path);
-			void filePanel.refresh();
-		},
-	});
-}
-
-/** A file of the article opened as the author chose for this click (设置 › 打开文件): its editor here, its program, Finder. */
-function openArticleFile(path: string, click: FileClick = 'click'): void {
-	const slug = session.slug;
-	if (!slug) return;
-	const failed = (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true);
-	const way = fileOpenWayFor(path, click);
-	if (way === 'retainnote') previewArticleFile(path);
-	else if (way === 'app') openArticleFileInApp(slug, path).catch(failed);
-	else revealArticleFile(slug, path).catch(failed);
-}
-
-/** The windows of their own (显示方式 › 新窗口: a 小程序, the AI), answered: what they ask of the RetainNote here. */
-const windows = answerWindows(async (method, args) => {
-	if (method === 'app.call') return miniApps.answerFor(String(args[0]), String(args[1]), Array.isArray(args[2]) ? args[2] : []);
-	if (method === 'app.dock') {
-		const where = args[1] === 'side' || args[1] === 'float' ? args[1] : 'page';
-		await miniApps.openIn(String(args[0]), where, String(args[2] ?? ''));
-		return true;
-	}
-	if (method.startsWith('ai.')) return chat.answerWindow(method, args);
-	throw new Error(t('RetainNote 不认识 {method}', { method }));
-});
-/** Whether a window showing `kind` says it is open within a few seconds. */
-function windowOpened(kind: string): Promise<boolean> {
-	return new Promise((resolve) => {
-		const timer = window.setTimeout(() => {
-			stop();
-			resolve(false);
-		}, 6000);
-		const stop = windows.heard(({ what, kind: shown }) => {
-			if (what !== 'hello' || shown !== kind) return;
-			clearTimeout(timer);
-			stop();
-			resolve(true);
-		});
-	});
-}
-chat.windows(windows, windowOpened);
+// The windows of their own (显示方式 › 新窗口: a 小程序, the AI), answered (wiring/windows.ts).
+const windows = connectWindows(miniApps, chat);
 const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files')!, {
 	source: () => session.current.source,
 	revision: () => session.current.revision,
@@ -555,9 +422,9 @@ const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files'
 	moved: (from, to, rewritten) => session.fileMoved(from, to, rewritten),
 	insertMarkdown: (markdown) => editor.insertMarkdown(markdown),
 	viewOffice: (url, name) => void openOfficeFile(url, name),
-	editFile: (path) => editArticleFile(path),
-	openFile: (path) => openArticleFile(path),
-	fileHistory: (path) => showFileHistory(path),
+	editFile: (path) => articleFiles.edit(path),
+	openFile: (path) => articleFiles.open(path),
+	fileHistory: (path) => articleFiles.history(path),
 	sheetRows: firstSheetRows,
 	ocr: (path) => void editorAi.ocrPdf(path),
 });
@@ -594,7 +461,7 @@ const editorHost = editorHosts(retainnote, {
 	get library() {
 		return library;
 	},
-	insertTemplate,
+	insertTemplate: (view) => insertTemplate(retainnote, view),
 });
 
 const editor = createRetainNoteEditor(
@@ -605,10 +472,10 @@ const editor = createRetainNoteEditor(
 			plan: () => pages.subPage.plan(),
 			make: (slug, title, body, files) => pages.subPage.make(slug, title, body, files),
 		},
-		editFile: (path) => editArticleFile(path),
+		editFile: (path) => articleFiles.edit(path),
 		reading: reading.plugins,
-		openFile: (path, click) => openArticleFile(path, click),
-		fileMenu: (path, anchor) => fileMenu(path, anchor),
+		openFile: (path, click) => articleFiles.open(path, click),
+		fileMenu: (path, anchor) => articleFiles.menu(path, anchor),
 		changed: (markdown) => {
 			session.editBody(markdown);
 		},
@@ -777,49 +644,13 @@ startPlugins(retainnote, {
 	open: (slug) => pages.openAt(slug),
 });
 
-// Something changed in blog/: the terminal, Finder or another editor.
-watchDisk((changes) => {
-	miniApps.notesChanged();
-	windows.tell('notes-changed');
-	snapshot.changed();
-	backlinks.changed();
-	articleList.changedOnDisk(changes);
-	refreshGit();
-	// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
-	retainnotePlugins.emit('retainnote/disk-changed', changes);
-	const change = changes.find((entry) => entry.slug === session.slug);
-	if (!change) return;
-	void filePanel.refresh();
-	// The AI at work, writing the article bit by bit: its text looked over once its turn is over, not at each bit; its
-	// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
-	const text = change.paths.some((path) => ARTICLE_TEXT_FILES.includes(path));
-	if (!text || !chat.hold(change)) session.changedOnDisk(change.paths);
-	retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
-	officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
-	if (change.paths.includes(BIBLIOGRAPHY_PATH)) void library.load(change.slug);
-});
-
 const backlinks = createBacklinks(shell.querySelector<HTMLElement>('#page-backlinks')!, { open: (slug, text) => void pages.openAt(slug, text) });
 
-// 按意思搜 indexing in the background: how far, under the search in the left column; not for the moment an edit takes
-// (one page indexed again), only once it has gone on a while.
-let indexingSince = 0;
-let indexingTimer = 0;
-const indexingShown = (progress: SemanticProgress) => {
-	window.clearTimeout(indexingTimer);
-	if (progress.state !== 'indexing' || !progress.total) {
-		indexingSince = 0;
-		shellState.set({ indexing: null });
-		return;
-	}
-	indexingSince ||= Date.now();
-	const show = () => shellState.set({ indexing: { done: progress.done, total: progress.total } });
-	const wait = indexingSince + 1500 - Date.now();
-	if (wait <= 0) show();
-	else indexingTimer = window.setTimeout(show, wait);
-};
-watchSemanticIndex(indexingShown);
-void semanticStatus().then(indexingShown, () => {});
+// Something changed in blog/: the terminal, Finder or another editor (wiring/disk-changes.ts).
+followDisk(retainnote, { miniApps, windows, snapshot, backlinks, chat, library, refreshGit });
+
+// 按意思搜 indexing in the background, under the search in the left column (wiring/indexing-progress.ts).
+showIndexingProgress();
 
 const quickFind = createQuickFind({
 	articles: () => articleList.articles(),
@@ -832,52 +663,12 @@ const quickFind = createQuickFind({
 	},
 	async openArticleFile(slug, path) {
 		await pages.openAt(slug);
-		if (session.slug === slug) openArticleFile(path);
+		if (session.slug === slug) articleFiles.open(path);
 	},
 	openChat: (id) => chat.openChat(id),
 	openSearchSettings: () => openSettings('ai-search'),
-	// `> …`: the plugins' commands, each app (opened, or at a command it gives), and making one.
-	async commands() {
-		const plugin = (pluginCommands()?.list() ?? []).map((command) => ({
-			key: `plugin:${command.id}`,
-			label: command.label,
-			icon: command.icon && [...command.icon].length <= 2 ? command.icon : '›',
-			hint: command.keys,
-			run: () => void command.run({ from: 'call' }),
-		}));
-		// A database, and a page from each template (templates/).
-		const templates = (await listTemplates().catch(() => ({ templates: [] }))).templates;
-		const fromTemplates = [
-			{ key: 'retainnote:new-database', label: t('新建数据库'), icon: '▦', hint: t('一个整页的数据库，它下面的页面就是各行'), run: () => void pages.newDatabase() },
-			...templates.map((template) => ({ key: `template:${template.id}`, label: t('新建：{name}', { name: template.name }), icon: '＋', hint: template.description, run: () => void pages.newFromTemplate(template.id) })),
-		];
-		const apps = (await listMiniApps().catch(() => [])).filter((app) => !app.problem);
-		const fromApps = apps.flatMap((app) => [
-			{ key: `app:${app.id}`, label: t('打开小程序「{name}」', { name: app.name }), icon: app.icon, run: () => void miniApps.open(app.id) },
-			...app.commands.map((command) => ({ key: `app:${app.id}:${command.id}`, label: `${app.name}：${command.title}`, icon: app.icon, run: () => void miniApps.open(app.id, command.entry) })),
-		]);
-		const imports = [
-			{ key: 'retainnote:import-files', label: t('导入 Markdown 文件…'), icon: '⇪', hint: '.md .zip', run: () => void pages.importMarkdown('files') },
-			{ key: 'retainnote:import-folder', label: t('导入 Markdown 文件夹…'), icon: '⇪', run: () => void pages.importMarkdown('folder') },
-			{ key: 'retainnote:import-notion', label: t('从 Notion 导入…'), icon: '⇪', run: () => pages.importNotion() },
-			{ key: 'retainnote:clip-web', label: t('剪藏网页…'), icon: '⇣', hint: t('网址上的文章存成一个页面'), run: () => void pages.clipWeb() },
-		];
-		const theme = { key: 'retainnote:theme', label: t('切换亮色 / 暗色'), icon: '◐', run: () => changeAppearance({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }) };
-		const spacing = { key: 'retainnote:cjk-spacing', label: t('中英文之间加空格'), icon: '␣', hint: t('选中的，或整页'), run: () => pages.spaceOut() };
-		const pictures = { key: 'retainnote:web-pictures', label: t('把网络图片存到本页'), icon: '⇩', run: () => void pages.keepWebPictures() };
-		const finding = { key: 'retainnote:replace', label: t('在全部页面里查找替换…'), icon: '⌕', hint: '⌘⇧F', run: () => findEverywhere() };
-		// The functions at the foot of the left column, by name: what the author hid from it (自定义侧栏) is still here.
-		const places = [
-			{ key: 'retainnote:go-table', label: t('打开：全部页面'), icon: '▦', run: () => showView('table') },
-			{ key: 'retainnote:go-drive', label: t('打开：资料库'), icon: '▢', run: () => showView('drive') },
-			{ key: 'retainnote:go-apps', label: t('打开：小程序'), icon: '▣', run: () => showView('apps') },
-			{ key: 'retainnote:go-inbox', label: t('打开：消息'), icon: '◔', run: () => inbox.set({ open: true }) },
-			...(toReview.get().pages.length ? [{ key: 'retainnote:go-review', label: t('打开：待看'), icon: '◉', run: () => toReview.set({ open: true }) }] : []),
-			{ key: 'retainnote:sidebar-custom', label: t('自定义侧栏…'), icon: '⚙', hint: t('左栏底部的图标：要哪些、什么顺序'), run: () => openCustom() },
-		];
-		const memory = { key: 'retainnote:memory', label: t('记忆'), icon: '◎', hint: t('AI 跨对话记住的东西，和夜里整理的建议'), run: () => openMemory() };
-		return [...fromTemplates, ...places, finding, memory, ...(session.slug ? [pictures, spacing] : []), ...reading.commands(Boolean(session.slug)), theme, ...imports, ...plugin, ...fromApps, { key: 'retainnote:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
-	},
+	// `> …`: what can be done by name (wiring/quick-commands.ts).
+	commands: quickCommands(retainnote, { pages, miniApps, reading, findEverywhere: () => findEverywhere() }),
 });
 
 const drive = createDrive(retainnote);

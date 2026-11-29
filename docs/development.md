@@ -10,7 +10,9 @@ apps/                 RetainNote 自带的小程序（代码库、图片库、�
 src/
   articles/           文章的属性规则、页面树（parent、order）等
   retainnote/             RetainNote 的前端；main.ts 造出各部分，plugins.ts、plugin-ui.ts 接插件
-    wiring/           各项功能怎么用这些部分：页面操作、编辑器里的 AI、AI 问答、资料库、文献库、插件、全局快捷键
+    wiring/           各项功能怎么用这些部分：页面操作、编辑器里的 AI、AI 问答、资料库、文献库、插件、全局快捷键、
+                      页面的文件（打开、预览、历史版本）、模板、独立窗口、⌘K 的 `>` 命令、磁盘上的改动、按意思搜的索引进度；
+                      main.ts 只造出各部分、把它们交给这里，新功能的做法写在这里，不写进 main.ts
     shell/            外壳（左栏、顶栏、右栏的标签），React 画的（见下面「RetainNote 的外壳」）
       dialogs/        弹窗和 ⌘K 搜索框；ask.ts 是别处打开它们用的
     ui/ lib/          shadcn/ui 的组件和 cn()，外壳用
