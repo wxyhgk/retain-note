@@ -16,14 +16,14 @@ test('pi first and the default; Claude Code and Codex in the panel only once on,
 	const file = join(await folder(t), 'settings.json');
 	const settings = new AgentSettings(file, { env: {} });
 	const fresh = await settings.config();
-	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex']);
-	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi']);
+	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex', 'deepseek-harness']);
+	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi', 'deepseek-harness']);
 	assert.equal(fresh.default, 'pi');
 	// Nothing said yet: those the author has talked to are on.
-	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex']);
+	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex', 'deepseek-harness']);
 	// Said: as said, whatever was talked to.
 	const shown = await settings.set({ on: ['claude'] });
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false], ['deepseek-harness', false]]);
 	assert.deepEqual((await settings.config(() => ['codex'])).listed.map((agent) => agent.id), ['pi', 'claude']);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['claude'] });
 	await assert.rejects(settings.set({ on: ['pi'] }), /无效/u);
@@ -37,7 +37,8 @@ test('saved before (the terminal’s and Alt+Enter’s command lines): an AI add
 		{ id: 'old', name: 'old', launch: 'old', run: 'old {prompt}', resume: 'old {prompt}' },
 	] } }));
 	const known = await new AgentSettings(file, { env: {} }).config();
-	assert.deepEqual(known.listed.map((agent) => [agent.id, agent.acp]), [['pi', 'pi-acp'], ['omp', 'omp-acp --stdio']]);
+	assert.deepEqual(known.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'omp']);
+	assert.match(known.listed.find(({ id }) => id === 'deepseek-harness').acp, /retainnote-deepseek-harness-acp/u);
 	// The old default was Alt+Enter's: pi's now.
 	assert.equal(known.default, 'pi');
 });
@@ -61,6 +62,7 @@ test('agent runtime profiles use declared compatibility and safe defaults for un
 	assert.deepEqual(profileOf(agents.get('pi')), { service: 'pi', supportsMcpServers: false, shellSandbox: true });
 	assert.deepEqual(profileOf(agents.get('claude')), { service: 'claude', supportsMcpServers: true, shellSandbox: false });
 	assert.deepEqual(profileOf(agents.get('codex')), { service: 'native', supportsMcpServers: true, shellSandbox: false });
+	assert.deepEqual(profileOf(agents.get('deepseek-harness')), { service: 'native', supportsMcpServers: true, shellSandbox: false });
 	assert.deepEqual(profileOf(agents.get('legacy-custom')), { service: 'native', supportsMcpServers: false, shellSandbox: false });
 	assert.deepEqual(profileOf(agents.get('custom')), { service: 'native', supportsMcpServers: true, shellSandbox: false });
 	assert.deepEqual(profileOf(agents.get('custom-no-mcp')), { service: 'native', supportsMcpServers: false, shellSandbox: false });
@@ -100,8 +102,22 @@ test('a turn cut off by a restart is gone on with unless turned off; turning it 
 	await settings.set({ on: ['codex'] });
 	const shown = await settings.set({ goOnAfterRestart: false });
 	assert.equal(shown.goOnAfterRestart, false);
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true], ['deepseek-harness', false]]);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['codex'], goOnAfterRestart: false });
 	await assert.rejects(settings.set({ goOnAfterRestart: 'no' }), /只能打开或关掉/u);
 	await assert.rejects(settings.set({}), /无效/u);
+});
+
+test('DeepSeek Harness ACP uses the account route and the shared Harness credential home', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	const settings = new AgentSettings(file, { env: {} });
+	const agent = (await settings.config()).list.find(({ id }) => id === 'deepseek-harness');
+	assert.ok(agent);
+	assert.match(agent.acp, /retainnote-deepseek-harness-acp/u);
+	const launcher = await readFile(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url), 'utf8');
+	const profile = await readFile(new URL('./deepseek-harness-acp.patch.yml', import.meta.url), 'utf8');
+	assert.match(launcher, /DSH_HOME: process\.env\.DSH_HOME \|\| join\(homedir\(\), '\.dsh'\)/u);
+	assert.match(launcher, /--profile', 'acp', '--patch'/u);
+	assert.match(profile, /provider: deepseek-account/u);
+	assert.doesNotMatch(profile, /apiKeyEnv|DEEPSEEK_API_KEY/u);
 });
