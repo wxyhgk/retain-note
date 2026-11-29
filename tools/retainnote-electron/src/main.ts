@@ -331,12 +331,25 @@ function localUrl(value: string): URL {
 
 async function waitFor(url: URL, milliseconds: number): Promise<void> {
 	const deadline = Date.now() + milliseconds;
+	const hosts = url.hostname === 'localhost'
+		? ['localhost', '[::1]', '127.0.0.1']
+		: url.hostname === '127.0.0.1'
+			? ['127.0.0.1', '[::1]', 'localhost']
+			: ['[::1]', 'localhost', '127.0.0.1'];
+	const candidates = hosts.map((host) => {
+		const candidate = new URL(url.href);
+		candidate.hostname = host;
+		return candidate;
+	});
 	let lastError: unknown;
 	while (Date.now() < deadline) {
-		try {
-			const result = await fetch(new URL('/api/retainnote/started', url), { signal: AbortSignal.timeout(1200) });
-			if (result.ok && (await result.json() as { started?: string }).started) return;
-		} catch (error) { lastError = error; }
+		const checks = await Promise.allSettled(candidates.map(async (candidate) => {
+			const result = await fetch(new URL('/api/retainnote/started', candidate), { signal: AbortSignal.timeout(1200) });
+			return result.ok && Boolean((await result.json() as { started?: string }).started);
+		}));
+		if (checks.some((check) => check.status === 'fulfilled' && check.value)) return;
+		const failed = checks.find((check): check is PromiseRejectedResult => check.status === 'rejected');
+		if (failed) lastError = failed.reason;
 		await new Promise((resolve) => setTimeout(resolve, 400));
 	}
 	throw new Error('RetainNote 服务器一直没有完成启动' + (lastError instanceof Error ? '：' + lastError.message : ''));
