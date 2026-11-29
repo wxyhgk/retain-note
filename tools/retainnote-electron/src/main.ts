@@ -8,7 +8,7 @@ import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { BrowserAction, BrowserBounds, BrowserTab } from './preload-app.js';
+import type { BrowserAction, BrowserBounds, BrowserTab } from './preload-app.cjs';
 
 type Place = { x: number; y: number; width: number; height: number };
 type ServerLock = { pid: number; url: string };
@@ -74,12 +74,21 @@ function readPlace(): Place | null {
 	try {
 		const place = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place;
 		if (![place.x, place.y, place.width, place.height].every(Number.isFinite) || place.width < 820 || place.height < 560) return null;
-		const visible = screen.getAllDisplays().some(({ workArea }) => {
+		const display = screen.getAllDisplays().map(({ workArea }) => {
 			const overlapWidth = Math.min(place.x + place.width, workArea.x + workArea.width) - Math.max(place.x, workArea.x);
 			const overlapHeight = Math.min(place.y + place.height, workArea.y + workArea.height) - Math.max(place.y, workArea.y);
-			return overlapWidth >= 120 && overlapHeight >= 80;
-		});
-		return visible ? place : null;
+			return { workArea, overlap: Math.max(0, overlapWidth) * Math.max(0, overlapHeight) };
+		}).filter(({ overlap }) => overlap >= 120 * 80).sort((a, b) => b.overlap - a.overlap)[0];
+		if (!display) return null;
+		const { workArea } = display;
+		const width = Math.min(place.width, workArea.width);
+		const height = Math.min(place.height, workArea.height);
+		return {
+			x: Math.min(Math.max(place.x, workArea.x), workArea.x + workArea.width - width),
+			y: Math.min(Math.max(place.y, workArea.y), workArea.y + workArea.height - height),
+			width,
+			height,
+		};
 	} catch {}
 	return null;
 }
@@ -213,7 +222,7 @@ function requireCdp(): CdpBridgePort {
 function trustedView(): WebContentsView {
 	const view = new WebContentsView({
 		webPreferences: {
-			preload: resolve(here, 'preload-app.js'),
+			preload: resolve(here, 'preload-app.cjs'),
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
@@ -331,12 +340,25 @@ function localUrl(value: string): URL {
 
 async function waitFor(url: URL, milliseconds: number): Promise<void> {
 	const deadline = Date.now() + milliseconds;
+	const hosts = url.hostname === 'localhost'
+		? ['localhost', '[::1]', '127.0.0.1']
+		: url.hostname === '127.0.0.1'
+			? ['127.0.0.1', '[::1]', 'localhost']
+			: ['[::1]', 'localhost', '127.0.0.1'];
+	const candidates = hosts.map((host) => {
+		const candidate = new URL(url.href);
+		candidate.hostname = host;
+		return candidate;
+	});
 	let lastError: unknown;
 	while (Date.now() < deadline) {
-		try {
-			const result = await fetch(new URL('/api/retainnote/started', url), { signal: AbortSignal.timeout(1200) });
-			if (result.ok && (await result.json() as { started?: string }).started) return;
-		} catch (error) { lastError = error; }
+		const checks = await Promise.allSettled(candidates.map(async (candidate) => {
+			const result = await fetch(new URL('/api/retainnote/started', candidate), { signal: AbortSignal.timeout(1200) });
+			return result.ok;
+		}));
+		if (checks.some((check) => check.status === 'fulfilled' && check.value)) return;
+		const failed = checks.find((check): check is PromiseRejectedResult => check.status === 'rejected');
+		if (failed) lastError = failed.reason;
 		await new Promise((resolve) => setTimeout(resolve, 400));
 	}
 	throw new Error('RetainNote 服务器一直没有完成启动' + (lastError instanceof Error ? '：' + lastError.message : ''));
@@ -533,13 +555,11 @@ function createMainWindow(): void {
 	retainnoteView = trustedView();
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
-	const bounds = baseWindow.getBounds();
-	retainnoteView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+	retainnoteView.setBounds(baseWindow.contentView.getBounds());
 	retainnoteView.webContents.on('did-finish-load', () => retainnoteView?.webContents.setZoomFactor(zoomValue()));
 	baseWindow.on('resize', () => {
 		if (!baseWindow || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
-		const { width, height } = baseWindow.getBounds();
-		retainnoteView.setBounds({ x: 0, y: 0, width, height });
+		retainnoteView.setBounds(baseWindow.contentView.getBounds());
 		savePlace();
 	});
 	baseWindow.on('move', savePlace);

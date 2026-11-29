@@ -36,7 +36,7 @@ export type RetainNoteDesktop = {
 	};
 };
 
-const invoke = <T>(channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args) as Promise<T>;
+const invoke = <T,>(channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args) as Promise<T>;
 const reviewToken = ipcRenderer.sendSync('desktop:review-token') as string | null;
 
 const desktop: RetainNoteDesktop = Object.freeze({

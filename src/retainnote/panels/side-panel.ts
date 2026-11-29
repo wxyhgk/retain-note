@@ -244,7 +244,8 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 		 */
 		addTab(added: RetainNotePanel): void {
 			registerOwnTab(added);
-			update({ open: true, tab: added.key });
+			const width = added.key === 'web-browser' && !layout.open ? Math.max(layout.width, 560) : layout.width;
+			update({ open: true, tab: added.key, width });
 		},
 		/** Adds an available tab without changing the current layout. */
 		registerTab(added: RetainNotePanel): void {
