@@ -155,8 +155,10 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			const pos = getPos();
 			if (pos == null) return;
 			const selection = view.state.selection;
-			if (selection instanceof NodeSelection && selection.from === pos) return;
-			view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).setMeta('addToHistory', false));
+			// Selected already (its sheet just closed): the editor given the keys back all the same, not left on the page.
+			if (!(selection instanceof NodeSelection && selection.from === pos)) {
+				view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).setMeta('addToHistory', false));
+			}
 			view.focus();
 		};
 

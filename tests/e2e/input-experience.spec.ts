@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { blockSheet, closeSheet, openRetainNote, resetFixture, sheetTab } from './retainnote.ts';
 
 // Typing in the RetainNote: the article's editor and the AI panel's input, as one types in Notion or Google Docs.
 
@@ -85,4 +85,35 @@ test('what was pasted at length, a chip: opened, all of it changed (完成); put
 	await expect(aiInput(page)).toContainText('看看这段：');
 	await expect(aiInput(page)).toContainText('第 11 行');
 	await expect(aiInput(page)).not.toContainText('第 12 行');
+});
+
+test('a molecule in what is said to the AI: 插入 › SMILES, drawn as in an article (its sheet), said as its fence', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	const pane = page.locator('#side-ai');
+	await aiInput(page).click();
+	await page.keyboard.type('这个分子是什么：');
+	// The chemistry plugin's blocks, once it has started (the input made again with them, as it is not typed in).
+	await page.locator('#crepe-editor .ProseMirror').click();
+	const insert = pane.getByRole('button', { name: '插入' });
+	await expect(insert).toBeVisible();
+	await insert.click();
+	await page.locator('.ai-menu [role="menuitem"]', { hasText: 'SMILES' }).first().click();
+	// Its sheet, as in an article: written in 源码.
+	await sheetTab(page, '源码').click();
+	await blockSheet(page).locator('.science-sheet-source').fill('CCO');
+	await closeSheet(page);
+	await expect(aiInput(page).locator('.science-block-preview svg')).toBeVisible();
+	await expect(aiInput(page)).toContainText('这个分子是什么：');
+	// Said as its fence: what the AI is told.
+	const told = page.waitForRequest((request) => request.url().endsWith('/prompt') && request.method() === 'POST');
+	// Words typed with it selected (as its sheet left it) go after it, not over it.
+	await page.keyboard.type('？');
+	await expect(aiInput(page).locator('.science-block-preview svg')).toBeVisible();
+	await expect(aiInput(page)).toContainText('？');
+	// Enter: said (not the molecule opened again).
+	await page.keyboard.press('Enter');
+	const body = JSON.parse((await told).postData() ?? '{}') as { text: string };
+	expect(body.text).toContain('这个分子是什么：');
+	expect(body.text).toMatch(/```smiles\nCCO\n```/u);
 });

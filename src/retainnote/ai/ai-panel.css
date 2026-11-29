@@ -1062,3 +1062,10 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-paste-count { margin-right: auto; color: rgb(var(--gray)); font-size: 12px; }
 .ai-paste-actions button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
 .ai-paste-actions button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+
+/* 插入 (Composer.tsx): a block in what is said, a molecule drawn as in an article. */
+.ai-insert { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-insert:hover, .ai-insert[data-state="open"] { background: var(--retainnote-fill); color: rgb(var(--black)); }
+.ai-insert svg { width: 15px; height: 15px; }
+.ai-menu-hint { margin-left: auto; padding-left: 12px; color: rgb(var(--gray)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.ai-input .milkdown .ProseMirror :is(.science-block, [data-type="science-fence"]) { margin: 6px 0; }

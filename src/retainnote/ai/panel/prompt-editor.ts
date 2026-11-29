@@ -1,6 +1,6 @@
 import { Crepe, CrepeFeature } from '@milkdown/crepe';
 import { editorViewCtx, editorViewOptionsCtx, serializerCtx } from '@milkdown/kit/core';
-import { Plugin, TextSelection } from '@milkdown/prose/state';
+import { NodeSelection, Plugin, TextSelection } from '@milkdown/prose/state';
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose, replaceAll } from '@milkdown/utils';
@@ -14,6 +14,8 @@ import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulaTakesEnter, inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
+import type { SlashEntry } from '@blog/kernel/retainnote.ts';
+import { blocksNow } from '../../plugins';
 
 /** Where the caret is, as the panel's menus need it: the words before it in its block; whether that is the first. */
 export type PromptCaret = { before: string; first: boolean };
@@ -42,7 +44,22 @@ export type PromptEditor = {
 	mention(count: number, title: string, href: string): void;
 	focus(): void;
 	destroy(): void;
+	/** Whether the plugins' blocks are in it (they had started when it was made: else made again once they have). */
+	hasBlocks: boolean;
+	/** The blocks that can be put in it (a molecule: the chemistry plugin's), as its 插入 menu lists them. */
+	insertables: SlashEntry[];
+	/** `entry`'s block put where the caret is. */
+	insert(entry: SlashEntry): void;
 };
+
+/**
+ * The plugins whose blocks the input takes: a molecule drawn (and changed in its sheet, as in an article) and said as
+ * its fence (```smiles) to the AI. Not the article's own (a database, a calculation, an app's frame): an article's.
+ */
+const INPUT_BLOCKS = new Set(['block-chemistry']);
+
+/** Whether the blocks the input takes are there now (their plugins started, not turned off). */
+export const inputBlocksThere = (): boolean => blocksNow().some((block) => INPUT_BLOCKS.has(block.name));
 
 /** A link to one of the blog's articles (an @ named): `/blog/<slug>/`. */
 const isArticleLink = (href: unknown) => typeof href === 'string' && ARTICLE_ADDRESS.test(href);
@@ -81,6 +98,7 @@ function caretOf(view: EditorView): PromptCaret {
  * a formula takes it.
  */
 export async function createPromptEditor(root: HTMLElement, host: PromptEditorHost, value = ''): Promise<PromptEditor> {
+	const blocks = blocksNow().filter((block) => INPUT_BLOCKS.has(block.name));
 	const crepe = new Crepe({
 		root,
 		defaultValue: value,
@@ -115,6 +133,8 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 	}));
 	// Read as articles are (@blog/editor-kit/syntax.ts): what is written here reads as it will in the answer and the page.
 	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(told);
+	// The plugins' blocks it takes (a molecule), as the article's editor is given them.
+	for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
 	crepe.editor.config((ctx) => {
 		setArticleSyntax(ctx);
 		ctx.update(editorViewOptionsCtx, (prev) => ({
@@ -126,6 +146,12 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 				if (named) {
 					view.dispatch(view.state.tr.delete(named.from, named.to));
 					return true;
+				}
+				// A block selected whole (a molecule, its sheet just closed): words typed go after it, not over it (in a chat a
+				// molecule drawn is not to be lost to a letter). Enter still sends.
+				const selection = view.state.selection;
+				if (selection instanceof NodeSelection && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+					view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(selection.to), 1)));
 				}
 				const { $from } = view.state.selection;
 				const sends = !$from.parent.type.spec.code && !formulaTakesEnter(view.state);
@@ -170,5 +196,11 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 		},
 		focus: () => view.focus(),
 		destroy: () => void crepe.destroy(),
+		hasBlocks: blocks.length > 0,
+		insertables: blocks.flatMap((block) => [block.menu ?? []].flat()).filter((entry) => entry.key !== 'delete'),
+		insert(entry) {
+			view.focus();
+			entry.insert(view);
+		},
 	};
 }
