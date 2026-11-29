@@ -13,10 +13,11 @@ import { Readable, Writable } from 'node:stream';
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
-// As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (dsh --profile acp, its home
-// given): grouped by provider, each `["provider","model"]`, the API key's route first (as dsh's default).
+// As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
+// fake-agents/dsh; the test server gives every agent a DSH_HOME, so not by that): grouped by provider, each
+// `["provider","model"]`, the API key's route first (as dsh's default).
 const asPi = Boolean(process.env.PI_ACP_PI_COMMAND);
-const asDsh = Boolean(process.env.DSH_HOME);
+const asDsh = process.argv.includes('--profile') && process.argv.includes('acp');
 const dshModel = (provider, model) => ({ value: JSON.stringify([provider, model]), name: model });
 const DSH_GROUPS = [
 	{ group: 'deepseek-official', name: 'DeepSeek', options: [dshModel('deepseek-official', 'deepseek-v4-flash')] },
