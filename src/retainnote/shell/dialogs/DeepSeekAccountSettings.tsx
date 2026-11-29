@@ -94,7 +94,7 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 			: shown.signedIn
 				? t('已登录 DeepSeek 账号。AI 面板里选「DeepSeek」就能用，费用从账号余额里扣。')
 				: installing
-					? t('正在下载 DeepSeek（已下载 {done}，一共约 {size}），下载完会自动打开登录页。只下载这一次。', { done: sizeOf(shown.installing!.bytes), size: shown.size })
+					? t('正在{from}下载 DeepSeek（已下载 {done}，一共约 {size}），下载完会自动打开登录页。只下载这一次。', { from: shown.installing!.registry === 'npmmirror' ? t('从国内镜像') : '', done: sizeOf(shown.installing!.bytes), size: shown.size })
 					: shown.installing?.phase === 'failed'
 						? t('下载没有完成：{error}', { error: shown.installing.error ?? '' })
 						: phase === 'waiting-browser'

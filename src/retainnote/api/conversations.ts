@@ -233,7 +233,8 @@ export type DeepSeekAccountShown = {
 	nodeOk: boolean;
 	node: string;
 	signedIn: boolean;
-	installing: { phase: 'downloading' | 'failed'; since: number; bytes: number; error?: string } | null;
+	/** `registry`: where it comes from (`npmmirror`: the mirror in China; `own`: the one npm is set up with). */
+	installing: { phase: 'downloading' | 'failed'; since: number; bytes: number; registry?: string | null; error?: string } | null;
 	signingIn: { phase: string; url?: string; error?: string; since: number } | null;
 	links: { usageUrl: string; topUpUrl: string } | null;
 };

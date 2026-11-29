@@ -105,3 +105,19 @@ test('a sign-in that fails on DeepSeek’s side, said why; one let go, cancelled
 	assert.equal(cancelled.signingIn.phase, 'cancelled');
 	await until(async () => fetch(second.url).then(() => false, () => true), 'dsh web to stop');
 });
+
+test('downloaded from where it comes first and has its version: a mirror behind npm’s own passed over; none answering, npm as it is', async () => {
+	const { DSH_VERSION, fastestRegistry } = await import('./deepseek-account.mjs');
+	const answers = (table) => async (url) => {
+		const [ms, versions] = table[new URL(url).host];
+		await new Promise((done) => setTimeout(done, ms));
+		if (!versions) throw new Error('offline');
+		return new Response(JSON.stringify({ versions }), { status: 200 });
+	};
+	const mirror = { id: 'npmmirror', url: 'https://registry.npmmirror.com' };
+	const npm = { id: 'npmjs', url: 'https://registry.npmjs.org/' };
+	const has = { [DSH_VERSION]: {} };
+	assert.equal(await fastestRegistry([mirror, npm], { fetchImpl: answers({ 'registry.npmmirror.com': [5, has], 'registry.npmjs.org': [60, has] }) }), mirror);
+	assert.equal(await fastestRegistry([mirror, npm], { fetchImpl: answers({ 'registry.npmmirror.com': [5, { '0.1.0': {} }], 'registry.npmjs.org': [60, has] }) }), npm);
+	assert.equal(await fastestRegistry([mirror, npm], { fetchImpl: answers({ 'registry.npmmirror.com': [5, null], 'registry.npmjs.org': [5, null] }) }), null);
+});

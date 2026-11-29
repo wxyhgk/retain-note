@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
@@ -32,6 +32,31 @@ export const DSH_NODE = [24, 9];
 export const DSH_SIZE = '1.2 GB';
 /** The provider id of the account's models in dsh (its ACP model values are `["deepseek-account", model]`). */
 export const ACCOUNT_PROVIDER = 'deepseek-account';
+
+/**
+ * Where npm may download dsh from: npmmirror (in China, many times faster than npm's own: some 17 MB/s against 90 KB/s
+ * measured there) and npm's own registry. The author's own registry, if npm is set up with one, is asked too.
+ */
+export const REGISTRIES = Object.freeze([
+	{ id: 'npmmirror', url: 'https://registry.npmmirror.com' },
+	{ id: 'npmjs', url: 'https://registry.npmjs.org' },
+]);
+const NPM_DEFAULT = 'https://registry.npmjs.org';
+
+/**
+ * The registry dsh is downloaded from: of those asked at once, the first to answer that has its version (a mirror may
+ * be behind npm's own); null when none answers (npm then downloads as it is set up).
+ * @param {Array<{ id: string, url: string }>} registries
+ * @param {{ fetchImpl?: typeof fetch, timeout?: number }} [options]
+ */
+export function fastestRegistry(registries, { fetchImpl = fetch, timeout = 8000 } = {}) {
+	return Promise.any(registries.map(async (registry) => {
+		const response = await fetchImpl(`${registry.url.replace(/\/+$/u, '')}/${DSH_PACKAGE.replace('/', '%2f')}`, { headers: { accept: 'application/vnd.npm.install-v1+json' }, signal: AbortSignal.timeout(timeout) });
+		if (!response.ok) throw new Error(String(response.status));
+		if (!(await response.json())?.versions?.[DSH_VERSION]) throw new Error('not there yet');
+		return registry;
+	})).catch(() => null);
+}
 
 /** The grant dsh keeps once signed in (its credentials document: `records`, by `scope/id`). */
 const GRANT = 'deepseek-account-platform/default';
@@ -86,7 +111,7 @@ export class DeepSeekAccount {
 		this.env = env;
 		this.node = node;
 		this.nodeVersion = nodeVersion;
-		/** @type {{ phase: 'downloading' | 'failed', since: number, bytes: number, error?: string } | null} */
+		/** @type {{ phase: 'downloading' | 'failed', since: number, bytes: number, registry?: string | null, error?: string } | null} */
 		this.installing = null;
 		/** @type {{ phase: string, url?: string, error?: string, since: number } | null} */
 		this.signingIn = null;
@@ -159,9 +184,13 @@ export class DeepSeekAccount {
 		if (existsSync(this.program)) return this.status();
 		await mkdir(this.app, { recursive: true });
 		const since = Date.now();
-		this.installing = { phase: 'downloading', since, bytes: 0 };
-		const npm = join(dirname(this.node), 'npm');
-		const argv = [existsSync(npm) ? npm : 'npm', 'install', '--prefix', this.app, `${DSH_PACKAGE}@${DSH_VERSION}`, '--no-audit', '--no-fund', '--loglevel=error'];
+		this.installing = { phase: 'downloading', since, bytes: 0, registry: null };
+		const npm = existsSync(join(dirname(this.node), 'npm')) ? join(dirname(this.node), 'npm') : 'npm';
+		// From where it comes fastest here (a mirror in China): the author's own registry asked too.
+		const own = await npmRegistry(npm, this.runEnv().PATH);
+		const registry = await fastestRegistry([...(own && own !== NPM_DEFAULT ? [{ id: 'own', url: own }] : []), ...REGISTRIES]);
+		this.installing = { ...this.installing, registry: registry?.id ?? null };
+		const argv = [npm, 'install', '--prefix', this.app, `${DSH_PACKAGE}@${DSH_VERSION}`, ...(registry ? ['--registry', registry.url] : []), '--no-audit', '--no-fund', '--loglevel=error'];
 		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.runEnv().PATH }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 		const forget = child.pid ? endWithServer(child.pid) : () => {};
 		let said = '';
@@ -348,6 +377,16 @@ export class DeepSeekAccount {
 }
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The registry npm is set up with here (`npm config get registry`), without its trailing slash; null if it cannot say. */
+function npmRegistry(npm, path) {
+	return new Promise((resolve) => {
+		execFile(npm, ['config', 'get', 'registry'], { timeout: 10_000, env: { ...process.env, PATH: path } }, (error, stdout) => {
+			const url = String(stdout ?? '').trim().replace(/\/+$/u, '');
+			resolve(!error && /^https?:\/\//u.test(url) ? url : null);
+		});
+	});
+}
 
 /** How many bytes a folder holds, as `du` counts them (0 when it cannot say). */
 function folderBytes(folder) {
