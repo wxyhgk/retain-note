@@ -1,18 +1,14 @@
 import { useEffect } from 'react';
 
 import { cn } from '@retainnote/lib/utils';
-import { toasts, type ToastShown } from '../common/toast';
+import { dismissToast, toasts, type ToastShown } from '../common/toast';
 import { useStore } from '../common/store';
-
-const gone = (round: number) => () => {
-	if (toasts.get().shown?.round === round) toasts.set({ shown: null });
-};
 
 function Message({ shown }: { shown: ToastShown }) {
 	// Long enough to change one's mind when there is something to undo.
 	useEffect(() => {
 		if (shown.ongoing) return;
-		const timer = window.setTimeout(gone(shown.round), shown.error || shown.action ? 8000 : 3500);
+		const timer = window.setTimeout(() => dismissToast(shown.round), shown.error || shown.action ? 8000 : 3500);
 		return () => window.clearTimeout(timer);
 	}, [shown.ongoing]);
 	return (
@@ -29,7 +25,7 @@ function Message({ shown }: { shown: ToastShown }) {
 					type="button"
 					className="retainnote-toast-action flex-none rounded-[5px] border border-current/35 px-2 py-0.5 font-semibold hover:bg-white/10"
 					onClick={() => {
-						gone(shown.round)();
+						dismissToast(shown.round);
 						shown.action!.run();
 					}}
 				>

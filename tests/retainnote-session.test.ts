@@ -201,7 +201,9 @@ test('properties that cannot be saved hold the save back until they can', async 
 	// A note may have no title (as in Notion); a date that is not one cannot be saved.
 	assert.equal(session.editProperties({ ...PROPERTIES, title: '' }), null);
 	assert.equal(session.editProperties({ ...PROPERTIES, pubDate: '2026-13' }), '发布日期格式无效');
+	assert.match(page.states.at(-1)!, /属性有误，修正后才能保存：发布日期格式无效/u);
 	session.editBody(`${body(SOURCE)}\n第三段。\n`);
+	assert.match(page.states.at(-1)!, /属性有误，修正后才能保存：发布日期格式无效/u);
 	await settle();
 	assert.equal(api.saves.length, 0);
 	assert.equal(session.editProperties({ ...PROPERTIES, title: '新标题' }), null);
@@ -359,7 +361,7 @@ test('the same paragraph changed on both sides: chosen on; the disk’s taken, t
 	assert.match(page.applied[0]!, /第一段（终端）[\s\S]*第二段，我的。/u);
 });
 
-test('while conflicts are chosen on nothing is saved; leaving keeps both and saves', async () => {
+test('leaving waits for explicit conflict choices and saves only what was chosen', async () => {
 	let choose!: (choices: Choice[]) => void;
 	const { session, api, page } = await opened(fakeApi(), fakeHost([], undefined, () => new Promise((resolve) => { choose = resolve; })));
 	session.editBody(body(SOURCE).replace('第二段。', '第二段，我的。'));
@@ -368,9 +370,34 @@ test('while conflicts are chosen on nothing is saved; leaving keeps both and sav
 	await eventually(() => page.conflicts.length > 0);
 	assert.equal(page.conflicts.length, 1);
 	assert.equal(api.saves.length, 0);
-	assert.equal(await session.saveBeforeLeaving(), true);
-	assert.match(api.disk.source, /第二段，我的。\n\n第二段，终端的。/u);
+	let left = false;
+	const leaving = session.saveBeforeLeaving().then((result) => { left = true; return result; });
+	await settle(10);
+	assert.equal(left, false, 'navigation waits while conflict choices are unresolved');
 	assert.equal(typeof choose, 'function');
+	choose(['mine']);
+	assert.equal(await leaving, true);
+	assert.match(api.disk.source, /第二段，我的。/u);
+	assert.doesNotMatch(api.disk.source, /第二段，终端的。/u);
+});
+
+test('leaving during an AI review stays on the page until accepted edits are saved', async () => {
+	const { session, api, page } = await opened();
+	let finishReview!: (markdown: string) => void;
+	page.host.review = async () => new Promise((resolve) => { finishReview = resolve; });
+	const proposal = session.reviewProposal(body(SOURCE).replace('第二段。', '第二段，已接受。'));
+	await eventually(() => page.states.at(-1) === '改动待审阅');
+	await session.open('other', { discard: true });
+	assert.equal(session.slug, 'note', 'the current article remains mounted during review');
+	assert.match(page.toasts.at(-1)!, /请先完成当前改动审阅/u);
+	await session.reload();
+	assert.equal(session.slug, 'note', 'a reload cannot interrupt an active review');
+	finishReview(body(SOURCE).replace('第二段。', '第二段，已接受。'));
+	await proposal;
+	assert.equal(await session.flush(), true);
+	assert.match(api.disk.source, /第二段，已接受。/u);
+	await session.open('other');
+	assert.equal(session.slug, 'other');
 });
 
 test('the author’s side of a conflict chosen: their text saved over the disk’s', async () => {
@@ -478,6 +505,7 @@ test('small helpers of the page', () => {
 	assert.deepEqual(filterArticles(articles, 'wat').map((article) => article.slug), ['water']);
 	assert.equal(filterArticles(articles, '').length, 2);
 	assert.deepEqual(saveStateText({ kind: 'failed', message: '断了' }), { text: '断了，稍后自动重试', tone: 'error' });
+	assert.deepEqual(saveStateText({ kind: 'blocked', message: '发布日期格式无效' }), { text: '属性有误，修正后才能保存：发布日期格式无效', tone: 'error' });
 });
 
 test('an article that cannot be loaded leaves the one open as it was', async () => {
