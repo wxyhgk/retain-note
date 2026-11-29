@@ -345,7 +345,7 @@ async function waitFor(url: URL, milliseconds: number): Promise<void> {
 	while (Date.now() < deadline) {
 		const checks = await Promise.allSettled(candidates.map(async (candidate) => {
 			const result = await fetch(new URL('/api/retainnote/started', candidate), { signal: AbortSignal.timeout(1200) });
-			return result.ok && Boolean((await result.json() as { started?: string }).started);
+			return result.ok;
 		}));
 		if (checks.some((check) => check.status === 'fulfilled' && check.value)) return;
 		const failed = checks.find((check): check is PromiseRejectedResult => check.status === 'rejected');
