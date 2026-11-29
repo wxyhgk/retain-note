@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
+import { desktopBridge } from '../../common/desktop-bridge';
 import { changeRuleExtension, listRuleExtensions, type RuleExtensions } from '../../api/rule-extensions';
 import { errorText, Status } from './Frame';
 
@@ -20,12 +21,12 @@ function ExampleResult({ index, expected, actual }: { index: number; expected: s
 
 export function RuleExtensionSettings({ revision = 0 }: { revision?: number }) {
 	const [listed, setListed] = useState<RuleExtensions>();
-	const [token, setToken] = useState(() => window.retainNoteReviewToken);
+	const [token, setToken] = useState(() => desktopBridge()?.reviewToken ?? null);
 	const [busy, setBusy] = useState(false);
 	const [status, setStatus] = useState({ text: '', error: false });
 
 	useEffect(() => {
-		function ready() { setToken(window.retainNoteReviewToken); }
+		function ready() { setToken(desktopBridge()?.reviewToken ?? null); }
 		window.addEventListener('retainnote-review-ready', ready);
 		ready();
 		return () => window.removeEventListener('retainnote-review-ready', ready);
