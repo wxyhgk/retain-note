@@ -20,6 +20,43 @@ import { ownEnv } from '../own-names.mjs';
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
 
+// Adapted from Codeg's Apache-2.0 ACP registry and wire-delivery gate
+// (src-tauri/src/acp/registry.rs and connection.rs). Unknown catalog IDs stay off.
+const ACP_WIRE_MCP_COMPATIBILITY = Object.freeze({
+	'claude-acp': { accepts: true, delivers: true },
+	'codex-acp': { accepts: true, delivers: true },
+	gemini: { accepts: true, delivers: true },
+	'openclaw-acp': { accepts: false, delivers: false },
+	opencode: { accepts: true, delivers: true },
+	cline: { accepts: true, delivers: false },
+	hermes: { accepts: true, delivers: true },
+	'codebuddy-code': { accepts: true, delivers: true },
+	'kimi-code': { accepts: true, delivers: true },
+	'pi-acp': { accepts: true, delivers: false },
+	'grok-build': { accepts: true, delivers: true },
+	cursor: { accepts: true, delivers: true },
+	'deepseek-acp': { accepts: true, delivers: true },
+	'qoder-cli': { accepts: true, delivers: true },
+	antigravity: { accepts: true, delivers: true },
+	'kiro-cli': { accepts: true, delivers: true },
+	'codeg-zcode-acp': { accepts: true, delivers: true },
+	'codeg-trae-cli': { accepts: true, delivers: true },
+	'codeg-command-code': { accepts: true, delivers: true },
+	'codeg-minimax-code': { accepts: true, delivers: true },
+});
+
+export function acpCatalogProfile(id) {
+	const compatibility = ACP_WIRE_MCP_COMPATIBILITY[id];
+	const acceptsMcpServers = compatibility?.accepts === true;
+	const deliversMcpServers = compatibility?.delivers === true;
+	return {
+		acceptsMcpServers,
+		deliversMcpServers,
+		supportsMcpServers: acceptsMcpServers && deliversMcpServers,
+		verified: compatibility !== undefined,
+	};
+}
+
 export const AGENT_PRESETS = Object.freeze([
 	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true, testingAdapter: true },
 	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
@@ -52,12 +89,12 @@ export class AgentSettings {
 	async config(used = () => []) {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
-		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service, supportsMcpServers }) => ({
+		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service }) => ({
 			id,
 			name,
 			acp,
 			service: service ?? profileOf({ acp }).service,
-			supportsMcpServers: supportsMcpServers === true,
+			supportsMcpServers: acpCatalogProfile(id).supportsMcpServers,
 			shellSandbox: profileOf({ acp }).shellSandbox,
 		}))]);
 		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
@@ -110,7 +147,7 @@ export class AgentSettings {
 			name: agent.name.trim(),
 			acp: agent.acp,
 			service: agent.service ?? 'native',
-			supportsMcpServers: agent.supportsMcpServers === true,
+			supportsMcpServers: acpCatalogProfile(agent.id).supportsMcpServers,
 		};
 		const previouslyOn = (await this.config()).on;
 		await updateSettings(this.settingsFile, (settings) => {
