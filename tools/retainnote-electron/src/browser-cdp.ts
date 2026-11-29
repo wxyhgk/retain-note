@@ -62,6 +62,9 @@ function quote(value: string): string {
 export class BrowserCdp {
 	#debugger: CdpDebugger;
 	#refs = new Map<string, RefEntry>();
+	// Ref IDs are never reused during this controller's lifetime, so a caller
+	// holding an older snapshot cannot accidentally target a newer element.
+	#nextRefSequence = 1;
 	#revision = 0;
 	#queue: Promise<unknown> = Promise.resolve();
 	#onMessage: CdpEventListener;
@@ -115,7 +118,6 @@ export class BrowserCdp {
 			}
 			this.#refs.clear();
 			const lines: string[] = [];
-			let sequence = 0;
 			const visited = new Set<string>();
 			const visit = (node: AxNode, depth: number) => {
 				if (visited.has(node.nodeId)) return;
@@ -124,7 +126,8 @@ export class BrowserCdp {
 					const role = valueOf(node.role);
 					const name = valueOf(node.name);
 					if (ACTIONABLE_ROLES.has(role) && node.backendDOMNodeId) {
-						const ref = '@e' + (++sequence);
+					if (this.#nextRefSequence > 999_999) throw new Error('Browser element reference generation exhausted');
+					const ref = '@e' + this.#nextRefSequence++;
 						const label = name || '(unlabeled)';
 						this.#refs.set(ref, { nodeId: node.nodeId, backendNodeId: node.backendDOMNodeId, role, name: label });
 						lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(label) + ' [ref=' + ref + ']');

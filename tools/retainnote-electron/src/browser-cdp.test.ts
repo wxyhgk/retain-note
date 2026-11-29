@@ -55,3 +55,18 @@ test('navigation invalidates element references before another action can use th
 		browser.dispose();
 	}
 });
+
+test('a later snapshot never reuses an element reference from an earlier snapshot', async () => {
+	const debuggerPort = new FakeDebugger();
+	const browser = new BrowserCdp({ debugger: debuggerPort });
+	try {
+		const first = await browser.snapshot();
+		assert.match(first.snapshot, /ref=@e1/u);
+		const second = await browser.snapshot();
+		assert.match(second.snapshot, /ref=@e2/u);
+		await assert.rejects(browser.click('@e1'), /reference expired/u);
+		assert.deepEqual(await browser.click('@e2'), { clicked: '@e2', role: 'button', name: 'Continue' });
+	} finally {
+		browser.dispose();
+	}
+});
