@@ -74,12 +74,21 @@ function readPlace(): Place | null {
 	try {
 		const place = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place;
 		if (![place.x, place.y, place.width, place.height].every(Number.isFinite) || place.width < 820 || place.height < 560) return null;
-		const visible = screen.getAllDisplays().some(({ workArea }) => {
+		const display = screen.getAllDisplays().map(({ workArea }) => {
 			const overlapWidth = Math.min(place.x + place.width, workArea.x + workArea.width) - Math.max(place.x, workArea.x);
 			const overlapHeight = Math.min(place.y + place.height, workArea.y + workArea.height) - Math.max(place.y, workArea.y);
-			return overlapWidth >= 120 && overlapHeight >= 80;
-		});
-		return visible ? place : null;
+			return { workArea, overlap: Math.max(0, overlapWidth) * Math.max(0, overlapHeight) };
+		}).filter(({ overlap }) => overlap >= 120 * 80).sort((a, b) => b.overlap - a.overlap)[0];
+		if (!display) return null;
+		const { workArea } = display;
+		const width = Math.min(place.width, workArea.width);
+		const height = Math.min(place.height, workArea.height);
+		return {
+			x: Math.min(Math.max(place.x, workArea.x), workArea.x + workArea.width - width),
+			y: Math.min(Math.max(place.y, workArea.y), workArea.y + workArea.height - height),
+			width,
+			height,
+		};
 	} catch {}
 	return null;
 }
