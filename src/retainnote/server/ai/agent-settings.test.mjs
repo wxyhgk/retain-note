@@ -112,6 +112,40 @@ test('an approved ACP catalog entry can be registered dynamically and appears in
 	await assert.rejects(settings.addCustom({ id: 'pi', name: 'pi clone', acp: 'pi-acp' }), { statusCode: 409 });
 });
 
+test('approved ACP distribution metadata survives settings reload and exposes runtime requirements', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	const settings = new AgentSettings(file, { env: {} });
+	const distribution = {
+		kind: 'uvx', package: 'science-agent==2.4.1', version: '2.4.1', args: ['--stdio'],
+		source: 'custom', uvRequired: '0.6.12',
+	};
+	await settings.addCustom({
+		id: 'science-agent', name: 'Science Agent', acp: 'uvx --from science-agent==2.4.1 science-agent --stdio',
+		distribution, description: 'A custom ACP package', repository: 'https://example.org/science-agent',
+	});
+	const registered = (await new AgentSettings(file, { env: {} }).config()).list.find(({ id }) => id === 'science-agent');
+	assert.equal(registered.supportsMcpServers, false);
+	assert.deepEqual(registered.distribution, distribution);
+	assert.equal(registered.uvRequired, '0.6.12');
+	const shown = (await settings.shown()).agents.find(({ id }) => id === 'science-agent');
+	assert.deepEqual(shown.distribution, distribution);
+	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents.list[0].distribution, distribution);
+});
+
+test('custom distribution metadata rejects floating package versions and mismatched runtime requirements', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	const settings = new AgentSettings(file, { env: {} });
+	for (const distribution of [
+		{ kind: 'npx', package: 'science-agent@latest', version: '1.0.0', source: 'custom' },
+		{ kind: 'npx', package: 'science-agent@1.0.1', version: '1.0.0', source: 'custom' },
+		{ kind: 'npx', package: 'science-agent@1.0.0', version: '1.0.0', source: 'custom', uvRequired: '0.6.0' },
+	]) {
+		await assert.rejects(settings.addCustom({
+			id: 'science-agent', name: 'Science Agent', acp: 'npx --yes science-agent@1.0.0', distribution,
+		}));
+	}
+});
+
 test('a turn cut off by a restart is gone on with unless turned off; turning it off leaves which AIs are on as they were', async (t) => {
 	const file = join(await folder(t), 'settings.json');
 	const settings = new AgentSettings(file, { env: {} });
