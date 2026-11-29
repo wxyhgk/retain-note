@@ -11,6 +11,7 @@ import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { CapabilityAudit } from '../capabilities/audit.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
+import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
 import { AiMessages } from '../notify/ai-messages.mjs';
 import { automationNotice } from '../notify/automation-notices.mjs';
@@ -35,6 +36,7 @@ import { panelConversations } from './panel-conversations.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
+import { profileOf } from './agent-settings.mjs';
 
 /**
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
@@ -156,6 +158,15 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		disabled: disabledCapabilities,
 		audit: (event) => capabilityAudit.record(event),
 		approve: ({ id, access, context, args }) => {
+			if (id === 'acp-agents.connect') {
+				const mcp = args.supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
+				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : '（ACP 目录未公布 SHA-256）';
+				const artifact = args.distribution === 'binary'
+					? `${args.platform}: ${args.archive} ${checksum}`
+					: `${args.distribution}: ${args.package}`;
+				const detail = `${args.id} ${args.version} (${artifact}; ${mcp})`;
+				return context?.requestApproval?.({ title: t('接入 ACP Agent：{agent}', { agent: detail }), kind: 'edit' });
+			}
 			if (id === 'files.send_to_qq') {
 				const name = args.attachmentId
 					? context?.session?.items.find((item) => item.kind === 'attachment' && item.id === args.attachmentId)?.name
@@ -181,6 +192,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
+	capabilities.register(createAcpAgentCatalogCapability({ agentSettings, cacheFolder: resolve(projectRoot, '.retainnote-cache', 'acp-agents') }));
 	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
 	const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
@@ -217,7 +229,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		usage: aiUsage,
 		mcpServersOf: (session) => {
 			const url = programEnv(null, null).RETAINNOTE_URL;
-			if (!url || !['claude', 'codex'].includes(session.agent.id)) return [];
+			if (!url || !profileOf(session.agent).supportsMcpServers) return [];
 			return [{
 				name: 'retainnote-controls', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
 				env: [{ name: 'RETAINNOTE_URL', value: url }, { name: 'RETAINNOTE_MCP_CONTROLS_ONLY', value: '1' }],

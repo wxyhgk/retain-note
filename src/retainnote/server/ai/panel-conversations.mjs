@@ -2,10 +2,11 @@ import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { PiModels } from './panel-models.mjs';
 import { NO_PUSH_HELPER } from './retainnote-agents.mjs';
+import { profileOf } from './agent-settings.mjs';
 
-/** Claude Code and pi talk to the services chosen in the panel (panel-models.mjs); Codex to its own. */
-export const isClaude = (agent) => /(^|\/)claude-agent-acp(\s|$)/u.test(agent.acp);
-export const isPi = (agent) => /(^|\/)pi-acp(\s|$)/u.test(agent.acp);
+/** Runtime predicates retained for callers; configured agents use explicit profiles. */
+export const isClaude = (agent) => profileOf(agent).service === 'claude';
+export const isPi = (agent) => profileOf(agent).service === 'pi';
 
 /**
  * How the AI panel's conversations are begun and gone on with, as the panel's routes (routes/conversations.mjs) and the
@@ -20,8 +21,9 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 	const agents = async () => (await agentSettings.config(used)).list;
 	const piModels = new PiModels(panelModels.settingsFile, conversations.binFolder);
 	const serviceOf = async (agent) => {
-		if (isClaude(agent)) return { env: await panelModels.env(), models: await panelModels.models() };
-		if (isPi(agent)) return { env: await piModels.env(), models: await piModels.service() };
+		const profile = profileOf(agent);
+		if (profile.service === 'claude') return { env: await panelModels.env(), models: await panelModels.models() };
+		if (profile.service === 'pi') return { env: await piModels.env(), models: await piModels.service() };
 		return { env: {}, models: null };
 	};
 	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */
@@ -35,7 +37,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 				...service.env,
 			},
 			models: service.models,
-			shellSandbox: isPi(agent) && shellSandbox,
+			shellSandbox: profileOf(agent).shellSandbox && shellSandbox,
 		};
 	};
 	/** The AI `id`, if the panel can talk to it. */
@@ -61,7 +63,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 			if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
 			const agent = await agentOf(session.agent.id);
 			if (!agent) throw Object.assign(new Error(t('「{name}」不能在面板里用了：新开一个对话', { name: session.agent.name })), { statusCode: 404 });
-			const shellSandbox = isPi(agent) && session.shellSandbox;
+			const shellSandbox = profileOf(agent).shellSandbox && session.shellSandbox;
 			session.shellSandbox = shellSandbox;
 			return conversations.wake(session, await startOf(agent, { shellSandbox }));
 		},

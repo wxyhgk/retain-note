@@ -41,7 +41,7 @@ test('put together: each part the routes are given, the conversations @blog/agen
 	assert.deepEqual(Object.keys(ai.parts).sort(), ['aiMessages', 'aiUsage', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
-	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['files', 'settings']);
+	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
 	ai.stop();
 });
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { AgentSettings } from './agent-settings.mjs';
+import { AgentSettings, profileOf } from './agent-settings.mjs';
 
 async function folder(t) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
@@ -26,7 +26,7 @@ test('pi first and the default; Claude Code and Codex in the panel only once on,
 	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false]]);
 	assert.deepEqual((await settings.config(() => ['codex'])).listed.map((agent) => agent.id), ['pi', 'claude']);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['claude'] });
-	await assert.rejects(settings.set({ on: ['pi'] }), /只能/u);
+	await assert.rejects(settings.set({ on: ['pi'] }), /无效/u);
 });
 
 test('saved before (the terminal’s and Alt+Enter’s command lines): an AI added with an adapter kept, the rest let be', async (t) => {
@@ -49,6 +49,49 @@ test('the browser tests: the stand-in adapters by their path, Claude on and talk
 	assert.deepEqual(known.listed.map((agent) => agent.acp), ['/fakes/pi-acp', '/fakes/claude-agent-acp', '/fakes/codex-acp']);
 });
 
+test('agent runtime profiles use declared compatibility and safe defaults for unknown ACP commands', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	await writeFile(file, JSON.stringify({ agents: { list: [
+		{ id: 'legacy-custom', name: 'Legacy custom', acp: 'legacy-agent-acp' },
+		{ id: 'custom', name: 'Custom', acp: 'custom-acp --stdio', supportsMcpServers: true, service: 'native' },
+		{ id: 'custom-no-mcp', name: 'Custom safe', acp: 'safe-acp --stdio' },
+	] } }));
+	const { list } = await new AgentSettings(file, { env: {} }).config();
+	const agents = new Map(list.map((agent) => [agent.id, agent]));
+	assert.deepEqual(profileOf(agents.get('pi')), { service: 'pi', supportsMcpServers: false, shellSandbox: true });
+	assert.deepEqual(profileOf(agents.get('claude')), { service: 'claude', supportsMcpServers: true, shellSandbox: false });
+	assert.deepEqual(profileOf(agents.get('codex')), { service: 'native', supportsMcpServers: true, shellSandbox: false });
+	assert.deepEqual(profileOf(agents.get('legacy-custom')), { service: 'native', supportsMcpServers: false, shellSandbox: false });
+	assert.deepEqual(profileOf(agents.get('custom')), { service: 'native', supportsMcpServers: true, shellSandbox: false });
+	assert.deepEqual(profileOf(agents.get('custom-no-mcp')), { service: 'native', supportsMcpServers: false, shellSandbox: false });
+});
+
+test('an approved ACP catalog entry can be registered dynamically and appears in the next agent listing', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	await writeFile(file, JSON.stringify({ agents: { on: ['codex'] } }));
+	const settings = new AgentSettings(file, { env: {} });
+	const connected = await settings.addCustom({
+		id: 'gemini-acp', name: 'Gemini', acp: 'npx --yes @example/gemini-acp@1.2.0',
+		service: 'native', supportsMcpServers: true,
+	});
+	assert.equal(connected.supportsMcpServers, true);
+	assert.ok((await settings.config()).list.some(({ id }) => id === 'gemini-acp'));
+	assert.ok((await settings.config()).listed.some(({ id }) => id === 'gemini-acp'));
+	assert.deepEqual((await settings.shown()).agents.find(({ id }) => id === 'gemini-acp'), {
+		id: 'gemini-acp', name: 'Gemini', install: '', on: true,
+	});
+	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents.list[0], {
+		id: 'gemini-acp', name: 'Gemini', acp: 'npx --yes @example/gemini-acp@1.2.0',
+		service: 'native', supportsMcpServers: true,
+	});
+	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents.on, ['codex', 'gemini-acp']);
+	await settings.set({ on: [] });
+	assert.ok(!(await settings.config()).listed.some(({ id }) => id === 'gemini-acp'));
+	await settings.set({ on: ['gemini-acp'] });
+	assert.ok((await settings.config()).listed.some(({ id }) => id === 'gemini-acp'));
+	await assert.rejects(settings.addCustom({ id: 'pi', name: 'pi clone', acp: 'pi-acp' }), { statusCode: 409 });
+});
+
 test('a turn cut off by a restart is gone on with unless turned off; turning it off leaves which AIs are on as they were', async (t) => {
 	const file = join(await folder(t), 'settings.json');
 	const settings = new AgentSettings(file, { env: {} });
@@ -60,5 +103,5 @@ test('a turn cut off by a restart is gone on with unless turned off; turning it 
 	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true]]);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['codex'], goOnAfterRestart: false });
 	await assert.rejects(settings.set({ goOnAfterRestart: 'no' }), /只能打开或关掉/u);
-	await assert.rejects(settings.set({}), /只能/u);
+	await assert.rejects(settings.set({}), /无效/u);
 });
