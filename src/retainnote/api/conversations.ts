@@ -11,6 +11,33 @@ export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, Convers
 /** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
 export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }>; goOnAfterRestart?: boolean };
 
+/**
+ * An AI of the official ACP registry (server/ai/acp-agent-catalog.mjs), as 设置 › AI › 高级 lists it to connect: how it
+ * is run (npx, uvx, or a program for this machine), whether RetainNote's tools work with it.
+ */
+export type CatalogAgent = {
+	id: string;
+	name: string;
+	version: string;
+	description: string;
+	repository: string | null;
+	distributions: {
+		npx?: { package: string; args: string[] };
+		uvx?: { package: string; args: string[] };
+		binary?: Record<string, { archive: string; command: string; sha256?: string; args: string[] }>;
+	};
+	retainnoteMcp: boolean;
+};
+
+export function agentCatalog(): Promise<{ agents: CatalogAgent[] }> {
+	return request('/api/retainnote/agents/catalog');
+}
+
+/** Connects `agent` as it is run by `distribution` (what it downloads, approved by the author's click). */
+export function connectCatalogAgent(choice: { id: string; version: string; distribution: 'npx' | 'uvx' | 'binary'; package?: string; platform?: string; archive?: string; command?: string; sha256?: string }): Promise<{ agent: { id: string; name: string }; package: string; requiresFirstLaunchDownload: boolean }> {
+	return request('/api/retainnote/agents/catalog/connect', jsonOptions('POST', choice));
+}
+
 export function listAgents(): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents');
 }

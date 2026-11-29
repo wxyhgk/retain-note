@@ -17,8 +17,7 @@ import {
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, piModels } from '../../api/conversations';
 import { openSettings } from '../../shell/dialogs/ask';
-import type { Vendor } from '../logos/logos';
-import { Logo } from './ModelMenu';
+import { AgentLogo } from '../logos/AgentLogo';
 
 /**
  * The AI panel with nothing said yet, as codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, WelcomeTip and
@@ -104,9 +103,6 @@ function Card({ icon: Icon, title, hint, onClick, badge }: { icon: LucideIcon; t
 	);
 }
 
-/** Whose logo each AI of the panel has (a maker's; pi none). */
-const VENDOR_OF: Record<string, Vendor> = { claude: 'claude', codex: 'openai', 'deepseek-harness': 'deepseek' };
-
 /** The AIs there are, as codeg's pills: the one in use with its name, the others by their logo, one click to it. */
 function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; name: string }>; agent: string; choose(id: string): void }) {
 	if (agents.length < 2) return null;
@@ -125,7 +121,7 @@ function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; nam
 						className={`ai-welcome-agent${on ? ' is-on' : ''}`}
 						onClick={() => !on && choose(entry.id)}
 					>
-						<Logo vendor={VENDOR_OF[entry.id] ?? null} />
+						<AgentLogo id={entry.id} name={entry.name} />
 						{on && <span>{entry.name}</span>}
 					</button>
 				);

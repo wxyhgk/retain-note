@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "agents": [
+    { "id": "claude-acp", "name": "Claude Agent", "version": "1.0.0", "description": "RetainNote has it already, as Claude.", "distribution": { "npx": { "package": "@example/claude-acp@1.0.0" } } },
+    { "id": "opencode", "name": "OpenCode", "version": "2.4.2", "description": "The open source coding agent", "distribution": { "npx": { "package": "opencode-ai@2.4.2", "args": ["acp"] } } },
+    { "id": "gemini", "name": "Gemini CLI", "version": "0.20.0", "description": "Google's official CLI for Gemini", "distribution": { "npx": { "package": "@google/gemini-cli@0.20.0", "args": ["--experimental-acp"] } } },
+    { "id": "cline", "name": "Cline", "version": "1.0.0", "description": "Autonomous coding agent", "distribution": { "npx": { "package": "cline@1.0.0", "args": ["--acp"] } } },
+    { "id": "kimchi", "name": "Kimchi", "version": "0.1.0", "description": "An agent with no logo here", "distribution": { "npx": { "package": "kimchi-acp@0.1.0" } } }
+  ]
+}

@@ -335,12 +335,13 @@ SOFTWARE.
 
 ## codeg
 
-<https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 是搬过来改的（文件开头写着改了哪里）；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
+<https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 是搬过来改的（文件开头写着改了哪里），各家 AI 的图标是原样搬来的；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
 
 | RetainNote 里的文件 | codeg 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/Welcome.tsx`、`src/retainnote/ai/ai-panel.css` 的 `.ai-welcome*`（没说话时的问候、快捷操作的大卡片和一排小条、选 AI 的一排、随机一条小贴士） | `src/components/chat/welcome-hero.tsx`（`WelcomeHero`、`WelcomeTip`）、`src/components/chat/quick-actions.tsx`（`BigCard`、`SkillBar`）；选 AI 的一排照 `docs/images/workspace-light.png` 里的样子（只借样子） |
 | `src/retainnote/ai/panel/Transcript.tsx` 的 `workIcon`、`ai-panel.css` 的 `.ai-work`（每段过程收成一个可点的胶囊，前面的图标按做了什么换：思考、命令、改文件、读、计划） | `docs/images/office-light.png` 里「Thought」「Ran 6 commands」的样子（只借样子） |
+| `src/retainnote/ai/logos/agents/*.svg`、`agent-logos.ts`（各家 AI 程序的图标：pi、OpenCode、Gemini、Cline、Kimi、Grok、Cursor……；`LICENSE` 是 codeg 的） | `docs/images/agents/*.svg`（原样搬来） |
 | `src/retainnote/shell/dialogs/agent-panel-layout.tsx`（设置里每家 AI 一张卡片：`AgentPanelGroup`、`AgentPanelCard`、`AgentPanelSaveBar`），用在 `ModelsSettings.tsx`、`DeepSeekAccountSettings.tsx` | `src/components/settings/agent-panel-layout.tsx`（搬过来改的） |
 
 ```

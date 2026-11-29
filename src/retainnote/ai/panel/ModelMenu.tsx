@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Switch } from '@retainnote/ui/switch';
 import { LOGOS, type Vendor } from '../logos/logos';
+import { AgentLogo } from '../logos/AgentLogo';
 import type { ConversationOption } from '@blog/agent-protocol/conversation.ts';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
 
@@ -341,6 +342,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => { setOpen(false); actions.chooseAgent(value); }}>
 							{agents.map((entry) => (
 								<DropdownMenuRadioItem key={entry.id} value={entry.id} className="ai-menu-item">
+									<AgentLogo id={entry.id} name={entry.name} />
 									{entry.name}
 								</DropdownMenuRadioItem>
 							))}

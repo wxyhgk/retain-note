@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -201,7 +201,15 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
-	capabilities.register(createAcpAgentCatalogCapability({ agentSettings, cacheFolder: resolve(projectRoot, '.retainnote-cache', 'acp-agents') }));
+	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI › 高级 (routes/conversations.mjs).
+	// Browser tests: RETAINNOTE_ACP_REGISTRY_FILE, a registry of their own, not the network's.
+	const registryFile = ownEnv('ACP_REGISTRY_FILE');
+	const acpCatalog = createAcpAgentCatalogCapability({
+		agentSettings,
+		cacheFolder: resolve(projectRoot, '.retainnote-cache', 'acp-agents'),
+		...(registryFile ? { fetchImpl: async () => new Response(await readFile(registryFile), { headers: { 'content-type': 'application/json' } }) } : {}),
+	});
+	capabilities.register(acpCatalog);
 	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
 	const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
@@ -315,7 +323,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, deepseekAccount, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
+		parts: { aiUsage, conversations, panelModels, deepseekAccount, acpCatalog, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

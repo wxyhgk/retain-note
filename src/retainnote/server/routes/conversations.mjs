@@ -36,7 +36,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, acpCatalog, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -57,6 +57,13 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	// 设置 › AI › 高级: Claude Code and Codex, on or off.
 	api.get('/agents', () => agentSettings.shown(used));
 	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));
+	// 接入更多 AI (设置 › AI › 高级): the official ACP registry's AIs (acp-agent-catalog.mjs's capability, as an AI connects
+	// one), the one the author chose connected: their click here is the approval an AI asks for. From another device, no.
+	api.get('/agents/catalog', async ({ query }) => ({ agents: await acpCatalog.operations.search.execute({ query: query.get('q') ?? '' }, {}) }));
+	api.post('/agents/catalog/connect', async ({ json, request }) => {
+		if (request.headers['x-retainnote-remote']) throw Object.assign(new Error(t('只能在这台电脑上接入 AI')), { statusCode: 403 });
+		return acpCatalog.operations.connect.execute(await json(), { desktop: true });
+	});
 	// A conversation goes on in blog/ whatever article is open (blog/AGENTS.md read there): each thing said is told
 	// which one is, with the lines selected and the articles named with @ (contextOf).
 	api.post('/conversations', async ({ json }) => {
