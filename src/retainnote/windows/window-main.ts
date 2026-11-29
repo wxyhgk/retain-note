@@ -18,6 +18,7 @@ import { bridgeError, retainnoteLine } from './retainnote-line';
 import { followTheme } from '../common/theme';
 import { followTextSize } from '../common/text-size';
 import { followAppearance } from '../common/appearance';
+import { desktopBridge } from '../common/desktop-bridge';
 
 /**
  * A window of its own (page/render.tsx renderRetainNoteWindow, 显示方式 › 新窗口): a 小程序 (`?app=<id>&at=<its page>`) or the AI (`?ai`),
@@ -56,7 +57,12 @@ function note(text: string): HTMLElement {
 function shutWindow(): void {
 	// The Mac app's window (Tauri's): WebKit takes window.close() as done (window.closed turns true) without the window
 	// shutting, so it is not asked so; RetainNote.app shuts it seeing this title (or, failing that, going to retainnote-action://close).
-	if ('__TAURI_INTERNALS__' in window) {
+	const desktop = desktopBridge();
+	if (desktop?.platform === 'electron') {
+		void desktop.electron.window.close();
+		return;
+	}
+	if (desktop?.platform === 'tauri') {
 		tell('关窗：改标题请 RetainNote.app 关'); // i18n-ignore: developer log
 		document.title = 'retainnote:close';
 		window.setTimeout(() => {
@@ -71,7 +77,8 @@ function shutWindow(): void {
 
 /** What happened in this window, kept in the blog's .retainnote-cache/retainnote-notes.log (to find out why something did not work). */
 function tell(what: string): void {
-	void keepNote(`[独立窗口 ${location.search}] ${what}（${navigator.userAgent}${'__TAURI_INTERNALS__' in window ? '，Tauri' : ''}）`).catch(() => {}); // i18n-ignore: developer log
+	const platform = desktopBridge()?.platform;
+	void keepNote(`[独立窗口 ${location.search}] ${what}（${navigator.userAgent}${platform ? '，' + platform : ''}）`).catch(() => {}); // i18n-ignore: developer log
 }
 
 /** 显示方式 in a window of its own: back into the RetainNote, shown there so (侧栏, 悬浮, 全屏); or this window, as it is. */
