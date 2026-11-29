@@ -49,6 +49,34 @@ test('installs a verified ZIP into the versioned cache and reuses it without ano
 	assert.equal(downloads, 1);
 });
 
+test('serializes concurrent installs of the same agent version across installer instances', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'retainnote-acp-installer-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const bytes = await zipOf('bin/agent', '#!/bin/sh\nprintf ready\n');
+	const sha256 = createHash('sha256').update(bytes).digest('hex');
+	let downloads = 0;
+	const options = {
+		fetchImpl: async () => {
+			downloads += 1;
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			return new Response(bytes);
+		},
+		run: async () => { throw new Error('ZIP extraction uses JSZip'); },
+	};
+	const entry = { id: 'fixture-agent', version: '1.2.3', distributions: { binary: {
+		'darwin-aarch64': { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: [] },
+	} } };
+	const first = new AcpAgentInstaller(root, options);
+	const second = new AcpAgentInstaller(root, options);
+	const commands = await Promise.all([
+		first.install(entry, 'darwin-aarch64'),
+		second.install(entry, 'darwin-aarch64'),
+	]);
+	assert.deepEqual(commands, [join(root, 'fixture-agent', '1.2.3', 'bin', 'agent'), join(root, 'fixture-agent', '1.2.3', 'bin', 'agent')]);
+	assert.equal(downloads, 1);
+	assert.equal(await readFile(commands[0], 'utf8'), '#!/bin/sh\nprintf ready\n');
+});
+
 test('rejects ZIP traversal and symbolic links before writing outside the cache', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-acp-installer-'));
 	t.after(() => rm(root, { recursive: true, force: true }));

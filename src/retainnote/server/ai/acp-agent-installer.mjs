@@ -1,12 +1,27 @@
 import { createHash } from 'node:crypto';
 import { chmod, lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFile as runFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import JSZip from 'jszip';
 
 const execFile = promisify(runFile);
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
+const installs = new Map();
+
+async function withInstallLock(key, task) {
+	const previous = installs.get(key) ?? Promise.resolve();
+	let release;
+	const current = new Promise((resolvePromise) => { release = resolvePromise; });
+	installs.set(key, current);
+	await previous;
+	try {
+		return await task();
+	} finally {
+		release();
+		if (installs.get(key) === current) installs.delete(key);
+	}
+}
 
 export function platformId(platform = process.platform, arch = process.arch) {
 	const os = { darwin: 'darwin', linux: 'linux', win32: 'windows' }[platform];
@@ -105,6 +120,11 @@ export class AcpAgentInstaller {
 	}
 
 	async install(entry, platform, signal) {
+		const key = join(resolve(this.cacheFolder), String(entry?.id ?? ''), String(entry?.version ?? ''), platform);
+		return withInstallLock(key, () => this.#install(entry, platform, signal));
+	}
+
+	async #install(entry, platform, signal) {
 		if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(entry.id) || !/^[0-9A-Za-z.+-]{1,40}$/u.test(entry.version)) {
 			throw Object.assign(new Error('ACP agent identity is invalid'), { statusCode: 400 });
 		}
