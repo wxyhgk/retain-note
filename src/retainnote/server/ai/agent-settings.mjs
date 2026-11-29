@@ -19,6 +19,47 @@ import { ownEnv } from '../own-names.mjs';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
+const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u;
+
+function validPinnedPackage(value, kind) {
+	if (typeof value !== 'string' || value.length > 300 || /\s/u.test(value)) return false;
+	if (kind === 'uvx') {
+		const marker = value.lastIndexOf('==');
+		const name = value.slice(0, marker);
+		return marker > 0 && /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9._,-]+\])?$/u.test(name) && VERSION.test(value.slice(marker + 2));
+	}
+	const marker = value.startsWith('@') ? value.indexOf('@', value.indexOf('/') + 1) : value.lastIndexOf('@');
+	const name = value.slice(0, marker);
+	return marker > 0 && /^(?:@[a-z0-9][a-z0-9._-]{0,213}\/)?[a-z0-9][a-z0-9._-]{0,213}$/u.test(name) && VERSION.test(value.slice(marker + 1));
+}
+
+function versionInPinnedPackage(value, kind) {
+	if (!validPinnedPackage(value, kind)) return null;
+	if (kind === 'uvx') return value.slice(value.lastIndexOf('==') + 2);
+	const marker = value.startsWith('@') ? value.indexOf('@', value.indexOf('/') + 1) : value.lastIndexOf('@');
+	return value.slice(marker + 1);
+}
+
+/** Validated distribution metadata saved beside a registered custom agent. */
+export function customAgentDistribution(value) {
+	if (!value || typeof value !== 'object' || Array.isArray(value) || !['npx', 'uvx'].includes(value.kind)
+		|| !validPinnedPackage(value.package, value.kind) || typeof value.version !== 'string' || !VERSION.test(value.version)
+		|| versionInPinnedPackage(value.package, value.kind) !== value.version) return null;
+	if (value.args !== undefined && (!Array.isArray(value.args) || value.args.length > 32
+		|| value.args.some((arg) => typeof arg !== 'string' || arg.length > 500))) return null;
+	if (value.nodeRequired !== undefined && (value.kind !== 'npx' || typeof value.nodeRequired !== 'string' || !VERSION.test(value.nodeRequired))) return null;
+	if (value.uvRequired !== undefined && (value.kind !== 'uvx' || typeof value.uvRequired !== 'string' || !VERSION.test(value.uvRequired))) return null;
+	if (!['official', 'custom'].includes(value.source)) return null;
+	return {
+		kind: value.kind,
+		package: value.package,
+		version: value.version,
+		args: value.args ?? [],
+		source: value.source,
+		...(value.nodeRequired ? { nodeRequired: value.nodeRequired } : {}),
+		...(value.uvRequired ? { uvRequired: value.uvRequired } : {}),
+	};
+}
 
 // Adapted from Codeg's Apache-2.0 ACP registry and wire-delivery gate
 // (src-tauri/src/acp/registry.rs and connection.rs). Unknown catalog IDs stay off.
@@ -94,14 +135,24 @@ export class AgentSettings {
 	async config(used = () => []) {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
-		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service }) => ({
-			id,
-			name,
-			acp,
-			service: service ?? profileOf({ acp }).service,
-			supportsMcpServers: acpCatalogProfile(id).supportsMcpServers,
-			shellSandbox: profileOf({ acp }).shellSandbox,
-		}))]);
+		const list = this.#standIns([...AGENT_PRESETS, ...added.map((agent) => {
+			const distribution = customAgentDistribution(agent.distribution);
+			return {
+				id: agent.id,
+				name: agent.name,
+				acp: agent.acp,
+				service: agent.service ?? profileOf({ acp: agent.acp }).service,
+				supportsMcpServers: acpCatalogProfile(agent.id).supportsMcpServers,
+				shellSandbox: profileOf({ acp: agent.acp }).shellSandbox,
+				...(distribution ? {
+					distribution,
+					...(distribution.nodeRequired ? { nodeRequired: distribution.nodeRequired } : {}),
+					...(distribution.uvRequired ? { uvRequired: distribution.uvRequired } : {}),
+				} : {}),
+				...(agent.description ? { description: agent.description } : {}),
+				...(agent.repository ? { repository: agent.repository } : {}),
+			};
+		})]);
 		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
 		const selectable = list.filter((agent) => agent.id !== 'pi');
 		const selected = Array.isArray(saved.on)
@@ -124,7 +175,16 @@ export class AgentSettings {
 	/** 设置 › AI › 高级: the AIs of 高级, each whether it is on; whether a turn cut off by a restart is gone on with. */
 	async shown(used) {
 		const { list, on } = await this.config(used);
-		return { agents: list.filter((agent) => agent.id !== 'pi').map((agent) => ({ id: agent.id, name: agent.name, install: agent.install ?? '', on: on.includes(agent.id) })), goOnAfterRestart: await this.goOnAfterRestart() };
+		return {
+			agents: list.filter((agent) => agent.id !== 'pi').map((agent) => ({
+				id: agent.id,
+				name: agent.name,
+				install: agent.install ?? '',
+				on: on.includes(agent.id),
+				...(agent.distribution ? { distribution: agent.distribution } : {}),
+			})),
+			goOnAfterRestart: await this.goOnAfterRestart(),
+		};
 	}
 
 	/** Which registered ACP Agents are on (pi is always on), and whether a turn cut off by a restart is gone on with. */
@@ -153,7 +213,11 @@ export class AgentSettings {
 			acp: agent.acp,
 			service: agent.service ?? 'native',
 			supportsMcpServers: acpCatalogProfile(agent.id).supportsMcpServers,
+			...(agent.distribution ? { distribution: customAgentDistribution(agent.distribution) } : {}),
+			...(typeof agent.description === 'string' && agent.description.trim().length > 0 && agent.description.length <= 500 ? { description: agent.description } : {}),
+			...(typeof agent.repository === 'string' && /^https:\/\//u.test(agent.repository) ? { repository: agent.repository.slice(0, 500) } : {}),
 		};
+		if (agent.distribution && !added.distribution) throw fail(t('ACP Agent 分发清单无效'));
 		const previouslyOn = (await this.config()).on;
 		await updateSettings(this.settingsFile, (settings) => {
 			const agents = settings.agents ?? {};
@@ -189,6 +253,9 @@ function valid(agent) {
 	if (!agent || typeof agent !== 'object' || !ID.test(agent.id ?? '') || typeof agent.name !== 'string' || !agent.name.trim() || typeof agent.acp !== 'string') return false;
 	if (agent.service !== undefined && !['pi', 'claude', 'native'].includes(agent.service)) return false;
 	if (agent.supportsMcpServers !== undefined && typeof agent.supportsMcpServers !== 'boolean') return false;
+	if (agent.description !== undefined && (typeof agent.description !== 'string' || agent.description.length > 500)) return false;
+	if (agent.repository !== undefined && (typeof agent.repository !== 'string' || agent.repository.length > 500 || !/^https:\/\//u.test(agent.repository))) return false;
+	if (agent.distribution !== undefined && !customAgentDistribution(agent.distribution)) return false;
 	try {
 		return commandWords(agent.acp).length > 0;
 	} catch {

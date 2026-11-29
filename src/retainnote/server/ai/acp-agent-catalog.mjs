@@ -1,7 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { join } from 'node:path';
 import { AcpAgentInstaller, binaryDistribution, platformId } from './acp-agent-installer.mjs';
-import { acpCatalogProfile } from './agent-settings.mjs';
+import { acpCatalogProfile, customAgentDistribution } from './agent-settings.mjs';
 
 const REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -52,6 +52,16 @@ function pinnedPackage(value, kind) {
 	if (kind === 'uvx') return /==\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u.test(value);
 	const marker = value.startsWith('@') ? value.indexOf('@', value.indexOf('/') + 1) : value.lastIndexOf('@');
 	return marker > 0 && /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u.test(value.slice(marker + 1));
+}
+
+function versionOfPackage(value, kind) {
+	if (kind === 'uvx') return value.slice(value.lastIndexOf('==') + 2);
+	const marker = value.startsWith('@') ? value.indexOf('@', value.indexOf('/') + 1) : value.lastIndexOf('@');
+	return value.slice(marker + 1);
+}
+
+function manifestVersion(value) {
+	return typeof value === 'string' && /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$/u.test(value);
 }
 
 function safeEntry(entry) {
@@ -161,14 +171,21 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 			connect: {
 				access: 'write',
 				permission: 'confirm',
-				description: 'Connect an ACP Agent from the official catalog. The user must approve the exact package before it is added. RetainNote MCP compatibility comes from trusted host metadata, and the package runs as a child process on first use.',
+				description: 'Connect an ACP Agent from the official catalog, or register a pinned custom npx/uvx ACP package. For custom packages set source="custom", name, version, distribution, package, and optional args/runtime requirements. The user must approve the exact package. MCP compatibility comes only from trusted host metadata; unknown agents do not receive RetainNote MCP tools.',
 				inputSchema: {
 					type: 'object',
 					properties: {
 						id: { type: 'string', pattern: ID.source, maxLength: 64 },
 						version: { type: 'string', maxLength: 40 },
 						distribution: { type: 'string', enum: ['npx', 'uvx', 'binary'] },
+						source: { type: 'string', enum: ['official', 'custom'] },
+						name: { type: 'string', minLength: 1, maxLength: 100 },
+						description: { type: 'string', maxLength: 500 },
+						repository: { type: 'string', maxLength: 500, pattern: '^https://' },
 						package: { type: 'string', maxLength: 300 },
+						args: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 500 } },
+						nodeRequired: { type: 'string', maxLength: 40 },
+						uvRequired: { type: 'string', maxLength: 40 },
 						platform: { type: 'string', maxLength: 40 },
 						archive: { type: 'string', maxLength: 1000 },
 						command: { type: 'string', maxLength: 500 },
@@ -176,10 +193,43 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 					},
 					required: ['id', 'version', 'distribution'], additionalProperties: false,
 				},
-				async execute({ id, version, distribution, package: approvedPackage, platform: approvedPlatform, archive, command, sha256 }, context) {
+				async execute({ id, version, distribution, source = 'official', name, description = '', repository, package: approvedPackage, args = [], nodeRequired, uvRequired, platform: approvedPlatform, archive, command, sha256 }, context) {
 					if (context?.desktop !== true || context?.remote === true || context?.readOnly === true || context?.canWrite?.() === false) {
 						throw Object.assign(new Error(t('只能在 RetainNote.app 桌面 AI 对话中接入 Agent')), { statusCode: 403 });
 					}
+					if (source === 'custom') {
+						if (!ID.test(id ?? '') || typeof name !== 'string' || !name.trim() || name.length > 100
+							|| !manifestVersion(version) || !['npx', 'uvx'].includes(distribution)
+							|| !pinnedPackage(approvedPackage, distribution) || versionOfPackage(approvedPackage, distribution) !== version
+							|| !Array.isArray(args) || args.length > 32 || args.some((arg) => typeof arg !== 'string' || arg.length > 500)
+							|| (description && (typeof description !== 'string' || description.length > 500))
+							|| (repository !== undefined && (typeof repository !== 'string' || repository.length > 500 || !/^https:\/\//u.test(repository)))) {
+							throw Object.assign(new Error(t('自定义 ACP Agent 清单无效')), { statusCode: 400 });
+						}
+						if (acpCatalogProfile(id).verified) throw Object.assign(new Error(t('官方 ACP Agent ID 不能通过自定义清单覆盖')), { statusCode: 409 });
+						const metadata = customAgentDistribution({
+							kind: distribution,
+							package: approvedPackage,
+							version,
+							args,
+							source: 'custom',
+							...(nodeRequired !== undefined ? { nodeRequired } : {}),
+							...(uvRequired !== undefined ? { uvRequired } : {}),
+						});
+						if (!metadata) throw Object.assign(new Error(t('自定义 ACP Agent 运行时要求无效')), { statusCode: 400 });
+						const entry = { id, name: name.trim(), version, distributions: { [distribution]: { package: approvedPackage, args } } };
+						const agent = await agentSettings.addCustom({
+							id,
+							name: name.trim(),
+							acp: commandLine(commandFor(entry, distribution)),
+							service: 'native',
+							distribution: metadata,
+							...(description ? { description } : {}),
+							...(repository ? { repository } : {}),
+						});
+						return { agent, package: `${distribution}:${approvedPackage}`, requiresFirstLaunchDownload: true, retainnoteMcp: acpCatalogProfile(id).supportsMcpServers };
+					}
+					if (source !== 'official') throw Object.assign(new Error(t('ACP Agent 来源无效')), { statusCode: 400 });
 					const entries = await catalog(fetchImpl, context?.signal);
 					const entry = entries.find((candidate) => candidate.id === id);
 					if (!entry) throw Object.assign(new Error(t('ACP Agent 目录里没有这个 ID')), { statusCode: 404 });
@@ -205,6 +255,17 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 						name: entry.name,
 						acp: commandLine(argv),
 						service: 'native',
+						...(distribution !== 'binary' ? {
+							distribution: customAgentDistribution({
+								kind: distribution,
+								package: entry.distributions[distribution].package,
+								version: entry.version,
+								args: entry.distributions[distribution].args,
+								source: 'official',
+							}),
+						} : {}),
+						...(entry.description ? { description: entry.description } : {}),
+						...(entry.repository ? { repository: entry.repository } : {}),
 					});
 					return {
 						agent,
