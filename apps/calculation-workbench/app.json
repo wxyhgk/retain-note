@@ -1,0 +1,40 @@
+{
+  "name": "算例对比看板",
+  "icon": "▥",
+  "description": "汇总 Gaussian 与 ORCA 输出，记录完成状态，并按可比组查看电子能量差",
+  "width": 1060,
+  "height": 720,
+  "pages": [
+    { "id": "board", "title": "对比看板", "entry": "index.html" },
+    { "id": "import", "title": "导入算例", "entry": "import.html" }
+  ],
+  "capabilities": ["status"],
+  "controlNodes": [
+    {
+      "path": "board",
+      "description": "Read saved calculation summaries and comparable cohorts with relative electronic energies in kcal/mol. The board is available after the app window closes.",
+      "source": "data",
+      "mode": "read",
+      "name": "board",
+      "schema": {
+        "anyOf": [
+          { "type": "null" },
+          {
+            "type": "object",
+            "properties": {
+              "version": { "type": "integer", "enum": [1] },
+              "cases": { "type": "array", "items": { "type": "object" } },
+              "comparisons": { "type": "array", "items": { "type": "object" } }
+            },
+            "required": ["version", "cases", "comparisons"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  ],
+  "dev": {
+    "command": ["node", "{retainnoteReactDev}", "--port", "{port}", "--base", "{base}"],
+    "backend": { "command": ["node", "backend.mjs"], "health": "/health" }
+  }
+}
