@@ -1,0 +1,364 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile } from 'node:fs/promises';
+import { delimiter, dirname, join } from 'node:path';
+
+import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
+import { t } from '@blog/i18n/index.mjs';
+import { ownEnv } from '../own-names.mjs';
+
+/**
+ * 用 DeepSeek 账号登录: the AI panel's DeepSeek is DeepSeek Harness (dsh, DeepSeek's own coding agent), which signs in
+ * to a DeepSeek account in the browser and pays from the account's balance, no API key typed. RetainNote keeps a dsh of
+ * its own (in .retainnote-cache/dsh/: the program in app/, downloaded the first time it is wanted, about 1.2 GB; its
+ * home, DSH_HOME, in home/, the account's grant in home/.credentials.yaml), and:
+ *
+ * - signs in as dsh's own web page does (the only place dsh offers it): `dsh web` started in the background, a cookie
+ *   for its API taken with the token it prints (`GET /connect`, its way for a program), then `account/startSignIn` and
+ *   `account/getState` asked until the DeepSeek page to open is there; the browser comes back to dsh's
+ *   `/oauth/callback`, dsh keeps the grant, and `dsh web` is stopped;
+ * - talks to it in the AI panel as to Claude Code and Codex: `dsh --profile acp` over ACP, the same DSH_HOME, its
+ *   models of the account (`["deepseek-account", model]`) chosen.
+ *
+ * Browser tests: RETAINNOTE_DSH_PROGRAM names a stand-in (tests/e2e/fake-agents/dsh).
+ */
+
+export const DSH_PACKAGE = '@deepseek-ai/dsh';
+/** The dsh downloaded: pinned, as its sign-in is talked to by its API (it says its version to DeepSeek too). */
+export const DSH_VERSION = '0.2.2-rc.5';
+/** The Node.js dsh needs (its package.json `engines`). */
+export const DSH_NODE = [24, 9];
+/** About how much it takes, said before it is downloaded. */
+export const DSH_SIZE = '1.2 GB';
+/** The provider id of the account's models in dsh (its ACP model values are `["deepseek-account", model]`). */
+export const ACCOUNT_PROVIDER = 'deepseek-account';
+
+/** The grant dsh keeps once signed in (its credentials document: `records`, by `scope/id`). */
+const GRANT = 'deepseek-account-platform/default';
+/** How long `dsh web` has to say it is ready; how long a sign-in may wait for the browser (dsh's own: 10 minutes). */
+const READY_WAIT = 120_000;
+const SIGN_IN_WAIT = 10 * 60_000;
+const POLL = 1000;
+const ENDED = new Set(['succeeded', 'cancelled', 'expired', 'failed']);
+
+const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+
+/** Whether this Node.js (`process.version`) can run dsh. */
+export function nodeCanRun(version = process.version) {
+	const [major, minor] = version.replace(/^v/u, '').split('.').map(Number);
+	return major > DSH_NODE[0] || (major === DSH_NODE[0] && minor >= DSH_NODE[1]);
+}
+
+/**
+ * Whether dsh's credentials document (YAML, as dsh writes it: `records:` and under it each by its key) holds an
+ * account's grant; only whether it is there, the token not read out.
+ */
+export function grantIn(text) {
+	const key = new RegExp(`^\\s+["']?${GRANT.replace('/', '\\/')}["']?\\s*:`, 'u');
+	let inRecords = false;
+	for (const line of String(text).split(/\r?\n/u)) {
+		if (/^\S/u.test(line)) {
+			if (/^records\s*:\s*\{.*/u.test(line)) return line.includes(GRANT);
+			inRecords = /^records\s*:\s*$/u.test(line);
+		} else if (inRecords && key.test(line)) return true;
+	}
+	return false;
+}
+
+/** Why a sign-in did not end well, in words (dsh's `errorCode`). */
+function signInError(code) {
+	if (code === 'no-response') return t('DeepSeek 没有回应，过一会儿再试');
+	if (code === 'network') return t('连不上 DeepSeek：看看网络');
+	if (code === 'expired') return t('登录页放太久过期了，再点一次登录');
+	if (code === 'storage') return t('登录成功了，但没能存下来：看看 RetainNote 文件夹能不能写');
+	return t('登录没有完成，再试一次');
+}
+
+export class DeepSeekAccount {
+	/**
+	 * @param {string} folder where RetainNote keeps its dsh (.retainnote-cache/dsh)
+	 * @param {{ env?: NodeJS.ProcessEnv, node?: string, nodeVersion?: string, whenSignedIn?: () => unknown }} [options] the
+	 *   Node.js dsh runs on (this one); what is done once a sign-in has gone through (DeepSeek put among the panel's AIs)
+	 */
+	constructor(folder, { env = process.env, node = process.execPath, nodeVersion = process.version, whenSignedIn = () => {} } = {}) {
+		this.folder = folder;
+		this.whenSignedIn = whenSignedIn;
+		this.env = env;
+		this.node = node;
+		this.nodeVersion = nodeVersion;
+		/** @type {{ phase: 'downloading' | 'failed', since: number, bytes: number, error?: string } | null} */
+		this.installing = null;
+		/** @type {{ phase: string, url?: string, error?: string, since: number } | null} */
+		this.signingIn = null;
+		/** The account's pages (its usage, topping up), as dsh last said them. */
+		this.links = null;
+	}
+
+	/** Stops the sign-in going on, and its `dsh web`. */
+	#stopSignIn = null;
+
+	get home() {
+		return join(this.folder, 'home');
+	}
+
+	get app() {
+		return join(this.folder, 'app');
+	}
+
+	/** dsh's program (its bin.js, run on this Node.js), or the tests' stand-in. */
+	get program() {
+		return ownEnv('DSH_PROGRAM', this.env) || join(this.app, 'node_modules', DSH_PACKAGE, 'lib', 'bin.js');
+	}
+
+	/** What dsh is started with: its home, and this Node.js first on its PATH (dsh's own scripts ask for `node`). */
+	runEnv() {
+		return { DSH_HOME: this.home, PATH: `${dirname(this.node)}${delimiter}${this.env.PATH ?? ''}` };
+	}
+
+	/**
+	 * What the AI panel starts its `dsh --profile acp` with: its home; RetainNote's dsh found as `dsh`, and this Node.js,
+	 * before the login shell's PATH (RETAINNOTE_PATH_FIRST, agent-sessions.mjs).
+	 */
+	acpEnv() {
+		return { DSH_HOME: this.home, RETAINNOTE_PATH_FIRST: [join(this.app, 'node_modules', '.bin'), dirname(this.node)].join(delimiter) };
+	}
+
+	/** How the AI panel starts it (ACP): `node bin.js --profile acp`, or the stand-in as it is. */
+	acpCommand() {
+		const program = this.program;
+		return program.endsWith('.js') ? [this.node, program, '--profile', 'acp'] : [program, '--profile', 'acp'];
+	}
+
+	async signedIn() {
+		try {
+			return grantIn(await readFile(join(this.home, '.credentials.yaml'), 'utf8'));
+		} catch {
+			return false;
+		}
+	}
+
+	/** What 设置 › 模型和账号 and the AI panel show: downloaded, signed in, what is going on. */
+	async status() {
+		return {
+			installed: existsSync(this.program),
+			version: DSH_VERSION,
+			size: DSH_SIZE,
+			nodeOk: nodeCanRun(this.nodeVersion),
+			node: this.nodeVersion,
+			signedIn: await this.signedIn(),
+			installing: this.installing,
+			signingIn: this.signingIn,
+			links: this.links,
+		};
+	}
+
+	/** Downloads dsh (npm, into app/), once; resolves at once, its progress in `status().installing`. */
+	async install() {
+		if (!nodeCanRun(this.nodeVersion)) throw fail(t('DeepSeek 要 Node.js {need} 或更新的版本，这台电脑上的是 {have}', { need: DSH_NODE.join('.'), have: this.nodeVersion }), 409);
+		if (this.installing?.phase === 'downloading') return this.status();
+		if (existsSync(this.program)) return this.status();
+		await mkdir(this.app, { recursive: true });
+		const since = Date.now();
+		this.installing = { phase: 'downloading', since, bytes: 0 };
+		const npm = join(dirname(this.node), 'npm');
+		const argv = [existsSync(npm) ? npm : 'npm', 'install', '--prefix', this.app, `${DSH_PACKAGE}@${DSH_VERSION}`, '--no-audit', '--no-fund', '--loglevel=error'];
+		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.runEnv().PATH }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const forget = child.pid ? endWithServer(child.pid) : () => {};
+		let said = '';
+		const take = (chunk) => {
+			said = `${said}${chunk}`.slice(-2000);
+		};
+		child.stdout.on('data', take);
+		child.stderr.on('data', take);
+		// How much is there so far, every few seconds (what the author watches go up).
+		const measure = setInterval(() => {
+			void folderBytes(this.app).then((bytes) => {
+				if (this.installing?.since === since) this.installing = { ...this.installing, bytes };
+			});
+		}, 3000);
+		child.on('error', (error) => take(error.message));
+		child.on('close', (code) => {
+			clearInterval(measure);
+			forget();
+			if (code === 0 && existsSync(this.program)) this.installing = null;
+			else this.installing = { phase: 'failed', since, bytes: 0, error: said.trim().split('\n').slice(-3).join(' ').slice(0, 400) || t('下载没有完成') };
+		});
+		return this.status();
+	}
+
+	/**
+	 * Begins signing in: dsh started, asked to sign in; resolves with the DeepSeek page to open in the browser once dsh
+	 * has it. The sign-in goes on (`status().signingIn`) until the browser comes back, it is cancelled, or 10 minutes.
+	 * @param {{ locale?: string, timezoneOffsetSeconds?: number }} client the author's language and time zone (dsh tells DeepSeek)
+	 * @returns {Promise<{ url: string }>}
+	 */
+	async signIn({ locale = 'zh-CN', timezoneOffsetSeconds = 0 } = {}) {
+		if (!existsSync(this.program)) throw fail(t('还没有下载 DeepSeek'), 409);
+		if (this.signingIn?.phase === 'waiting-browser' && this.signingIn.url) return { url: this.signingIn.url };
+		this.#stopSignIn?.();
+		const since = Date.now();
+		this.signingIn = { phase: 'starting', since };
+		let web;
+		try {
+			web = await this.#web();
+		} catch (error) {
+			this.signingIn = { phase: 'failed', since, error: error instanceof Error ? error.message : String(error) };
+			throw error;
+		}
+		const client = { version: DSH_VERSION, locale: String(locale), timezoneOffsetSeconds: Number(timezoneOffsetSeconds) || 0 };
+		let stopped = false;
+		const stop = () => {
+			stopped = true;
+			web.stop();
+		};
+		this.#stopSignIn = stop;
+		try {
+			let view = await web.call('account/startSignIn', { client, callbackOrigin: web.origin, loginSource: 'web' });
+			this.links = view.links ?? this.links;
+			// Asked until DeepSeek's page is there to open.
+			while (!view.attempt?.authorizeUrl && !ENDED.has(view.attempt?.phase ?? '')) {
+				if (Date.now() - since > READY_WAIT) throw fail(t('DeepSeek 没有给出登录页，过一会儿再试'), 504);
+				await pause(300);
+				view = await web.call('account/getState', {});
+			}
+			if (!view.attempt?.authorizeUrl) throw fail(signInError(view.attempt?.errorCode), 502);
+			const url = view.attempt.authorizeUrl;
+			const attempt = view.attempt.id;
+			this.signingIn = { phase: 'waiting-browser', url, since };
+			// The rest without the author waiting: asked until it ends, then dsh stopped.
+			void (async () => {
+				try {
+					while (!stopped && Date.now() - since < SIGN_IN_WAIT) {
+						await pause(POLL);
+						if (stopped) return;
+						const now = await web.call('account/getState', {});
+						this.links = now.links ?? this.links;
+						const phase = now.attempt?.phase ?? 'failed';
+						if (now.attempt?.id !== attempt || ENDED.has(phase)) {
+							const through = phase === 'succeeded' && now.status === 'credential-stored';
+							this.signingIn = through ? { phase: 'succeeded', since } : { phase, since, ...(phase === 'cancelled' ? {} : { error: signInError(now.attempt?.errorCode) }) };
+							if (through) await Promise.resolve(this.whenSignedIn()).catch(() => {});
+							return;
+						}
+						if (phase !== 'waiting-browser') this.signingIn = { phase, since };
+					}
+					if (!stopped) {
+						await web.call('account/cancelSignIn', { attemptId: attempt }).catch(() => {});
+						this.signingIn = { phase: 'expired', since, error: signInError('expired') };
+					}
+				} catch (error) {
+					this.signingIn = { phase: 'failed', since, error: error instanceof Error ? error.message : String(error) };
+				} finally {
+					if (this.#stopSignIn === stop) this.#stopSignIn = null;
+					web.stop();
+				}
+			})();
+			return { url };
+		} catch (error) {
+			stop();
+			this.signingIn = { phase: 'failed', since, error: error instanceof Error ? error.message : String(error) };
+			throw error;
+		}
+	}
+
+	/** The sign-in going on, let go. */
+	cancelSignIn() {
+		this.#stopSignIn?.();
+		this.#stopSignIn = null;
+		if (this.signingIn && !ENDED.has(this.signingIn.phase)) this.signingIn = { phase: 'cancelled', since: this.signingIn.since };
+		return this.status();
+	}
+
+	/** Signs out: dsh lets the grant go here (and tells DeepSeek); its API keys, if any, kept. */
+	async signOut({ locale = 'zh-CN', timezoneOffsetSeconds = 0 } = {}) {
+		if (!existsSync(this.program)) return this.status();
+		this.cancelSignIn();
+		const web = await this.#web();
+		try {
+			await web.call('account/signOut', { client: { version: DSH_VERSION, locale: String(locale), timezoneOffsetSeconds: Number(timezoneOffsetSeconds) || 0 } });
+		} finally {
+			web.stop();
+		}
+		this.signingIn = null;
+		return this.status();
+	}
+
+	/**
+	 * `dsh web` started in the background on a port of its own, and a cookie for its API: how to ask it (`call`), where
+	 * it is (`origin`, where the browser comes back to), how to stop it.
+	 */
+	async #web() {
+		await mkdir(this.home, { recursive: true });
+		// Not in the notes: dsh reads a .env where it starts.
+		const run = join(this.folder, 'run');
+		await mkdir(run, { recursive: true });
+		const [command, ...args] = this.acpCommand().slice(0, -2);
+		const child = spawn(command, [...args, 'web', '--no-open', '--host', '127.0.0.1', '--port', '0'], { cwd: run, env: { ...this.env, ...this.runEnv() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const forget = child.pid ? endWithServer(child.pid) : () => {};
+		const stop = () => {
+			try {
+				process.kill(-child.pid, 'SIGTERM');
+			} catch {
+				// Over already.
+			}
+		};
+		child.once('close', forget);
+		let said = '';
+		const ready = await new Promise((resolve, reject) => {
+			const timer = setTimeout(() => {
+				stop();
+				reject(fail(t('DeepSeek 两分钟没有启动起来'), 504));
+			}, READY_WAIT);
+			const take = (chunk) => {
+				said = `${said}${chunk}`;
+				const line = said.match(/^dsh web: (http:\/\/\S+)$/mu);
+				if (!line) return;
+				clearTimeout(timer);
+				resolve(new URL(line[1]));
+			};
+			child.stdout.setEncoding('utf8').on('data', take);
+			child.stderr.setEncoding('utf8').on('data', (chunk) => {
+				said = `${said}${chunk}`.slice(-4000);
+			});
+			child.once('close', (code) => {
+				clearTimeout(timer);
+				reject(fail(t('DeepSeek 没能启动：{said}', { said: said.trim().split('\n').slice(-2).join(' ').slice(0, 300) || String(code) }), 502));
+			});
+		});
+		const origin = ready.origin;
+		const connected = await fetch(`${origin}/connect?token=${encodeURIComponent(ready.searchParams.get('token') ?? '')}&interactions=none`, { redirect: 'manual' });
+		const cookie = connected.headers.getSetCookie?.()[0]?.split(';')[0];
+		if (!cookie) {
+			stop();
+			throw fail(t('DeepSeek 没让 RetainNote 连上它'), 502);
+		}
+		let calls = 0;
+		const call = async (method, args) => {
+			const response = await fetch(`${origin}/api/${method}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', cookie },
+				body: JSON.stringify({ type: 'client-request', rpcId: `retainnote-${++calls}`, method, payload: { args } }),
+			});
+			const answer = await response.json().catch(() => null);
+			if (!response.ok || !answer?.result?.ok) throw fail(answer?.result?.error?.message || t('DeepSeek 回答出错（{status}）', { status: response.status }), 502);
+			return answer.result.value;
+		};
+		return { origin, call, stop };
+	}
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** How many bytes a folder holds, as `du` counts them (0 when it cannot say). */
+function folderBytes(folder) {
+	return new Promise((resolve) => {
+		const child = spawn('du', ['-sk', folder], { stdio: ['ignore', 'pipe', 'ignore'] });
+		let out = '';
+		child.stdout.setEncoding('utf8').on('data', (chunk) => {
+			out += chunk;
+		});
+		child.on('error', () => resolve(0));
+		child.on('close', () => resolve((Number.parseInt(out, 10) || 0) * 1024));
+	});
+}
+

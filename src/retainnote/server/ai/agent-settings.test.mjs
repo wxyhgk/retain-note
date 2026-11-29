@@ -16,14 +16,14 @@ test('pi first and the default; Claude Code and Codex in the panel only once on,
 	const file = join(await folder(t), 'settings.json');
 	const settings = new AgentSettings(file, { env: {} });
 	const fresh = await settings.config();
-	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex']);
+	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex', 'deepseek']);
 	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi']);
 	assert.equal(fresh.default, 'pi');
 	// Nothing said yet: those the author has talked to are on.
 	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex']);
 	// Said: as said, whatever was talked to.
 	const shown = await settings.set({ on: ['claude'] });
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false], ['deepseek', false]]);
 	assert.deepEqual((await settings.config(() => ['codex'])).listed.map((agent) => agent.id), ['pi', 'claude']);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['claude'] });
 	await assert.rejects(settings.set({ on: ['pi'] }), /无效/u);
@@ -100,7 +100,7 @@ test('a turn cut off by a restart is gone on with unless turned off; turning it 
 	await settings.set({ on: ['codex'] });
 	const shown = await settings.set({ goOnAfterRestart: false });
 	assert.equal(shown.goOnAfterRestart, false);
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true], ['deepseek', false]]);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['codex'], goOnAfterRestart: false });
 	await assert.rejects(settings.set({ goOnAfterRestart: 'no' }), /只能打开或关掉/u);
 	await assert.rejects(settings.set({}), /无效/u);

@@ -13,14 +13,23 @@ import { Readable, Writable } from 'node:stream';
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
-// As pi (pi-acp): models of several services, `service/model`.
+// As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (dsh --profile acp, its home
+// given): grouped by provider, each `["provider","model"]`, the API key's route first (as dsh's default).
 const asPi = Boolean(process.env.PI_ACP_PI_COMMAND);
-const MODELS = asPi
-	? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
-	: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
+const asDsh = Boolean(process.env.DSH_HOME);
+const dshModel = (provider, model) => ({ value: JSON.stringify([provider, model]), name: model });
+const DSH_GROUPS = [
+	{ group: 'deepseek-official', name: 'DeepSeek', options: [dshModel('deepseek-official', 'deepseek-v4-flash')] },
+	{ group: 'deepseek-account', name: 'DeepSeek Account', options: [dshModel('deepseek-account', 'deepseek-v4-pro'), dshModel('deepseek-account', 'deepseek-v4-flash')] },
+];
+const MODELS = asDsh
+	? DSH_GROUPS.flatMap((group) => group.options)
+	: asPi
+		? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
+		: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
 const options = () => [
 	{ id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: state.mode, options: [{ value: 'default', name: 'Manual' }, { value: 'plan', name: 'Plan' }] },
-	{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: state.model, options: MODELS },
+	{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: state.model, options: asDsh ? DSH_GROUPS : MODELS },
 	{ id: 'thought_level', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: state.thought_level, options: [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }] },
 ];
 const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
@@ -555,6 +564,10 @@ const app = agent({ name: 'fake' })
 		}
 		// The service it was started for (AI 面板 ⚙): what Claude Code would be told.
 		if (said.includes('环境')) {
+			if (asDsh) {
+				await words('agent_message_chunk', `DeepSeek 模型 ${JSON.parse(state.model).join(' ')} 家 ${process.env.DSH_HOME ? '有' : '无'}`);
+				return { stopReason: 'end_turn' };
+			}
 			await words('agent_message_chunk', asPi ? `pi 模型 ${state.model} DeepSeek key ${process.env.DEEPSEEK_API_KEY ?? '无'}` : `地址 ${process.env.ANTHROPIC_BASE_URL ?? '无'} 模型 ${process.env.ANTHROPIC_MODEL ?? '无'} key ${process.env.ANTHROPIC_AUTH_TOKEN ? '有' : '无'}`);
 			return { stopReason: 'end_turn' };
 		}

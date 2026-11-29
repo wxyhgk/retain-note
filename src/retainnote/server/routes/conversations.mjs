@@ -36,7 +36,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 
 	api.get('/conversations', async () => {
@@ -325,6 +325,14 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.get('/panel-models/pi', () => piModels.shown());
 	api.put('/panel-models/pi', async ({ json }) => piModels.set(await json()));
 	api.post('/panel-models/pi/check', () => piModels.check());
+	// 用 DeepSeek 账号登录 (deepseek-account.mjs): whether it is downloaded and signed in; downloading it; signing in (the
+	// DeepSeek page to open, the rest in status); a sign-in let go; signing out. The author's language and time zone go
+	// with a sign-in (DeepSeek's page is in it).
+	api.get('/deepseek-account', () => deepseekAccount.status());
+	api.post('/deepseek-account/install', () => deepseekAccount.install());
+	api.post('/deepseek-account/sign-in', async ({ json }) => deepseekAccount.signIn(await json().catch(() => ({}))));
+	api.post('/deepseek-account/cancel', () => deepseekAccount.cancelSignIn());
+	api.post('/deepseek-account/sign-out', async ({ json }) => deepseekAccount.signOut(await json().catch(() => ({}))));
 
 	// The AI in the editor (@blog/agents/inline-ai.mjs): a session of the AI chosen made ready; one thing asked; stopped.
 	const inline = new InlineAi({

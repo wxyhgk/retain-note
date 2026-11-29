@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { checkPanelModels, checkPiModels, listAgents, panelAccounts, panelModels, piModels, savePanelModels, savePiModels, type PanelModelsShown, type PiProvider } from '../../api/client';
+import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 
 /** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
@@ -9,6 +10,8 @@ export type ModelsHost = {
 	runInTerminal(command: string): void;
 	/** A service was saved for `agent` (claude, pi): a conversation begun with it from now on uses it. */
 	saved(agent: string, name: string): void;
+	/** Signed in to an account (DeepSeek): its AI is now among the panel's, and the panel goes on with it. */
+	connected(agent: string, name: string): void;
 };
 
 /** The logins, with the project's own Claude Code and Codex (their commands as the dependencies install them). */
@@ -192,8 +195,10 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 
 	return (
 		<section className="ai-sheet is-in-settings" aria-label={t('模型和账号')}>
+			{/* The easiest: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
+			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
-			<h4>{t('pi 用哪家的模型')}</h4>
+			<h4>{t('或者：pi 用哪家的模型（要填 API key）')}</h4>
 			<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>
 				{piShown?.providers.map((entry) => (
 					<option key={entry.id} value={entry.id}>

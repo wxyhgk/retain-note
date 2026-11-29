@@ -2,7 +2,8 @@ import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { PiModels } from './panel-models.mjs';
 import { NO_PUSH_HELPER } from './retainnote-agents.mjs';
-import { profileOf } from './agent-settings.mjs';
+import { DEEPSEEK, profileOf } from './agent-settings.mjs';
+import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
 
 /** Runtime predicates retained for callers; configured agents use explicit profiles. */
 export const isClaude = (agent) => profileOf(agent).service === 'claude';
@@ -12,9 +13,9 @@ export const isPi = (agent) => profileOf(agent).service === 'pi';
  * How the AI panel's conversations are begun and gone on with, as the panel's routes (routes/conversations.mjs) and the
  * scheduled tasks (automations.mjs) both do: the AIs there are, the service each talks to, and the environment it is
  * started in (the notes, the drive, no pushing).
- * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'panelModels' | 'drive' | 'programEnv'>} retainnote
+ * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'panelModels' | 'deepseekAccount' | 'drive' | 'programEnv'>} retainnote
  */
-export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv }) {
+export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, drive, programEnv }) {
 	/** The AIs of the conversations kept: those of 设置 › AI › 高级 on for an author who has not said (agent-settings.mjs). */
 	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
 	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
@@ -24,6 +25,13 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		const profile = profileOf(agent);
 		if (profile.service === 'claude') return { env: await panelModels.env(), models: await panelModels.models() };
 		if (profile.service === 'pi') return { env: await piModels.env(), models: await piModels.service() };
+		// DeepSeek Harness (deepseek-account.mjs): its home, signed in to the account; the account's models shown.
+		if (agent.id === DEEPSEEK && deepseekAccount) {
+			const status = await deepseekAccount.status();
+			if (!status.installed) throw Object.assign(new Error(t('还没有下载 DeepSeek：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
+			if (!status.signedIn) throw Object.assign(new Error(t('还没有登录 DeepSeek 账号：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
+			return { env: deepseekAccount.acpEnv(), models: { id: ACCOUNT_PROVIDER, name: t('DeepSeek 账号'), provider: ACCOUNT_PROVIDER } };
+		}
 		return { env: {}, models: null };
 	};
 	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */

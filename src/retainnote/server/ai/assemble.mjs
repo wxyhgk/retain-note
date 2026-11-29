@@ -34,9 +34,10 @@ import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 import { PanelModels } from './panel-models.mjs';
+import { DeepSeekAccount } from './deepseek-account.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
-import { profileOf } from './agent-settings.mjs';
+import { DEEPSEEK, profileOf } from './agent-settings.mjs';
 
 /**
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
@@ -153,6 +154,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		else desktopTurns.delete(session);
 	};
 	const panelModels = new PanelModels(settingsFile);
+	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
+	// Signed in, it is among the panel's AIs (设置 › AI › 高级 on).
+	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
+		whenSignedIn: async () => {
+			const { on } = await agentSettings.config(panel.used);
+			if (!on.includes(DEEPSEEK)) await agentSettings.set({ on: [...on, DEEPSEEK] }, panel.used);
+		},
+	});
 	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
 	const capabilities = new CapabilityRegistry({
 		disabled: disabledCapabilities,
@@ -276,7 +285,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
-	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, drive, programEnv });
+	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, drive, programEnv });
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
@@ -306,7 +315,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
+		parts: { aiUsage, conversations, panelModels, deepseekAccount, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

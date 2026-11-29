@@ -1,0 +1,8 @@
+#!/bin/sh
+# A stand-in for DeepSeek Harness (dsh): `dsh web …` its web server's sign-in (fake-dsh-web.mjs); `dsh --profile acp`
+# the AI panel's agent (fake-acp.mjs, as dsh: its home given).
+if [ "$1" = web ]; then
+	shift
+	exec node "$(dirname "$0")/fake-dsh-web.mjs" "$@"
+fi
+exec node "$(dirname "$0")/fake-acp.mjs" "$@"

@@ -222,6 +222,46 @@ export function panelAccounts(): Promise<PanelAccounts> {
 	return request('/api/retainnote/panel-models/accounts');
 }
 
+/**
+ * 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs): RetainNote's DeepSeek Harness, downloaded or being downloaded,
+ * signed in or signing in; the account's pages (usage, topping up) once dsh has said them.
+ */
+export type DeepSeekAccountShown = {
+	installed: boolean;
+	version: string;
+	size: string;
+	nodeOk: boolean;
+	node: string;
+	signedIn: boolean;
+	installing: { phase: 'downloading' | 'failed'; since: number; bytes: number; error?: string } | null;
+	signingIn: { phase: string; url?: string; error?: string; since: number } | null;
+	links: { usageUrl: string; topUpUrl: string } | null;
+};
+
+/** What goes with a sign-in: the author's language and time zone (DeepSeek's page is shown in it). */
+const signInClient = () => ({ locale: document.documentElement.lang || navigator.language || 'zh-CN', timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60 });
+
+export function deepseekAccount(): Promise<DeepSeekAccountShown> {
+	return request('/api/retainnote/deepseek-account');
+}
+
+export function installDeepSeek(): Promise<DeepSeekAccountShown> {
+	return request('/api/retainnote/deepseek-account/install', jsonOptions('POST', {}));
+}
+
+/** Begins signing in: the DeepSeek page to open in the browser (the rest in deepseekAccount().signingIn). */
+export function signInDeepSeek(): Promise<{ url: string }> {
+	return request('/api/retainnote/deepseek-account/sign-in', jsonOptions('POST', signInClient()));
+}
+
+export function cancelDeepSeekSignIn(): Promise<DeepSeekAccountShown> {
+	return request('/api/retainnote/deepseek-account/cancel', jsonOptions('POST', {}));
+}
+
+export function signOutDeepSeek(): Promise<DeepSeekAccountShown> {
+	return request('/api/retainnote/deepseek-account/sign-out', jsonOptions('POST', signInClient()));
+}
+
 /** The AI in the editor (@blog/agents/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
 export async function warmInline(agent: string): Promise<void> {
 	await request('/api/retainnote/inline/warm', jsonOptions('POST', { agent }));

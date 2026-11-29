@@ -20,7 +20,13 @@ export const AGENT_PRESETS = Object.freeze([
 	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true },
 	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false },
 	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false },
+	// DeepSeek Harness, signed in to a DeepSeek account: RetainNote downloads it (deepseek-account.mjs), its `dsh` first
+	// on the PATH it is started with. Its MCP is Streamable HTTP only: RetainNote's tools (stdio) are not given to it.
+	{ id: 'deepseek', name: 'DeepSeek', acp: 'dsh --profile acp', service: 'native', supportsMcpServers: false, shellSandbox: false },
 ]);
+
+/** The id of DeepSeek Harness among the AIs. */
+export const DEEPSEEK = 'deepseek';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
