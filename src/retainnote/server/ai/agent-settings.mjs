@@ -6,9 +6,9 @@ import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
 
 /**
- * The AIs the AI panel talks to, over the Agent Client Protocol (@blog/agents/agent-sessions.mjs), each by its adapter (`acp`, in
- * the project's dependencies for these three): pi first, the one the RetainNote is made around (its subagents, words said
- * in between, its tools); Claude Code and Codex under 设置 › AI › 高级, in the panel only once turned on there.
+ * The AIs the AI panel talks to, over the Agent Client Protocol (@blog/agents/agent-sessions.mjs): built-in agents and
+ * additional ACP commands installed from the official catalog. RetainNote keeps their launch command and compatibility
+ * profile in local settings. Pi remains the default; other registered agents can be enabled in the panel.
  *
  * Kept in the RetainNote's settings (out of git) as `agents.on`: the ids of those of 高级 turned on. Not said yet: those
  * a conversation kept in chats/ was had with (`used`), as the author had them before. Settings saved before (when the
@@ -17,18 +17,15 @@ import { ownEnv } from '../own-names.mjs';
  */
 
 export const AGENT_PRESETS = Object.freeze([
-	{ id: 'pi', name: 'pi', acp: 'pi-acp' },
-	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code' },
-	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex' },
+	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true },
+	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false },
+	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false },
 ]);
 
-/** The AIs of 高级: off the panel till turned on. */
-export const ADVANCED = Object.freeze(['claude', 'codex']);
-
-const ID = /^[a-z0-9][a-z0-9-]{0,31}$/u;
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 /**
- * @typedef {{ id: string, name: string, acp: string, install?: string }} Agent
+ * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent
  */
 
 export class AgentSettings {
@@ -52,10 +49,21 @@ export class AgentSettings {
 	async config(used = () => []) {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
-		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp }) => ({ id, name, acp }))]);
+		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service, supportsMcpServers }) => ({
+			id,
+			name,
+			acp,
+			service: service ?? profileOf({ acp }).service,
+			supportsMcpServers: supportsMcpServers === true,
+			shellSandbox: profileOf({ acp }).shellSandbox,
+		}))]);
 		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
-		const on = (Array.isArray(saved.on) ? saved.on : (testing ?? (await used()))).filter((id) => ADVANCED.includes(id));
-		const listed = list.filter((agent) => !ADVANCED.includes(agent.id) || on.includes(agent.id));
+		const selectable = list.filter((agent) => agent.id !== 'pi');
+		const selected = Array.isArray(saved.on)
+			? saved.on
+			: [...(testing ?? (await used())), ...added.filter((agent) => agent.enabled !== false).map(({ id }) => id)];
+		const on = [...new Set(selected)].filter((id) => selectable.some((agent) => agent.id === id));
+		const listed = list.filter((agent) => agent.id === 'pi' || on.includes(agent.id));
 		const first = testing?.find((id) => listed.some((agent) => agent.id === id));
 		return { list, listed, on: [...new Set(on)], default: first ?? 'pi' };
 	}
@@ -71,20 +79,51 @@ export class AgentSettings {
 	/** 设置 › AI › 高级: the AIs of 高级, each whether it is on; whether a turn cut off by a restart is gone on with. */
 	async shown(used) {
 		const { list, on } = await this.config(used);
-		return { agents: list.filter((agent) => ADVANCED.includes(agent.id)).map((agent) => ({ id: agent.id, name: agent.name, install: agent.install ?? '', on: on.includes(agent.id) })), goOnAfterRestart: await this.goOnAfterRestart() };
+		return { agents: list.filter((agent) => agent.id !== 'pi').map((agent) => ({ id: agent.id, name: agent.name, install: agent.install ?? '', on: on.includes(agent.id) })), goOnAfterRestart: await this.goOnAfterRestart() };
 	}
 
-	/** Which of 高级 are on (the others off), and whether a turn cut off by a restart is gone on with; either may be left out. */
+	/** Which registered ACP Agents are on (pi is always on), and whether a turn cut off by a restart is gone on with. */
 	async set(change, used) {
 		const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
-		if (!change || typeof change !== 'object' || (change.on === undefined && change.goOnAfterRestart === undefined)) throw fail(t('只能打开或关掉 Claude、Codex'));
-		if (change.on !== undefined && (!Array.isArray(change.on) || change.on.some((id) => !ADVANCED.includes(id)))) throw fail(t('只能打开或关掉 Claude、Codex'));
+		if (!change || typeof change !== 'object' || (change.on === undefined && change.goOnAfterRestart === undefined)) throw fail(t('AI 设置无效'));
+		const { list } = await this.config(used);
+		const selectable = list.filter((agent) => agent.id !== 'pi');
+		if (change.on !== undefined && (!Array.isArray(change.on) || change.on.some((id) => !selectable.some((agent) => agent.id === id)))) throw fail(t('AI 名单无效'));
 		if (change.goOnAfterRestart !== undefined && typeof change.goOnAfterRestart !== 'boolean') throw fail(t('「重启后接着做」只能打开或关掉'));
 		await updateSettings(this.settingsFile, (settings) => ({
 			...settings,
 			agents: { ...(settings.agents ?? {}), ...(change.on !== undefined ? { on: [...new Set(change.on)] } : {}), ...(change.goOnAfterRestart !== undefined ? { goOnAfterRestart: change.goOnAfterRestart } : {}) },
 		}));
 		return this.shown(used);
+	}
+
+	/** Register a user-approved Agent Client Protocol command from the ACP catalog. */
+	async addCustom(agent) {
+		const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+		if (!valid(agent)) throw fail(t('ACP Agent 配置无效'));
+		if (AGENT_PRESETS.some((preset) => preset.id === agent.id)) throw fail(t('内置 Agent 不能作为自定义 Agent 重复添加'), 409);
+		const added = {
+			id: agent.id,
+			name: agent.name.trim(),
+			acp: agent.acp,
+			service: agent.service ?? 'native',
+			supportsMcpServers: agent.supportsMcpServers === true,
+		};
+		const previouslyOn = (await this.config()).on;
+		await updateSettings(this.settingsFile, (settings) => {
+			const agents = settings.agents ?? {};
+			const list = Array.isArray(agents.list) ? agents.list : [];
+			if (list.some((entry) => entry.id === added.id)) throw fail(t('这个 ACP Agent 已经接入了'), 409);
+			return {
+				...settings,
+				agents: {
+					...agents,
+					list: [...list, added],
+					on: [...new Set([...(Array.isArray(agents.on) ? agents.on : previouslyOn), added.id])],
+				},
+			};
+		});
+		return (await this.config()).list.find(({ id }) => id === added.id);
 	}
 
 	/** Browser tests: the adapters of RETAINNOTE_TERMINAL_AGENT_DIR (stand-ins), by their full path. */
@@ -102,9 +141,24 @@ export class AgentSettings {
 /** Whether `agent`, as saved, is one the panel can talk to: an id, a name, its adapter. */
 function valid(agent) {
 	if (!agent || typeof agent !== 'object' || !ID.test(agent.id ?? '') || typeof agent.name !== 'string' || !agent.name.trim() || typeof agent.acp !== 'string') return false;
+	if (agent.service !== undefined && !['pi', 'claude', 'native'].includes(agent.service)) return false;
+	if (agent.supportsMcpServers !== undefined && typeof agent.supportsMcpServers !== 'boolean') return false;
 	try {
 		return commandWords(agent.acp).length > 0;
 	} catch {
 		return false;
 	}
+}
+
+/** Runtime compatibility comes from the configured profile; unknown ACP agents use native defaults. */
+export function profileOf(agent) {
+	if (agent && ['pi', 'claude', 'native'].includes(agent.service)
+		&& typeof agent.supportsMcpServers === 'boolean' && typeof agent.shellSandbox === 'boolean') {
+		return { service: agent.service, supportsMcpServers: agent.supportsMcpServers, shellSandbox: agent.shellSandbox };
+	}
+	return {
+		service: ['pi', 'claude'].includes(agent?.service) ? agent.service : 'native',
+		supportsMcpServers: agent?.supportsMcpServers === true,
+		shellSandbox: agent?.shellSandbox === true,
+	};
 }
