@@ -197,6 +197,7 @@ export class ArticleSession {
 
 	async open(slug: string, { discard = false } = {}): Promise<void> {
 		const request = ++this.#openRequest;
+		const protectedReview = this.#state === 'reviewing' || Boolean(this.#deciding);
 		const stay = () => {
 			if (request !== this.#openRequest || this.#fetchingPage !== this.#sequence) return;
 			this.#fetchingPage = null;
@@ -206,11 +207,12 @@ export class ArticleSession {
 			stay();
 			return;
 		}
-		if (this.slug === slug || (!discard && !(await this.saveBeforeLeaving()))) {
+		if (this.slug === slug || (!discard && !protectedReview && !(await this.saveBeforeLeaving()))) {
 			stay();
 			return;
 		}
 		if (request !== this.#openRequest) return;
+		const sourceBeforeFetch = this.#store.current.source;
 		const sequence = ++this.#sequence;
 		this.#fetchingPage = sequence;
 		this.#setState({ kind: 'loading' });
@@ -227,8 +229,8 @@ export class ArticleSession {
 			return;
 		}
 		if (request !== this.#openRequest || sequence !== this.#sequence) return;
-		// Typed while the article was on its way: saved before it goes.
-		if (!discard && this.hasUnsavedEdits()) await this.#autosave.flush();
+		// Discard applies to edits already present when loading starts; edits made while the target is loading are new.
+		if (this.hasUnsavedEdits() && (!discard || this.#store.current.source !== sourceBeforeFetch)) await this.#autosave.flush();
 		if (request !== this.#openRequest || sequence !== this.#sequence) return;
 		this.#fetchingPage = null;
 		await this.#present(article, sequence, false);

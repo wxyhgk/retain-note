@@ -23,10 +23,14 @@ function fakeApi(source = SOURCE) {
 	/** What was kept in the article's history, with why. */
 	const kept: [string, string][] = [];
 	let hold: Promise<void> | null = null;
+	let holdReads: Promise<void> | null = null;
 	let failNext: Error | null = null;
 	const article = (slug: string): ArticlePayload => ({ slug, source: disk.source, revision: disk.revision, properties: PROPERTIES, chemistryViews: {} });
 	const api: SessionApi = {
-		getArticle: async (slug) => article(slug),
+		getArticle: async (slug) => {
+			if (holdReads) await holdReads;
+			return article(slug);
+		},
 		async saveArticle(_slug, next, expected) {
 			saves.push(next);
 			if (hold) await hold;
@@ -60,6 +64,11 @@ function fakeApi(source = SOURCE) {
 			let release!: () => void;
 			hold = new Promise((resolve) => { release = resolve; });
 			return () => { hold = null; release(); };
+		},
+		holdReads() {
+			let release!: () => void;
+			holdReads = new Promise((resolve) => { release = resolve; });
+			return () => { holdReads = null; release(); };
 		},
 		failNextSave(error: Error) { failNext = error; },
 	};
@@ -361,7 +370,7 @@ test('the same paragraph changed on both sides: chosen on; the disk’s taken, t
 	assert.match(page.applied[0]!, /第一段（终端）[\s\S]*第二段，我的。/u);
 });
 
-test('leaving waits for explicit conflict choices and saves only what was chosen', async () => {
+test('discard opens wait for explicit conflict choices and save only what was chosen', async () => {
 	let choose!: (choices: Choice[]) => void;
 	const { session, api, page } = await opened(fakeApi(), fakeHost([], undefined, () => new Promise((resolve) => { choose = resolve; })));
 	session.editBody(body(SOURCE).replace('第二段。', '第二段，我的。'));
@@ -371,14 +380,28 @@ test('leaving waits for explicit conflict choices and saves only what was chosen
 	assert.equal(page.conflicts.length, 1);
 	assert.equal(api.saves.length, 0);
 	let left = false;
-	const leaving = session.saveBeforeLeaving().then((result) => { left = true; return result; });
+	const leaving = session.open('other', { discard: true }).then(() => { left = true; });
 	await settle(10);
 	assert.equal(left, false, 'navigation waits while conflict choices are unresolved');
 	assert.equal(typeof choose, 'function');
 	choose(['mine']);
-	assert.equal(await leaving, true);
+	await leaving;
+	assert.equal(session.slug, 'other');
 	assert.match(api.disk.source, /第二段，我的。/u);
 	assert.doesNotMatch(api.disk.source, /第二段，终端的。/u);
+});
+
+test('edits made while a discard-open is fetching are saved before navigation', async () => {
+	const api = fakeApi();
+	const { session } = await opened(api);
+	const release = api.holdReads();
+	const opening = session.open('other', { discard: true });
+	await settle(10);
+	session.editBody(`${body(SOURCE)}\n载入期间新输入。\n`);
+	release();
+	await opening;
+	assert.match(api.disk.source, /载入期间新输入。/u);
+	assert.equal(session.slug, 'other');
 });
 
 test('leaving during an AI review stays on the page until accepted edits are saved', async () => {
