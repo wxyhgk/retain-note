@@ -160,7 +160,11 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(pane(page).locator('.ai-message').first()).toHaveText('收到（模型 small）。我来运行命令。');
 	// The work toward it, a row a stretch (what the leave asked splits): what it did, nothing of it shown.
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText(['⚙思考›', '⚙运行了 1 个命令 · 计划 2/2›', '⚙改了 index.md›']);
+	await expect(work).toHaveText(['思考›', '运行了 1 个命令 · 计划 2/2›', '改了 index.md›']);
+	// Each by what it did (its icon): thinking, a command, a change.
+	await expect(work.nth(0)).toHaveAttribute('data-kind', 'think');
+	await expect(work.nth(1)).toHaveAttribute('data-kind', 'execute');
+	await expect(work.nth(2)).toHaveAttribute('data-kind', 'edit');
 	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan')).toHaveCount(0);
 	// Opened: its steps under its row (not a dialog over the page), the thinking open; clicked again, closed.
 	const steps = pane(page).locator('.ai-work-body');
@@ -704,7 +708,7 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await tell(page, '找一下');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('⚙运行了 2 个命令1 步失败›');
+	await expect(work).toHaveText('运行了 2 个命令1 步失败›');
 	await work.click();
 	const [found, missing] = [pane(page).locator('.ai-tool').first(), pane(page).locator('.ai-tool').last()];
 	await expect(found).toHaveClass(/is-exited/u);
@@ -743,7 +747,8 @@ test('going on, a stretch says what it is thinking (its latest whole paragraph, 
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(2);
 	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('⚙读了 1 个文件›');
+	await expect(work).toHaveText('读了 1 个文件›');
+	await expect(work).toHaveAttribute('data-kind', 'read');
 	await expect(pane(page).locator('.ai-shimmer-light')).toHaveCount(0);
 	await work.click();
 	const head = pane(page).locator('.ai-thought-head');

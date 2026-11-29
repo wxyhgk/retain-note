@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
+import { ArrowDown, Brain, FilePen, ListChecks, MessagesSquare, MessageCircleQuestion, Search, SquareTerminal, TextQuote, Wrench, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -172,6 +172,23 @@ function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
 }
 
 /**
+ * What a stretch of work is shown by, as codeg's rows are by what they did (its kind, for the tests too): in the order
+ * its words name what it did (work-label.ts): a change first, then commands, other steps, reading, a plan, thinking.
+ */
+const WORK_ICONS: Array<[string, LucideIcon, (kinds: Set<string>) => boolean]> = [
+	['edit', FilePen, (kinds) => ['edit', 'delete', 'move'].some((kind) => kinds.has(kind))],
+	['execute', SquareTerminal, (kinds) => kinds.has('execute')],
+	['other', Wrench, (kinds) => [...kinds].some((kind) => !['read', 'search', 'fetch', 'think', 'plan', 'switch_mode'].includes(kind))],
+	['read', Search, (kinds) => ['read', 'search', 'fetch'].some((kind) => kinds.has(kind))],
+	['plan', ListChecks, (kinds) => kinds.has('plan')],
+];
+function workIcon(run: ConversationItem[]): [string, LucideIcon] {
+	const kinds = new Set(run.flatMap((item) => (item.kind === 'tool' ? [item.toolKind || 'other'] : item.kind === 'plan' ? ['plan'] : [])));
+	const found = WORK_ICONS.find(([, , has]) => has(kinds));
+	return found ? [found[0], found[1]] : ['think', Brain];
+}
+
+/**
  * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
  * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page. Opened and
  * scrolled down in, its row stays at the top (stuck there, 收起 on it); closed from there, the conversation is left at
@@ -181,6 +198,7 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	const { conversation, items } = useContext(ItemsContext)!;
 	const summary = workSummary(run, conversation, items);
 	const { going, failed } = summary;
+	const [kind, Icon] = workIcon(run);
 	// Going on, each title a moment at least (tool calls quick one after another: not a flicker of them).
 	const text = useStableTitle(summary.text, going);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
@@ -235,8 +253,8 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	return (
 		<div ref={row} className={cn('ai-work-row', open && 'is-open')}>
 			<div className={cn('ai-work-head', stuck && 'is-stuck')}>
-				<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
-					<span className="ai-work-icon">{going ? '' : '⚙'}</span>
+				<button type="button" className={cn('ai-work', going && 'is-going')} data-kind={kind} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
+					<span className="ai-work-icon">{!going && <Icon aria-hidden />}</span>
 					<Shimmer className="ai-work-text" text={text} active={going} />
 					{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
 					{!open &&

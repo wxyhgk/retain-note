@@ -330,9 +330,11 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
 /* A stretch of work (thinking, tools, the plan): one quiet row; its detail in a dialog, to keep to what is said. */
-.ai-work { display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; min-height: 26px; padding: 2px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.ai-work:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-.ai-work-icon { flex: none; width: 14px; text-align: center; }
+/* A pill to click, as codeg's 「Ran 6 commands」: what it did by its icon and words, opened with the chevron. */
+.ai-work { display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; min-height: 26px; padding: 2px 10px 2px 9px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s; }
+.ai-work:hover, .ai-work[aria-expanded="true"] { border-color: rgba(var(--black), 0.18); background: var(--retainnote-fill); color: rgb(var(--gray-dark)); }
+.ai-work-icon { display: inline-grid; flex: none; place-items: center; width: 14px; height: 14px; }
+.ai-work-icon svg { width: 14px; height: 14px; }
 .ai-work.is-going .ai-work-icon::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-work-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-work-failed { flex: none; color: var(--danger); }
