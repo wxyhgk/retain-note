@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ClipboardList, Goal, MessageCircle, Paperclip } from 'lucide-react';
+import { ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -8,8 +8,12 @@ import { cn } from '@retainnote/lib/utils';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { EffortMenu, ModelMenu } from './ModelMenu';
 import { recentPages } from '../../state/recent-pages';
-import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
+import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
+import { blocksReady, observePluginBlocks } from '../../plugins';
+import type { SlashEntry } from '@blog/kernel/retainnote.ts';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Markdown, PageChip, SettingsFix } from './Items';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
 import { shell } from '../../shell/shell-state';
@@ -77,43 +81,150 @@ function SelectionChip({ label, text, onJump, onRemove }: { label: string; text:
  * The input: written as articles are (prompt-editor.ts: formulas drawn as they are typed), what is written the
  * panel's `draft` (Markdown) both ways; what it tells, to `handlers` as they are now.
  */
-function PromptInput({ draft, placeholder, editor, handlers }: { draft: string; placeholder: string; editor: React.MutableRefObject<PromptEditor | null>; handlers: React.RefObject<PromptEditorHost | null> }) {
+function PromptInput({ draft, placeholder, editor, handlers, onReady }: { draft: string; placeholder: string; editor: React.MutableRefObject<PromptEditor | null>; handlers: React.RefObject<PromptEditorHost | null>; onReady(editor: PromptEditor): void }) {
 	const root = useRef<HTMLDivElement>(null);
 	const latest = useRef(draft);
 	latest.current = draft;
+	const ready = useRef(onReady);
+	ready.current = onReady;
 	useEffect(() => {
 		let made: PromptEditor | null = null;
 		let gone = false;
+		let focused = false;
+		/** Its blocks' previews followed (a molecule drawn once near the screen), as an answer's are. */
+		let unobserve: () => void = () => {};
+		/** Made before the plugins had started: made again with their blocks (a molecule) once they have, when not being typed in. */
+		let remake = false;
+		const again = () => {
+			if (!remake || focused || gone || !made) return;
+			remake = false;
+			unobserve();
+			made.destroy();
+			made = null;
+			editor.current = null;
+			void make();
+		};
 		const host: PromptEditorHost = {
 			changed: (markdown, caret) => handlers.current!.changed(markdown, caret),
 			key: (event, sends) => handlers.current!.key(event, sends),
 			paste: (event) => handlers.current!.paste(event),
 			drop: (event) => handlers.current!.drop(event),
-			focused: (focus) => handlers.current!.focused(focus),
+			focused: (focus) => {
+				focused = focus;
+				handlers.current!.focused(focus);
+				if (!focus) again();
+			},
 		};
-		void createPromptEditor(root.current!, host, latest.current).then((ready) => {
-			if (gone) return ready.destroy();
-			made = ready;
-			editor.current = ready;
+		const make = () => createPromptEditor(root.current!, host, latest.current).then((made_) => {
+			if (gone) return made_.destroy();
+			made = made_;
+			editor.current = made_;
 			// What was put in while it was being made.
-			ready.set(latest.current);
+			made_.set(latest.current);
+			ready.current(made_);
+			if (made_.hasBlocks) void observePluginBlocks(root.current!).then((stop) => (gone ? stop() : (unobserve = stop)));
+			if (!made_.hasBlocks) {
+				void blocksReady().then(() => {
+					remake = inputBlocksThere();
+					again();
+				});
+			}
 		});
+		void make();
 		return () => {
 			gone = true;
+			unobserve();
 			made?.destroy();
 			editor.current = null;
 		};
 	}, []);
 	useEffect(() => editor.current?.set(draft), [draft]);
+	// Made larger for a long piece (most of the panel), smaller again; back to small once it is sent (emptied).
+	const [expanded, setExpanded] = useState(false);
+	useEffect(() => {
+		if (!draft.trim()) setExpanded(false);
+	}, [draft]);
 	return (
-		<div className="ai-input math-editor">
+		<div className={cn('ai-input math-editor', expanded && 'is-expanded')}>
 			<div ref={root} className="ai-input-editor" data-host />
 			{!draft.trim() && (
 				<div className="ai-input-placeholder" aria-hidden="true">
 					{placeholder}
 				</div>
 			)}
+			<button
+				type="button"
+				className="ai-input-expand"
+				aria-pressed={expanded}
+				aria-label={expanded ? t('收起输入框') : t('展开输入框')}
+				title={expanded ? t('收起输入框') : t('展开输入框（写长一点的内容）')}
+				// The caret stays in the input.
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={() => setExpanded(!expanded)}
+			>
+				{expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+			</button>
 		</div>
+	);
+}
+
+/**
+ * What was pasted at length, as a chip; clicked, all of it to read and change (完成), or put back in the input as words
+ * (放回输入框).
+ */
+function PasteChip({ paste, onSave, onInline, onRemove }: { paste: string; onSave(text: string): void; onInline(text: string): void; onRemove(): void }) {
+	const [open, setOpen] = useState(false);
+	const [text, setText] = useState(paste);
+	useEffect(() => {
+		if (open) setText(paste);
+	}, [open, paste]);
+	const lines = paste.replace(/\n+$/u, '').split('\n');
+	return (
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				// Closed by a click elsewhere or Esc: what was changed kept.
+				if (!next && text !== paste) onSave(text);
+				setOpen(next);
+			}}
+		>
+			<span className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
+				<PopoverTrigger asChild>
+					<button type="button" className="ai-chip-open" aria-label={t('看和改粘贴的内容')}>
+						<ClipboardList aria-hidden />
+						<span className="ai-chip-label">{pasteLabel(paste)}</span>
+					</button>
+				</PopoverTrigger>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={onRemove}>
+					×
+				</button>
+			</span>
+			<PopoverContent bare className="ai-paste-editor" side="top" align="start" sideOffset={8} collisionPadding={12} aria-label={t('粘贴的内容')}>
+				<textarea className="ai-paste-text" value={text} spellCheck={false} aria-label={t('粘贴的内容')} autoFocus onChange={(event) => setText(event.target.value)} />
+				<div className="ai-paste-actions">
+					<span className="ai-paste-count">{t('{count} 字', { count: [...text].length })}</span>
+					<button
+						type="button"
+						onClick={() => {
+							onInline(text);
+							setOpen(false);
+						}}
+					>
+						{t('放回输入框')}
+					</button>
+					<button
+						type="button"
+						className="is-primary"
+						onClick={() => {
+							onSave(text);
+							setOpen(false);
+						}}
+					>
+						{t('完成')}
+					</button>
+				</div>
+			</PopoverContent>
+		</Popover>
 	);
 }
 
@@ -162,6 +273,8 @@ const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.e
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, note, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
 	const editor = useRef<PromptEditor | null>(null);
+	/** The blocks the input takes (its insert menu), once it is made with them. */
+	const [insertables, setInsertables] = useState<SlashEntry[]>([]);
 	const [caret, setCaret] = useState<PromptCaret>({ before: '', first: true });
 	const [mentionAt, setMentionAt] = useState(0);
 	const [mentionsClosed, setMentionsClosed] = useState(false);
@@ -264,16 +377,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	}
 
 	pastes.forEach((paste, at) => {
-		const lines = paste.replace(/\n+$/u, '').split('\n');
-		chips.push(
-			<span key={`paste-${at}`} className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
-				<ClipboardList aria-hidden />
-				<span className="ai-chip-label">{pasteLabel(paste)}</span>
-				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={() => actions.unpaste(at)}>
-					×
-				</button>
-			</span>,
-		);
+		chips.push(<PasteChip key={`paste-${at}`} paste={paste} onSave={(text) => actions.editPaste(at, text)} onInline={(text) => actions.inlinePaste(at, text)} onRemove={() => actions.unpaste(at)} />);
 	});
 
 	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
@@ -596,11 +700,31 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				draft={draft}
 				editor={editor}
 				handlers={handlers}
+				onReady={(made) => setInsertables(made.insertables)}
 				// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
 				// article (a word in between goes alone), said once it is done.
 				placeholder={running ? (conversation?.canSteer && !note ? t('插话：它会尽快看到（Enter）') : t('排队：它做完这一轮就发（Enter）')) : t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')}
 			/>
 			<div className="ai-composer-bar">
+				{/* A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes. */}
+				{insertables.length > 0 && (
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<button type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
+								<Hexagon aria-hidden />
+							</button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent side="top" align="start" className="ai-menu">
+							<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
+							{insertables.map((entry) => (
+								<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
+									<span>{entry.label}</span>
+									{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
+								</DropdownMenuItem>
+							))}
+						</DropdownMenuContent>
+					</DropdownMenu>
+				)}
 				<span className="ai-usage">{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}</span>
 				{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
 				<ModelMenu state={state} actions={actions} />

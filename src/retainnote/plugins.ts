@@ -164,6 +164,16 @@ export async function pluginBlocks() {
 }
 
 /**
+ * The plugins' blocks if they have started, without waiting (the AI panel's input: made at once, given them if they
+ * are there; in a window of its own they never start); `blocksReady` settles once they have.
+ */
+export function blocksNow() {
+	if (!started || !retainnotePlugins.get('blocks')) return [];
+	return retainnoteBlocks(retainnotePlugins);
+}
+export const blocksReady = (): Promise<void> => ready;
+
+/**
  * A code block in `language` drawn as the plugin that knows it draws it in the editor (an energy diagram, a molecule,
  * a widget's frame); null when none does, or before they have started.
  */

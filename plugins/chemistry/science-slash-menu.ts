@@ -41,7 +41,8 @@ export function scienceSlashEntries(): SlashEntry[] {
 			description: t('分子结构'),
 			hint: `\`\`\`${entry.info}`,
 			icon: scienceSlashIcon,
-			keywords: [entry.info, 'chem', 'molecule'],
+			// 分子、结构 found too (a chemist types those, not SMILES).
+			keywords: [entry.info, 'chem', 'molecule', t('分子'), t('结构'), t('化学'), 'fenzi', 'jiegou', 'huaxue'],
 			insert: (view: EditorView) => insertScienceBlock(view, entry.info),
 		})),
 		{

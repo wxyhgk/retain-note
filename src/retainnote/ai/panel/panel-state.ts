@@ -777,6 +777,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			else set({ draft: get().draft.replace(/\n+$/u, '') + text, focusAsked: get().focusAsked + 1 });
 		},
 		unpaste: (at: number) => set({ pastes: get().pastes.filter((_, index) => index !== at) }),
+		/** What was pasted at length, changed (its chip opened): emptied, it is not given. */
+		editPaste: (at: number, text: string) => set({ pastes: text.trim() ? get().pastes.map((paste, index) => (index === at ? text : paste)) : get().pastes.filter((_, index) => index !== at) }),
+		/** What was pasted at length, put back in the input as words (after what is written), its chip gone. */
+		inlinePaste: (at: number, text: string) => {
+			const { draft, pastes } = get();
+			set({ draft: draft.trim() ? `${draft.replace(/\s+$/u, '')}\n\n${text}` : text, pastes: pastes.filter((_, index) => index !== at), focusAsked: get().focusAsked + 1 });
+		},
 		/** Other conversations named (@, or dragged in from the list): given with what is said next, each a file of what was said in it. Not this one. */
 		nameChats(chats: ChatRef[]): void {
 			const shown = get().conversation?.id;
