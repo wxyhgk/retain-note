@@ -12,6 +12,7 @@ import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { CapabilityAudit } from '../capabilities/audit.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
+import { OpenCodeCredentials } from './opencode-credentials.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
 import { AiMessages } from '../notify/ai-messages.mjs';
 import { automationNotice } from '../notify/automation-notices.mjs';
@@ -154,6 +155,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		else desktopTurns.delete(session);
 	};
 	const panelModels = new PanelModels(settingsFile);
+	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI › 高级 on).
 	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
@@ -323,7 +325,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, deepseekAccount, acpCatalog, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
+		parts: { aiUsage, conversations, panelModels, deepseekAccount, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

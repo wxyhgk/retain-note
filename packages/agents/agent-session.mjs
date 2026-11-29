@@ -22,6 +22,7 @@ import { redacted } from './redact.mjs';
 import { usageLimitOf } from './usage-limits.mjs';
 import { addTurnUsage, UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
+import { preflightAgent } from './acp-preflight.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -161,13 +162,18 @@ export class AgentSession {
 	/** Resolves once what the last turn changed is listed (#changed). */
 	#listing = Promise.resolve();
 	#forget = () => {};
+	#runtimeRequirements = {};
 
-	/** @param {{ agent: { id: string, name: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
+	/** @param {{ agent: { id: string, name: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
 	constructor({ agent, cwd, slug, models = null, shellSandbox = false, id = randomUUID(), tell = plainTell }) {
 		this.id = id;
 		/** How it tells its agent where the author is (AgentSessions' `tell`). */
 		this.tell = tell;
 		this.agent = { id: agent.id, name: agent.name };
+		this.#runtimeRequirements = {
+			...(typeof agent.nodeRequired === 'string' ? { nodeRequired: agent.nodeRequired } : {}),
+			...(typeof agent.uvRequired === 'string' ? { uvRequired: agent.uvRequired } : {}),
+		};
 		this.cwd = cwd;
 		this.slug = slug;
 		this.models = models;
@@ -357,9 +363,9 @@ export class AgentSession {
 	 * cannot be, the agent then told where what was said is); `inProcess`: how pi is served in this process, if it is.
 	 * @param {string[]} argv
 	 * @param {Record<string, string>} env
-	 * @param {{ again?: boolean, inProcess?: InProcess | null }} [options]
+	 * @param {{ again?: boolean, inProcess?: InProcess | null, runtimeRequirements?: { nodeRequired?: string, uvRequired?: string } }} [options]
 	 */
-	async open(argv, env, { again = false, inProcess = null } = {}) {
+	async open(argv, env, { again = false, inProcess = null, runtimeRequirements = this.#runtimeRequirements } = {}) {
 		if (!argv.length) throw Object.assign(new Error(t('{name} 没有 ACP 命令', { name: this.agent.name })), { statusCode: 400 });
 		if (again) {
 			this.error = '';
@@ -390,6 +396,14 @@ export class AgentSession {
 			exited = new Promise(() => {});
 			this.#connection = app.connect(pi.stream);
 		} else {
+			for (const issue of await preflightAgent(argv, env, runtimeRequirements, { cwd: this.cwd })) {
+				const description = issue.kind === 'agent-missing'
+					? t('当前 PATH 中找不到 {command}；RetainNote 仍会尝试启动，请检查 Agent 是否已安装。', { command: issue.command })
+					: issue.kind === 'runtime-missing'
+						? t('这个 Agent 要求 {runtime} {required}，但当前 PATH 中找不到 {runtime}。', { runtime: issue.runtime, required: issue.required })
+						: t('当前 {runtime} 版本是 {actual}，这个 Agent 要求 {required} 或更新版本。', { runtime: issue.runtime, actual: issue.actual, required: issue.required });
+				this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('Agent 运行环境检查'), description });
+			}
 			const child = spawn(argv[0], argv.slice(1), { cwd: this.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
 			this.#child = child;
 			if (child.pid) this.#forget = endWithServer(child.pid);

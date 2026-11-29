@@ -94,6 +94,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {ReturnType<typeof import('../ai/acp-agent-catalog.mjs').createAcpAgentCatalogCapability>} acpCatalog the official ACP registry's AIs, searched and connected
+ * @property {import('../ai/opencode-credentials.mjs').OpenCodeCredentials} opencodeCredentials reads OpenCode Provider status through its own loopback API
  * @property {import('../ai/deepseek-account.mjs').DeepSeekAccount} deepseekAccount RetainNote's DeepSeek Harness: downloaded, signed in to a DeepSeek account
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered
