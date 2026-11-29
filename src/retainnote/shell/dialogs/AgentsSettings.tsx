@@ -4,10 +4,13 @@ import { t } from '@blog/i18n/index.mjs';
 import { Switch } from '@retainnote/ui/switch';
 import { listAgents, saveAgents, saveGoOnAfterRestart, type AgentsShown } from '../../api/client';
 import { errorText, Status } from './Frame';
+import { AgentLogo } from '../../ai/logos/AgentLogo';
+import { AgentCatalog } from './AgentCatalog';
 
 const ABOUT: Record<string, string> = {
 	claude: t('Claude Code：用 Claude 账号，或者说 Anthropic 接口的服务（DeepSeek、Kimi……）。'),
 	codex: t('Codex：用 ChatGPT 账号。'),
+	'deepseek-harness': t('DeepSeek：用 DeepSeek 账号，在「模型和账号」里登录。'),
 };
 
 /**
@@ -43,12 +46,12 @@ export function AgentsSettings() {
 
 	return (
 		<>
-			<p className="mb-3 text-xs leading-relaxed text-muted-foreground">{t('AI 面板默认用 pi。想在面板里也用 Claude Code 或 Codex，在这里打开：模型菜单的「程序」里就有它们，账号和模型在「模型和账号」里设。')}</p>
+			<p className="mb-3 text-xs leading-relaxed text-muted-foreground">{t('AI 面板默认用 pi。想在面板里也用别的 AI，在这里打开：选 AI 的地方就有它们，账号和模型在「模型和账号」里设。下面还能接入更多。')}</p>
 			<ul id="agents-list" className="grid gap-0.5">
 				{shown?.agents.map((agent) => (
 					<li key={agent.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted" data-agent={agent.id}>
 						<div className="grid min-w-0 gap-0.5">
-							<strong className="text-[13px] font-semibold text-accent-foreground">{agent.name}</strong>
+							<strong className="flex items-center gap-1.5 text-[13px] font-semibold text-accent-foreground"><AgentLogo id={agent.id} name={agent.name} />{agent.name}</strong>
 							<span className="text-xs leading-normal text-muted-foreground">{ABOUT[agent.id] ?? ''}</span>
 						</div>
 						<Switch checked={agent.on} aria-label={t('在 AI 面板里用 {name}', { name: agent.name })} onCheckedChange={(on) => void turn(agent.id, on)} />
@@ -65,6 +68,13 @@ export function AgentsSettings() {
 				</div>
 			)}
 			<Status id="agents-status" {...status} />
+			{/* The official ACP registry's AIs, to connect more (AgentCatalog.tsx). */}
+			{shown && (
+				<AgentCatalog
+					connected={new Set(shown.agents.map((agent) => agent.id))}
+					onConnected={() => void listAgents().then(setShown, () => {})}
+				/>
+			)}
 		</>
 	);
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cancelDeepSeekSignIn, deepseekAccount, installDeepSeek, signInDeepSeek, signOutDeepSeek, type DeepSeekAccountShown } from '../../api/conversations';
-import { Logo } from '../../ai/panel/ModelMenu';
+import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentPanelCard } from './agent-panel-layout';
 
 /** How often what is going on (a download, a sign-in) is asked again. */
@@ -152,7 +152,7 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 	return (
 		<AgentPanelCard
 			data-testid="deepseek-account"
-			icon={<Logo vendor="deepseek" />}
+			icon={<AgentLogo id="deepseek-harness" name="DeepSeek" />}
 			title={
 				<>
 					{t('DeepSeek 账号')}

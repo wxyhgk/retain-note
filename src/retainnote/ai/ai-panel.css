@@ -1037,3 +1037,11 @@ button.ai-download-main:hover, .ai-download-action:hover { background: var(--sur
 .ai-download-info { display: grid; min-width: 0; }
 .ai-download-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-download-size { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+
+/* An AI's logo (logos/AgentLogo.tsx, codeg's images): the dark copy only in the dark theme, hiding the light one after it. */
+.agent-logo { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; }
+.agent-logo img { display: block; width: 100%; height: 100%; }
+.agent-logo-dark { display: none !important; }
+html[data-theme='dark'] .agent-logo-dark { display: block !important; }
+html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
+.agent-logo.is-letter { border-radius: 4px; background: var(--retainnote-fill-2); color: rgb(var(--gray-dark)); font-size: 12px; font-weight: 600; line-height: 1; }
