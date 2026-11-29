@@ -25,6 +25,22 @@ test('a conversation keeps its Pi shell sandbox choice in its record and summary
 	assert.equal(restored.summary().shellSandbox, true);
 });
 
+test('session updates sent before session/new responds are replayed only for the created session', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-early-session-updates-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const adapter = fileURLToPath(new URL('./fixtures/early-session-updates-acp.mjs', import.meta.url));
+	const session = await sessions.start({
+		agent: { id: 'early-updates', name: 'Early updates', acp: `${process.execPath} ${adapter}` },
+		cwd,
+		env: { PATH: process.env.PATH },
+	});
+
+	assert.equal(session.state, 'idle');
+	assert.deepEqual(session.commands.map(({ name }) => name), ['early-command']);
+});
+
 /** A conversation with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs), and every event it sends. */
 async function conversation(t) {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
