@@ -41,6 +41,30 @@ test('session updates sent before session/new responds are replayed only for the
 	assert.deepEqual(session.commands.map(({ name }) => name), ['early-command']);
 });
 
+test('a declared runtime floor is shown as a warning and does not block ACP startup', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-runtime-preflight-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({
+		agent: { ...agent, nodeRequired: '999.0.0' },
+		cwd,
+		env: { PATH: process.env.PATH },
+	});
+	assert.equal(session.state, 'idle');
+	assert.ok(session.items.some((item) => item.kind === 'notice' && /node/iu.test(item.description) && /999\.0\.0/u.test(item.description)));
+});
+
+test('agents without trusted runtime metadata keep the normal startup behavior', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-runtime-no-preflight-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	assert.equal(session.state, 'idle');
+	assert.equal(session.items.some((item) => item.kind === 'notice' && item.title === 'Agent 运行环境检查'), false);
+});
+
 /** A conversation with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs), and every event it sends. */
 async function conversation(t) {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));

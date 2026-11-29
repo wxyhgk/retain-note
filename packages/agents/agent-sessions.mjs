@@ -158,7 +158,7 @@ export class AgentSessions {
 	 * `models`: the service it was started for (panel-models.mjs), whose models are shown: Claude Code's tiers by the
 	 * names of the models they stand for (`main`, `fast`), or pi's models of one service (`provider`), the first of
 	 * them chosen if another was.
-	 * @param {{ agent: { id: string, name: string, acp: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean }} options
+	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean }} options
 	 */
 	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true }) {
 		// The one made ready for these, if it is.
@@ -373,7 +373,7 @@ export class AgentSessions {
 	 * Goes on with a conversation over (read back from chats/, closed, or its agent gone): `agent` started again, its
 	 * session of before loaded; resolves once it can be spoken to. One going on is as it is.
 	 * @param {AgentSession} session
-	 * @param {{ agent: { id: string, name: string, acp: string }, env?: Record<string, string>, models?: object | null }} options
+	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, env?: Record<string, string>, models?: object | null }} options
 	 */
 	wake(session, { agent, env = {}, models = null }) {
 		// Being started already (woken by another request): that one waited for, not a second agent started.
@@ -397,7 +397,14 @@ export class AgentSessions {
 		// it needs: DeepSeek Harness), not given to the agent as a variable.
 		const { RETAINNOTE_PATH_FIRST: first, ...own } = env;
 		const path = [this.binFolder, first, own.PATH ?? (await this.#loginPath())].filter(Boolean).join(delimiter);
-		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, { again, inProcess: this.#inProcess });
+		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, {
+			again,
+			inProcess: this.#inProcess,
+			runtimeRequirements: {
+				...(typeof agent.nodeRequired === 'string' ? { nodeRequired: agent.nodeRequired } : {}),
+				...(typeof agent.uvRequired === 'string' ? { uvRequired: agent.uvRequired } : {}),
+			},
+		});
 		if (this.#closed) {
 			session.close();
 			throw Object.assign(new Error(t('RetainNote 正在停下')), { statusCode: 503 });
