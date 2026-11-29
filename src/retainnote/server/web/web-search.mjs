@@ -62,8 +62,31 @@ async function jsonResponse(fetchImpl, url, options, provider) {
 		throw new WebError(t('{provider} 搜索暂不可用', { provider }));
 	}
 	if (!response.ok) throw new WebError(t('{provider} 搜索返回 HTTP {status}', { provider, status: response.status }));
-	const text = await response.text();
-	if (Buffer.byteLength(text) > MAX_JSON_BYTES) throw new WebError(t('{provider} 搜索结果过大', { provider }));
+	const tooLarge = () => new WebError(t('{provider} 搜索结果过大', { provider }));
+	const declaredBytes = Number(response.headers.get('content-length'));
+	if (Number.isFinite(declaredBytes) && declaredBytes > MAX_JSON_BYTES) {
+		await response.body?.cancel().catch(() => {});
+		throw tooLarge();
+	}
+	const reader = response.body?.getReader();
+	if (!reader) throw new WebError(t('{provider} 搜索结果为空', { provider }));
+	const chunks = [];
+	let totalBytes = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			totalBytes += value.byteLength;
+			if (totalBytes > MAX_JSON_BYTES) {
+				await reader.cancel().catch(() => {});
+				throw tooLarge();
+			}
+			chunks.push(Buffer.from(value));
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const text = Buffer.concat(chunks, totalBytes).toString('utf8');
 	try {
 		return JSON.parse(text);
 	} catch {

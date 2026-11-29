@@ -237,6 +237,25 @@ test('SearXNG is tried after DuckDuckGo fails or returns no results', async () =
 	assert.equal(requests[0].options.headers.accept, 'application/json');
 });
 
+test('oversized SearXNG JSON is rejected while streaming and cancels the response body', async () => {
+	let pulls = 0;
+	let cancelled = false;
+	const responseBody = new ReadableStream({
+		pull(controller) {
+			pulls += 1;
+			controller.enqueue(new Uint8Array(pulls === 1 ? 2 * 1024 * 1024 + 1 : 1));
+		},
+		cancel() { cancelled = true; },
+	}, { highWaterMark: 0 });
+	await assert.rejects(webSearch({ query: 'browser automation' }, {
+		fallbackEndpoint: 'https://search.example/search',
+		readDdg: async () => { throw new Error('rate limited'); },
+		fetchImpl: async () => new Response(responseBody, { status: 200, headers: { 'content-type': 'application/json' } }),
+	}), /SearXNG 搜索结果过大/u);
+	assert.equal(pulls, 1);
+	assert.equal(cancelled, true);
+});
+
 test('GitHub failures continue to DuckDuckGo, and SearXNG rejects non-web or private hits', async () => {
 	const ddgCalls = [];
 	const fallback = await webSearch({ query: 'GitHub browser automation' }, {
