@@ -1,0 +1,535 @@
+import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, shell, session } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
+import { randomBytes } from 'node:crypto';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import type { BrowserAction, BrowserBounds, BrowserTab } from './preload-app.js';
+
+type Place = { x: number; y: number; width: number; height: number };
+type ServerLock = { pid: number; url: string };
+type BrowserTabsPort = {
+	list(): BrowserTab[];
+	create(url?: string): Promise<BrowserTab>;
+	select(id: string): Promise<void>;
+	navigate(id: string, url: string): void;
+	setBounds(id: string, bounds: BrowserBounds | null): void;
+	active(): WebContentsView | null;
+	close(id: string): void;
+	dispose(): void;
+};
+type CdpBridgePort = {
+	tabs(): BrowserTab[];
+	snapshot(id: string): Promise<{ snapshot: string; refs: number; revision: number }>;
+	screenshot(id: string): Promise<{ mediaType: 'image/png'; data: string }>;
+	selection(id: string): Promise<string>;
+	action(id: string, action: BrowserAction): Promise<unknown>;
+};
+
+const here = dirname(fileURLToPath(import.meta.url));
+const SERVER_LOCK = '.retainnote-cache/server.json';
+const SERVER_LOG = '.retainnote-cache/server.log';
+const PREVIOUS_LOG = '.retainnote-cache/server.previous.log';
+const EXIT_LOG = '.retainnote-cache/server-exits.log';
+const SERVE = 'src/retainnote/serve.mjs';
+const LIFELINE = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
+const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const REVIEW_TOKEN = randomBytes(32).toString('hex');
+const trustedContents = new Set<number>();
+let reviewContentsId: number | null = null;
+const childWindows = new Set<BaseWindow>();
+const recentExits: number[] = [];
+let baseWindow: BaseWindow | null = null;
+let retainnoteView: WebContentsView | null = null;
+let tabs: BrowserTabsPort | null = null;
+let cdp: CdpBridgePort | null = null;
+let child: ChildProcess | null = null;
+let currentUrl: URL | null = null;
+let ownedReviewToken: string | null = null;
+let appIsQuitting = false;
+
+function repository(): string | null {
+	if (process.env.RETAINNOTE_REPO) return resolve(process.env.RETAINNOTE_REPO);
+	try {
+		const metadata = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')) as { retainnoteRepo?: string };
+		if (metadata.retainnoteRepo) return resolve(metadata.retainnoteRepo);
+	} catch {}
+	const candidate = resolve(here, '../../..');
+	return existsSync(join(candidate, SERVE)) ? candidate : null;
+}
+
+function configPath(name: string): string {
+	return join(app.getPath('userData'), name);
+}
+
+function readPlace(): Place | null {
+	try {
+		const place = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place;
+		if ([place.x, place.y, place.width, place.height].every(Number.isFinite) && place.width >= 820 && place.height >= 560) return place;
+	} catch {}
+	return null;
+}
+
+function savePlace(): void {
+	if (!baseWindow || baseWindow.isDestroyed()) return;
+	mkdirSync(app.getPath('userData'), { recursive: true });
+	writeFileSync(configPath('windows.json'), JSON.stringify(baseWindow.getBounds()));
+}
+
+function zoomValue(): number {
+	try {
+		const value = Number(readFileSync(configPath('zoom.txt'), 'utf8'));
+		if (ZOOMS.includes(value)) return value;
+	} catch {}
+	return 1;
+}
+
+function setZoom(value: 'in' | 'out' | 'reset' | number): number {
+	const now = retainnoteView?.webContents.getZoomFactor() ?? zoomValue();
+	const next = typeof value === 'number' && Number.isFinite(value)
+		? ZOOMS.reduce((best, size) => Math.abs(size - value) < Math.abs(best - value) ? size : best, ZOOMS[0])
+		: value === 'reset' ? 1
+			: value === 'in' ? ZOOMS.find((size) => size > now + 0.001) ?? now
+				: [...ZOOMS].reverse().find((size) => size < now - 0.001) ?? now;
+	retainnoteView?.webContents.setZoomFactor(next);
+	mkdirSync(app.getPath('userData'), { recursive: true });
+	writeFileSync(configPath('zoom.txt'), String(next));
+	return next;
+}
+
+function trusted(event: IpcMainInvokeEvent): void {
+	if (!trustedContents.has(event.sender.id)) throw new Error('unauthorized desktop IPC');
+}
+
+function installIpc(): void {
+	ipcMain.on('desktop:review-token', (event) => {
+		event.returnValue = trustedContents.has(event.sender.id) && event.sender.id === reviewContentsId ? ownedReviewToken : null;
+	});
+	ipcMain.handle('desktop:window:close', (event) => {
+		trusted(event);
+		baseWindow?.hide();
+	});
+	ipcMain.handle('desktop:window:zoom', (event, value: 'in' | 'out' | 'reset' | number) => {
+		trusted(event);
+		return setZoom(value);
+	});
+	ipcMain.handle('desktop:window:notify', (event, input: { title?: unknown; body?: unknown }) => {
+		trusted(event);
+		if (!Notification.isSupported()) return;
+		new Notification({ title: String(input?.title ?? '').slice(0, 160), body: String(input?.body ?? '').slice(0, 1200) }).show();
+	});
+	ipcMain.handle('desktop:window:choose', async (event, action: 'rescue' | 'wait') => {
+		trusted(event);
+		if (action === 'rescue') return rescue();
+		return startOrReuse();
+	});
+	ipcMain.handle('desktop:browser:list', (event) => { trusted(event); return cdp?.tabs() ?? tabs?.list() ?? []; });
+	ipcMain.handle('desktop:browser:create', async (event, url?: string) => { trusted(event); return (await requireTabs().create(url)).id; });
+	ipcMain.handle('desktop:browser:select', (event, id: string) => { trusted(event); return requireTabs().select(validId(id)); });
+	ipcMain.handle('desktop:browser:navigate', (event, id: string, url: string) => { trusted(event); requireTabs().navigate(validId(id), String(url)); });
+	ipcMain.handle('desktop:browser:bounds', (event, id: string, bounds: BrowserBounds | null) => {
+		trusted(event);
+		if (bounds && ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) throw new Error('invalid bounds');
+		requireTabs().setBounds(validId(id), bounds);
+	});
+	ipcMain.handle('desktop:browser:close', (event, id: string) => { trusted(event); requireTabs().close(validId(id)); });
+	ipcMain.handle('desktop:browser:history', async (event, id: string, action: 'back' | 'forward' | 'reload') => {
+		trusted(event);
+		const manager = requireTabs();
+		await manager.select(validId(id));
+		const view = manager.active();
+		if (!view) throw new Error('tab not found');
+		if (action === 'back' && view.webContents.canGoBack()) view.webContents.goBack();
+		else if (action === 'forward' && view.webContents.canGoForward()) view.webContents.goForward();
+		else if (action === 'reload') view.webContents.reload();
+		else if (action !== 'back' && action !== 'forward') throw new Error('invalid history action');
+	});
+	ipcMain.handle('desktop:browser:action', (event, id: string, action: BrowserAction) => { trusted(event); return requireCdp().action(validId(id), action); });
+	ipcMain.handle('desktop:browser:snapshot', async (event, id: string) => {
+		trusted(event);
+		const tab = requireCdp().tabs().find((entry) => entry.id === validId(id));
+		if (!tab) throw new Error('tab not found');
+		return { ...await requireCdp().snapshot(tab.id), url: tab.url, title: tab.title };
+	});
+	ipcMain.handle('desktop:browser:screenshot', (event, id: string) => { trusted(event); return requireCdp().screenshot(validId(id)); });
+	ipcMain.handle('desktop:browser:selection', (event, id: string) => { trusted(event); return requireCdp().selection(validId(id)); });
+}
+
+function validId(id: string): string {
+	if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/u.test(id)) throw new Error('invalid tab id');
+	return id;
+}
+
+function requireTabs(): BrowserTabsPort {
+	if (!tabs) throw new Error('Browser tabs are not ready');
+	return tabs;
+}
+
+function requireCdp(): CdpBridgePort {
+	if (!cdp) throw new Error('Browser CDP is not ready');
+	return cdp;
+}
+
+function trustedView(): WebContentsView {
+	const view = new WebContentsView({
+		webPreferences: {
+			preload: resolve(here, 'preload-app.js'),
+			contextIsolation: true,
+			sandbox: true,
+			nodeIntegration: false,
+		},
+	});
+	trustedContents.add(view.webContents.id);
+	view.webContents.once('destroyed', () => trustedContents.delete(view.webContents.id));
+	view.webContents.setWindowOpenHandler(({ url }) => {
+		const parsed = new URL(url);
+		if (isOwnWindowUrl(parsed)) {
+			void openOwnWindow(url);
+		} else if (['http:', 'https:'].includes(parsed.protocol)) {
+			void shell.openExternal(url);
+		}
+		return { action: 'deny' };
+	});
+	view.webContents.on('will-navigate', (event, target) => {
+		if (!allowedRetainNoteUrl(target)) event.preventDefault();
+	});
+	return view;
+}
+
+function allowedRetainNoteUrl(value: string): boolean {
+	if (value === pathToFileURL(startPagePath()).href) return true;
+	if (!currentUrl) return false;
+	try {
+		const target = new URL(value);
+		return target.origin === currentUrl.origin && (target.pathname === '/retainnote' || target.pathname === '/retainnote/window');
+	} catch { return false; }
+}
+
+function isOwnWindowUrl(target: URL): boolean {
+	return Boolean(currentUrl && target.origin === currentUrl.origin && target.pathname === '/retainnote/window');
+}
+
+async function openOwnWindow(value: string): Promise<void> {
+	const url = new URL(value);
+	if (!isOwnWindowUrl(url)) return;
+	const width = Math.max(280, Math.min(2400, Number(url.searchParams.get('w')) || 460));
+	const height = Math.max(220, Math.min(1800, Number(url.searchParams.get('h')) || 760));
+	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: true });
+	childWindows.add(window);
+	window.on('closed', () => { childWindows.delete(window); savePlace(); });
+	const view = trustedView();
+	window.contentView.addChildView(view);
+	view.setBounds({ x: 0, y: 0, width, height });
+	const closeFromPage = () => window.close();
+	view.webContents.on('page-title-updated', (_event, title) => { if (title === 'retainnote:close') closeFromPage(); });
+	await view.webContents.loadURL(url.href);
+	view.webContents.setZoomFactor(zoomValue());
+}
+
+function startPagePath(): string {
+	return join(app.getAppPath(), 'static', 'start.html');
+}
+
+function showStartPage(message: string, canRescue: boolean): void {
+	if (!retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+	void retainnoteView.webContents.loadFile(startPagePath()).then(() =>
+		retainnoteView?.webContents.executeJavaScript('window.retainnoteStatus?.(' + JSON.stringify(message) + ',' + JSON.stringify(canRescue) + ')'),
+	);
+}
+
+function readLock(repo: string): ServerLock | null {
+	try {
+		const lock = JSON.parse(readFileSync(join(repo, SERVER_LOCK), 'utf8')) as ServerLock;
+		if (!Number.isSafeInteger(lock.pid) || lock.pid < 1 || typeof lock.url !== 'string') return null;
+		const url = new URL(lock.url);
+		if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)) return null;
+		return lock;
+	} catch { return null; }
+}
+
+function processAlive(pid: number): boolean {
+	try { process.kill(pid, 0); return true; }
+	catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+
+function running(repo: string): ServerLock | null {
+	const lock = readLock(repo);
+	return lock && processAlive(lock.pid) ? lock : null;
+}
+
+function loginEnvironment(): NodeJS.ProcessEnv {
+	const shellPath = process.env.SHELL || '/bin/zsh';
+	const marker = 'retainnote-login-env-5be34';
+	const result = spawnSync(shellPath, ['-lic', "printf '\\0" + marker + "\\0'; env -0"], { encoding: 'buffer', timeout: 15_000, stdio: ['ignore', 'pipe', 'ignore'] });
+	const bytes = result.stdout ?? Buffer.alloc(0);
+	const text = bytes.toString('utf8');
+	const at = text.lastIndexOf('\0' + marker + '\0');
+	if (at >= 0) {
+		const values = text.slice(at + marker.length + 2).split('\0');
+		const environment: NodeJS.ProcessEnv = {};
+		for (const value of values) {
+			const split = value.indexOf('=');
+			if (split > 0) environment[value.slice(0, split)] = value.slice(split + 1);
+		}
+		if (environment.PATH) return environment;
+	}
+	const path = [process.env.HOME && join(process.env.HOME, '.local/bin'), process.env.HOME && join(process.env.HOME, '.cargo/bin'), '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].filter(Boolean).join(':');
+	return { ...process.env, PATH: path };
+}
+
+function nodeExecutable(environment: NodeJS.ProcessEnv): string {
+	const found = (environment.PATH ?? '').split(':').map((folder) => join(folder, 'node')).find((file) => existsSync(file));
+	if (!found) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
+	return found;
+}
+
+function localUrl(value: string): URL {
+	const url = new URL(value);
+	if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)) throw new Error('RetainNote 服务器必须监听本机地址');
+	return url;
+}
+
+async function waitFor(url: URL, milliseconds: number): Promise<void> {
+	const deadline = Date.now() + milliseconds;
+	let lastError: unknown;
+	while (Date.now() < deadline) {
+		try {
+			const result = await fetch(new URL('/api/retainnote/started', url), { signal: AbortSignal.timeout(1200) });
+			if (result.ok && (await result.json() as { started?: string }).started) return;
+		} catch (error) { lastError = error; }
+		await new Promise((resolve) => setTimeout(resolve, 400));
+	}
+	throw new Error('RetainNote 服务器一直没有完成启动' + (lastError instanceof Error ? '：' + lastError.message : ''));
+}
+
+async function startServer(repo: string): Promise<URL> {
+	const folder = join(repo, '.retainnote-cache');
+	mkdirSync(folder, { recursive: true });
+	try { renameSync(join(repo, SERVER_LOG), join(repo, PREVIOUS_LOG)); } catch {}
+	const fd = openSync(join(repo, SERVER_LOG), 'w');
+	const environment = loginEnvironment();
+	const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
+		cwd: repo,
+		env: { ...environment, ASTRO_DEV_BACKGROUND: '1' },
+		stdio: ['pipe', fd, fd],
+	});
+	closeSync(fd);
+	child = processChild;
+	ownedReviewToken = REVIEW_TOKEN;
+	processChild.stdin?.write('retainnote-review ' + REVIEW_TOKEN + '\n');
+	const deadline = Date.now() + 90_000;
+	while (Date.now() < deadline) {
+		if (processChild.exitCode !== null || processChild.signalCode !== null) throw new Error('RetainNote 服务器退出了，查看 .retainnote-cache/server.log');
+		const lock = running(repo);
+		if (lock && lock.pid === processChild.pid) {
+			const url = localUrl(lock.url);
+			currentUrl = url;
+			await waitFor(new URL('retainnote', url), 60_000);
+			monitorServer(processChild, repo);
+			return new URL('retainnote', url);
+		}
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	}
+	processChild.kill();
+	ownedReviewToken = null;
+	throw new Error('RetainNote 服务器未能启动。查看 .retainnote-cache/server.log');
+}
+
+async function startOrReuse(): Promise<void> {
+	const repo = repository();
+	if (!repo || !existsSync(join(repo, SERVE))) {
+		showStartPage('找不到 RetainNote 仓库。请在 RetainNote 仓库中运行 tools/retainnote-electron/build.sh，或设置 RETAINNOTE_REPO。', false);
+		return;
+	}
+	try {
+		let url: URL;
+		const lock = running(repo);
+		if (lock) {
+			ownedReviewToken = null;
+			const base = localUrl(lock.url);
+			url = new URL('retainnote', base);
+			await waitFor(url, 60_000);
+		} else {
+			url = await startServer(repo);
+		}
+		currentUrl = new URL(url.origin);
+		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		showStartPage(message, lastGoodCommit(repo) !== null);
+	}
+}
+
+function lastGoodCommit(repo: string): string | null {
+	try {
+		const value = JSON.parse(readFileSync(join(repo, '.retainnote-cache/last-good.json'), 'utf8')) as { commit?: string };
+		return typeof value.commit === 'string' && /^[a-f0-9]{7,64}$/iu.test(value.commit) ? value.commit : null;
+	} catch { return null; }
+}
+
+function git(repo: string, args: string[]): Buffer {
+	const result = spawnSync('git', ['-C', repo, ...args], { encoding: 'buffer', timeout: 30_000 });
+	if (result.status !== 0) throw new Error((result.stderr ?? Buffer.alloc(0)).toString('utf8').trim() || 'git command failed');
+	return result.stdout ?? Buffer.alloc(0);
+}
+
+async function prepareRescue(repo: string, commit: string): Promise<string> {
+	const rescuePath = join(repo, '.retainnote-cache/rescue');
+	const top = git(repo, ['rev-parse', '--show-toplevel']).toString('utf8').trim();
+	const prefix = git(repo, ['rev-parse', '--show-prefix']).toString('utf8').trim();
+	const tree = commit + ':' + prefix;
+	const archive = git(top, ['archive', '--format=tar', tree]);
+	mkdirSync(rescuePath, { recursive: true });
+	const extractor = spawn('tar', ['-x', '-C', rescuePath], { stdio: ['pipe', 'ignore', 'pipe'] });
+	const errors: Buffer[] = [];
+	extractor.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
+	extractor.stdin?.end(archive);
+	const code = await new Promise<number>((resolve, reject) => {
+		extractor.once('error', reject);
+		extractor.once('close', (status) => resolve(status ?? 1));
+	});
+	if (code !== 0) throw new Error(Buffer.concat(errors).toString('utf8') || '恢复目录解包失败');
+	for (const path of ['blog', 'apps', 'chats', '.retainnote-settings.json', '.retainnote-trash', '.retainnote-local.json', 'node_modules', 'third_party/milkdown']) {
+		const source = join(repo, path);
+		const destination = join(rescuePath, path);
+		if (!existsSync(source)) continue;
+		const { lstatSync, rmSync, symlinkSync } = await import('node:fs');
+		try { rmSync(destination, { recursive: true, force: true }); } catch {}
+		mkdirSync(dirname(destination), { recursive: true });
+		symlinkSync(source, destination, lstatSync(source).isDirectory() ? 'dir' : 'file');
+	}
+	return rescuePath;
+}
+
+async function rescue(): Promise<void> {
+	const repo = repository();
+	const commit = repo && lastGoodCommit(repo);
+	if (!repo || !commit) return showStartPage('还没有记下能正常启动的版本，没法自动退回。', false);
+	showStartPage('正在准备上次能正常启动的版本…', false);
+	try {
+		stopOwnedServer();
+		const rescueRepo = await prepareRescue(repo, commit);
+		process.env.RETAINNOTE_RESCUE = '1';
+		const environment = loginEnvironment();
+		const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
+			cwd: rescueRepo,
+			env: { ...environment, RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
+			stdio: ['pipe', 'ignore', 'ignore'],
+		});
+		child = processChild;
+		ownedReviewToken = REVIEW_TOKEN;
+		processChild.stdin?.write('retainnote-review ' + REVIEW_TOKEN + '\n');
+		const deadline = Date.now() + 90_000;
+		let lock: ServerLock | null = null;
+		while (Date.now() < deadline && processChild.exitCode === null) {
+			lock = running(rescueRepo);
+			if (lock?.pid === processChild.pid) break;
+			await new Promise((resolve) => setTimeout(resolve, 200));
+		}
+		if (!lock || lock.pid !== processChild.pid) throw new Error('安全模式服务器没有启动');
+		const url = new URL('retainnote?safe=rescue', localUrl(lock.url));
+		await waitFor(url, 60_000);
+		currentUrl = new URL(url.origin);
+		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
+		monitorServer(processChild, rescueRepo);
+	} catch (error) {
+		showStartPage(error instanceof Error ? error.message : String(error), false);
+	}
+}
+
+function monitorServer(processChild: ChildProcess, repo: string): void {
+	processChild.once('close', (code, signal) => {
+		if (child !== processChild || appIsQuitting) return;
+		child = null;
+		recentExits.splice(0, recentExits.length, ...recentExits.filter((time) => Date.now() - time < 120_000), Date.now());
+		appendFileSync(join(repo, EXIT_LOG), 'RetainNote 服务器退出：' + (signal ?? code ?? 'unknown') + '\n');
+		if (recentExits.length > 3) {
+			showStartPage('服务器两分钟内多次退出，停止自动重启。查看 .retainnote-cache/server-exits.log。', false);
+			return;
+		}
+		setTimeout(() => void startOrReuse(), 800).unref();
+	});
+}
+
+function stopOwnedServer(): void {
+	const owned = child;
+	child = null;
+	if (!owned || owned.exitCode !== null || owned.signalCode !== null) return;
+	owned.stdin?.end();
+	const timer = setTimeout(() => {
+		if (owned.exitCode === null && owned.signalCode === null) owned.kill('SIGTERM');
+	}, 5000);
+	owned.once('close', () => clearTimeout(timer));
+}
+
+function setupMenu(): void {
+	const template: Electron.MenuItemConstructorOptions[] = [
+		{ role: 'appMenu' },
+		{ role: 'editMenu' },
+		{ label: 'View', submenu: [
+			{ label: '放大', accelerator: 'CmdOrCtrl+=', click: () => { setZoom('in'); } },
+			{ label: '缩小', accelerator: 'CmdOrCtrl+-', click: () => { setZoom('out'); } },
+			{ label: '实际大小', accelerator: 'CmdOrCtrl+0', click: () => { setZoom('reset'); } },
+		] },
+		{ role: 'windowMenu' },
+	];
+	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function attachBrowserServices(window: BaseWindow): Promise<void> {
+	try {
+		const tabsModule = await import(new URL('./browser-tabs.js', import.meta.url).href) as { BrowserTabs: new (window: BaseWindow, options: { WebContentsView: typeof WebContentsView; session: typeof session }) => BrowserTabsPort };
+		const cdpModule = await import(new URL('./cdp-bridge.js', import.meta.url).href) as { CdpBridge: new (tabs: BrowserTabsPort) => CdpBridgePort };
+		tabs = new tabsModule.BrowserTabs(window, { WebContentsView, session });
+		cdp = new cdpModule.CdpBridge(tabs);
+	} catch (error) {
+		console.warn('[retainnote-electron] browser tabs are unavailable:', error instanceof Error ? error.message : String(error));
+	}
+}
+
+function createMainWindow(): void {
+	const saved = readPlace();
+	baseWindow = new BaseWindow({ title: 'RetainNote', width: saved?.width ?? 1440, height: saved?.height ?? 900, ...(saved ? { x: saved.x, y: saved.y } : {}) });
+	retainnoteView = trustedView();
+	reviewContentsId = retainnoteView.webContents.id;
+	baseWindow.contentView.addChildView(retainnoteView);
+	const bounds = baseWindow.getBounds();
+	retainnoteView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+	retainnoteView.webContents.on('did-finish-load', () => retainnoteView?.webContents.setZoomFactor(zoomValue()));
+	baseWindow.on('resize', () => {
+		if (!baseWindow || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+		const { width, height } = baseWindow.getBounds();
+		retainnoteView.setBounds({ x: 0, y: 0, width, height });
+		savePlace();
+	});
+	baseWindow.on('move', savePlace);
+	baseWindow.on('close', (event) => {
+		if (appIsQuitting) return;
+		event.preventDefault();
+		savePlace();
+		baseWindow?.hide();
+	});
+	baseWindow.on('closed', () => { baseWindow = null; retainnoteView = null; });
+	void attachBrowserServices(baseWindow);
+	void startOrReuse();
+}
+
+installIpc();
+setupMenu();
+app.whenReady().then(() => {
+	createMainWindow();
+	app.on('activate', () => {
+		if (!baseWindow || baseWindow.isDestroyed()) createMainWindow();
+		else { baseWindow.show(); baseWindow.focus(); }
+	});
+});
+app.on('before-quit', () => {
+	appIsQuitting = true;
+	savePlace();
+	for (const window of childWindows) if (!window.isDestroyed()) window.destroy();
+	tabs?.dispose();
+	stopOwnedServer();
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
