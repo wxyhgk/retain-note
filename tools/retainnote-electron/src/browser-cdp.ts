@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 export type CdpEventListener = (event: unknown, method: string, params: Record<string, unknown>) => void;
 
 export interface CdpDebugger {
@@ -36,7 +38,6 @@ const CONTEXT_ROLES = new Set([
 	'table', 'row', 'cell', 'columnheader', 'StaticText',
 ]);
 const MAX_TYPE_LENGTH = 4000;
-let nextRefSequence = 1;
 
 function valueOf(value: AxValue | undefined): string {
 	return typeof value?.value === 'string' ? value.value.trim() : '';
@@ -116,6 +117,8 @@ export class BrowserCdp {
 			}
 			this.#refs.clear();
 			const lines: string[] = [];
+				const generation = randomBytes(16).toString('hex');
+				let sequence = 0;
 			const visited = new Set<string>();
 			const visit = (node: AxNode, depth: number) => {
 				if (visited.has(node.nodeId)) return;
@@ -124,8 +127,8 @@ export class BrowserCdp {
 					const role = valueOf(node.role);
 					const name = valueOf(node.name);
 					if (ACTIONABLE_ROLES.has(role) && node.backendDOMNodeId) {
-						if (nextRefSequence > 999_999) throw new Error('Browser element reference generation exhausted');
-						const ref = '@e' + nextRefSequence++;
+						if (sequence >= 999_999) throw new Error('Browser snapshot has too many actionable elements');
+						const ref = `@e${generation}-${++sequence}`;
 						const label = name || '(unlabeled)';
 						this.#refs.set(ref, { nodeId: node.nodeId, backendNodeId: node.backendDOMNodeId, role, name: label });
 						lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(label) + ' [ref=' + ref + ']');

@@ -91,11 +91,14 @@ test('denies browser mutations outside a writable desktop session before making 
 		{ desktop: true, readOnly: true },
 		{ desktop: true, canWrite: () => false },
 	]) {
-		await assert.rejects(operation.execute({ tabId: 'tab-1', ref: '@e1' }, context), { statusCode: 403 });
+		await assert.rejects(operation.execute({ tabId: 'tab-1', ref: '@e' + 'a'.repeat(32) + '-1' }, context), { statusCode: 403 });
 	}
 	assert.equal(requests.length, 0);
-	await operation.execute({ tabId: 'tab-1', ref: '@e1' }, { desktop: true, canWrite: () => true });
-	assert.deepEqual(JSON.parse(requests[0].options.body), { action: 'click', tabId: 'tab-1', ref: '@e1' });
+	await assert.rejects(operation.execute({ tabId: 'tab-1', ref: '@e1' }, { desktop: true, canWrite: () => true }), { statusCode: 400 });
+	assert.equal(requests.length, 0);
+	const ref = '@e' + 'a'.repeat(32) + '-1';
+	await operation.execute({ tabId: 'tab-1', ref }, { desktop: true, canWrite: () => true });
+	assert.deepEqual(JSON.parse(requests[0].options.body), { action: 'click', tabId: 'tab-1', ref });
 });
 
 test('click and type are confirm-only writes in the shared capability registry', async () => {
@@ -118,7 +121,7 @@ test('click and type are confirm-only writes in the shared capability registry',
 	const click = registry.list().find(({ id }) => id === 'browser.click');
 	assert.equal(click.access, 'write');
 	assert.equal(click.permission, 'confirm');
-	await assert.rejects(registry.invoke('browser.click', { tabId: 'tab-1', ref: '@e1' }, { desktop: true }, { readOnly: true }), { code: 'denied' });
+	await assert.rejects(registry.invoke('browser.click', { tabId: 'tab-1', ref: '@e' + 'a'.repeat(32) + '-1' }, { desktop: true }, { readOnly: true }), { code: 'denied' });
 	assert.equal(approvals.length, 0);
 });
 

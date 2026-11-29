@@ -21,7 +21,7 @@ export type CdpBridgeRequest =
 	| { action: 'click'; tabId?: string; ref: string }
 	| { action: 'type' | 'fill'; tabId?: string; ref: string; text: string };
 
-const REF = /^@e[1-9][0-9]{0,5}$/u;
+const REF = /^@e[0-9a-f]{32}-[1-9][0-9]{0,5}$/u;
 
 function record(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid browser bridge request');

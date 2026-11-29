@@ -3,7 +3,7 @@ import { isBlockedHost, WebError } from '../web/web-fetch.mjs';
 
 const TOKEN = /^[a-f0-9]{64}$/u;
 const TAB_ID = /^[a-z0-9_-]{1,80}$/iu;
-const ELEMENT_REF = /^@e[1-9][0-9]{0,5}$/u;
+const ELEMENT_REF = /^@e[0-9a-f]{32}-[1-9][0-9]{0,5}$/u;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const MAX_TREE_CHARS = 24_000;
 const MAX_TITLE_CHARS = 500;
@@ -20,7 +20,7 @@ const TYPE_INPUT = {
 	type: 'object',
 	properties: {
 		tabId: { type: 'string', pattern: TAB_ID.source, maxLength: 80 },
-		ref: { type: 'string', pattern: ELEMENT_REF.source, maxLength: 12 },
+		ref: { type: 'string', pattern: ELEMENT_REF.source, maxLength: 48 },
 		text: { type: 'string', maxLength: MAX_TEXT_CHARS },
 	},
 	required: ['tabId', 'ref', 'text'],
