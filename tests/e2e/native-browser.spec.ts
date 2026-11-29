@@ -158,3 +158,37 @@ test('the Electron browser manages tabs, shares selection and yields its native 
 	await openSettings(page, 'theme');
 	await expect.poll(actions).toContainEqual(expect.objectContaining({ kind: 'bounds', args: ['tab-2', null] }));
 });
+
+test('the Electron app opens on a ready browser when it has no tabs yet', async ({ page }) => {
+	await page.addInitScript(() => {
+		const tabs: Array<{ id: string; title: string; url: string; active: boolean }> = [];
+		const actions: string[] = [];
+		Object.assign(window, {
+			browserActions: actions,
+			retainNoteDesktop: {
+				platform: 'electron',
+				reviewToken: 'test-review-token',
+				window: { async close() {}, async setZoom() { return 1; }, async notify() {} },
+				browser: {
+					async listTabs() { return tabs.map((tab) => ({ ...tab })); },
+					async createTab() {
+						const id = 'tab-1';
+						tabs.push({ id, title: '', url: 'about:blank', active: true });
+						actions.push('create');
+						return id;
+					},
+					async selectTab() {}, async navigate() {}, async setBounds() {}, async history() {},
+					async action() { return {}; }, async snapshot() { return { url: '', title: '', tree: '' }; },
+					async screenshot() { return { mediaType: 'image/png', data: '' }; }, async selection() { return ''; },
+					async closeTab() {},
+				},
+			},
+		});
+	});
+	await openRetainNote(page);
+	await expect(page.locator(TAB)).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#side-own-web-browser')).toBeVisible();
+	await expect(page.getByRole('combobox', { name: '浏览器标签' })).toHaveValue('tab-1');
+	await expect(page.locator('#side-own-web-browser input[aria-label="网址"]')).toBeVisible();
+	await expect.poll(() => page.evaluate(() => (window as Window & { browserActions?: string[] }).browserActions)).toContain('create');
+});

@@ -35,6 +35,7 @@ function ElectronBrowser({ attach, pane }: { attach(text: string): void; pane: H
 	const [addressValue, setAddressValue] = useState('');
 	const [error, setError] = useState('');
 	const [busy, setBusy] = useState(false);
+	const initialTab = useRef<Promise<void> | null>(null);
 	const bridge = desktopBridge();
 	if (bridge?.platform !== 'electron') return null;
 	const browser = bridge.electron.browser;
@@ -42,6 +43,13 @@ function ElectronBrowser({ attach, pane }: { attach(text: string): void; pane: H
 
 	async function refresh() {
 		try {
+			if (!initialTab.current) {
+				initialTab.current = (async () => {
+					if ((await browser.listTabs()).length === 0) await browser.createTab();
+				})();
+			}
+			try { await initialTab.current; }
+			catch (reason) { initialTab.current = null; throw reason; }
 			const next = await browser.listTabs();
 			setTabs(next);
 			const active = next.find(({ active }) => active);
@@ -225,18 +233,19 @@ function TauriBrowser({ send, shareSelection, pane }: { send(action: TauriAction
 	</>;
 }
 
-export function registerNativeBrowser(register: (panel: RetainNotePanel) => void, attach: (text: string) => void): void {
+export function registerNativeBrowser(register: (panel: RetainNotePanel) => void, attach: (text: string) => void, open?: (panel: RetainNotePanel) => void): void {
 	const bridge = desktopBridge();
 	if (!bridge) return;
 	if (bridge.platform === 'electron') {
-		register({
+		const panel: RetainNotePanel = {
 			key: 'web-browser', label: t('浏览器'),
 			draw(pane) {
 				const root = retainnoteRoot(pane, 'native-browser');
 				root.render(<ElectronBrowser attach={attach} pane={pane} />);
 				return () => root.unmount();
 			},
-		});
+		};
+		(open ?? register)(panel);
 		return;
 	}
 	const send = (action: TauriAction) => bridge.invoke('sidebar_browser', { action }) as Promise<TauriBrowserState>;

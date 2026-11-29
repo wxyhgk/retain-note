@@ -8,7 +8,7 @@ import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { BrowserAction, BrowserBounds, BrowserTab } from './preload-app.js';
+import type { BrowserAction, BrowserBounds, BrowserTab } from './preload-app.cjs';
 
 type Place = { x: number; y: number; width: number; height: number };
 type ServerLock = { pid: number; url: string };
@@ -222,7 +222,7 @@ function requireCdp(): CdpBridgePort {
 function trustedView(): WebContentsView {
 	const view = new WebContentsView({
 		webPreferences: {
-			preload: resolve(here, 'preload-app.js'),
+			preload: resolve(here, 'preload-app.cjs'),
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
