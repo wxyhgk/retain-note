@@ -23,14 +23,25 @@ export function retainnoteBlogRoot(projectRoot) {
  * only while the mark is the same, so it never shows what is no longer on disk.
  */
 export async function pageVersion(blogRoot, slug) {
-	const hash = createHash('sha256');
-	for (const name of await names(blogRoot)) {
-		if (SLUG_PATTERN.test(name)) hash.update(`${name}\0${await mark(join(blogRoot, name, 'index.md'))}\n`);
+	return (await pageVersions(blogRoot, [slug]))[slug];
+}
+
+/** The page's snapshot marks for many articles, sharing the sidebar-index scan between them. */
+export async function pageVersions(blogRoot, slugs, { listNames = names, markFile = mark } = {}) {
+	const indexHash = createHash('sha256');
+	for (const name of await listNames(blogRoot)) {
+		if (SLUG_PATTERN.test(name)) indexHash.update(`${name}\0${await markFile(join(blogRoot, name, 'index.md'))}\n`);
 	}
-	hash.update('\0\0');
-	const seen = await addFolder(hash, articleBundlePaths(blogRoot, slug).directory, '', 0);
-	hash.update(`\0${seen}`);
-	return hash.digest('base64url').slice(0, 22);
+	const indexMark = indexHash.digest('base64url');
+	const entries = await Promise.all([...new Set(slugs)].map(async (slug) => {
+		const hash = createHash('sha256');
+		hash.update(indexMark);
+		hash.update('\0\0');
+		const seen = await addFolder(hash, articleBundlePaths(blogRoot, slug).directory, '', 0, listNames, markFile);
+		hash.update(`\0${seen}`);
+		return [slug, hash.digest('base64url').slice(0, 22)];
+	}));
+	return Object.fromEntries(entries);
 }
 
 async function names(folder) {
@@ -53,14 +64,14 @@ async function mark(file) {
 }
 
 /** Adds what is in `folder` (`path` within the article) to `hash`; how many entries it saw. */
-async function addFolder(hash, folder, path, seen) {
-	for (const name of await names(folder)) {
+async function addFolder(hash, folder, path, seen, listNames = names, markFile = mark) {
+	for (const name of await listNames(folder)) {
 		if (seen >= MAX_FILES) return seen + 1;
 		const entryPath = path ? `${path}/${name}` : name;
-		const entryMark = await mark(join(folder, name));
+		const entryMark = await markFile(join(folder, name));
 		hash.update(`${entryPath}\0${entryMark}\n`);
 		seen += 1;
-		if (entryMark.startsWith('d')) seen = await addFolder(hash, join(folder, name), entryPath, seen);
+		if (entryMark.startsWith('d')) seen = await addFolder(hash, join(folder, name), entryPath, seen, listNames, markFile);
 	}
 	return seen;
 }

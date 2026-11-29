@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { pageVersion } from './page-version.mjs';
+import { pageVersion, pageVersions } from './page-version.mjs';
 
 test('the mark changes with the open article’s files and with any article’s index.md, and only then', async (t) => {
 	const blog = mkdtempSync(join(tmpdir(), 'page-version-'));
@@ -43,4 +43,39 @@ test('the mark changes with the open article’s files and with any article’s 
 	write('third/index.md', '---\ntitle: 新\n---\n');
 	assert.notEqual(await pageVersion(blog, 'other'), await pageVersion(blog, 'third'));
 	assert.match(await pageVersion(blog, 'missing'), /^[\w-]{22}$/u);
+});
+
+test('batch marks share one index listing and one mark per article index', async (t) => {
+	const blog = mkdtempSync(join(tmpdir(), 'page-version-batch-'));
+	t.after(() => rmSync(blog, { recursive: true, force: true }));
+	for (let index = 0; index < 40; index += 1) {
+		const folder = join(blog, `article-${index}`);
+		mkdirSync(folder);
+		writeFileSync(join(folder, 'index.md'), `# Article ${index}`);
+		writeFileSync(join(folder, 'asset.txt'), `asset ${index}`);
+	}
+
+	let rootListings = 0;
+	const rootIndexMarks = [];
+	const versions = await pageVersions(blog, Array.from({ length: 40 }, (_, index) => `article-${index}`), {
+		listNames: async (folder) => {
+			if (folder === blog) rootListings += 1;
+			return readdirSync(folder);
+		},
+		markFile: async (file) => {
+			if (basename(file) === 'index.md' && dirname(dirname(file)) === blog) rootIndexMarks.push(file);
+			const info = lstatSync(file);
+			return `${info.isDirectory() ? 'd' : info.isSymbolicLink() ? 'l' : 'f'}${info.size}:${info.mtimeMs}`;
+		},
+	});
+
+	assert.equal(Object.keys(versions).length, 40);
+	assert.equal(rootListings, 1);
+	assert.equal(rootIndexMarks.length, 80, 'one shared sidebar-index scan plus each article’s own snapshot scan');
+	assert.equal(versions['article-0'], await pageVersion(blog, 'article-0'));
+	assert.notEqual(versions['article-0'], versions['article-1']);
+
+	writeFileSync(join(blog, 'article-17', 'index.md'), '# Changed title');
+	const changed = await pageVersions(blog, Array.from({ length: 40 }, (_, index) => `article-${index}`));
+	assert.notEqual(changed['article-0'], versions['article-0']);
 });
