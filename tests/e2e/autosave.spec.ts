@@ -26,6 +26,24 @@ test('⌘S right after typing saves what was just typed', async ({ page }) => {
 	expect(savedMarkdown()).toContain('结尾段落。马上保存');
 });
 
+test('unsaved and failed-save status stays visible in a narrow window', async ({ page }) => {
+	await openRetainNote(page, { autosaveDelay: 250 });
+	await page.route(`**/api/retainnote/articles/${slug}`, async (route) => {
+		if (route.request().method() === 'PUT') {
+			await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: '测试保存失败' }) });
+			return;
+		}
+		await route.continue();
+	});
+	await editor(page).getByText(/^结尾段落。/).click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('保留修改');
+	await expect(saveStatus(page)).toContainText('测试保存失败，稍后自动重试');
+	await page.setViewportSize({ width: 640, height: 760 });
+	await expect(saveStatus(page)).toBeVisible();
+	await expect(saveStatus(page)).toContainText('测试保存失败，稍后自动重试');
+});
+
 test('what is typed while a save is under way is saved next', async ({ page }) => {
 	await openRetainNote(page, { autosaveDelay: 300 });
 	let release!: () => void;

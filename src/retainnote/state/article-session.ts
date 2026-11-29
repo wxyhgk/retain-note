@@ -17,6 +17,7 @@ export type SaveState =
 	| { kind: 'reviewing' }
 	| { kind: 'conflict' }
 	| { kind: 'failed'; message: string }
+	| { kind: 'blocked'; message: string }
 	/** The editor could not show the article; its properties can still be edited. */
 	| { kind: 'unshown'; message: string };
 
@@ -146,6 +147,7 @@ export class ArticleSession {
 	#diskCheck: Promise<void> = Promise.resolve();
 	#properties: ArticleProperties | null = null;
 	#propertiesValid = true;
+	#propertiesError: string | null = null;
 	#state: SaveState['kind'] = 'loading';
 	/**
 	 * The last change on disk merged in: the body as it then was in the editor, and that body without what came in
@@ -185,6 +187,7 @@ export class ArticleSession {
 	async reload(): Promise<void> {
 		const slug = this.slug;
 		if (!slug) return;
+		if ((this.#state === 'reviewing' || this.#deciding) && !(await this.saveBeforeLeaving())) return;
 		const sequence = ++this.#sequence;
 		this.#setState({ kind: 'loading' });
 		const article = await this.#api.getArticle(slug);
@@ -194,16 +197,22 @@ export class ArticleSession {
 
 	async open(slug: string, { discard = false } = {}): Promise<void> {
 		const request = ++this.#openRequest;
+		const protectedReview = this.#state === 'reviewing' || Boolean(this.#deciding);
 		const stay = () => {
 			if (request !== this.#openRequest || this.#fetchingPage !== this.#sequence) return;
 			this.#fetchingPage = null;
 			if (this.#state === 'loading') this.#setState({ kind: this.#store.current.dirty ? 'dirty' : 'loaded' });
 		};
-		if (this.slug === slug || (!discard && !(await this.saveBeforeLeaving()))) {
+		if ((this.#state === 'reviewing' || this.#deciding) && !(await this.saveBeforeLeaving())) {
+			stay();
+			return;
+		}
+		if (this.slug === slug || (!discard && !protectedReview && !(await this.saveBeforeLeaving()))) {
 			stay();
 			return;
 		}
 		if (request !== this.#openRequest) return;
+		const sourceBeforeFetch = this.#store.current.source;
 		const sequence = ++this.#sequence;
 		this.#fetchingPage = sequence;
 		this.#setState({ kind: 'loading' });
@@ -220,8 +229,8 @@ export class ArticleSession {
 			return;
 		}
 		if (request !== this.#openRequest || sequence !== this.#sequence) return;
-		// Typed while the article was on its way: saved before it goes.
-		if (!discard && this.hasUnsavedEdits()) await this.#autosave.flush();
+		// Discard applies to edits already present when loading starts; edits made while the target is loading are new.
+		if (this.hasUnsavedEdits() && (!discard || this.#store.current.source !== sourceBeforeFetch)) await this.#autosave.flush();
 		if (request !== this.#openRequest || sequence !== this.#sequence) return;
 		this.#fetchingPage = null;
 		await this.#present(article, sequence, false);
@@ -265,10 +274,14 @@ export class ArticleSession {
 			this.#store.updateSource(updateRetainNoteFrontmatter(source, properties));
 		} catch (error) {
 			this.#propertiesValid = false;
-			return error instanceof Error ? error.message : t('页面属性无效');
+			const message = error instanceof Error ? error.message : t('页面属性无效');
+			this.#propertiesError = message;
+			this.#setState({ kind: 'blocked', message });
+			return message;
 		}
 		this.#properties = properties;
 		this.#propertiesValid = true;
+		this.#propertiesError = null;
 		this.#host.retitled(properties.title || article.slug);
 		this.#noteEdit();
 		return null;
@@ -288,11 +301,14 @@ export class ArticleSession {
 
 	/** Before the author leaves this article: saves it, or asks to let the edits go if it cannot. */
 	async saveBeforeLeaving(): Promise<boolean> {
-		// Conflicts not chosen on yet: both kept, saved as any edit.
-		if (this.#deciding) {
-			this.#host.stopResolving();
-			await this.#deciding;
+		this.#host.settle();
+		// A review's accepted changes do not enter the session until its last item is decided.
+		if (this.#state === 'reviewing' && !this.#deciding) {
+			this.#host.toast(t('请先完成当前改动审阅，再切换页面；已接受的内容会保留在当前页面。'));
+			return false;
 		}
+		// Keep the current page and conflict controls in place until every conflict has an explicit choice.
+		while (this.#deciding) await this.#deciding;
 		if (!this.hasUnsavedEdits() || (await this.#autosave.flush())) return true;
 		return this.#host.confirm(t('当前页面没能保存，切换后未保存的改动会丢失。确定吗？'));
 	}
@@ -430,6 +446,7 @@ export class ArticleSession {
 		this.#store.updateSource(source);
 		this.#properties = properties;
 		this.#propertiesValid = true;
+		this.#propertiesError = null;
 		this.#autosave.cancel();
 		// The properties shown are this article's before its body is: what is
 		// typed in them belongs to it, even should the body fail to show.
@@ -455,9 +472,12 @@ export class ArticleSession {
 		// Conflicts being chosen on: under review till they are, saved after.
 		if (this.#deciding) return;
 		if (this.#store.current.dirty) {
-			if (this.#state !== 'saving') this.#setState({ kind: 'dirty' });
+			if (this.#state !== 'saving') {
+				if (!this.#propertiesValid) this.#setState({ kind: 'blocked', message: this.#propertiesError ?? t('页面属性无效') });
+				else this.#setState({ kind: 'dirty' });
+			}
 			this.#autosave.changed();
-		} else if (this.#state === 'dirty') {
+		} else if (this.#state === 'dirty' || this.#state === 'blocked') {
 			this.#setState({ kind: 'saved' });
 		}
 	}
@@ -565,6 +585,7 @@ export class ArticleSession {
 		const properties = merge.properties === 'mine' && typed ? typed : article.properties;
 		this.#properties = properties;
 		this.#propertiesValid = true;
+		this.#propertiesError = null;
 		this.#autosave.cancel();
 		this.#host.opened({ article, properties });
 		const shown = parseRetainNoteDocument(mine).body.raw;

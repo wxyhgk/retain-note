@@ -14,6 +14,7 @@ export function saveStateText(state: SaveState): { text: string; tone: 'saved' |
 		case 'reviewing': return { text: t('改动待审阅'), tone: 'review' };
 		case 'conflict': return { text: t('页面在磁盘上被修改，暂停自动保存'), tone: 'error' };
 		case 'failed': return { text: t('{message}，稍后自动重试', { message: state.message }), tone: 'error' };
+		case 'blocked': return { text: t('属性有误，修正后才能保存：{message}', { message: state.message }), tone: 'error' };
 		case 'unshown': return { text: state.message, tone: 'error' };
 	}
 }
