@@ -61,12 +61,38 @@ test('a later snapshot never reuses an element reference from an earlier snapsho
 	const browser = new BrowserCdp({ debugger: debuggerPort });
 	try {
 		const first = await browser.snapshot();
-		assert.match(first.snapshot, /ref=@e1/u);
+		const firstRef = first.snapshot.match(/ref=(@e[0-9]+)/u)?.[1];
+		assert.ok(firstRef);
 		const second = await browser.snapshot();
-		assert.match(second.snapshot, /ref=@e2/u);
-		await assert.rejects(browser.click('@e1'), /reference expired/u);
-		assert.deepEqual(await browser.click('@e2'), { clicked: '@e2', role: 'button', name: 'Continue' });
+		const secondRef = second.snapshot.match(/ref=(@e[0-9]+)/u)?.[1];
+		assert.ok(secondRef);
+		assert.notEqual(firstRef, secondRef);
+		await assert.rejects(browser.click(firstRef), /reference expired/u);
+		assert.deepEqual(await browser.click(secondRef), { clicked: secondRef, role: 'button', name: 'Continue' });
 	} finally {
 		browser.dispose();
+	}
+});
+
+test('a recreated browser controller does not reuse an earlier reference', async () => {
+	const debuggerPort = new FakeDebugger();
+	const firstBrowser = new BrowserCdp({ debugger: debuggerPort });
+	const first = await firstBrowser.snapshot();
+	firstBrowser.dispose();
+
+	const secondBrowser = new BrowserCdp({ debugger: debuggerPort });
+	try {
+		const second = await secondBrowser.snapshot();
+		assert.match(first.snapshot, /ref=@e[0-9]+/u);
+		assert.match(second.snapshot, /ref=@e[0-9]+/u);
+		const firstRef = first.snapshot.match(/ref=(@e[0-9]+)/u)?.[1];
+		const secondRef = second.snapshot.match(/ref=(@e[0-9]+)/u)?.[1];
+		assert.ok(firstRef);
+		assert.ok(secondRef);
+		assert.notEqual(firstRef, secondRef);
+		await assert.rejects(secondBrowser.click(firstRef), /reference expired/u);
+		assert.deepEqual(await secondBrowser.click(secondRef), { clicked: secondRef, role: 'button', name: 'Continue' });
+	} finally {
+		secondBrowser.dispose();
 	}
 });

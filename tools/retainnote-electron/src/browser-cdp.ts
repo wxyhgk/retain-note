@@ -36,6 +36,7 @@ const CONTEXT_ROLES = new Set([
 	'table', 'row', 'cell', 'columnheader', 'StaticText',
 ]);
 const MAX_TYPE_LENGTH = 4000;
+let nextRefSequence = 1;
 
 function valueOf(value: AxValue | undefined): string {
 	return typeof value?.value === 'string' ? value.value.trim() : '';
@@ -62,9 +63,6 @@ function quote(value: string): string {
 export class BrowserCdp {
 	#debugger: CdpDebugger;
 	#refs = new Map<string, RefEntry>();
-	// Ref IDs are never reused during this controller's lifetime, so a caller
-	// holding an older snapshot cannot accidentally target a newer element.
-	#nextRefSequence = 1;
 	#revision = 0;
 	#queue: Promise<unknown> = Promise.resolve();
 	#onMessage: CdpEventListener;
@@ -126,8 +124,8 @@ export class BrowserCdp {
 					const role = valueOf(node.role);
 					const name = valueOf(node.name);
 					if (ACTIONABLE_ROLES.has(role) && node.backendDOMNodeId) {
-					if (this.#nextRefSequence > 999_999) throw new Error('Browser element reference generation exhausted');
-					const ref = '@e' + this.#nextRefSequence++;
+						if (nextRefSequence > 999_999) throw new Error('Browser element reference generation exhausted');
+						const ref = '@e' + nextRefSequence++;
 						const label = name || '(unlabeled)';
 						this.#refs.set(ref, { nodeId: node.nodeId, backendNodeId: node.backendDOMNodeId, role, name: label });
 						lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(label) + ' [ref=' + ref + ']');
