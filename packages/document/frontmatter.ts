@@ -113,7 +113,7 @@ function validateProperties(properties: ArticleProperties): void {
  * clipped page is from (`source:`, `site:`), set, or taken out when empty; the
  * rest of the text byte for byte as it was (the tree's moves change nothing else).
  */
-export function setFrontmatterField(source: string, key: 'parent' | 'order' | 'database' | 'type' | 'source' | 'site', value: string | number | null): string {
+export function setFrontmatterField(source: string, key: 'parent' | 'order' | 'database' | 'type' | 'source' | 'site' | 'retainnoteId' | 'retainnoteCreateDigest', value: string | number | null): string {
 	const document = parseRetainNoteDocument(source);
 	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
 	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';

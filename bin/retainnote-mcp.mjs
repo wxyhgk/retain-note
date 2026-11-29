@@ -3,12 +3,16 @@
 // schema (src/retainnote/ops/operations.mjs). Messages are JSON-RPC 2.0, one per line; stdout carries them
 // alone, anything else goes to stderr. Registered for Claude Code in the project's .mcp.json.
 import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ownEnv } from '../src/retainnote/server/own-names.mjs';
+import { cacheFolder, ownEnv } from '../src/retainnote/server/own-names.mjs';
 
 import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
+import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const packageVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const path = { type: 'string', description: 'Absolute path in the live RetainNote control tree.' };
 const controls = [
 	['list', 'List live RetainNote control nodes. Start at /.', { path }, []],
@@ -19,17 +23,101 @@ const controls = [
 	name: 'control_' + method, description, input: { type: 'object', properties, required, additionalProperties: false },
 	run: (ops, args) => ops.controlTree(method, args),
 }));
-const tools = ownEnv('MCP_CONTROLS_ONLY') === '1' ? controls : [...OPERATIONS, ...controls];
+const controlsOnly = ownEnv('MCP_CONTROLS_ONLY') === '1';
+const notesOnly = ownEnv('MCP_NOTES_ONLY') === '1';
+const noteOutput = {
+	type: 'object',
+	properties: {
+		uri: { type: 'string' }, id: { type: 'string' }, slug: { type: 'string' }, title: { type: 'string' },
+		body: { type: 'string' }, properties: { type: 'object' }, problems: { type: 'array' },
+	},
+	required: ['uri', 'id', 'slug', 'title', 'body', 'properties', 'problems'], additionalProperties: false,
+};
+const notesTools = [
+	{
+		name: 'notes.create',
+		description: 'Create a draft RetainNote note and return its stable note:// URI. A parent can be another note URI. Supply the same idempotencyKey when retrying this exact request.',
+		input: {
+			type: 'object',
+			properties: {
+				title: { type: 'string', minLength: 1, maxLength: 500 },
+				body: { type: 'string', maxLength: 1_000_000 },
+				parent: { type: 'string', pattern: '^note://' },
+				description: { type: 'string', maxLength: 5000 },
+				tags: { type: 'array', items: { type: 'string', maxLength: 100 }, maxItems: 100 },
+				idempotencyKey: { type: 'string', minLength: 1, maxLength: 200, pattern: '^[A-Za-z0-9._~:-]+$' },
+			},
+			required: ['title', 'idempotencyKey'], additionalProperties: false,
+		},
+		output: noteOutput,
+		run: (ops, args) => ledgerFor(ops).run(args.idempotencyKey, 'notes.create', args, ({ digest }) => ops.createNote({ ...args, id: idempotencyUuid(args.idempotencyKey, 'notes.create'), requestDigest: digest })),
+	},
+	{
+		name: 'notes.search',
+		description: 'Search note titles and text. Results include stable note:// URIs and a query-bound cursor for the next page.',
+		input: {
+			type: 'object',
+			properties: {
+				query: { type: 'string', minLength: 1, maxLength: 2000 },
+				limit: { type: 'integer', minimum: 1, maximum: 100 },
+				cursor: { type: 'string', maxLength: 500 },
+			},
+			required: ['query'], additionalProperties: false,
+		},
+		output: {
+			type: 'object',
+			properties: {
+				results: { type: 'array', items: { type: 'object', properties: { uri: { type: 'string' }, slug: { type: 'string' }, title: { type: 'string' } }, required: ['uri', 'slug', 'title'], additionalProperties: true } },
+				nextCursor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+			},
+			required: ['results', 'nextCursor'], additionalProperties: false,
+		},
+		run: (ops, args) => ops.searchNotes(args),
+	},
+	{
+		name: 'notes.get',
+		description: 'Read one note by its note:// URI.',
+		input: { type: 'object', properties: { uri: { type: 'string', pattern: '^note://' } }, required: ['uri'], additionalProperties: false },
+		output: noteOutput,
+		run: (ops, args) => ops.getNote(args),
+	},
+	{
+		name: 'notes.update',
+		description: 'Update note body or properties. The same idempotencyKey can safely retry the exact request.',
+		input: {
+			type: 'object',
+			properties: {
+				uri: { type: 'string', pattern: '^note://' },
+				body: { type: 'string', maxLength: 1_000_000 },
+				title: { type: 'string', minLength: 1, maxLength: 500 },
+				description: { type: 'string', maxLength: 5000 },
+				tags: { type: 'array', items: { type: 'string', maxLength: 100 }, maxItems: 100 },
+				idempotencyKey: { type: 'string', minLength: 1, maxLength: 200, pattern: '^[A-Za-z0-9._~:-]+$' },
+			},
+			required: ['uri', 'idempotencyKey'],
+			anyOf: [{ required: ['body'] }, { required: ['title'] }, { required: ['description'] }, { required: ['tags'] }],
+			additionalProperties: false,
+		},
+		output: noteOutput,
+		run: (ops, args) => ledgerFor(ops).run(args.idempotencyKey, 'notes.update', args, () => ops.updateNote(args)),
+	},
+];
+const tools = controlsOnly ? controls : notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
 let ops;
+let idempotency;
 
 function operations() {
 	return ops ??= import('../src/retainnote/ops/retainnote-ops.mjs').then(({ createRetainNoteOps }) => createRetainNoteOps({ root }));
+}
+function ledgerFor(operations) {
+	return idempotency ??= new IdempotencyLedger(cacheFolder(operations.cacheRoot, 'mcp-idempotency.json'));
 }
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const INSTRUCTIONS = [
 	'「计算化学手记」博客的页面：每篇是 blog/<文件夹名>/index.md（普通 Markdown，开头 YAML 属性）。',
 	'页面可以挂在别的页面下面（属性 parent），组成一棵树；新建的都是草稿。',
 	'写作约定见 blog/AGENTS.md。改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
+	'Agent API 另有 notes.create、notes.search、notes.get、notes.update；note:// URI 指向笔记。notes.create/update 必须带 idempotencyKey，重试同一请求时复用原 key。',
 ].join('\n');
 
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -44,15 +132,37 @@ async function handle(message) {
 			const asked = params?.protocolVersion;
 			return reply(id, {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
-				capabilities: { tools: {} },
-				serverInfo: { name: 'retainnote', version: '1.0.0' },
+				capabilities: { tools: {}, ...(!controlsOnly ? { resources: { subscribe: false, listChanged: false } } : {}) },
+				serverInfo: { name: 'retainnote', version: packageVersion },
 				instructions: INSTRUCTIONS,
 			});
 		}
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: tools.map((operation) => ({ name: operation.name, description: operation.description, inputSchema: operation.input })) });
+			return reply(id, { tools: tools.map((operation) => ({
+				name: operation.name,
+				description: operation.description,
+				inputSchema: operation.input,
+				...(operation.output ? { outputSchema: operation.output } : {}),
+			})) });
+		case 'resources/list': {
+			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			const { cursor } = params ?? {};
+			const offset = cursor ? decodeCollectionCursor(cursor) : 0;
+			const notes = await (await operations()).listNotes();
+			const selected = notes.slice(offset, offset + 100);
+			const listed = selected.map((note) => ({ uri: note.uri, name: note.title, mimeType: 'text/markdown', description: note.description || undefined }));
+			return reply(id, { resources: listed, ...(offset + selected.length < notes.length ? { nextCursor: encodeCollectionCursor(offset + selected.length) } : {}) });
+		}
+		case 'resources/templates/list':
+			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			return reply(id, { resourceTemplates: [{ uriTemplate: 'note://{id}', name: 'RetainNote note', mimeType: 'text/markdown', description: 'A note addressed by its stable URI.' }] });
+		case 'resources/read': {
+			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			const note = await (await operations()).getNote({ uri: params?.uri });
+			return reply(id, { contents: [{ uri: note.uri, mimeType: 'text/markdown', text: note.body }] });
+		}
 		case 'tools/call': {
 			const operation = tools.find((entry) => entry.name === params?.name);
 			if (!operation) return fail(id, -32602, `没有这个工具：${params?.name}`);
@@ -66,12 +176,30 @@ async function handle(message) {
 				const structured = result && typeof result === 'object' ? (Array.isArray(result) ? { items: result } : result) : undefined;
 				return reply(id, { content, ...(structured ? { structuredContent: structured } : {}), isError: false });
 			} catch (error) {
-				return reply(id, { content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true });
+				const detail = {
+					code: typeof error?.code === 'string' ? error.code : Number.isInteger(error?.statusCode) ? `HTTP_${error.statusCode}` : 'INTERNAL_ERROR',
+					message: error instanceof Error ? error.message : String(error),
+				};
+				return reply(id, { content: [{ type: 'text', text: JSON.stringify(detail) }], structuredContent: { error: detail }, isError: true });
 			}
 		}
 		default:
 			// Notifications (initialized, cancelled) need no answer.
 			if (isRequest) return fail(id, -32601, `不支持的方法：${method}`);
+	}
+}
+
+function encodeCollectionCursor(offset) {
+	return Buffer.from(JSON.stringify({ version: 1, offset })).toString('base64url');
+}
+
+function decodeCollectionCursor(cursor) {
+	try {
+		const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+		if (value.version !== 1 || !Number.isInteger(value.offset) || value.offset < 0 || value.offset > 1_000_000) throw new Error();
+		return value.offset;
+	} catch {
+		throw Object.assign(new Error('资源分页游标无效'), { code: 'INVALID_CURSOR', statusCode: 400 });
 	}
 }
 

@@ -2,6 +2,7 @@
 // (bin/retainnote.mjs on the command line, bin/retainnote-mcp.mjs as an MCP server). The same modules the
 // RetainNote's server uses, on the same files, so the RetainNote, open or not, sees each change as any other
 // made on disk (an article open in it shows the change to accept or reject).
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
@@ -10,7 +11,7 @@ import { comparePages } from '../../articles/page-order.mjs';
 import { parseArticleSource } from '../../articles/schemas.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
-import { setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
+import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
@@ -43,6 +44,22 @@ import { CACHE_FOLDER, ownEnv, settingsFile } from '../server/own-names.mjs';
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
 const PAGE_PART = 40_000;
+const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+function encodeNoteCursor(query, offset) {
+	return Buffer.from(JSON.stringify({ version: 1, query: createHash('sha256').update(query).digest('hex'), offset })).toString('base64url');
+}
+
+function decodeNoteCursor(cursor, query) {
+	try {
+		const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+		const queryHash = createHash('sha256').update(query).digest('hex');
+		if (value.version !== 1 || value.query !== queryHash || !Number.isInteger(value.offset) || value.offset < 0 || value.offset >= 10_000) throw new Error();
+		return value.offset;
+	} catch {
+		throw Object.assign(new RetainNoteOpsError('搜索游标无效或不属于当前 query'), { statusCode: 400, code: 'INVALID_CURSOR' });
+	}
+}
 
 /** Reading the web (server/web/), loaded when first asked for: the command line and the MCP server start without it. */
 const web = () => Promise.all([import('../server/web/web-article.mjs'), import('../server/web/web-clip.mjs'), import('../server/web/web-search.mjs')]).then(([article, clip, search]) => ({ ...article, ...clip, ...search }));
@@ -134,6 +151,38 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		if (!page) throw new RetainNoteOpsError(t('没有文件夹名为 {slug} 的页面', { slug }));
 		return page;
 	};
+	const noteIdOf = (source) => {
+		const id = parseArticleSource(source).frontmatter?.retainnoteId;
+		return typeof id === 'string' && NOTE_ID.test(id) ? id : null;
+	};
+	const noteUriOf = (slug, source) => `note://${noteIdOf(source) ?? slug}`;
+	const slugOfNoteUri = async (uri) => {
+		if (typeof uri !== 'string' || !uri.startsWith('note://') || uri.length > 200) throw new RetainNoteOpsError('笔记 URI 无效');
+		const id = uri.slice('note://'.length);
+		if (!id || id.includes('/') || id.includes('?') || id.includes('#')) throw new RetainNoteOpsError('笔记 URI 无效');
+		const all = await pages();
+		const bySlug = all.find((page) => page.slug === id);
+		if (bySlug) return id;
+		for (const page of all) {
+			const { source } = await articles.read(page.slug);
+			if (noteIdOf(source) === id) return page.slug;
+		}
+		throw Object.assign(new RetainNoteOpsError('找不到这篇笔记'), { statusCode: 404, code: 'NOT_FOUND' });
+	};
+	const noteRecord = async (slug) => {
+		const page = await articles.read(slug);
+		const id = noteIdOf(page.source);
+		const document = parseRetainNoteDocument(page.source);
+		return {
+			uri: noteUriOf(slug, page.source),
+			id: id ?? slug,
+			slug,
+			title: page.properties.title,
+			body: document.body.raw,
+			properties: page.properties,
+			problems: page.problems,
+		};
+	};
 	/** The pages under `slug`, all the way down. */
 	const under = (all, slug) => {
 		const found = [];
@@ -168,6 +217,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return result;
 		},
 		blogRoot,
+		cacheRoot: testBlog ?? notes,
 
 		/**
 		 * Every page (or those under `parent`, `''` for those at the top; of a `kind`; drafts or not): folder name,
@@ -235,6 +285,63 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** @param {{ query: string, limit?: number }} args */
 		searchPages({ query, limit }) {
 			return articles.search(query, { limit });
+		},
+
+		/** Search results with stable URIs for pages made through the notes MCP API. */
+		async searchNotes({ query, limit = 30, cursor }) {
+			if (typeof query !== 'string' || !query.trim() || query.length > 2000) {
+				throw Object.assign(new RetainNoteOpsError('搜索 query 必须是 1 到 2000 个字符'), { statusCode: 400, code: 'INVALID_QUERY' });
+			}
+			const offset = cursor ? decodeNoteCursor(cursor, query) : 0;
+			const pageSize = Math.max(1, Math.min(Number.isInteger(limit) ? limit : 30, 100));
+			const found = await articles.search(query, { limit: Math.min(offset + pageSize + 1, 10_000) });
+			const selected = found.slice(offset, offset + pageSize);
+			const results = await Promise.all(selected.map(async (entry) => ({
+				uri: noteUriOf(entry.slug, (await articles.read(entry.slug)).source),
+				...entry,
+			})));
+			return {
+				results,
+				nextCursor: found.length > offset + pageSize && offset + pageSize < 10_000 ? encodeNoteCursor(query, offset + pageSize) : null,
+			};
+		},
+
+		async getNote({ uri }) {
+			return noteRecord(await slugOfNoteUri(uri));
+		},
+
+		async listNotes() {
+			return Promise.all((await pages()).map(async (page) => {
+				const { source } = await articles.read(page.slug);
+				return { uri: noteUriOf(page.slug, source), slug: page.slug, title: page.title, description: page.description };
+			}));
+		},
+
+		async createNote({ title, body = '', parent, description, tags, id, requestDigest }) {
+			const stableId = id ?? randomUUID();
+			if (typeof stableId !== 'string' || !NOTE_ID.test(stableId)) throw new RetainNoteOpsError('笔记 ID 无效');
+			const parentSlug = parent ? await slugOfNoteUri(parent) : '';
+			for (const page of await pages()) {
+				const source = (await articles.read(page.slug)).source;
+				if (noteIdOf(source) !== stableId) continue;
+				const savedDigest = parseArticleSource(source).frontmatter?.retainnoteCreateDigest;
+				if (requestDigest && savedDigest !== requestDigest) {
+					throw Object.assign(new RetainNoteOpsError('幂等键已用于创建另一篇笔记'), { statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+				}
+				return noteRecord(page.slug);
+			}
+			const made = await this.createPage({ title, body, parent: parentSlug, description, tags, slug: `note-${stableId}` });
+			const original = await articles.read(made.slug);
+			let source = setFrontmatterField(original.source, 'retainnoteId', stableId);
+			if (requestDigest) source = setFrontmatterField(source, 'retainnoteCreateDigest', requestDigest);
+			await write(made.slug, source, original);
+			return noteRecord(made.slug);
+		},
+
+		async updateNote({ uri, ...change }) {
+			const slug = await slugOfNoteUri(uri);
+			const updated = await this.updatePage({ slug, ...change });
+			return { ...(await noteRecord(slug)), problems: updated.problems };
 		},
 
 		/**
