@@ -3,7 +3,7 @@
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
-// conversation (整理成笔记), it writes one. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,14 +13,24 @@ import { Readable, Writable } from 'node:stream';
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
-// As pi (pi-acp): models of several services, `service/model`.
+// As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
+// fake-agents/dsh; the test server gives every agent a DSH_HOME, so not by that): grouped by provider, each
+// `["provider","model"]`, the API key's route first (as dsh's default).
 const asPi = Boolean(process.env.PI_ACP_PI_COMMAND);
-const MODELS = asPi
-	? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
-	: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
+const asDsh = process.argv.includes('--profile') && process.argv.includes('acp');
+const dshModel = (provider, model) => ({ value: JSON.stringify([provider, model]), name: model });
+const DSH_GROUPS = [
+	{ group: 'deepseek-official', name: 'DeepSeek', options: [dshModel('deepseek-official', 'deepseek-v4-flash')] },
+	{ group: 'deepseek-account', name: 'DeepSeek Account', options: [dshModel('deepseek-account', 'deepseek-v4-pro'), dshModel('deepseek-account', 'deepseek-v4-flash')] },
+];
+const MODELS = asDsh
+	? DSH_GROUPS.flatMap((group) => group.options)
+	: asPi
+		? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
+		: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
 const options = () => [
 	{ id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: state.mode, options: [{ value: 'default', name: 'Manual' }, { value: 'plan', name: 'Plan' }] },
-	{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: state.model, options: MODELS },
+	{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: state.model, options: asDsh ? DSH_GROUPS : MODELS },
 	{ id: 'thought_level', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: state.thought_level, options: [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }] },
 ];
 const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
@@ -553,8 +563,18 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');
 			return { stopReason: 'end_turn' };
 		}
+		// Its answer whole in one piece, the turn over at once: as DeepSeek Harness's ACP sends one (told 「整段」).
+		if (said.includes('整段')) {
+			const whole = `密度泛函理论用电子密度代替多电子波函数，${'把能量写成密度的泛函，再用自洽场方法求出基态。'.repeat(12)}算完了。`;
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: whole }, messageId: `whole-${said.length}` });
+			return { stopReason: 'end_turn' };
+		}
 		// The service it was started for (AI 面板 ⚙): what Claude Code would be told.
 		if (said.includes('环境')) {
+			if (asDsh) {
+				await words('agent_message_chunk', `DeepSeek 模型 ${JSON.parse(state.model).join(' ')} 家 ${process.env.DSH_HOME ? '有' : '无'}`);
+				return { stopReason: 'end_turn' };
+			}
 			await words('agent_message_chunk', asPi ? `pi 模型 ${state.model} DeepSeek key ${process.env.DEEPSEEK_API_KEY ?? '无'}` : `地址 ${process.env.ANTHROPIC_BASE_URL ?? '无'} 模型 ${process.env.ANTHROPIC_MODEL ?? '无'} key ${process.env.ANTHROPIC_AUTH_TOKEN ? '有' : '无'}`);
 			return { stopReason: 'end_turn' };
 		}

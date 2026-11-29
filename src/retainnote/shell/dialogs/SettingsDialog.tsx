@@ -53,7 +53,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			name: 'AI',
 			// The AI's settings, all here: what the panel talks to, what reads pictures, and the AIs other than pi.
 			entries: [
-				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板（pi，和「高级」里打开的 Claude Code、Codex）用哪家的模型、key 和账号。key 只存在这台电脑上。'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板') },
+				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板用哪家的模型：最省事是登录 DeepSeek 账号；也可以给 pi 填 key，或用「高级」里打开的 Claude Code、Codex。key 和账号只存在这台电脑上。'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板 dsh harness 充值 余额') },
 				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上。'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-search', label: t('按意思搜'), icon: ScanSearch, title: t('按意思搜'), description: t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。'), words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
 				{ id: 'ai-memory', label: t('记忆'), icon: Brain, title: t('记忆'), description: t('AI 跨对话记住的东西（笔记仓库的 .agents/memory，只在这台电脑上）：你的偏好、项目做到哪、试出来的经验。在这里看、改、归档、撤销；夜里整理的建议也在这里等你点头。'), words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 preferences') },

@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQuestion, ScanSearch, TextQuote, type LucideIcon } from 'lucide-react';
+import { ArrowDown, Brain, FilePen, ListChecks, MessagesSquare, MessageCircleQuestion, Search, SquareTerminal, TextQuote, Wrench, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -19,6 +19,7 @@ import { markdownOfSelection, pictureUrl } from '../ai-markdown';
 import { Attachment, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
+import { Welcome } from './Welcome';
 import { showCopied } from './copy-button';
 import { exitedOnly } from './tool-words';
 import { useFollowEnd } from './follow-end';
@@ -38,12 +39,6 @@ import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
 import { copyPayload } from './selection-copy';
 import { type PanelActions, type PanelState } from './panel-state';
 
-const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
-	{ icon: TextQuote, text: t('总结这一页') },
-	{ icon: ScanSearch, text: t('检查这篇的公式和单位有没有错') },
-	{ icon: Calculator, text: t('把页面里的计算重新跑一遍，核对结果') },
-	{ icon: BookOpenCheck, text: t('找出正文里引用了却没在 refs.bib 里的文献') },
-];
 /**
  * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
  * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
@@ -177,6 +172,23 @@ function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
 }
 
 /**
+ * What a stretch of work is shown by, as codeg's rows are by what they did (its kind, for the tests too): in the order
+ * its words name what it did (work-label.ts): a change first, then commands, other steps, reading, a plan, thinking.
+ */
+const WORK_ICONS: Array<[string, LucideIcon, (kinds: Set<string>) => boolean]> = [
+	['edit', FilePen, (kinds) => ['edit', 'delete', 'move'].some((kind) => kinds.has(kind))],
+	['execute', SquareTerminal, (kinds) => kinds.has('execute')],
+	['other', Wrench, (kinds) => [...kinds].some((kind) => !['read', 'search', 'fetch', 'think', 'plan', 'switch_mode'].includes(kind))],
+	['read', Search, (kinds) => ['read', 'search', 'fetch'].some((kind) => kinds.has(kind))],
+	['plan', ListChecks, (kinds) => kinds.has('plan')],
+];
+function workIcon(run: ConversationItem[]): [string, LucideIcon] {
+	const kinds = new Set(run.flatMap((item) => (item.kind === 'tool' ? [item.toolKind || 'other'] : item.kind === 'plan' ? ['plan'] : [])));
+	const found = WORK_ICONS.find(([, , has]) => has(kinds));
+	return found ? [found[0], found[1]] : ['think', Brain];
+}
+
+/**
  * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
  * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page. Opened and
  * scrolled down in, its row stays at the top (stuck there, 收起 on it); closed from there, the conversation is left at
@@ -186,6 +198,7 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	const { conversation, items } = useContext(ItemsContext)!;
 	const summary = workSummary(run, conversation, items);
 	const { going, failed } = summary;
+	const [kind, Icon] = workIcon(run);
 	// Going on, each title a moment at least (tool calls quick one after another: not a flicker of them).
 	const text = useStableTitle(summary.text, going);
 	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
@@ -240,8 +253,8 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 	return (
 		<div ref={row} className={cn('ai-work-row', open && 'is-open')}>
 			<div className={cn('ai-work-head', stuck && 'is-stuck')}>
-				<button type="button" className={cn('ai-work', going && 'is-going')} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
-					<span className="ai-work-icon">{going ? '' : '⚙'}</span>
+				<button type="button" className={cn('ai-work', going && 'is-going')} data-kind={kind} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
+					<span className="ai-work-icon">{!going && <Icon aria-hidden />}</span>
 					<Shimmer className="ai-work-text" text={text} active={going} />
 					{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
 					{!open &&
@@ -818,18 +831,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			{items.length === 0 ? (
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">
-						<p className="ai-empty-title">{t('要做点什么？')}</p>
-						<p className="ai-empty-hint">
-							{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
-						</p>
-						{state.note && <div className="ai-suggestions">
-							{SUGGESTIONS.map(({ icon: Icon, text }) => (
-								<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
-									<Icon aria-hidden />
-									{text}
-								</button>
-							))}
-						</div>}
+						{/* A greeting, the ways to connect an AI or what to ask, a tip (Welcome.tsx, after codeg's). */}
+						<Welcome agent={state.agent} agents={state.agents} note={Boolean(state.note)} ask={actions.ask} choose={actions.chooseAgent} />
 					</div>
 				</div>
 			) : (

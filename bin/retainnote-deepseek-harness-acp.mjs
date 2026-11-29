@@ -12,17 +12,18 @@ const electron = join(installedApp, 'Contents', 'MacOS', 'DeepSeek Harness');
 const runtime = join(installedApp, 'Contents', 'Resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
 const archive = join(installedApp, 'Contents', 'Resources', 'app.asar');
 const usesInstalledApp = installedApp && existsSync(electron) && existsSync(archive);
-const executable = usesInstalledApp ? electron : process.platform === 'win32' ? 'npx.cmd' : 'npx';
-const args = usesInstalledApp
-	? [runtime, '--profile', 'acp', '--patch', patch]
-	: ['--yes', '--package', `@deepseek-ai/dsh@${version}`, 'dsh', '--profile', 'acp', '--patch', patch];
+// The dsh RetainNote chose (DeepSeek Harness.app's, its own downloaded one, the tests' stand-in: deepseek-account.mjs's
+// launch(), given with its home and what it needs in the environment); else as before: the app's, or npx's.
+const told = process.env.RETAINNOTE_DSH_COMMAND ? JSON.parse(process.env.RETAINNOTE_DSH_COMMAND) : null;
+const [executable, ...start] = told ?? (usesInstalledApp ? [electron, runtime] : [process.platform === 'win32' ? 'npx.cmd' : 'npx', '--yes', '--package', `@deepseek-ai/dsh@${version}`, 'dsh']);
+const args = [...start, '--profile', 'acp', '--patch', patch];
 const child = spawn(executable, args, {
 	cwd: process.cwd(),
 	env: {
 		...process.env,
 		DSH_HOME: process.env.DSH_HOME || join(homedir(), '.dsh'),
 		NO_COLOR: '1',
-		...(usesInstalledApp ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
+		...(!told && usesInstalledApp ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
 	},
 	stdio: 'inherit',
 	...(process.platform === 'win32' ? { shell: true } : {}),

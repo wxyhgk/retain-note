@@ -65,8 +65,9 @@ async function openModels(page: Page) {
 	await expect(sheet).toBeVisible();
 	return {
 		sheet,
-		pi: { key: sheet.getByLabel('API key').first(), actions: sheet.locator('.ai-sheet-actions').nth(0), result: sheet.locator('.ai-sheet-result').nth(0) },
-		claude: { key: sheet.getByLabel('API key').nth(1), actions: sheet.locator('.ai-sheet-actions').nth(1), result: sheet.locator('.ai-sheet-result').nth(1) },
+		// Each AI a card of its own (after the DeepSeek account's): its key, its buttons, what it said, in it.
+		pi: { key: sheet.getByTestId('models-pi').getByLabel('API key'), actions: sheet.getByTestId('models-pi').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-pi').locator('.ai-sheet-result') },
+		claude: { key: sheet.getByTestId('models-claude').getByLabel('API key'), actions: sheet.getByTestId('models-claude').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-claude').locator('.ai-sheet-result') },
 	};
 }
 
@@ -100,6 +101,41 @@ test('a long answer streams in: the blocks done are not drawn again, what is sel
 	expect(await page.evaluate(() => getSelection()!.toString())).toContain('第 1 段');
 });
 
+test('an answer come whole at once (as DeepSeek Harness sends it) is let out from its start as if streamed; opened again later, at once', async ({ page }) => {
+	await openAi(page);
+	// Each length the answer is shown at, and whether it was drawn as streaming then.
+	const watch = () =>
+		page.evaluate(() => {
+			const seen: Array<[number, boolean]> = [];
+			(window as unknown as { seen: typeof seen }).seen = seen;
+			new MutationObserver(() => {
+				const message = document.querySelector<HTMLElement>('#side-ai .ai-message');
+				if (!message) return;
+				const length = message.textContent?.length ?? 0;
+				if (seen.at(-1)?.[0] !== length) seen.push([length, message.querySelector('[data-streaming]') !== null || message.hasAttribute('data-streaming')]);
+			}).observe(document.querySelector('#side-ai')!, { subtree: true, childList: true, characterData: true, attributes: true });
+		});
+	const seen = () => page.evaluate(() => (window as unknown as { seen: Array<[number, boolean]> }).seen);
+	await watch();
+	await tell(page, '整段');
+	await expect(pane(page).locator('.ai-message')).toContainText('算完了。');
+	const lengths = await seen();
+	const whole = lengths.at(-1)![0];
+	// Shown in part first (more than one step), drawn as streaming while it was; all of it in the end.
+	const partial = lengths.filter(([length]) => length > 0 && length < whole);
+	expect(partial.length).toBeGreaterThan(3);
+	expect(partial.every(([, streaming]) => streaming)).toBe(true);
+	await expect(pane(page).locator('.ai-message [data-streaming], .ai-message[data-streaming]')).toHaveCount(0);
+
+	// The conversation opened again once it is no longer just now: the answer whole as it is first drawn.
+	await page.waitForTimeout(8500);
+	await page.reload();
+	await watch();
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-message')).toContainText('算完了。');
+	expect((await seen()).filter(([length]) => length > 0 && length < whole)).toEqual([]);
+});
+
 test('the agent thinks, asks leave to run a command, runs it once allowed, changes a file, keeps a plan; drawn as it goes', async ({ page }) => {
 	await openAi(page);
 	await expect(pane(page).locator('.ai-where')).toHaveText('');
@@ -124,7 +160,11 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(pane(page).locator('.ai-message').first()).toHaveText('收到（模型 small）。我来运行命令。');
 	// The work toward it, a row a stretch (what the leave asked splits): what it did, nothing of it shown.
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText(['⚙思考›', '⚙运行了 1 个命令 · 计划 2/2›', '⚙改了 index.md›']);
+	await expect(work).toHaveText(['思考›', '运行了 1 个命令 · 计划 2/2›', '改了 index.md›']);
+	// Each by what it did (its icon): thinking, a command, a change.
+	await expect(work.nth(0)).toHaveAttribute('data-kind', 'think');
+	await expect(work.nth(1)).toHaveAttribute('data-kind', 'execute');
+	await expect(work.nth(2)).toHaveAttribute('data-kind', 'edit');
 	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan')).toHaveCount(0);
 	// Opened: its steps under its row (not a dialog over the page), the thinking open; clicked again, closed.
 	const steps = pane(page).locator('.ai-work-body');
@@ -284,7 +324,9 @@ test('⚙ 模型和账号 is 设置 › AI › 模型和账号, pi first; closed
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
-	await expect(sheet.locator('h4')).toHaveText(['pi 用哪家的模型', 'Claude Code 用哪家的模型', 'Codex']);
+	// Each AI a card, its name its title: the DeepSeek account first.
+	await expect(sheet.locator(':scope > [data-testid]')).toHaveCount(4);
+	await expect(sheet.locator(':scope > [data-testid] p.font-medium')).toHaveText(['DeepSeek 账号推荐', 'pi', 'Claude Code', 'Codex']);
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
@@ -668,7 +710,7 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await tell(page, '找一下');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('⚙运行了 2 个命令1 步失败›');
+	await expect(work).toHaveText('运行了 2 个命令1 步失败›');
 	await work.click();
 	const [found, missing] = [pane(page).locator('.ai-tool').first(), pane(page).locator('.ai-tool').last()];
 	await expect(found).toHaveClass(/is-exited/u);
@@ -707,7 +749,8 @@ test('going on, a stretch says what it is thinking (its latest whole paragraph, 
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(2);
 	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
 	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('⚙读了 1 个文件›');
+	await expect(work).toHaveText('读了 1 个文件›');
+	await expect(work).toHaveAttribute('data-kind', 'read');
 	await expect(pane(page).locator('.ai-shimmer-light')).toHaveCount(0);
 	await work.click();
 	const head = pane(page).locator('.ai-thought-head');

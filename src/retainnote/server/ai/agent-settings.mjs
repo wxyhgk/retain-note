@@ -61,8 +61,13 @@ export const AGENT_PRESETS = Object.freeze([
 	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true, testingAdapter: true },
 	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
 	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
-	{ id: 'deepseek-harness', name: 'DeepSeek Harness', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
+	// DeepSeek Harness on a DeepSeek account (bin/retainnote-deepseek-harness-acp.mjs; signed in and downloaded from
+	// 设置 › 模型和账号 when there is no DeepSeek Harness.app: deepseek-account.mjs).
+	{ id: 'deepseek-harness', name: 'DeepSeek', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
 ]);
+
+/** The id of DeepSeek Harness among the AIs. */
+export const DEEPSEEK = 'deepseek-harness';
 
 /**
  * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent

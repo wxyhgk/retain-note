@@ -66,7 +66,7 @@ test('设置 › AI › 高级: Claude Code and Codex beside pi in the AI panel,
 	const dialog = page.locator('#settings-dialog');
 	await dialog.locator('nav [data-section="ai-advanced"]').click();
 	const rows = dialog.locator('#agents-list li');
-	await expect(rows.locator('strong')).toHaveText(['Claude', 'Codex']);
+	await expect(rows.locator('strong')).toHaveText(['Claude', 'Codex', 'DeepSeek']);
 	// Nothing saved: as the tests start (RETAINNOTE_AGENTS_ON), both on.
 	const codex = dialog.getByRole('switch', { name: '在 AI 面板里用 Codex' });
 	await expect(codex).toBeChecked();

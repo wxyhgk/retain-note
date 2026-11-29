@@ -338,7 +338,7 @@ export class AgentSession {
 		const { main, fast, provider, providers = [provider] } = this.models;
 		return this.configOptions.map((option) => {
 			if (option.category !== 'model' || option.type !== 'select') return option;
-			if (provider) return { ...option, options: modelChoices(option).filter((choice) => providers.some((id) => choice.value.startsWith(`${id}/`))) };
+			if (provider) return { ...option, options: modelChoices(option).filter((choice) => providers.some((id) => ofProvider(choice.value, id))) };
 			const options = [{ value: 'default', name: main }, ...(fast && fast !== main ? [{ value: 'haiku', name: t('{fast}（快）', { fast }) }] : [])];
 			return { ...option, options, currentValue: option.currentValue === 'haiku' && options.length > 1 ? 'haiku' : 'default' };
 		});
@@ -476,8 +476,8 @@ export class AgentSession {
 	/** A model of the service `provider` (pi's `provider/model`), if the one chosen is another's. */
 	async useService(provider) {
 		const option = this.configOptions.find((entry) => entry.category === 'model' && entry.type === 'select');
-		if (!option || String(option.currentValue).startsWith(`${provider}/`)) return;
-		const first = modelChoices(option).find((choice) => choice.value.startsWith(`${provider}/`));
+		if (!option || ofProvider(option.currentValue, provider)) return;
+		const first = modelChoices(option).find((choice) => ofProvider(choice.value, provider));
 		if (first) await this.configure(option.id, first.value).catch(() => {});
 	}
 
@@ -1260,6 +1260,22 @@ const servedHere = (argv) => argv.length === 1 && argv[0] === 'pi-acp';
 /** A select option's choices, its groups flattened. */
 function modelChoices(option) {
 	return (option.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
+}
+
+/**
+ * Whether a model option's value is one of the service `provider`'s: `provider/model` (pi), or DeepSeek Harness's
+ * `["provider","model"]`.
+ */
+export function ofProvider(value, provider) {
+	const text = String(value ?? '');
+	if (text.startsWith(`${provider}/`)) return true;
+	if (!text.startsWith('[')) return false;
+	try {
+		const parsed = JSON.parse(text);
+		return Array.isArray(parsed) && parsed[0] === provider;
+	} catch {
+		return false;
+	}
 }
 
 /** The lines selected, as the conversation shows them (what the author said is about). */

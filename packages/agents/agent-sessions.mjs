@@ -393,8 +393,11 @@ export class AgentSessions {
 
 	async #open(session, agent, env, again) {
 		session.usageLog = this.usageLog;
-		const path = `${this.binFolder}${delimiter}${env.PATH ?? (await this.#loginPath())}`;
-		await session.open(commandWords(agent.acp), { ...this.env, ...env, ...(this.envOf?.(session) ?? {}), PATH: path }, { again, inProcess: this.#inProcess });
+		// RETAINNOTE_PATH_FIRST: folders an agent's service puts before the login shell's PATH (its own program, the Node.js
+		// it needs: DeepSeek Harness), not given to the agent as a variable.
+		const { RETAINNOTE_PATH_FIRST: first, ...own } = env;
+		const path = [this.binFolder, first, own.PATH ?? (await this.#loginPath())].filter(Boolean).join(delimiter);
+		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, { again, inProcess: this.#inProcess });
 		if (this.#closed) {
 			session.close();
 			throw Object.assign(new Error(t('RetainNote 正在停下')), { statusCode: 503 });

@@ -112,6 +112,8 @@ export default defineConfig({
 				RETAINNOTE_RETAINMOL_URL: `http://127.0.0.1:${retainmolPort}`,
 				// The AI panel's adapters: stand-ins (fake-agents/: Claude Code's, pi's).
 				RETAINNOTE_TERMINAL_AGENT_DIR: fileURLToPath(new URL('./fake-agents', import.meta.url)),
+				// DeepSeek Harness (用 DeepSeek 账号登录): its stand-in, `dsh web`'s sign-in and `dsh --profile acp` (fake-agents/dsh).
+				RETAINNOTE_DSH_PROGRAM: fileURLToPath(new URL('./fake-agents/dsh', import.meta.url)),
 				// Claude Code and Codex on (设置 › AI › 高级) while the settings say nothing, Claude's stand-in the one talked to
 				// first: the tests were written so.
 				RETAINNOTE_AGENTS_ON: 'claude,codex',

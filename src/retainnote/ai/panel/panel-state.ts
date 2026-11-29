@@ -133,6 +133,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (get().agent === agent) beginAfresh();
 			host.toast(name ? t('AI 面板的 {agent} 改用「{name}」', { agent: agent === 'pi' ? 'pi' : 'Claude Code', name }) : t('已保存'));
 		},
+		connected(agent, name) {
+			// Its AI is among the panel's now (the server turned it on): the list read again, and that AI gone on with.
+			loading = null;
+			void load().then(() => {
+				if (!get().agents.some((entry) => entry.id === agent)) return;
+				remember(AGENT_KEY, agent);
+				set({ agent });
+				void beginAfresh();
+				host.toast(t('已登录{name}：AI 面板现在用它', { name }));
+			});
+		},
 	};
 
 	function say(text: string, error = false, retry?: PanelState['status']['retry']): void {

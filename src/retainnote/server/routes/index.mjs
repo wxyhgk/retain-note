@@ -93,6 +93,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../notify/interest-finder.mjs').InterestFinder} interestFinder 找你可能感兴趣的: new papers near the author's interests, kept in chats/found/
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
+ * @property {import('../ai/deepseek-account.mjs').DeepSeekAccount} deepseekAccount RetainNote's DeepSeek Harness: downloaded, signed in to a DeepSeek account
  * @property {Promise<any>} plugins the plugins' kernel on this server
  * @property {import('../articles/notes-index.mjs').NotesIndex} notesIndex the code and pictures of all the notes, gathered
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by

@@ -23,7 +23,7 @@ import { modelName } from './ModelMenu';
 import { useFollowEnd } from './follow-end';
 import { SHOWN, tallEnoughToFold } from './fold';
 import { thoughtLine } from './live-title';
-import { usePacedText } from './paced-text';
+import { useArrivedReveal, usePacedText } from './paced-text';
 import { Shimmer } from './Shimmer';
 import { useScrollEdges } from './use-scroll-edges';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
@@ -240,11 +240,20 @@ export function Attachment({ item }: { item: Extract<ConversationItem, { kind: '
 	);
 }
 
+/** How lately the conversation has changed for its latest answer, first drawn now, to have just come (ms). */
+const JUST_NOW = 8000;
+const justNow = (conversation: { state?: string; updated?: string } | null | undefined): boolean =>
+	Boolean(conversation) && (conversation!.state === 'running' || Date.now() - Date.parse(conversation!.updated ?? '') < JUST_NOW);
+
 function Message({ item, last, latest, asides, turn, worked }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean }) {
 	const { actions, conversation } = useItems();
 	const streaming = last && conversation?.state === 'running';
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
-	const shown = usePacedText(item.text, streaming, item.id);
+	const paced = usePacedText(item.text, streaming, item.id);
+	// The latest answer come whole just now (an AI that sends it only once written, DeepSeek): let out from its start,
+	// as if streamed (paced-text.ts). Decided as it is first drawn: one opened again later is shown at once.
+	const [arrived] = useState(() => latest === true && justNow(conversation));
+	const { shown, revealing } = useArrivedReveal(paced, arrived, item.id);
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
@@ -252,7 +261,7 @@ function Message({ item, last, latest, asides, turn, worked }: { item: Extract<C
 	return (
 		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
 		<div className={`ai-answer${latest ? ' is-latest' : ''}`} data-item={item.id}>
-			<Markdown className="ai-message" text={shown} blocks streaming={streaming} />
+			<Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} />
 			{whole && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
