@@ -119,27 +119,27 @@ export class BrowserCdp {
 			const lines: string[] = [];
 				const generation = randomBytes(16).toString('hex');
 				let sequence = 0;
-			const visited = new Set<string>();
-			const visit = (node: AxNode, depth: number) => {
-				if (visited.has(node.nodeId)) return;
-				visited.add(node.nodeId);
-				if (!node.ignored) {
-					const role = valueOf(node.role);
-					const name = valueOf(node.name);
-					if (ACTIONABLE_ROLES.has(role) && node.backendDOMNodeId) {
-						if (sequence >= 999_999) throw new Error('Browser snapshot has too many actionable elements');
-						const ref = `@e${generation}-${++sequence}`;
-						const label = name || '(unlabeled)';
-						this.#refs.set(ref, { nodeId: node.nodeId, backendNodeId: node.backendDOMNodeId, role, name: label });
-						lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(label) + ' [ref=' + ref + ']');
-					} else if ((role === 'heading' || CONTEXT_ROLES.has(role)) && name) {
-						lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(name));
+				const visited = new Set<string>();
+				const visit = (node: AxNode, depth: number) => {
+					if (visited.has(node.nodeId)) return;
+					visited.add(node.nodeId);
+					if (!node.ignored) {
+						const role = valueOf(node.role);
+						const name = valueOf(node.name);
+						if (ACTIONABLE_ROLES.has(role) && node.backendDOMNodeId) {
+							if (sequence >= 999_999) throw new Error('Browser snapshot has too many actionable elements');
+							const ref = `@e${generation}-${++sequence}`;
+							const label = name || '(unlabeled)';
+							this.#refs.set(ref, { nodeId: node.nodeId, backendNodeId: node.backendDOMNodeId, role, name: label });
+							lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(label) + ' [ref=' + ref + ']');
+						} else if ((role === 'heading' || CONTEXT_ROLES.has(role)) && name) {
+							lines.push('  '.repeat(Math.min(depth, 12)) + '- ' + role + ' ' + quote(name));
+						}
 					}
-				}
-				for (const child of children.get(node.nodeId) ?? []) visit(child, depth + (node.ignored ? 0 : 1));
-			};
-			for (const node of tree) if (!node.parentId) visit(node, 0);
-			return { snapshot: lines.join('\n').slice(0, 24_000), refs: this.#refs.size, revision: this.#revision };
+					for (const child of children.get(node.nodeId) ?? []) visit(child, depth + (node.ignored ? 0 : 1));
+				};
+				for (const node of tree) if (!node.parentId) visit(node, 0);
+				return { snapshot: lines.join('\n').slice(0, 24_000), refs: this.#refs.size, revision: this.#revision };
 		});
 	}
 
