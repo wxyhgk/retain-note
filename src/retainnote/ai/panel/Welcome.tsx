@@ -66,7 +66,7 @@ function canAnswer(agent: string): Promise<boolean> {
 			return !provider?.env || provider.hasKey;
 		});
 	}
-	if (agent === 'deepseek') return deepseekAccount().then((account) => account.installed && account.signedIn);
+	if (agent === 'deepseek-harness') return deepseekAccount().then((account) => account.installed && account.signedIn);
 	return Promise.resolve(true);
 }
 
@@ -105,7 +105,7 @@ function Card({ icon: Icon, title, hint, onClick, badge }: { icon: LucideIcon; t
 }
 
 /** Whose logo each AI of the panel has (a maker's; pi none). */
-const VENDOR_OF: Record<string, Vendor> = { claude: 'claude', codex: 'openai', deepseek: 'deepseek' };
+const VENDOR_OF: Record<string, Vendor> = { claude: 'claude', codex: 'openai', 'deepseek-harness': 'deepseek' };
 
 /** The AIs there are, as codeg's pills: the one in use with its name, the others by their logo, one click to it. */
 function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; name: string }>; agent: string; choose(id: string): void }) {

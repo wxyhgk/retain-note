@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 import { endWithServer, loginShell } from '@blog/process/tasks.mjs';
@@ -9,16 +10,18 @@ import { ownEnv } from '../own-names.mjs';
 
 /**
  * 用 DeepSeek 账号登录: the AI panel's DeepSeek is DeepSeek Harness (dsh, DeepSeek's own coding agent), which signs in
- * to a DeepSeek account in the browser and pays from the account's balance, no API key typed. RetainNote keeps a dsh of
- * its own (in .retainnote-cache/dsh/: the program in app/, downloaded the first time it is wanted, about 1.2 GB; its
- * home, DSH_HOME, in home/, the account's grant in home/.credentials.yaml), and:
+ * to a DeepSeek account in the browser and pays from the account's balance, no API key typed. The dsh used is
+ * DeepSeek Harness.app's when it is installed, else one RetainNote downloads the first time it is wanted (about 1.2 GB,
+ * in .retainnote-cache/dsh/app/); its home is DSH_HOME, else ~/.dsh, shared with the app (the account's grant in its
+ * .credentials.yaml: signed in on either, both have it). RetainNote:
  *
  * - signs in as dsh's own web page does (the only place dsh offers it): `dsh web` started in the background, a cookie
  *   for its API taken with the token it prints (`GET /connect`, its way for a program), then `account/startSignIn` and
  *   `account/getState` asked until the DeepSeek page to open is there; the browser comes back to dsh's
  *   `/oauth/callback`, dsh keeps the grant, and `dsh web` is stopped;
- * - talks to it in the AI panel as to Claude Code and Codex: `dsh --profile acp` over ACP, the same DSH_HOME, its
- *   models of the account (`["deepseek-account", model]`) chosen.
+ * - talks to it in the AI panel as to Claude Code and Codex (the agent `deepseek-harness`): `dsh --profile acp` over
+ *   ACP, started by bin/retainnote-deepseek-harness-acp.mjs as launch() says, the same home, the account's models
+ *   (`["deepseek-account", model]`) chosen.
  *
  * Browser tests: RETAINNOTE_DSH_PROGRAM names a stand-in (tests/e2e/fake-agents/dsh).
  */
@@ -101,14 +104,18 @@ function signInError(code) {
 
 export class DeepSeekAccount {
 	/**
-	 * @param {string} folder where RetainNote keeps its dsh (.retainnote-cache/dsh)
-	 * @param {{ env?: NodeJS.ProcessEnv, node?: string, nodeVersion?: string, whenSignedIn?: () => unknown }} [options] the
-	 *   Node.js dsh runs on (this one); what is done once a sign-in has gone through (DeepSeek put among the panel's AIs)
+	 * @param {string} folder where RetainNote keeps a dsh of its own when there is no DeepSeek Harness.app (.retainnote-cache/dsh)
+	 * @param {{ env?: NodeJS.ProcessEnv, home?: string, desktopApp?: string, node?: string, nodeVersion?: string, whenSignedIn?: () => unknown }} [options]
+	 *   `home`: dsh's home, DSH_HOME (else ~/.dsh: the account shared with DeepSeek Harness.app); `desktopApp`: where
+	 *   DeepSeek Harness.app is (DEEPSEEK_HARNESS_APP, set and empty: none; else /Applications/… on a Mac); the Node.js
+	 *   RetainNote's own dsh runs on (this one); what is done once a sign-in has gone through (DeepSeek among the panel's AIs)
 	 */
-	constructor(folder, { env = process.env, node = process.execPath, nodeVersion = process.version, whenSignedIn = () => {} } = {}) {
+	constructor(folder, { env = process.env, home, desktopApp, node = process.execPath, nodeVersion = process.version, whenSignedIn = () => {} } = {}) {
 		this.folder = folder;
 		this.whenSignedIn = whenSignedIn;
 		this.env = env;
+		this.home = home ?? (env.DSH_HOME?.trim() ? env.DSH_HOME : join(homedir(), '.dsh'));
+		this.desktopApp = desktopApp ?? env.DEEPSEEK_HARNESS_APP ?? (process.platform === 'darwin' ? '/Applications/DeepSeek Harness.app' : '');
 		this.node = node;
 		this.nodeVersion = nodeVersion;
 		/** @type {{ phase: 'downloading' | 'failed', since: number, bytes: number, registry?: string | null, error?: string } | null} */
@@ -122,36 +129,53 @@ export class DeepSeekAccount {
 	/** Stops the sign-in going on, and its `dsh web`. */
 	#stopSignIn = null;
 
-	get home() {
-		return join(this.folder, 'home');
-	}
-
+	/** Where RetainNote's own dsh is downloaded to. */
 	get app() {
 		return join(this.folder, 'app');
 	}
 
-	/** dsh's program (its bin.js, run on this Node.js), or the tests' stand-in. */
-	get program() {
-		return ownEnv('DSH_PROGRAM', this.env) || join(this.app, 'node_modules', DSH_PACKAGE, 'lib', 'bin.js');
-	}
-
-	/** What dsh is started with: its home, and this Node.js first on its PATH (dsh's own scripts ask for `node`). */
-	runEnv() {
-		return { DSH_HOME: this.home, PATH: `${dirname(this.node)}${delimiter}${this.env.PATH ?? ''}` };
+	/** RetainNote's own dsh: its bin.js, run on this Node.js. */
+	get managed() {
+		return join(this.app, 'node_modules', DSH_PACKAGE, 'lib', 'bin.js');
 	}
 
 	/**
-	 * What the AI panel starts its `dsh --profile acp` with: its home; RetainNote's dsh found as `dsh`, and this Node.js,
-	 * before the login shell's PATH (RETAINNOTE_PATH_FIRST, agent-sessions.mjs).
+	 * How dsh is started, the first there is of: the tests' stand-in (RETAINNOTE_DSH_PROGRAM); DeepSeek Harness.app's own
+	 * (its Electron run as Node.js, its dsh in app.asar: nothing to download, the account it signed in to); RetainNote's
+	 * own (downloaded from 设置 › 模型和账号). Null: none yet.
+	 * @returns {{ source: 'test' | 'app' | 'retainnote', command: string[], env: Record<string, string> } | null}
 	 */
-	acpEnv() {
-		return { DSH_HOME: this.home, RETAINNOTE_PATH_FIRST: [join(this.app, 'node_modules', '.bin'), dirname(this.node)].join(delimiter) };
+	launch() {
+		const standIn = ownEnv('DSH_PROGRAM', this.env);
+		if (standIn) return { source: 'test', command: [standIn], env: {} };
+		if (this.desktopApp) {
+			const electron = join(this.desktopApp, 'Contents', 'MacOS', 'DeepSeek Harness');
+			const archive = join(this.desktopApp, 'Contents', 'Resources', 'app.asar');
+			if (existsSync(electron) && existsSync(archive)) {
+				return { source: 'app', command: [electron, join(archive, 'dsh', 'node_modules', DSH_PACKAGE, 'lib', 'bin.js')], env: { ELECTRON_RUN_AS_NODE: '1' } };
+			}
+		}
+		if (existsSync(this.managed)) return { source: 'retainnote', command: [this.node, this.managed], env: {} };
+		return null;
 	}
 
-	/** How the AI panel starts it (ACP): `node bin.js --profile acp`, or the stand-in as it is. */
-	acpCommand() {
-		const program = this.program;
-		return program.endsWith('.js') ? [this.node, program, '--profile', 'acp'] : [program, '--profile', 'acp'];
+	/** The PATH RetainNote's own dsh (and npm, downloading it) is started with: this Node.js first (its scripts ask for `node`). */
+	nodePath() {
+		return `${dirname(this.node)}${delimiter}${this.env.PATH ?? ''}`;
+	}
+
+	/**
+	 * What the AI panel's DeepSeek (bin/retainnote-deepseek-harness-acp.mjs) is started with: dsh's home, how to start dsh
+	 * (RETAINNOTE_DSH_COMMAND, the launcher runs it with `--profile acp`), what it needs to run; this Node.js before the
+	 * login shell's PATH (RETAINNOTE_PATH_FIRST, agent-sessions.mjs).
+	 */
+	acpEnv() {
+		const launch = this.launch();
+		return {
+			DSH_HOME: this.home,
+			...(launch ? { RETAINNOTE_DSH_COMMAND: JSON.stringify(launch.command), ...launch.env } : {}),
+			RETAINNOTE_PATH_FIRST: dirname(this.node),
+		};
 	}
 
 	async signedIn() {
@@ -165,7 +189,9 @@ export class DeepSeekAccount {
 	/** What 设置 › 模型和账号 and the AI panel show: downloaded, signed in, what is going on. */
 	async status() {
 		return {
-			installed: existsSync(this.program),
+			installed: this.launch() !== null,
+			/** Which dsh is used: DeepSeek Harness.app's, RetainNote's own, the tests'. */
+			source: this.launch()?.source ?? null,
 			version: DSH_VERSION,
 			size: DSH_SIZE,
 			nodeOk: nodeCanRun(this.nodeVersion),
@@ -181,17 +207,17 @@ export class DeepSeekAccount {
 	async install() {
 		if (!nodeCanRun(this.nodeVersion)) throw fail(t('DeepSeek 要 Node.js {need} 或更新的版本，这台电脑上的是 {have}', { need: DSH_NODE.join('.'), have: this.nodeVersion }), 409);
 		if (this.installing?.phase === 'downloading') return this.status();
-		if (existsSync(this.program)) return this.status();
+		if (this.launch()) return this.status();
 		await mkdir(this.app, { recursive: true });
 		const since = Date.now();
 		this.installing = { phase: 'downloading', since, bytes: 0, registry: null };
 		const npm = existsSync(join(dirname(this.node), 'npm')) ? join(dirname(this.node), 'npm') : 'npm';
 		// From where it comes fastest here (a mirror in China): the author's own registry asked too.
-		const own = await npmRegistry(npm, this.runEnv().PATH);
+		const own = await npmRegistry(npm, this.nodePath());
 		const registry = await fastestRegistry([...(own && own !== NPM_DEFAULT ? [{ id: 'own', url: own }] : []), ...REGISTRIES]);
 		this.installing = { ...this.installing, registry: registry?.id ?? null };
 		const argv = [npm, 'install', '--prefix', this.app, `${DSH_PACKAGE}@${DSH_VERSION}`, ...(registry ? ['--registry', registry.url] : []), '--no-audit', '--no-fund', '--loglevel=error'];
-		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.runEnv().PATH }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 		const forget = child.pid ? endWithServer(child.pid) : () => {};
 		let said = '';
 		const take = (chunk) => {
@@ -209,7 +235,7 @@ export class DeepSeekAccount {
 		child.on('close', (code) => {
 			clearInterval(measure);
 			forget();
-			if (code === 0 && existsSync(this.program)) this.installing = null;
+			if (code === 0 && existsSync(this.managed)) this.installing = null;
 			else this.installing = { phase: 'failed', since, bytes: 0, error: said.trim().split('\n').slice(-3).join(' ').slice(0, 400) || t('下载没有完成') };
 		});
 		return this.status();
@@ -222,7 +248,7 @@ export class DeepSeekAccount {
 	 * @returns {Promise<{ url: string }>}
 	 */
 	async signIn({ locale = 'zh-CN', timezoneOffsetSeconds = 0 } = {}) {
-		if (!existsSync(this.program)) throw fail(t('还没有下载 DeepSeek'), 409);
+		if (!this.launch()) throw fail(t('还没有下载 DeepSeek'), 409);
 		if (this.signingIn?.phase === 'waiting-browser' && this.signingIn.url) return { url: this.signingIn.url };
 		this.#stopSignIn?.();
 		const since = Date.now();
@@ -300,7 +326,7 @@ export class DeepSeekAccount {
 
 	/** Signs out: dsh lets the grant go here (and tells DeepSeek); its API keys, if any, kept. */
 	async signOut({ locale = 'zh-CN', timezoneOffsetSeconds = 0 } = {}) {
-		if (!existsSync(this.program)) return this.status();
+		if (!this.launch()) return this.status();
 		this.cancelSignIn();
 		const web = await this.#web();
 		try {
@@ -321,8 +347,10 @@ export class DeepSeekAccount {
 		// Not in the notes: dsh reads a .env where it starts.
 		const run = join(this.folder, 'run');
 		await mkdir(run, { recursive: true });
-		const [command, ...args] = this.acpCommand().slice(0, -2);
-		const child = spawn(command, [...args, 'web', '--no-open', '--host', '127.0.0.1', '--port', '0'], { cwd: run, env: { ...this.env, ...this.runEnv() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const launch = this.launch();
+		if (!launch) throw fail(t('还没有下载 DeepSeek'), 409);
+		const [command, ...args] = launch.command;
+		const child = spawn(command, [...args, 'web', '--no-open', '--host', '127.0.0.1', '--port', '0'], { cwd: run, env: { ...this.env, ...launch.env, DSH_HOME: this.home, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 		const forget = child.pid ? endWithServer(child.pid) : () => {};
 		const stop = () => {
 			try {

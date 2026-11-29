@@ -57,6 +57,10 @@ process.env.ZDOTDIR = mkdtempSync(join(tmpdir(), 'retainnote-e2e-zsh-'));
 process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 // 导入其他 AI 的对话 looks for sessions in the fixtures' made-up home (packages/agents/test/fixtures), not the author's.
 process.env.RETAINNOTE_SESSIONS_HOME = fileURLToPath(new URL('../../packages/agents/test/fixtures/session-home', import.meta.url));
+// DeepSeek Harness (deepseek-account.mjs): a home of its own, not the author's ~/.dsh; no DeepSeek Harness.app, the
+// stand-in instead (fake-agents/dsh, RETAINNOTE_DSH_PROGRAM).
+process.env.DSH_HOME = `${articles}-dsh`;
+process.env.DEEPSEEK_HARNESS_APP = '';
 /**
  * The editor's fork as it is: its commit and what is changed in it. Vite keys its bundle of the dependencies on the
  * lockfile, not on source linked in (the fork's), so a change to the fork was not in the tests till its cache was

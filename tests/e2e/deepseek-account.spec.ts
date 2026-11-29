@@ -73,7 +73,7 @@ test('用 DeepSeek 账号登录: one click opens DeepSeek’s page; back from it
 test('DeepSeek without its sign-in: a conversation with it is refused in words that say where to sign in', async ({ page, request }) => {
 	await openModels(page);
 	await page.keyboard.press('Escape');
-	const begun = await request.post('/api/retainnote/conversations', { data: { agent: 'deepseek' } });
+	const begun = await request.post('/api/retainnote/conversations', { data: { agent: 'deepseek-harness' } });
 	expect(begun.status()).toBe(409);
 	expect((await begun.json()).error).toContain('还没有登录 DeepSeek 账号：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」');
 });

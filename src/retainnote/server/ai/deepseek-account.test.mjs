@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -49,23 +49,47 @@ test('a model of the account: pi’s `service/model`, and dsh’s `["provider","
 	assert.equal(ofProvider('deepseek-accounts/x', ACCOUNT_PROVIDER), false);
 });
 
-test('started for the panel: its home, RetainNote’s dsh and this Node.js before the login shell’s PATH', async (t) => {
+test('which dsh: none yet; DeepSeek Harness.app’s (nothing to download); RetainNote’s own; its home DSH_HOME, else ~/.dsh', async (t) => {
 	const root = await folder(t);
-	const account = new DeepSeekAccount(root, { env: {}, node: '/opt/node/bin/node' });
-	assert.deepEqual(account.acpCommand(), ['/opt/node/bin/node', join(root, 'app', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'), '--profile', 'acp']);
-	assert.deepEqual(account.acpEnv(), { DSH_HOME: join(root, 'home'), RETAINNOTE_PATH_FIRST: `${join(root, 'app', 'node_modules', '.bin')}:/opt/node/bin` });
+	const home = join(root, 'home');
+	const account = new DeepSeekAccount(root, { env: {}, home, desktopApp: '', node: '/opt/node/bin/node' });
+	assert.equal(account.launch(), null);
+	assert.deepEqual(account.acpEnv(), { DSH_HOME: home, RETAINNOTE_PATH_FIRST: '/opt/node/bin' });
 	const status = await account.status();
 	assert.equal(status.installed, false);
+	assert.equal(status.source, null);
 	assert.equal(status.signedIn, false);
 	await assert.rejects(account.signIn(), { statusCode: 409 });
 	// An old Node.js: not downloaded, said why.
-	await assert.rejects(new DeepSeekAccount(root, { env: {}, nodeVersion: 'v22.12.0' }).install(), (error) => error.statusCode === 409 && /24\.9/u.test(error.message));
+	await assert.rejects(new DeepSeekAccount(root, { env: {}, home, desktopApp: '', nodeVersion: 'v22.12.0' }).install(), (error) => error.statusCode === 409 && /24\.9/u.test(error.message));
+
+	// RetainNote's own, downloaded: on this Node.js.
+	const own = join(root, 'app', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
+	await mkdir(dirname(own), { recursive: true });
+	await writeFile(own, '');
+	assert.deepEqual(account.launch(), { source: 'retainnote', command: ['/opt/node/bin/node', own], env: {} });
+	assert.deepEqual(JSON.parse(account.acpEnv().RETAINNOTE_DSH_COMMAND), ['/opt/node/bin/node', own]);
+
+	// DeepSeek Harness.app there: its own, first (its Electron as Node.js).
+	const app = join(root, 'DeepSeek Harness.app');
+	await mkdir(join(app, 'Contents', 'MacOS'), { recursive: true });
+	await mkdir(join(app, 'Contents', 'Resources', 'app.asar'), { recursive: true });
+	await writeFile(join(app, 'Contents', 'MacOS', 'DeepSeek Harness'), '');
+	const withApp = new DeepSeekAccount(root, { env: {}, home, desktopApp: app });
+	assert.equal(withApp.launch().source, 'app');
+	assert.deepEqual(withApp.acpEnv().ELECTRON_RUN_AS_NODE, '1');
+	assert.equal((await withApp.status()).installed, true);
+
+	// Its home: DSH_HOME, else the author's ~/.dsh (shared with the app); DEEPSEEK_HARNESS_APP set empty: no app.
+	assert.equal(new DeepSeekAccount(root, { env: { DSH_HOME: '/x/dsh' } }).home, '/x/dsh');
+	assert.equal(new DeepSeekAccount(root, { env: {} }).home, join(homedir(), '.dsh'));
+	assert.equal(new DeepSeekAccount(root, { env: { DEEPSEEK_HARNESS_APP: '' } }).desktopApp, '');
 });
 
 test('signing in: dsh started, DeepSeek’s page given to open; back from it, the grant kept, told, and dsh stopped', async (t) => {
 	const root = await folder(t);
 	let told = 0;
-	const account = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH }, whenSignedIn: () => told++ });
+	const account = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH }, home: join(root, 'home'), desktopApp: '', whenSignedIn: () => told++ });
 	assert.equal((await account.status()).installed, true);
 	const { url } = await account.signIn({ locale: 'zh-CN', timezoneOffsetSeconds: 28800 });
 	assert.match(url, /\/fake-deepseek-login\?state=/u);
@@ -91,7 +115,7 @@ test('signing in: dsh started, DeepSeek’s page given to open; back from it, th
 
 test('a sign-in that fails on DeepSeek’s side, said why; one let go, cancelled', async (t) => {
 	const root = await folder(t);
-	const account = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH, FAKE_DSH_LOGIN_FAILS: '1' } });
+	const account = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH, FAKE_DSH_LOGIN_FAILS: '1' }, home: join(root, 'home'), desktopApp: '' });
 	const { url } = await account.signIn();
 	const back = (await (await fetch(url)).text()).match(/href="([^"]+)"/u)[1];
 	await fetch(back);
@@ -99,7 +123,7 @@ test('a sign-in that fails on DeepSeek’s side, said why; one let go, cancelled
 	assert.match(failed.signingIn.error, /网络/u);
 	assert.equal(failed.signedIn, false);
 
-	const again = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH } });
+	const again = new DeepSeekAccount(root, { env: { ...process.env, RETAINNOTE_DSH_PROGRAM: FAKE_DSH }, home: join(root, 'home'), desktopApp: '' });
 	const second = await again.signIn();
 	const cancelled = await again.cancelSignIn();
 	assert.equal(cancelled.signingIn.phase, 'cancelled');

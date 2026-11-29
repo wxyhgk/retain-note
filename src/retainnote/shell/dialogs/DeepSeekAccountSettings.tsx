@@ -89,7 +89,7 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 			signInAfter.current = false;
 			void signIn();
 		}
-		if (wasSignedIn.current === false && shown.signedIn) connected?.('deepseek', t('DeepSeek 账号'));
+		if (wasSignedIn.current === false && shown.signedIn) connected?.('deepseek-harness', t('DeepSeek 账号'));
 		wasSignedIn.current = shown.signedIn;
 	}, [shown]);
 
