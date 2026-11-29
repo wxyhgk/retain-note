@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { join } from 'node:path';
 import { AcpAgentInstaller, binaryDistribution, platformId } from './acp-agent-installer.mjs';
+import { acpCatalogProfile } from './agent-settings.mjs';
 
 const REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -119,7 +120,7 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 	const binaryInstaller = installer ?? new AcpAgentInstaller(cacheFolder, { fetchImpl });
 	return {
 		id: 'acp-agents',
-		version: 1,
+		version: 2,
 		nodes: {
 			'/agents/acp-registry/search': { action: 'search' },
 			'/agents/acp-registry/connect': { action: 'connect' },
@@ -127,7 +128,7 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 		operations: {
 			search: {
 				access: 'read',
-				description: 'Search the official ACP Agent catalog for agents that can be connected to RetainNote.',
+				description: 'Search the official ACP Agent catalog. Results include whether RetainNote MCP tools are verified to work with each Agent.',
 				inputSchema: {
 					type: 'object', properties: { query: { type: 'string', maxLength: QUERY_MAX } },
 					additionalProperties: false,
@@ -142,8 +143,13 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 						return words.every((word) => haystack.includes(word));
 					}).slice(0, RESULTS_MAX).map((entry) => {
 						const { binary = {}, ...other } = entry.distributions;
+						const compatibility = acpCatalogProfile(entry.id);
 						return {
 							...entry,
+							retainnoteMcp: compatibility.supportsMcpServers,
+							compatibilityVerified: compatibility.verified,
+							mcpServersAccepted: compatibility.acceptsMcpServers,
+							mcpServersDelivered: compatibility.deliversMcpServers,
 							distributions: {
 								...other,
 								...(binary[platform] ? { binary: { [platform]: binary[platform] } } : {}),
@@ -155,7 +161,7 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 			connect: {
 				access: 'write',
 				permission: 'confirm',
-				description: 'Connect an ACP Agent from the official catalog. The user must approve the exact package before it is added; the package runs as a child process on first use.',
+				description: 'Connect an ACP Agent from the official catalog. The user must approve the exact package before it is added. RetainNote MCP compatibility comes from trusted host metadata, and the package runs as a child process on first use.',
 				inputSchema: {
 					type: 'object',
 					properties: {
@@ -167,11 +173,10 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 						archive: { type: 'string', maxLength: 1000 },
 						command: { type: 'string', maxLength: 500 },
 						sha256: { type: 'string', pattern: '^[a-f0-9]{64}$', maxLength: 64 },
-						supportsMcpServers: { type: 'boolean' },
 					},
 					required: ['id', 'version', 'distribution'], additionalProperties: false,
 				},
-				async execute({ id, version, distribution, package: approvedPackage, platform: approvedPlatform, archive, command, sha256, supportsMcpServers = false }, context) {
+				async execute({ id, version, distribution, package: approvedPackage, platform: approvedPlatform, archive, command, sha256 }, context) {
 					if (context?.desktop !== true || context?.remote === true || context?.readOnly === true || context?.canWrite?.() === false) {
 						throw Object.assign(new Error(t('只能在 RetainNote.app 桌面 AI 对话中接入 Agent')), { statusCode: 403 });
 					}
@@ -200,9 +205,13 @@ export function createAcpAgentCatalogCapability({ agentSettings, fetchImpl = fet
 						name: entry.name,
 						acp: commandLine(argv),
 						service: 'native',
-						supportsMcpServers,
 					});
-					return { agent, package: distribution === 'binary' ? `${platform}:${archive}` : `${distribution}:${approvedPackage}`, requiresFirstLaunchDownload: distribution !== 'binary' };
+					return {
+						agent,
+						package: distribution === 'binary' ? `${platform}:${archive}` : `${distribution}:${approvedPackage}`,
+						requiresFirstLaunchDownload: distribution !== 'binary',
+						retainnoteMcp: acpCatalogProfile(entry.id).supportsMcpServers,
+					};
 				},
 			},
 		},

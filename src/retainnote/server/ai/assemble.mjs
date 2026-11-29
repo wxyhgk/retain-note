@@ -36,7 +36,7 @@ import { panelConversations } from './panel-conversations.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
-import { profileOf } from './agent-settings.mjs';
+import { acpCatalogProfile, profileOf } from './agent-settings.mjs';
 
 /**
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
@@ -159,7 +159,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		audit: (event) => capabilityAudit.record(event),
 		approve: ({ id, access, context, args }) => {
 			if (id === 'acp-agents.connect') {
-				const mcp = args.supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
+				const mcp = acpCatalogProfile(args.id).supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
 				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : '（ACP 目录未公布 SHA-256）';
 				const artifact = args.distribution === 'binary'
 					? `${args.platform}: ${args.archive} ${checksum}`
