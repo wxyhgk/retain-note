@@ -17,13 +17,16 @@ import {
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, piModels } from '../../api/conversations';
 import { openSettings } from '../../shell/dialogs/ask';
+import type { Vendor } from '../logos/logos';
+import { Logo } from './ModelMenu';
 
 /**
  * The AI panel with nothing said yet, as codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, WelcomeTip and
  * quick actions' cards; see THIRD_PARTY_NOTICES.md), in the RetainNote's black, white and grey: a greeting; when the AI
  * chosen cannot answer yet (pi with no key for its service, DeepSeek not signed in), the ways to connect one, first;
  * else what it can be asked, a few large cards and a row of small ones, each putting its words in the input to finish
- * and send; and a tip of how the panel is used, one at random.
+ * and send; the AIs there are, one click from another (codeg's agent pills: the one in use named, the others by their
+ * logo); and a tip of how the panel is used, one at random.
  */
 
 type Action = { icon: LucideIcon; title: string; hint: string; text: string };
@@ -101,7 +104,37 @@ function Card({ icon: Icon, title, hint, onClick, badge }: { icon: LucideIcon; t
 	);
 }
 
-export function Welcome({ agent, note, ask }: { agent: string; note: boolean; ask(text: string): void }) {
+/** Whose logo each AI of the panel has (a maker's; pi none). */
+const VENDOR_OF: Record<string, Vendor> = { claude: 'claude', codex: 'openai', deepseek: 'deepseek' };
+
+/** The AIs there are, as codeg's pills: the one in use with its name, the others by their logo, one click to it. */
+function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; name: string }>; agent: string; choose(id: string): void }) {
+	if (agents.length < 2) return null;
+	return (
+		<div className="ai-welcome-agents" role="radiogroup" aria-label={t('用哪个 AI')}>
+			{agents.map((entry) => {
+				const on = entry.id === agent;
+				return (
+					<button
+						key={entry.id}
+						type="button"
+						role="radio"
+						aria-checked={on}
+						aria-label={entry.name}
+						title={on ? t('现在用的是 {name}', { name: entry.name }) : t('换成 {name}', { name: entry.name })}
+						className={`ai-welcome-agent${on ? ' is-on' : ''}`}
+						onClick={() => !on && choose(entry.id)}
+					>
+						<Logo vendor={VENDOR_OF[entry.id] ?? null} />
+						{on && <span>{entry.name}</span>}
+					</button>
+				);
+			})}
+		</div>
+	);
+}
+
+export function Welcome({ agent, agents, note, ask, choose }: { agent: string; agents: Array<{ id: string; name: string }>; note: boolean; ask(text: string): void; choose(agent: string): void }) {
 	const connected = useConnected(agent);
 	const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]!);
 	const actions = note ? ON_PAGE : ANYWHERE;
@@ -137,6 +170,7 @@ export function Welcome({ agent, note, ask }: { agent: string; note: boolean; as
 					</div>
 				</>
 			)}
+			<AgentPills agents={agents} agent={agent} choose={choose} />
 			<p className="ai-welcome-tip">
 				<Lightbulb aria-hidden />
 				<span>{tip()}</span>
