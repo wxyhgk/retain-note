@@ -97,3 +97,64 @@ test('attaches the browser selection to the AI draft without submitting it', asy
 	await expect(page.locator('.ai-composer .ai-paste-chip')).toHaveAttribute('title', excerpt);
 	expect(prompts).toEqual([]);
 });
+
+test('the Electron browser manages tabs, shares selection and yields its native view to overlays', async ({ page }) => {
+	await page.addInitScript(() => {
+		const tabs = [{ id: 'tab-1', title: 'Start page', url: '', active: true }];
+		let nextId = 2;
+		let selection = 'A sentence selected in the shared browser.';
+		const bounds = new Map<string, unknown>();
+		const record = (kind: string, ...args: unknown[]) => {
+			((window as Window & { browserActions?: unknown[] }).browserActions ??= []).push({ kind, args });
+		};
+		Object.assign(window, {
+			browserActions: [],
+			setBrowserSelection(text: string) { selection = text; },
+			retainNoteDesktop: {
+				platform: 'electron',
+				reviewToken: 'test-review-token',
+				window: { async close() {}, async setZoom() { return 1; }, async notify() {} },
+				browser: {
+					async listTabs() { return tabs.map((tab) => ({ ...tab })); },
+					async createTab(url = '') {
+						const id = 'tab-' + nextId++;
+						tabs.forEach((tab) => { tab.active = false; });
+						tabs.push({ id, title: 'New tab', url, active: true });
+						record('create', id, url);
+						return id;
+					},
+					async selectTab(id: string) { tabs.forEach((tab) => { tab.active = tab.id === id; }); record('select', id); },
+					async navigate(id: string, url: string) { const tab = tabs.find((entry) => entry.id === id)!; tab.url = new URL(url).href; tab.title = 'Example'; record('navigate', id, tab.url); },
+					async setBounds(id: string, value: unknown) { bounds.set(id, value); record('bounds', id, value); },
+					async history(id: string, action: string) { record('history', id, action); },
+					async action() { return {}; },
+					async snapshot() { return { url: '', title: '', tree: '' }; },
+					async screenshot() { return { mediaType: 'image/png', data: '' }; },
+					async selection() { return selection; },
+					async closeTab(id: string) { const index = tabs.findIndex((entry) => entry.id === id); tabs.splice(index, 1); if (tabs[0]) tabs[0].active = true; record('close', id); },
+				},
+			},
+		});
+	});
+	const actions = () => page.evaluate(() => (window as Window & { browserActions?: Array<{ kind: string; args: unknown[] }> }).browserActions ?? []);
+	await openRetainNote(page);
+	await page.locator(TAB).click();
+	await expect(page.getByRole('combobox', { name: '浏览器标签' })).toHaveValue('tab-1');
+	const add = page.getByRole('button', { name: '新建标签' });
+	await add.click();
+	await expect(page.getByRole('combobox', { name: '浏览器标签' })).toHaveValue('tab-2');
+	const address = page.locator('#side-own-web-browser input');
+	await address.fill('example.org');
+	await address.press('Enter');
+	await expect.poll(actions).toContainEqual(expect.objectContaining({ kind: 'navigate', args: ['tab-2', 'https://example.org/'] }));
+	await expect(address).toHaveValue('https://example.org/');
+	await expect.poll(actions).toContainEqual(expect.objectContaining({ kind: 'bounds', args: ['tab-2', expect.objectContaining({ width: expect.any(Number) })] }));
+	const share = page.getByRole('button', { name: '把网页选区附到 AI 草稿' });
+	await share.click();
+	await expect(page.locator('.ai-composer .ai-paste-chip')).toHaveAttribute('title', 'A sentence selected in the shared browser.');
+	await page.locator('#side-tab-files').click();
+	await expect.poll(actions).toContainEqual(expect.objectContaining({ kind: 'bounds', args: ['tab-2', null] }));
+	await page.locator(TAB).click();
+	await openSettings(page, 'theme');
+	await expect.poll(actions).toContainEqual(expect.objectContaining({ kind: 'bounds', args: ['tab-2', null] }));
+});

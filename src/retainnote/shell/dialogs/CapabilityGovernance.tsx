@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
+import { desktopBridge } from '../../common/desktop-bridge';
 import { listCapabilityAudit, listCapabilityGrants, reviewCapabilityGrant } from '../../api/capability-governance';
 import { errorText, Status } from './Frame';
 
 export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 	const [grants, setGrants] = useState<Awaited<ReturnType<typeof listCapabilityGrants>>>();
 	const [audit, setAudit] = useState<Awaited<ReturnType<typeof listCapabilityAudit>>>();
-	const [token, setToken] = useState(window.retainNoteReviewToken);
+	const [token, setToken] = useState(() => desktopBridge()?.reviewToken ?? null);
 	const [busy, setBusy] = useState(false);
 	const [query, setQuery] = useState('');
 	const [status, setStatus] = useState({ text: '', error: false });
@@ -15,7 +16,7 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 	const [now, setNow] = useState(Date.now);
 	const [expanded, setExpanded] = useState(false);
 	useEffect(() => {
-		const ready = () => setToken(window.retainNoteReviewToken);
+		const ready = () => setToken(desktopBridge()?.reviewToken ?? null);
 		window.addEventListener('retainnote-review-ready', ready);
 		ready();
 		return () => {

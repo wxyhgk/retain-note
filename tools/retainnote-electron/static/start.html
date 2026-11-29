@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>RetainNote</title>
+	<style>
+		:root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+		body { box-sizing: border-box; display: grid; min-height: 100vh; margin: 0; padding: 48px; place-content: center; background: #f8f8f8; color: #262626; }
+		main { width: min(560px, calc(100vw - 96px)); }
+		h1 { margin: 0 0 14px; font-size: 22px; font-weight: 600; }
+		p { white-space: pre-wrap; line-height: 1.65; }
+		.actions { display: flex; gap: 8px; margin-top: 24px; }
+		button { min-height: 36px; padding: 0 14px; border: 1px solid #b8b8b8; border-radius: 5px; background: white; color: inherit; font: inherit; cursor: pointer; }
+		button:disabled { opacity: .5; cursor: default; }
+		[hidden] { display: none !important; }
+		@media (prefers-color-scheme: dark) { body { background: #1c1c1c; color: #ededed; } button { background: #282828; border-color: #555; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>RetainNote</h1>
+		<p id="status">正在连接 RetainNote…</p>
+		<div id="actions" class="actions" hidden>
+			<button id="rescue" type="button" hidden>启动上次正常版本</button>
+			<button id="retry" type="button">再试一次</button>
+		</div>
+	</main>
+	<script>
+		const status = document.querySelector('#status');
+		const actions = document.querySelector('#actions');
+		const rescue = document.querySelector('#rescue');
+		function show(message, canRescue) {
+			status.textContent = message;
+			actions.hidden = false;
+			rescue.hidden = !canRescue;
+		}
+		window.retainnoteStatus = show;
+		rescue.addEventListener('click', () => void window.retainNoteDesktop?.window.choose('rescue'));
+		document.querySelector('#retry').addEventListener('click', () => void window.retainNoteDesktop?.window.choose('wait'));
+	</script>
+</body>
+</html>
