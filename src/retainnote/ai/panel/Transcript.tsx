@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, BookOpenCheck, MessagesSquare, Calculator, MessageCircleQuestion, ScanSearch, TextQuote, type LucideIcon } from 'lucide-react';
+import { ArrowDown, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -19,6 +19,7 @@ import { markdownOfSelection, pictureUrl } from '../ai-markdown';
 import { Attachment, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
+import { Welcome } from './Welcome';
 import { showCopied } from './copy-button';
 import { exitedOnly } from './tool-words';
 import { useFollowEnd } from './follow-end';
@@ -38,12 +39,6 @@ import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
 import { copyPayload } from './selection-copy';
 import { type PanelActions, type PanelState } from './panel-state';
 
-const SUGGESTIONS: Array<{ icon: LucideIcon; text: string }> = [
-	{ icon: TextQuote, text: t('总结这一页') },
-	{ icon: ScanSearch, text: t('检查这篇的公式和单位有没有错') },
-	{ icon: Calculator, text: t('把页面里的计算重新跑一遍，核对结果') },
-	{ icon: BookOpenCheck, text: t('找出正文里引用了却没在 refs.bib 里的文献') },
-];
 /**
  * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
  * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
@@ -818,18 +813,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			{items.length === 0 ? (
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">
-						<p className="ai-empty-title">{t('要做点什么？')}</p>
-						<p className="ai-empty-hint">
-							{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}
-						</p>
-						{state.note && <div className="ai-suggestions">
-							{SUGGESTIONS.map(({ icon: Icon, text }) => (
-								<button key={text} type="button" className="ai-suggestion" onClick={() => actions.ask(text)}>
-									<Icon aria-hidden />
-									{text}
-								</button>
-							))}
-						</div>}
+						{/* A greeting, the ways to connect an AI or what to ask, a tip (Welcome.tsx, after codeg's). */}
+						<Welcome agent={state.agent} note={Boolean(state.note)} ask={actions.ask} />
 					</div>
 				</div>
 			) : (

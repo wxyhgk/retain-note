@@ -332,3 +332,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## codeg
+
+<https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。只借了样子和做法，代码是照 RetainNote 自己的写法重写的，没有搬它的文件；颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。
+
+| RetainNote 里的文件 | codeg 里的来源 |
+|---|---|
+| `src/retainnote/ai/panel/Welcome.tsx`、`src/retainnote/ai/ai-panel.css` 的 `.ai-welcome*`（没说话时的问候、快捷操作的大卡片和一排小条、随机一条小贴士） | `src/components/chat/welcome-hero.tsx`（`WelcomeHero`、`WelcomeTip`）、`src/components/chat/quick-actions.tsx`（`BigCard`、`SkillBar`；只借样子） |
