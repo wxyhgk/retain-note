@@ -15,7 +15,7 @@ import { ARTICLE, DDG_RESULTS, SCRIPTED, startFakeWeb } from './fixtures/fake-we
 import { extractArticle, fetchArticle, MAX_MARKDOWN, normalizeArticleTitle, webFetch } from './web-article.mjs';
 import { loneLink, readLinkFirst } from './web-clip.mjs';
 import { fetchPage, forgetPages, isBlockedHost, normalizeFetchUrl } from './web-fetch.mjs';
-import { filterDomains, hostMatches, parseDdgResults, webSearch } from './web-search.mjs';
+import { DDG_ENDPOINT, GITHUB_ENDPOINT, filterDomains, hostMatches, parseDdgResults, webSearch } from './web-search.mjs';
 
 // 剪藏网页 and the AI's web tools (web/): never the real web, a stand-in on this machine (fixtures/fake-web.mjs), let through
 // by `allowLocal` (the guard itself tested on its own).
@@ -175,6 +175,92 @@ test('DuckDuckGo’s results read: titles, where they go (its redirect unwrapped
 	assert.equal(found.found, 3);
 	assert.deepEqual(found.results.map((hit) => hit.url), ['https://en.wikipedia.org/wiki/Density_functional_theory', 'https://pyscf.org/user/dft.html']);
 	await assert.rejects(webSearch({ query: ' ' }), /要搜什么/u);
+});
+
+test('repository queries search GitHub first, add an optional token, and normalize repository results', async () => {
+	const requests = [];
+	const result = await webSearch({ query: '请找开源浏览器自动化项目', limit: 2 }, {
+		githubToken: 'test-token',
+		fetchImpl: async (url, options) => {
+			requests.push({ url: new URL(String(url)), options });
+			return new Response(JSON.stringify({
+				total_count: 3,
+				items: [
+					{ full_name: 'owner/browser-agent', html_url: 'https://github.com/owner/browser-agent', description: 'Browser automation for coding agents.', stargazers_count: 1200, language: 'TypeScript', license: { spdx_id: 'MIT' } },
+					{ full_name: 'owner/browser-tools', html_url: 'https://github.com/owner/browser-tools', description: '', stargazers_count: 20, language: 'Rust', license: { spdx_id: 'Apache-2.0' } },
+					{ full_name: 'bad/private', html_url: 'http://localhost/private', description: 'Must be rejected.' },
+				],
+			}), { status: 200, headers: { 'content-type': 'application/json' } });
+		},
+		readDdg: async () => { throw new Error('DuckDuckGo should not be queried when GitHub has results'); },
+	});
+	assert.equal(requests.length, 1);
+	assert.equal(requests[0].url.origin + requests[0].url.pathname, GITHUB_ENDPOINT);
+	assert.equal(requests[0].url.searchParams.get('q'), '浏览器自动化 in:name,description,readme');
+	assert.equal(requests[0].url.searchParams.get('sort'), 'stars');
+	assert.equal(requests[0].options.headers.authorization, 'Bearer test-token');
+	assert.deepEqual(result, {
+		query: '请找开源浏览器自动化项目',
+		found: 3,
+		results: [
+			{ title: 'owner/browser-agent', url: 'https://github.com/owner/browser-agent', snippet: 'Browser automation for coding agents. · ★ 1,200 · TypeScript · MIT' },
+			{ title: 'owner/browser-tools', url: 'https://github.com/owner/browser-tools', snippet: '★ 20 · Rust · Apache-2.0' },
+		],
+	});
+});
+
+test('SearXNG is tried after DuckDuckGo fails or returns no results', async () => {
+	const requests = [];
+	const run = (readDdg) => webSearch({ query: 'linux do browser automation' }, {
+		fallbackEndpoint: 'http://127.0.0.1:8080/search',
+		readDdg,
+		fetchImpl: async (url, options) => {
+			requests.push({ url: new URL(String(url)), options });
+			return new Response(JSON.stringify({
+				number_of_results: 1,
+				results: [{ title: 'Browser automation', url: 'https://example.org/browser', content: 'A useful result.' }],
+			}), { status: 200, headers: { 'content-type': 'application/json' } });
+		},
+	});
+
+	for (const readDdg of [
+		async () => { throw new Error('DuckDuckGo rate limited'); },
+		async () => ({ text: '<html><body>no results</body></html>' }),
+	]) {
+		const result = await run(readDdg);
+		assert.equal(result.results[0].url, 'https://example.org/browser');
+	}
+	assert.equal(requests.length, 2);
+	assert.equal(requests[0].url.origin + requests[0].url.pathname, 'http://127.0.0.1:8080/search');
+	assert.equal(requests[0].url.searchParams.get('q'), 'linux do browser automation');
+	assert.equal(requests[0].url.searchParams.get('format'), 'json');
+	assert.equal(requests[0].options.headers.accept, 'application/json');
+});
+
+test('GitHub failures continue to DuckDuckGo, and SearXNG rejects non-web or private hits', async () => {
+	const ddgCalls = [];
+	const fallback = await webSearch({ query: 'GitHub browser automation' }, {
+		fetchImpl: async () => new Response('rate limited', { status: 403 }),
+		readDdg: async (url) => {
+			ddgCalls.push(url);
+			return { text: DDG_RESULTS };
+		},
+	});
+	assert.equal(ddgCalls.length, 1);
+	assert.equal(ddgCalls[0], `${DDG_ENDPOINT}?q=GitHub+browser+automation`);
+	assert.equal(fallback.results[0].url, 'https://en.wikipedia.org/wiki/Density_functional_theory');
+
+	const unsafe = await webSearch({ query: 'browser automation' }, {
+		fallbackEndpoint: 'https://search.example/search',
+		readDdg: async () => { throw new Error('rate limited'); },
+		fetchImpl: async () => new Response(JSON.stringify({
+			results: [
+				{ title: 'Private', url: 'http://127.0.0.1/private', content: 'private' },
+				{ title: 'File', url: 'file:///etc/passwd', content: 'file' },
+			],
+		}), { status: 200, headers: { 'content-type': 'application/json' } }),
+	});
+	assert.deepEqual(unsafe.results, []);
 });
 
 test('clip_url: the article made a draft page under its parent, linked from it, its properties saying where it is from', async (t) => {
