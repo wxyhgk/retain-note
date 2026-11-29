@@ -289,9 +289,19 @@
 /* A row opened beside the table (DatabasePeek.tsx), as Notion's side peek: over the right of the window, its title,
  * its values (changed as in the table), its text as the page shows it. */
 .db.db-peek { position: fixed; top: 48px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(560px, 50vw); border-left: 1px solid var(--retainnote-hairline); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
-.db-peek .db-peek-bar { display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
+.db-peek-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, 0.18); }
+.db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(720px, calc(100vw - 32px)); border: 1px solid var(--retainnote-hairline); border-radius: 9px; translate: -50% 0; }
+.db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
+.db-peek .db-grow { flex: 1; }
 .db-peek .db-icon-button.is-wide { display: inline-flex; gap: 4px; width: auto; padding: 0 8px; font-size: 13px; }
 .db-peek .db-icon-button:disabled { opacity: 0.35; cursor: default; }
+.db-peek .db-peek-view-menu { position: absolute; top: 38px; left: 8px; z-index: 70; width: 232px; padding: 5px; border: 1px solid var(--retainnote-hairline); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.db-peek .db-peek-view-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 9px; border-radius: 5px; color: rgb(var(--black)); text-align: left; font-size: 13px; }
+.db-peek .db-peek-view-menu button:hover, .db-peek .db-peek-view-menu button:focus-visible { background: var(--retainnote-fill); outline: none; }
+.db-peek .db-peek-view-menu button[aria-checked='true'] { font-weight: 500; }
+.db-peek .db-peek-view-menu button svg { width: 15px; height: 15px; margin-left: auto; color: rgb(var(--gray)); }
+.db-peek .db-peek-view-label { padding: 7px 9px 4px; color: rgb(var(--gray)); font-size: 11px; }
+.db-peek .db-peek-view-separator { height: 1px; margin: 5px 4px; background: var(--retainnote-hairline); }
 .db-peek .db-peek-scroll { flex: 1; min-height: 0; padding: 12px 40px 48px 64px; overflow-y: auto; }
 .db-peek .db-peek-icon { display: grid; place-items: start; height: 44px; color: rgb(var(--gray)); font-size: 34px; line-height: 1; }
 .db-peek .db-peek-icon svg { width: 34px; height: 34px; stroke-width: 1.5; }

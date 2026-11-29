@@ -576,6 +576,32 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await expect(p.locator('#article-title-input')).toHaveValue('IM1 优化');
 });
 
+test('the row peek has Notion-style view controls, center mode, default mode and new tab', async ({ page: p }) => {
+	row('db-row-a', 'TS1 优化');
+	database({ columns: [], view: 'table' });
+	await openRetainNote(p);
+	await block(p).locator('[data-row="db-row-a"]').hover();
+	await block(p).locator('[data-row="db-row-a"] [data-database-open]').click();
+	const peek = p.locator('[data-database-peek="db-row-a"]');
+	await expect(peek.locator('[data-database-peek-close]')).toBeVisible();
+	await expect(peek.locator('[data-database-peek-page]')).toBeVisible();
+	await peek.locator('[data-database-peek-view-trigger]').click();
+	await p.locator('[data-database-peek-mode="center"]').click();
+	await expect(peek).toHaveAttribute('data-peek-mode', 'center');
+	await expect(p.locator('.db-peek-backdrop')).toBeVisible();
+	await peek.locator('[data-database-peek-view-trigger]').click();
+	await p.locator('[data-database-peek-mode="side"]').click();
+	await expect(peek).toHaveAttribute('data-peek-mode', 'side');
+	await peek.locator('[data-database-peek-view-trigger]').click();
+	await p.locator('[data-database-peek-default="page"]').click();
+	await expect.poll(() => page(DB)).toContain('"openAs": "page"');
+	await peek.locator('[data-database-peek-view-trigger]').click();
+	const popupPromise = p.waitForEvent('popup');
+	await p.locator('[data-database-peek-new-tab]').click({ force: true });
+	const popup = await popupPromise;
+	await expect(popup).toHaveURL(/article=db-row-a/u);
+});
+
 test('a long row beside the table, in its editor: its formulas drawn, its picture from its own folder, as wide as written; its whole page opened with what was written', async ({ page: p }) => {
 	const formulas = Array.from({ length: 80 }, (_, at) => `第 ${at + 1} 段：\n\n$$\n\\sum_{i=1}^{${at + 2}} \\frac{1}{i^2} = S_{${at}}\n$$`).join('\n\n');
 	writeArticle('db-row-a', `---\ntitle: 长的\npubDate: 2026-10-01\ndraft: true\nparent: db-table\n---\n\n![图](./img/a.png){width=50%}\n\n\`\`\`bash\necho 代码\n\`\`\`\n\n${formulas}\n`);

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronUp, FileText, Maximize2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Expand, FileText, PanelRight, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { drawAiMarkdownNear } from '../../ai/ai-markdown';
 import { cn } from '@retainnote/lib/utils';
+import { drawAiMarkdownNear } from '../../ai/ai-markdown';
 import { TYPE_ICONS } from './database-parts';
 import { Cell } from './DatabaseTable';
 import type { Row } from '@blog/database/config.ts';
@@ -24,6 +24,8 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	const columns = config.columns.filter((column) => !column.hidden);
 	const [body, setBody] = useState<string | null>(null);
 	const [title, setTitle] = useState(row?.title ?? '');
+	const [mode, setMode] = useState<'side' | 'center'>('side');
+	const [viewMenuOpen, setViewMenuOpen] = useState(false);
 	const text = useRef<HTMLDivElement>(null);
 
 	useEffect(() => setTitle(row?.title ?? ''), [slug, row?.title]);
@@ -71,36 +73,73 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 		if (next) database.openRow(next.slug);
 	};
 	const commitTitle = () => title.trim() !== row.title && void database.setTitle(row, title.trim());
+	const openPage = async () => {
+		await host.writeRow?.leave();
+		database.closePeek();
+		host.open(slug);
+	};
+	const openNewTab = () => {
+		const tab = window.open('about:blank', '_blank');
+		if (!tab) return;
+		void (host.writeRow?.leave() ?? Promise.resolve()).then(() => {
+			database.closePeek();
+			tab.location.href = `/retainnote?article=${encodeURIComponent(slug)}`;
+		}, (error: unknown) => {
+			tab.close();
+			host.toast(error instanceof Error ? error.message : String(error), true);
+		});
+	};
 	return createPortal(
-		// Sliding in from the right as it opens (motion: ui/motion-tokens.ts).
-		<motion.div className="db db-peek" data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
+		<>
+			{mode === 'center' && <button type="button" className="db-peek-backdrop" aria-label={t('关闭')} onClick={() => database.closePeek()} />}
+			{/* Sliding in from the right as it opens (motion: ui/motion-tokens.ts). */}
+			<motion.div className={cn('db db-peek', mode === 'center' && 'is-centered')} data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} data-peek-mode={mode} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
 			<div className="db-peek-bar">
-				<button type="button" className="db-icon-button" aria-label={t('上一行')} disabled={at <= 0} onClick={() => go(-1)} data-database-peek-prev>
-					<ChevronUp aria-hidden />
-				</button>
-				<button type="button" className="db-icon-button" aria-label={t('下一行')} disabled={at < 0 || at >= rows.length - 1} onClick={() => go(1)} data-database-peek-next>
-					<ChevronDown aria-hidden />
-				</button>
-				<span className="db-grow" />
-				<button
-					type="button"
-					className="db-icon-button is-wide"
-					onClick={() => {
-						// What was typed here saved first: the page then read in the middle is as it is now.
-						void (host.writeRow?.leave() ?? Promise.resolve()).then(() => {
-							database.closePeek();
-							host.open(slug);
-						});
-					}}
-					data-database-peek-page
-				>
-					<Maximize2 aria-hidden />
-					{t('整页打开')}
-				</button>
-				<button type="button" className="db-icon-button" aria-label={t('关闭')} onClick={() => database.closePeek()} data-database-peek-close>
+				<button type="button" className="db-icon-button" aria-label={t('关闭')} title={t('关闭')} onClick={() => database.closePeek()} data-database-peek-close>
 					<X aria-hidden />
 				</button>
+				<button
+					type="button"
+					className="db-icon-button"
+					aria-label={t('整页打开')}
+					title={t('整页打开')}
+					onClick={() => void openPage()}
+					data-database-peek-page
+				>
+					<Expand aria-hidden />
+				</button>
+				<button type="button" className="db-icon-button" aria-label={t('打开方式')} title={t('打开方式')} aria-expanded={viewMenuOpen} onClick={() => setViewMenuOpen((open) => !open)} data-database-peek-view-trigger>
+					<PanelRight aria-hidden />
+				</button>
+				<span className="db-grow" />
+				<button type="button" className="db-icon-button" aria-label={t('上一行')} title={t('上一行')} disabled={at <= 0} onClick={() => go(-1)} data-database-peek-prev>
+					<ChevronUp aria-hidden />
+				</button>
+				<button type="button" className="db-icon-button" aria-label={t('下一行')} title={t('下一行')} disabled={at < 0 || at >= rows.length - 1} onClick={() => go(1)} data-database-peek-next>
+					<ChevronDown aria-hidden />
+				</button>
 			</div>
+			{viewMenuOpen && (
+				<div className="db-peek-view-menu" role="menu" aria-label={t('打开方式')}>
+					<div className="db-peek-view-label">{t('打开方式')}</div>
+					{(['side', 'center'] as const).map((choice) => (
+						<button key={choice} type="button" role="menuitemradio" aria-checked={mode === choice} data-database-peek-mode={choice} onClick={() => { setMode(choice); setViewMenuOpen(false); }}>
+							{choice === 'side' ? t('侧边预览') : t('居中预览')}
+							{mode === choice && <Check aria-hidden />}
+						</button>
+					))}
+					<button type="button" role="menuitem" data-database-peek-full-page onClick={() => void openPage()}>{t('整页')}</button>
+					<button type="button" role="menuitem" data-database-peek-new-tab onClick={() => void openNewTab()}>{t('新标签')}</button>
+					<div className="db-peek-view-separator" />
+					<div className="db-peek-view-label">{t('编辑默认打开方式')}</div>
+					{(['peek', 'page'] as const).map((choice) => (
+						<button key={choice} type="button" role="menuitemradio" aria-checked={database.config.openAs === choice} data-database-peek-default={choice} onClick={() => { database.change({ ...database.config, openAs: choice }); setViewMenuOpen(false); }}>
+							{choice === 'peek' ? t('侧边预览') : t('整页')}
+							{database.config.openAs === choice && <Check aria-hidden />}
+						</button>
+					))}
+				</div>
+			)}
 			<div className="db-peek-scroll">
 				<div className="db-peek-icon" aria-hidden>
 					{row.icon || <FileText />}
@@ -172,7 +211,8 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 					</>
 				)}
 			</div>
-		</motion.div>,
+			</motion.div>
+		</>,
 		document.body,
 	);
 }
