@@ -2,7 +2,7 @@
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-repo=$(CDPATH= cd -- "\${1:-$here/../..}" && pwd)
+repo=$(CDPATH= cd -- "${1:-$here/../..}" && pwd)
 [ -f "$repo/src/retainnote/serve.mjs" ] || { echo "RetainNote 仓库无效" >&2; exit 1; }
 
 cd "$here"
