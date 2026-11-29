@@ -6,6 +6,11 @@ import { cancelDeepSeekSignIn, deepseekAccount, installDeepSeek, signInDeepSeek,
 /** How often what is going on (a download, a sign-in) is asked again. */
 const LOOK_AGAIN = 1500;
 
+/** How long it has gone on: 「1 分 20 秒」「35 秒」. */
+const lasted = (since: number) => {
+	const seconds = Math.max(0, Math.round((Date.now() - since) / 1000));
+	return seconds >= 60 ? t('{minutes} 分 {seconds} 秒', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }) : t('{seconds} 秒', { seconds });
+};
 const sizeOf = (bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -94,7 +99,12 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 			: shown.signedIn
 				? t('已登录 DeepSeek 账号。AI 面板里选「DeepSeek」就能用，费用从账号余额里扣。')
 				: installing
-					? t('正在{from}下载 DeepSeek（已下载 {done}，一共约 {size}），下载完会自动打开登录页。只下载这一次。', { from: shown.installing!.registry === 'npmmirror' ? t('从国内镜像') : '', done: sizeOf(shown.installing!.bytes), size: shown.size })
+					? // npm fetches it all into its cache first, then puts it in the folder: what is there shown once it is.
+						t('正在{from}下载 DeepSeek（约 {size}，{progress}），下载完会自动打开登录页。只下载这一次。', {
+							from: shown.installing!.registry === 'npmmirror' ? t('从国内镜像') : '',
+							size: shown.size,
+							progress: shown.installing!.bytes ? t('已放好 {done}', { done: sizeOf(shown.installing!.bytes) }) : t('已经 {time}', { time: lasted(shown.installing!.since) }),
+						})
 					: shown.installing?.phase === 'failed'
 						? t('下载没有完成：{error}', { error: shown.installing.error ?? '' })
 						: phase === 'waiting-browser'
