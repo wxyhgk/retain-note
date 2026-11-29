@@ -1,13 +1,13 @@
 import type { KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Folder, Library, Sparkles, SquareTerminal, X, type LucideIcon } from 'lucide-react';
+import { Folder, Globe, Library, Sparkles, SquareTerminal, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
 import { useActions, useShell, type SideTab } from './shell-state';
 
 /** The RetainNote's own tabs' icons; a plugin's tab has its own (or shows its name). */
-const ICONS: Record<string, LucideIcon> = { ai: Sparkles, files: Folder, terminal: SquareTerminal, drive: Library };
+const ICONS: Record<string, LucideIcon> = { ai: Sparkles, files: Folder, terminal: SquareTerminal, drive: Library, 'web-browser': Globe };
 
 /** A tab's icon: the RetainNote's, or the plugin's SVG or character; none, its name. */
 function TabMark({ tab }: { tab: SideTab }) {

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-sidebar-browser"
+description = "Allows the main page to control its native browser sidebar."
+commands.allow = ["sidebar_browser", "sidebar_browser_selection"]

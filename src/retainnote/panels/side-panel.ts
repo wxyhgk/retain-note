@@ -196,6 +196,19 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 		entry.pane.remove();
 	}
 
+	function registerOwnTab(added: RetainNotePanel): void {
+		if (tabs.has(added.key)) return;
+		const tab = { key: added.key, label: added.label, icon: added.icon, id: `side-tab-own-${added.key}`, controls: `side-own-${added.key}` };
+		const pane = document.createElement('section');
+		pane.id = tab.controls;
+		pane.className = 'side-pane own-pane';
+		pane.setAttribute('role', 'tabpanel');
+		pane.setAttribute('aria-labelledby', tab.id);
+		pane.hidden = true;
+		panel.append(pane);
+		tabs.set(added.key, { tab, pane, panel: added, kept: true });
+	}
+
 	return {
 		/** The tab chosen (the shell's tabs). */
 		choose: (tab: string): void => update({ tab }),
@@ -230,18 +243,13 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 		 * Its pane is `draw`n as a plugin's is.
 		 */
 		addTab(added: RetainNotePanel): void {
-			if (!tabs.has(added.key)) {
-				const tab = { key: added.key, label: added.label, icon: added.icon, id: `side-tab-own-${added.key}`, controls: `side-own-${added.key}` };
-				const pane = document.createElement('section');
-				pane.id = tab.controls;
-				pane.className = 'side-pane own-pane';
-				pane.setAttribute('role', 'tabpanel');
-				pane.setAttribute('aria-labelledby', tab.id);
-				pane.hidden = true;
-				panel.append(pane);
-				tabs.set(added.key, { tab, pane, panel: added, kept: true });
-			}
+			registerOwnTab(added);
 			update({ open: true, tab: added.key });
+		},
+		/** Adds an available tab without changing the current layout. */
+		registerTab(added: RetainNotePanel): void {
+			registerOwnTab(added);
+			applyLayout();
 		},
 		/** A tab put in by `addTab` taken out, with what it drew. */
 		removeOwnTab(key: string): void {

@@ -34,7 +34,7 @@ define_class!(
             let label = notification.identifier().map(|id| id.to_string()).unwrap_or_default();
             let label = label.split('|').next().unwrap_or_default();
             if let Some(app) = APP.get() {
-                let window = app.get_webview_window(label).or_else(|| app.get_webview_window("main"));
+                let window = app.get_window(label).or_else(|| app.get_window("main"));
                 if let Some(window) = window {
                     let _ = window.show();
                     let _ = window.unminimize();
