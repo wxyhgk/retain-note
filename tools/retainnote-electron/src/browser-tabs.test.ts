@@ -20,7 +20,7 @@ class FakeWebContents extends EventEmitter {
 	getURL() { return this.url; }
 	getTitle() { return this.title; }
 	setWindowOpenHandler(handler: (details: { url: string }) => { action: 'deny' | 'allow' }) { this.openHandler = handler; }
-	destroy() { this.destroyed = true; this.emit('destroyed'); }
+	close() { this.destroyed = true; this.emit('destroyed'); }
 }
 
 class FakeView {
@@ -33,7 +33,7 @@ class FakeView {
 	constructor(options: { webPreferences: unknown }) { this.preferences = options.webPreferences; }
 	setVisible(value: boolean) { this.visible = value; }
 	setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds; }
-	destroy() { this.destroyed = true; this.webContents.destroy(); }
+	destroy() { this.destroyed = true; this.webContents.close(); }
 }
 
 function setup(addresses: string[] = ['93.184.215.14']) {
@@ -85,8 +85,8 @@ test('uses the persistent isolated browser partition and only attaches the activ
 	assert.equal(tabs.active(), firstView);
 	assert.deepEqual(children, [firstView]);
 	tabs.dispose();
-	assert.equal(firstView.destroyed, true);
-	assert.equal(secondView.destroyed, true);
+	assert.equal(firstView.webContents.destroyed, true);
+	assert.equal(secondView.webContents.destroyed, true);
 });
 
 test('clips browser bounds and null hides the active view', async () => {

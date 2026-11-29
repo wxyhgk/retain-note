@@ -16,7 +16,7 @@ export type BrowserTabSummary = {
 
 export type BrowserBounds = { x: number; y: number; width: number; height: number };
 
-type ViewLike = Pick<WebContentsView, 'webContents' | 'setBounds' | 'setVisible' | 'destroy'>;
+type ViewLike = Pick<WebContentsView, 'webContents' | 'setBounds' | 'setVisible'>;
 type WindowLike = Pick<BaseWindow, 'contentView'>;
 type SessionLike = Pick<Session, 'webRequest'>;
 type Address = { address: string; family: number };
@@ -237,7 +237,7 @@ export class BrowserTabs extends EventEmitter {
 			this.#window.contentView.removeChildView(tab.view as never);
 			this.#activeId = null;
 		}
-		tab.view.destroy();
+		tab.view.webContents.close({ waitForBeforeUnload: false });
 		if (wasActive && !this.#disposed) {
 			const replacement = [...this.#tabs.keys()].at(-1);
 			if (replacement) void this.select(replacement);
