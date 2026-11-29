@@ -61,3 +61,28 @@ test('the AI’s input made larger for a long piece and smaller again; small onc
 	await expect(aiInput(page)).toHaveText('');
 	await expect(page.locator('#side-ai').getByRole('button', { name: '展开输入框' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('what was pasted at length, a chip: opened, all of it changed (完成); put back in the input as words (放回输入框)', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await aiInput(page).click();
+	await page.keyboard.type('看看这段：');
+	const lines = Array.from({ length: 12 }, (_, at) => `第 ${at + 1} 行`);
+	await paste(page, lines.join('\n'));
+	const chip = page.locator('#side-ai .ai-paste-chip');
+	await expect(chip).toContainText('已粘贴 12 行');
+	// Opened: all of it, to change; a line taken out, 完成.
+	await chip.getByRole('button', { name: '看和改粘贴的内容' }).click();
+	const text = page.getByRole('textbox', { name: '粘贴的内容' });
+	await expect(text).toHaveValue(lines.join('\n'));
+	await text.fill(lines.slice(0, 11).join('\n'));
+	await page.getByRole('button', { name: '完成' }).click();
+	await expect(chip).toContainText('已粘贴 11 行');
+	// Put back in the input, after what was typed: no chip.
+	await chip.getByRole('button', { name: '看和改粘贴的内容' }).click();
+	await page.getByRole('button', { name: '放回输入框' }).click();
+	await expect(chip).toHaveCount(0);
+	await expect(aiInput(page)).toContainText('看看这段：');
+	await expect(aiInput(page)).toContainText('第 11 行');
+	await expect(aiInput(page)).not.toContainText('第 12 行');
+});

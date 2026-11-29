@@ -1051,3 +1051,14 @@ button.ai-download-main:hover, .ai-download-action:hover { background: var(--sur
 html[data-theme='dark'] .agent-logo-dark { display: block !important; }
 html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .agent-logo.is-letter { border-radius: 4px; background: var(--retainnote-fill-2); color: rgb(var(--gray-dark)); font-size: 12px; font-weight: 600; line-height: 1; }
+
+/* What was pasted at length (Composer.tsx's PasteChip): its chip opens it, all of it to change; or put back as words. */
+.ai-chip-open { display: inline-flex; align-items: center; gap: inherit; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ai-chip-open:hover .ai-chip-label { text-decoration: underline; }
+.ai-paste-editor { z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(460px, var(--radix-popover-content-available-width)); padding: 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-paste-text { box-sizing: border-box; width: 100%; height: min(320px, calc(var(--radix-popover-content-available-height) - 64px)); min-height: 120px; padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--black)); font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; outline: none; }
+.ai-paste-text:focus { border-color: rgb(var(--gray)); }
+.ai-paste-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.ai-paste-count { margin-right: auto; color: rgb(var(--gray)); font-size: 12px; }
+.ai-paste-actions button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-paste-actions button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }

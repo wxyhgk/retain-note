@@ -10,6 +10,7 @@ import { EffortMenu, ModelMenu } from './ModelMenu';
 import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { Markdown, PageChip, SettingsFix } from './Items';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
 import { shell } from '../../shell/shell-state';
@@ -131,6 +132,66 @@ function PromptInput({ draft, placeholder, editor, handlers }: { draft: string; 
 				{expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
 			</button>
 		</div>
+	);
+}
+
+/**
+ * What was pasted at length, as a chip; clicked, all of it to read and change (完成), or put back in the input as words
+ * (放回输入框).
+ */
+function PasteChip({ paste, onSave, onInline, onRemove }: { paste: string; onSave(text: string): void; onInline(text: string): void; onRemove(): void }) {
+	const [open, setOpen] = useState(false);
+	const [text, setText] = useState(paste);
+	useEffect(() => {
+		if (open) setText(paste);
+	}, [open, paste]);
+	const lines = paste.replace(/\n+$/u, '').split('\n');
+	return (
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				// Closed by a click elsewhere or Esc: what was changed kept.
+				if (!next && text !== paste) onSave(text);
+				setOpen(next);
+			}}
+		>
+			<span className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
+				<PopoverTrigger asChild>
+					<button type="button" className="ai-chip-open" aria-label={t('看和改粘贴的内容')}>
+						<ClipboardList aria-hidden />
+						<span className="ai-chip-label">{pasteLabel(paste)}</span>
+					</button>
+				</PopoverTrigger>
+				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={onRemove}>
+					×
+				</button>
+			</span>
+			<PopoverContent bare className="ai-paste-editor" side="top" align="start" sideOffset={8} collisionPadding={12} aria-label={t('粘贴的内容')}>
+				<textarea className="ai-paste-text" value={text} spellCheck={false} aria-label={t('粘贴的内容')} autoFocus onChange={(event) => setText(event.target.value)} />
+				<div className="ai-paste-actions">
+					<span className="ai-paste-count">{t('{count} 字', { count: [...text].length })}</span>
+					<button
+						type="button"
+						onClick={() => {
+							onInline(text);
+							setOpen(false);
+						}}
+					>
+						{t('放回输入框')}
+					</button>
+					<button
+						type="button"
+						className="is-primary"
+						onClick={() => {
+							onSave(text);
+							setOpen(false);
+						}}
+					>
+						{t('完成')}
+					</button>
+				</div>
+			</PopoverContent>
+		</Popover>
 	);
 }
 
@@ -281,16 +342,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	}
 
 	pastes.forEach((paste, at) => {
-		const lines = paste.replace(/\n+$/u, '').split('\n');
-		chips.push(
-			<span key={`paste-${at}`} className="ai-chip ai-paste-chip" title={lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n…' : '')}>
-				<ClipboardList aria-hidden />
-				<span className="ai-chip-label">{pasteLabel(paste)}</span>
-				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={() => actions.unpaste(at)}>
-					×
-				</button>
-			</span>,
-		);
+		chips.push(<PasteChip key={`paste-${at}`} paste={paste} onSave={(text) => actions.editPaste(at, text)} onInline={(text) => actions.inlinePaste(at, text)} onRemove={() => actions.unpaste(at)} />);
 	});
 
 	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
