@@ -2,7 +2,7 @@ import { jsonOptions, request } from './http.ts';
 
 declare global {
 	interface Window {
-		retainNoteReviewToken?: string;
+		retainNoteReviewToken?: string | null;
 	}
 }
 
