@@ -368,8 +368,16 @@ export class AgentSession {
 		}
 		// A new adapter says what the conversation cost from nothing.
 		this.#meter.restart();
+		const sessionUpdates = { ready: false, sessionId: null, pending: [] };
 		const app = client({ name: 'retainnote' })
-			.onNotification('session/update', ({ params }) => this.#update(params.update))
+			.onNotification('session/update', ({ params }) => {
+				const event = { sessionId: params.sessionId, update: params.update, replaying: this.#replaying };
+				if (!sessionUpdates.ready) {
+					sessionUpdates.pending.push(event);
+					return;
+				}
+				if (event.sessionId === sessionUpdates.sessionId) this.#update(event.update, event.replaying);
+			})
 			.onRequest('session/request_permission', ({ params, signal }) => this.#askLeave(params, signal))
 			.onRequest('elicitation/create', ({ params, signal }) => this.#askForm(params, signal));
 		/** Resolves when its adapter ends (with why, if it failed); pi in this process never does. */
@@ -422,6 +430,12 @@ export class AgentSession {
 			this.#prelude = made._meta?.piAcp?.startupInfo ?? null;
 			this.configOptions = made.configOptions ?? [];
 			this.modes = made.modes ?? null;
+			sessionUpdates.sessionId = this.#acpId;
+			sessionUpdates.ready = true;
+			for (const event of sessionUpdates.pending) {
+				if (event.sessionId === sessionUpdates.sessionId) this.#update(event.update, event.replaying);
+			}
+			sessionUpdates.pending = [];
 			await this.#chooseAgain(agent, chosen);
 			this.#setState('idle');
 		} catch (error) {
@@ -1124,9 +1138,9 @@ export class AgentSession {
 		return redacted(said && !message.includes(said) ? `${message}（${said.slice(0, 300)}）` : message);
 	}
 
-	#update(update) {
+	#update(update, replaying = this.#replaying) {
 		// What was said before, as a session is loaded: kept already.
-		if (this.#replaying && !['config_option_update', 'current_mode_update', 'available_commands_update'].includes(update.sessionUpdate)) return;
+		if (replaying && !['config_option_update', 'current_mode_update', 'available_commands_update'].includes(update.sessionUpdate)) return;
 		if (update.sessionUpdate === 'agent_message_chunk') {
 			// A picture it sends (some agents attach one): kept, and in its words as Markdown, shown there.
 			if (update.content?.type === 'image') return this.#picture(update);
