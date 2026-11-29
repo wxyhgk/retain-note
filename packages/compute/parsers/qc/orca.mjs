@@ -1,4 +1,5 @@
 import { NUMBER, lastLine, linesOf, readRules, seconds } from './common.mjs';
+import { cartesianAtomsAt, orcaPath } from './orca-path.mjs';
 
 /**
  * An ORCA output (`.out`, ORCA 6) read into a QcOutput (qc.mjs). The method
@@ -63,14 +64,7 @@ function methodOf(keywords, basis) {
 /** The geometry last printed. */
 function atomsOf(lines) {
 	const at = lastLine(lines, /^CARTESIAN COORDINATES \(ANGSTROEM\)/u);
-	if (at < 0) return null;
-	const atoms = [];
-	for (const line of lines.slice(at + 2)) {
-		const parts = line.trim().split(/\s+/u);
-		if (parts.length !== 4 || !/^[A-Z][a-z]?$/u.test(parts[0])) break;
-		atoms.push({ symbol: parts[0], x: Number(parts[1]), y: Number(parts[2]), z: Number(parts[3]) });
-	}
-	return atoms.length ? atoms : null;
+	return at < 0 ? null : cartesianAtomsAt(lines, at + 2);
 }
 
 /** The lines after a section's title (the last one printed), `skip` more left out. */
@@ -160,10 +154,13 @@ function excitedOf(lines) {
 }
 
 /** @returns {import('./qc.mjs').QcOutput} */
-export function parseOrcaOutput(text) {
+export function parseOrcaOutput(text, trajectory) {
 	const lines = linesOf(text);
 	const values = readRules(text, RULES);
 	const jobs = orcaJobs(values.keywords, values.blocks);
+	if (lines.some((line) => /RELAXED SURFACE SCAN STEP/u.test(line)) && !jobs.includes('scan')) {
+		jobs.push('scan');
+	}
 
 	// The optimization's steps: the energies printed from its first cycle until it says how it ended.
 	let optimization = null;
@@ -194,6 +191,7 @@ export function parseOrcaOutput(text) {
 		errors: values.errors.map((error) => error.replace(/\s+/gu, ' ')),
 		energy: values.energy,
 		steps,
+		path: orcaPath(lines, jobs, trajectory),
 		optimization,
 		atoms,
 		vibrations,

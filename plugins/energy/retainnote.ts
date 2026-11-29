@@ -4,6 +4,7 @@ import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { ENERGY_LANGUAGE, ENERGY_STARTER, energyFigure, parseEnergy } from './energy.mjs';
+import { bindEnergyStructures } from './energy-structure.ts';
 import energyCss from './energy.css?raw';
 
 const ICON =
@@ -17,14 +18,17 @@ const EDITOR_CSS = `
 type Hast = { type: 'element'; tagName: string; properties: Record<string, unknown>; children: (Hast | { type: 'text'; value: string })[] };
 
 const SVG = 'http://www.w3.org/2000/svg';
+const ATTRIBUTES: Record<string, string> = {
+	className: 'class', ariaLabel: 'aria-label', ariaHasPopup: 'aria-haspopup',
+	dataFile: 'data-file', dataLevel: 'data-level', tabIndex: 'tabindex',
+};
 
 /** The figure as DOM, its diagram as SVG. */
 function toDom(node: Hast, svg = false): Element {
 	const inSvg = svg || node.tagName === 'svg';
 	const element = inSvg ? document.createElementNS(SVG, node.tagName) : document.createElement(node.tagName);
 	for (const [key, value] of Object.entries(node.properties)) {
-		const name = key === 'className' ? 'class' : key === 'ariaLabel' ? 'aria-label' : key;
-		element.setAttribute(name, Array.isArray(value) ? value.join(' ') : String(value));
+		element.setAttribute(ATTRIBUTES[key] ?? key, Array.isArray(value) ? value.join(' ') : String(value));
 	}
 	for (const child of node.children) element.append(child.type === 'text' ? document.createTextNode(child.value) : toDom(child, inSvg));
 	return element;
@@ -64,15 +68,29 @@ function insertEnergy(view: EditorView): void {
  * blog shows, redrawn as they change; in the slash menu's 化学 as 能量图.
  */
 export const name = 'block-energy';
-export const description = t('反应能量图（```energy）：一行一个物种（名字 能量），# 开始另一条路径，画成论文里那样的能量剖面图；博客上是 SVG，不要脚本。');
-export const inject = ['blocks', 'styles'];
+export const description = t('反应能量图（```energy）：一行一个物种，# 开始另一条路径。能级可关联计算输出，点击查看结构和虚频。');
+export const inject = ['blocks', 'styles', 'retainnote'];
 
 export function apply(ctx: Context): void {
 	ctx.styles.add(energyCss + EDITOR_CSS);
+	ctx.effect(() => bindEnergyStructures(document, (path, figure) => {
+		const slug = ctx.retainnote.shown();
+		return slug && figure.dataset.article === slug ? ctx.retainnote.fileUrl(slug, path) : null;
+	}), 'energy structure controls');
 	ctx.blocks.register({
 		name,
 		fence: ENERGY_LANGUAGE,
-		codeBlock: { preview: energyPreview },
+		codeBlock: {
+			preview(language, content) {
+				const figure = energyPreview(language, content);
+				if (figure) {
+					const slug = ctx.retainnote.shown();
+					if (slug) figure.dataset.article = slug;
+					else for (const control of figure.querySelectorAll('.energy-structure-link')) control.remove();
+				}
+				return figure;
+			},
+		},
 		menuGroup: { key: 'science', label: t('化学') },
 		menu: {
 			key: 'energy',

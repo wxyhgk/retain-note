@@ -9,6 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { OpenSheet } from '@blog/ui/block-sheet.ts';
 
 import { QC_EXTENSIONS, QC_LANGUAGE, parseQcFence, qcCard, qcFilePath, writeQcFence, type QcFence } from './qc-card.mjs';
+import { orcaTrajectoryPath } from './qc-path-data.mjs';
 import { openQcSheet, paintPicture } from './qc-sheet.ts';
 import { blockButton } from '@blog/ui/dom.ts';
 
@@ -43,7 +44,8 @@ export function setQcHost(next: QcHost | null): void {
 /** The blocks showing each file, read again when it changes. */
 const watching = new Map<string, Set<() => void>>();
 export function qcFilesChanged(paths: readonly string[]): void {
-	for (const path of paths) for (const reload of watching.get(path) ?? []) reload();
+	const reloading = new Set(paths.flatMap((path) => [...(watching.get(path) ?? [])]));
+	for (const reload of reloading) reload();
 }
 
 /** A new, empty result where the caret's (empty) block is. */
@@ -77,7 +79,8 @@ export const qcView = $view(qcSchema.schema.node, () => (initial: ProseNode, vie
 	let read: { path: string; text: string | null; result: QcOutput | null } | null = null;
 	let busy = '';
 	let sheet: OpenSheet | null = null;
-	let watched: string | null = null;
+	let watched: string[] = [];
+	let loading = 0;
 	let destroyed = false;
 	const dom = document.createElement('div');
 	dom.className = 'qc-block';
@@ -125,31 +128,52 @@ export const qcView = $view(qcSchema.schema.node, () => (initial: ProseNode, vie
 		}
 	};
 
+	const watch = (paths: string[]) => {
+		for (const old of watched) {
+			const hooks = watching.get(old);
+			hooks?.delete(reload);
+			if (!hooks?.size) watching.delete(old);
+		}
+		watched = paths;
+		for (const path of paths) {
+			if (!watching.has(path)) watching.set(path, new Set());
+			watching.get(path)!.add(reload);
+		}
+	};
+
 	/** The output read (again), then the card drawn from it. */
 	const load = async () => {
+		const generation = ++loading;
 		const path = qcFilePath(fence.file);
-		if (watched !== path) {
-			if (watched) watching.get(watched)?.delete(reload);
-			watched = path;
-			if (path) {
-				if (!watching.has(path)) watching.set(path, new Set());
-				watching.get(path)!.add(reload);
-			}
-		}
 		if (!path || !host) {
+			watch([]);
 			read = null;
 			paint();
 			return;
 		}
-		let text: string | null = null;
-		try {
-			const response = await fetch(`${host.fileUrl(path)}?${Date.now()}`);
-			text = response.ok ? await response.text() : null;
-		} catch {
-			text = null;
+		const fileUrl = host.fileUrl;
+		const readText = async (name: string) => {
+			try {
+				const response = await fetch(`${fileUrl(name)}?${Date.now()}`);
+				return response.ok ? await response.text() : null;
+			} catch {
+				return null;
+			}
+		};
+		if (watched[0] !== path) watch([path]);
+		const text = await readText(path);
+		if (destroyed || generation !== loading) return;
+		let result = text === null ? null : parseQcOutput(text);
+		if (text !== null && result?.program === 'orca' && result.jobs.includes('irc')) {
+			const companion = orcaTrajectoryPath(path);
+			if (!watched.includes(companion)) watch([path, companion]);
+			const trajectory = await readText(companion);
+			if (trajectory !== null) result = parseQcOutput(text, { trajectory });
+		} else if (watched.length > 1) {
+			watch([path]);
 		}
-		if (destroyed || qcFilePath(fence.file) !== path) return;
-		read = { path, text, result: text === null ? null : parseQcOutput(text) };
+		if (destroyed || generation !== loading) return;
+		read = { path, text, result };
 		paint();
 		if (sheet?.isOpen()) openSheet(sheet.current());
 	};
@@ -262,7 +286,7 @@ export const qcView = $view(qcSchema.schema.node, () => (initial: ProseNode, vie
 		},
 		destroy: () => {
 			destroyed = true;
-			if (watched) watching.get(watched)?.delete(reload);
+			watch([]);
 			sheet?.close();
 		},
 		ignoreMutation: () => true,

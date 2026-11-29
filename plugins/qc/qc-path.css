@@ -1,0 +1,17 @@
+.qc-path { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.qc-path-chart { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+.qc-path-chart .job-axis { font-size: 14px; }
+.qc-path-guide { stroke: rgb(var(--gray)); stroke-dasharray: 4 3; }
+.qc-path-marker { fill: var(--surface); stroke: rgb(var(--gray-dark)); stroke-width: 2.5; }
+.qc-path-controls { display: flex; align-items: center; gap: 12px; }
+.qc-path-play { flex: none; padding: 5px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.qc-path-play:hover { background: var(--surface-hover); }
+.qc-path-play:disabled { opacity: 0.5; cursor: default; }
+.qc-path-scrub { flex: 1; min-width: 0; accent-color: rgb(var(--gray-dark)); }
+.qc-path-readout { display: block; margin-top: 7px; color: rgb(var(--gray-dark)); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qc-path-geometry { height: clamp(230px, 38vh, 340px); }
+.qc-path-geometry.is-error { color: var(--danger); }
+
+@media (max-width: 720px) {
+	.qc-path { grid-template-columns: minmax(0, 1fr); }
+}

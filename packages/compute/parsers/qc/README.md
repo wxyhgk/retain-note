@@ -8,6 +8,7 @@
 | `common.mjs` | 各程序共用的：数字的写法、规则表 `readRules`、从后往前找行、元素符号、单位换算 |
 | `gaussian.mjs` | Gaussian 16（`Opt Freq` 这种多个任务的输入，`Link1:` 后面是第二个任务） |
 | `orca.mjs` | ORCA 6 |
+| `gaussian-path.mjs`、`orca-path.mjs` | 把优化、扫描和 IRC 的结构与对应能量配成轨迹点 |
 
 每个程序的写法一样：
 
@@ -32,6 +33,17 @@
 - **单位**：能量全用 Hartree；激发能 eV、波长 nm；频率 cm⁻¹（虚频是负数）；红外强度 km/mol；坐标 Å；偶极 Debye。cclib 内部存 eV，换算常数是旧的（CODATA 2010），对比时用它自己的 `convertor`。
 - **方法名**：Gaussian 从结尾归档块读（`FOpt\UB3LYP\def2SVP`），没有归档块（出错结束）时从 `SCF Done: E(RB3LYP)` 读；R、U、RO 拆到 `reference`。ORCA 只把泛函拆成交换和相关两部分打印，所以从输入的 `!` 行读：去掉任务、设置、基组以外剩下的那个词。
 
+## 轨迹
+
+`path` 包含 `kind`、`coordinate` 和 `points`。每个点有横坐标 `x`、Hartree 能量 `energy` 和 Å 坐标 `atoms`。解析需要可靠配对的结构和能量，否则 `path` 为 `null`。
+
+- **优化**按优化步编号。Gaussian 优先用输入取向，避免标准取向在对称轴改变时翻转。ORCA 使用每个周期头部的坐标与该周期的能量。
+- **松弛扫描**每个已收敛的扫描点只取一帧。单坐标扫描用长度（Å）或角度（°）作为横轴。多坐标扫描的 `x` 和 `coordinate` 为 `null`，保留输出顺序。
+- **Gaussian IRC**按有符号的反应坐标排列，反向为负，正向为正。对每个已接受的点取程序打印的校正结构和对应能量，能量精度以输出表为准。
+- **ORCA IRC**默认将中间结构写入配套的 `<stem>_IRC_Full_trj.xyz`。调用 `parseQcOutput(text, { trajectory: xyzText })` 时，将配套文件的能量、帧顺序和 `.out` 的 IRC 汇总核对后返回轨迹。横轴是以过渡态为零的有符号步号。单独解析 `.out` 可读出计算摘要。
+
+优化沿用真实 CO₂ 输出样本。新样本来自 Gaussian 16 A.03 和 ORCA 6.1.1 计算的 HCN/HNC IRC 和水的键长扫描。测试目录保留输入、输出相关段落和 ORCA IRC 的完整多帧 XYZ，断言对照原始坐标和能量。
+
 ## 还没有覆盖的
 
-后 HF 方法（MP2、CCSD(T)：`energy` 现在只是 SCF 的）、`Freq=HPModes` 的高精度简正模式、扫描、IRC、ONIOM、ORCA 5 及更早版本的激发态表、NBO。遇到时按上面的步骤加。
+后 HF 方法（MP2、CCSD(T)：`energy` 现在只是 SCF 的）、`Freq=HPModes` 的高精度简正模式、刚性扫描、ONIOM、ORCA 5 及更早版本的激发态表、NBO。遇到时按上面的步骤加。

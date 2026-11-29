@@ -5,9 +5,14 @@
  * commit), a chunk of its own loaded when a molecule is first drawn.
  */
 
-import type { FastMolViewer } from '../third-party/fast-mol/fast-mol-viewer.js';
+import type { FastMolViewer as VendorViewer } from '../third-party/fast-mol/fast-mol-viewer.js';
 
-export type { FastMolViewer };
+export type FastMolViewer = VendorViewer & {
+	/** The current geometry in a multi-frame load, indexed from zero. */
+	readonly playback: { readonly frameCount: number; frame: number };
+	/** Whether to recalculate bonds from the current frame's geometry. */
+	readonly display: { bondsPerFrame: boolean };
+};
 
 let loading: Promise<typeof import('../third-party/fast-mol/fast-mol-viewer.js')> | null = null;
 
@@ -32,24 +37,32 @@ export function pageInk(): string {
 }
 
 /** A viewer in `root`, its colors (background, a mode's arrows) following the page's theme until `root` leaves the page. */
-export async function createMoleculeViewer(root: HTMLElement): Promise<FastMolViewer> {
+export async function createMoleculeViewer(root: HTMLElement, signal?: AbortSignal): Promise<FastMolViewer> {
 	const { createViewer } = await loadFastMol();
-	const viewer = createViewer(root);
+	signal?.throwIfAborted();
+	const viewer = createViewer(root) as FastMolViewer;
 	// Still, as the author saved it: fast-mol turns a molecule by itself unless told not to.
 	viewer.set({ background: pageBackground(), autoRotate: false });
 	// Black, white and gray: fast-mol's arrows are red, which here says something went wrong.
 	viewer.modes.arrowColor = pageInk();
+	let frame = 0;
 	const follow = () => {
 		if (!root.isConnected) {
 			window.removeEventListener('themechange', follow);
 			return;
 		}
 		// The page's colors change with its theme attribute, after the event.
-		requestAnimationFrame(() => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(() => {
+			if (!root.isConnected) return;
 			viewer.set({ background: pageBackground() });
 			viewer.modes.arrowColor = pageInk();
 		});
 	};
-	window.addEventListener('themechange', follow);
+	window.addEventListener('themechange', follow, { signal });
+	signal?.addEventListener('abort', () => {
+		cancelAnimationFrame(frame);
+		viewer.dispose();
+	}, { once: true });
 	return viewer;
 }

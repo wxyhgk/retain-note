@@ -1,4 +1,5 @@
 {
+	"path": {"kind":"opt","coordinate":null,"points":[{"x":1,"energy":-188.355293991406,"atoms":[{},{"symbol":"O","z":1.2},{}]},{"x":2,"energy":-188.360401695305,"atoms":[{},{"symbol":"O","z":1.166737},{}]},{"x":3,"energy":-188.360449436856,"atoms":[{},{"symbol":"O","z":1.162837},{}]},{"x":4,"energy":-188.360450353025,"atoms":[{},{"symbol":"O","z":1.163312},{}]}]},
 	"program": "orca",
 	"version": "6.0.1",
 	"route": "! B3LYP def2-SVP Opt Freq",

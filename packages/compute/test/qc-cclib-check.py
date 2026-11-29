@@ -47,6 +47,9 @@ for answer_path in sorted(FIXTURES.glob("*.answer.json")):
     name = answer_path.name.removesuffix(".answer.json")
     output = next(path for path in FIXTURES.glob(name + ".*") if path.suffix in (".log", ".out"))
     answer = json.loads(answer_path.read_text())
+    if "charge" not in answer:
+        # Trajectory excerpts contain the path tables used by the focused parser tests.
+        continue
     data = cclib.io.ccread(str(output))
     print(f"{output.name}")
     if data is None:

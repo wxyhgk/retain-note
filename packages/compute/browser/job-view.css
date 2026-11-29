@@ -35,10 +35,16 @@
 .job-line { fill: none; stroke: rgb(var(--gray-dark)); stroke-width: 1.6; stroke-linejoin: round; }
 .job-line.is-soft { stroke: rgb(var(--gray)); stroke-width: 1.2; }
 .job-dot { fill: rgb(var(--gray-dark)); }
-.job-stick { stroke: rgb(var(--gray-dark)); stroke-width: 1.4; cursor: pointer; }
+.job-stick { stroke: rgb(var(--gray-dark)); stroke-width: 1.4; }
 .job-stick.is-selected { stroke-width: 3; }
-.job-hit { fill: transparent; cursor: pointer; }
-.job-hit:hover + .job-stick { stroke-width: 3; }
+.job-spectrum-chart.is-pickable { cursor: pointer; }
+.job-spectrum-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 8px; }
+.job-spectrum-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: rgb(var(--gray-dark)); font-size: 12px; }
+.job-spectrum-field input, .job-spectrum-field select { min-height: 26px; box-sizing: border-box; padding: 2px 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; color: inherit; background: var(--surface); font: inherit; font-variant-numeric: tabular-nums; }
+.job-spectrum-field input { width: 5.5em; }
+.job-mode-lists { max-height: 300px; overflow: auto; }
+.job-mode-lists p { margin: 0 0 3px; }
+.job-mode-lists ol + p { margin-top: 8px; }
 
 .job-vibrations { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; margin-top: 10px; }
 .job-vibration-view { min-width: 0; }
@@ -47,7 +53,7 @@
 .job-mode button { width: 100%; padding: 3px 6px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
 .job-mode button:hover { background: var(--surface-hover); }
 .job-mode.is-selected button { background: var(--surface-hover); font-weight: 600; }
-.job-mode.is-imaginary button { color: var(--danger); }
+.job-mode.is-imaginary button { font-style: italic; }
 .job-conformer-list { max-height: 330px; overflow: auto; }
 .job-conformers { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .job-conformers th { position: sticky; top: 0; padding: 4px 6px; background: var(--surface); color: rgb(var(--gray)); font-weight: 500; text-align: right; white-space: nowrap; }

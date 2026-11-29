@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import rehypeStringify from 'rehype-stringify';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { buildBlocks } from '@blog/kernel/testing.mjs';
+import { markdownPlugins } from '@blog/markdown/pipeline.mjs';
 
-import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import * as energy from '../../plugins/energy/build.mjs';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, writeFixtureFile } from './retainnote.ts';
 
 // Reaction energy profiles (```energy, plugins/energy): a species a line, drawn as the blog draws them, redrawn as they change.
 
@@ -56,4 +64,60 @@ test('an article’s diagram is drawn when it is opened, its paths told apart', 
 	await expect(plot.locator('.energy-name')).toHaveText(['Cl⁻ + CH₃Br', 'TS', 'CH₃Cl + Br⁻']);
 	await expect(editor(page).locator('.note-energy-problems')).toHaveCount(0);
 	await expect(editor(page).locator('.note-energy figcaption')).toHaveText('SN2');
+});
+
+test('a linked energy level loads its structure and imaginary frequencies on demand', async ({ page }) => {
+	writeFixtureFile('assets/ts.out', readFileSync(new URL('../../packages/compute/test/fixtures/qc/hcn-ts-orca.out', import.meta.url)));
+	appendToFixture('\n```energy\nR 0\nTS 12.3 @./assets/ts.out\nP -6 @./assets/missing.log\n```\n');
+	const requests: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().endsWith('/assets/ts.out')) requests.push(request.url());
+	});
+	await openRetainNote(page);
+	const plot = editor(page).locator('.note-energy-plot');
+	await expect(plot.locator('.energy-level')).toHaveCount(3);
+	const linked = plot.getByRole('button', { name: '查看 TS 的结构' });
+	await expect(linked).toHaveCount(1);
+	expect(requests).toHaveLength(0);
+	await linked.click();
+	const sheet = page.locator('.block-sheet');
+	await expect(sheet).toBeVisible();
+	await expect(sheet.locator('.block-sheet-title')).toHaveText('TS');
+	await expect(sheet.locator('.job-number')).toContainText('−1121.8 cm⁻¹');
+	await expect(sheet.locator('.job-stage canvas')).toBeVisible();
+	expect(requests).toHaveLength(1);
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(sheet.locator('canvas')).toHaveCount(0);
+	await plot.getByRole('button', { name: '查看 P 的结构' }).press('Enter');
+	await expect(sheet.getByRole('alert')).toHaveText('读不到 ./assets/missing.log');
+});
+
+test('the published diagram opens the same structure sheet with an article asset', async ({ page }) => {
+	const { remarkPlugins, rehypePlugins } = markdownPlugins({ blocks: await buildBlocks(energy) });
+	const html = String(await unified()
+		.use(remarkParse)
+		.use(remarkPlugins as never)
+		.use(remarkRehype, { allowDangerousHtml: true })
+		.use(rehypePlugins as never)
+		.use(rehypeStringify)
+		.process('```energy\nR 0\nTS 12.3 @./assets/ts.out\n```'));
+	await page.route('**/published-energy-fixture', (route) => route.fulfill({
+		contentType: 'text/html; charset=utf-8',
+		body: `<!doctype html><meta charset="utf-8">${html}<script type="module">
+			import { startPage } from '/packages/kernel/page.ts';
+			import * as energy from '/plugins/energy/page.ts';
+			await startPage({ '/plugins/energy/page.ts': energy }, 'energy-fixture');
+			document.body.dataset.ready = 'true';
+		</script>`,
+	}));
+	await page.route('**/article-assets/energy-fixture/assets/ts.out', (route) => route.fulfill({
+		body: readFileSync(new URL('../../packages/compute/test/fixtures/qc/hcn-ts-orca.out', import.meta.url)),
+	}));
+	await page.goto('/published-energy-fixture');
+	await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+	await page.getByRole('button', { name: '查看 TS 的结构' }).click();
+	const sheet = page.locator('.block-sheet');
+	await expect(sheet.locator('.job-number')).toContainText('−1121.8 cm⁻¹');
+	await expect(sheet.locator('.job-stage canvas')).toBeVisible();
 });

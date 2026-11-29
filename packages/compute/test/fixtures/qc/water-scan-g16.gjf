@@ -1,0 +1,13 @@
+%nprocshared=1
+%mem=512MB
+#p HF/STO-3G Opt=ModRedundant NoSymm
+
+Water OH scan
+
+0 1
+O 0.000000 0.000000 0.000000
+H 0.000000 0.000000 0.960000
+H 0.000000 0.929422 -0.240365
+
+B 1 2 S 2 0.05
+

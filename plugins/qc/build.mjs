@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { parseQcOutput } from '@blog/compute/parsers/qc/qc.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { QC_LANGUAGE, parseQcFence, privatePath, qcCard, qcFilePath, qcProblem } from './qc-card.mjs';
+import { orcaTrajectoryPath, pathChart, pathData, pathPlot } from './qc-path-data.mjs';
 
 /**
  * The blog's build: a ```qc fence becomes its card (qc-card.mjs), the output
@@ -42,6 +43,12 @@ export function qcFigure(node, file) {
 	} else if (target) {
 		const text = readFileSync(target, 'utf8');
 		result = parseQcOutput(text);
+		if (result?.program === 'orca' && result.jobs.includes('irc')) {
+			const companion = orcaTrajectoryPath(target);
+			if (existsSync(companion) && statSync(companion).isFile()) {
+				result = parseQcOutput(text, { trajectory: readFileSync(companion, 'utf8') });
+			}
+		}
 		if (!result) {
 			problem = t('./{path} 认不出是 Gaussian 或 ORCA 的输出', { path });
 			report(problem, 'qc-unknown');
@@ -53,5 +60,15 @@ export function qcFigure(node, file) {
 		if (shown) report(t('./{path} 里有服务器上的路径 {serverPath}，发布后谁都能看到', { path, serverPath: shown }), 'qc-private');
 	}
 	const card = qcCard(fence, { result, problem });
+	const trajectory = pathData(result?.path ?? null);
+	if (trajectory) {
+		card.children.push({
+			type: 'element',
+			tagName: 'template',
+			properties: { className: ['qc-path-data'], dataFrames: JSON.stringify(trajectory) },
+			children: [],
+			content: { type: 'root', children: [pathChart(pathPlot(trajectory))] },
+		});
+	}
 	return { type: 'qc', data: { hName: card.tagName, hProperties: card.properties, hChildren: card.children } };
 }

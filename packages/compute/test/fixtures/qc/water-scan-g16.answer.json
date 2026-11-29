@@ -1,0 +1,12 @@
+{
+	"program": "gaussian",
+	"jobs": ["opt", "scan"],
+	"terminated": true,
+	"path": {"kind":"scan","coordinate":"R(1,2) (Å)",
+		"points":[
+			{"x":0.96,"energy":-74.9648448488,"atoms":[{},{"symbol":"H","z":0.952599},{}]},
+			{"x":1.01,"energy":-74.96542934,"atoms":[{},{"symbol":"H","z":0.980658},{}]},
+			{"x":1.06,"energy":-74.960830726,"atoms":[{},{"symbol":"H","z":1.008873},{}]}
+		]
+	}
+}

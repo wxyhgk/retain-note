@@ -7,7 +7,7 @@ import { parseArticle } from '../syntax.mjs';
 /**
  * Where an article's `index.md` points at its own files: images and links,
  * reference definitions, `src` and `href` in inline HTML, `heroImage` in the
- * frontmatter, and the one-line `@file ./assets/…` of chemistry blocks.
+ * frontmatter, and the `@file ./assets/…` directives in chemistry blocks.
  *
  * Each reference carries the article-relative path it names (`img/a.png`)
  * and, when it can be edited in place, where that path is written in the
@@ -57,8 +57,9 @@ export function findArticleReferences(source) {
 				add(references, 'html', decodeHtmlEntities(value), written, at, { offset, raw: value });
 			}
 		} else if (node.type === 'code' && node.lang) {
-			const directive = fileDirective(node.value, written);
-			if (directive) add(references, 'file', directive.raw, written, at, directive);
+			for (const directive of fileDirectives(node.value, written, node.lang.toLowerCase() === 'compare')) {
+				add(references, 'file', directive.raw, written, at, directive);
+			}
 		}
 	});
 	return references.sort((left, right) => left.start - right.start);
@@ -166,14 +167,24 @@ function destinationAfter(written, marker, url) {
 	return null;
 }
 
-/** A fence whose whole content is `@file <path>`; the path is found after the opening fence line. */
-function fileDirective(value, written) {
-	const match = FILE_DIRECTIVE.exec(value.trim());
-	if (!match) return null;
-	const directive = written.indexOf('@file', written.search(/\r?\n/u));
-	if (directive < 0) return null;
-	const offset = written.indexOf(match[1], directive + '@file'.length);
-	return offset < 0 ? null : { offset, raw: match[1] };
+/** Find the path spans after the opening fence, including fences inside blockquotes. */
+function fileDirectives(value, written, comparison) {
+	const lines = comparison ? value.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean) : [value.trim()];
+	if (comparison && lines.length !== 2) return [];
+	const matches = lines.map((line) => FILE_DIRECTIVE.exec(line));
+	if (matches.some((match) => !match)) return [];
+	let next = written.search(/\r?\n/u);
+	const directives = [];
+	for (const match of matches) {
+		const directive = written.indexOf('@file', next);
+		if (directive < 0) return [];
+		const raw = match[1];
+		const offset = written.indexOf(raw, directive + '@file'.length);
+		if (offset < 0) return [];
+		directives.push({ offset, raw });
+		next = offset + raw.length;
+	}
+	return directives;
 }
 
 function frontmatterReferences(source, frontmatter) {

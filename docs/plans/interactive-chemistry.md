@@ -15,7 +15,7 @@
 
 | 零件 | 位置 | 说明 |
 |---|---|---|
-| 量化输出解析 | `packages/compute/parsers/qc/`（`qc.mjs`、`gaussian.mjs`、`orca.mjs`，说明在 `README.md`） | 读 Gaussian `.log`、ORCA `.out`，得到 `QcOutput`：最终结构 `atoms`、每步能量 `steps`、振动 `vibrations`（频率、强度、每个原子的位移）、激发态 `excited`、热力学量等。单位见 `qc.mjs` 开头。**缺口：每一步的结构没有读，IRC 和扫描的反应坐标也没有读。** |
+| 量化输出解析 | `packages/compute/parsers/qc/`（`qc.mjs`、`gaussian.mjs`、`orca.mjs`，说明在 `README.md`） | Gaussian `.log` 和 ORCA `.out` 可提供最终结构、每步能量、结构轨迹、振动、激发态和热力学量。单位见 `qc.mjs` 开头。 |
 | 计算结果块 | `plugins/qc/`（`qc-card.mjs`、`qc-block.ts`、`qc-sheet.ts`、`build.mjs`、`page.ts`） | ```qc 块用 `@file ./assets/x.log` 指向输出文件，显示成一张卡片，点开是详情。RetainNote 和博客用的是同一张卡。新功能最好长在这里：卡片或详情里多一个视图。 |
 | 能量图 | `plugins/energy/energy.mjs`（还有 `build.mjs`、`page.ts`、`retainnote.ts`） | ```energy 块：每行「名字 能量」，`# 名字` 开始另一条路径，画成 SVG，配色用页面的颜色。 |
 | 3D 分子 | `packages/science/browser/fast-mol.ts` | `createMoleculeViewer(root)` 建一个 fast-mol 视图，配色跟随页面主题；振动箭头已经改成页面的灰色。fast-mol 本身是只读的构建，放在 `packages/science/third-party/fast-mol/`（`VERSION.md` 写着用的哪个提交）。 |
@@ -31,6 +31,7 @@
 - 加进 `QcOutput`，例如加一个 `path: { kind: 'opt' | 'irc' | 'scan', coordinate: string | null, points: { x: number | null, energy: number, atoms: Atom[] }[] } | null`。名字可以改，但要写进 `qc.mjs` 的类型说明和 `README.md`。
 - 测试：在 `packages/compute/test/`（或解析器旁边现有测试的位置）放真实的小输出文件，Gaussian、ORCA 各一份 IRC、一份扫描、一份优化，断言点数、首尾能量、某一点的某个原子坐标。
 - 完成标准：`npm run test:unit` 通过，这几种输出的路径都读得对。
+- `9ac536d` 覆盖六份真实输出。ORCA IRC 需要同名的 `_IRC_Full_trj.xyz`，横轴用以过渡态为零的有符号步号。刚性扫描待补。
 
 ### 第 2 期：路径播放
 
@@ -41,6 +42,7 @@
 - 完成标准：
   - 浏览器测试：在一篇有 IRC 输出的文章里打开这个视图，拖到曲线中间，结构变化（比较 fast-mol 拿到的坐标），播放结束停在最后一点。
   - 发布的博客页面上做同样的检查。
+- `67d5f84` 在 Chromium 和 WebKit 验证曲线拖动、3D 画布随帧变化和播放停在尾帧。发布入口测试使用真实 Markdown 渲染流程，部署后的博客待实测。
 
 ### 第 3 期：谱图和振动联动
 
@@ -51,6 +53,7 @@
   - 测试里点 IR 谱上最强的峰，3D 视图切到对应的振动模式；
   - 调展宽，谱线跟着变；
   - 截一张亮色、一张暗色的图看一眼。
+- `49b8f10` 在 Chromium 和 WebKit 验证 IR 点峰、展宽、频率校正和 UV–Vis 切换横轴。已查看亮暗截图，UV–Vis 正强度用例使用经修改的夹具。
 
 ### 第 4 期：结构叠加比较
 
@@ -64,12 +67,14 @@
   也可以写 XYZ。两个结构的原子数和顺序相同时，用 Kabsch 算法对齐；顺序不同时先报错，不要猜。
 - 叠加显示：一个实心，一个半透明或线框。列出变化超过 0.1 Å 的键长（前后值都给），在 3D 里标出来。
 - 完成标准：单元测试检查对齐算法（已知旋转加平移后，RMSD 应接近 0）；浏览器测试检查表格里的键长变化。
+- `d974634` 已验证对齐算法、键长变化、点选标记和错误提示，并通过发布渲染测试。部署后的博客交互待实测。
 
 ### 第 5 期：能量图和结构联动
 
 - ```energy 的一行可以带一个文件：`TS1 12.3 @./assets/ts1.log`。不带文件的写法照旧可用，原有文章不受影响。
 - 点能级，就在旁边或弹出的视图里显示那个结构；有频率时，显示虚频。
 - 完成标准：原有的 ```energy 测试照常通过，新写法有自己的测试。
+- `0427ddb` 在 Chromium 和 WebKit 验证旧能量图和点击能级查看结构及虚频。发布入口使用真实 Markdown 构建和模拟资产响应。
 
 ## 必须遵守的约定
 
