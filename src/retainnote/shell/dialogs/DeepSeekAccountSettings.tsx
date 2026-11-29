@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cancelDeepSeekSignIn, deepseekAccount, installDeepSeek, signInDeepSeek, signOutDeepSeek, type DeepSeekAccountShown } from '../../api/conversations';
+import { Logo } from '../../ai/panel/ModelMenu';
+import { AgentPanelCard } from './agent-panel-layout';
 
 /** How often what is going on (a download, a sign-in) is asked again. */
 const LOOK_AGAIN = 1500;
@@ -118,66 +120,71 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 										: t('第一次用要先下载 DeepSeek 的程序（约 {size}），只下载一次，然后在浏览器里登录。', { size: shown.size });
 	const failed = shown && (!shown.nodeOk || shown.installing?.phase === 'failed' || phase === 'failed' || phase === 'expired');
 
+	const button = shown?.signedIn ? (
+		<button
+			type="button"
+			disabled={busy}
+			onClick={async () => {
+				setBusy(true);
+				try {
+					setShown(await signOutDeepSeek());
+					say({ text: '', error: false });
+				} catch (error) {
+					say({ text: message(error), error: true });
+				} finally {
+					setBusy(false);
+				}
+			}}
+		>
+			{t('退出登录')}
+		</button>
+	) : signing ? (
+		<button type="button" onClick={async () => setShown(await cancelDeepSeekSignIn())}>
+			{t('取消')}
+		</button>
+	) : (
+		<button type="button" className="is-primary" disabled={busy || installing || !shown?.nodeOk} onClick={() => void start()}>
+			{failed && shown?.nodeOk ? t('再试一次') : t('用 DeepSeek 账号登录')}
+		</button>
+	);
+
+	// A card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, the one button at its right.
 	return (
-		<div className="ai-sheet-deepseek" data-testid="deepseek-account">
-			<h4>{t('DeepSeek 账号（推荐）')}</h4>
-			<p className="ai-sheet-note">{t('用你的 DeepSeek 账号登录，就能在 AI 面板里用 DeepSeek：不用填 API key，按用量从账号余额里扣钱，价格便宜。')}</p>
+		<AgentPanelCard
+			data-testid="deepseek-account"
+			icon={<Logo vendor="deepseek" />}
+			title={
+				<>
+					{t('DeepSeek 账号')}
+					<span className="ai-sheet-badge">{t('推荐')}</span>
+				</>
+			}
+			description={t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。')}
+			control={button}
+		>
 			<p className="ai-sheet-result" role="status" data-tone={failed ? 'error' : shown?.signedIn ? 'ok' : ''}>
 				{status}
 			</p>
 			{phase === 'waiting-browser' && shown?.signingIn?.url && (
-				<p className="ai-sheet-note">
-					<a className="ai-sheet-link" href={shown.signingIn.url} target="_blank" rel="noopener noreferrer">
-						{t('浏览器没有自动打开？点这里打开登录页')}
-					</a>
-				</p>
+				<a className="ai-sheet-link" href={shown.signingIn.url} target="_blank" rel="noopener noreferrer">
+					{t('浏览器没有自动打开？点这里打开登录页')}
+				</a>
 			)}
-			<div className="ai-sheet-actions">
-				{shown?.signedIn ? (
-					<>
-						{shown.links && (
-							<>
-								<a className="ai-sheet-link" href={shown.links.usageUrl} target="_blank" rel="noopener noreferrer">
-									{t('查看用量')}
-								</a>
-								<a className="ai-sheet-link" href={shown.links.topUpUrl} target="_blank" rel="noopener noreferrer">
-									{t('充值')}
-								</a>
-							</>
-						)}
-						<button
-							type="button"
-							disabled={busy}
-							onClick={async () => {
-								setBusy(true);
-								try {
-									setShown(await signOutDeepSeek());
-									say({ text: '', error: false });
-								} catch (error) {
-									say({ text: message(error), error: true });
-								} finally {
-									setBusy(false);
-								}
-							}}
-						>
-							{t('退出登录')}
-						</button>
-					</>
-				) : signing ? (
-					<button type="button" onClick={async () => setShown(await cancelDeepSeekSignIn())}>
-						{t('取消')}
-					</button>
-				) : (
-					<button type="button" className="is-primary" disabled={busy || installing || !shown?.nodeOk} onClick={() => void start()}>
-						{failed && shown?.nodeOk ? t('再试一次') : t('用 DeepSeek 账号登录')}
-					</button>
-				)}
-			</div>
+			{shown?.signedIn && shown.links && (
+				<div className="ai-sheet-links">
+					<a className="ai-sheet-link" href={shown.links.usageUrl} target="_blank" rel="noopener noreferrer">
+						{t('查看用量')}
+					</a>
+					<a className="ai-sheet-link" href={shown.links.topUpUrl} target="_blank" rel="noopener noreferrer">
+						{t('充值')}
+					</a>
+				</div>
+			)}
 			{said.text && (
 				<p className="ai-sheet-result" role="status" data-tone={said.error ? 'error' : ''}>
 					{said.text}
 				</p>
 			)}
-		</div>
+		</AgentPanelCard>
 	);
 }

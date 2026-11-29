@@ -276,10 +276,11 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
 .ai-sheet button:disabled { opacity: 0.5; cursor: default; }
 .ai-sheet-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
-/* 用 DeepSeek 账号登录 (DeepSeekAccountSettings.tsx): first, a card of its own, apart from the services with a key. */
-.ai-sheet-deepseek { margin: 4px 0 18px; padding: 2px 14px 14px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; }
-.ai-sheet-deepseek .ai-sheet-actions { align-items: center; }
-.ai-sheet-deepseek .ai-sheet-actions .ai-sheet-link { margin: 0 6px 0 0; }
+/* 模型和账号: each AI a card (shell/dialogs/agent-panel-layout.tsx, codeg's); in a card, its fields with no frame of their own. */
+.ai-sheet-badge { padding: 0 6px; border-radius: 999px; background: rgb(var(--black)); color: var(--surface); font-size: 12px; font-weight: 500; line-height: 18px; }
+.ai-sheet-links { display: flex; gap: 12px; }
+.ai-sheet [data-testid] > .ai-sheet-result:first-of-type { margin-top: 0; }
+.ai-sheet [data-testid] .ai-sheet-actions { margin-top: 4px; }
 .ai-sheet-result { min-height: 0; margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
 .ai-sheet-result:empty { display: none; }
 .ai-sheet-result[data-tone='ok'] { color: rgb(var(--gray-dark)); }

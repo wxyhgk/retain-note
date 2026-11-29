@@ -65,9 +65,9 @@ async function openModels(page: Page) {
 	await expect(sheet).toBeVisible();
 	return {
 		sheet,
-		// The services with a key, after the DeepSeek account's card (its own buttons, a level in).
-		pi: { key: sheet.getByLabel('API key').first(), actions: sheet.locator(':scope > .ai-sheet-actions').nth(0), result: sheet.locator(':scope > .ai-sheet-result').nth(0) },
-		claude: { key: sheet.getByLabel('API key').nth(1), actions: sheet.locator(':scope > .ai-sheet-actions').nth(1), result: sheet.locator(':scope > .ai-sheet-result').nth(1) },
+		// Each AI a card of its own (after the DeepSeek account's): its key, its buttons, what it said, in it.
+		pi: { key: sheet.getByTestId('models-pi').getByLabel('API key'), actions: sheet.getByTestId('models-pi').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-pi').locator('.ai-sheet-result') },
+		claude: { key: sheet.getByTestId('models-claude').getByLabel('API key'), actions: sheet.getByTestId('models-claude').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-claude').locator('.ai-sheet-result') },
 	};
 }
 
@@ -324,7 +324,9 @@ test('⚙ 模型和账号 is 设置 › AI › 模型和账号, pi first; closed
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
-	await expect(sheet.locator('h4')).toHaveText(['DeepSeek 账号（推荐）', '或者：pi 用哪家的模型（要填 API key）', 'Claude Code 用哪家的模型', 'Codex']);
+	// Each AI a card, its name its title: the DeepSeek account first.
+	await expect(sheet.locator(':scope > [data-testid]')).toHaveCount(4);
+	await expect(sheet.locator(':scope > [data-testid] p.font-medium')).toHaveText(['DeepSeek 账号推荐', 'pi', 'Claude Code', 'Codex']);
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();

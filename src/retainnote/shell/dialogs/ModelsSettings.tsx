@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { checkPanelModels, checkPiModels, listAgents, panelAccounts, panelModels, piModels, savePanelModels, savePiModels, type PanelModelsShown, type PiProvider } from '../../api/client';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
+import { Logo } from '../../ai/panel/ModelMenu';
+import { AgentPanelCard } from './agent-panel-layout';
 
 /** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
@@ -194,62 +196,63 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 	const field = (key: keyof typeof fields) => ({ value: fields[key], onChange: (event: { target: { value: string } }) => setFields({ ...fields, [key]: event.target.value }), spellCheck: false });
 
 	return (
-		<section className="ai-sheet is-in-settings" aria-label={t('模型和账号')}>
-			{/* The easiest: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
+		<section className="ai-sheet is-in-settings space-y-3" aria-label={t('模型和账号')}>
+			{/* Each AI a card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, its setting. */}
+			{/* The easiest first: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
 			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
-			<h4>{t('或者：pi 用哪家的模型（要填 API key）')}</h4>
-			<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>
-				{piShown?.providers.map((entry) => (
-					<option key={entry.id} value={entry.id}>
-						{entry.name}
-					</option>
-				))}
-			</select>
-			<div className="ai-sheet-keyed" hidden={piOwn}>
-				<Field label="API key" hint={<KeyLink url={piCurrent?.keyUrl} />}>
-					<input type="password" autoComplete="off" spellCheck={false} placeholder={piCurrent?.hasKey ? t('已保存（不改就留空）') : t('粘贴 API key（pi 从 {env} 读）', { env: piCurrent?.env ?? '' })} value={piKey} onChange={(event) => setPiKey(event.target.value)} />
-				</Field>
-				<p className="ai-sheet-note">{t('pi 自带各家的模型列表，只要填 key；「检查」会列出这家的模型。')}</p>
-			</div>
-			<div className="ai-sheet-actions">
-				<button
-					type="button"
-					hidden={piOwn}
-					disabled={piChecking}
-					onClick={async () => {
-						if (!(await piStore())) return;
-						piSay({ text: t('正在问一句…'), tone: '' });
-						setPiChecking(true);
-						try {
-							const answer = await checkPiModels();
-							piSay({ text: t('能用：{model} 回答了「{answer}」。这家的模型：{models}', { model: answer.model, answer: answer.answered.slice(0, 40), models: answer.models.map((model) => model.split('/').slice(1).join('/')).join('、') }), tone: 'ok' });
-						} catch (error) {
-							piSay(failure(error, t('不能用')));
-						} finally {
-							setPiChecking(false);
-						}
-					}}
-				>
-					{t('检查')}
-				</button>
-				<button
-					type="button"
-					className="is-primary"
-					onClick={async () => {
-						if (!(await piStore())) return;
-						piSay({ text: t('已保存；新开的 pi 对话会用它。'), tone: 'ok' });
-						host?.saved('pi', piCurrent?.name ?? '');
-					}}
-				>
-					{t('保存')}
-				</button>
-			</div>
-			<Result said={piSaid} />
+			<AgentPanelCard data-testid="models-pi" icon={<Logo vendor={null} />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>
+				<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>
+					{piShown?.providers.map((entry) => (
+						<option key={entry.id} value={entry.id}>
+							{entry.name}
+						</option>
+					))}
+				</select>
+				<div className="ai-sheet-keyed" hidden={piOwn}>
+					<Field label="API key" hint={<KeyLink url={piCurrent?.keyUrl} />}>
+						<input type="password" autoComplete="off" spellCheck={false} placeholder={piCurrent?.hasKey ? t('已保存（不改就留空）') : t('粘贴 API key（pi 从 {env} 读）', { env: piCurrent?.env ?? '' })} value={piKey} onChange={(event) => setPiKey(event.target.value)} />
+					</Field>
+					<p className="ai-sheet-note">{t('pi 自带各家的模型列表，只要填 key；「检查」会列出这家的模型。')}</p>
+				</div>
+				<div className="ai-sheet-actions">
+					<button
+						type="button"
+						hidden={piOwn}
+						disabled={piChecking}
+						onClick={async () => {
+							if (!(await piStore())) return;
+							piSay({ text: t('正在问一句…'), tone: '' });
+							setPiChecking(true);
+							try {
+								const answer = await checkPiModels();
+								piSay({ text: t('能用：{model} 回答了「{answer}」。这家的模型：{models}', { model: answer.model, answer: answer.answered.slice(0, 40), models: answer.models.map((model) => model.split('/').slice(1).join('/')).join('、') }), tone: 'ok' });
+							} catch (error) {
+								piSay(failure(error, t('不能用')));
+							} finally {
+								setPiChecking(false);
+							}
+						}}
+					>
+						{t('检查')}
+					</button>
+					<button
+						type="button"
+						className="is-primary"
+						onClick={async () => {
+							if (!(await piStore())) return;
+							piSay({ text: t('已保存；新开的 pi 对话会用它。'), tone: 'ok' });
+							host?.saved('pi', piCurrent?.name ?? '');
+						}}
+					>
+						{t('保存')}
+					</button>
+				</div>
+				<Result said={piSaid} />
+			</AgentPanelCard>
 
 			{on.includes('claude') && (
-				<>
-					<h4>{t('Claude Code 用哪家的模型')}</h4>
+				<AgentPanelCard data-testid="models-claude" icon={<Logo vendor="claude" />} title="Claude Code" description={t('用 Claude 账号，或者说 Anthropic 接口的服务（填 key）。')}>
 					<select className="ai-sheet-provider" aria-label={t('模型来源')} value={provider} onChange={(event) => choose(event.target.value)}>
 						{shown?.providers.map((entry) => (
 							<option key={entry.id} value={entry.id}>
@@ -307,16 +310,14 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 						</button>
 					</div>
 					<Result said={said} />
-
-				</>
+				</AgentPanelCard>
 			)}
 			{on.includes('codex') && (
-				<>
-					<h4>Codex</h4>
+				<AgentPanelCard data-testid="models-codex" icon={<Logo vendor="openai" />} title="Codex" description={t('用 ChatGPT 账号登录。')}>
 					<Account line={codexLine} onLogin={login} onLook={look} />
-				</>
+				</AgentPanelCard>
 			)}
-			{!on.length && <p className="ai-sheet-note">{t('Claude Code、Codex 在「高级」里打开后，它们的模型和账号也在这里。')}</p>}
+			{!on.includes('claude') && !on.includes('codex') && <p className="ai-sheet-note">{t('Claude Code、Codex 在「高级」里打开后，它们的模型和账号也在这里。')}</p>}
 		</section>
 	);
 }
