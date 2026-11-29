@@ -1003,6 +1003,36 @@ export class AgentSession {
 		return this.summary();
 	}
 
+	#stopChild(child, signal) {
+		if (!child?.pid) {
+			this.#forget();
+			return;
+		}
+		const pid = child.pid;
+		const forget = this.#forget;
+		this.#forget = () => {};
+		try {
+			process.kill(-pid, signal);
+		} catch {
+			forget();
+			return;
+		}
+		if (signal === 'SIGKILL') {
+			forget();
+			return;
+		}
+		const timer = setTimeout(() => {
+			try {
+				process.kill(-pid, 0);
+				process.kill(-pid, 'SIGKILL');
+			} catch {
+				// The process group has already ended.
+			}
+			forget();
+		}, this.stopWait);
+		timer.unref?.();
+	}
+
 	/**
 	 * Resolves once it is no longer starting (its agent started, or failed to): what is said to it meanwhile (just after
 	 * another AI or model was chosen, its agent being started for it) waits for that, not refused.
@@ -1051,14 +1081,7 @@ export class AgentSession {
 		this.#child = null;
 		this.#connection?.close();
 		this.#letHereGo();
-		this.#forget();
-		if (child?.pid && child.exitCode === null) {
-			try {
-				process.kill(-child.pid, signal);
-			} catch {
-				// Over already.
-			}
-		}
+		this.#stopChild(child, signal);
 		this.#setState('saved');
 	}
 
@@ -1077,13 +1100,8 @@ export class AgentSession {
 		for (const answer of this.#asked.values()) answer(null);
 		this.#connection?.close();
 		this.#letHereGo();
-		if (this.#child?.pid && this.#child.exitCode === null) {
-			try {
-				process.kill(-this.#child.pid, 'SIGTERM');
-			} catch {
-				// Over already.
-			}
-		}
+		this.#stopChild(this.#child, 'SIGTERM');
+		this.#child = null;
 		if (this.state !== 'failed') this.#setState('closed');
 	}
 

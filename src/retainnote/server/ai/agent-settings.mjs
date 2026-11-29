@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { commandWords } from '@blog/process/tasks.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
@@ -16,19 +17,57 @@ import { ownEnv } from '../own-names.mjs';
  * added with an adapter of its own is listed after these; its other command lines are let be.
  */
 
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
+
+// Adapted from Codeg's Apache-2.0 ACP registry and wire-delivery gate
+// (src-tauri/src/acp/registry.rs and connection.rs). Unknown catalog IDs stay off.
+const ACP_WIRE_MCP_COMPATIBILITY = Object.freeze({
+	'claude-acp': { accepts: true, delivers: true },
+	'codex-acp': { accepts: true, delivers: true },
+	gemini: { accepts: true, delivers: true },
+	'openclaw-acp': { accepts: false, delivers: false },
+	opencode: { accepts: true, delivers: true },
+	cline: { accepts: true, delivers: false },
+	hermes: { accepts: true, delivers: true },
+	'codebuddy-code': { accepts: true, delivers: true },
+	'kimi-code': { accepts: true, delivers: true },
+	'pi-acp': { accepts: true, delivers: false },
+	'grok-build': { accepts: true, delivers: true },
+	cursor: { accepts: true, delivers: true },
+	'deepseek-acp': { accepts: true, delivers: true },
+	'qoder-cli': { accepts: true, delivers: true },
+	antigravity: { accepts: true, delivers: true },
+	'kiro-cli': { accepts: true, delivers: true },
+	'codeg-zcode-acp': { accepts: true, delivers: true },
+	'codeg-trae-cli': { accepts: true, delivers: true },
+	'codeg-command-code': { accepts: true, delivers: true },
+	'codeg-minimax-code': { accepts: true, delivers: true },
+});
+
+export function acpCatalogProfile(id) {
+	const compatibility = ACP_WIRE_MCP_COMPATIBILITY[id];
+	const acceptsMcpServers = compatibility?.accepts === true;
+	const deliversMcpServers = compatibility?.delivers === true;
+	return {
+		acceptsMcpServers,
+		deliversMcpServers,
+		supportsMcpServers: acceptsMcpServers && deliversMcpServers,
+		verified: compatibility !== undefined,
+	};
+}
+
 export const AGENT_PRESETS = Object.freeze([
-	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true },
-	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false },
-	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false },
-	// DeepSeek Harness, signed in to a DeepSeek account: RetainNote downloads it (deepseek-account.mjs), its `dsh` first
-	// on the PATH it is started with. Its MCP is Streamable HTTP only: RetainNote's tools (stdio) are not given to it.
-	{ id: 'deepseek', name: 'DeepSeek', acp: 'dsh --profile acp', service: 'native', supportsMcpServers: false, shellSandbox: false },
+	{ id: 'pi', name: 'pi', acp: 'pi-acp', service: 'pi', supportsMcpServers: false, shellSandbox: true, testingAdapter: true },
+	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
+	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
+	// DeepSeek Harness on a DeepSeek account (bin/retainnote-deepseek-harness-acp.mjs; signed in and downloaded from
+	// 设置 › 模型和账号 when there is no DeepSeek Harness.app: deepseek-account.mjs).
+	{ id: 'deepseek-harness', name: 'DeepSeek', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
 ]);
 
 /** The id of DeepSeek Harness among the AIs. */
-export const DEEPSEEK = 'deepseek';
-
-const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+export const DEEPSEEK = 'deepseek-harness';
 
 /**
  * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent
@@ -55,19 +94,19 @@ export class AgentSettings {
 	async config(used = () => []) {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
-		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service, supportsMcpServers }) => ({
+		const list = this.#standIns([...AGENT_PRESETS, ...added.map(({ id, name, acp, service }) => ({
 			id,
 			name,
 			acp,
 			service: service ?? profileOf({ acp }).service,
-			supportsMcpServers: supportsMcpServers === true,
+			supportsMcpServers: acpCatalogProfile(id).supportsMcpServers,
 			shellSandbox: profileOf({ acp }).shellSandbox,
 		}))]);
 		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
 		const selectable = list.filter((agent) => agent.id !== 'pi');
 		const selected = Array.isArray(saved.on)
 			? saved.on
-			: [...(testing ?? (await used())), ...added.filter((agent) => agent.enabled !== false).map(({ id }) => id)];
+			: [...(testing ?? (await used())), ...(testing ? [] : list.filter((agent) => agent.enabledByDefault === true).map(({ id }) => id)), ...added.filter((agent) => agent.enabled !== false).map(({ id }) => id)];
 		const on = [...new Set(selected)].filter((id) => selectable.some((agent) => agent.id === id));
 		const listed = list.filter((agent) => agent.id === 'pi' || on.includes(agent.id));
 		const first = testing?.find((id) => listed.some((agent) => agent.id === id));
@@ -113,7 +152,7 @@ export class AgentSettings {
 			name: agent.name.trim(),
 			acp: agent.acp,
 			service: agent.service ?? 'native',
-			supportsMcpServers: agent.supportsMcpServers === true,
+			supportsMcpServers: acpCatalogProfile(agent.id).supportsMcpServers,
 		};
 		const previouslyOn = (await this.config()).on;
 		await updateSettings(this.settingsFile, (settings) => {
@@ -138,6 +177,7 @@ export class AgentSettings {
 		if (!folder) return list;
 		const realPi = ownEnv('E2E_REAL_PI', this.env) === '1';
 		return list.map((agent) => {
+			if (agent.testingAdapter === false) return agent;
 			if (realPi && agent.id === 'pi') return agent;
 			return { ...agent, acp: agent.acp.replace(/^(\S+)/u, (word) => (word.startsWith(folder) ? word : join(folder, word))) };
 		});
