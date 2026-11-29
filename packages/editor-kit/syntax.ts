@@ -1,4 +1,5 @@
 import type { Ctx } from '@milkdown/kit/ctx';
+import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { $remark } from '@milkdown/utils';
 
@@ -27,7 +28,13 @@ export const cjkEmphasisRemark = $remark('cjk-emphasis', () => asRemark(remarkCj
 /** A line in a table's cell, written `<br>` and read back so. */
 export const tableBreaksRemark = $remark('table-breaks', () => asRemark(remarkTableBreaks));
 
-export const syntaxPlugins = [mathBracketsRemark, cjkEmphasisRemark, inlineMarkPlugins].flat();
+/**
+ * A link ends where it ends: what is typed right after it is plain words, as in Google Docs and Notion. A link pasted
+ * into the AI's input took what was typed after it (`https://… 接着打字` one link, to the address alone).
+ */
+export const linkEnds = linkSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
+
+export const syntaxPlugins = [mathBracketsRemark, cjkEmphasisRemark, inlineMarkPlugins, linkEnds].flat();
 
 export function setArticleSyntax(ctx: Ctx): void {
 	ctx.set(remarkGFMPlugin.options.key, gfmOptions);
