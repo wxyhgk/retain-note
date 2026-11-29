@@ -59,7 +59,11 @@ test('snapshot and screenshot requests succeed over HTTP when select returns voi
 	try {
 		const snapshot = await invoke('snapshot');
 		assert.equal(snapshot.status, 200);
-		assert.deepEqual(await snapshot.json(), { snapshot: '  - button "Continue" [ref=@e1]', refs: 1, revision: 0 });
+		const result = await snapshot.json() as { snapshot: string; refs: number; revision: number };
+		assert.match(result.snapshot, /  - button "Continue" \[ref=@e[0-9a-f]{32}-1\]/u);
+		assert.equal(result.refs, 1);
+		assert.equal(result.revision, 0);
+		await assert.rejects(bridge.handle({ action: 'click', tabId: TAB_ID, ref: '@e1' }), /Invalid browser element reference/u);
 
 		const screenshot = await invoke('screenshot');
 		assert.equal(screenshot.status, 200);

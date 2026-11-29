@@ -51,8 +51,8 @@ test('snapshot gives short refs only to named actionable AX nodes', async () => 
 	const cdp = new BrowserCdp(contents(debuggerApi));
 	const snapshot = await cdp.snapshot();
 	assert.match(snapshot.snapshot, /heading "Search papers"/u);
-	assert.match(snapshot.snapshot, /textbox "Query" \[ref=@e1\]/u);
-	assert.match(snapshot.snapshot, /button "Search" \[ref=@e2\]/u);
+	assert.match(snapshot.snapshot, /textbox "Query" \[ref=@e[0-9a-f]{32}-1\]/u);
+	assert.match(snapshot.snapshot, /button "Search" \[ref=@e[0-9a-f]{32}-2\]/u);
 	assert.doesNotMatch(snapshot.snapshot, /Hidden/u);
 	assert.equal(snapshot.refs, 2);
 	assert.deepEqual(debuggerApi.commands.slice(0, 3).map(({ method }) => method), [
@@ -65,9 +65,14 @@ test('snapshot gives short refs only to named actionable AX nodes', async () => 
 test('click and type dispatch real input events using the referenced node box', async () => {
 	const debuggerApi = new FakeDebugger();
 	const cdp = new BrowserCdp(contents(debuggerApi));
-	await cdp.snapshot();
-	assert.deepEqual(await cdp.click('@e2'), { clicked: '@e2', role: 'button', name: 'Search' });
-	assert.deepEqual(await cdp.type('@e1', 'molecular orbitals'), { typed: '@e1', characters: 18 });
+	const snapshot = await cdp.snapshot();
+	const refs = snapshot.snapshot.match(/ref=(@e[0-9a-f]{32}-[0-9]+)/gu) ?? [];
+	const inputRef = refs[0]?.slice('ref='.length);
+	const buttonRef = refs[1]?.slice('ref='.length);
+	assert.ok(inputRef);
+	assert.ok(buttonRef);
+	assert.deepEqual(await cdp.click(buttonRef), { clicked: buttonRef, role: 'button', name: 'Search' });
+	assert.deepEqual(await cdp.type(inputRef, 'molecular orbitals'), { typed: inputRef, characters: 18 });
 	const mouse = debuggerApi.commands.filter(({ method }) => method === 'Input.dispatchMouseEvent');
 	assert.deepEqual(mouse.map(({ params }) => [params.type, params.x, params.y]), [
 		['mouseMoved', 20, 30], ['mousePressed', 20, 30], ['mouseReleased', 20, 30],
@@ -82,7 +87,7 @@ test('refs expire after the page navigates and screenshot returns an image paylo
 	const cdp = new BrowserCdp(contents(debuggerApi));
 	await cdp.snapshot();
 	debuggerApi.emit('Page.frameNavigated');
-	await assert.rejects(cdp.click('@e1'), /reference expired/u);
+	await assert.rejects(cdp.click('@e' + '0'.repeat(32) + '-1'), /reference expired/u);
 	assert.deepEqual(await cdp.screenshot(), { mediaType: 'image/png', data: 'cG5n' });
 	cdp.dispose();
 });
@@ -110,10 +115,12 @@ test('bridge validates actions and never accepts a raw CDP method', async () => 
 	};
 	const bridge = new CdpBridge(tabs);
 	assert.deepEqual(bridge.tabs(), listed);
-	assert.match((await bridge.snapshot(id)).snapshot, /@e1/u);
-	assert.deepEqual(await bridge.action(id, { type: 'fill', ref: '@e1', text: 'water' }), { typed: '@e1', characters: 5 });
+	const snapshot = await bridge.snapshot(id);
+	const ref = snapshot.snapshot.match(/ref=(@e[0-9a-f]{32}-[0-9]+)/u)?.[1];
+	assert.ok(ref);
+	assert.deepEqual(await bridge.action(id, { type: 'fill', ref, text: 'water' }), { typed: ref, characters: 5 });
 	await assert.rejects(bridge.handle({ action: 'sendCommand', method: 'Runtime.evaluate', expression: '1+1' }), /Unsupported/u);
-	await assert.rejects(bridge.action(id, { type: 'evaluate', ref: '@e1', expression: '1+1' }), /Unsupported/u);
+	await assert.rejects(bridge.action(id, { type: 'evaluate', ref, expression: '1+1' }), /Unsupported/u);
 	await assert.rejects(bridge.handle({ action: 'navigate', tabId: id, url: 'file:///etc/passwd' }), /HTTP\(S\)/u);
 	await assert.rejects(bridge.handle({ action: 'tabs', extra: true }), /Unknown/u);
 	assert.equal(await bridge.selection(id), 'selected excerpt');
