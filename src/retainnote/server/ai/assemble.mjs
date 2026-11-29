@@ -91,6 +91,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const checkpoints = new TurnCheckpoints(blogRoot, resolve(projectRoot, '.retainnote-cache', 'turn-checkpoints'));
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 	let initialCheckpoint = null;
+	let initialCheckpointTaken = false;
 	// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 	const inProcess = async (env, { shellSandbox = false } = {}) => {
 		const id = ownEnv('CONVERSATION', env);
@@ -328,9 +329,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		parts: { aiUsage, conversations, panelModels, deepseekAccount, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
-			if (initialCheckpoint === null) {
+			if (!initialCheckpointTaken && initialCheckpoint === null) {
 				initialCheckpoint = setTimeout(() => {
 					initialCheckpoint = null;
+					initialCheckpointTaken = true;
 					void checkpoints.take().catch(() => {});
 				}, 5000);
 				initialCheckpoint.unref();
