@@ -3,7 +3,7 @@
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
-// conversation (整理成笔记), it writes one. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -560,6 +560,12 @@ const app = agent({ name: 'fake' })
 		if (said.startsWith('这个结果怎么样')) {
 			const told = /发给作者（QQ）的通知[\s\S]*?\n- [\d-]+ [\d:]+ ([^（\n]+)/u.exec(said)?.[1]?.trim();
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');
+			return { stopReason: 'end_turn' };
+		}
+		// Its answer whole in one piece, the turn over at once: as DeepSeek Harness's ACP sends one (told 「整段」).
+		if (said.includes('整段')) {
+			const whole = `密度泛函理论用电子密度代替多电子波函数，${'把能量写成密度的泛函，再用自洽场方法求出基态。'.repeat(12)}算完了。`;
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: whole }, messageId: `whole-${said.length}` });
 			return { stopReason: 'end_turn' };
 		}
 		// The service it was started for (AI 面板 ⚙): what Claude Code would be told.

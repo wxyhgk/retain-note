@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 
 /**
  * An answer's words as they stream in, shown at a pace when many come at once: more than `TEXT_RENDER_IMMEDIATE`
@@ -89,4 +89,41 @@ export function usePacedText(text: string, live: boolean, key?: string): string 
 	// effect would have it).
 	if (!live || (state.status === 'synced' && text.length - state.shown.length <= TEXT_RENDER_IMMEDIATE)) return text;
 	return state.shown;
+}
+
+/**
+ * An answer that came whole, just now: an AI that sends its answer only once it is written (DeepSeek Harness's ACP
+ * sends no words as they come), or one large piece. Let out from its start in about `REVEAL_MS`, whatever its length,
+ * faded in with the caret after it as words streamed in are (`revealing`: drawn as streaming), so it reads as written,
+ * not as a jump. One of a few words is shown as it is (a streamed answer's first piece is that); one shown before
+ * (`key`: drawn again, its row scrolled away and back, another conversation and back), at once.
+ */
+export const REVEAL_MS = 900;
+export const REVEAL_FROM = 24;
+const revealed = new Set<string>();
+
+/** Where the next step of a reveal ends: an even share of the whole per step, not inside a character's surrogate pair. */
+export function revealStep(shown: number, text: string): number {
+	let end = Math.min(text.length, shown + Math.max(2, Math.ceil(text.length / (REVEAL_MS / TEXT_RENDER_PACE_MS))));
+	const code = text.charCodeAt(end - 1);
+	if (end < text.length && code >= 0xd800 && code <= 0xdbff) end += 1;
+	return end;
+}
+
+/** `text` let out from its start when it `arrived` whole just now (decided once, as it is first drawn). */
+export function useArrivedReveal(text: string, arrived: boolean, key?: string): { shown: string; revealing: boolean } {
+	// How much is shown; -1: all of it (not revealing, or done).
+	const [count, setCount] = useState(() => (arrived && text.length >= REVEAL_FROM && !(key !== undefined && revealed.has(key)) ? 0 : -1));
+	useEffect(() => {
+		if (count < 0) return;
+		if (count >= text.length) {
+			if (key !== undefined) revealed.add(key);
+			setCount(-1);
+			return;
+		}
+		const timer = setTimeout(() => setCount((now) => (now < 0 ? now : revealStep(now, text))), TEXT_RENDER_PACE_MS);
+		return () => clearTimeout(timer);
+	}, [count, text, key]);
+	if (count < 0) return { shown: text, revealing: false };
+	return { shown: text.slice(0, count), revealing: true };
 }

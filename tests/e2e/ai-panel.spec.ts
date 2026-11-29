@@ -101,6 +101,41 @@ test('a long answer streams in: the blocks done are not drawn again, what is sel
 	expect(await page.evaluate(() => getSelection()!.toString())).toContain('第 1 段');
 });
 
+test('an answer come whole at once (as DeepSeek Harness sends it) is let out from its start as if streamed; opened again later, at once', async ({ page }) => {
+	await openAi(page);
+	// Each length the answer is shown at, and whether it was drawn as streaming then.
+	const watch = () =>
+		page.evaluate(() => {
+			const seen: Array<[number, boolean]> = [];
+			(window as unknown as { seen: typeof seen }).seen = seen;
+			new MutationObserver(() => {
+				const message = document.querySelector<HTMLElement>('#side-ai .ai-message');
+				if (!message) return;
+				const length = message.textContent?.length ?? 0;
+				if (seen.at(-1)?.[0] !== length) seen.push([length, message.querySelector('[data-streaming]') !== null || message.hasAttribute('data-streaming')]);
+			}).observe(document.querySelector('#side-ai')!, { subtree: true, childList: true, characterData: true, attributes: true });
+		});
+	const seen = () => page.evaluate(() => (window as unknown as { seen: Array<[number, boolean]> }).seen);
+	await watch();
+	await tell(page, '整段');
+	await expect(pane(page).locator('.ai-message')).toContainText('算完了。');
+	const lengths = await seen();
+	const whole = lengths.at(-1)![0];
+	// Shown in part first (more than one step), drawn as streaming while it was; all of it in the end.
+	const partial = lengths.filter(([length]) => length > 0 && length < whole);
+	expect(partial.length).toBeGreaterThan(3);
+	expect(partial.every(([, streaming]) => streaming)).toBe(true);
+	await expect(pane(page).locator('.ai-message [data-streaming], .ai-message[data-streaming]')).toHaveCount(0);
+
+	// The conversation opened again once it is no longer just now: the answer whole as it is first drawn.
+	await page.waitForTimeout(8500);
+	await page.reload();
+	await watch();
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-message')).toContainText('算完了。');
+	expect((await seen()).filter(([length]) => length > 0 && length < whole)).toEqual([]);
+});
+
 test('the agent thinks, asks leave to run a command, runs it once allowed, changes a file, keeps a plan; drawn as it goes', async ({ page }) => {
 	await openAi(page);
 	await expect(pane(page).locator('.ai-where')).toHaveText('');
