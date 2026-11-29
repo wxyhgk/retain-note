@@ -116,7 +116,9 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
 | `web_fetch` | `retainnote web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
-| `web_search` | `retainnote web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 在网上搜索（DuckDuckGo，不要密钥）：标题、网址、摘要；可以只要或不要某些网站的结果。 |
+| `web_search` | `retainnote web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 网上搜索：明确的 GitHub/开源项目查询优先搜 GitHub 仓库，其他查询用 DuckDuckGo；可配置 SearXNG 备用。返回标题、网址、摘要；可以只要或不要某些网站的结果。 |
+
+`RETAINNOTE_GITHUB_TOKEN` 可选。GitHub 搜索不填 token 也能用，填公开只读 token 可提高 API 限额。DuckDuckGo 出错或没有匹配结果时，可用 `RETAINNOTE_WEB_SEARCH_FALLBACK_URL` 指向启用了 JSON 格式的 SearXNG 搜索接口（通常是 `https://searx.example/search`）；RetainNote 会请求 `?q=...&format=json`。未配置时不请求备用服务。`RETAINNOTE_WEB_SEARCH_URL` 仍可覆盖 DuckDuckGo HTML 搜索页地址。
 
 ## 规矩
 
