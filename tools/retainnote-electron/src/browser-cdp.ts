@@ -170,6 +170,7 @@ export class BrowserCdp {
 	async #box(ref: string): Promise<{ entry: RefEntry; x: number; y: number }> {
 		const entry = this.#refs.get(ref);
 		if (!entry) throw new Error('Browser element reference expired; read a fresh snapshot');
+		await this.#command('DOM.scrollIntoViewIfNeeded', { backendNodeId: entry.backendNodeId });
 		const result = await this.#command('DOM.getBoxModel', { backendNodeId: entry.backendNodeId });
 		const point = centerOf(result.model as Record<string, unknown>);
 		return { entry, ...point };
