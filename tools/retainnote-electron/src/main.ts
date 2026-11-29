@@ -3,6 +3,8 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createCdpHttpBridge } from './cdp-http.js';
+import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -22,6 +24,7 @@ type BrowserTabsPort = {
 };
 type CdpBridgePort = {
 	tabs(): BrowserTab[];
+	handle(input: unknown): Promise<unknown>;
 	snapshot(id: string): Promise<{ snapshot: string; refs: number; revision: number }>;
 	screenshot(id: string): Promise<{ mediaType: 'image/png'; data: string }>;
 	selection(id: string): Promise<string>;
@@ -37,6 +40,7 @@ const SERVE = 'src/retainnote/serve.mjs';
 const LIFELINE = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const REVIEW_TOKEN = randomBytes(32).toString('hex');
+const BROWSER_BRIDGE_TOKEN = randomBytes(32).toString('hex');
 const trustedContents = new Set<number>();
 let reviewContentsId: number | null = null;
 const childWindows = new Set<BaseWindow>();
@@ -45,6 +49,8 @@ let baseWindow: BaseWindow | null = null;
 let retainnoteView: WebContentsView | null = null;
 let tabs: BrowserTabsPort | null = null;
 let cdp: CdpBridgePort | null = null;
+let browserBridge: Server | null = null;
+let browserBridgeUrl: string | null = null;
 let child: ChildProcess | null = null;
 let currentUrl: URL | null = null;
 let ownedReviewToken: string | null = null;
@@ -155,6 +161,32 @@ function installIpc(): void {
 	});
 	ipcMain.handle('desktop:browser:screenshot', (event, id: string) => { trusted(event); return requireCdp().screenshot(validId(id)); });
 	ipcMain.handle('desktop:browser:selection', (event, id: string) => { trusted(event); return requireCdp().selection(validId(id)); });
+}
+
+async function startBrowserBridge(): Promise<void> {
+	if (browserBridgeUrl) return;
+	const server = createCdpHttpBridge(BROWSER_BRIDGE_TOKEN, (input) => requireCdp().handle(input));
+	await new Promise<void>((resolveListen, reject) => {
+		server.once('error', reject);
+		server.listen(0, '127.0.0.1', () => {
+			server.removeListener('error', reject);
+			resolveListen();
+		});
+	});
+	const address = server.address();
+	if (!address || typeof address === 'string') {
+		server.close();
+		throw new Error('Browser bridge failed to bind to loopback');
+	}
+	browserBridge = server;
+	browserBridgeUrl = 'http://127.0.0.1:' + address.port + '/';
+}
+
+function browserBridgeEnvironment(): NodeJS.ProcessEnv {
+	return browserBridgeUrl ? {
+		RETAINNOTE_BROWSER_BRIDGE_URL: browserBridgeUrl,
+		RETAINNOTE_BROWSER_BRIDGE_TOKEN: BROWSER_BRIDGE_TOKEN,
+	} : {};
 }
 
 function validId(id: string): string {
@@ -312,7 +344,7 @@ async function startServer(repo: string): Promise<URL> {
 	const environment = loginEnvironment();
 	const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
 		cwd: repo,
-		env: { ...environment, ASTRO_DEV_BACKGROUND: '1' },
+		env: { ...environment, ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
 		stdio: ['pipe', fd, fd],
 	});
 	closeSync(fd);
@@ -415,7 +447,7 @@ async function rescue(): Promise<void> {
 		const environment = loginEnvironment();
 		const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
 			cwd: rescueRepo,
-			env: { ...environment, RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
+			env: { ...environment, ...browserBridgeEnvironment(), RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
 			stdio: ['pipe', 'ignore', 'ignore'],
 		});
 		child = processChild;
@@ -512,8 +544,10 @@ function createMainWindow(): void {
 		baseWindow?.hide();
 	});
 	baseWindow.on('closed', () => { baseWindow = null; retainnoteView = null; });
-	void attachBrowserServices(baseWindow);
-	void startOrReuse();
+	void attachBrowserServices(baseWindow).then(async () => {
+		await startBrowserBridge();
+		await startOrReuse();
+	}).catch((error) => showStartPage(error instanceof Error ? error.message : String(error), false));
 }
 
 installIpc();
@@ -530,6 +564,9 @@ app.on('before-quit', () => {
 	savePlace();
 	for (const window of childWindows) if (!window.isDestroyed()) window.destroy();
 	tabs?.dispose();
+	browserBridge?.close();
+	browserBridge = null;
+	browserBridgeUrl = null;
 	stopOwnedServer();
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
