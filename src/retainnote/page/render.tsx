@@ -6,7 +6,7 @@ import { SITE_TITLE } from '../../consts';
 import { PAGES } from './page-styles.mjs';
 import { earlyWatch } from './early-watch.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
-import { pageVersion, retainnoteBlogRoot } from '../server/articles/page-version.mjs';
+import { pageVersions, retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../server/locale-settings.mjs';
 import { setLocale, t } from '@blog/i18n/index.mjs';
 import { askedLocales } from '@blog/i18n/server.mjs';
@@ -101,7 +101,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 	// The 文件 tab as it is with no article open; the page's script draws it from then on.
 	const files = createFilePanelState({ source: () => '', revision: () => '', settle: async () => {}, moved: async () => {}, insertMarkdown() {}, viewOffice() {}, editFile() {}, openFile() {}, fileHistory() {}, sheetRows: async () => [], ocr() {} });
 	// The mark of what the page shows with each article open (page-snapshot.ts); the address, which picks the article, is the browser's to read.
-	const pages = { first: articles[0]?.slug ?? null, versions: Object.fromEntries(await Promise.all(articles.map(async ({ slug }: { slug: string }) => [slug, await pageVersion(blogRoot, slug)]))) };
+	const pages = { first: articles[0]?.slug ?? null, versions: await pageVersions(blogRoot, articles.map(({ slug }: { slug: string }) => slug)) };
 	const [current, dropFiles, empty] = [t('当前'), t('拖入文件即可上传 · 右键查看更多操作'), t('空')].map((word) => JSON.stringify(word));
 	const words = `--word-current: ${current}; --word-drop-files: ${dropFiles}; --word-empty: ${empty}`;
 	const { styles } = PAGES.retainnote;
