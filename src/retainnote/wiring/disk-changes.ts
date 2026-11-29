@@ -1,0 +1,49 @@
+// Something changed in the notes (blog/): the terminal, Finder, another editor, an AI. What each part does about it.
+import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
+import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
+import { officeFilesChanged } from '@blog/office/card.ts';
+import { watchDisk } from '../common/disk-events';
+import type { createBacklinks } from '../pages/backlinks';
+import type { createPageSnapshot } from '../pages/page-snapshot';
+import type { createMiniApps } from '../panels/mini-apps';
+import { retainnotePlugins } from '../plugins';
+import { ARTICLE_TEXT_FILES } from '../state/article-session';
+import type { createAiChat } from './ai-chat';
+import type { createLibrary } from './library';
+import type { RetainNote } from './retainnote';
+import type { connectWindows } from './windows';
+
+type Parts = {
+	miniApps: ReturnType<typeof createMiniApps>;
+	windows: ReturnType<typeof connectWindows>;
+	snapshot: ReturnType<typeof createPageSnapshot>;
+	backlinks: ReturnType<typeof createBacklinks>;
+	chat: ReturnType<typeof createAiChat>;
+	library: ReturnType<typeof createLibrary>;
+	/** Asks git, a moment after, which articles have changes not committed. */
+	refreshGit(): void;
+};
+
+export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot, backlinks, chat, library, refreshGit }: Parts): void {
+	const { session, articleList, filePanel } = retainnote;
+	watchDisk((changes) => {
+		miniApps.notesChanged();
+		windows.tell('notes-changed');
+		snapshot.changed();
+		backlinks.changed();
+		articleList.changedOnDisk(changes);
+		refreshGit();
+		// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
+		retainnotePlugins.emit('retainnote/disk-changed', changes);
+		const change = changes.find((entry) => entry.slug === session.slug);
+		if (!change) return;
+		void filePanel.refresh();
+		// The AI at work, writing the article bit by bit: its text looked over once its turn is over, not at each bit; its
+		// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
+		const text = change.paths.some((path) => ARTICLE_TEXT_FILES.includes(path));
+		if (!text || !chat.hold(change)) session.changedOnDisk(change.paths);
+		retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
+		officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
+		if (change.paths.includes(BIBLIOGRAPHY_PATH)) void library.load(change.slug);
+	});
+}
