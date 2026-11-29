@@ -4,13 +4,13 @@ import { expect, test } from '@playwright/test';
 
 import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle } from './retainnote.ts';
 
-// 查找替换: ⌘F in the article (find-in-article.ts), ⌘⇧F in all of them (ReplaceDialog). Never in code or formulas.
+// 查找替换: ⌘F can locate code/formula source read-only; ⌘⇧F does not replace those sources.
 
 const article = (folder: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, folder, 'index.md'), 'utf8');
 
 test.beforeEach(() => resetFixture());
 
-test('⌘F finds in the article, not in its code; ↩ goes to the next; one replaced, then all; Esc closes', async ({ page }) => {
+test('⌘F finds code read-only, replaces ordinary text, and leaves Esc to close', async ({ page }) => {
 	appendToFixture('\nQQXYZ 算一次，再 QQXYZ 一次，最后 qqxyz。\n\n```text\nQQXYZ\n```\n');
 	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
@@ -19,18 +19,19 @@ test('⌘F finds in the article, not in its code; ↩ goes to the next; one repl
 	await expect(bar).toBeVisible();
 	await expect(page.locator('#find-query')).toBeFocused();
 	await page.keyboard.type('QQXYZ');
-	await expect(bar.locator('.find-count')).toHaveText('1/3');
-	await expect(editor(page).locator('.pm-find-match')).toHaveCount(3);
+	await expect(bar.locator('.find-count')).toHaveText('1/4');
+	await expect(editor(page).locator('.pm-find-match')).toHaveCount(4);
 	await page.keyboard.press('Enter');
-	await expect(bar.locator('.find-count')).toHaveText('2/3');
+	await expect(bar.locator('.find-count')).toHaveText('2/4');
 	await bar.getByRole('button', { name: '区分大小写' }).click();
-	await expect(bar.locator('.find-count')).toHaveText('1/2');
+	await expect(bar.locator('.find-count')).toHaveText('1/3');
 
 	await page.locator('#find-replacement').fill('PBE0');
 	await bar.getByRole('button', { name: '替换这一处' }).click();
-	await expect(bar.locator('.find-count')).toHaveText('1/1');
+	await expect(bar.locator('.find-count')).toHaveText('1/2');
 	await bar.getByRole('button', { name: '替换这篇里的每一处' }).click();
-	await expect(bar.locator('.find-count')).toHaveText('没有');
+	await expect(bar.locator('.find-count')).toHaveText('1/1');
+	await expect(bar.getByRole('button', { name: '替换这一处' })).toBeDisabled();
 	await expect(editor(page).locator('p', { hasText: '算一次' })).toHaveText('PBE0 算一次，再 PBE0 一次，最后 qqxyz。');
 	await page.keyboard.press('Escape');
 	await expect(bar).toBeHidden();

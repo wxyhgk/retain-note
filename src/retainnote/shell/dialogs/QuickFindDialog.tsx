@@ -71,8 +71,15 @@ function foundLine(line: { text: string; ranges?: Array<[number, number]> } | un
 	return { snippet: line.text, snippetMarks: line.ranges, text: first ? line.text.slice(first[0], first[1]) : wanted };
 }
 
-/** An article's row; with what was typed, where it is in the title (its pinyin's characters too). */
-const article = (entry: { slug: string; title: string; icon?: string }, query = ''): Row => ({ key: `a:${entry.slug}`, slug: entry.slug, title: entry.title, icon: entry.icon ?? '', ...(query.trim() ? { marks: fuzzyMarks(query, entry.title) } : {}) });
+/** An article's row; duplicate titles get their parent path so they can be distinguished. */
+const article = (entry: { slug: string; title: string; icon?: string }, query = '', where?: string): Row => ({
+	key: `a:${entry.slug}`,
+	slug: entry.slug,
+	title: entry.title,
+	icon: entry.icon ?? '',
+	...(where ? { where } : {}),
+	...(query.trim() ? { marks: fuzzyMarks(query, entry.title) } : {}),
+});
 
 /** A passage's words on a line: Markdown's marks taken out, spaces made one. */
 const passageLine = (passage: string) =>
@@ -197,7 +204,11 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			return [...top, ...pages.map((entry) => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
 		}
 		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
-		const found = filterArticles(host.articles(), query).map((entry) => article(entry, query));
+		const allArticles = host.articles();
+		const found = filterArticles(allArticles, query).map((entry) => {
+			const duplicates = allArticles.filter((candidate) => candidate.title === entry.title);
+			return article(entry, query, duplicates.length > 1 ? pathOf(entry.slug) || entry.slug : undefined);
+		});
 		// `@`: the open article's files first (those named so, typed), then the pages.
 		if (ask.mode === 'mention') {
 			const name = (path: string) => path.split('/').pop() ?? path;
@@ -305,26 +316,29 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			// The files attached to the pages whose words hold it (a PDF, a Word file in a page's assets/), after the pages.
 			const attached = ask.mode === 'find' ? searchArticleFiles(wanted, controller.signal).catch(() => null) : Promise.resolve(null);
 			const articles = searchArticles(wanted, controller.signal).then((results) => {
+				if (controller.signal.aborted) return [];
+				const allArticles = host.articles();
+				const listed = atOnce(wanted).filter((row) => !row.create).map((row) => ({ ...row }));
+				const create = atOnce(wanted).filter((row) => row.create);
+				const seen = new Set(listed.map((row) => row.slug));
+				for (const result of results) {
+					const line = result.matches[0];
+					const existing = listed.find((row) => row.slug === result.slug);
+					if (existing && line && !existing.snippet) Object.assign(existing, foundLine(line, wanted));
+					if (seen.has(result.slug)) continue;
+					seen.add(result.slug);
+					const duplicates = allArticles.filter((candidate) => candidate.title === result.title);
+					listed.push({ ...article(result, wanted, duplicates.length > 1 ? pathOf(result.slug) || result.slug : undefined), ...foundLine(line, wanted) });
+				}
+				const next = [...listed, ...create];
+				setRows(next);
+				setSelected(next[0]?.key ?? '');
+				return results;
+			}, () => []);
+			void Promise.all([drive, articles, attached]).then(([found, articleResults, inPages]) => {
 				if (controller.signal.aborted) return;
-				// The titles stay first; each article whose text holds it follows, with the first line it is on; then the page to make.
-				setRows((before) => {
-					const listed = before.filter((row) => !row.create).map((row) => ({ ...row }));
-					const create = before.filter((row) => row.create);
-					const seen = new Set(listed.map((row) => row.slug));
-					for (const result of results) {
-						const line = result.matches[0];
-						const existing = listed.find((row) => row.slug === result.slug);
-						if (existing && line && !existing.snippet) Object.assign(existing, foundLine(line, wanted));
-						if (seen.has(result.slug)) continue;
-						seen.add(result.slug);
-						listed.push({ ...article(result, wanted), ...foundLine(line, wanted) });
-					}
-					return [...listed, ...create];
-				});
-			}, () => {});
-			void Promise.all([drive, articles, attached]).then(([found, , inPages]) => {
-				if (controller.signal.aborted) return;
-				const titles = new Map(host.articles().map((entry) => [entry.slug, entry.title]));
+				const articlesNow = host.articles();
+				const titles = new Map(articlesNow.map((entry) => [entry.slug, entry.title]));
 				const pageFiles: Row[] = (inPages?.results ?? []).map((result) => ({
 					key: `af:${result.slug}/${result.path}`,
 					slug: result.slug,
@@ -340,7 +354,10 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					return { key: `d:${result.path}`, slug: '', drivePath: result.path, drive: true, title: result.path.slice(slash + 1), icon: '▢', snippet: result.snippet ?? (slash > 0 ? t('资料库 / {folder}', { folder: result.path.slice(0, slash) }) : t('资料库')) };
 				});
 				if (found?.indexing) files.push({ key: 'n:indexing', slug: '', title: t('资料库还在建立文字索引，结果可能不全'), icon: '…' });
-				setRows((before) => [...before, ...pageFiles, ...files]);
+				setRows((before) => {
+					return [...before.filter((row) => !row.attached && !row.drivePath), ...pageFiles, ...files];
+				});
+				if (!articleResults.length) setSelected(atOnce(wanted)[0]?.key ?? pageFiles[0]?.key ?? files[0]?.key ?? '');
 			});
 		}, 120);
 		return () => {
