@@ -555,13 +555,11 @@ function createMainWindow(): void {
 	retainnoteView = trustedView();
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
-	const bounds = baseWindow.getBounds();
-	retainnoteView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+	retainnoteView.setBounds(baseWindow.contentView.getBounds());
 	retainnoteView.webContents.on('did-finish-load', () => retainnoteView?.webContents.setZoomFactor(zoomValue()));
 	baseWindow.on('resize', () => {
 		if (!baseWindow || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
-		const { width, height } = baseWindow.getBounds();
-		retainnoteView.setBounds({ x: 0, y: 0, width, height });
+		retainnoteView.setBounds(baseWindow.contentView.getBounds());
 		savePlace();
 	});
 	baseWindow.on('move', savePlace);
