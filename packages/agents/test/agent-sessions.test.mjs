@@ -474,6 +474,54 @@ test('one made ready is taken by the next begun with the same (no adapter starte
 	assert.equal(first.items.some((item) => item.kind === 'error'), false, 'put to sleep is not a failure');
 });
 
+test('sleep force-stops an ACP process group when a descendant ignores SIGTERM', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-child-cleanup-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const pidFile = join(cwd, 'stubborn.pid');
+	const wrapper = join(cwd, 'adapter.mjs');
+	const fakeAcp = new URL('../../../tests/e2e/fake-agents/fake-acp.mjs', import.meta.url).href;
+	await writeFile(wrapper, [
+		"import { spawn } from 'node:child_process';",
+		"import { writeFileSync } from 'node:fs';",
+		"const child = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);\"], { stdio: 'ignore' });",
+		`writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
+		`await import(${JSON.stringify(fakeAcp)});`,
+	].join('\n'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({
+		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${process.execPath} ${wrapper}` },
+		cwd,
+		env: { PATH: process.env.PATH, FAKE_STUBBORN_PID: pidFile },
+	});
+	const alive = (pid) => {
+		try {
+			process.kill(pid, 0);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	const waitUntilGone = async (pid) => {
+		for (let waited = 0; alive(pid) && waited < 3000; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+		assert.equal(alive(pid), false, 'the stubborn child process should be gone after the grace period');
+	};
+	session.stopWait = 150;
+	const sleptPid = Number(await readFile(pidFile, 'utf8'));
+	assert.ok(sleptPid > 0);
+	session.sleep();
+	await waitUntilGone(sleptPid);
+
+	await sessions.wake(session, {
+		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${process.execPath} ${wrapper}` },
+		env: { PATH: process.env.PATH, FAKE_STUBBORN_PID: pidFile },
+	});
+	const closedPid = Number(await readFile(pidFile, 'utf8'));
+	assert.ok(closedPid > 0 && closedPid !== sleptPid);
+	session.close();
+	await waitUntilGone(closedPid);
+});
+
 test('a step still going when its turn is over is cut off, not left turning: its end not told, a turn stopped by force, the RetainNote gone', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('漏掉');
