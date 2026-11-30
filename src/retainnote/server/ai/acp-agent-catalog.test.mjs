@@ -17,6 +17,7 @@ const registryData = {
 		{ id: 'codex-acp', name: 'Codex adapter', version: '1.2.0', distribution: { npx: { package: '@example/codex-acp@1.2.0', args: ['--stdio'] } } },
 		{ id: 'binary-only', name: 'Binary only', version: '1.0.0', distribution: { binary: { 'darwin-aarch64': { archive: 'https://example.org/a.zip', cmd: './bin/agent', sha256: 'a'.repeat(64), args: ['acp'] } } } },
 		{ id: 'other-platform', name: 'Other platform', version: '1.0.0', distribution: { binary: { 'linux-x86_64': { archive: 'https://example.org/b.tar.gz', cmd: './agent', sha256: 'b'.repeat(64) } } } },
+		{ id: 'unsigned-binary', name: 'Unsigned binary', version: '1.0.0', distribution: { binary: { 'darwin-aarch64': { archive: 'https://example.org/unsigned.zip', cmd: './agent' } } } },
 		{ id: 'floating-tag', name: 'Unpinned package', distribution: { npx: { package: 'example-agent-acp@latest' } } },
 	],
 };
@@ -50,6 +51,7 @@ test('search returns bounded npm, uvx and platform binary options from the ACP c
 		distributions: { npx: { package: '@example/codex-acp@1.2.0', args: ['--stdio'] } },
 	}]);
 	assert.deepEqual(await capability.operations.search.execute({ query: 'other platform' }), []);
+	assert.deepEqual(await capability.operations.search.execute({ query: 'unsigned binary' }), []);
 });
 
 test('connect is a confirmed desktop-only write bound to the current official package version', async () => {
