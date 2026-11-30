@@ -1,15 +1,27 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { assembleAi } from './assemble.mjs';
 import { AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function exists(path) {
+	try {
+		await access(path);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 /** The AI put together in a folder of its own, as a browser test's server has it (`testing`). */
 async function assembled(t) {
@@ -52,4 +64,34 @@ test('made, nothing written; started for the browser tests and stopped: no servi
 	await new Promise((done) => setTimeout(done, 50));
 	ai.stop();
 	assert.deepEqual(warned, []);
+});
+
+test('stopping before the initial checkpoint delay leaves no snapshot repository', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const { ai, root } = await assembled(t);
+	ai.start();
+	ai.stop();
+	t.mock.timers.tick(5000);
+	t.mock.timers.reset();
+	await wait(50);
+	assert.equal(await exists(join(root, '.retainnote-cache', 'turn-checkpoints')), false);
+});
+
+test('the initial checkpoint runs only once across repeated starts', async (t) => {
+	const originalTake = TurnCheckpoints.prototype.take;
+	const calls = [];
+	TurnCheckpoints.prototype.take = function () {
+		calls.push(this.root);
+		return Promise.resolve('tree');
+	};
+	t.after(() => { TurnCheckpoints.prototype.take = originalTake; });
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const { ai } = await assembled(t);
+	ai.start();
+	t.mock.timers.tick(5000);
+	ai.start();
+	t.mock.timers.tick(5000);
+	ai.stop();
+	t.mock.timers.reset();
+	assert.equal(calls.length, 1);
 });
