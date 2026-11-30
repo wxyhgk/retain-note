@@ -37,7 +37,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, delegations = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
@@ -54,6 +54,23 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	// Those in memory only, as they are now (at work, waiting for the author, how the last turn ended): the chat list asks
 	// for them again and again, without chats/ read.
 	api.get('/conversations/live', () => ({ conversations: conversations.live() }));
+	api.get('/conversations/:id/delegations', async ({ params }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		return { delegations: await delegations.list(params.id) };
+	});
+	api.get('/conversations/:id/delegations/:taskId', async ({ params }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		const record = await delegations.get(params.taskId, params.id);
+		if (!record) throw refuse(404, t('没有这个委派任务'));
+		return record;
+	});
+	api.post('/conversations/:id/delegations/:taskId/cancel', async ({ params, request }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上取消委派任务'));
+		const record = await delegations.cancel(params.taskId, params.id);
+		if (!record) throw refuse(404, t('没有这个委派任务'));
+		return record;
+	});
 	// The conversations with these words in their title or in what was said (搜索对话).
 	api.get('/conversations/search', async ({ query }) => ({ results: await conversations.search(query.get('q') ?? '') }));
 	// 设置 › AI › 模型和账号: the AIs besides pi, each on or off; 重启后接着做.

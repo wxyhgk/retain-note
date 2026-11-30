@@ -200,10 +200,10 @@ function spentSaid(spent) {
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
-export function piInProcess(env, { capabilities, capabilityContext, bashSandbox } = {}) {
+export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [] } = {}) {
 	const toAgent = new TransformStream();
 	const toClient = new TransformStream();
-	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox);
+	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox, extraTools);
 	return { stream: ndJsonStream(toAgent.writable, toClient.readable), stop };
 }
 
@@ -239,7 +239,7 @@ async function compactedIfOver(session) {
 }
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
-function servePi(stream, env, capabilities, capabilityContext, bashSandbox) {
+function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extraTools = []) {
 	childPi({ ...env, ...(bashSandbox ? { RETAINNOTE_PI_BASH_POLICY: JSON.stringify(bashSandbox) } : {}) });
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
@@ -350,7 +350,7 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox) {
 		const made = await resourceLoader
 			.reload()
 			// Compacting by a window no larger than its service is likely to take (context-budget.mjs).
-			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...retainnoteTools(cwd, env), ...(capability?.definitions ?? [])] }))
+			.then(() => createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager: withinBudget(SettingsManager.create(cwd, agentDir)), sessionManager: manager, customTools: [bash, ...retainnoteTools(cwd, env), ...(capability?.definitions ?? []), ...extraTools] }))
 			.catch((error) => {
 				throw said(error instanceof Error ? error.message : String(error));
 			});

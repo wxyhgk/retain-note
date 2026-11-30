@@ -564,6 +564,8 @@ const session = new ArticleSession(
 		toast: (message, action) => showToast(message, action ? { action } : false),
 		opened({ article, properties: shown }) {
 			openTitle = shown.title || t('无标题');
+			// The AI panel's chip of the article open: told its slug already (the session's), its title only now.
+			chat.titleChanged();
 			retainnotePlugins.emit('retainnote/article-opened', article.slug);
 			properties.show(shown, article.problems ?? []);
 			// A row of a database (the page it is under is one): its columns among its properties.
@@ -595,6 +597,7 @@ const session = new ArticleSession(
 		retitled(title) {
 			openTitle = title || t('无标题');
 			topBar.showTitle(openTitle);
+			chat.titleChanged();
 			if (session.slug) {
 				articleList.retitled(session.slug, title);
 			}

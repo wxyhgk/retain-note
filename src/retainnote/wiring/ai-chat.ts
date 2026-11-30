@@ -132,6 +132,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		retainnote.session.subscribe(updateCurrentContext);
 		updateCurrentContext();
 	}
+	/**
+	 * The open article's title is known now (it is shown, or renamed): the session tells of a new article (its slug)
+	 * before main.ts has its title, and nothing after; without this the chip above the input kept the title of the
+	 * article open before.
+	 */
+	function titleChanged(): void {
+		if (contextTracking) updateCurrentContext();
+	}
 	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
 	provideModels(aiPanel.models);
 
@@ -376,6 +384,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	return {
 		aiPanel,
 		startContextTracking,
+		titleChanged,
 		selectionChanged,
 		chatList,
 		openChat,
