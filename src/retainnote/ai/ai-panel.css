@@ -144,26 +144,59 @@
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
 .ai-math-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
 
-.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-thought-text { margin-top: 4px; padding-left: 12px; border-left: 2px solid var(--retainnote-line); line-height: var(--retainnote-lh-text); }
+/*
+ * The AI's work, a row a step (Items.tsx Thought, ToolItems.tsx Tool, GroupRow; after codeg's activity rows and Open
+ * Vetta's tool rows, Apache-2.0; THIRD_PARTY_NOTICES.md): the icon of what kind of step it is (gray), a few words of what
+ * it did on, then, small and gray at the end, what tells how it went. Color only where it says something: +N in green
+ * and −M in red, 失败 in red, 等待 in amber; the icon red when the step failed. Opened: what it did, under its words, a
+ * line down their left.
+ */
+.ai-steps { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.ai-thought-text { margin: 2px 0 6px 11px; padding-left: 16px; border-left: 1px solid var(--retainnote-line); line-height: var(--retainnote-lh-text); }
 
-.ai-tool { border-radius: var(--retainnote-radius-sm); }
-.ai-tool-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-tool:not(.has-detail) .ai-tool-row { cursor: default; }
-.ai-tool.has-detail .ai-tool-row:hover { background: var(--retainnote-hover); }
-.ai-tool-icon { flex: none; width: 16px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: center; }
-.ai-tool-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-tool { min-width: 0; border-radius: var(--retainnote-radius-sm); }
+.ai-tool-row, .ai-thought-head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: var(--retainnote-h-xs); padding: 2px 6px 2px 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-tool-row[aria-disabled='true'] { cursor: default; }
+.ai-tool-row:not([aria-disabled='true']):hover, .ai-thought-head:hover { background: var(--retainnote-hover); }
+.ai-tool-icon, .ai-thought-icon { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-tool-icon svg, .ai-thought-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-tool-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-tool-title.is-command { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.ai-tool-title .ai-shimmer { display: inline-block; max-width: 100%; vertical-align: bottom; }
+/* A group's words are short (读了 5 个文件): kept whole, what they were on cut instead. */
+.ai-step-group > .ai-tool-row .ai-tool-title { flex: none; }
+/* Beside its words, quieter: where a search looked, the files of a group. */
+.ai-tool-sub { flex: 0 1000 auto; min-width: 24px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+/* The chevron after the words: as the row is pointed at, or open (codeg's RowChevron); its room kept, nothing moves. */
+.ai-tool-more, .ai-thought-more { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+@media (hover: hover) {
+	.ai-tool-more, .ai-thought-more { opacity: 0; }
+	.ai-tool-row:hover .ai-tool-more, .ai-tool-row:focus-visible .ai-tool-more, .ai-thought-head:hover .ai-thought-more, .ai-thought-head:focus-visible .ai-thought-more { opacity: 1; }
+}
+.ai-tool.is-open > .ai-tool-row .ai-tool-more, .ai-thought.is-open .ai-thought-more { opacity: 1; transform: rotate(90deg); }
+/* At the end: +N −M, how long, how it went. */
+.ai-tool-end { display: inline-flex; flex: none; align-items: center; gap: 8px; margin-left: auto; padding-left: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-tool-state:empty { display: none; }
 .ai-tool-state { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-tool-took { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-tool[data-status='in_progress'] .ai-tool-state::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
-.ai-tool[data-status='failed'] .ai-tool-state { color: var(--danger); }
+.ai-tool-thumb { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
+/* Going on: its icon in the ink, a turning mark at its end. */
+.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-icon { color: rgb(var(--gray-dark)); }
+.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state:empty { display: inline-block; }
+.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state::after { display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; vertical-align: -1px; animation: ai-spin 0.8s linear infinite; content: ''; }
+/* Waiting for the author's leave: amber. Failed: red, its icon too. Would not be allowed, cut off, only exited: gray. */
+.ai-tool[data-status='pending'] > .ai-tool-row .ai-tool-state { color: var(--warning); }
+.ai-tool[data-status='failed'] > .ai-tool-row .ai-tool-state { color: var(--danger); }
+.ai-tool[data-state='failed'] > .ai-tool-row .ai-tool-icon { color: var(--danger); }
+.ai-tool[data-state='refused'] > .ai-tool-row .ai-tool-state, .ai-tool[data-status='interrupted'] > .ai-tool-row .ai-tool-state { color: rgb(var(--gray)); }
+.ai-tool[data-status='interrupted'] > .ai-tool-row .ai-tool-title { color: rgb(var(--gray)); }
 /* Ran and exited other than 0 (tool-words.ts exitedOnly): information, not a failure. */
-.ai-tool.is-exited .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
+.ai-tool.is-exited > .ai-tool-row .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
 /* Folded (Radix Collapsible, ui/collapsible.tsx): what is under the head is taken out, its box kept hidden; hidden even where
    the box says how it is laid out. */
 [data-slot="collapsible-content"][hidden] { display: none; }
-.ai-tool-detail { display: none; margin: 2px 0 4px 32px; }
+.ai-tool-detail { display: none; min-width: 0; margin: 2px 0 6px 11px; padding-left: 16px; border-left: 1px solid var(--retainnote-line); }
 .ai-tool.is-open .ai-tool-detail { display: block; }
 .ai-tool-paths, .ai-tool-exit { margin: 2px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 .ai-tool-exit { color: var(--danger); }
@@ -173,18 +206,21 @@
 .ai-diff { margin: 4px 0; }
 
 .ai-plan { padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-steps .ai-plan { margin: 2px 0; }
 /* Subagents a tool call runs (Items.tsx Subagents): a card, a row each; what it is doing under it; opened, its steps. */
 .ai-subagents { padding: 8px 4px 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
-.ai-subagents-title { display: flex; align-items: baseline; gap: 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
+.ai-subagents-title { display: flex; align-items: center; gap: 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
 .ai-subagents-count { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; }
+.ai-subagents-icon, .ai-plan-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
 .ai-subagent { border-radius: var(--retainnote-radius-sm); }
 .ai-subagent-row { display: grid; gap: 2px; width: 100%; padding: 4px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-subagent-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 20px; }
 .ai-subagent-time { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ai-subagent-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 22px; }
 .ai-subagent-row:hover { background: var(--retainnote-hover); }
-.ai-subagent-mark { display: grid; flex: none; place-items: center; width: 14px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-subagent[data-status='completed'] .ai-subagent-mark { color: rgb(var(--gray-dark)); }
+.ai-subagent-mark { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-subagent-mark svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-subagent[data-status='completed'] .ai-subagent-mark { color: var(--success); }
 .ai-subagent[data-status='failed'] .ai-subagent-mark { color: var(--danger); }
 .ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-subagent-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -200,15 +236,20 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-subagent-model, .ai-subagent-more { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-subagent-steps { display: grid; gap: 1px; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .ai-subagent-steps li { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ai-subagent-steps li.is-failed .ai-tool-icon { color: var(--danger); }
 .ai-subagent-steps li.is-failed .ai-subagent-step { color: var(--danger); }
 .ai-subagent-step { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-output { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
 .ai-plan-title { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
+.ai-plan-count { color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ai-plan ul { margin: 0; padding: 0; list-style: none; }
-.ai-plan li { display: flex; gap: 8px; padding: 1px 0; font-size: var(--retainnote-fs-caption); }
+.ai-plan li { display: flex; align-items: flex-start; gap: 8px; padding: 1px 0; font-size: var(--retainnote-fs-caption); line-height: 18px; }
 .ai-plan li.is-completed { color: rgb(var(--gray)); }
 .ai-plan li.is-in_progress { color: rgb(var(--black)); font-weight: 600; }
-.ai-plan-mark { flex: none; width: 14px; text-align: center; }
+.ai-plan-mark { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-sm); height: 18px; color: rgb(var(--gray)); }
+.ai-plan-mark svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-plan li.is-completed .ai-plan-mark { color: var(--success); }
+.ai-plan li.is-in_progress .ai-plan-mark { color: rgb(var(--black)); }
 
 .ai-permission { padding: 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
 .ai-permission.is-answered { border-color: var(--retainnote-line); background: transparent; color: rgb(var(--gray)); }
@@ -221,9 +262,14 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-permission-choices button:hover:not(:disabled):not(.is-allow) { background: var(--retainnote-hover); }
 .ai-permission-choices button:disabled { opacity: 0.5; cursor: default; }
 .ai-permission-answer { margin: 8px 0 0; font-size: var(--retainnote-fs-caption); }
+/* Answered, in the conversation: a row as a step's (its icon, what it was for, the answer at its end). */
+.ai-permission.is-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--retainnote-h-xs); padding: 2px 6px 2px 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.ai-permission.is-line .ai-permission-what { flex: 0 1 auto; min-width: 0; max-height: none; padding: 0; overflow: hidden; background: none; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
+.ai-permission.is-line .ai-permission-answer { flex: none; margin: 0 0 0 auto; color: rgb(var(--gray)); }
 
 .ai-notice { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-stop { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
+.ai-stop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
+.ai-stop-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 /* A scheduled task's answer with nothing new ([quiet]): one gray line, opened to what it said. */
 .ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-quiet-line:hover { color: rgb(var(--gray-dark)); }
@@ -231,7 +277,14 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-error { margin: 0; color: var(--danger); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 /* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 模型和账号). */
 .ai-failed { padding: 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
-.ai-failed-title { margin: 0 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600; }
+.ai-failed-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600; }
+/* What went wrong by an icon (after Open Vetta's ErrorBlock): what passes in amber, what to put right in red. Its words
+   under it, in line with the title's; the service's own, gray (not a red block). */
+.ai-failed-icon { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: var(--danger); }
+.ai-failed-icon[data-tone='wait'] { color: var(--warning); }
+.ai-failed-icon[data-tone='quiet'] { color: rgb(var(--gray)); }
+.ai-failed > :not(.ai-failed-title) { margin-left: 24px; }
+.ai-failed .ai-error { color: rgb(var(--gray)); font-family: var(--font-mono); white-space: pre-wrap; }
 .ai-failed-why { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 .ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ai-failed-actions > button:not(.ai-status-fix) { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
@@ -322,7 +375,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-	.ai-tool[data-status='in_progress'] .ai-tool-state::after, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state::after, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
 	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 
@@ -429,7 +482,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* A stretch opened: its steps under its row, a line down their left (as the steps of a plan). */
 .ai-work-row { display: flex; flex-direction: column; min-width: 0; }
 .ai-work[aria-expanded="true"] .ai-work-more { transform: rotate(90deg); }
-.ai-work-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 4px 0 8px 15px; padding: 4px 0 4px 12px; border-left: 1px solid var(--retainnote-line); }
+.ai-work-body { margin: 4px 0 8px; }
 /*
  * An opened stretch scrolled down in: its row stays at the top of the conversation (as far as the stretch goes), 收起
  * on it, a line under it; over what scrolls under it, the panel's own colour.
@@ -446,9 +499,11 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
  * What is long in it, a height of its own (two-fifths of the conversation's), scrolled in: a thought, a run of tool
  * calls; the next step a little way down. At its end, the wheel goes on to the conversation.
  */
-.ai-work-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
-.ai-work-tools, .ai-work-body .ai-thought-text { scrollbar-width: thin; }
-.ai-work-body .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+.ai-work-tools { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Going on: a long run in a box of its own height, at its end as steps come; done and opened, all of it in the page. */
+.ai-steps.is-going .ai-work-tools { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+.ai-work-tools, .ai-steps .ai-thought-text { scrollbar-width: thin; }
+.ai-steps .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
 
 /* Pictures the AI looked at: on its row small, in the dialog whole. */
 .ai-work-picture { flex: none; width: 32px; height: 24px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
@@ -878,15 +933,22 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  * A thought, folded: 思考 · what it is about, in a line (as it is written, faded at its right end rather than cut with
  * …); clicked, all of it under it as Markdown. After DeepSeek Harness's ReasoningRow.module.css.
  */
-.ai-thought-head { display: flex; align-items: center; width: 100%; max-width: 100%; min-height: var(--retainnote-h-xs); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-thought-head:hover, .ai-thought.is-open .ai-thought-head { color: rgb(var(--gray-dark)); }
-.ai-thought-title { flex: none; }
-.ai-thought-dot { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: currentColor; }
-.ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-.ai-thought-line[data-streaming] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
-.ai-thought-line[data-streaming] .ai-shimmer, .ai-thought-line[data-streaming] .ai-shimmer-copy { text-overflow: clip; }
-.ai-thought-more { flex: none; margin-left: 4px; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-thought.is-open .ai-thought-more { transform: rotate(90deg); }
+.ai-thought-title { flex: 0 1 auto; min-width: 0; color: rgb(var(--gray-dark)); }
+.ai-thought.is-going .ai-thought-icon { color: rgb(var(--gray-dark)); }
+/* Before how long it thought was kept: what it was about, quieter, beside 思考. */
+.ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+/*
+ * A thought being written: a window of three lines under its row, its latest ones, faded at the top and bottom
+ * (ThinkingWindow.tsx, after Open Vetta's LiveThinkingView: its height, its fade, its entrance by grid rows).
+ */
+.ai-thinking { display: grid; grid-template-rows: 0fr; margin: 2px 0 4px 11px; padding-left: 16px; border-left: 1px solid var(--retainnote-line); opacity: 0; transform: translateY(4px); transition: grid-template-rows var(--retainnote-dur-slow) var(--retainnote-ease-out), opacity var(--retainnote-dur-slow) var(--retainnote-ease-out), transform var(--retainnote-dur-slow) var(--retainnote-ease-out); }
+.ai-thinking[data-shown] { grid-template-rows: 1fr; opacity: 1; transform: none; }
+.ai-thinking-clip { min-height: 0; overflow: hidden; }
+.ai-thinking-window { min-width: 0; padding: 6px 10px; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-thinking-text { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-thinking { transition: none; }
+}
 .ai-thought-markdown { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-thought-markdown > :first-child { margin-top: 0; }
 .ai-thought-markdown > :last-child { margin-bottom: 0; }
@@ -939,7 +1001,9 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* An edit's +N −M beside it (after DeepSeek Harness's tool rows): gray, darker as it is pointed at or open. */
 .ai-tool-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-tool-row:hover .ai-tool-counts, .ai-tool.is-open .ai-tool-counts { color: rgb(var(--gray-dark)); }
+/* +N in green, −M in red (codeg's DiffFigure). */
+.ai-tool-counts .is-added { color: var(--success); }
+.ai-tool-counts .is-removed { color: var(--danger); }
 
 /* What the plan's latest update changed (ToolItems.tsx Plan). */
 .ai-plan-title { display: flex; align-items: baseline; gap: 8px; }
@@ -971,19 +1035,32 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* ---- Turns: their row, clock, details and the line where the model changed (TurnChrome.tsx; after DeepSeek Harness
    and opencode, MIT; THIRD_PARTY_NOTICES.md) ---- */
 
-/* Over a finished turn's work: 已完成 · 用时 1分3秒, folding it all. */
-.ai-turn-head { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: var(--retainnote-h-sm); padding: 0 4px; border: 0; border-bottom: 1px solid var(--retainnote-line); background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-turn-head:disabled { cursor: default; }
-.ai-turn-head:not(:disabled):hover { color: rgb(var(--gray-dark)); }
+/*
+ * Over a finished turn's work, all of it in a line: ✓ 已完成 · 1分3秒 · 8 步 › (after Open Vetta's AgentMessageFold and
+ * codeg's ActivityHeader, Apache-2.0): as wide as what it says; done in green, failed in red, stopped in gray.
+ */
+.ai-turn-head { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; height: var(--retainnote-h-sm); margin-left: -4px; padding: 0 8px 0 6px; border: 0; border-radius: var(--retainnote-radius-md); background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-turn-head:disabled { color: rgb(var(--gray)); cursor: default; opacity: 1; }
+.ai-turn-head:not(:disabled):hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-turn-head-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--success); }
+.ai-turn-head[data-ended='stopped'] .ai-turn-head-icon { color: rgb(var(--gray)); }
+.ai-turn-head[data-ended='failed'] .ai-turn-head-icon { color: var(--danger); }
 .ai-turn-head-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-turn-head-failed { flex: none; color: var(--danger); font-size: var(--retainnote-fs-caption); }
+.ai-turn-head-picture { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
 .ai-turn-head-chevron { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-turn-head.is-open .ai-turn-head-chevron { transform: rotate(180deg); }
+.ai-turn-head.is-open .ai-turn-head-chevron { transform: rotate(90deg); }
 /* Numbers of a time or a count: of even width (they do not jump as they tick). */
 .ai-turn-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* At the end, while a turn goes on: how long so far. Its height kept after, empty. */
-.ai-running-clock { height: var(--retainnote-h-sm); padding: 4px 16px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-running-clock-words { max-width: 100%; }
+.ai-running-clock { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: var(--retainnote-h-sm); padding: 4px 16px 0 20px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-running-clock-words { min-width: 0; max-width: 100%; }
+/* A turning mark beside it (codeg's TurningRing): a light ring, a quarter of it in the ink. */
+.ai-running-clock-mark { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-running-clock-mark { animation: none; }
+}
 
 /* Where the AI or its model changed: a thin line, what it is now in it. */
 .ai-switched { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
@@ -1034,8 +1111,8 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-diff-skip { background: var(--retainnote-hover); }
 
 /* Reads one after another as one (ToolItems.tsx ReadGroupRow): opened, each read under it. */
-.ai-reads-list { margin: 0 0 2px 18px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); }
-.ai-reads-failed { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* Steps of a kind one after another as one (ToolItems.tsx GroupRow): opened, each of them under it. */
+.ai-reads-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 2px 0 4px 11px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); }
 
 /* Above the input (Docks.tsx): what it waits for the author to answer, its plan in a line. Tall ones scroll in it. */
 .ai-dock { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; margin: 0 0 8px; overflow: auto; overscroll-behavior: contain; }
@@ -1062,6 +1139,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* The model tried again, counting down (RetryNotice.tsx); opened, after how long and why. */
 .ai-retry { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-retry-row { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.ai-retry-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--warning); }
 .ai-retry-row::-webkit-details-marker { display: none; }
 .ai-retry-text { font-variant-numeric: tabular-nums; }
 .ai-retry-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0 2px; font-size: var(--retainnote-fs-caption); }

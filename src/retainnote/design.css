@@ -24,6 +24,10 @@ html:root {
 	/* What pops up over the page (a menu, a dialog): white here, a shade lighter than the page in the dark. */
 	--surface-raised: #ffffff;
 	--danger: #d92d20;
+	/* What went well and what waits (a step done, +N lines; 等待, a retry counting down): as few places as --danger, in
+	   Notion's green and amber (Open Vetta's DESIGN.md allows emerald and amber beside its red, nothing else). */
+	--success: #2f8a5b;
+	--warning: #b7791f;
 	--font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
 	--font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
 
@@ -120,6 +124,8 @@ html:root[data-theme='dark'] {
 	--surface-hover: #2c2c2c;
 	--surface-raised: #252525;
 	--danger: #ff6961;
+	--success: #5cbf8a;
+	--warning: #e3b341;
 
 	--retainnote-fill: rgba(255, 255, 255, 0.055);
 	--retainnote-fill-2: rgba(255, 255, 255, 0.085);

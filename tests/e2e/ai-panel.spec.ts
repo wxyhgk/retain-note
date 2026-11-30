@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConversationItem, ConversationRecordRead } from '@blog/agent-protocol/conversation.ts';
 
+import { richConversation } from './long-chat.ts';
 import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // The AI tab: a coding agent spoken to over the Agent Client Protocol (a stand-in here:
@@ -166,53 +167,54 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(asked.locator('button')).toHaveText(['允许', '总是允许', '拒绝']);
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 	await asked.getByRole('button', { name: '允许', exact: true }).click();
-	await expect(asked.locator('.ai-permission-answer')).toHaveText('已允许');
 
 	// Its words, drawn as Markdown with formulas.
 	const last = pane(page).locator('.ai-message').last();
 	await expect(last.locator('strong')).toHaveText('hi');
 	await expect(last.locator('.katex')).toHaveCount(1);
+	// Done: folded to its answer (after Open Vetta's AgentMessageFold), a row over it: how it went, how long, how many
+	// steps; nothing of the work shown, nor what it said between the steps.
+	const head = pane(page).locator('.ai-turn-head');
+	await expect(head).toHaveText(/^已完成 · \d+秒 · 2 步$/u);
+	await expect(head).toHaveAttribute('aria-expanded', 'false');
+	await expect(head).toHaveAttribute('data-ended', 'done');
+	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
+	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan, .ai-transcript .ai-permission')).toHaveCount(0);
+	// Opened: each step a row under it (not a dialog over the page), what it said between them back in its place.
+	await head.click();
+	await expect(head).toHaveAttribute('aria-expanded', 'true');
 	await expect(pane(page).locator('.ai-message').first()).toHaveText('收到（模型 small）。我来运行命令。');
-	// The work toward it, a row a stretch (what the leave asked splits): what it did, nothing of it shown.
-	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText(['思考›', '运行了 1 个命令 · 计划 2/2›', '改了 index.md›']);
-	// Each by what it did (its icon): thinking, a command, a change.
-	await expect(work.nth(0)).toHaveAttribute('data-kind', 'think');
-	await expect(work.nth(1)).toHaveAttribute('data-kind', 'execute');
-	await expect(work.nth(2)).toHaveAttribute('data-kind', 'edit');
-	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan')).toHaveCount(0);
-	// Opened: its steps under its row (not a dialog over the page), the thinking open; clicked again, closed.
-	const steps = pane(page).locator('.ai-work-body');
-	await work.first().click();
-	await expect(work.first()).toHaveAttribute('aria-expanded', 'true');
-	await expect(steps).toHaveCount(1);
-	// The thought folded: 思考 and what it is about in a line; opened, all of it.
+	const steps = pane(page).locator('.ai-steps');
+	// The thought: how long it thought, in a line; opened, all of it.
 	const thought = steps.locator('.ai-thought');
-	await expect(thought.locator('.ai-thought-head')).toHaveText('思考先看看要做什么。›');
+	await expect(thought.locator('.ai-thought-head')).toHaveText(/^思考了 \d+ 秒$/u);
 	await expect(thought.locator('.ai-thought-text')).toHaveCount(0);
 	await thought.locator('.ai-thought-head').click();
-	await expect(steps.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
+	await expect(thought.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
 	await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
-	await work.first().click();
-	await expect(steps).toHaveCount(0);
-	// The command: done, its output when opened; the plan, the latest of it.
-	await work.nth(1).click();
+	// The command: by its icon and itself, done (nothing said of it), its output when opened; the plan, the latest of it.
 	const run = steps.locator('.ai-tool[data-kind="execute"]');
 	await expect(run).toHaveAttribute('data-status', 'completed');
+	await expect(run.locator('.ai-tool-icon svg')).toHaveClass(/lucide-square-terminal/u);
 	await expect(run.locator('.ai-tool-title')).toHaveText('echo hi');
+	await expect(run.locator('.ai-tool-state')).toHaveText('');
 	await expect(run.locator('.ai-tool-detail')).toBeHidden();
 	await run.locator('.ai-tool-row').click();
 	await expect(run.locator('.ai-tool-detail .ai-tool-output')).toHaveText('hi');
 	await expect(steps.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
-	await work.nth(1).click();
-	// The change to a file, as lines taken away and put in.
-	await work.nth(2).click();
+	// The leave it asked, answered: a row as the steps' are.
+	await expect(pane(page).locator('.ai-transcript .ai-permission.is-line .ai-permission-answer')).toHaveText('已允许');
+	// The change to a file: its name, +1 −1; opened, as lines taken away and put in.
 	const edit = steps.locator('.ai-tool[data-kind="edit"]');
+	await expect(edit.locator('.ai-tool-title')).toHaveText('index.md');
+	await expect(edit.locator('.ai-tool-counts')).toHaveText('+1 −1');
 	await edit.locator('.ai-tool-row').click();
 	await expect(edit.locator('.ai-diff-file')).toHaveText('index.md');
 	await expect(edit.locator('.ai-diff-line .ai-diff-text')).toHaveText(['旧的一行', '新的一行']);
 	await expect(edit.locator('.ai-diff-line .ai-diff-sign')).toHaveText(['−', '+']);
-	await work.nth(2).click();
+	// Folded again from its row.
+	await head.click();
+	await expect(steps).toHaveCount(0);
 
 	await expect(pane(page).locator('.ai-title')).toHaveText('问：跑一下');
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
@@ -222,10 +224,14 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await tell(page, '再跑一下');
 	await pane(page).locator('.ai-permission').last().getByRole('button', { name: '拒绝' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
-	await expect(pane(page).locator('.ai-message').nth(2)).toHaveText('收到（模型 large）。我来运行命令。');
-	// The turn before folded once something more was said (its row says how it went); this one's work shown.
-	await expect(pane(page).locator('.ai-turn-head').first()).toHaveAttribute('aria-expanded', 'false');
-	await expect(pane(page).locator('.ai-work', { hasText: '1 步失败' })).toHaveCount(1);
+	// Not allowed: not a failure (its row says none), the step said so in gray.
+	const second = pane(page).locator('.ai-turn-head').last();
+	await expect(second).toHaveText(/^已完成 · \d+秒 · 1 步$/u);
+	await second.click();
+	await expect(pane(page).locator('.ai-message').nth(1)).toHaveText('收到（模型 large）。我来运行命令。');
+	const refused = pane(page).locator('.ai-tool[data-state="refused"]');
+	await expect(refused.locator('.ai-tool-state')).toHaveText('已拒绝');
+	await expect(pane(page).locator('.ai-transcript .ai-permission.is-line .ai-permission-answer')).toHaveText('已拒绝');
 
 	// The page loaded again: the same conversation, as it was.
 	await page.reload();
@@ -239,8 +245,8 @@ test('a turn is stopped from the send button; ＋ begins another conversation, t
 	await tell(page, '慢慢来');
 	const send = pane(page).locator('.ai-send');
 	await expect(send).toHaveAttribute('aria-label', '停下');
-	// What it is doing now, on its row.
-	await expect(pane(page).locator('.ai-work.is-going')).toContainText('正在运行 sleep 100');
+	// What it is doing now: its row, the command going on.
+	await expect(pane(page).locator('.ai-steps.is-going .ai-tool[data-status="in_progress"] .ai-tool-title')).toHaveText('sleep 100');
 	await send.click();
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 	await expect(send).toHaveAttribute('aria-label', '发送');
@@ -789,146 +795,150 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await openAi(page);
 	await tell(page, '找一下');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
-	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('运行了 2 个命令1 步失败›');
-	await work.click();
+	// Its row counts the steps and only the one that failed.
+	const head = pane(page).locator('.ai-turn-head');
+	await expect(head).toHaveText(/^已完成 · \d+秒 · 2 步1 步失败$/u);
+	await head.click();
 	const [found, missing] = [pane(page).locator('.ai-tool').first(), pane(page).locator('.ai-tool').last()];
 	await expect(found).toHaveClass(/is-exited/u);
 	await expect(found.locator('.ai-tool-state')).toHaveText('退出码 1');
 	await expect(missing).not.toHaveClass(/is-exited/u);
-	await expect(missing.locator('.ai-tool-state')).toHaveText('✗');
-	// Gray, not the red of what failed.
-	const colour = (at: typeof found) => at.locator('.ai-tool-state').evaluate((element) => getComputedStyle(element).color);
+	await expect(missing.locator('.ai-tool-state')).toHaveText('失败');
+	// Gray, not the red of what failed (its icon red too).
+	const colour = (at: typeof found, part = '.ai-tool-state') => at.locator(part).evaluate((element) => getComputedStyle(element).color);
 	expect(await colour(found)).not.toBe(await colour(missing));
+	expect(await colour(missing, '.ai-tool-icon')).toBe(await colour(missing));
+	expect(await colour(found, '.ai-tool-icon')).not.toBe(await colour(missing, '.ai-tool-icon'));
 	await missing.locator('.ai-tool-row').click();
 	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
 });
 
-test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading; a large piece of the answer shown a slice at a time', async ({ page }) => {
+test('going on, a thought’s latest lines in a window under its row and the step going on by what it does, a light passing over them; done, the thought said by how long it took; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
-	// Each length the answer is shown at, as it comes; each thing the row going on says, and whether a light passes over
-	// it. Watched as they come, not looked for: each is said for about 0.7 s (the fake AI's pauses), less than the gaps
-	// between expect's later tries (1 s), which went past one now and then.
+	// Each length the answer is shown at, as it comes; what the thought's window shows, and each step going on (whether a
+	// light passes over it). Watched as they come, not looked for: each is there for about 0.7 s (the fake AI's pauses),
+	// less than the gaps between expect's later tries (1 s), which went past one now and then.
 	await page.evaluate(() => {
 		const lengths = new Set<number>();
-		const said: { words: string; light: boolean }[] = [];
-		Object.assign(window, { answerLengths: lengths, workSaid: said });
+		const thought = new Set<string>();
+		const going: { words: string; light: boolean }[] = [];
+		Object.assign(window, { answerLengths: lengths, thoughtSaid: thought, stepsGoing: going });
 		new MutationObserver(() => {
 			const last = [...document.querySelectorAll('.ai-message')].at(-1);
 			if (last) lengths.add(last.textContent!.length);
-			const going = document.querySelector('#side-ai .ai-work.is-going');
-			const words = going?.querySelector('.ai-work-text .ai-shimmer-words')?.textContent;
-			if (!going || !words) return;
-			const light = Boolean(going.querySelector('.ai-shimmer-light'));
-			if (said.at(-1)?.words === words) said.at(-1)!.light ||= light;
-			else said.push({ words, light });
+			const shown = document.querySelector('#side-ai .ai-thought.is-going .ai-thinking-text')?.textContent;
+			if (shown) thought.add(shown);
+			const step = document.querySelector('#side-ai .ai-steps.is-going .ai-tool[data-status="in_progress"] .ai-tool-title');
+			const words = step?.querySelector('.ai-shimmer-words')?.textContent;
+			if (!step || !words) return;
+			const light = Boolean(step.querySelector('.ai-shimmer-light'));
+			if (going.at(-1)?.words === words) going.at(-1)!.light ||= light;
+			else going.push({ words, light });
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
 	});
 	await tell(page, '慢慢想');
 	const answer = '这是很长的一段回答，一次来了很多字。'.repeat(40);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
-	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked; a light over each.
-	const said = await page.evaluate(() => (window as unknown as { workSaid: { words: string; light: boolean }[] }).workSaid);
-	const steps = ['正在思考 · 先看看配置文件里有什么', '正在思考 · 再看测试为什么挂了', '正在读 config.json'];
-	expect(said.filter(({ words }) => steps.includes(words))).toEqual(steps.map((words) => ({ words, light: true })));
+	// The thought's window: its lines as they came, its emphasis marks left out; the file read going on, by its name.
+	const thought = await page.evaluate(() => [...(window as unknown as { thoughtSaid: Set<string> }).thoughtSaid]);
+	expect(thought.some((words) => words.startsWith('先看看配置文件里有什么'))).toBe(true);
+	expect(thought.some((words) => words.includes('再看测试为什么挂了') && !words.includes('**'))).toBe(true);
+	const going = await page.evaluate(() => (window as unknown as { stepsGoing: { words: string; light: boolean }[] }).stepsGoing);
+	expect(going).toContainEqual({ words: 'config.json', light: true });
 	// Shown in slices, not in one jump: its 720 characters in two (paced-text.ts) while the turn goes on, the rest at once
 	// once it is over (the fake AI's 0.4 s after it), which with the page busy can come before the second slice.
 	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
-	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
-	const work = pane(page).locator('.ai-work');
-	await expect(work).toHaveText('读了 1 个文件›');
-	await expect(work).toHaveAttribute('data-kind', 'read');
+	// Done: folded, no light over anything; opened, the thought by how long it took; clicked, all of it.
 	await expect(pane(page).locator('.ai-shimmer-light')).toHaveCount(0);
-	await work.click();
+	await pane(page).locator('.ai-turn-head').click();
+	await expect(pane(page).locator('.ai-tool[data-kind="read"] .ai-tool-title')).toHaveText('config.json');
 	const head = pane(page).locator('.ai-thought-head');
-	await expect(head).toHaveText('思考再看测试为什么挂了›');
+	await expect(head).toHaveText(/^思考了 [2-9] 秒$/u);
+	await expect(pane(page).locator('.ai-thinking')).toHaveCount(0);
 	await head.click();
 	await expect(pane(page).locator('.ai-thought-text strong')).toHaveText('再看测试为什么挂了');
-	await expect(head).toHaveText('思考›');
 });
 
-test('a long stretch of work opened: its row stays at the top as it is scrolled down in (收起 on it), and closed from there it is where the conversation is left; a thought and a run of steps a height of their own', async ({ page }) => {
+test('a long turn opened: all its steps in the page, searches one after another as one; a thought opened a height of its own', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
-	const work = pane(page).locator('.ai-work');
-	await work.click();
-	const body = pane(page).locator('.ai-work-body');
-	// Two runs of steps (14 reads and commands by turns, 8 searches), each in a box of its own height, scrolled in; the thoughts too.
+	await expect(pane(page).locator('.ai-turn-head')).toHaveText(/^已完成 · \d+秒 · 22 步$/u);
+	await pane(page).locator('.ai-turn-head').click();
+	const body = pane(page).locator('.ai-steps');
+	// Two runs of steps: 14 reads and commands by turns, each its row; 8 searches as one, opened to each.
 	const runs = body.locator('.ai-work-tools');
 	await expect(runs).toHaveCount(2);
 	await expect(runs.first().locator('.ai-tool')).toHaveCount(14);
-	const log = pane(page).locator('.ai-log');
-	const height = await log.evaluate((element) => element.clientHeight);
-	// The thoughts, opened (folded at first).
+	const searches = runs.last().locator('.ai-step-group[data-kind="search"]');
+	await expect(searches.locator('> .ai-tool-row .ai-tool-title')).toHaveText('搜索了 8 次');
+	await expect(searches.locator('.ai-reads-list .ai-tool')).toHaveCount(0);
+	await searches.locator('> .ai-tool-row').click();
+	await expect(searches.locator('.ai-reads-list .ai-tool')).toHaveCount(8);
+	// Done and opened: a run whole in the page, not a box scrolled in.
+	const { client, scroll } = await runs.first().evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
+	expect(scroll - client).toBeLessThan(2);
+	// A thought opened: a height of its own (two-fifths of the conversation's), scrolled in.
+	const height = await pane(page).locator('.ai-log').evaluate((element) => element.clientHeight);
 	await body.locator('.ai-thought-head').first().click();
-	await body.locator('.ai-thought-head').last().click();
-	await expect(body.locator('.ai-thought-text')).toHaveCount(2);
-	for (const box of [runs.first(), body.locator('.ai-thought-text').first()]) {
-		const { client, scroll } = await box.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
-		expect(scroll).toBeGreaterThan(client);
-		expect(Math.abs(client - Math.max(160, height * 0.4))).toBeLessThan(2);
-	}
+	const text = body.locator('.ai-thought-text').first();
+	const box = await text.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
+	expect(box.scroll).toBeGreaterThan(box.client);
+	expect(Math.abs(box.client - Math.max(160, height * 0.4))).toBeLessThan(2);
+});
 
-	// Scrolled down in it: its row at the top of the conversation, 收起 on it.
+test('a long stretch of a conversation of before turns were kept, opened: its line stays at the top as it is scrolled down in (收起 on it), and closed from there it is where the conversation is left', async ({ page }) => {
+	richConversation('chat-20261101-090000', '旧的长过程', 8, { kept: false, steps: 40 });
+	await openAi(page);
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: /旧的长过程/u }).first().click();
+	await expect(pane(page).locator('.ai-message').last()).toContainText('第 7 个回答');
+	// No turn to fold them with: each stretch a line of its own, folded.
+	// To its start (by the wheel: the conversation, opened at its end, is let go of there).
 	const scroller = pane(page).locator('.ai-transcript');
-	const head = pane(page).locator('.ai-work-head');
-	await scroller.evaluate((element) => {
-		const row = element.querySelector('.ai-work-row')!;
-		element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top + 300;
-	});
-	await expect(head).toHaveClass(/is-stuck/u);
-	await expect(head.locator('.ai-work-fold')).toHaveText('收起');
+	await scroller.hover();
+	await expect.poll(async () => {
+		await page.mouse.wheel(0, -4000);
+		return scroller.evaluate((element) => element.scrollTop);
+	}).toBe(0);
+	const row = pane(page).locator('.ai-work-row').first();
+	const work = row.locator('.ai-work');
+	await expect(work).toHaveAttribute('aria-expanded', 'false');
+	await work.click();
+	// Its 40 steps and the edit of the first turn.
+	await expect(row.locator('.ai-steps .ai-tool')).toHaveCount(41);
+	// Scrolled down in it: its line at the top of the conversation, 收起 on it.
+	const head = row.locator('.ai-work-head');
 	const top = async (locator: typeof head) => locator.evaluate((element) => element.getBoundingClientRect().top);
-	expect(Math.abs((await top(head)) - (await top(scroller)))).toBeLessThan(2);
-	// A run scrolled to its end: the wheel over it goes on to the conversation.
-	const run = runs.first();
-	// Faded at the edge there is more of: at first below only; scrolled to its end, above only.
-	await expect(run).toHaveAttribute('data-more-below', '');
-	await expect(run).not.toHaveAttribute('data-more-above', '');
-	await run.evaluate((element) => (element.scrollTop = element.scrollHeight));
-	await expect(run).toHaveAttribute('data-more-above', '');
-	await expect(run).not.toHaveAttribute('data-more-below', '');
-	await run.scrollIntoViewIfNeeded();
-	const before = await scroller.evaluate((element) => element.scrollTop);
-	await run.hover();
-	await page.mouse.wheel(0, 200);
-	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
-
-	// Leave enough content below the closed row for it to stay at the top of the viewport.
-	const firstIndex = await head.locator('xpath=ancestor::*[@data-index][1]').getAttribute('data-index');
-	await tell(page, '慢慢想');
-	await expect(pane(page).locator('.ai-message').last()).toContainText('这是很长的一段回答');
-	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
-	// The earlier turn folded when the new turn started. Open it to bring its work row back.
-	await scroller.evaluate((element) => (element.scrollTop = 0));
-	await pane(page).locator('.ai-turn-head[aria-expanded="false"]').first().click();
-	const row = scroller.locator(`[data-index="${firstIndex}"] .ai-work-row`);
-	const firstHead = row.locator('.ai-work-head');
+	// (Once the list has measured the row opened.)
+	await page.waitForTimeout(500);
 	await row.evaluate((element) => {
 		const list = element.closest<HTMLElement>('.ai-transcript')!;
 		list.scrollTop += element.getBoundingClientRect().top - list.getBoundingClientRect().top + 300;
 	});
-	await expect(firstHead).toHaveClass(/is-stuck/u);
-	const firstWork = row.locator('.ai-work');
-	await firstWork.click();
-	await expect(firstWork).toHaveAttribute('aria-expanded', 'false');
-	await expect(firstHead).not.toHaveClass(/is-stuck/u);
+	await expect(head).toHaveClass(/is-stuck/u);
+	await expect(head.locator('.ai-work-fold')).toHaveText('收起');
+	await expect.poll(async () => Math.abs((await top(head)) - (await top(scroller)))).toBeLessThan(2);
+	// Closed from there: the conversation left at its line.
+	await work.click();
+	await expect(work).toHaveAttribute('aria-expanded', 'false');
+	await expect(head).not.toHaveClass(/is-stuck/u);
 	await expect.poll(async () => Math.abs((await top(row)) - (await top(scroller)) - 8)).toBeLessThan(2);
 });
 
-test('a run of steps opened while it goes on is kept at its end as steps come, unless scrolled up in', async ({ page }) => {
+test('a run of steps going on is in a box of its own height, kept at its end as steps come, unless scrolled up in', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '查很多慢慢');
-	const work = pane(page).locator('.ai-work.is-going');
-	await expect(work).toBeVisible();
-	await work.click();
-	const run = pane(page).locator('.ai-work-tools').first();
+	// Going on: its steps shown as they come (nothing to open), a long run in a box of its own height.
+	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
+	const run = pane(page).locator('.ai-steps.is-going .ai-work-tools').first();
 	const atEnd = () => run.evaluate((element) => element.scrollHeight > element.clientHeight && element.scrollHeight - element.scrollTop - element.clientHeight < 9);
 	await expect.poll(atEnd).toBe(true);
 	const count = await run.locator('.ai-tool').count();
-	expect(count).toBeLessThan(14);
+	expect(count).toBeLessThan(30);
+	const height = await pane(page).locator('.ai-log').evaluate((element) => element.clientHeight);
+	expect(Math.abs((await run.evaluate((element) => element.clientHeight)) - Math.max(160, height * 0.4))).toBeLessThan(2);
 	// Scrolled up in it: left there as more come.
 	await run.evaluate((element) => {
 		element.scrollTop = 0;
@@ -969,7 +979,7 @@ test('a picture the AI drew on this machine is shown, by its path', async ({ pag
 test('what the AI changes in the article open while it works is looked over once its turn is over, all at once', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
-	await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
 	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（AI 又改了）'));
@@ -981,19 +991,23 @@ test('what the AI changes in the article open while it works is looked over once
 	await expect(editor(page)).toContainText('AI 又改了');
 });
 
-test('a picture the AI looked at is on its row, small, and whole in its steps; one it sends as an attachment is in its words', async ({ page }) => {
+test('a picture the AI looked at is on its turn’s row, small, and on its step’s, whole when the step is opened; one it sends as an attachment is in its words', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '看图');
 	const loaded = (picture: import('@playwright/test').Locator) => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth);
-	const thumbnail = pane(page).locator('.ai-work .ai-work-picture');
-	await expect(thumbnail).toHaveCount(1);
-	await expect.poll(() => loaded(thumbnail)).toBeGreaterThan(0);
 	const sent = pane(page).locator('.ai-message img');
 	await expect(sent).toHaveCount(1);
 	await expect.poll(() => loaded(sent)).toBeGreaterThan(0);
-	await pane(page).locator('.ai-work').click();
-	await pane(page).locator('.ai-work-body .ai-tool-row').click();
-	await expect.poll(() => loaded(pane(page).locator('.ai-work-body .ai-tool-picture'))).toBeGreaterThan(0);
+	const thumbnail = pane(page).locator('.ai-turn-head .ai-turn-head-picture');
+	await expect(thumbnail).toHaveCount(1);
+	await expect.poll(() => loaded(thumbnail)).toBeGreaterThan(0);
+	await pane(page).locator('.ai-turn-head').click();
+	await expect(thumbnail).toHaveCount(0);
+	const step = pane(page).locator('.ai-steps .ai-tool[data-kind="read"]');
+	await expect(step.locator('.ai-tool-thumb')).toHaveCount(1);
+	await step.locator('.ai-tool-row').click();
+	await expect(step.locator('.ai-tool-thumb')).toHaveCount(0);
+	await expect.poll(() => loaded(step.locator('.ai-tool-picture'))).toBeGreaterThan(0);
 });
 
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {

@@ -69,7 +69,9 @@ test('导入其他 AI 的对话: listed by project with their AI, model, count; 
 	await expect(pane(page).locator('.ai-work .ai-work-text')).toHaveText('读了 1 个文件');
 	await pane(page).locator('.ai-work').click();
 	await expect(pane(page).locator('.ai-tool')).toHaveCount(1);
-	await expect(pane(page).locator('.ai-tool .ai-tool-title')).toContainText('Read /Users/tester/Github/wakefx/src/Login.tsx');
+	// The file by its name, its path as the row's tip.
+	await expect(pane(page).locator('.ai-tool .ai-tool-title')).toHaveText('Login.tsx');
+	await expect(pane(page).locator('.ai-tool .ai-tool-row')).toHaveAttribute('title', /Login\.tsx$/u);
 	await expect(pane(page).locator('.ai-message').last()).toContainText('已完成');
 
 	// Gone on with: its folder not on this machine, so its AI is told the gist of it (it cannot load its session).

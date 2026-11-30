@@ -1,20 +1,22 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
 import { isPicture, pictureUrl } from '../ai-markdown';
-import { commandOf, exitedOnly, exitOf, exitWords, tookOf } from './tool-words';
+import { commandOf, exitedOnly, exitOf, exitWords, lasted, stepTook } from './tool-words';
 import { Diff, Markdown, relativeTo, useItems, type ToolItem } from './item-base';
 import { BlockCopy } from './copy-button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { planBefore } from './panel-events';
-import { readGroups, readNames } from './read-groups';
+import { kindGroups } from './read-groups';
+import { GROUPED_KINDS, groupLabel, iconOfKind, stepIcon, stepLabel, STEP_ICONS } from './step-visuals';
+import { Shimmer } from './Shimmer';
 import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi, type PlanChange, type PlanEntry } from './tool-output';
 
 /** The AI's work, as items of the AI panel: a tool it called, the subagents it runs, its plan. */
 
-const TOOL_ICONS: Record<string, string> = { execute: '›_', read: '◫', edit: '✎', delete: '⌫', move: '⇄', search: '⌕', fetch: '⇣', think: '…', switch_mode: '⇆', other: '•' };
 /** The pictures a tool call read (a plot the agent drew, looked at): their paths. */
 export function picturesOf(item: ToolItem): string[] {
 	if (item.toolKind !== 'read') return [];
@@ -66,11 +68,35 @@ function ConsoleBlocks({ command, output }: { command: string | null; output: st
 	);
 }
 
-export function Tool({ item }: { item: ToolItem }) {
+/** The time now, again every second while `going` (a step's or a subagent's time counting up). */
+function useNow(going: boolean): number {
+	const [now, setNow] = useState(() => Date.now());
+	useEffect(() => {
+		if (!going) return;
+		setNow(Date.now());
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, [going]);
+	return now;
+}
+
+const STATE_NAMES: Record<ToolItem['status'], string> = { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') };
+
+/**
+ * A tool call, as a row of the steps (after codeg's activity rows and Open Vetta's tool rows, Apache-2.0;
+ * THIRD_PARTY_NOTICES.md): the icon of what kind of step it is, a few words of what it did on (a file's name, the command
+ * itself in the code font), and at the end, small and gray, what tells how it went: an edit's +N −M, how long it took,
+ * a word when it did not simply finish (等待 in amber, 失败 in red, 已拒绝, 已中断, a command's exit in gray). Opened:
+ * the whole command and what it printed, each file's change, what it read.
+ */
+export function Tool({ item, refused = false }: { item: ToolItem; refused?: boolean }) {
 	const { conversation } = useItems();
 	const [open, setOpen] = useState(false);
+	const relative = (path: string) => relativeTo(conversation, path);
 	const command = commandOf(item);
-	const paths = item.locations.map((location) => relativeTo(conversation, location.path) + (location.line ? `:${location.line}` : ''));
+	const label = stepLabel(item, relative);
+	const Icon = stepIcon(item);
+	const paths = item.locations.map((location) => relative(location.path) + (location.line ? `:${location.line}` : ''));
 	const said = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== command ? [content.content.text] : []));
 	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
 	const pictures = picturesOf(item);
@@ -88,26 +114,38 @@ export function Tool({ item }: { item: ToolItem }) {
 	const failedExit = code !== null && code !== 0;
 	// Ran, and exited other than 0: said as that, in gray, not as a call that failed (its output is there to read).
 	const exited = exitedOnly(item);
+	const going = item.status === 'in_progress';
+	// Going on: how long so far, counting up (a command that takes a while).
+	const now = useNow(going && Boolean(item.startedAt));
+	const took = stepTook(item, now);
 	// A command: opened, the whole of it to read and copy (its row may cut it short).
-	const hasDetail = Boolean(command) || (paths.length > 0 && item.toolKind !== 'edit') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
-	const label = command ?? item.title ?? '';
+	const hasDetail = Boolean(command) || (paths.length > 0 && item.toolKind !== 'edit' && item.toolKind !== 'read') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
+	// How it went, in a word, when it did not simply finish; going on, a turning mark (CSS).
+	const word = exited ? exitWords(item, code!) : refused && item.status === 'failed' ? t('已拒绝') : item.status === 'failed' ? t('失败') : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : '';
+	const status = exited ? 'exited' : refused && item.status === 'failed' ? 'refused' : item.status;
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-kind={item.toolKind}>
+			<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-state={status} data-kind={item.toolKind}>
 				<CollapsibleTrigger asChild>
-					<button type="button" className="ai-tool-row">
-						<span className="ai-tool-icon">{TOOL_ICONS[item.toolKind] ?? TOOL_ICONS.other}</span>
-						<span className={`ai-tool-title${command ? ' is-command' : ''}`} title={label}>
-							{label}
+					{/* Nothing more to show: not opened (its path, its tip, still shown as the pointer rests on it). */}
+					<button type="button" className="ai-tool-row" title={label.full || undefined} aria-disabled={!hasDetail || undefined} onClick={(event) => !hasDetail && event.preventDefault()}>
+						<span className="ai-tool-icon">
+							<Icon aria-hidden />
 						</span>
-						{counts && (counts.added > 0 || counts.removed > 0) && (
-							<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
-								<span>{`+${counts.added}`}</span> <span>{`−${counts.removed}`}</span>
+						<span className={`ai-tool-title${label.mono ? ' is-command' : ''}`}>{going ? <Shimmer text={label.text} active /> : label.text}</span>
+						{label.sub && <span className="ai-tool-sub">{label.sub}</span>}
+						{hasDetail && <ChevronRight className="ai-tool-more" aria-hidden />}
+						<span className="ai-tool-end">
+							{!open && pictures.slice(0, 1).map((path) => <img key={path} className="ai-tool-thumb" src={pictureUrl(path)} alt="" />)}
+							{counts && (counts.added > 0 || counts.removed > 0) && (
+								<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
+									<span className="is-added">{`+${counts.added}`}</span> <span className="is-removed">{`−${counts.removed}`}</span>
+								</span>
+							)}
+							{took !== null && <span className="ai-tool-took">{lasted(took)}</span>}
+							<span className="ai-tool-state" aria-label={word || STATE_NAMES[item.status]}>
+								{word}
 							</span>
-						)}
-						{tookOf(item) !== null && <span className="ai-tool-took">{lasted(tookOf(item)!)}</span>}
-						<span className="ai-tool-state" aria-label={exited ? exitWords(item, code!) : { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[item.status]}>
-							{exited ? exitWords(item, code!) : item.status === 'completed' ? '✓' : item.status === 'failed' ? '✗' : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : ''}
 						</span>
 					</button>
 				</CollapsibleTrigger>
@@ -133,65 +171,46 @@ export function Tool({ item }: { item: ToolItem }) {
 }
 
 /**
- * A run of steps as the box of a stretch of work shows them (Transcript.tsx ToolRun): each its row, reads one after
- * another as one (read-groups.ts, after opencode), 「读了 a.ts、b.ts 等 5 个文件」; opened, each of them.
+ * A run of steps as a stretch of work shows them (Transcript.tsx ToolRun): each its row; steps of a kind one after
+ * another (reads, searches, pages looked up) as one, 「读了 5 个文件」 and their names beside it (read-groups.ts, after
+ * opencode and codeg); opened, each of them.
  */
 export function ToolSteps({ tools, render }: { tools: ToolItem[]; render(item: ToolItem): ReactNode }) {
 	return (
 		<>
-			{readGroups(tools).map((group) => ('reads' in group ? <ReadGroupRow key={group.reads[0]!.id} reads={group.reads} render={render} /> : <Fragment key={group.step.id}>{render(group.step)}</Fragment>))}
+			{kindGroups(tools, GROUPED_KINDS).map((group) => ('steps' in group ? <GroupRow key={group.steps[0]!.id} kind={group.kind} steps={group.steps} render={render} /> : <Fragment key={group.step.id}>{render(group.step)}</Fragment>))}
 		</>
 	);
 }
 
-/** How many of the files read are named in a group's row; the rest counted. */
-const NAMED_READS = 3;
-
-function ReadGroupRow({ reads, render }: { reads: ToolItem[]; render(item: ToolItem): ReactNode }) {
+function GroupRow({ kind, steps, render }: { kind: string; steps: ToolItem[]; render(item: ToolItem): ReactNode }) {
+	const { conversation } = useItems();
 	const [open, setOpen] = useState(false);
-	const names = readNames(reads);
-	const going = reads.some((item) => item.status === 'pending' || item.status === 'in_progress');
-	const failed = reads.filter((item) => item.status === 'failed').length;
-	const named = names.slice(0, NAMED_READS).join('、');
-	const words =
-		names.length === 1
-			? t('读了 {name} {count} 次', { name: named, count: reads.length })
-			: names.length > NAMED_READS
-				? t('读了 {names} 等 {count} 个文件', { names: named, count: names.length })
-				: t('读了 {names}', { names: named });
+	const words = groupLabel(kind, steps, (path) => relativeTo(conversation, path));
+	const going = steps.some((item) => item.status === 'in_progress');
+	const waiting = !going && steps.some((item) => item.status === 'pending');
+	const failed = steps.filter((item) => item.status === 'failed').length;
+	const Icon = iconOfKind(kind);
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-tool ai-reads${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : failed ? 'failed' : 'completed'} data-kind="read">
+			<div className={`ai-tool ai-step-group${kind === 'read' ? ' ai-reads' : ''}${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : waiting ? 'pending' : failed ? 'failed' : 'completed'} data-kind={kind}>
 				<CollapsibleTrigger asChild>
-					<button type="button" className="ai-tool-row" title={names.join('、')}>
-						<span className="ai-tool-icon">{TOOL_ICONS.read}</span>
-						<span className="ai-tool-title">{words}</span>
-						{failed > 0 && <span className="ai-reads-failed">{t('{count} 个失败', { count: failed })}</span>}
-						<span className="ai-tool-state">{going ? '' : failed ? '✗' : '✓'}</span>
+					<button type="button" className="ai-tool-row" title={words.sub || undefined}>
+						<span className="ai-tool-icon">
+							<Icon aria-hidden />
+						</span>
+						<span className="ai-tool-title">{going ? <Shimmer text={words.text} active /> : words.text}</span>
+						{words.sub && <span className="ai-tool-sub">{words.sub}</span>}
+						<ChevronRight className="ai-tool-more" aria-hidden />
+						<span className="ai-tool-end">
+							<span className="ai-tool-state">{failed > 0 ? t('{count} 个失败', { count: failed }) : waiting ? t('等待') : ''}</span>
+						</span>
 					</button>
 				</CollapsibleTrigger>
-				<CollapsibleContent className="ai-reads-list">{reads.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</CollapsibleContent>
+				<CollapsibleContent className="ai-reads-list">{steps.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</CollapsibleContent>
 			</div>
 		</Collapsible>
 	);
-}
-
-/** The time now, again every second while `going` (a subagent's time counting up). */
-function useNow(going: boolean): number {
-	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		if (!going) return;
-		setNow(Date.now());
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, [going]);
-	return now;
-}
-
-/** How long, as a person says it: 42 秒, 3 分 05 秒. */
-function lasted(ms: number): string {
-	const seconds = Math.max(0, Math.round(ms / 1000));
-	return seconds < 60 ? t('{seconds} 秒', { seconds }) : t('{minutes} 分 {seconds} 秒', { minutes: Math.floor(seconds / 60), seconds: String(seconds % 60).padStart(2, '0') });
 }
 
 /** Tokens, as few figures as tell them: 820, 8.1k, 1.2M. */
@@ -201,13 +220,16 @@ function tokensOf(count: number): string {
 	return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
-const SUBAGENT_MARKS: Record<Subagent['status'], string> = { waiting: '○', running: '', completed: '✓', failed: '✗', interrupted: '–' };
+/** How each subagent is going, by an icon (running: a turning mark, CSS); in color only when it is done or failed. */
+const SUBAGENT_MARKS: Record<Subagent['status'], LucideIcon | null> = { waiting: CircleDashed, running: null, completed: CircleCheck, failed: CircleX, interrupted: CircleSlash };
 
 /**
  * The subagents a tool call runs (pi's subagent extension), as Claude Code, opencode and Cline show theirs: a row each,
  * its name and task, what it is doing now, how many tools it called, how many tokens, how long; opened, its steps and
  * what it said. Shown in the conversation, not folded in with the steps: what it does takes long, and is what is waited for.
  */
+const SubagentsIcon = STEP_ICONS.subagents!;
+
 export function Subagents({ item }: { item: ToolItem }) {
 	const agents = item.subagents ?? [];
 	const now = useNow(agents.some((agent) => agent.status === 'running' || agent.status === 'waiting'));
@@ -218,6 +240,7 @@ export function Subagents({ item }: { item: ToolItem }) {
 	return (
 		<div className="ai-subagents" data-status={item.status}>
 			<p className="ai-subagents-title">
+				<SubagentsIcon className="ai-subagents-icon" aria-hidden />
 				<span>{item.title || t('子代理')}</span>
 				{counts && <span className="ai-subagents-count">{counts}</span>}
 			</p>
@@ -232,6 +255,7 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 	const [open, setOpen] = useState(false);
 	const counts = [agent.toolUses ? t('{count} 次工具', { count: agent.toolUses }) : '', agent.tokens ? t('{count} tokens', { count: tokensOf(agent.tokens) }) : '', agent.cost ? `$${agent.cost.toFixed(agent.cost < 0.1 ? 3 : 2)}` : ''].filter(Boolean).join(' · ');
 	const going = agent.status === 'running' || agent.status === 'waiting';
+	const Mark = SUBAGENT_MARKS[agent.status];
 	// Under its name: what it is doing now, or what went wrong; how much, beside it.
 	const under = going ? (agent.status === 'waiting' ? t('准备中…') : agent.doing || t('思考中…')) : agent.status === 'failed' && !open ? agent.error.split('\n').at(-1) ?? '' : '';
 	return (
@@ -241,7 +265,7 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 					<button type="button" className="ai-subagent-row">
 						<span className="ai-subagent-line">
 							<span className="ai-subagent-mark" aria-label={{ waiting: t('准备中'), running: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') }[agent.status]}>
-								{SUBAGENT_MARKS[agent.status]}
+								{Mark && <Mark aria-hidden />}
 							</span>
 							<span className="ai-subagent-name">{agent.step ? `${agent.step}. ${agent.name}` : agent.name}</span>
 							<span className="ai-subagent-task" title={agent.task}>
@@ -263,12 +287,17 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 					{agent.toolUses > agent.steps.length && <p className="ai-subagent-more">{t('前面还有 {count} 步', { count: agent.toolUses - agent.steps.length })}</p>}
 					{agent.steps.length > 0 && (
 						<ol className="ai-subagent-steps">
-							{agent.steps.map((step, at) => (
+							{agent.steps.map((step, at) => {
+								const Icon = iconOfKind(step.kind);
+								return (
 								<li key={at} className={step.failed ? 'is-failed' : undefined}>
-									<span className="ai-tool-icon">{TOOL_ICONS[step.kind] ?? TOOL_ICONS.other}</span>
+									<span className="ai-tool-icon">
+										<Icon aria-hidden />
+									</span>
 									<span className="ai-subagent-step">{step.title}</span>
 								</li>
-							))}
+								);
+							})}
 						</ol>
 					)}
 					{agent.output && <Markdown className="ai-subagent-output" text={agent.output} />}
@@ -279,7 +308,9 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 	);
 }
 
-const PLAN_MARKS: Record<PlanEntry['status'], string> = { completed: '✓', in_progress: '◐', pending: '○' };
+/** Each entry of a plan by an icon: done (in green), being done, to do. */
+const PLAN_MARKS: Record<PlanEntry['status'], LucideIcon> = { completed: CircleCheck, in_progress: CircleDot, pending: Circle };
+const PlanIcon = STEP_ICONS.plan!;
 const PLAN_STATES: Record<PlanEntry['status'], string> = { completed: t('完成'), in_progress: t('进行中'), pending: t('未开始') };
 
 /** What changed of an entry, said beside it. */
@@ -309,7 +340,9 @@ export function Plan({ item }: { item: Extract<ConversationItem, { kind: 'plan' 
 	return (
 		<div className="ai-plan">
 			<p className="ai-plan-title">
+				<PlanIcon className="ai-plan-icon" aria-hidden />
 				{t('计划')}
+				<span className="ai-plan-count">{`${item.entries.filter((entry) => entry.status === 'completed').length}/${item.entries.length}`}</span>
 				{summary && <span className="ai-plan-changed">{summary}</span>}
 				{/* A page of it (its steps a to-do list), after t3code's plan card (MIT): kept beside the notes. */}
 				{actions.canMakePages() && item.entries.length > 0 && (
@@ -319,13 +352,18 @@ export function Plan({ item }: { item: Extract<ConversationItem, { kind: 'plan' 
 				)}
 			</p>
 			<ul>
-				{rows.map(({ entry, change }, at) => (
+				{rows.map(({ entry, change }, at) => {
+					const Mark = PLAN_MARKS[entry.status];
+					return (
 					<li key={at} className={`is-${change?.kind === 'removed' ? 'removed' : entry.status}`} data-change={change?.kind}>
-						<span className="ai-plan-mark">{PLAN_MARKS[entry.status]}</span>
+						<span className="ai-plan-mark" aria-label={PLAN_STATES[entry.status]}>
+							<Mark aria-hidden />
+						</span>
 						<span className="ai-plan-words">{entry.content}</span>
 						{change && <span className="ai-plan-change">{changeWords(change)}</span>}
 					</li>
-				))}
+					);
+				})}
 			</ul>
 		</div>
 	);

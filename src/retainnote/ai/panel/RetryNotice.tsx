@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { Hourglass } from 'lucide-react';
+
 import { t } from '@blog/i18n/index.mjs';
 import type { NoticeRetry } from '@blog/agent-protocol/conversation.ts';
 import { Shimmer } from './Shimmer';
@@ -32,6 +34,7 @@ export function RetryNotice({ retry, why }: { retry: NoticeRetry; why: string })
 	return (
 		<details className="ai-retry">
 			<summary className="ai-retry-row" role="status">
+				<Hourglass className="ai-retry-icon" aria-hidden />
 				<Shimmer className="ai-retry-text" text={words} active />
 			</summary>
 			<dl className="ai-retry-detail">
