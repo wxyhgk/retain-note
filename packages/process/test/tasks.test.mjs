@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -28,9 +28,72 @@ test('a task runs a program, its output in its log and to who follows it; what i
 	assert.equal(done.log, 'a b|$(echo no)|"quoted"|\n');
 	assert.deepEqual(done.result, { file: 'out.txt' });
 	assert.equal(await readFile(join(folder, 'out.txt'), 'utf8'), 'done');
-	assert.deepEqual(events.map((event) => (event.type === 'task' ? event.task.state : 'log')), ['running', 'log', 'done']);
+	assert.equal(events[0].task.state, 'running');
+	assert.equal(events.at(-1).task.state, 'done');
+	assert.equal(events.filter((event) => event.type === 'log').map((event) => event.text).join(''), done.log);
 	assert.equal(tasks.list()[0].id, task.id);
 	assert.equal('log' in tasks.list()[0], false);
+});
+
+test('task history survives restart and an unfinished task is marked interrupted without rerunning', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-history-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const stateFile = join(folder, 'tasks.json');
+	let runs = 0;
+	const first = new Tasks({ stateFile });
+	await first.ready;
+	const completed = first.start({ kind: 'test', title: '已完成' }, async ({ log }) => {
+		log('finished\n');
+		return { output: 'result' };
+	});
+	assert.equal((await over(first, completed.id)).state, 'done');
+	const pending = first.start({ kind: 'test', title: '不要重跑', slug: 'note' }, async ({ log, signal }) => {
+		runs += 1;
+		log('started\n');
+		return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true }));
+	});
+	while (runs === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+	await first.flush();
+
+	const recovered = new Tasks({ stateFile });
+	await recovered.ready;
+	const task = recovered.get(pending.id);
+	assert.equal(task.state, 'interrupted');
+	assert.match(task.error, /不会自动重新执行/u);
+	assert.equal(task.log, 'started\n');
+	assert.equal(recovered.get(completed.id).state, 'done');
+	assert.deepEqual(recovered.get(completed.id).result, { output: 'result' });
+	assert.equal(recovered.get(completed.id).log, 'finished\n');
+	assert.equal(runs, 1);
+	await recovered.flush();
+
+	const afterSecondRestart = new Tasks({ stateFile });
+	await afterSecondRestart.ready;
+	assert.equal(afterSecondRestart.get(pending.id).state, 'interrupted');
+	assert.equal(runs, 1);
+	first.cancel(pending.id);
+	await over(first, pending.id);
+	await first.flush();
+});
+
+test('missing or corrupt task history does not prevent task service startup', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-invalid-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const stateFile = join(folder, 'tasks.json');
+	const missing = new Tasks({ stateFile });
+	await missing.ready;
+	assert.deepEqual(missing.list(), []);
+	await writeFile(stateFile, '{ broken');
+	const warnings = [];
+	const corrupt = new Tasks({ stateFile, warn: (message) => warnings.push(message) });
+	await corrupt.ready;
+	assert.deepEqual(corrupt.list(), []);
+	assert.equal(warnings.length, 1);
+	assert.match(warnings[0], /invalid JSON/u);
+	assert.equal(await readFile(stateFile, 'utf8'), '{ broken');
+	const task = corrupt.start({ kind: 'test', title: '不覆盖坏文件' }, async () => 'ok');
+	await over(corrupt, task.id);
+	assert.equal(await readFile(stateFile, 'utf8'), '{ broken');
 });
 
 test('a task cancelled stops what it runs; one that fails says why', async () => {
