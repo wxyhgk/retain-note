@@ -161,7 +161,7 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 					{visible.map((line, index) => {
 						const first = index === 0 || visible[index - 1]!.section !== line.section;
 						return (
-							<li key={line.key} className="ai-digest-line" data-section={line.section}>
+							<li key={line.key} className={first && TAGS[line.section].tag ? 'ai-digest-line is-tagged' : 'ai-digest-line'} data-section={line.section}>
 								<span className="ai-digest-tag" title={TAGS[line.section].name}>
 									{first ? TAGS[line.section].tag : ''}
 								</span>
