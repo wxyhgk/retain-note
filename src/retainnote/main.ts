@@ -753,7 +753,7 @@ function showView(view: View, folder?: string): void {
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
 	else if (chatId !== null) {
-		if (chatId) chat.openChat(chatId);
+		if (chatId) chat.openChat(chatId, true);
 		else chat.newChat();
 	}
 }

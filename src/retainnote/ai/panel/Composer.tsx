@@ -654,7 +654,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 						</button>
 					</>
 				)}
-				{status.error && (
+				{/* Offered for what a login or a key may mend: the troubles that say so, the AI's own failures; not the panel's own. */}
+				{status.error && !status.plain && (trouble ? trouble.settings : true) && (
 					<>
 						{' '}
 						<SettingsFix agent={conversation?.agent.id ?? state.agent} />
