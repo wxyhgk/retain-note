@@ -242,6 +242,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-label { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-description { color: rgb(var(--gray)); font-size: var(--retainnote-fs-footnote); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-hint { color: rgb(var(--gray)); font-family: var(--font-mono); }
+.crepe-host .milkdown .milkdown-slash-menu .menu-empty { color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .crepe-host .milkdown-code-block.preview-only { padding: 2px 0 8px; background: transparent; }
 .crepe-host .milkdown-code-block.preview-only .tools { position: absolute; z-index: 2; top: 0; right: 0; left: 0; pointer-events: none; }
 .crepe-host .milkdown-code-block.preview-only .language-button,
