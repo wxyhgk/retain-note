@@ -107,7 +107,6 @@ export class DelegationManager {
 				idempotencyKey: idempotencyKey.trim(),
 				result: '',
 				error: '',
-				revision: 0,
 			});
 			// The store may return an existing record after a concurrent/idempotent
 			// create. Never relaunch it unless this manager created the task above.
@@ -115,8 +114,14 @@ export class DelegationManager {
 			const launch = this.#launch(record, parentSession, agent);
 			this.#launches.set(record.id, launch);
 			void launch.then(
-				() => this.#launches.delete(record.id),
-				() => this.#launches.delete(record.id),
+				() => {
+					this.#launches.delete(record.id);
+					this.#cancelled.delete(record.id);
+				},
+				() => {
+					this.#launches.delete(record.id);
+					this.#cancelled.delete(record.id);
+				},
 			);
 			return record;
 		});
@@ -137,11 +142,11 @@ export class DelegationManager {
 			if (!record) throw fail('没有这个委派任务', 404);
 			if (!ACTIVE.has(record.status)) return record;
 			this.#cancelled.add(id);
-			const at = this.now();
-			const updated = await this.store.update(id, parentConversationId, { status: 'cancelled', updatedAt: at, endedAt: at, error: '' });
+			const updated = await this.store.update(id, parentConversationId, { status: 'cancelled', endedAt: this.now(), error: '' });
 			const child = this.#children.get(id)?.session;
 			if (child?.state === 'running') child.cancel();
 			else if (child?.state === 'idle') child.close();
+			if (!this.#launches.has(id)) this.#cancelled.delete(id);
 			return updated;
 		});
 	}
@@ -192,7 +197,7 @@ export class DelegationManager {
 			const attached = await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);
 				if (!current || !ACTIVE.has(current.status) || this.#cancelled.has(record.id)) return false;
-				await this.store.update(record.id, parentId, { childConversationId: child.id, status: 'running', startedAt: at, updatedAt: at });
+				await this.store.update(record.id, parentId, { childConversationId: child.id, status: 'running', startedAt: at });
 				return true;
 			});
 			if (!attached) {
@@ -209,9 +214,8 @@ export class DelegationManager {
 			await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);
 				if (!current || !ACTIVE.has(current.status) || this.#cancelled.has(record.id)) return;
-				const at = this.now();
 				await this.store.update(record.id, parentId, {
-					status: 'failed', updatedAt: at, endedAt: at,
+					status: 'failed', endedAt: this.now(),
 					error: limitText(error?.message ?? String(error), ERROR_MAX),
 				});
 			});
@@ -268,13 +272,11 @@ export class DelegationManager {
 			await this.#withTaskLock(id, async () => {
 				const record = await this.store.get(id, parentId);
 				if (!record || !ACTIVE.has(record.status)) return;
-				const at = this.now();
 				await this.store.update(id, parentId, {
 					status,
 					result: limitText(result, RESULT_MAX),
 					error: limitText(error, ERROR_MAX),
-					updatedAt: at,
-					endedAt: at,
+					endedAt: this.now(),
 				});
 				const child = this.#children.get(id);
 				child?.unsubscribe();
@@ -290,7 +292,7 @@ export class DelegationManager {
 		return this.#withTaskLock(id, async () => {
 			const record = await this.store.get(id, parentId);
 			if (!record || !ACTIVE.has(record.status) || record.status === status || this.#cancelled.has(id)) return record;
-			return this.store.update(id, parentId, { status, updatedAt: this.now() });
+			return this.store.update(id, parentId, { status });
 		});
 	}
 
@@ -318,8 +320,7 @@ export class DelegationManager {
 		return this.#withTaskLock(record.id, async () => {
 			const current = await this.store.get(record.id, record.parentConversationId);
 			if (!current || !ACTIVE.has(current.status)) return current;
-			const at = this.now();
-			return this.store.update(record.id, record.parentConversationId, { status: 'interrupted', updatedAt: at, endedAt: at, error });
+			return this.store.update(record.id, record.parentConversationId, { status: 'interrupted', endedAt: this.now(), error });
 		});
 	}
 

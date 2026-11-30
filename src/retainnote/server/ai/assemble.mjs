@@ -4,6 +4,8 @@ import { t } from '@blog/i18n/index.mjs';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { DelegationStore } from '../../../../packages/agents/delegation-store.mjs';
+import { DelegationManager } from '../../../../packages/agents/delegation-manager.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
@@ -34,12 +36,24 @@ import { ChatSettled } from './chat-settled.mjs';
 import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
+import { createDelegationTools } from './delegation-tools.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
+
+function resolveDelegationContextRefs(refs, parentSession) {
+	const byId = new Map(parentSession.items.map((item) => [item.id, item]));
+	return refs.map((ref) => {
+		const match = /^conversation-item:([a-z0-9._-]{1,128})$/u.exec(ref);
+		if (!match) throw Object.assign(new Error(t('不支持这个委派上下文引用')), { statusCode: 400 });
+		const item = byId.get(match[1]);
+		if (!item || !['user', 'message', 'thought'].includes(item.kind)) throw Object.assign(new Error(t('委派上下文引用不存在或不可共享')), { statusCode: 404 });
+		return `${item.kind === 'user' ? '作者' : 'Agent'}：${item.text}`;
+	});
+}
 
 /**
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
@@ -94,6 +108,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	let initialCheckpoint = null;
 	let initialCheckpointTaken = false;
 	let stopped = false;
+	let delegationManager = null;
 	// pi served in this process (pi-agent.mjs), not started as pi-acp: its SDK loaded when first asked for.
 	const inProcess = async (env, { shellSandbox = false } = {}) => {
 		const id = ownEnv('CONVERSATION', env);
@@ -121,6 +136,13 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		};
 		return piInProcess(env, {
 			capabilities,
+			extraTools: id && delegationManager ? createDelegationTools({
+				manager: delegationManager,
+				parentSession: conversations.get(id),
+				resolveAgent: async (agentId) => (await agentSettings.config(panel.used)).listed.find((agent) => agent.id === agentId) ?? null,
+				resolveContextRefs: resolveDelegationContextRefs,
+				canDelegate: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id),
+			}) : [],
 			bashSandbox: shellSandbox ? bashSandbox : undefined,
 			capabilityContext: () => {
 				if (!id) return null;
@@ -307,6 +329,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
+	const delegations = new DelegationManager({
+		sessions: conversations,
+		store: new DelegationStore(resolve(chatsRootOf(blogRoot), 'delegations.json')),
+		startAgent: async (agent, options) => ({ ...(await panel.startOf(agent, options)), cwd: blogRoot }),
+		wakeSession: (id) => panel.awake(id),
+		resolveContextRefs: resolveDelegationContextRefs,
+	});
+	delegationManager = delegations;
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 	// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
@@ -342,7 +372,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
@@ -354,7 +384,11 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!testing) {
 				void agentSettings
 					.goOnAfterRestart()
-					.then((restart) => conversations.goOnAfterRestart({ restart, skip: async (id) => (await chatLibrary.placed(id).catch(() => null))?.archived === true }))
+					.then(async (restart) => {
+						const children = new Set((await delegations.store.list()).map((record) => record.childConversationId).filter(Boolean));
+						await conversations.goOnAfterRestart({ restart, skip: async (id) => children.has(id) || (await chatLibrary.placed(id).catch(() => null))?.archived === true });
+						await delegations.recover();
+					})
 					.catch((error) => warn(`restart: ${said(error)}`));
 			}
 			if (!testing) {
@@ -375,6 +409,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			interestFinder.stop();
 			notifier.stop();
 			settled.stop();
+			delegations.close();
 			chatFiling.stop();
 			qq.stop();
 			sessionNotices.stop();

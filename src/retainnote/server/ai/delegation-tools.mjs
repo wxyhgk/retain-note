@@ -102,7 +102,7 @@ function textResult(message, details) {
  *
  * @param {{ manager: { start(input: object): Promise<any>, get(id: string, parentId: string): Promise<any>, list(parentId: string): Promise<any[]>, cancel(id: string, parentId: string): Promise<any> }, parentSession: { id: string }, resolveAgent?: (id: string) => unknown }} options
  */
-export function createDelegationTools({ manager, parentSession, resolveAgent }) {
+export function createDelegationTools({ manager, parentSession, resolveAgent, canDelegate = () => true }) {
 	if (!manager || typeof parentSession?.id !== 'string' || !parentSession.id) throw new TypeError(t('委派工具需要任务管理器和父对话'));
 
 	const delegate = {
@@ -121,6 +121,7 @@ export function createDelegationTools({ manager, parentSession, resolveAgent }) 
 			additionalProperties: false,
 		},
 		async execute(_id, input) {
+			if (!canDelegate(parentSession)) throw fail(t('当前对话来源不能委派子任务'), 403);
 			const args = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
 			assertOnlyKeys(args, new Set(['agentId', 'task', 'idempotencyKey', 'contextRefs']));
 			if (typeof args.agentId !== 'string' || !AGENT_ID_PATTERN.test(args.agentId)) throw fail(t('Agent ID 格式不正确'));

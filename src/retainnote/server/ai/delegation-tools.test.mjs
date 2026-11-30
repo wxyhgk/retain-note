@@ -121,3 +121,17 @@ test('requires host agent resolution before exposing a usable delegation', async
 		agentId: 'codex', task: '检查一个独立任务并给出可验证结果。', idempotencyKey: 'task-1',
 	}), /没有配置可委派的 Agent/u);
 });
+
+test('rejects delegation from a parent context not approved by the host', async () => {
+	const { calls, manager } = toolsWith();
+	const secured = createDelegationTools({
+		manager,
+		parentSession,
+		resolveAgent: (id) => (id === 'codex' ? { id, name: 'Codex' } : null),
+		canDelegate: () => false,
+	});
+	await assert.rejects(tool(secured, 'delegate_to_agent').execute('call', {
+		agentId: 'codex', task: '检查一个独立任务并给出可验证结果。', idempotencyKey: 'task-1',
+	}), /不能委派/u);
+	assert.equal(calls.length, 0);
+});
