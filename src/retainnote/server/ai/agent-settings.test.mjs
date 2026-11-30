@@ -18,7 +18,8 @@ test('pi first and the default; Claude Code and Codex in the panel only once on,
 	const fresh = await settings.config();
 	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex', 'deepseek-harness', 'opencode']);
 	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'opencode']);
-	assert.equal(fresh.default, 'pi');
+	// A new conversation's AI: OpenCode (on by default: free, no login).
+	assert.equal(fresh.default, 'opencode');
 	// Nothing said yet: those the author has talked to are on.
 	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex', 'deepseek-harness', 'opencode']);
 	// Said: as said, whatever was talked to.
@@ -39,8 +40,8 @@ test('saved before (the terminal’s and Alt+Enter’s command lines): an AI add
 	const known = await new AgentSettings(file, { env: {} }).config();
 	assert.deepEqual(known.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'opencode', 'omp']);
 	assert.match(known.listed.find(({ id }) => id === 'deepseek-harness').acp, /retainnote-deepseek-harness-acp/u);
-	// The old default was Alt+Enter's: pi's now.
-	assert.equal(known.default, 'pi');
+	// The old default was Alt+Enter's: let go (OpenCode's now, on by default).
+	assert.equal(known.default, 'opencode');
 });
 
 test('the browser tests: the stand-in adapters by their path, Claude on and talked to first', async (t) => {
@@ -175,4 +176,26 @@ test('DeepSeek Harness ACP uses the account route and the shared Harness credent
 	assert.match(launcher, /--profile', 'acp', '--patch'/u);
 	assert.match(profile, /provider: deepseek-account/u);
 	assert.doesNotMatch(profile, /apiKeyEnv|DEEPSEEK_API_KEY/u);
+});
+
+test('新对话默认用: the author’s choice of those in the panel; none chosen, OpenCode when on, else pi', async (t) => {
+	const file = join(await folder(t), 'settings.json');
+	const settings = new AgentSettings(file, { env: {} });
+	assert.equal((await settings.config()).default, 'opencode');
+	assert.equal((await settings.shown()).panelDefault, 'opencode');
+	// Chosen: kept, and said.
+	const shown = await settings.set({ panelDefault: 'deepseek-harness' });
+	assert.equal(shown.panelDefault, 'deepseek-harness');
+	assert.equal(JSON.parse(await readFile(file, 'utf8')).agents.panelDefault, 'deepseek-harness');
+	// Not one in the panel: refused.
+	await assert.rejects(settings.set({ panelDefault: 'codex' }), /默认的 AI/u);
+	await assert.rejects(settings.set({ panelDefault: 'nobody' }), /默认的 AI/u);
+	// The one chosen turned off: OpenCode again while it is on; OpenCode off too: pi.
+	await settings.set({ on: ['opencode'] });
+	assert.equal((await settings.config()).default, 'opencode');
+	await settings.set({ on: [] });
+	assert.equal((await settings.config()).default, 'pi');
+	// pi chosen: pi, OpenCode on or not.
+	await settings.set({ on: ['opencode'], panelDefault: 'pi' });
+	assert.equal((await settings.config()).default, 'pi');
 });

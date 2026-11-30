@@ -1034,7 +1034,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (note) set({ note: { article: note.article } });
 		},
 		canAttachCurrentContext: () => Boolean(host.attachCurrentContext),
-		attachCurrentContext: () => host.attachCurrentContext?.(),
+		/** The article open attached (as 问这篇), and what is selected in it with it, `withSelection`. */
+		attachCurrentContext: (withSelection = true) => host.attachCurrentContext?.(withSelection),
 		articles: () => host.articles(),
 		openArticle: (slug: string) => host.openArticle(slug),
 		/** Whether a plan can be made a page here (not in a window of its own). */

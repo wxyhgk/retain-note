@@ -215,3 +215,18 @@ test('a narrow window: the list above, what is chosen under it', async ({ page }
 	await expect(center.locator('[data-config-pane="pi"] h3')).toBeInViewport();
 	if (shots) await page.screenshot({ path: join(shots, 'config-center-narrow.png'), fullPage: false });
 });
+
+test('通用 › 新对话默认用: those in the panel to choose from; one chosen, kept, and the panel on it now', async ({ page }) => {
+	const center = await openCenter(page);
+	await center.locator('[data-config-key="general"]').click();
+	const picker = center.getByRole('combobox', { name: '新对话默认用' });
+	// The tests turn on Claude Code and Codex, and the default is the first of them (the tests'); pi always there.
+	await expect(picker.locator('option')).toHaveText(['pi', 'Claude', 'Codex']);
+	await picker.selectOption('codex');
+	await expect(center.locator('#agents-status')).toContainText('已保存：新对话默认用 Codex');
+	expect(saved().agents.panelDefault).toBe('codex');
+	await expect(page.locator('.retainnote-toast')).toContainText('新对话默认用 Codex，AI 面板现在用它');
+	await page.keyboard.press('Escape');
+	await page.locator('#side-tab-ai').click();
+	await expect(page.locator('#side-ai .ai-welcome-agent.is-on')).toHaveText('Codex');
+});

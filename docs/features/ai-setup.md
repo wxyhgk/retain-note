@@ -35,6 +35,11 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
+### 新对话默认用哪个 AI
+- **怎么用**：「模型和账号 › 通用 › 新对话默认用」选 pi 或打开着的任何一个 AI，选了 AI 面板马上换过去，以后点「新对话」、第一次打开面板都用它。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。面板会记住你上次选的那个；旧设置里 `agents.default`（Alt+Enter 那时的）不再认。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`config` 的 `default`、`panelDefault`）、`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`chooseDefault`）
+- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`tests/e2e/ai-config-center.spec.ts`
+
 ### OpenCode：免费模型，不用登录
 - **怎么用**：OpenCode 是内置的 AI、默认打开，自带几个免费模型（名字带 free），不用登录、不用填 key。RetainNote 自带它：第一次用时下载官方 2.0.16（约 80 MB，国内优先从 npmmirror 下载，镜像不可用或未同步该版本时回退 npm；下载后对照 SHA-512 校验，只留程序本身，放在 `.retainnote-cache/opencode`）；电脑上自己装过的（`~/.opencode/bin` 或 PATH 里）在没下载时也能用。欢迎页「免费用 OpenCode」点一下：有就换过去，没有就开始下载、下好自动换过去。「模型和账号」左边第一个就是它，右边写着装没装、下载进度、版本，并提醒免费模型的提供方可能用发过去的内容改进模型。以前从「接入更多 AI」加的 OpenCode 让位给它。
 - **代码**：`src/retainnote/server/ai/opencode-program.mjs`（`OpenCodeProgram`、`opencodeTarget`、`opencodePackage`）、`bin/retainnote-opencode-acp.mjs`、`src/retainnote/server/ai/agent-settings.mjs`（`OPENCODE`）、`src/retainnote/shell/dialogs/OpenCodeSettings.tsx`
@@ -109,8 +114,10 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 
 ### 模型菜单
 - **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。
-- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）
+  - 厂商按**模型的制造商**认，不按转发它的网关：`cloudflare-ai-gateway/Muse Spark` 是 Meta 的，`openrouter/meta-llama/…` 是 Meta 的，`opencode/…-free` 看后面的模型名（mimo 是小米、nemotron 是 NVIDIA）；模型名认不出时才看前面的网关（`cloudflare-ai-gateway/Beam` 归 Cloudflare），都认不出（Big Pickle、Ember 1）归「其他」，显示方块。图标是 lobe-icons 的（`ai/logos/logos.ts`，五十多家）。
+  - 名字里带网关的（OpenCode 的 `cloudflare-ai-gateway/Muse Spark`），菜单里只写模型名，网关写在后面、灰一点、太长时先截它；网关就是它所在的那组时不写。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；认厂商、模型名 `src/retainnote/ai/panel/model-vendors.ts`（`VENDORS`、`vendorOf`、`modelName`）；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
+- **测试**：`tests/ai-model-vendor.test.ts`；`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）；`tests/e2e/opencode.spec.ts`（「its models in the menu by their makers」）
 
 ### 常用模型
 - **怎么用**：模型旁边的星标设为常用，常用的排在菜单最前面；⌥⌘↑↓ 在常用的之间换。

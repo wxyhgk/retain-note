@@ -19,7 +19,7 @@ import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents, Tool } from './ToolItems';
 import { pasteLabel } from './paste-label.ts';
 import { RetryNotice } from './RetryNotice';
-import { modelName } from './ModelMenu';
+import { modelName } from './model-vendors';
 import { useFollowEnd } from './follow-end';
 import { SHOWN, tallEnoughToFold } from './fold';
 import { thoughtLine } from './live-title';

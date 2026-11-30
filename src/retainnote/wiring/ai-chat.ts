@@ -72,7 +72,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	}
 	const aiPanel = createAiPanel(aiPane, {
 		article,
-		attachCurrentContext: () => void askNote(hasSelection()),
+		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
 		articles() {
 			// The same list while the pages are (the panel's links drawn again only when they change).
 			const listed = retainnote.articleList.articles();
@@ -131,6 +131,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		contextTracking = true;
 		retainnote.session.subscribe(updateCurrentContext);
 		updateCurrentContext();
+	}
+	/**
+	 * The open article's title is known now (it is shown, or renamed): the session tells of a new article (its slug)
+	 * before main.ts has its title, and nothing after; without this the chip above the input kept the title of the
+	 * article open before.
+	 */
+	function titleChanged(): void {
+		if (contextTracking) updateCurrentContext();
 	}
 	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
 	provideModels(aiPanel.models);
@@ -376,6 +384,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	return {
 		aiPanel,
 		startContextTracking,
+		titleChanged,
 		selectionChanged,
 		chatList,
 		openChat,

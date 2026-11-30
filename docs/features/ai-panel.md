@@ -17,7 +17,7 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 单独的 AI 窗口
-- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。
+- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。输入框上方也有 RetainNote 里开着的那篇的标签，点一下附上，和侧栏一样。
 - **代码**：`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
@@ -39,7 +39,7 @@
 ## 欢迎页
 
 ### 欢迎页和建议
-- **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、三四条「可以问什么」和能换的 AI。每条是一句短话，点一下把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；↻ 换一批。输入框的占位只写「问点什么…」。
+- **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（没在用的是灰的，在用的那个是它自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
 - **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有 DeepSeek key 时用便宜的模型；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
 - 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「模型和账号」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
@@ -73,9 +73,14 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 当前页面和选中内容的标签
-- **怎么用**：输入框上方的「当前页面」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签上的 × 不带上它；回形针按钮把它们正式附到这条消息上。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Chip`、`SelectionChip`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：输入框上方的「当前文章」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签有两种样子：
+  - **没附上**（只是「你在看这篇」）：虚线框、字是灰的，前面一个 +。点一下附上（有选中的内容就连它一起）；它的 × 是先不显示这个标签，换一篇文章又出来。
+  - **附上了**（下一句发出时会带上）：实线框、底色深一点，前面是回形针；鼠标停在标题上说「发出时会带上这篇」，点标题打开文章。× 或点回形针取消附上，回到虚线的样子。选中的内容附上了也是实线。
+  - 附上的是 `state.note`（和「问这篇」是同一个）：发出去以后清掉，标签回到虚线；发不出去时连附上的一起放回来。读屏和测试看回形针按钮「附上「标题」」的 `aria-pressed`、标签的 `data-attached`。
+  - 文章已经附上、之后又选了内容：标签旁边多一个回形针按钮「附上选中的内容」。
+  - 单独的 AI 窗口里一样：点标签附上 RetainNote 里开着的那篇（窗口不知道那边选中了什么，只附文章）。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`ArticleChip`、`SelectionChip`）、`src/retainnote/ai/panel/panel-state.ts`（`attachCurrentContext`、`leaveOutArticle`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）、`src/retainnote/windows/window-main.ts`（`attachCurrentContext`）、`src/retainnote/ai/ai-panel.css`（`.ai-article-chip`）
+- **测试**：`tests/e2e/ai-attached-chip.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 从文章边上把块拖给 AI
 - **怎么用**：在文章里选中几块，从左边的把手拖到 AI 面板上，就作为选中的内容交给 AI。
@@ -501,7 +506,7 @@
 ## 别处的「问 AI」
 
 ### 页面菜单：问这篇、问选中内容
-- **怎么用**：文章右上角的页面菜单里「问这篇」把这页附给 AI 面板；选中了内容时还有「问选中内容」，连那几行一起附上。
+- **怎么用**：文章右上角的页面菜单里「问这篇」把这页附给 AI 面板（输入框上方的标签变成实线、带回形针，见「当前页面和选中内容的标签」）；选中了内容时还有「问选中内容」，连那几行一起附上。AI 在单独的窗口里时附到那个窗口。
 - **代码**：`src/retainnote/wiring/pages.ts`、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 

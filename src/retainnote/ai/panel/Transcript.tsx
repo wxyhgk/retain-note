@@ -468,7 +468,12 @@ function SaidRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (m
 		<nav ref={rail} className="ai-rail" aria-label={t('跳到说过的话')}>
 			<div ref={scroller} className={cn('ai-rail-scroll', fade.top && 'is-fade-top', fade.bottom && 'is-fade-bottom')} onScroll={() => {
 				edges();
-				setTip(null);
+				// The marks moved (scrolled, or by itself to keep where one is in sight as the conversation settles): the
+				// words of the one the pointer (or focus) is on now, where it is now; none, none. The browser tells of
+				// entering that mark before the scroll, so clearing the tip here took away the one just shown.
+				const on = scroller.current?.querySelector<HTMLElement>('.ai-rail-mark:hover, .ai-rail-mark:focus-visible');
+				if (on) show(on, on.dataset.text ?? '');
+				else setTip(null);
 			}}>
 				<div className="ai-rail-marks" style={{ height: marks.length * RAIL_PITCH + RAIL_INSET * 2 }}>
 					{buttons}

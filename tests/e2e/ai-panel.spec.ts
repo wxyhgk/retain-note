@@ -25,6 +25,9 @@ const menuItem = (page: Page, name: string) => page.locator('.ai-menu [role^="me
 const picker = (page: Page) => page.locator('.ai-picker');
 const pick = (page: Page, name: string) => picker(page).locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: exactly(name) }) }).first();
 
+/** The paperclip of an article's chip above the input: aria-pressed says whether it goes with what is said. */
+const articleToggle = (page: Page, title: string) => pane(page).getByRole('button', { name: `附上「${title}」`, exact: true });
+
 async function attachNote(page: Page, name: '问这篇' | '问选中内容'): Promise<void> {
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name, exact: true }).click();
@@ -324,14 +327,15 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first; closed, the conversation is where it was', async ({ page }) => {
+test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
 	// Each AI a row, the easiest first: OpenCode (free, no login), the DeepSeek account, pi (a key), the subscriptions'.
 	await expect(sheet.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
-	// The first shown at the right, the others not.
-	await expect(sheet.getByTestId('models-opencode')).toBeVisible();
+	// From the panel: the AI it is on chosen at the right (Claude Code here, the tests'), the others not.
+	await expect(sheet.getByTestId('models-claude')).toBeVisible();
+	await expect(sheet.getByTestId('models-opencode')).toBeHidden();
 	await expect(sheet.getByTestId('models-pi')).toBeHidden();
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -429,7 +433,7 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
 		await expect(chips).toHaveText('RetainNote 测试夹具');
-		await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
+		await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'false');
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
 		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		await attachNote(page, '问选中内容');
@@ -468,8 +472,9 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await attachNote(page, '问这篇');
 		await expect(chips).toHaveText('另一篇笔记');
 		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(1);
+		// × leaves it out: only shown again (its own × now hides it), not sent.
 		await pane(page).locator('.ai-context .ai-chip-remove').click();
-		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+		await expect(articleToggle(page, '另一篇笔记')).toHaveAttribute('aria-pressed', 'false');
 		await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 		await tell(page, '上下文');
 		await expect(pane(page).locator('.ai-message')).toHaveCount(2);
@@ -491,9 +496,16 @@ test('the current article and editor selection are visible before they are attac
 	await expect(selectionChip.locator('.ai-chip-label')).toHaveAttribute('title', '结尾段落。');
 	await selectionChip.locator('.ai-chip-label').click();
 	await expect(page.locator('.editor-scroll .cite-flash')).toBeVisible();
-	const attach = pane(page).locator('.ai-context-attach');
-	await attach.click();
+	// The article's chip clicked: it attached, and what is selected with it.
+	await articleToggle(page, 'RetainNote 测试夹具').click();
+	await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'true');
+	await expect(selectionChip).toHaveAttribute('data-attached', 'true');
 	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(2);
+	// × on it: both left out, both only shown again; then closed.
+	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
+	await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'false');
+	await expect(selectionChip).toHaveAttribute('data-attached', 'false');
 	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
 	await expect(chips).toHaveText('选中的内容');
 	await pane(page).locator('.ai-selection-chip .ai-chip-remove').click();
@@ -520,7 +532,7 @@ test('a drag from the article margin offers the selected blocks to the AI', asyn
 
 	const selection = pane(page).getByRole('button', { name: '选中的内容', exact: true });
 	await expect(selection).toHaveAttribute('title', '框选的第一段。\n\n框选的第二段。');
-	await pane(page).locator('.ai-context-attach').click();
+	await articleToggle(page, 'RetainNote 测试夹具').click();
 	await selection.click();
 	await expect(page.locator('.editor-scroll .cite-flash')).toBeVisible();
 	await tell(page, '上下文');
@@ -538,7 +550,8 @@ test('long article titles stay compact in the composer context chip', async ({ p
 	await openAi(page);
 	const chip = pane(page).locator('.ai-page-context-chip');
 	const pageTitle = chip.locator('.ai-page-chip');
-	await expect(pageTitle).toHaveAttribute('title', title);
+	// Its title whole where the pointer rests (before what a click does).
+	await expect(pageTitle).toHaveAttribute('title', new RegExp(`^${title}\n`, 'u'));
 	expect(await chip.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(240);
 	expect(await pageTitle.evaluate((element) => getComputedStyle(element.querySelector('.ai-page-title')!).textOverflow)).toBe('ellipsis');
 });
@@ -732,27 +745,35 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 
 test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
-	// Each length the answer is shown at, as it comes.
+	// Each length the answer is shown at, as it comes; each thing the row going on says, and whether a light passes over
+	// it. Watched as they come, not looked for: each is said for about 0.7 s (the fake AI's pauses), less than the gaps
+	// between expect's later tries (1 s), which went past one now and then.
 	await page.evaluate(() => {
 		const lengths = new Set<number>();
-		(window as unknown as { answerLengths: Set<number> }).answerLengths = lengths;
+		const said: { words: string; light: boolean }[] = [];
+		Object.assign(window, { answerLengths: lengths, workSaid: said });
 		new MutationObserver(() => {
 			const last = [...document.querySelectorAll('.ai-message')].at(-1);
 			if (last) lengths.add(last.textContent!.length);
+			const going = document.querySelector('#side-ai .ai-work.is-going');
+			const words = going?.querySelector('.ai-work-text .ai-shimmer-words')?.textContent;
+			if (!going || !words) return;
+			const light = Boolean(going.querySelector('.ai-shimmer-light'));
+			if (said.at(-1)?.words === words) said.at(-1)!.light ||= light;
+			else said.push({ words, light });
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
 	});
 	await tell(page, '慢慢想');
-	const words = pane(page).locator('.ai-work.is-going .ai-work-text .ai-shimmer-words');
-	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked.
-	await expect(words).toHaveText('正在思考 · 先看看配置文件里有什么');
-	await expect(pane(page).locator('.ai-work.is-going .ai-shimmer-light')).toHaveCount(1);
-	await expect(words).toHaveText('正在思考 · 再看测试为什么挂了');
-	await expect(words).toHaveText('正在读 config.json');
 	const answer = '这是很长的一段回答，一次来了很多字。'.repeat(40);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
-	// Shown in slices, not in one jump.
+	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked; a light over each.
+	const said = await page.evaluate(() => (window as unknown as { workSaid: { words: string; light: boolean }[] }).workSaid);
+	const steps = ['正在思考 · 先看看配置文件里有什么', '正在思考 · 再看测试为什么挂了', '正在读 config.json'];
+	expect(said.filter(({ words }) => steps.includes(words))).toEqual(steps.map((words) => ({ words, light: true })));
+	// Shown in slices, not in one jump: its 720 characters in two (paced-text.ts) while the turn goes on, the rest at once
+	// once it is over (the fake AI's 0.4 s after it), which with the page busy can come before the second slice.
 	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
-	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(2);
+	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
 	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
 	const work = pane(page).locator('.ai-work');
 	await expect(work).toHaveText('读了 1 个文件›');
