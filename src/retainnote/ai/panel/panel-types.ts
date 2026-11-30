@@ -107,6 +107,11 @@ export type PanelState = {
 	shellSandbox: boolean;
 	conversation: Conversation | null;
 	items: ConversationItem[];
+	/**
+	 * The conversation being opened (one of before, its id known), until what was said in it is here (its `all`): not
+	 * a conversation nothing was said in, so no welcome meanwhile (Transcript.tsx).
+	 */
+	opening: string | null;
 	jumpToItem: string | null;
 	/** A conversation being begun (said by `status` meanwhile). */
 	starting: boolean;
