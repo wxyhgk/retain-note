@@ -297,6 +297,15 @@ const conversationRecordSchema = z
 		forkOrigin: forkOriginSchema.optional(),
 		restarts: numberArray.optional(),
 		imported: importedMetadataSchema.optional(),
+		queuedPrompts: z.array(z.object({
+			id: z.string(),
+			createdAt: z.number().finite(),
+			delivery: z.enum(['pending', 'outcome-unknown']),
+			text: z.string(),
+			context: z.record(z.string(), z.unknown()),
+			with: z.object({ pictures: stringArray, files: stringArray, quotes: stringArray, pastes: stringArray }),
+			desktop: z.boolean(),
+		})).max(20).optional(),
 	})
 	.passthrough() satisfies z.ZodType<ConversationRecord>;
 

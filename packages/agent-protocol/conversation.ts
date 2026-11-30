@@ -54,6 +54,8 @@ export type Conversation = {
 	waiting?: 'permission' | 'question' | null;
 	/** How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25). */
 	lastTurn?: { ended: 'done' | 'stopped' | 'failed' | null; endedAt: number | null } | null;
+	/** User prompts accepted for delivery after the active turn; content excludes attached files and context. */
+	queuedPrompts?: Array<{ id: string; text: string; createdAt: number }>;
 	forkOrigin?: ForkOrigin;
 };
 
@@ -83,6 +85,18 @@ export type ConversationRecord = {
 	forkOrigin?: ForkOrigin;
 	restarts?: number[];
 	imported?: { from: ImportableSession['source']; session: string; model: string | null };
+	queuedPrompts?: QueuedPrompt[];
+};
+
+/** A prompt accepted while the Agent was busy, persisted until delivered or cancelled. */
+export type QueuedPrompt = {
+	id: string;
+	createdAt: number;
+	delivery: 'pending' | 'outcome-unknown';
+	text: string;
+	context: Record<string, unknown>;
+	with: { pictures: string[]; files: string[]; quotes: string[]; pastes: string[] };
+	desktop: boolean;
 };
 
 /** Older stored conversations predate some of the optional metadata and page-through tracking. */

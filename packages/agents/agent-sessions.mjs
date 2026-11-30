@@ -109,6 +109,10 @@ export class AgentSessions {
 	 * @type {((session: AgentSession) => void) | null}
 	 */
 	turnOver = null;
+	/** @type {((session: AgentSession, desktop: boolean) => void) | null} The host's callback when a queued prompt begins. */
+	queuedPromptStarted = null;
+	/** @type {((session: AgentSession) => Promise<void> | void) | null} The host's persistence barrier before a queued prompt is delivered. */
+	prepareQueuedPrompt = null;
 	/**
 	 * The host's, told each change of a listed conversation as its followers are (`item`, `append`, `session`…; not the
 	 * first `all`): what it asks the author as it asks it (leave, a question), for one. None: no one.
@@ -123,7 +127,7 @@ export class AgentSessions {
 	envOf = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -133,7 +137,7 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, changed = null, envOf = null, mcpServersOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
 		this.binFolder = binFolder;
@@ -144,6 +148,8 @@ export class AgentSessions {
 		this.beforeTurn = beforeTurn;
 		this.mcpServersOf = mcpServersOf;
 		this.turnOver = turnOver;
+		this.queuedPromptStarted = queuedPromptStarted;
+		this.prepareQueuedPrompt = prepareQueuedPrompt;
 		this.changed = changed;
 		this.shell = shell;
 		this.env = env;
@@ -223,6 +229,8 @@ export class AgentSessions {
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);
+		session.queuedPromptStarted = (desktop) => this.queuedPromptStarted?.(session, desktop);
+		session.prepareQueuedPrompt = () => this.prepareQueuedPrompt?.(session);
 		session.subscribe((event) => {
 			if (event.type !== 'all') this.changed?.(session, event);
 			this.#limitChanged(session, event);
@@ -626,6 +634,14 @@ export class AgentSessions {
 		await this.store.append(session.record(), []);
 		await this.store.save(session.record());
 		session.madePage = true;
+	}
+
+	/** Writes a conversation's current record immediately, for API operations that must not acknowledge before persistence. */
+	async saveNow(session) {
+		if (!this.store) return;
+		clearTimeout(this.#saving.get(session));
+		this.#saving.delete(session);
+		await this.store.save(session.record());
 	}
 
 	/**

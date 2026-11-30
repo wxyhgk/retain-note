@@ -129,6 +129,60 @@ test('a conversation: thinking, words, a tool call asking leave, run once allowe
 	assert.throws(() => session.answer(asked.id, 'yes'), /回答过了/u);
 });
 
+test('a busy conversation queues prompts by ID and sends them in order after the active turn', async (t) => {
+	const { session, until } = await conversation(t);
+	const promptSources = [];
+	const persistedQueueSizes = [];
+	session.queuedPromptStarted = (desktop) => promptSources.push(desktop);
+	session.prepareQueuedPrompt = async () => persistedQueueSizes.push(session.record().queuedPrompts?.length ?? 0);
+	session.prompt('慢慢');
+	await until((current) => current.items.some((item) => item.kind === 'tool' && item.status === 'in_progress'));
+
+	const first = session.queuePrompt('整理成一篇笔记：第一条', { article: { title: '计算', slug: 'calc' } }, { quotes: ['引用'] }, { desktop: false });
+	const second = session.queuePrompt('整理成一篇笔记：第二条', {}, {}, { desktop: true });
+	assert.equal(first.pendingCount, 1);
+	assert.equal(second.pendingCount, 2);
+	assert.deepEqual(session.summary().queuedPrompts.map(({ id, text }) => [id, text]), [[first.id, '整理成一篇笔记：第一条'], [second.id, '整理成一篇笔记：第二条']]);
+
+	session.steer('继续');
+	await until((current) => current.state === 'idle' && current.queuedPrompts.length === 0 && current.items.filter((item) => item.kind === 'user').length === 4);
+	assert.deepEqual(session.items.filter((item) => item.kind === 'user').map((item) => item.text), ['慢慢', '继续', '整理成一篇笔记：第一条', '整理成一篇笔记：第二条']);
+	assert.equal(session.items.some((item) => item.kind === 'message' && item.text.includes('新页面是《HF 推导笔记》')), true);
+	assert.deepEqual(session.items.find((item) => item.kind === 'user' && item.text === '整理成一篇笔记：第一条').quotes, ['引用']);
+	assert.deepEqual(promptSources, [false, true]);
+	assert.deepEqual(persistedQueueSizes, [2, 1, 1, 0]);
+});
+
+test('queued prompts persist across a conversation restore and can be cancelled without delivery', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-prompt-queue-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const session = new AgentSession({ agent: { id: 'claude', name: 'Claude' }, cwd, slug: null, id: 'chat-20261130-120000' });
+	session.state = 'running';
+	const queued = session.queuePrompt('等会儿再做', { cite: true }, { pastes: ['额外资料'] });
+	await store.save(session.record());
+
+	const restored = AgentSession.kept(await store.read(session.id), null);
+	assert.deepEqual(restored.summary().queuedPrompts, [{ id: queued.id, text: '等会儿再做', createdAt: restored.summary().queuedPrompts[0].createdAt, delivery: 'pending' }]);
+	assert.equal(restored.cancelQueuedPrompt(queued.id), true);
+	assert.equal(restored.cancelQueuedPrompt(queued.id), false);
+	assert.deepEqual(restored.record().queuedPrompts, undefined);
+	assert.throws(() => restored.queuePrompt('busy'), { statusCode: 409 });
+});
+
+test('stopping the active turn clears queued prompts instead of unexpectedly starting them', async (t) => {
+	const { session, until } = await conversation(t);
+	session.prompt('慢慢');
+	await until((current) => current.items.some((item) => item.kind === 'tool' && item.status === 'in_progress'));
+	session.queuePrompt('整理成一篇笔记：不要自动执行');
+
+	session.cancel();
+	assert.equal(session.queuedPrompts.length, 0);
+	await until((current) => current.state === 'idle');
+	assert.equal(session.items.some((item) => item.kind === 'user' && item.text.includes('不要自动执行')), false);
+	assert.equal(session.items.some((item) => item.kind === 'notice' && item.title === '排队消息已清除'), true);
+});
+
 test('the model tried again: those notices passing (said in _meta, the protocol keeps nothing else of its own)', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('模型没回应');

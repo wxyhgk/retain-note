@@ -159,7 +159,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		sendEvents(request, response, (send) => session.subscribe(send));
 	}, { streams: true });
 	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
-		const { text, context, steer, pictures, files, quotes, pastes, chats } = await json();
+		const { text, context, steer, queue, pictures, files, quotes, pastes, chats } = await json();
 		const session = await awake(params.id);
 		// Said while it works (to one that takes it): taken as soon as it can be.
 		const desktop = !request.headers['x-retainnote-remote'];
@@ -171,10 +171,30 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		else {
 			// Other conversations named with @ (or dragged in): each what was said in it, a file given with what is said.
 			const given = [...(Array.isArray(files) ? files : []), ...(await chatFiles(session, chats, params.id))];
-			session.prompt(text, { ...(await contextOf(context)), cite: true }, { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] });
+			const where = { ...(await contextOf(context)), cite: true };
+			const with_ = { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] };
+			if (queue === true && (session.state === 'running' || session.state === 'starting')) {
+				const queued = session.queuePrompt(text, where, with_, { desktop });
+				await conversations.saveNow?.(session);
+				return reply(202, { id: params.id, queued: true, queueId: queued.id, pendingCount: queued.pendingCount });
+			}
+			session.prompt(text, where, with_);
 			markDesktopTurn?.(session, desktop);
 		}
 		return reply(202, { id: params.id });
+	});
+	api.post('/conversations/:id/queue/:prompt/cancel', async ({ params }) => {
+		const session = await conversations.find(params.id);
+		if (!session.cancelQueuedPrompt(params.prompt)) throw refuse(404, t('没有这条排队消息'));
+		await conversations.saveNow?.(session);
+		return { id: params.id, queueId: params.prompt, cancelled: true };
+	});
+	api.post('/conversations/:id/queue/resume', async ({ params, request }) => {
+		const session = await awake(params.id);
+		if (!(await session.resumeQueuedPrompts())) throw refuse(409, t('没有等待发送的排队消息'));
+		await conversations.saveNow?.(session);
+		markDesktopTurn?.(session, !request.headers['x-retainnote-remote']);
+		return reply(202, { id: params.id, resumed: true });
 	});
 	// The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again.
 	api.post('/conversations/:id/again', async ({ params, request }) => {
