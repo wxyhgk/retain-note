@@ -115,9 +115,14 @@ export function useArrivedReveal(text: string, arrived: boolean, key?: string): 
 	// How much is shown; -1: all of it (not revealing, or done).
 	const [count, setCount] = useState(() => (arrived && text.length >= REVEAL_FROM && !(key !== undefined && revealed.has(key)) ? 0 : -1));
 	useEffect(() => {
-		if (count < 0) return;
-		if (count >= text.length) {
+		if (count < 0) {
+			// Shown whole, let out or not (streamed in, its first words few): drawn again, at once. Kept only once let out,
+			// a streamed answer opened again within seconds (another conversation, then this one) was let out anew from its
+			// start, the conversation too short meanwhile to be put back where it was read.
 			if (key !== undefined) revealed.add(key);
+			return;
+		}
+		if (count >= text.length) {
 			setCount(-1);
 			return;
 		}
