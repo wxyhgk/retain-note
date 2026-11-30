@@ -14,13 +14,13 @@ const EDITOR_CSS = `
 .bookmark-block { position: relative; margin: 6px 0; }
 .bookmark-block .note-bookmark { margin: 0; }
 .bookmark-block.ProseMirror-selectednode .note-bookmark-link { border-color: rgb(var(--gray-dark)); }
-.bookmark-block-form { display: flex; gap: 8px; padding: 10px 12px; border: 1px dashed rgb(var(--gray-light)); border-radius: 6px; background: var(--surface-soft); }
-.bookmark-block-form input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 14px; }
-.bookmark-block button { border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; padding: 2px 8px; cursor: pointer; }
-.bookmark-block button:hover { background: var(--surface-hover); }
-.bookmark-block-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity 120ms ease; }
+.bookmark-block-form { display: flex; gap: 8px; padding: 10px 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.bookmark-block-form input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-body); }
+.bookmark-block button { border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); padding: 2px 8px; cursor: pointer; }
+.bookmark-block button:hover { background: var(--retainnote-hover); }
+.bookmark-block-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .bookmark-block:hover .bookmark-block-actions, .bookmark-block.ProseMirror-selectednode .bookmark-block-actions, .bookmark-block-actions:focus-within { opacity: 1; }
-.bookmark-block-reading { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 6px; background: color-mix(in srgb, var(--surface) 70%, transparent); color: rgb(var(--gray)); font-size: 13px; }
+.bookmark-block-reading { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--retainnote-radius-md); background: color-mix(in srgb, var(--surface) 70%, transparent); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 `;
 
 /**
