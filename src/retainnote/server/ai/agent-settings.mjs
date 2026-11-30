@@ -168,7 +168,11 @@ export class AgentSettings {
 		const on = [...new Set(selected)].filter((id) => selectable.some((agent) => agent.id === id));
 		const listed = list.filter((agent) => agent.id === 'pi' || on.includes(agent.id));
 		const first = testing?.find((id) => listed.some((agent) => agent.id === id));
-		return { list, listed, on: [...new Set(on)], default: first ?? 'pi' };
+		// A new conversation's AI: the one the author chose (通用 › 新对话默认用; `panelDefault`, not the old `default`,
+		// Alt+Enter's, let go), else OpenCode (free, no login) when it is on, else pi.
+		const chosen = typeof saved.panelDefault === 'string' && listed.some((agent) => agent.id === saved.panelDefault) ? saved.panelDefault : null;
+		const fallback = listed.some((agent) => agent.id === OPENCODE) ? OPENCODE : 'pi';
+		return { list, listed, on: [...new Set(on)], default: first ?? chosen ?? fallback };
 	}
 
 	/**
@@ -181,8 +185,10 @@ export class AgentSettings {
 
 	/** 设置 › AI › 模型和账号: the AIs besides pi, each whether it is on; whether a turn cut off by a restart is gone on with. */
 	async shown(used) {
-		const { list, on } = await this.config(used);
+		const { list, on, default: panelDefault } = await this.config(used);
 		return {
+			// What a new conversation is begun with (通用 › 新对话默认用).
+			panelDefault,
 			agents: list.filter((agent) => agent.id !== 'pi').map((agent) => ({
 				id: agent.id,
 				name: agent.name,
@@ -200,14 +206,17 @@ export class AgentSettings {
 	/** Which registered ACP Agents are on (pi is always on), and whether a turn cut off by a restart is gone on with. */
 	async set(change, used) {
 		const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
-		if (!change || typeof change !== 'object' || (change.on === undefined && change.goOnAfterRestart === undefined)) throw fail(t('AI 设置无效'));
-		const { list } = await this.config(used);
+		if (!change || typeof change !== 'object' || (change.on === undefined && change.goOnAfterRestart === undefined && change.panelDefault === undefined)) throw fail(t('AI 设置无效'));
+		const { list, listed } = await this.config(used);
 		const selectable = list.filter((agent) => agent.id !== 'pi');
 		if (change.on !== undefined && (!Array.isArray(change.on) || change.on.some((id) => !selectable.some((agent) => agent.id === id)))) throw fail(t('AI 名单无效'));
 		if (change.goOnAfterRestart !== undefined && typeof change.goOnAfterRestart !== 'boolean') throw fail(t('「重启后接着做」只能打开或关掉'));
+		// One of those in the panel (pi, or one on), or one turned on in the same change.
+		const inPanel = (id) => id === 'pi' || listed.some((agent) => agent.id === id) || (Array.isArray(change.on) && change.on.includes(id));
+		if (change.panelDefault !== undefined && (typeof change.panelDefault !== 'string' || !inPanel(change.panelDefault))) throw fail(t('默认的 AI 要是 AI 面板里有的'));
 		await updateSettings(this.settingsFile, (settings) => ({
 			...settings,
-			agents: { ...(settings.agents ?? {}), ...(change.on !== undefined ? { on: [...new Set(change.on)] } : {}), ...(change.goOnAfterRestart !== undefined ? { goOnAfterRestart: change.goOnAfterRestart } : {}) },
+			agents: { ...(settings.agents ?? {}), ...(change.on !== undefined ? { on: [...new Set(change.on)] } : {}), ...(change.goOnAfterRestart !== undefined ? { goOnAfterRestart: change.goOnAfterRestart } : {}), ...(change.panelDefault !== undefined ? { panelDefault: change.panelDefault } : {}) },
 		}));
 		return this.shown(used);
 	}

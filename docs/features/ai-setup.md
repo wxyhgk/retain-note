@@ -35,6 +35,11 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
+### 新对话默认用哪个 AI
+- **怎么用**：「模型和账号 › 通用 › 新对话默认用」选 pi 或打开着的任何一个 AI，选了 AI 面板马上换过去，以后点「新对话」、第一次打开面板都用它。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。面板会记住你上次选的那个；旧设置里 `agents.default`（Alt+Enter 那时的）不再认。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`config` 的 `default`、`panelDefault`）、`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`chooseDefault`）
+- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`tests/e2e/ai-config-center.spec.ts`
+
 ### OpenCode：免费模型，不用登录
 - **怎么用**：OpenCode 是内置的 AI、默认打开，自带几个免费模型（名字带 free），不用登录、不用填 key。RetainNote 自带它：第一次用时下载官方 2.0.16（约 80 MB，国内优先从 npmmirror 下载，镜像不可用或未同步该版本时回退 npm；下载后对照 SHA-512 校验，只留程序本身，放在 `.retainnote-cache/opencode`）；电脑上自己装过的（`~/.opencode/bin` 或 PATH 里）在没下载时也能用。欢迎页「免费用 OpenCode」点一下：有就换过去，没有就开始下载、下好自动换过去。「模型和账号」左边第一个就是它，右边写着装没装、下载进度、版本，并提醒免费模型的提供方可能用发过去的内容改进模型。以前从「接入更多 AI」加的 OpenCode 让位给它。
 - **代码**：`src/retainnote/server/ai/opencode-program.mjs`（`OpenCodeProgram`、`opencodeTarget`、`opencodePackage`）、`bin/retainnote-opencode-acp.mjs`、`src/retainnote/server/ai/agent-settings.mjs`（`OPENCODE`）、`src/retainnote/shell/dialogs/OpenCodeSettings.tsx`

@@ -12,7 +12,7 @@ export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, Convers
  * The AIs besides pi (server/ai/agent-settings.mjs), as 设置 › AI › 模型和账号 lists them: each whether it is in the AI
  * panel beside pi; one connected from the ACP registry with what it said of itself (`description`, `repository`).
  */
-export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean; description?: string; repository?: string }>; goOnAfterRestart?: boolean };
+export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean; description?: string; repository?: string }>; goOnAfterRestart?: boolean; panelDefault?: string };
 
 /**
  * An AI of the official ACP registry (server/ai/acp-agent-catalog.mjs), as 设置 › AI › 模型和账号 › 接入更多 AI lists it to connect: how it
@@ -51,6 +51,11 @@ export function saveAgents(on: string[]): Promise<AgentsShown> {
 }
 
 /** Whether a turn RetainNote's restart cut off is gone on with once it is back (设置 › AI › 模型和账号 › 通用). */
+/** 通用 › 新对话默认用: the AI a new conversation is begun with. */
+export function savePanelDefault(agent: string): Promise<AgentsShown> {
+	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { panelDefault: agent }));
+}
+
 export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { goOnAfterRestart: on }));
 }
