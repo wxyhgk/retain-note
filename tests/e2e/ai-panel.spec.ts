@@ -388,10 +388,10 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
+test('⚙ 模型和账号 is 设置 › AI, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
-	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
 	// Each AI a row, the easiest first: OpenCode (free, no login), the DeepSeek account, pi (a key), the subscriptions'.
 	await expect(sheet.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
 	// From the panel: the AI it is on chosen at the right (Claude Code here, the tests'), the others not.

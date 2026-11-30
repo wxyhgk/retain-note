@@ -57,6 +57,9 @@ test('⌘K 按意思: with no model set it says so and leads to the setting; set
 	await page.keyboard.press('Enter');
 	const shown = page.locator('#settings-ai-search');
 	await expect(shown).toBeVisible();
+	// openSettings('ai-search'): 设置 › AI, 按意思搜 chosen at the foot of its list.
+	await expect(page.locator('#settings-dialog nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#settings-dialog [data-config-key="ai-search"]')).toHaveAttribute('aria-current', 'true');
 
 	await shown.locator('#semantic-base-url').fill(service.baseUrl);
 	await shown.locator('#semantic-model').fill('fake-bge');

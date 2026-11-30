@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openRetainNote, openSettings } from './retainnote.ts';
+import { openFold, openRetainNote, openSettings } from './retainnote.ts';
 
 test('[EXT-01] the original Pi conversation can run a CSV rule after desktop approval', async ({ page }) => {
 	const token = process.env.E2E_RULE_REVIEW_TOKEN;
@@ -62,6 +62,8 @@ test('[EXT-01] the original Pi conversation can run a CSV rule after desktop app
 		const { pending: [{ digest }] } = await (await page.request.get(base)).json();
 		expect((await page.request.post(base + '/approve', { data: { id: fixture.id, digest } })).status()).toBe(403);
 		const settings = await openSettings(page, 'plugins');
+		// Under 高级.
+		await openFold(page, 'plugins-advanced');
 		const review = settings.getByRole('region', { name: 'CSV 规则扩展' });
 		await review.getByText(fixture.title, { exact: false }).click();
 		await expect(review.getByText(digest, { exact: false })).toBeVisible();

@@ -47,7 +47,7 @@ const keyIn = () => {
 	writeFileSync(settingsFile(), JSON.stringify({ ...kept, notion: { ...kept.notion, token: notion.token } }));
 };
 
-test('设置 › Notion: a key Notion does not take, said so; one it does, whom it lets in; never shown again', async ({ page }) => {
+test('设置 › 连接 › Notion: a key Notion does not take, said so; one it does, whom it lets in; never shown again', async ({ page }) => {
 	await openRetainNote(page);
 	const shown = await openSettings(page, 'notion');
 	await shown.locator('#notion-token').fill('wrong');

@@ -39,7 +39,7 @@ test('nothing that can answer yet: 免费用 OpenCode, one click, and the panel 
 test('设置 › 模型和账号: OpenCode first, found on this machine with its version; what a free model is given, said', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
-	await page.locator('#settings-dialog nav [data-section="ai-models"]').click();
+	await page.locator('#settings-dialog nav [data-section="ai"]').click();
 	const card = page.getByTestId('models-opencode');
 	// First in the list of AIs, and shown as 模型和账号 opens.
 	await expect(page.locator('#agents-list > li').first()).toHaveAttribute('data-agent', 'opencode');

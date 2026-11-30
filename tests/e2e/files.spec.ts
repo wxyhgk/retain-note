@@ -196,7 +196,7 @@ test('a whole folder uploads with its folders, made safe, and without system fil
 	}
 });
 
-test('设置 › 维护 › 文件检查: files no page uses go to the trash only when asked; a file a page points at but has not is shown where', async ({ page }) => {
+test('设置 › 诊断 › 文件检查: files no page uses go to the trash only when asked; a file a page points at but has not is shown where', async ({ page }) => {
 	writeFixtureFile('img/lonely.png', 'x');
 	writeFixtureFile('assets/old-data.csv', '1,2');
 	writeFixtureFile('assets/plot.html', '<script>fetch("used-by-name.csv")</script>');
@@ -237,7 +237,7 @@ test('设置 › 维护 › 文件检查: files no page uses go to the trash onl
 	await expect(page.locator('.search-flash')).toBeVisible();
 });
 
-test('设置 › 维护 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
+test('设置 › 诊断 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
 	writeFixtureFile('assets/big-output.log', Buffer.alloc(3 * 1024 * 1024, 120));
 	await openRetainNote(page);
 	const shown = await openSettings(page, 'upkeep-storage');

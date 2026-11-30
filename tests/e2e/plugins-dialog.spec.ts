@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openSettings, openRetainNote, resetFixture } from './retainnote.ts';
+import { appendToFixture, editor, openFold, openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
 // 插件: each plugin turned on or off in the RetainNote, at once, and kept so.
 
@@ -33,15 +33,19 @@ test('the plugins are listed, with what each is and how it is doing', async ({ p
 	await expect(toggle(page, 'job')).toBeChecked();
 });
 
-test('a capability package can be turned off and on from plugin settings', async ({ page }) => {
+test('a capability package can be turned off and on from plugin settings (under 高级)', async ({ page }) => {
 	await openRetainNote(page);
 	await openPlugins(page);
+	// Folded away at first.
+	await expect(dialog(page).getByRole('switch', { name: '启用能力包 settings' })).toHaveCount(0);
+	await openFold(page, 'plugins-advanced');
 	const capability = dialog(page).getByRole('switch', { name: '启用能力包 settings' });
 	await expect(capability).toBeChecked();
 	await capability.click();
 	await expect(capability).not.toBeChecked();
 	await page.reload();
 	await openPlugins(page);
+	await openFold(page, 'plugins-advanced');
 	await expect(capability).not.toBeChecked();
 	await capability.click();
 	await expect(capability).toBeChecked();
