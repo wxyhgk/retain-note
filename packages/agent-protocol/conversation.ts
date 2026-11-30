@@ -124,7 +124,8 @@ export type ConversationItem =
 	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number }
 	/** A file the agent published for download, stored beside the conversation. */
 	| { kind: 'attachment'; id: string; name: string; size: number }
-	| { kind: 'thought'; id: string; text: string; messageId?: string | null }
+	// When it began and was over (ms; said since 2026-11-30): how long it thought.
+	| { kind: 'thought'; id: string; text: string; messageId?: string | null; startedAt?: number; endedAt?: number }
 	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; rawOutput?: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
 	| { kind: 'plan'; id: string; entries: Array<{ content: string; priority: string; status: 'pending' | 'in_progress' | 'completed' }> }
 	/** Its context compacted. ACP permits adapter-specific statuses alongside the standard ones. */

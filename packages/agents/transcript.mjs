@@ -61,6 +61,7 @@ export class Transcript {
 
 	/** @param {ConversationItem} item */
 	add(item) {
+		this.thoughtEnds();
 		this.items.push(item);
 		this.#byId.set(item.id, item);
 		this.tell({ type: 'item', item });
@@ -73,6 +74,7 @@ export class Transcript {
 	addAfter(after, item) {
 		const at = after ? this.items.findIndex((entry) => entry.id === after) : -1;
 		if (!after || at < 0 || at === this.items.length - 1) return this.add(item);
+		this.thoughtEnds();
 		this.items.splice(at + 1, 0, item);
 		this.#byId.set(item.id, item);
 		this.tell({ type: 'item', item, after });
@@ -151,7 +153,20 @@ export class Transcript {
 			this.tell({ type: 'append', id: last.id, text });
 			return;
 		}
-		this.add({ kind, id: randomUUID(), messageId: update.messageId ?? null, text });
+		this.add({ kind, id: randomUUID(), messageId: update.messageId ?? null, text, ...(kind === 'thought' ? { startedAt: Date.now() } : {}) });
+	}
+
+	/**
+	 * The thought being written, if the last item is one, ended now (something else came after it, or its turn is
+	 * over): how long it thought, said by its row (思考了 12 秒).
+	 */
+	thoughtEnds() {
+		const last = this.items.at(-1);
+		if (last?.kind !== 'thought' || !last.startedAt || last.endedAt) return;
+		const ended = { ...last, endedAt: Date.now() };
+		this.items[this.items.length - 1] = ended;
+		this.#byId.set(ended.id, ended);
+		this.tell({ type: 'item', item: ended });
 	}
 
 	/** A tool call, made or changed: its fields as they now are; what a command prints added to its output.
