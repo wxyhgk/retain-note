@@ -17,7 +17,7 @@ export function ThemeSettings() {
 	];
 	return (
 		<div className="flex flex-col gap-6">
-			{!canWrite && <p role="status" className="text-xs text-muted-foreground">{t('其他设备访问只能查看外观设置，请在 RetainNote 桌面端修改。')}</p>}
+			{!canWrite && <p role="status" className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('其他设备访问只能查看外观设置，请在 RetainNote 桌面端修改。')}</p>}
 			<div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('外观')}>
 				{choices.map((choice) => (
 					<button
@@ -28,19 +28,19 @@ export function ThemeSettings() {
 						aria-checked={chosen === choice.id}
 						disabled={!canWrite}
 						className={cn(
-							'flex h-20 flex-col items-center justify-center gap-2 rounded-lg border border-border text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
+							'flex h-20 flex-col items-center justify-center gap-2 rounded-lg border border-input text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)',
 							chosen === choice.id && 'border-foreground font-medium text-foreground',
 						)}
 						onClick={() => changeAppearance({ theme: choice.id })}
 					>
-						<choice.icon aria-hidden className="size-5" />
+						<choice.icon aria-hidden className="size-4" />
 						{choice.label}
 					</button>
 				))}
 			</div>
 			<section className="flex flex-col gap-2">
-				<h3 className="text-[13px] font-medium text-foreground">{t('正文字号')}</h3>
-				<p className="text-xs text-muted-foreground">{t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}</p>
+				<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{t('正文字号')}</h3>
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}</p>
 				<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('正文字号')}>
 					{TEXT_SIZES.map((each) => (
 						<button
@@ -51,7 +51,7 @@ export function ThemeSettings() {
 							aria-checked={size === each}
 							disabled={!canWrite}
 							className={cn(
-								'h-8 min-w-12 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]',
+								'h-8 min-w-12 rounded-md border border-input px-2 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)',
 								size === each && 'border-foreground font-medium text-foreground',
 							)}
 							onClick={() => changeAppearance({ textSize: each })}

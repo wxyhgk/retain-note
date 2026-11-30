@@ -43,7 +43,7 @@ function groupNames(): Array<[string, string]> {
 /** A service's logo, in one colour (the words'): the interface is black, white and gray. */
 function ProviderLogo({ provider }: { provider: PiProvider }) {
 	const vendor = VENDOR_OF[provider.id];
-	const box = 'grid size-7 flex-none place-items-center rounded-md border border-border bg-background text-[15px] text-foreground';
+	const box = 'grid size-7 flex-none place-items-center rounded-md border border-border bg-background text-(length:--retainnote-fs-title) text-foreground';
 	if (provider.id === 'pi-own') {
 		return (
 			<span className={box}>
@@ -53,7 +53,7 @@ function ProviderLogo({ provider }: { provider: PiProvider }) {
 	}
 	if (!vendor) {
 		return (
-			<span className={cn(box, 'text-xs font-semibold text-muted-foreground')} aria-hidden="true">
+			<span className={cn(box, 'text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground')} aria-hidden="true">
 				{[...provider.name.trim()][0]?.toUpperCase() ?? '?'}
 			</span>
 		);
@@ -75,14 +75,14 @@ function ProviderGallery({ providers, chosen, using, onChoose }: { providers: Pi
 		.filter((group) => group.entries.length);
 	return (
 		<div className="grid gap-3">
-			<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
+			<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 				<Search aria-hidden className="size-3.5 flex-none" />
 				<input className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" aria-label={t('搜索模型服务商')} placeholder={t('搜索：名字、拼音或英文')} value={query} onChange={(event) => setQuery(event.target.value)} spellCheck={false} />
 			</label>
 			<div className="grid gap-3" role="radiogroup" aria-label={t('pi 的模型来源')}>
 				{groups.map((group) => (
 					<section key={group.id} className="grid gap-1.5" data-provider-group={group.id || 'other'}>
-						<h4 className="text-xs font-medium text-muted-foreground">{group.name}</h4>
+						<h4 className="text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{group.name}</h4>
 						<div className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-1.5">
 							{group.entries.map((entry) => {
 								const on = entry.id === chosen;
@@ -95,16 +95,16 @@ function ProviderGallery({ providers, chosen, using, onChoose }: { providers: Pi
 										aria-label={entry.name}
 										title={entry.name}
 										data-provider={entry.id}
-										className={cn('flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors hover:bg-[var(--retainnote-fill-2)]', on ? 'border-foreground bg-[var(--retainnote-fill-2)]' : 'border-border')}
+										className={cn('flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors hover:bg-(--retainnote-hover)', on ? 'border-foreground bg-accent hover:bg-accent' : 'border-input')}
 										onClick={() => onChoose(entry.id)}
 									>
 										<ProviderLogo provider={entry} />
 										<span className="grid min-w-0 flex-1 gap-0.5">
-											<span className="flex min-w-0 items-center gap-1 text-[13px] font-medium text-foreground">
+											<span className="flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui) font-medium text-foreground">
 												<span className="truncate">{entry.short ?? entry.name}</span>
 												{entry.hasKey && <KeyRound className="size-3 flex-none text-muted-foreground" aria-hidden />}
 											</span>
-											<span className="truncate text-xs text-muted-foreground">{entry.id === using ? t('pi 现在用它') : entry.site}</span>
+											<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{entry.id === using ? t('pi 现在用它') : entry.site}</span>
 										</span>
 									</button>
 								);
@@ -112,7 +112,7 @@ function ProviderGallery({ providers, chosen, using, onChoose }: { providers: Pi
 						</div>
 					</section>
 				))}
-				{!groups.length && <p className="text-xs text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
+				{!groups.length && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 			</div>
 		</div>
 	);
@@ -180,7 +180,7 @@ export function PiSettings({ shown, onShown, host }: { shown: PiShown | null; on
 	return (
 		<div className="grid gap-3" data-testid="models-pi" data-settings-card="pi">
 			<AgentPanelCard title={t('模型从哪家来')} description={t('选一家，下面填上那家的 API key。pi 自带各家的模型列表，只要 key。')}>
-				{shown ? <ProviderGallery providers={shown.providers} chosen={chosen} using={shown.chosen} onChoose={choose} /> : <p className="text-xs text-muted-foreground">{t('正在读设置…')}</p>}
+				{shown ? <ProviderGallery providers={shown.providers} chosen={chosen} using={shown.chosen} onChoose={choose} /> : <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('正在读设置…')}</p>}
 			</AgentPanelCard>
 			{current && (
 				<AgentPanelCard icon={<ProviderLogo provider={current} />} title={current.name} description={own ? t('用 pi 在这台电脑上自己的设置和登录（~/.pi），模型从输入框下面选。') : current.site}>

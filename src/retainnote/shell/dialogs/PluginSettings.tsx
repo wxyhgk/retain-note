@@ -83,18 +83,18 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 					const info = plugin.entries.includes('retainnote.ts') ? host.info(plugin.id) : null;
 					const state = stateOf(plugin, info?.status ?? null);
 					return (
-						<li key={plugin.id} className="plugin-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted" data-plugin={plugin.id}>
+						<li key={plugin.id} className="plugin-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)" data-plugin={plugin.id}>
 							<div className="grid min-w-0 gap-0.5">
-								<strong className="font-mono text-[13px] font-semibold text-accent-foreground">{plugin.id}</strong>
-								{info?.description && <span className="text-xs leading-normal">{info.description}</span>}
-								<span className="text-xs text-muted-foreground">{plugin.entries.map((entry) => ENVIRONMENTS[entry]).join(' · ')}</span>
-								<span className={cn('plugin-state text-xs text-muted-foreground', state.error && 'is-error text-destructive')}>{inRetainNote ? state.text : t('只用于博客的构建和页面，这里没有可关的')}</span>
+								<strong className="font-mono text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{plugin.id}</strong>
+								{info?.description && <span className="text-(length:--retainnote-fs-caption) leading-normal">{info.description}</span>}
+								<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{plugin.entries.map((entry) => ENVIRONMENTS[entry]).join(' · ')}</span>
+								<span className={cn('plugin-state text-(length:--retainnote-fs-caption) text-muted-foreground', state.error && 'is-error text-destructive')}>{inRetainNote ? state.text : t('只用于博客的构建和页面，这里没有可关的')}</span>
 							</div>
 							{inRetainNote && <Switch checked={plugin.enabled} disabled={busy === plugin.id} aria-label={t('启用插件 {id}', { id: plugin.id })} onCheckedChange={(on) => void turn(plugin, on)} />}
 						</li>
 					);
 				})}
-				{plugins?.length === 0 && <li className="px-2 py-3.5 text-xs text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
+				{plugins?.length === 0 && <li className="px-2 py-3.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
 			</ul>
 			<Status id="plugins-status" {...status} />
 			<CapabilitySettings revision={capabilitiesRevision} />
@@ -132,15 +132,15 @@ function CapabilitySettings({ revision }: { revision: number }) {
 
 	return (
 		<section className="mt-4 border-t pt-3" aria-label={t('AI 能力包')}>
-			<h3 className="px-2 text-[13px] font-medium">{t('AI 能力包')}</h3>
-			{listed && !listed.canManage && <p className="px-2 pt-1 text-xs text-muted-foreground">{t('能力包只能在这台 Mac 上设置')}</p>}
-			{listed?.packages.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">{t('没有已注册的能力包')}</p>}
+			<h3 className="px-2 text-(length:--retainnote-fs-ui) font-medium">{t('AI 能力包')}</h3>
+			{listed && !listed.canManage && <p className="px-2 pt-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('能力包只能在这台 Mac 上设置')}</p>}
+			{listed?.packages.length === 0 && <p className="px-2 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有已注册的能力包')}</p>}
 			<ul className="grid gap-0.5">
 				{listed?.packages.map(({ id, version, enabled }) => (
-					<li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+					<li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
 						<div className="grid min-w-0 gap-0.5">
-							<strong className="break-all font-mono text-[13px] font-semibold text-accent-foreground">{id}</strong>
-							<span className="text-xs text-muted-foreground">{t('版本 {version}', { version })}</span>
+							<strong className="break-all font-mono text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{id}</strong>
+							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('版本 {version}', { version })}</span>
 						</div>
 						<Switch checked={enabled} disabled={busy || !listed.canManage} aria-label={t('启用能力包 {id}', { id })} onCheckedChange={(on) => void turn(id, on)} />
 					</li>

@@ -12,7 +12,7 @@ export function Frame({ id, title, description, className, onClose, focus, child
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent
 				id={id}
-				className={cn('max-h-[calc(100vh-2rem)] gap-4 p-[22px] sm:max-w-[480px]', className)}
+				className={cn('max-h-[calc(100vh-2rem)] gap-4 p-6 sm:max-w-[480px]', className)}
 				onOpenAutoFocus={(event) => {
 					const element = focus?.();
 					if (!element) return;
@@ -21,8 +21,8 @@ export function Frame({ id, title, description, className, onClose, focus, child
 				}}
 			>
 				<DialogHeader className="gap-1 pr-8 text-left">
-					<DialogTitle className="text-[17px] text-accent-foreground">{title}</DialogTitle>
-					<DialogDescription className="text-xs leading-normal">{description}</DialogDescription>
+					<DialogTitle className="text-(length:--retainnote-fs-title) text-accent-foreground">{title}</DialogTitle>
+					<DialogDescription className="text-(length:--retainnote-fs-caption) leading-normal">{description}</DialogDescription>
 				</DialogHeader>
 				{children}
 			</DialogContent>
@@ -33,7 +33,7 @@ export function Frame({ id, title, description, className, onClose, focus, child
 /** A dialog's line saying how what was asked went; red when it went wrong. */
 export function Status({ id, text, error = false }: { id: string; text: string; error?: boolean }) {
 	return (
-		<p id={id} className={cn('min-h-4 text-xs text-muted-foreground', error && 'is-error text-destructive')} role="status" aria-live="polite">
+		<p id={id} className={cn('min-h-4 text-(length:--retainnote-fs-caption) text-muted-foreground', error && 'is-error text-destructive')} role="status" aria-live="polite">
 			{text}
 		</p>
 	);

@@ -64,7 +64,7 @@ export function NotionDialog({ mode, pick, onClose }: NotionAsk & { onClose(): v
 		>
 			{ready === false ? (
 				<div className="grid gap-3">
-					<p className="text-[13px] text-muted-foreground">{t('还没有连上 Notion：先在设置里填 Notion 集成的密钥。')}</p>
+					<p className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('还没有连上 Notion：先在设置里填 Notion 集成的密钥。')}</p>
 					<div className="flex justify-end">
 						<Button
 							id="notion-open-settings"
@@ -80,21 +80,21 @@ export function NotionDialog({ mode, pick, onClose }: NotionAsk & { onClose(): v
 				</div>
 			) : (
 				<div className="grid min-h-0 gap-2">
-					<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
+					<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input id="notion-search" ref={input} className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" placeholder={t('按标题找')} value={query} onChange={(event) => setQuery(event.target.value)} />
 					</label>
 					<ul id="notion-results" className="grid max-h-[360px] gap-0.5 overflow-y-auto">
 						{found.map((each) => (
 							<li key={each.id}>
-								<button type="button" className="notion-result flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none" onClick={() => choose(each)}>
-									<span aria-hidden className="w-5 flex-none text-center text-[15px]">
+								<button type="button" className="notion-result flex h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-(length:--retainnote-fs-ui) hover:bg-(--retainnote-hover) focus-visible:bg-(--retainnote-hover) focus-visible:outline-none" onClick={() => choose(each)}>
+									<span aria-hidden className="w-5 flex-none text-center text-(length:--retainnote-fs-title)">
 										{each.icon || (each.kind === 'database' ? <DatabaseIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" /> : <PageIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" />)}
 									</span>
 									<span className="min-w-0 flex-1 truncate">{each.title || t('无标题')}</span>
-									{each.kind === 'database' && <span className="flex-none text-xs text-muted-foreground">{t('数据库')}</span>}
-									{each.row && <span className="flex-none text-xs text-muted-foreground">{t('数据库的一行')}</span>}
-									{each.here && <span className="flex-none text-xs text-muted-foreground">{t('已在 RetainNote')}</span>}
+									{each.kind === 'database' && <span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{t('数据库')}</span>}
+									{each.row && <span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{t('数据库的一行')}</span>}
+									{each.here && <span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{t('已在 RetainNote')}</span>}
 								</button>
 							</li>
 						))}

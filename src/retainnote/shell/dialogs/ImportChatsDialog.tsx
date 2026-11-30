@@ -94,7 +94,7 @@ export function ImportChatsDialog({ done, onClose }: ImportChatsAsk & { onClose(
 			onClose={onClose}
 			focus={() => field.current}
 		>
-			<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
+			<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 				<Search aria-hidden className="size-3.5 flex-none" />
 				<input id="import-chats-search" ref={field} className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" placeholder={t('按标题、文件夹或模型找')} value={query} onChange={(event) => setQuery(event.target.value)} />
 			</label>
@@ -106,24 +106,24 @@ export function ImportChatsDialog({ done, onClose }: ImportChatsAsk & { onClose(
 						const all = open.length > 0 && open.every((key) => chosen.has(key));
 						return (
 							<li key={group.id} className="import-chats-group grid gap-0.5 py-1" data-project={group.projectPath ?? ''}>
-								<div className="flex items-center gap-2 px-2 text-[13px]">
+								<div className="flex items-center gap-2 px-2 text-(length:--retainnote-fs-ui)">
 									<input type="checkbox" className="accent-foreground" aria-label={t('「{name}」里的全部', { name: group.name })} checked={all} disabled={!open.length} onChange={(event) => toggle(open, event.target.checked)} />
 									<span className="import-chats-project flex-none font-medium">{group.name}</span>
 									{group.projectPath && (
-										<span className="min-w-0 truncate text-xs text-muted-foreground" title={group.projectPath}>
+										<span className="min-w-0 truncate text-(length:--retainnote-fs-caption) text-muted-foreground" title={group.projectPath}>
 											{group.projectPath}
 										</span>
 									)}
-									<span className="ml-auto flex-none text-xs text-muted-foreground">{t('{count} 个', { count: group.items.length })}</span>
+									<span className="ml-auto flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{t('{count} 个', { count: group.items.length })}</span>
 								</div>
 								{group.items.map((session) => (
-									<label key={keyOf(session)} className={`import-chats-session grid grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-md px-2 py-1 pl-6 hover:bg-muted ${session.imported ? 'text-muted-foreground' : ''}`} data-key={keyOf(session)}>
+									<label key={keyOf(session)} className={`import-chats-session grid grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-sm px-2 py-1 pl-6 hover:bg-(--retainnote-hover) ${session.imported ? 'text-muted-foreground' : ''}`} data-key={keyOf(session)}>
 										<input type="checkbox" className="accent-foreground" checked={Boolean(session.imported) || chosen.has(keyOf(session))} disabled={Boolean(session.imported)} onChange={(event) => toggle([keyOf(session)], event.target.checked)} />
-										<span className="import-chats-title truncate text-[13px]" title={session.title}>
+										<span className="import-chats-title truncate text-(length:--retainnote-fs-ui)" title={session.title}>
 											{session.title}
 										</span>
-										<span className="flex-none text-xs text-muted-foreground">{session.imported ? t('已导入') : when(session.updatedAt)}</span>
-										<span className="import-chats-meta col-start-2 col-end-4 truncate text-xs text-muted-foreground">
+										<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{session.imported ? t('已导入') : when(session.updatedAt)}</span>
+										<span className="import-chats-meta col-start-2 col-end-4 truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
 											{[SOURCES[session.source], session.model, session.messageCount === null ? t('很长') : t('{count} 条', { count: session.messageCount })].filter(Boolean).join(' · ')}
 										</span>
 									</label>

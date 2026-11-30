@@ -45,11 +45,11 @@ export function NewAppDialog({ done, onClose }: NewAppAsk & { onClose(): void })
 						type="button"
 						role="radio"
 						aria-checked={template === entry.key}
-						className={cn('grid gap-0.5 rounded-md border px-3 py-2 text-left text-sm', template === entry.key ? 'border-foreground' : 'border-border')}
+						className={cn('grid gap-0.5 rounded-md border px-3 py-2 text-left text-(length:--retainnote-fs-body)', template === entry.key ? 'border-foreground' : 'border-input')}
 						onClick={() => setTemplate(entry.key)}
 					>
 						<span className="font-medium">{entry.label}</span>
-						<span className="text-xs text-muted-foreground">{entry.about}</span>
+						<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{entry.about}</span>
 					</button>
 				))}
 			</div>

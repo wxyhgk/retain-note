@@ -37,16 +37,16 @@ export function OrganizeDialog({ title, pages, parent: about, done, onClose }: O
 						type="button"
 						role="radio"
 						aria-checked={style === key}
-						className={cn('grid gap-0.5 rounded-md border px-3 py-2 text-left text-sm', style === key ? 'border-foreground' : 'border-border')}
+						className={cn('grid gap-0.5 rounded-md border px-3 py-2 text-left text-(length:--retainnote-fs-body)', style === key ? 'border-foreground' : 'border-input')}
 						onClick={() => setStyle(key)}
 					>
 						<span className="font-medium">{ORGANIZE_STYLES[key].label}</span>
-						<span className="text-xs text-muted-foreground">{ORGANIZE_STYLES[key].about}</span>
+						<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{ORGANIZE_STYLES[key].about}</span>
 					</button>
 				))}
 			</div>
-			<label className="grid gap-1.5 text-sm">
-				<span className="text-xs text-muted-foreground">{t('放在哪个页面下面')}</span>
+			<label className="grid gap-1.5 text-(length:--retainnote-fs-body)">
+				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('放在哪个页面下面')}</span>
 				<NativeSelect id="organize-parent" size="sm" className="w-full" value={parent} onChange={(event) => setParent(event.target.value)}>
 					<NativeSelectOption value="">{t('最上层')}</NativeSelectOption>
 					{sorted.map((page) => (
