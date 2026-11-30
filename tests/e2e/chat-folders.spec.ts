@@ -25,14 +25,14 @@ const DAY = 24 * 60 * 60 * 1000;
 let round = 0;
 const seedId = (n: number) => `${SEEDED}${String(n).padStart(6, '0')}-${round}`;
 
-/** A conversation of before, spoken in `days` ago: its id. */
-function seedChat(n: number, title: string, days: number): string {
+/** A conversation of before, spoken in `days` ago (with pi, or `agent`): its id. */
+function seedChat(n: number, title: string, days: number, agent = { id: 'pi', name: 'pi' }): string {
 	const id = seedId(n);
 	const at = new Date(Date.now() - days * DAY).toISOString();
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
 	writeFileSync(join(chats(), id, 'index.md'), `---\ntitle: '${title}'\ndraft: true\n---\n`);
 	const items = [{ kind: 'user', id: 'u0', text: title, context: { article: null, selection: null, mentions: [] } }, { kind: 'message', id: 'm0', text: '好的。' }];
-	writeFileSync(join(chats(), id, 'ai', 'conversation.json'), JSON.stringify({ id, agent: { id: 'pi', name: 'pi' }, acpSessionId: null, cwd: '/tmp', slug: null, title, named: true, created: at, updated: at, service: null, configOptions: [], items }));
+	writeFileSync(join(chats(), id, 'ai', 'conversation.json'), JSON.stringify({ id, agent, acpSessionId: null, cwd: '/tmp', slug: null, title, named: true, created: at, updated: at, service: null, configOptions: [], items }));
 	return id;
 }
 
@@ -505,6 +505,35 @@ test('＋ on a folder: a new conversation, in it once something is said', async 
 	await page.reload();
 	await expect(list(page).locator('.chat-row', { hasText: '文件夹里的' })).toHaveCount(0);
 	expect(existsSync(join(chats(), id))).toBe(false);
+});
+
+test('each conversation’s line begins with its AI’s logo (after Vibex’s list): small, grey, the AI’s name on hover; one without a logo, its first letter', async ({ page }) => {
+	const claude = seedChat(1, '和 Claude 说的', 1, { id: 'claude', name: 'Claude' });
+	const codex = seedChat(2, '和 Codex 说的', 2, { id: 'codex', name: 'Codex' });
+	const other = seedChat(3, '和自己加的 AI 说的', 3, { id: 'my-helper', name: 'helper' });
+	await openChats(page);
+	const logo = (id: string) => list(page).locator(`.chat-row[data-chat="${id}"] .chat-row-agent`);
+	await expect(logo(claude)).toHaveAttribute('title', 'Claude');
+	await expect(logo(claude)).toHaveAttribute('aria-label', 'Claude');
+	// Its own image (a file, or inlined as data: its <title> then).
+	await expect(logo(claude).locator('img')).toHaveAttribute('src', /claude-code\.svg|%3ctitle%3eClaude%20Code%3c/u);
+	await expect(logo(codex)).toHaveAttribute('title', 'Codex');
+	await expect(logo(codex).locator('img')).toHaveAttribute('src', /codex\.svg|%3ctitle%3eCodex%3c/u);
+	await expect(logo(other)).toHaveAttribute('title', 'helper');
+	await expect(logo(other)).toHaveText('H');
+	// Before the title, as tall as the words (14px), grey; the title itself as it was.
+	for (const id of [claude, codex]) {
+		const box = (await logo(id).boundingBox())!;
+		expect([Math.round(box.width), Math.round(box.height)]).toEqual([14, 14]);
+		const title = (await list(page).locator(`.chat-row[data-chat="${id}"] .chat-row-title`).boundingBox())!;
+		expect(box.x + box.width).toBeLessThanOrEqual(title.x);
+		await expect(logo(id)).toHaveCSS('filter', 'grayscale(1)');
+	}
+	await expect(chatIn(page, 'loose', '和 Codex 说的')).toHaveCount(1);
+	// The keys go through the lines as before: ↓ from the filter, then on.
+	await page.locator('#chat-filter').fill('说的');
+	await page.locator('#chat-filter').press('ArrowDown');
+	await expect(list(page).locator('.chat-row:focus .chat-row-agent')).toHaveCount(1);
 });
 
 test('opened, the others stay where they are: a conversation clicked does not go up the list (nor once the page is loaded again)', async ({ page }) => {

@@ -11,6 +11,7 @@ import type { ChatLibraryShown } from '../api/library';
 import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
+import { AgentLogo } from '../ai/logos/AgentLogo';
 import { ChatFolderPicker } from './ChatFolderPicker';
 import { DEPTH_MAX, ROOT, chatKey, dropPlan, filterShelf, folderDepth, folderKey, folds, foundTree, newFolderKey, partKey, shelfTree, shelve, type FolderNode, type PartId, type ShelfItem, type ShelfTree } from './chat-shelf';
 import { useActions } from './shell-state';
@@ -592,6 +593,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 				className={cn('chat-row flex flex-col rounded-md outline-none focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', chat.id === shown && 'active', chosen && CHOSEN, lighting)}
 			>
 				<div className={cn(ROW, 'focus-visible:shadow-none', chat.id === shown && 'bg-[var(--retainnote-fill-2)] hover:bg-[var(--retainnote-fill-2)]', (chosen || lit || within) && 'bg-transparent hover:bg-transparent')} style={{ paddingLeft: 8 + depth * STEP }}>
+					{/* Which AI it is with (as Vibex's list shows it): small, grey as the words (ai-panel.css), its name on hover. */}
+					<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
 					{naming ? (
 						<NameInput instance={instance} label={t('对话的新名字')} className="chat-row-rename" />
 					) : (
