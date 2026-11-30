@@ -317,6 +317,24 @@ export function signOutDeepSeek(): Promise<DeepSeekAccountShown> {
 }
 
 /** The AI in the editor (@blog/agents/inline-ai.mjs): a session of `agent` made ready, as the author is about to ask. */
+/**
+ * What the AI panel's welcome offers to ask (server/ai/welcome-suggestions.mjs): a short label, the sentence it puts in
+ * the input; of the day's batch or of the page open; made by the cheap model, the panel's AI, or put together from the
+ * titles (`composed`). `stale`: a model could make better now (makeWelcomeIdeas).
+ */
+export type WelcomeIdea = { label: string; prompt: string; from: 'daily' | 'page'; source: 'cheap' | 'agent' | 'composed' };
+export type WelcomeIdeas = { ideas: WelcomeIdea[]; stale: boolean };
+
+/** What the welcome shows at once, with the page `page` open (its slug; '' none) and `agent` chosen. */
+export function welcomeIdeas(asked: { page: string; agent: string }): Promise<WelcomeIdeas> {
+	return request(`/api/retainnote/welcome/suggestions?${new URLSearchParams(asked)}`);
+}
+
+/** The welcome's lines made by a model where they are not of now (`force`, 换一批: anyway); resolves once they are. */
+export function makeWelcomeIdeas(asked: { page: string; agent: string; options: Record<string, string>; force?: boolean }): Promise<WelcomeIdeas> {
+	return request('/api/retainnote/welcome/suggestions', jsonOptions('POST', asked));
+}
+
 export async function warmInline(agent: string): Promise<void> {
 	await request('/api/retainnote/inline/warm', jsonOptions('POST', { agent }));
 }

@@ -21,7 +21,7 @@
 | `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（RetainNote 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
 | `goal.mjs` | 对话的目标（`/goal`）：`parseGoalCommand`（`/goal` 后面的话是什么命令）、`goalAfter`（设定、暂停、继续、清除后的目标）、`goalSaid`（每一轮怎么告诉 AI：`tell.context` 的 standing 部分）。改自 ReinAgent（MIT） |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |
-| `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说） |
+| `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说）；`once`：宿主自己一次性问一句（只读的会话，用完就关；欢迎页的建议） |
 | `ai-aside.mjs` | `Asides`：对话旁边的问问小窗，各用一个自己的会话；`asidePrompt`；让另一个 AI 看看（`kind: 'opinion'`，只读的会话，`opinionPrompt`，下一句话告诉主 AI：`telling.mjs` 的 `opinionsSaid`） |
 | `risky-commands.mjs` | `noPushEnv`（AI 的程序里 git 推不出去，推到宿主给的 remote helper）、`riskOf`（删文件夹、丢掉改动、起开发服务器、kill 这类要先问作者的命令） |
 | `context-budget.mjs` | pi 能用多少上下文、什么算超了（`withinBudget`、`tooLong`……） |

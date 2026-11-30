@@ -753,7 +753,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 							? conversation?.canSteer && !note
 								? t('插话：它会尽快看到（Enter）')
 								: t('排队：它做完这一轮就发（Enter）')
-							: t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')
+							: t('问点什么…')
 				}
 			/>
 			<div className="ai-composer-bar">

@@ -26,6 +26,7 @@ import { appPackageRoutes } from './app-packages.mjs';
 import { taskRoutes } from './tasks.mjs';
 import { upkeepRoutes } from './upkeep.mjs';
 import { webRoutes } from './web.mjs';
+import { welcomeRoutes } from './welcome.mjs';
 
 /**
  * What the RetainNote's server is made of, as the routes use it (put together in
@@ -116,7 +117,8 @@ export function retainnoteApi(retainnote) {
 	taskRoutes(api, retainnote);
 	appDataRoutes(api, retainnote);
 	appPackageRoutes(api, retainnote);
-	conversationRoutes(api, retainnote);
+	const { inline } = conversationRoutes(api, retainnote);
+	welcomeRoutes(api, retainnote, inline);
 	memoryRoutes(api, retainnote);
 	libraryRoutes(api, retainnote);
 	chatTidyRoutes(api, retainnote);

@@ -130,7 +130,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/ai-panel-state.test.ts`（「another AI: … the choice kept」）
 
 ### RetainNote 自己的小活用便宜的模型
-- **怎么用**：起标题、整理对话、记忆建议、每天简报这些 RetainNote 自己的小事，用 DeepSeek 的快模型，用的是你给 Claude Code 或 pi 填的 DeepSeek key；没有 DeepSeek key 就不做。
+- **怎么用**：起标题、整理对话、记忆建议、每天简报、AI 面板欢迎页的建议这些 RetainNote 自己的小事，用 DeepSeek 的快模型，用的是你给 Claude Code 或 pi 填的 DeepSeek key；没有 DeepSeek key 就不做。
 - **代码**：`src/retainnote/server/ai/cheap-model.mjs`（`cheapModel`、`askModel`）
 - **测试**：`src/retainnote/server/ai/cheap-model.test.mjs`
 
