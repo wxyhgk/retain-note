@@ -12,13 +12,13 @@ const closer = (round: number) => () => {
 	if (contextMenu.get().ask?.round === round) contextMenu.set({ ask: null });
 };
 
-/** An item's icon; none, a space as wide, so the words of a menu with icons line up. */
+/** An item's icon (14px, as in a row of text everywhere); none, a space as wide, so the words of a menu with icons line up. */
 function MenuMark({ icon: Icon }: { icon?: MenuIcon }) {
-	if (!Icon) return <span aria-hidden className="size-4 flex-none" />;
-	if (typeof Icon !== 'string') return <Icon aria-hidden className="size-4 text-muted-foreground" />;
-	if (Icon.trimStart().startsWith('<svg')) return <span aria-hidden className="grid size-4 flex-none place-items-center text-muted-foreground [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: Icon }} />;
+	if (!Icon) return <span aria-hidden className="size-3.5 flex-none" />;
+	if (typeof Icon !== 'string') return <Icon aria-hidden className="size-3.5 text-muted-foreground" />;
+	if (Icon.trimStart().startsWith('<svg')) return <span aria-hidden className="grid size-3.5 flex-none place-items-center text-muted-foreground [&_svg]:size-3.5" dangerouslySetInnerHTML={{ __html: Icon }} />;
 	return (
-		<span aria-hidden className="grid size-4 flex-none place-items-center text-[13px] text-muted-foreground">
+		<span aria-hidden className="grid size-3.5 flex-none place-items-center text-(length:--retainnote-fs-ui) text-muted-foreground">
 			{Icon}
 		</span>
 	);
@@ -63,7 +63,7 @@ function Menu({ ask }: { ask: MenuAsk }) {
 				align="start"
 				sideOffset={0}
 				collisionPadding={8}
-				className="context-menu max-w-[280px] min-w-[190px] text-[13px]"
+				className="context-menu max-w-[280px] min-w-[190px] text-(length:--retainnote-fs-ui)"
 				// What opened it may put the keys somewhere as it does (a file's row, chosen): not a reason to close.
 				onFocusOutside={(event) => event.preventDefault()}
 				onEscapeKeyDown={() => {

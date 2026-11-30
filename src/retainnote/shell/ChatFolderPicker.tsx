@@ -47,7 +47,7 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 			<PopoverAnchor asChild>
 				<span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at.x, top: at.y }} />
 			</PopoverAnchor>
-			<PopoverContent id="chat-folder-picker" align="start" sideOffset={2} collisionPadding={8} className="w-64 p-0 text-[13px]" onOpenAutoFocus={(event) => event.preventDefault()}>
+			<PopoverContent id="chat-folder-picker" align="start" sideOffset={2} collisionPadding={8} className="w-64 p-0 text-(length:--retainnote-fs-ui)" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-9 items-center gap-2 border-b px-2.5">
 					<Search aria-hidden className="size-3.5 flex-none text-muted-foreground" />
 					<input
@@ -76,7 +76,7 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 				<div ref={list} role="listbox" aria-label={t('文件夹')} className="max-h-64 overflow-y-auto p-1">
 					{choices.map((choice, at) => {
 						const active = at === index;
-						const line = cn('flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left', active && 'bg-[var(--retainnote-fill-2)]');
+						const line = cn('flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left', active && 'bg-accent');
 						const props = { role: 'option', 'aria-selected': active, 'data-active': active ? '' : undefined, onMouseMove: () => setIndex(at), onClick: () => void pick(choice) } as const;
 						if (choice.kind === 'out')
 							return (
@@ -105,7 +105,7 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 						);
 					})}
 					{!name && (
-						<p className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
+						<p className="flex items-center gap-2 px-2 py-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">
 							<FolderPlus aria-hidden className="size-3.5 flex-none" />
 							{choices.some((choice) => choice.kind === 'folder') ? t('输入一个新名字，就能新建文件夹') : t('还没有文件夹：输入名字新建一个')}
 						</p>

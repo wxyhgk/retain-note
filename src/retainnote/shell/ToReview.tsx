@@ -26,18 +26,18 @@ function whoText(page: ReviewPage): string {
 	return last.agent ? t('{agent} 在对话《{title}》里', { agent: last.agent, title }) : t('对话《{title}》', { title });
 }
 
-const quietButton = 'rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-[var(--retainnote-fill-2)] hover:text-foreground';
+const quietButton = 'rounded-md px-2 py-1 text-(length:--retainnote-fs-caption) text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground';
 
 function Row({ page }: { page: ReviewPage }) {
 	const title = reviewHost()?.title(page.slug) || page.slug;
 	return (
-		<div data-review={page.slug} className="group flex items-start gap-1 rounded-md hover:bg-[var(--retainnote-fill)]">
+		<div data-review={page.slug} className="group flex items-start gap-1 rounded-sm hover:bg-(--retainnote-hover)">
 			<button type="button" className="min-w-0 flex-1 px-2 py-1.5 text-left outline-none" title={t('打开这个页面')} onClick={() => openToReview(page.slug)}>
 				<span className="flex items-baseline gap-2">
-					<span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{title}</span>
-					<span className="flex-none text-xs text-muted-foreground tabular-nums">{timeAgo(page.last)}</span>
+					<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) text-foreground">{title}</span>
+					<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{timeAgo(page.last)}</span>
 				</span>
-				<span className="mt-0.5 block truncate text-xs text-muted-foreground">{[filesText(page.files), whoText(page)].join(' · ')}</span>
+				<span className="mt-0.5 block truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{[filesText(page.files), whoText(page)].join(' · ')}</span>
 			</button>
 			<button type="button" data-seen className={`${quietButton} mt-1 mr-1 flex-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100`} onClick={() => markSeen(page.slug)}>
 				{t('看过了')}
@@ -70,8 +70,8 @@ export function ToReviewItem({ pinned }: { pinned: boolean }) {
 			)}
 			<PopoverContent id="to-review" align={pinned ? 'start' : 'end'} side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center border-b border-border px-3">
-					<h2 className="text-[13px] font-semibold text-foreground">{t('待看')}</h2>
-					<span className="ml-2 text-xs text-muted-foreground">{t('AI 写的、改的，你还没看过')}</span>
+					<h2 className="text-(length:--retainnote-fs-ui) font-semibold text-foreground">{t('待看')}</h2>
+					<span className="ml-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('AI 写的、改的，你还没看过')}</span>
 				</div>
 				<div className="min-h-0 flex-1 overflow-y-auto p-1">
 					{pages.map((page) => (
