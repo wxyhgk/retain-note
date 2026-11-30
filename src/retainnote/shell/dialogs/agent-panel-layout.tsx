@@ -1,7 +1,7 @@
 /*
  * From codeg (https://github.com/spacering-net/codeg, main of 2026-11-29): src/components/settings/agent-panel-layout.tsx,
  * Apache License 2.0 (see THIRD_PARTY_NOTICES.md). Changed for the RetainNote: its imports (@retainnote/…), no "use
- * client"; descriptions in text-xs, not text-2xs (no text under 12px here, tests/typography.test.ts); a card's icon may
+ * client"; descriptions in text-(length:--retainnote-fs-caption), not text-2xs (no text under 12px here, tests/typography.test.ts); a card's icon may
  * also be an element (an AI's logo), and a card takes the attributes of a div (data-testid).
  */
 
@@ -19,8 +19,8 @@
  * stack four or five frames (panel › section › card › dashed box › …), which
  * read as clutter long before it read as structure.
  *
- * Title and description use one type scale everywhere — `text-xs
- * font-medium` over `text-xs text-muted-foreground` — so a card for a switch,
+ * Title and description use one type scale everywhere — `text-(length:--retainnote-fs-caption)
+ * font-medium` over `text-(length:--retainnote-fs-caption) text-muted-foreground` — so a card for a switch,
  * a card for a sign-in flow and a group heading all read the same.
  */
 
@@ -54,7 +54,7 @@ function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'd
 			{title}
 		</>
 	) : null;
-	const titleClass = 'flex items-center gap-1.5 text-xs font-medium';
+	const titleClass = 'flex items-center gap-1.5 text-(length:--retainnote-fs-caption) font-medium';
 	let titleNode: ReactNode = null;
 	if (heading) {
 		if (htmlFor) {
@@ -73,7 +73,7 @@ function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'd
 		<div className={cn('flex justify-between gap-3', description ? 'items-start' : 'items-center')}>
 			<div className="min-w-0 space-y-1">
 				{titleNode}
-				{description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+				{description ? <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{description}</p> : null}
 			</div>
 			{control ? <div className="shrink-0">{control}</div> : null}
 		</div>
@@ -123,7 +123,7 @@ interface AgentPanelCardProps extends Omit<ComponentProps<'div'>, 'title'> {
  */
 export function AgentPanelCard({ icon, title, description, htmlFor, control, children, className, ...props }: AgentPanelCardProps) {
 	return (
-		<div className={cn('space-y-3 rounded-xl border bg-card p-3', className)} {...props}>
+		<div className={cn('space-y-3 rounded-lg border bg-card p-3', className)} {...props}>
 			<PanelHeader icon={icon} title={title} description={description} htmlFor={htmlFor} control={control} />
 			{children}
 		</div>

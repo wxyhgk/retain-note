@@ -72,7 +72,7 @@ export function ChatSearchDialog({ open, onClose }: ChatSearchAsk & { onClose():
 			<input
 				ref={field}
 				id="chat-search-input"
-				className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring"
+				className="h-9 rounded-md border border-input bg-transparent px-3 text-(length:--retainnote-fs-body) outline-none focus-visible:border-ring"
 				placeholder={t('搜索…')}
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
@@ -97,16 +97,16 @@ export function ChatSearchDialog({ open, onClose }: ChatSearchAsk & { onClose():
 							<button
 								type="button"
 								data-chat={entry.id}
-								className={`chat-search-result grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-muted ${index === current ? 'bg-muted' : ''}`}
+								className={`chat-search-result grid w-full gap-0.5 rounded-sm px-2 py-1.5 text-left hover:bg-(--retainnote-hover) ${index === current ? 'bg-accent' : ''}`}
 								onMouseEnter={() => setCurrent(index)}
 								onClick={() => choose(entry)}
 							>
 								<span className="flex items-baseline gap-2">
-									<span className="min-w-0 flex-1 truncate text-[13px] font-medium">{marked(entry.title || t('新对话'), words)}</span>
-									<span className="flex-none text-xs text-muted-foreground">{`${entry.agent.name} · ${when(entry.updated)}`}</span>
+									<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) font-medium">{marked(entry.title || t('新对话'), words)}</span>
+									<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{`${entry.agent.name} · ${when(entry.updated)}`}</span>
 								</span>
 								{entry.hits.map((hit, at) => (
-									<span key={at} className="chat-search-hit truncate text-xs text-muted-foreground">
+									<span key={at} className="chat-search-hit truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
 										{hit.kind === 'user' ? t('你：') : t('AI：')}
 										{marked(hit.text, words)}
 									</span>

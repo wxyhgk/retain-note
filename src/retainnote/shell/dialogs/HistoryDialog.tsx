@@ -65,7 +65,7 @@ export function HistoryDialog({ slug, host, onClose }: { slug: string; host: His
 			<ul id="history-list" className={listLook}>
 				{entries?.map((entry, at) => (
 					<Fragment key={entry.name}>
-						{(at === 0 || dayOf(entries[at - 1]!.time) !== dayOf(entry.time)) && <li className="trash-day px-2 pt-2.5 pb-0.5 text-xs font-semibold text-muted-foreground">{dayOf(entry.time)}</li>}
+						{(at === 0 || dayOf(entries[at - 1]!.time) !== dayOf(entry.time)) && <li className="trash-day px-2 pt-2.5 pb-0.5 text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground">{dayOf(entry.time)}</li>}
 						<Row icon="↺" name={REASONS[entry.reason]} where={`${new Date(entry.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} · ${timeAgo(entry.time)} · ${size(entry.size)}`}>
 							<Button type="button" variant="outline" size="xs" onClick={() => void choose(entry)}>
 								{t('对比并恢复')}

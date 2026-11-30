@@ -143,6 +143,15 @@
 	display: none !important;
 }
 
+/*
+ * Tailwind's transitions (transition-colors…) at design.css's pace, not its own 150ms: feedback, settling. Sizes of
+ * text are design.css's too, written `text-(length:--retainnote-fs-ui)` (a class Tailwind and cn() know as a size).
+ */
+:where([data-ui]) {
+	--default-transition-duration: var(--retainnote-dur-fast);
+	--default-transition-timing-function: var(--retainnote-ease);
+}
+
 /* Tailwind's utilities and the pop-ups' look: in [data-ui] (a utility's class is the shell's only; those in [data-host] too,
    `hidden` and `sr-only`, mean the same there). */
 :where([data-ui]) {

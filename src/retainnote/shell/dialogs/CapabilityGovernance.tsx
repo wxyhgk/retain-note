@@ -55,12 +55,12 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 			setExpanded(open);
 			if (open) void refresh();
 		}}>
-			<summary className="cursor-pointer text-[13px] font-medium">{t('能力授权与审计')}</summary>
-			<div className="mt-2 grid gap-2 text-sm">
+			<summary className="cursor-pointer text-(length:--retainnote-fs-ui) font-medium">{t('能力授权与审计')}</summary>
+			<div className="mt-2 grid gap-2 text-(length:--retainnote-fs-body)">
 				<div className="flex flex-wrap items-center gap-2">
 					<Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>{t('刷新')}</Button>
 				</div>
-				{!token && <p className="text-xs text-muted-foreground">{t('授权和撤销需要在 RetainNote.app 主窗口操作。这里仍可查看授权与审计记录。')}</p>}
+				{!token && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('授权和撤销需要在 RetainNote.app 主窗口操作。这里仍可查看授权与审计记录。')}</p>}
 				{grants?.grants.map(({ id, description, expiresAt }) => {
 					const active = expiresAt !== null && expiresAt > now;
 					return (
@@ -76,10 +76,10 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 				})}
 				{grants?.grants.length === 0 && <span className="text-muted-foreground">{t('暂无支持限时授权的能力')}</span>}
 				<form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void refresh(); }}>
-					<input className="rounded border bg-background px-2 py-1" aria-label={t('请求 ID')} placeholder={t('请求 ID')} value={query} onChange={(event) => setQuery(event.target.value)} />
+					<input className="rounded-xs border bg-background px-2 py-1" aria-label={t('请求 ID')} placeholder={t('请求 ID')} value={query} onChange={(event) => setQuery(event.target.value)} />
 					<Button size="sm" variant="outline" disabled={busy}>{t('查询')}</Button>
 				</form>
-				{audit && <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs">{audit.records.map(({ at, id, version, kind, outcome, requestId }) => [
+				{audit && <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all text-(length:--retainnote-fs-caption)">{audit.records.map(({ at, id, version, kind, outcome, requestId }) => [
 					new Date(at).toLocaleString(), id, version && t('版本 {version}', { version }), kind, outcome, requestId,
 				].filter(Boolean).join(' · ')).join('\n') || t('没有匹配的审计记录')}</pre>}
 				<Status id="capability-governance-status" {...status} />

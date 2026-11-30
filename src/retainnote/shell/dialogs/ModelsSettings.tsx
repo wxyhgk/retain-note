@@ -69,16 +69,16 @@ function Dot({ tone }: { tone: Standing['tone'] }) {
 function PaneHead({ icon, name, badge, about, standing }: { icon: ReactNode; name: string; badge?: string; about: ReactNode; standing?: Standing | null }) {
 	return (
 		<header className="flex items-start gap-3">
-			<span className="grid size-9 flex-none place-items-center rounded-lg border border-border bg-background text-muted-foreground">{icon}</span>
+			<span className="grid size-9 flex-none place-items-center rounded-md border border-border bg-background text-muted-foreground">{icon}</span>
 			<div className="grid min-w-0 flex-1 gap-1">
-				<h3 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold text-accent-foreground">
+				<h3 className="flex flex-wrap items-center gap-1.5 text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">
 					{name}
-					{badge && <span className="rounded-full bg-foreground px-1.5 text-xs font-medium leading-[18px] text-background">{badge}</span>}
+					{badge && <span className="rounded-full bg-foreground px-1.5 text-(length:--retainnote-fs-caption) font-medium leading-[18px] text-background">{badge}</span>}
 				</h3>
-				<p className="text-xs leading-relaxed text-muted-foreground">{about}</p>
+				<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</p>
 			</div>
 			{standing && (
-				<span className="flex flex-none items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-standing={standing.tone}>
+				<span className="flex flex-none items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-standing={standing.tone}>
 					<Dot tone={standing.tone} />
 					{standing.word}
 				</span>
@@ -90,7 +90,7 @@ function PaneHead({ icon, name, badge, about, standing }: { icon: ReactNode; nam
 /** The other AI of a subscription, one click away (Claude Code's and Codex's accounts: 用 ChatGPT 或 Claude 账号). */
 function SeeAlso({ said, label, onGo }: { said: string; label: string; onGo(): void }) {
 	return (
-		<p className="text-xs text-muted-foreground">
+		<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">
 			{said}{' '}
 			<button type="button" className="text-foreground underline underline-offset-2 hover:no-underline" onClick={onGo}>
 				{label}
@@ -391,9 +391,9 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 		entry.agent !== 'opencode' &&
 		entry.agent !== 'deepseek-harness' &&
 		!isOn(entry.agent) && (
-			<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+			<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground">
 				<span>{t('AI 面板里还没有 {name}：打开后，选 AI 的地方就有它。', { name: entry.name })}</span>
-				<button type="button" className="rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-[var(--retainnote-fill-2)]" onClick={() => void turn(entry.agent, true)}>
+				<button type="button" className="rounded-md border border-input px-2.5 py-1 text-(length:--retainnote-fs-caption) text-foreground hover:bg-(--retainnote-hover)" onClick={() => void turn(entry.agent, true)}>
 					{t('打开')}
 				</button>
 			</div>
@@ -414,13 +414,13 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 	};
 
 	const row = (key: string, icon: ReactNode, name: string, standing: Standing | null, trailing?: ReactNode, agent?: string) => (
-		<li key={key} data-agent={agent} className={cn('flex min-w-0 items-center gap-1 rounded-lg pr-2 transition-colors hover:bg-[var(--retainnote-fill-2)]', key === here && 'bg-[var(--retainnote-fill-2)]')}>
+		<li key={key} data-agent={agent} className={cn('flex min-w-0 items-center gap-1 rounded-sm pr-2 transition-colors hover:bg-(--retainnote-hover)', key === here && 'bg-accent hover:bg-accent')}>
 			<button type="button" data-config-key={key} aria-current={key === here ? 'true' : undefined} aria-label={name} aria-describedby={standing ? `config-standing-${key}` : undefined} className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left" onClick={() => choose(key)}>
 				{icon}
 				<span className="grid min-w-0 gap-0.5">
-					<strong className="truncate text-[13px] font-medium text-foreground">{name}</strong>
+					<strong className="truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{name}</strong>
 					{standing && (
-						<span id={`config-standing-${key}`} className="flex items-center gap-1.5 text-xs text-muted-foreground" data-standing={standing.tone}>
+						<span id={`config-standing-${key}`} className="flex items-center gap-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-standing={standing.tone}>
 							<Dot tone={standing.tone} />
 							<span className="truncate">{standing.word}</span>
 						</span>
@@ -441,7 +441,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 			<div className="grid gap-5 @xl:grid-cols-[208px_minmax(0,1fr)]">
 				<aside ref={list} className="grid min-w-0 content-start gap-2 self-start @xl:sticky @xl:top-0" aria-label={t('AI 列表')}>
 					{entries.length > 6 && (
-						<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
+						<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 							<Search aria-hidden className="size-3.5 flex-none" />
 							<input className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" aria-label={t('搜索 AI')} placeholder={t('搜索 AI')} value={query} onChange={(event) => setQuery(event.target.value)} spellCheck={false} />
 						</label>
@@ -458,7 +458,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 							),
 						)}
 					</ul>
-					{!listed.length && <p className="px-2 text-xs text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
+					{!listed.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 					<ul className="grid gap-0.5 border-t border-border pt-2">
 						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
 						{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
@@ -529,7 +529,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 							{offNotice(entry)}
 							<AgentPanelCard data-settings-card={entry.key} title={t('从 ACP 官方目录接入')} description={t('它的账号和模型在它自己的程序里设。第一次用它时，会在这台电脑上下载并运行它。')}>
 								{entry.repository && (
-									<a className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" href={entry.repository} target="_blank" rel="noopener noreferrer">
+									<a className="text-(length:--retainnote-fs-caption) text-muted-foreground underline underline-offset-2 hover:text-foreground" href={entry.repository} target="_blank" rel="noopener noreferrer">
 										{entry.repository}
 									</a>
 								)}

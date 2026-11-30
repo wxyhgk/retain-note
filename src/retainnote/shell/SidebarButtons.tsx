@@ -9,17 +9,18 @@ import { openCustom, setPinned } from './sidebar-layout';
 
 /**
  * A line of the left column, as Notion's: an icon, what it does, how many there are (`count`) or what is at its end
- * (`end`: a key, shown on hover); `href` makes it a link. 30px high, 6px round, its icon a quiet gray.
+ * (`end`: a key, shown on hover); `href` makes it a link. A row of design.css's scale: 32px high, 6px round, its 14px
+ * icon a quiet gray; hovered and chosen as every list's rows.
  */
-export const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--retainnote-fill)] aria-pressed:bg-[var(--retainnote-fill-2)] aria-selected:bg-[var(--retainnote-fill-2)] aria-selected:text-[rgb(var(--black))]';
+export const ROW = 'group/row h-8 w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
 
 export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
 	const look = cn(ROW, className);
 	const inside = (
 		<>
-			<Icon aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />
+			<Icon aria-hidden className="size-3.5 text-muted-foreground" strokeWidth={1.75} />
 			<span className="min-w-0 flex-1 truncate text-left">{children}</span>
-			{count !== undefined && count > 0 && <span className="text-[12px] text-muted-foreground tabular-nums">{count}</span>}
+			{count !== undefined && count > 0 && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{count}</span>}
 			{end}
 		</>
 	);
@@ -36,14 +37,14 @@ export function Item({ icon: Icon, href, count, end, children, className, ...pro
 	);
 }
 
-/** A button of the top row (消息, 新建页面) or the foot (⊞): 28px, no box until it is pointed at, filled while its popover is open. */
+/** A button of the top row (消息, 新建页面) or the foot (⊞): 28px, 8px round, no box until it is pointed at, filled while its popover is open. */
 export const ICON_BUTTON =
-	'group/icon relative grid size-7 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors hover:bg-[var(--retainnote-fill)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-[var(--retainnote-fill-2)] data-[state=open]:bg-[var(--retainnote-fill-2)] data-[state=open]:text-foreground';
+	'group/icon relative grid size-7 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground';
 
 /** How many, in a button's top-right corner: 16px high, a black dot with the number. */
 export function CountBadge({ children, ...props }: { children: ReactNode } & ComponentProps<'span'>) {
 	return (
-		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-xs leading-none font-medium text-background tabular-nums">
+		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-(length:--retainnote-fs-caption) leading-none font-medium text-background tabular-nums">
 			{children}
 		</span>
 	);
