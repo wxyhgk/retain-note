@@ -24,13 +24,19 @@ const BEATS = new Set([
 	'ai-shimmer-sweep',
 ]);
 
+/** The one that started (the element's own, or its ::before's or ::after's: those only with `subtree`, which is the
+ * element's and what is in it), set back. */
 function align(event: AnimationEvent): void {
 	if (!BEATS.has(event.animationName) || !(event.target instanceof Element)) return;
-	for (const animation of event.target.getAnimations({ subtree: true })) {
-		if (typeof CSSAnimation !== 'undefined' && animation instanceof CSSAnimation && BEATS.has(animation.animationName) && animation.startTime !== 0) animation.startTime = 0;
+	const pseudo = event.pseudoElement || null;
+	for (const animation of event.target.getAnimations(pseudo ? { subtree: true } : undefined)) {
+		if (!(animation instanceof CSSAnimation) || animation.animationName !== event.animationName || animation.startTime === 0) continue;
+		if (((animation.effect as KeyframeEffect | null)?.pseudoElement ?? null) !== pseudo) continue;
+		if (pseudo && (animation.effect as KeyframeEffect | null)?.target !== event.target) continue;
+		animation.startTime = 0;
 	}
 }
 
-if (typeof document !== 'undefined' && typeof Element !== 'undefined' && 'getAnimations' in Element.prototype) {
+if (typeof document !== 'undefined' && typeof CSSAnimation !== 'undefined' && 'getAnimations' in Element.prototype) {
 	document.addEventListener('animationstart', align, true);
 }
