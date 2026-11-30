@@ -23,9 +23,13 @@ const DSH_GROUPS = [
 	{ group: 'deepseek-official', name: 'DeepSeek', options: [dshModel('deepseek-official', 'deepseek-v4-flash')] },
 	{ group: 'deepseek-account', name: 'DeepSeek Account', options: [dshModel('deepseek-account', 'deepseek-v4-pro'), dshModel('deepseek-account', 'deepseek-v4-flash')] },
 ];
+// As OpenCode (fake-agents/opencode, `opencode acp`): its free models, as OpenCode offers them signed in to nothing.
+const asOpenCode = process.env.FAKE_ACP_AS === 'opencode';
 const MODELS = asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
-	: asPi
+	: asOpenCode
+		? [{ value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }]
+		: asPi
 		? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
 		: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
 const options = () => [
@@ -573,6 +577,10 @@ const app = agent({ name: 'fake' })
 		}
 		// The service it was started for (AI 面板 ⚙): what Claude Code would be told.
 		if (said.includes('环境')) {
+			if (asOpenCode) {
+				await words('agent_message_chunk', `OpenCode 模型 ${state.model}`);
+				return { stopReason: 'end_turn' };
+			}
 			if (asDsh) {
 				await words('agent_message_chunk', `DeepSeek 模型 ${JSON.parse(state.model).join(' ')} 家 ${process.env.DSH_HOME ? '有' : '无'}`);
 				return { stopReason: 'end_turn' };

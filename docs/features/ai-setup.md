@@ -30,6 +30,11 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
+### OpenCode：免费模型，不用登录
+- **怎么用**：OpenCode 是内置的 AI、默认打开：用这台电脑上装好的 OpenCode（官网安装脚本装的 `~/.opencode/bin/opencode`，或 PATH 里的），它自带几个免费模型（名字带 free），不用登录、不用填 key。「模型和账号」第一张卡片写着装没装、版本，「在 AI 面板里用它」一键换过去，并提醒免费模型的提供方可能用发过去的内容改进模型。没装时开对话会说去 opencode.ai 装；以前从「接入更多 AI」加的 OpenCode 让位给它。
+- **代码**：`src/retainnote/server/ai/opencode-program.mjs`（`OpenCodeProgram`）、`bin/retainnote-opencode-acp.mjs`、`src/retainnote/server/ai/agent-settings.mjs`（`OPENCODE`）、`src/retainnote/shell/dialogs/OpenCodeSettings.tsx`
+- **测试**：`tests/e2e/opencode.spec.ts`；`src/retainnote/server/ai/opencode-program.test.mjs`
+
 ## 设置 › AI › 模型和账号
 
 ### 从 AI 面板打开

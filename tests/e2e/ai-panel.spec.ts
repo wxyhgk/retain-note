@@ -324,9 +324,9 @@ test('⚙ 模型和账号 is 设置 › AI › 模型和账号, pi first; closed
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
-	// Each AI a card, its name its title: the DeepSeek account first.
-	await expect(sheet.locator(':scope > [data-testid]')).toHaveCount(4);
-	await expect(sheet.locator(':scope > [data-testid] p.font-medium')).toHaveText(['DeepSeek 账号推荐', 'pi', 'Claude Code', 'Codex']);
+	// Each AI a card, its name its title: OpenCode first (free, no login), then the DeepSeek account.
+	await expect(sheet.locator(':scope > [data-testid]')).toHaveCount(5);
+	await expect(sheet.locator(':scope > [data-testid] p.font-medium')).toHaveText(['OpenCode', 'DeepSeek 账号推荐', 'pi', 'Claude Code', 'Codex']);
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();

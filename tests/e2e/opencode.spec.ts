@@ -1,0 +1,50 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { openRetainNote, workspaceMenu } from './retainnote.ts';
+
+// OpenCode on its free models, no login (server/ai/opencode-program.mjs): the tests' stand-in (fake-agents/opencode),
+// never the OpenCode on this machine.
+
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
+const pane = (page: Page) => page.locator('#side-ai');
+const welcome = (page: Page) => pane(page).locator('.ai-welcome');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const shots = process.env.E2E_WELCOME_SHOTS;
+
+test.beforeEach(() => rmSync(settingsFile(), { force: true }));
+test.afterEach(() => rmSync(settingsFile(), { force: true }));
+
+test('nothing that can answer yet: 免费用 OpenCode, one click, and the panel goes on with it on a free model, no login', async ({ page, request }) => {
+	// pi set to DeepSeek's service, no key given: nothing can answer.
+	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await welcome(page).getByRole('radio', { name: 'pi' }).click();
+	const free = welcome(page).getByRole('button', { name: /^免费用 OpenCode/u });
+	await expect(free).toBeVisible();
+	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-opencode.png') });
+	await free.click();
+	await expect(page.locator('.retainnote-toast')).toContainText('AI 面板现在用 OpenCode 的免费模型');
+	// Asked at once: OpenCode answers, on its free model.
+	await expect(welcome(page).getByRole('radio', { name: 'OpenCode' })).toHaveAttribute('aria-checked', 'true');
+	await input(page).click();
+	await page.keyboard.type('环境');
+	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
+});
+
+test('设置 › 模型和账号: OpenCode first, found on this machine with its version; what a free model is given, said', async ({ page }) => {
+	await openRetainNote(page);
+	await workspaceMenu(page, 'open-settings');
+	await page.locator('#settings-dialog nav [data-section="ai-models"]').click();
+	const card = page.getByTestId('models-opencode');
+	await expect(page.locator('#settings-ai-models .ai-sheet > [data-testid]').first()).toHaveAttribute('data-testid', 'models-opencode');
+	await expect(card.getByRole('status')).toHaveText('已装好 OpenCode 2.0.16。');
+	await expect(card).toContainText('可能会用你发过去的内容改进模型');
+	if (shots) await card.screenshot({ path: join(shots, 'settings-opencode.png') });
+	await card.getByRole('button', { name: '在 AI 面板里用它' }).click();
+	await expect(card).toContainText('好了：AI 面板现在用 OpenCode。');
+});

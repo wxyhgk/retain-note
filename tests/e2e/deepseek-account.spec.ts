@@ -32,8 +32,8 @@ async function openModels(page: Page): Promise<void> {
 
 test('用 DeepSeek 账号登录: one click opens DeepSeek’s page; back from it, signed in, and the AI panel goes on with DeepSeek on the account’s models', async ({ page, context }) => {
 	await openModels(page);
-	// First on the page, before the services with a key; dsh is there already (the stand-in), not signed in.
-	await expect(page.locator('#settings-ai-models .ai-sheet > [data-testid]').first()).toHaveAttribute('data-testid', 'deepseek-account');
+	// Right after OpenCode (free, no login), before the services with a key; dsh is there already (the stand-in), not signed in.
+	await expect(page.locator('#settings-ai-models .ai-sheet > [data-testid]').nth(1)).toHaveAttribute('data-testid', 'deepseek-account');
 	await expect(card(page).locator('p.font-medium')).toHaveText('DeepSeek 账号推荐');
 	await expect(card(page).getByRole('status').first()).toHaveText('还没有登录。');
 

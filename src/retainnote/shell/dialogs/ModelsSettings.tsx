@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { checkPanelModels, checkPiModels, listAgents, panelAccounts, panelModels, piModels, savePanelModels, savePiModels, type PanelModelsShown, type PiProvider } from '../../api/client';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
+import { OpenCodeSettings } from './OpenCodeSettings';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentPanelCard } from './agent-panel-layout';
 
@@ -12,8 +13,8 @@ export type ModelsHost = {
 	runInTerminal(command: string): void;
 	/** A service was saved for `agent` (claude, pi): a conversation begun with it from now on uses it. */
 	saved(agent: string, name: string): void;
-	/** Signed in to an account (DeepSeek): its AI is now among the panel's, and the panel goes on with it. */
-	connected(agent: string, name: string): void;
+	/** Signed in to an account (DeepSeek), or one ready to use (OpenCode): its AI is now among the panel's, and the panel goes on with it; `said` in the toast (else 「已登录…」). */
+	connected(agent: string, name: string, said?: string): void;
 };
 
 /** The logins, with the project's own Claude Code and Codex (their commands as the dependencies install them). */
@@ -80,7 +81,7 @@ function Account({ line, hidden, onLogin, onLook }: { line: Line; hidden?: boole
  * models, tried with a word, and whether the Claude and Codex accounts are logged in, with a login for each. Keys go to
  * this machine's settings only; the page is never given them back.
  */
-export function ModelsSettings({ host }: { host: ModelsHost | null }) {
+export function ModelsSettings({ host, begin }: { host: ModelsHost | null; begin?: string }) {
 	/** Those of 高级 turned on: only theirs shown. */
 	const [on, setOn] = useState<string[]>([]);
 	const [shown, setShown] = useState<PanelModelsShown | null>(null);
@@ -199,7 +200,9 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 		<section className="ai-sheet is-in-settings space-y-3" aria-label={t('模型和账号')}>
 			{/* Each AI a card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, its setting. */}
 			{/* The easiest first: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
-			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} />
+			{/* Free, no login at all: OpenCode on this machine (OpenCodeSettings.tsx). */}
+			<OpenCodeSettings connected={host ? (agent, name, said) => host.connected(agent, name, said) : undefined} />
+			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} begin={begin === 'deepseek'} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
 			<AgentPanelCard data-testid="models-pi" data-settings-card="pi" icon={<AgentLogo id="pi" name="pi" />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>
 				<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>

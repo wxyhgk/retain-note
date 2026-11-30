@@ -61,6 +61,9 @@ process.env.RETAINNOTE_SESSIONS_HOME = fileURLToPath(new URL('../../packages/age
 // stand-in instead (fake-agents/dsh, RETAINNOTE_DSH_PROGRAM).
 process.env.DSH_HOME = `${articles}-dsh`;
 process.env.DEEPSEEK_HARNESS_APP = '';
+// OpenCode (opencode-program.mjs): the stand-in, never the author's (~/.opencode/bin, on the PATH): its free models would be
+// asked for real.
+process.env.RETAINNOTE_OPENCODE_PROGRAM ??= fileURLToPath(new URL('./fake-agents/opencode', import.meta.url));
 /**
  * The editor's fork as it is: its commit and what is changed in it. Vite keys its bundle of the dependencies on the
  * lockfile, not on source linked in (the fork's), so a change to the fork was not in the tests till its cache was

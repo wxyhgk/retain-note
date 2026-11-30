@@ -7,7 +7,7 @@ import { agentLogo } from '../../ai/logos/agent-logos';
 import { errorText } from './Frame';
 
 /** The registry's AIs RetainNote has already, under ids of its own (agent-settings.mjs's presets): not listed again. */
-const BUILT_IN = new Set(['claude-acp', 'codex-acp', 'pi-acp']);
+const BUILT_IN = new Set(['claude-acp', 'codex-acp', 'pi-acp', 'opencode']);
 
 /** How the AI is run, the first it offers of npx, uvx and a program for this machine; what that downloads, in words. */
 function runWith(agent: CatalogAgent): { choice: Parameters<typeof connectCatalogAgent>[0]; what: string } | null {

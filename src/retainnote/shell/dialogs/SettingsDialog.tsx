@@ -32,7 +32,7 @@ export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote
  * once it closes (null when nothing was); saved then, it closes by itself, the work asked for going on. `models`: the AI
  * panel, told of a service saved in 模型和账号 (and asked to run a login in the terminal).
  */
-export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; memory?: MemoryFocus; card?: string };
+export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; memory?: MemoryFocus; card?: string; begin?: boolean };
 
 type Entry = { id: SettingsSection; label: string; icon: LucideIcon; title: string; description: string; words: string };
 
@@ -115,7 +115,7 @@ function usePointedCard(card: string | undefined): void {
 	}, [card]);
 }
 
-export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, card, onClose }: SettingsAsk & { onClose(): void }) {
+export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, card, begin = false, onClose }: SettingsAsk & { onClose(): void }) {
 	const [shown, setShown] = useState(section);
 	usePointedCard(shown === section ? card : undefined);
 	const [query, setQuery] = useState('');
@@ -193,7 +193,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							{shown === 'remote' && <RemoteSettings />}
 							{shown === 'notion' && <NotionSettings />}
 							{shown === 'reach' && <ReachSettings />}
-							{shown === 'ai-models' && <ModelsSettings host={models} />}
+							{shown === 'ai-models' && <ModelsSettings host={models} begin={section === 'ai-models' && begin ? card : undefined} />}
 							{shown === 'ai-search' && <SemanticSettings />}
 							{shown === 'ai-memory' && <MemorySettings focus={section === 'ai-memory' ? memory : undefined} onClose={close} />}
 							{shown === 'ai-advanced' && <AgentsSettings />}

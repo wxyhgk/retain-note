@@ -16,14 +16,14 @@ test('pi first and the default; Claude Code and Codex in the panel only once on,
 	const file = join(await folder(t), 'settings.json');
 	const settings = new AgentSettings(file, { env: {} });
 	const fresh = await settings.config();
-	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex', 'deepseek-harness']);
-	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi', 'deepseek-harness']);
+	assert.deepEqual(fresh.list.map((agent) => agent.id), ['pi', 'claude', 'codex', 'deepseek-harness', 'opencode']);
+	assert.deepEqual(fresh.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'opencode']);
 	assert.equal(fresh.default, 'pi');
 	// Nothing said yet: those the author has talked to are on.
-	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex', 'deepseek-harness']);
+	assert.deepEqual((await settings.config(async () => ['pi', 'codex', 'codex'])).listed.map((agent) => agent.id), ['pi', 'codex', 'deepseek-harness', 'opencode']);
 	// Said: as said, whatever was talked to.
 	const shown = await settings.set({ on: ['claude'] });
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false], ['deepseek-harness', false]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', true], ['codex', false], ['deepseek-harness', false], ['opencode', false]]);
 	assert.deepEqual((await settings.config(() => ['codex'])).listed.map((agent) => agent.id), ['pi', 'claude']);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['claude'] });
 	await assert.rejects(settings.set({ on: ['pi'] }), /无效/u);
@@ -37,7 +37,7 @@ test('saved before (the terminal’s and Alt+Enter’s command lines): an AI add
 		{ id: 'old', name: 'old', launch: 'old', run: 'old {prompt}', resume: 'old {prompt}' },
 	] } }));
 	const known = await new AgentSettings(file, { env: {} }).config();
-	assert.deepEqual(known.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'omp']);
+	assert.deepEqual(known.listed.map((agent) => agent.id), ['pi', 'deepseek-harness', 'opencode', 'omp']);
 	assert.match(known.listed.find(({ id }) => id === 'deepseek-harness').acp, /retainnote-deepseek-harness-acp/u);
 	// The old default was Alt+Enter's: pi's now.
 	assert.equal(known.default, 'pi');
@@ -154,7 +154,7 @@ test('a turn cut off by a restart is gone on with unless turned off; turning it 
 	await settings.set({ on: ['codex'] });
 	const shown = await settings.set({ goOnAfterRestart: false });
 	assert.equal(shown.goOnAfterRestart, false);
-	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true], ['deepseek-harness', false]]);
+	assert.deepEqual(shown.agents.map(({ id, on }) => [id, on]), [['claude', false], ['codex', true], ['deepseek-harness', false], ['opencode', false]]);
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, { on: ['codex'], goOnAfterRestart: false });
 	await assert.rejects(settings.set({ goOnAfterRestart: 'no' }), /只能打开或关掉/u);
 	await assert.rejects(settings.set({}), /无效/u);

@@ -36,6 +36,7 @@ import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
+import { OpenCodeProgram } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
@@ -165,6 +166,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!on.includes(DEEPSEEK)) await agentSettings.set({ on: [...on, DEEPSEEK] }, panel.used);
 		},
 	});
+	// OpenCode on its free models, no login: the one found on this machine (opencode-program.mjs).
+	const opencode = new OpenCodeProgram();
 	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
 	const capabilities = new CapabilityRegistry({
 		disabled: disabledCapabilities,
@@ -296,7 +299,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
-	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, drive, programEnv });
+	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, opencode, drive, programEnv });
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
@@ -326,7 +329,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, panelModels, deepseekAccount, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
+		parts: { aiUsage, conversations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!initialCheckpointTaken && initialCheckpoint === null) {

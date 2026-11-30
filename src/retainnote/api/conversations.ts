@@ -273,6 +273,18 @@ export function deepseekAccount(): Promise<DeepSeekAccountShown> {
 	return request('/api/retainnote/deepseek-account');
 }
 
+/** OpenCode on this machine (opencode-program.mjs): its free models, no login. */
+export type OpenCodeShown = { installed: boolean; source: 'test' | 'installer' | 'path' | null; version: string | null; site: string };
+
+export function opencodeStatus(): Promise<OpenCodeShown> {
+	return request('/api/retainnote/opencode');
+}
+
+/** OpenCode turned on among the AI panel's AIs (免费用 OpenCode). */
+export function useOpenCode(): Promise<OpenCodeShown> {
+	return request('/api/retainnote/opencode/use', jsonOptions('POST', {}));
+}
+
 export function installDeepSeek(): Promise<DeepSeekAccountShown> {
 	return request('/api/retainnote/deepseek-account/install', jsonOptions('POST', {}));
 }
