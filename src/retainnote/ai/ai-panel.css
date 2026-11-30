@@ -42,19 +42,20 @@
 .ai-welcome-agent { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 28px; justify-content: center; padding: 0 7px; border: 0; border-radius: 999px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
 .ai-welcome-agent:hover { background: var(--retainnote-fill); color: rgb(var(--black)); }
 .ai-welcome-agent.is-on { padding: 0 11px 0 9px; background: var(--retainnote-fill-2); color: rgb(var(--black)); font-weight: 500; cursor: default; }
-/*
- * What to ask: each row as wide as its words (cut with … in a narrow panel), centred; room kept on both sides for the ↻
- * beside the last, so that it never pushes its row off the centre or out of the panel.
- */
-.ai-welcome-ideas { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 0 34px; list-style: none; }
-.ai-welcome-idea-row { position: relative; display: flex; max-width: 100%; animation: ai-welcome-in 0.2s ease-out; }
-.ai-welcome-idea { overflow: hidden; min-width: 0; max-width: 100%; padding: 5px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s; }
+/* The AIs not in use grey, as in the list of conversations (the author's call): the one in use in its colours; one pointed at, too. */
+.ai-welcome-agent:not(.is-on) .agent-logo { filter: grayscale(1); opacity: 0.6; transition: filter 0.15s, opacity 0.15s; }
+.ai-welcome-agent:not(.is-on):hover .agent-logo { filter: none; opacity: 1; }
+/* What to ask: cards two by two (Welcome.tsx's Ideas), ↻ 换一批 under them. */
+.ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 520px; align-self: center; }
+.ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.ai-welcome-idea-row { display: flex; min-width: 0; animation: ai-welcome-in 0.2s ease-out; }
+.ai-welcome-idea { display: -webkit-box; overflow: hidden; width: 100%; min-height: 56px; padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; line-height: 1.45; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s; }
 .ai-welcome-idea:hover { border-color: rgba(var(--black), 0.2); background: var(--retainnote-fill); color: rgb(var(--black)); }
 .ai-welcome-ideas[aria-busy='true'] .ai-welcome-idea { color: rgb(var(--gray)); }
-.ai-welcome-again { position: absolute; top: 50%; left: 100%; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: rgb(var(--gray)); cursor: pointer; transform: translateY(-50%); }
+.ai-welcome-again { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
 .ai-welcome-again:hover:not(:disabled) { background: var(--retainnote-fill); color: rgb(var(--black)); }
 .ai-welcome-again:disabled { cursor: default; }
-.ai-welcome-again svg { width: 14px; height: 14px; }
+.ai-welcome-again svg { width: 13px; height: 13px; }
 .ai-welcome-again.is-making svg { animation: ai-welcome-turn 0.9s linear infinite; }
 @keyframes ai-welcome-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ai-welcome-turn { to { transform: rotate(360deg); } }
