@@ -59,7 +59,7 @@ function ProviderLogo({ provider }: { provider: PiProvider }) {
 		);
 	}
 	// Our own copies of their SVGs (logos.ts), nothing of the page's.
-	return <span className={cn(box, '[&_svg]:block [&_svg]:size-4')} aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGOS[vendor].mono }} />;
+	return <span className={cn(box, '[&_svg]:block [&_svg]:size-4')} aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGOS[vendor].color }} />;
 }
 
 /**

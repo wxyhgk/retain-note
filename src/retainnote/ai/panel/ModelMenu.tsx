@@ -72,8 +72,8 @@ export function EffortMenu({ option, onChange }: { option: ConversationOption; o
 	);
 }
 
-/** A maker's logo: in its own colours in the picker, in one colour (the words') under the input. */
-export function Logo({ vendor, color = false }: { vendor: Vendor | null; color?: boolean }) {
+/** A maker's logo, in its own colours (the author's call: logos not made grey); `color={false}`: in the words' one colour. */
+export function Logo({ vendor, color = true }: { vendor: Vendor | null; color?: boolean }) {
 	if (!vendor) return <Box className="ai-logo is-none" aria-hidden />;
 	// Our own copies of their SVGs (logos.ts), nothing of the page's.
 	return <span className="ai-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: color ? LOGOS[vendor].color : LOGOS[vendor].mono }} />;
