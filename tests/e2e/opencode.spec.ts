@@ -84,3 +84,46 @@ test('not on this machine yet: 免费用 OpenCode downloads RetainNote’s own (
 	await page.keyboard.press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
 });
+
+test('its models in the menu by their makers, with their logos: Muse Spark through Cloudflare’s gateway is Meta’s, a name that says no maker’s under 其他', async ({ page, request }) => {
+	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await welcome(page).getByRole('radio', { name: 'pi' }).click();
+	await welcome(page).getByRole('button', { name: /^免费用 OpenCode/u }).click();
+	await expect(page.locator('.retainnote-toast')).toContainText('AI 面板现在用 OpenCode 的免费模型');
+	await input(page).click();
+	await page.keyboard.type('环境');
+	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
+	const button = pane(page).locator('.ai-model');
+	await expect(button).toHaveAttribute('aria-label', '模型：MiMo V2.6 Flash Free');
+	await expect(button.locator('.ai-logo svg')).toHaveCount(1);
+	await button.click();
+	const picker = page.locator('.ai-picker');
+	await expect(picker.locator('.ai-picker-label')).toHaveText(['Meta', '小米 MiMo', 'Mistral', '腾讯混元', 'NVIDIA', 'Cloudflare', '其他']);
+	const group = (name: string) => picker.getByRole('group', { name, exact: true });
+	// Named without the gateway they are had through, said apart (and fainter); not when it is the group they are under.
+	await expect(group('Meta').locator('.ai-pick-name')).toHaveText(['Muse Spark', 'Llama 4 Maverick']);
+	await expect(group('Meta').locator('.ai-pick-route')).toHaveText(['cloudflare-ai-gateway', 'openrouter']);
+	await expect(group('Mistral').locator('.ai-pick-name')).toHaveText(['Large 3 Instruct 2512 Preview']);
+	await expect(group('腾讯混元').locator('.ai-pick-name')).toHaveText(['Hy4']);
+	await expect(group('Cloudflare').locator('.ai-pick-name')).toHaveText(['Beam']);
+	await expect(group('Cloudflare').locator('.ai-pick-route')).toHaveCount(0);
+	await expect(group('其他').locator('.ai-pick-name')).toHaveText(['Big Pickle', 'Ember 1']);
+	// Each maker's logo; the square, only for those no one's.
+	await expect(picker.locator('.ai-pick .ai-logo svg')).toHaveCount(7);
+	await expect(picker.locator('.ai-pick .ai-logo.is-none')).toHaveCount(2);
+	const shots = process.env.E2E_LOGO_SHOTS;
+	if (shots) {
+		await picker.screenshot({ path: join(shots, 'model-menu-light.png') });
+		await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+		await picker.screenshot({ path: join(shots, 'model-menu-dark.png') });
+		await picker.locator('.ai-picker-list').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+		await picker.screenshot({ path: join(shots, 'model-menu-dark-end.png') });
+		await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+	}
+	// Found by its maker's name too.
+	await picker.getByRole('textbox', { name: '搜索模型' }).fill('meta');
+	await expect(picker.locator('.ai-pick .ai-pick-name')).toHaveText(['Muse Spark', 'Llama 4 Maverick']);
+});
