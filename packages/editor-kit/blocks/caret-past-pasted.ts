@@ -1,5 +1,8 @@
-import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
+import type { Node as ProseMirrorNode, ResolvedPos } from '@milkdown/prose/model';
 import { Plugin, Selection, TextSelection } from '@milkdown/prose/state';
+import { $prose } from '@milkdown/utils';
+
+import { isFormulaBlock } from '../math/formula-block.ts';
 
 /**
  * A block that opens when the caret comes into it (a formula's editor, a molecule's sheet), pasted or dropped: the
@@ -38,3 +41,59 @@ export function caretPastPasted(opensOnCaret: (node: ProseMirrorNode) => boolean
 		},
 	});
 }
+
+/** The depth of the table, or the block of code, the position is in (the outermost); null for none. */
+function inTableOrCode($pos: ResolvedPos): number | null {
+	for (let depth = 1; depth <= $pos.depth; depth++) {
+		const node = $pos.node(depth);
+		if (node.type.spec.tableRole === 'table') return depth;
+		// A formula is caretPastPasted's (its editor kept shut); a block drawn as one unit (a molecule) is no code to write in.
+		if (node.isTextblock && node.type.spec.code && !node.isAtom && !isFormulaBlock(node)) return depth;
+	}
+	return null;
+}
+
+/**
+ * A table or a block of code that ends what is pasted (columns, a sheet's or a page's table, Markdown ending in a
+ * fence, code from VS Code): the caret in the line after it, one made if there is none, as Google Docs leaves it.
+ * A paste ends with the caret at the end of what came in, which for these is their last cell or line: words typed on
+ * went into the cell, and a second table pasted went over the first from there. Pasted where the caret already was in
+ * a table or code (cells into the cells, smart-paste.ts; lines into code), the caret stays.
+ */
+export function caretPastPastedBlocks(): Plugin {
+	let pasting = false;
+	return new Plugin({
+		view(view) {
+			const began = () => {
+				pasting = true;
+				// Taken by nobody (nothing came in): forgotten.
+				setTimeout(() => (pasting = false));
+			};
+			// On the DOM event, capturing: the article's paste (smart-paste.ts) takes columns on it, ahead of the plugins'
+			// handlers after its own; Milkdown's clipboard plugin dispatches without ProseMirror's `uiEvent`.
+			view.dom.addEventListener('paste', began, true);
+			return { destroy: () => view.dom.removeEventListener('paste', began, true) };
+		},
+		appendTransaction(transactions, before, state) {
+			const pasted = transactions.some((tr) => tr.docChanged && (pasting || tr.getMeta('uiEvent') === 'paste'));
+			if (!pasted) return null;
+			pasting = false;
+			const { selection } = state;
+			if (!(selection instanceof TextSelection) || !selection.empty) return null;
+			const depth = inTableOrCode(selection.$from);
+			if (depth === null || inTableOrCode(before.selection.$from) !== null) return null;
+			const after = selection.$from.after(depth);
+			const $after = state.doc.resolve(after);
+			const tr = state.tr;
+			if ($after.nodeAfter?.type.name !== 'paragraph') {
+				const paragraph = state.schema.nodes.paragraph;
+				if (!paragraph || !$after.parent.canReplaceWith($after.index(), $after.index(), paragraph)) return null;
+				tr.insert(after, paragraph.create());
+			}
+			return tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView();
+		},
+	});
+}
+
+/** caretPastPastedBlocks for an editor: the article's and the AI's input. */
+export const caretPastPastedBlocksPlugin = $prose(() => caretPastPastedBlocks());

@@ -173,6 +173,14 @@ export function intoCode(direction: -1 | 1) {
 		const code = direction < 0 ? $edge.nodeBefore : $edge.nodeAfter;
 		if (!code?.isTextblock || !code.type.spec.code || isFormulaBlock(code)) return false;
 		const codePos = direction < 0 ? $edge.pos - code.nodeSize : $edge.pos;
+		// A fence drawn as one unit (atom: a molecule, a job, a database), its source edited elsewhere: selected whole, as
+		// a click selects it. A caret put in its text opened a molecule's sheet at once, which took the keys; ↑↓ again go
+		// on past it (ProseMirror's own, from a selected node).
+		if (code.isAtom) {
+			if (!NodeSelection.isSelectable(code)) return false;
+			dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, codePos)).scrollIntoView());
+			return true;
+		}
 		const dom = view.nodeDOM(codePos);
 		if (!(dom instanceof HTMLElement)) return false;
 		const offset = codeOffsetAt(dom, code.textContent, direction, view.coordsAtPos($at.pos).left);

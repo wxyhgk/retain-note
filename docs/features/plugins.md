@@ -39,9 +39,9 @@
 - **测试**：`tests/e2e/chemistry.spec.ts`、`tests/e2e/slash-menu.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`、`plugins/chemistry/test/science-slash-menu.test.ts`、`plugins/chemistry/test/build.test.ts`、`packages/science/test/parsers.test.ts`、`packages/science/test/rendering.test.ts`
 
 ### 结构的窗口：「结构」和「源码」两个页签
-- **怎么用**：单击选中化学块（不打开东西）；双击、按回车或点块上的「编辑」打开它的窗口：「结构」页签里画或改结构，「源码」页签里直接写，旁边边写边预览。关窗口时块是空的就自动删掉（像 Notion）。
-- **代码**：`plugins/chemistry/science-sheet.ts`（`openScienceSheet`）、`plugins/chemistry/crepe-science-block.ts`
-- **测试**：`tests/e2e/chemistry.spec.ts`
+- **怎么用**：单击或用方向键走到化学块，整块选中（不打开东西），再按方向键接着走；双击、按回车或点块上的「编辑」打开它的窗口；斜杠菜单新建的块直接打开：「结构」页签里画或改结构，「源码」页签里直接写，旁边边写边预览。关窗口时块是空的就自动删掉（像 Notion）。
+- **代码**：`plugins/chemistry/science-sheet.ts`（`openScienceSheet`）、`plugins/chemistry/crepe-science-block.ts`、`packages/editor-kit/blocks/block-edges.ts`（`intoCode`）
+- **测试**：`tests/e2e/chemistry.spec.ts`、`tests/e2e/editor-caret.spec.ts`
 
 ### 平面结构编辑器（Structura）
 - **怎么用**：SMILES 或 2D 的 SDF/MOL 块，打开窗口的「结构」页签就是结构式编辑器（chem-structura），画好的结构写回块里：SMILES 写回 SMILES，SMILES 写不下的（如通用基团）改成 SDF；SDF 块写回 MOL。编辑器的菜单、弹框都在窗口里正常能点。
