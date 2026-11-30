@@ -680,7 +680,11 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				addInlineFormulaItem(builder as unknown as Parameters<typeof addInlineFormulaItem>[0]);
 				addSearchWords(builder);
 			},
-			slashMenu: { triggers: SLASH_TRIGGERS, inlineTriggers: SLASH_INLINE_TRIGGERS },
+			slashMenu: {
+				triggers: SLASH_TRIGGERS,
+				inlineTriggers: SLASH_INLINE_TRIGGERS,
+				emptyText: (query: string) => t('没有找到「{query}」', { query }),
+			},
 			textGroup: {
 				label: t('文本'),
 				text: { label: t('正文') },

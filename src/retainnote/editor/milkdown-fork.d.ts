@@ -54,11 +54,11 @@ declare module '@milkdown/crepe/feature/block-edit' {
 	>;
 	/**
 	 * The block edit feature's config, with `buildBlockMenu`, the slash menu's
-	 * `triggers` and its items' `keywords` (block-edit/index.ts, menu/utils.ts).
+	 * `triggers` and `emptyText` and its items' `keywords` (block-edit/index.ts, menu/utils.ts).
 	 */
 	export type ForkBlockEditFeatureConfig = Omit<BlockEditFeatureConfig, 'slashMenu'> & {
 		buildBlockMenu?: BuildBlockMenu;
-		slashMenu?: BlockEditFeatureConfig['slashMenu'] & { triggers?: string[]; inlineTriggers?: string[] };
+		slashMenu?: BlockEditFeatureConfig['slashMenu'] & { triggers?: string[]; inlineTriggers?: string[]; emptyText?: (query: string) => string };
 	};
 	/** packages/crepe/src/feature/block-edit/menu/api.ts */
 	export type MenuPlace = 'turn' | 'below' | 'inline';

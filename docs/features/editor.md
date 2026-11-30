@@ -81,9 +81,9 @@
 ## 斜杠菜单
 
 ### 打开斜杠菜单、按拼音和英文找
-- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项写着它是做什么的、Markdown 里怎么写。在列表项里用也行。
-- **代码**：`src/retainnote/editor/slash-search.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 BlockEdit 配置）
-- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
+- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项写着它是做什么的、Markdown 里怎么写。在列表项里用也行。搜不到时菜单不消失，显示「没有找到「…」」（不能选），删字回到搜得到时列表回来；接着打空格、↩ 照常写字，菜单关掉。菜单开着时（包括「没有找到」）Esc 只关菜单，打的 `/…` 和光标都不动，不会变成整块选中。
+- **代码**：`src/retainnote/editor/slash-search.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 BlockEdit 配置，`slashMenu.emptyText`）；菜单本身在 fork 里：`third_party/milkdown/packages/crepe/src/feature/block-edit/menu/`（`component.tsx`、`index.ts`）
+- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
 - **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、链接到页面，以及插件的块（数据库、化学、计算……见 [plugins.md](plugins.md)）。
