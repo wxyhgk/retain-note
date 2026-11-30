@@ -234,13 +234,21 @@ test('显示方式 › 新窗口: the AI answers in a window of its own with the
 	await expect(side).toBeHidden();
 	const there = own.locator('.ai-pane');
 	await expect(there.locator('.ai-user .ai-bubble')).toHaveText('几块 侧边');
-	await expect(there.locator('.ai-context .ai-chip-label')).toHaveCount(0);
+	// The article open in the RetainNote shown above the input, as in the side (the live chip: not attached by itself,
+	// nothing was sent with what was said there).
+	await expect(there.locator('.ai-context .ai-chip-label')).toHaveText('RetainNote 测试夹具');
+	await expect(there.locator('.ai-user-context')).toHaveCount(0);
+	// 问这篇 in the RetainNote: attached here (the chip the same; the input given the keys once it is), sent with what is
+	// said next.
+	await own.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name: '问这篇', exact: true }).click();
+	await expect.poll(() => own.evaluate(() => Boolean(document.activeElement?.closest('.ai-input')))).toBe(true);
 	await expect(there.locator('.ai-context .ai-chip-label')).toHaveText('RetainNote 测试夹具');
 	await there.locator('.ai-input .ProseMirror').fill('接着说');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(there.locator('.ai-message').last()).toHaveText('结论是这样的。');
+	await expect(there.locator('.ai-user-context').last()).toContainText('RetainNote 测试夹具');
 
 	// Shut: back in the side, the conversation as it went on.
 	await own.close();

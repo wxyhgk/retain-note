@@ -286,6 +286,8 @@ const NEAR_END = 40;
 const TO_END_FOR = 3000;
 /** Where a conversation is opened, unless where it was read is kept: its end (the same each time: a new one, react-virtuoso puts it there again). */
 const AT_END = { index: 'LAST', align: 'end' } as const;
+/** A conversation opened again: how many frames the row it was read at is waited for (not on the page by then, let be). */
+const SETTLE_WAIT = 120;
 /*
  * What react-virtuoso is given, the same at each render (the conversation is drawn again as it is scrolled, as each word
  * comes, as its scroller is taken): given anew as it opened a long conversation, its rows were drawn 200 ms later.
@@ -625,23 +627,39 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		sticking.current?.leave();
 		virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
 		let frame = 0;
+		// Put right in each of a few frames with the row on the page. The first ones may not have it yet, the list still
+		// measuring: those counted apart, in frames, not time (a busy computer's frame can take a second or more: given
+		// up after so long, the row came after and the conversation was left at its start).
 		let tries = 0;
+		let waited = 0;
+		const finish = () => {
+			cancelAnimationFrame(frame);
+			scroller.removeEventListener('wheel', finish);
+			scroller.removeEventListener('touchmove', finish);
+			at.done = true;
+			restoring.current = false;
+		};
 		const settle = () => {
 			const element = scroller.querySelector<HTMLElement>(`[data-index="${openIndex}"]`);
 			if (element) {
 				const into = scroller.getBoundingClientRect().top - element.getBoundingClientRect().top;
 				if (Math.abs(into - offsetInto) > 1) scroller.scrollTop += offsetInto - into;
-			} else virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
-			tries += 1;
-			if (tries < 8) frame = requestAnimationFrame(settle);
-			else {
-				at.done = true;
-				restoring.current = false;
+				tries += 1;
+			} else {
+				virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
+				waited += 1;
 			}
+			if (tries < 8 && waited < SETTLE_WAIT) frame = requestAnimationFrame(settle);
+			else finish();
 		};
+		// Scrolled by the reader meanwhile: where they go.
+		scroller.addEventListener('wheel', finish, { passive: true });
+		scroller.addEventListener('touchmove', finish, { passive: true });
 		frame = requestAnimationFrame(settle);
 		return () => {
 			cancelAnimationFrame(frame);
+			scroller.removeEventListener('wheel', finish);
+			scroller.removeEventListener('touchmove', finish);
 			restoring.current = false;
 		};
 	}, [scroller, openIndex, conversation?.id]);
