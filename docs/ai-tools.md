@@ -52,13 +52,20 @@ RetainNote 的终端里直接有 `retainnote` 命令（`bin/retainnote`）。在
 node bin/retainnote.mjs <命令> [--参数 值 …]
 # 或
 npm run retainnote -- <命令> [--参数 值 …]
+# 已将 bin/ 加入 PATH 时
+retainnote <命令> [--参数 值 …]
 ```
 
 - `retainnote help`：列出全部命令；`retainnote help <命令>`：看它的参数。
+- `retainnote <命令> --help` 与 `retainnote --version`：查看命令帮助和版本；`retainnote commands --json`：输出机器可读的命令清单及 JSON Schema。
 - 参数写成 `--名字 值` 或 `--名字=值`。
 - 值写 `-`：从标准输入读；写 `@路径`：读那个文件。长正文这样传。
+- `create-page --idempotency-key <key>`：安全重试同一条创建请求，重复请求返回原结果；重试时必须保持其他参数相同。
+- `tell-author` 默认只输出预览，不会发送消息或 QQ 通知。确认发送时显式添加 `--yes`。
 - 标签这类列表：用逗号分开，或者把参数写几次。
-- 成功时结果（JSON）打在标准输出，退出码 0；出错时 `{"error": "…"}` 打在标准错误，退出码 1。
+- 成功时结果（JSON）打在标准输出，退出码 0；出错时 `{"error":"…","code":"…","hint":"…"}` 打在标准错误。未知命令退出码 2，其他错误退出码 1。
+
+`bin/retainnote` 可执行脚本支持软链接安装，并通过当前 `PATH` 查找 Node.js。由 GUI 或受限进程启动且找不到 Node 时，可设置 `RETAINNOTE_NODE` 指向 Node 可执行文件。
 
 例子：
 
