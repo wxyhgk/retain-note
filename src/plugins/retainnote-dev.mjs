@@ -184,7 +184,11 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// Their code as it was before an AI changed it, in the RetainNote's cache (out of git).
 			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.retainnote-cache', 'app-checkpoints'));
 			const appPackages = new AppPackages(resolve(privateRoot, 'app-packages'));
-			const tasks = new Tasks();
+			const tasks = new Tasks({
+				stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'),
+				warn: (message) => server.config.logger.warn(`[retainnote] ${message}`),
+			});
+			await tasks.ready;
 			/** Where this server is, once it listens. */
 			const ownUrl = () => {
 				const address = server.httpServer?.address();
@@ -296,6 +300,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				ai.stop();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
+				void tasks.flush();
 				void plugins.then((kernel) => kernel.dispose());
 				void remote.stop();
 			});

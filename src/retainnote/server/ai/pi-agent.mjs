@@ -10,6 +10,7 @@ import { createRetainNoteOps } from '../../ops/retainnote-ops.mjs';
 import { PI_PROVIDERS } from './panel-models.mjs';
 import { articleGuard } from './article-guard.mjs';
 import { capabilityTools } from './capability-tools.mjs';
+import { toolTextResult } from './tool-result-policy.mjs';
 import { sandboxedBash } from './bash-sandbox.mjs';
 import { protectedFileCall } from './protected-files.mjs';
 import { fileWorkspace } from '@blog/agents/attachments.mjs';
@@ -92,9 +93,6 @@ const operationNames = () => ({
 	git_status: t('看 git 状态'), list_history: t('看历史版本'), read_history: t('读历史版本'), search_drive: t('搜资料库'), show_picture: t('给作者看图'),
 	clip_url: t('剪藏网页'), web_fetch: t('读网页'), web_search: t('搜网页'), read_conversation: t('读对话'), tell_author: t('告诉作者'),
 });
-/** What an operation's result says, at most so long (the rest left out, said so). */
-const RESULT_KEPT = 60_000;
-
 /**
  * The RetainNote's operations as pi's tools, on the project `cwd` (blog/) is in; and show_picture. `env`: its
  * conversation's (which it is, the RetainNote's address: tell_author's defaults).
@@ -112,7 +110,7 @@ function retainnoteTools(cwd, env = {}) {
 			ops ??= createRetainNoteOps({ root, conversation: env.RETAINNOTE_CONVERSATION || null, url: env.RETAINNOTE_URL || null });
 			const result = await operation.run(ops, params ?? {});
 			const text = typeof result === 'string' ? result : JSON.stringify(result ?? null, null, 2);
-			return { content: [{ type: 'text', text: text.length > RESULT_KEPT ? `${text.slice(0, RESULT_KEPT)}\n…（太长，后面的省略了）` : text }], details: undefined }; // i18n-ignore: for the AI
+			return toolTextResult(text); // i18n-ignore: for the AI
 		},
 	}));
 	const picture = {
