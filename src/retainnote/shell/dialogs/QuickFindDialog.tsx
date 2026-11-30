@@ -415,7 +415,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 						type="button"
 						aria-pressed={meaning}
 						title={t('按意思搜（Tab）：不要求字面一样，找意思相近的段落')}
-						className="h-6 flex-none rounded-md border px-2 text-xs text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+						className="h-6 flex-none rounded-md border border-input px-2 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
 						onClick={() => {
 							toggleMeaning();
 							document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();

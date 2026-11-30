@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip, Plus } from 'lucide-react';
+import { ArrowUp, ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip, Plus, Square, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { cn } from '@retainnote/lib/utils';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { EffortMenu, ModelMenu } from './ModelMenu';
+import { AgentMenu, EffortMenu, ModelMenu } from './ModelMenu';
 import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { blocksReady, observePluginBlocks } from '../../plugins';
@@ -45,7 +45,7 @@ function Usage({ used, canCompact, onCompact }: { used: NonNullable<Conversation
 	const ring = 2 * Math.PI * 6;
 	return (
 		<button type="button" className={cn('ai-usage-ring', full && 'is-full')} title={detail} aria-label={detail} onClick={() => full && canCompact && onCompact()}>
-			<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+			<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
 				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
 				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
 			</svg>
@@ -78,7 +78,7 @@ function ArticleChip({ label, page, attached, alsoSelection = false, onAttach, o
 					<PageIcon page={page} />
 					<span className="ai-page-title">{label}</span>
 				</button>
-				{onHide && <button type="button" className="ai-chip-remove" aria-label={t('不显示{label}', { label })} title={t('不显示{label}', { label })} onClick={onHide}>×</button>}
+				{onHide && <button type="button" className="ai-chip-remove" aria-label={t('不显示{label}', { label })} title={t('不显示{label}', { label })} onClick={onHide}><X aria-hidden /></button>}
 			</span>
 		);
 	}
@@ -88,7 +88,7 @@ function ArticleChip({ label, page, attached, alsoSelection = false, onAttach, o
 				<Paperclip className="ai-article-clip" aria-hidden />
 			</button>
 			<PageChip page={page} label={label} title={t('{title}：发出时会带上这篇', { title: label })} />
-			<button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onLeaveOut}>×</button>
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onLeaveOut}><X aria-hidden /></button>
 		</span>
 	);
 }
@@ -98,7 +98,7 @@ function SelectionChip({ label, text, attached, onJump, onRemove }: { label: str
 	return (
 		<span className={cn('ai-chip ai-selection-chip', attached && 'is-attached')} data-attached={String(attached)}>
 			<button type="button" className="ai-chip-label" title={text} onClick={onJump}>{label}</button>
-			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} title={t('不带上选中的内容')} onClick={onRemove}>×</button>
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} title={t('不带上选中的内容')} onClick={onRemove}><X aria-hidden /></button>
 		</span>
 	);
 }
@@ -222,7 +222,7 @@ function PasteChip({ paste, onSave, onInline, onRemove }: { paste: string; onSav
 					</button>
 				</PopoverTrigger>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上粘贴的内容')} onClick={onRemove}>
-					×
+					<X aria-hidden />
 				</button>
 			</span>
 			<PopoverContent bare className="ai-paste-editor" side="top" align="start" sideOffset={8} collisionPadding={12} aria-label={t('粘贴的内容')}>
@@ -268,7 +268,7 @@ function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; 
 				{paused ? t('继续') : t('暂停')}
 			</button>
 			<button type="button" className="ai-chip-remove" aria-label={t('清除目标')} title={t('清除目标')} onClick={() => actions.goal('clear')}>
-				×
+				<X aria-hidden />
 			</button>
 		</div>
 	);
@@ -313,6 +313,13 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	/** What the AI waits for the author to answer above the input: what is typed goes to it (panel-state.ts answerTyped). */
 	const asking = waitingAsk(conversation, state.items);
 	const root = useRef<HTMLDivElement>(null);
+	/** The paperclip's file chooser (hidden: the paperclip opens it). */
+	const fileInput = useRef<HTMLInputElement>(null);
+	/**
+	 * What goes at the first row's right end: room kept there for asking several AIs at once (同时问几个 AI, its choice
+	 * of AIs and models), none yet.
+	 */
+	const rowEnd: ReactNode[] = [];
 	/**
 	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
 	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
@@ -404,7 +411,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			<span key={picture.id} className="ai-chip ai-picture-chip">
 				<img src={picture.url} alt={t('图片')} />
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上这张图')} onClick={() => actions.removePicture(picture.id)}>
-					×
+					<X aria-hidden />
 				</button>
 			</span>,
 		);
@@ -416,7 +423,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				<Paperclip aria-hidden />
 				<span className="ai-chip-label">{attachment.file.name}</span>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上 {name}', { name: attachment.file.name })} onClick={() => actions.removeFile(attachment.id)}>
-					×
+					<X aria-hidden />
 				</button>
 			</span>,
 		);
@@ -433,7 +440,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				<MessageCircle aria-hidden />
 				<span className="ai-chip-label">{t('对话：{title}', { title: chat.title || t('新对话') })}</span>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上对话「{title}」', { title: chat.title || t('新对话') })} onClick={() => actions.unnameChat(chat.id)}>
-					×
+					<X aria-hidden />
 				</button>
 			</span>,
 		);
@@ -689,7 +696,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 								{t('立刻发')}
 							</button>
 							<button type="button" className="ai-chip-remove" aria-label={t('取回这句')} title={t('取回这句')} onClick={() => actions.unqueue(said.id)}>
-								×
+								<X aria-hidden />
 							</button>
 						</div>
 					))}
@@ -700,16 +707,12 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				<div key={at} className="ai-quote-row">
 					<Markdown className="ai-quote" text={quote} />
 					<button type="button" className="ai-chip-remove" aria-label={t('不引用这段')} onClick={() => actions.unquote(at)}>
-						×
+						<X aria-hidden />
 					</button>
 				</div>
 			))}
 			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
 			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
-			{/* What is attached or currently available as context: small chips above the input. */}
-			<div className="ai-context" hidden={!chips.length}>
-				{chips}
-			</div>
 			{commands.length > 0 && !choices.length && (
 				<div className="ai-mention-menu" role="listbox" aria-label={t('命令')}>
 					{commands.map((entry, index) => (
@@ -762,54 +765,90 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					))}
 				</div>
 			)}
-			<PromptInput
-				draft={draft}
-				editor={editor}
-				handlers={handlers}
-				onReady={(made) => setInsertables(made.insertables)}
-				// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
-				// article (a word in between goes alone), said once it is done.
-				// A card waiting above it: that answered first (a question that takes words: what is written here is its answer).
-				placeholder={
-					asking
-						? asking.kind === 'question' && ownWordsField(asking.schema)
-							? t('先回答上面的问题：可以在这里写你的回答（Enter）')
-							: asking.kind === 'question'
-								? t('先回答上面的问题，再说别的')
-								: t('先回答上面的卡片：点「允许」或「拒绝」')
-						: running
-							? conversation?.canSteer && !note
-								? t('插话：它会尽快看到（Enter）')
-								: t('排队：它做完这一轮就发（Enter）')
-							: t('问点什么…')
-				}
-			/>
-			<div className="ai-composer-bar">
-				{/* A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes. */}
-				{insertables.length > 0 && (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<button type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
-								<Hexagon aria-hidden />
-							</button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent side="top" align="start" className="ai-menu">
-							<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
-							{insertables.map((entry) => (
-								<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
-									<span>{entry.label}</span>
-									{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
-								</DropdownMenuItem>
-							))}
-						</DropdownMenuContent>
-					</DropdownMenu>
-				)}
-				<span className="ai-usage">{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}</span>
-				{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
-				<ModelMenu state={state} actions={actions} />
-				<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
-					{running ? '■' : '↑'}
-				</button>
+			{/*
+			 * One box of three rows (the author's: 「文章+附件+多 agent／输入框／agent 选择，模型选择，思考强度选择，发送按钮」):
+			 * what goes with what is said and the ways to add to it; the input; which AI, its model, how hard it thinks, and
+			 * at the right how full its context is and 发送.
+			 */}
+			<div className="ai-composer-box">
+				<div className="ai-composer-top">
+					{/* What is attached or currently available as context: small chips, then the ways to add more. */}
+					<div className="ai-context">
+						{chips}
+						<button type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
+							<Paperclip aria-hidden />
+						</button>
+						<input
+							ref={fileInput}
+							type="file"
+							multiple
+							className="ai-attach-file"
+							tabIndex={-1}
+							aria-hidden
+							onChange={(event) => {
+								const given = [...(event.currentTarget.files ?? [])];
+								event.currentTarget.value = '';
+								if (given.length) void actions.addFiles(given);
+							}}
+						/>
+						{/* A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes. */}
+						{insertables.length > 0 && (
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<button type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
+										<Hexagon aria-hidden />
+									</button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent side="top" align="start" className="ai-menu">
+									<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
+									{insertables.map((entry) => (
+										<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
+											<span>{entry.label}</span>
+											{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
+										</DropdownMenuItem>
+									))}
+								</DropdownMenuContent>
+							</DropdownMenu>
+						)}
+					</div>
+					{/* At the row's right end: what is to come there (同时问几个 AI), none yet. */}
+					{rowEnd.length > 0 && <div className="ai-composer-top-end">{rowEnd}</div>}
+				</div>
+				<PromptInput
+					draft={draft}
+					editor={editor}
+					handlers={handlers}
+					onReady={(made) => setInsertables(made.insertables)}
+					// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
+					// article (a word in between goes alone), said once it is done.
+					// A card waiting above it: that answered first (a question that takes words: what is written here is its answer).
+					placeholder={
+						asking
+							? asking.kind === 'question' && ownWordsField(asking.schema)
+								? t('先回答上面的问题：可以在这里写你的回答（Enter）')
+								: asking.kind === 'question'
+									? t('先回答上面的问题，再说别的')
+									: t('先回答上面的卡片：点「允许」或「拒绝」')
+							: running
+								? conversation?.canSteer && !note
+									? t('插话：它会尽快看到（Enter）')
+									: t('排队：它做完这一轮就发（Enter）')
+								: t('问点什么…')
+					}
+				/>
+				<div className="ai-composer-bar">
+					<div className="ai-composer-choices">
+						<AgentMenu state={state} actions={actions} />
+						<ModelMenu state={state} actions={actions} />
+						{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+					</div>
+					<div className="ai-composer-end">
+						{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}
+						<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
+							{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
+						</button>
+					</div>
+				</div>
 			</div>
 		</div>
 	);

@@ -10,8 +10,8 @@
 	gap: 12px;
 	margin: 0.6em 0;
 	padding: 10px 14px;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 10px;
+	border: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 10px);
 	background: var(--surface, transparent);
 	line-height: 1.4;
 }
@@ -59,7 +59,7 @@
 .file-link,
 .pm-file-mention {
 	padding: 0.08em 0.32em;
-	border-radius: 4px;
+	border-radius: var(--retainnote-radius-xs, 4px);
 	background: rgba(var(--gray-light), 0.6);
 	color: rgb(var(--black));
 	text-decoration: none;

@@ -232,10 +232,10 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 						about={dream.model ? t('夜里 3 点左右拿当天的对话和最近改过的笔记把记忆过一遍：错的、过时的、重复的、该记的，还有从笔记里看出的你在做什么、怎么做，提成建议，每条附上对话或笔记里的原话；你同意了才改。用 {service} 的 {model}，很便宜。', { service: dream.model.service, model: dream.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不整理。')}
 						more={
 							<span className="mt-1 flex flex-wrap items-center gap-2">
-								<span id="memory-last-run" className={cn('text-xs text-muted-foreground', dream.lastRun?.status === 'failed' && !dream.running && 'text-destructive')}>
+								<span id="memory-last-run" className={cn('text-(length:--retainnote-fs-caption) text-muted-foreground', dream.lastRun?.status === 'failed' && !dream.running && 'text-destructive')}>
 									{dream.running ? t('正在整理…') : dream.lastRun ? lastRunText(dream.lastRun) : t('还没有整理过。')}
 								</span>
-								<Button id="memory-dream-run" type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" disabled={!dream.model || dream.running} onClick={() => void runMemoryDream().then(setDream, (error: unknown) => failed(error, t('没能开始整理')))}>
+								<Button id="memory-dream-run" type="button" variant="outline" size="sm" className="h-6 px-2 text-(length:--retainnote-fs-caption)" disabled={!dream.model || dream.running} onClick={() => void runMemoryDream().then(setDream, (error: unknown) => failed(error, t('没能开始整理')))}>
 									{dream.running ? t('整理中…') : t('现在整理')}
 								</Button>
 							</span>
@@ -266,15 +266,15 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 						<div className="flex items-center gap-2">
 							<input
 								id="memory-search"
-								className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus:border-ring"
+								className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) outline-none placeholder:text-muted-foreground focus:border-ring"
 								placeholder={t('搜索记忆')}
 								value={query}
 								onChange={(event) => setQuery(event.target.value)}
 							/>
-							<Button id="memory-unconfirmed" type="button" variant={unconfirmedOnly ? 'secondary' : 'ghost'} size="sm" className="h-8 text-xs" aria-pressed={unconfirmedOnly} onClick={() => setUnconfirmedOnly(!unconfirmedOnly)}>
+							<Button id="memory-unconfirmed" type="button" variant={unconfirmedOnly ? 'secondary' : 'ghost'} size="sm" className="h-8 text-(length:--retainnote-fs-caption)" aria-pressed={unconfirmedOnly} onClick={() => setUnconfirmedOnly(!unconfirmedOnly)}>
 								{t('待确认（{count}）', { count: unconfirmed })}
 							</Button>
-							<Button id="memory-new-file" type="button" variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={() => setNaming('')}>
+							<Button id="memory-new-file" type="button" variant="ghost" size="sm" className="h-8 gap-1 text-(length:--retainnote-fs-caption)" onClick={() => setNaming('')}>
 								<FilePlus2 aria-hidden className="size-3.5" />
 								{t('新建文件')}
 							</Button>
@@ -289,9 +289,9 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 							/>
 						)}
 						{files === null ? (
-							<p className="text-[13px] text-muted-foreground">{t('正在读…')}</p>
+							<p className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('正在读…')}</p>
 						) : !files.length ? (
-							<p id="memory-empty" className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] leading-relaxed text-muted-foreground">
+							<p id="memory-empty" className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-(length:--retainnote-fs-ui) leading-relaxed text-muted-foreground">
 								{t('还没有记忆。AI 在对话里学到以后用得上、笔记里又没写的东西（你的偏好、项目做到哪、试出来的经验），会记在这里。')}
 							</p>
 						) : (
@@ -310,10 +310,10 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 /** A setting: its name and what it does on the left, its switch on the right. */
 function Row({ id, title, about, more, children }: { id: string; title: string; about: string; more?: ReactNode; children: ReactNode }) {
 	return (
-		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
 			<div className="grid min-w-0 gap-0.5">
-				<strong className="text-[13px] font-semibold text-accent-foreground">{title}</strong>
-				<span className="text-xs leading-normal text-muted-foreground">{about}</span>
+				<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</strong>
+				<span className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{about}</span>
 				{more}
 			</div>
 			<span className="pt-0.5">{children}</span>
@@ -323,7 +323,7 @@ function Row({ id, title, about, more, children }: { id: string; title: string; 
 
 function Tab({ id, shown, onClick, children }: { id: string; shown: boolean; onClick(): void; children: ReactNode }) {
 	return (
-		<button id={id} type="button" role="tab" aria-selected={shown} className={cn('-mb-px border-b-2 border-transparent px-2.5 pb-2 text-[13px] text-muted-foreground hover:text-foreground', shown && 'border-foreground font-medium text-foreground')} onClick={onClick}>
+		<button id={id} type="button" role="tab" aria-selected={shown} className={cn('-mb-px border-b-2 border-transparent px-2.5 pb-2 text-(length:--retainnote-fs-ui) text-muted-foreground hover:text-foreground', shown && 'border-foreground font-medium text-foreground')} onClick={onClick}>
 			{children}
 		</button>
 	);
@@ -359,7 +359,7 @@ function SourceLink({ id, sources }: { id: string; sources: Sources }) {
 /** A small icon button of a row, there when the row is hovered. */
 function RowAction({ label, onClick, children, className }: { label: string; onClick(): void; children: ReactNode; className?: string }) {
 	return (
-		<button type="button" aria-label={label} title={label} className={cn('grid size-6 place-items-center rounded text-muted-foreground hover:bg-[var(--retainnote-fill-2)] hover:text-foreground', className)} onClick={onClick}>
+		<button type="button" aria-label={label} title={label} className={cn('grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground', className)} onClick={onClick}>
 			{children}
 		</button>
 	);
@@ -378,11 +378,11 @@ function Proposals({ dream, flashed, sources, answered, said, failed }: { dream:
 		else said(accept ? t('已改好') : t('已去掉'));
 	}
 	return (
-		<section id="memory-proposals" aria-label={t('整理的建议')} className={cn('grid gap-2 rounded-lg transition-colors', flashed && 'bg-[var(--retainnote-fill-2)]')}>
+		<section id="memory-proposals" aria-label={t('整理的建议')} className={cn('grid gap-2 rounded-lg transition-colors', flashed && 'bg-accent')}>
 			<div className="flex items-center justify-between gap-3">
-				<h3 className="text-[13px] font-semibold text-accent-foreground">{t('整理的建议，等你看（{count}）', { count: dream.proposals.length })}</h3>
+				<h3 className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{t('整理的建议，等你看（{count}）', { count: dream.proposals.length })}</h3>
 				{dream.proposals.length > 1 && (
-					<Button id="memory-accept-all" type="button" variant="outline" size="sm" className="h-7 text-xs" disabled={busy} onClick={() => void answer(dream.proposals, true)}>
+					<Button id="memory-accept-all" type="button" variant="outline" size="sm" className="h-7 text-(length:--retainnote-fs-caption)" disabled={busy} onClick={() => void answer(dream.proposals, true)}>
 						{t('全部同意')}
 					</Button>
 				)}
@@ -391,22 +391,22 @@ function Proposals({ dream, flashed, sources, answered, said, failed }: { dream:
 				{dream.proposals.map((proposal) => (
 					<li key={proposal.id} className="memory-proposal grid gap-1.5 rounded-lg border border-border px-3 py-2.5" data-proposal={proposal.id}>
 						<div className="flex items-baseline justify-between gap-3">
-							<span className="min-w-0 text-[13px] text-accent-foreground">
-								<span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{ACTION[proposal.action]()}</span>
-								<span className="mr-2 text-xs text-muted-foreground">{fileName(proposal.file)}</span>
+							<span className="min-w-0 text-(length:--retainnote-fs-ui) text-accent-foreground">
+								<span className="mr-2 rounded-xs bg-(--retainnote-hover) px-1.5 py-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{ACTION[proposal.action]()}</span>
+								<span className="mr-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{fileName(proposal.file)}</span>
 								<span className="memory-proposal-why">{proposal.why}</span>
 							</span>
 							<span className="flex flex-none gap-1">
-								<Button type="button" variant="ghost" size="sm" className="memory-reject h-7 px-2 text-xs" disabled={busy} onClick={() => void answer([proposal], false)}>
+								<Button type="button" variant="ghost" size="sm" className="memory-reject h-7 px-2 text-(length:--retainnote-fs-caption)" disabled={busy} onClick={() => void answer([proposal], false)}>
 									{t('不要')}
 								</Button>
-								<Button type="button" variant="outline" size="sm" className="memory-accept h-7 px-2 text-xs" disabled={busy} onClick={() => void answer([proposal], true)}>
+								<Button type="button" variant="outline" size="sm" className="memory-accept h-7 px-2 text-(length:--retainnote-fs-caption)" disabled={busy} onClick={() => void answer([proposal], true)}>
 									{t('同意')}
 								</Button>
 							</span>
 						</div>
 						<Lines removed={proposal.old ? proposal.old.split('\n') : []} added={proposal.new ? proposal.new.split('\n') : []} />
-						<p className="memory-proposal-evidence text-xs leading-relaxed text-muted-foreground">
+						<p className="memory-proposal-evidence text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
 							{t('依据：「{words}」', { words: proposal.evidence })}
 							<span className="ml-1">{proposal.source === 'memory' ? t('（记忆里原有的）') : <SourceLink id={proposal.source} sources={sources} />}</span>
 						</p>
@@ -421,7 +421,7 @@ function Proposals({ dream, flashed, sources, answered, said, failed }: { dream:
 function Lines({ removed, added }: { removed: string[]; added: string[] }) {
 	if (!removed.length && !added.length) return null;
 	return (
-		<div className="memory-lines grid overflow-x-auto rounded-md bg-muted/60 px-2.5 py-1.5 text-xs leading-relaxed">
+		<div className="memory-lines grid overflow-x-auto rounded-md bg-(--retainnote-card) px-2.5 py-1.5 text-(length:--retainnote-fs-caption) leading-relaxed">
 			{removed.map((line, index) => (
 				<span key={`o${index}`} className="memory-line-removed text-muted-foreground">
 					<span className="mr-1.5 select-none">−</span>
@@ -464,21 +464,21 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 	}
 
 	return (
-		<section className={cn('memory-file grid gap-1 rounded-lg transition-colors', flashed === file.path && 'bg-[var(--retainnote-fill-2)]')} data-memory-file={file.path} aria-label={fileName(file.path)}>
+		<section className={cn('memory-file grid gap-1 rounded-lg transition-colors', flashed === file.path && 'bg-accent')} data-memory-file={file.path} aria-label={fileName(file.path)}>
 			<header className="group flex items-baseline gap-2 px-2">
-				<h3 className="text-[13px] font-semibold text-accent-foreground">{fileName(file.path)}</h3>
-				<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+				<h3 className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{fileName(file.path)}</h3>
+				<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
 					{told && <span className="mr-1.5 font-mono">{file.path}</span>}
 					{told ? t('每个对话都带上') : t('AI 要用时才读')}
 					{file.path === INDEX && <span className={cn('ml-1.5', lines > INDEX_LINES * 0.8 && 'font-medium text-foreground')}>{t('· {lines} / {most} 行', { lines, most: INDEX_LINES })}</span>}
 				</span>
 				{raw === null && (
 					<span className="flex flex-none gap-0.5 opacity-60 group-hover:opacity-100">
-						<Button type="button" variant="ghost" size="sm" className="memory-add h-6 gap-1 px-1.5 text-xs" onClick={() => setAdding(true)}>
+						<Button type="button" variant="ghost" size="sm" className="memory-add h-6 gap-1 px-1.5 text-(length:--retainnote-fs-caption)" onClick={() => setAdding(true)}>
 							<Plus aria-hidden className="size-3" />
 							{t('加一条')}
 						</Button>
-						<Button type="button" variant="ghost" size="sm" className="memory-raw h-6 px-1.5 text-xs" onClick={() => setRaw(file.text)}>
+						<Button type="button" variant="ghost" size="sm" className="memory-raw h-6 px-1.5 text-(length:--retainnote-fs-caption)" onClick={() => setRaw(file.text)}>
 							{t('原文')}
 						</Button>
 						<RowAction label={t('删除这个文件')} onClick={() => window.confirm(t('删除 {path}？里面的记忆都会删掉（在「改动记录」里能撤销）。', { path: file.path })) && void doing(() => removeMemoryFile(file.path), t('删掉了 {path}', { path: file.path }), t('没能删除'))}>
@@ -490,7 +490,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 			{raw !== null ? (
 				<div className="grid gap-2 px-2">
 					<textarea
-						className="memory-raw-text min-h-48 w-full resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-ring"
+						className="memory-raw-text min-h-48 w-full resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-(length:--retainnote-fs-caption) leading-relaxed outline-none focus:border-ring"
 						value={raw}
 						spellCheck={false}
 						aria-label={t('{path} 的原文', { path: file.path })}
@@ -507,7 +507,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="h-7 text-xs"
+							className="h-7 text-(length:--retainnote-fs-caption)"
 							onClick={() => {
 								// Read again: what an AI wrote meanwhile, shown.
 								setRaw(null);
@@ -516,7 +516,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 						>
 							{t('取消')}
 						</Button>
-						<Button type="button" size="sm" className="memory-raw-save h-7 text-xs" disabled={raw === file.text} onClick={() => void saveRaw()}>
+						<Button type="button" size="sm" className="memory-raw-save h-7 text-(length:--retainnote-fs-caption)" disabled={raw === file.text} onClick={() => void saveRaw()}>
 							{t('保存')}
 						</Button>
 					</span>
@@ -526,7 +526,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 					{shown.map((block, index) => (
 						<BlockRow key={`${index}:${block.line}`} path={file.path} block={block} flashed={flashed === block.line} sources={sources} doing={doing} />
 					))}
-					{!blocks.some((block) => block.kind === 'entry') && !filtering && <li className="px-2 py-1 text-xs text-muted-foreground">{t('还没有一条。')}</li>}
+					{!blocks.some((block) => block.kind === 'entry') && !filtering && <li className="px-2 py-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没有一条。')}</li>}
 					{adding && (
 						<li className="px-2 py-1">
 							<OneLine
@@ -549,8 +549,8 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 /** A line of a file: a heading, an entry (its words, day, whether confirmed, source; 确认, 改, 归档, 删), or other text. */
 function BlockRow({ path, block, flashed, sources, doing }: { path: string; block: MemoryBlock; flashed: boolean; sources: Sources; doing: Doing }) {
 	const [editing, setEditing] = useState(false);
-	if (block.kind === 'heading') return block.level === 1 ? null : <li className="px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">{block.text}</li>;
-	if (block.kind === 'text') return <li className="px-2 py-0.5 text-xs leading-relaxed text-muted-foreground">{block.line.trim()}</li>;
+	if (block.kind === 'heading') return block.level === 1 ? null : <li className="px-2 pt-2 pb-0.5 text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{block.text}</li>;
+	if (block.kind === 'text') return <li className="px-2 py-0.5 text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{block.line.trim()}</li>;
 	const entry: MemoryEntry = block;
 	const change = (to: string | null, done: string) => doing(() => changeMemoryEntry(path, entry.line, to), done, t('没能改'));
 	if (editing) {
@@ -567,12 +567,12 @@ function BlockRow({ path, block, flashed, sources, doing }: { path: string; bloc
 		);
 	}
 	return (
-		<li className={cn('memory-entry group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted', flashed && 'bg-[var(--retainnote-fill-2)]')} data-line={entry.line} data-status={entry.status ?? ''}>
+		<li className={cn('memory-entry group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-(--retainnote-hover)', flashed && 'bg-accent')} data-line={entry.line} data-status={entry.status ?? ''}>
 			<div className="grid min-w-0 gap-0.5">
-				<span className="memory-entry-text text-[13px] leading-relaxed text-foreground">{entry.text}</span>
-				<span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+				<span className="memory-entry-text text-(length:--retainnote-fs-ui) leading-relaxed text-foreground">{entry.text}</span>
+				<span className="flex flex-wrap items-center gap-x-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 					{entry.date && <span>{entry.date}</span>}
-					{entry.status && <span className={cn('memory-entry-status rounded px-1 py-px', entry.status === 'unconfirmed' ? 'border border-dashed border-border' : 'bg-muted')}>{entry.status === 'confirmed' ? t('已确认') : t('待确认')}</span>}
+					{entry.status && <span className={cn('memory-entry-status rounded-xs px-1 py-px', entry.status === 'unconfirmed' ? 'border border-dashed border-border' : 'bg-(--retainnote-hover)')}>{entry.status === 'confirmed' ? t('已确认') : t('待确认')}</span>}
 					{entry.source && <SourceLink id={entry.source} sources={sources} />}
 					{entry.notes.map((note) => (
 						<span key={note}>{note}</span>
@@ -604,7 +604,7 @@ function OneLine({ first = '', placeholder, onDone, onCancel }: { first?: string
 	const [text, setText] = useState(first);
 	return (
 		<input
-			className="memory-line-input h-8 w-full rounded-md border border-ring bg-background px-2.5 text-[13px] outline-none"
+			className="memory-line-input h-8 w-full rounded-md border border-ring bg-background px-2.5 text-(length:--retainnote-fs-ui) outline-none"
 			autoFocus
 			value={text}
 			placeholder={placeholder}
@@ -633,20 +633,20 @@ function NewFile({ onDone, onCancel }: { onDone(path: string): Promise<void>; on
 				onCancel={onCancel}
 				onDone={(name) => onDone(/\.md$/iu.test(name) ? name : `${name}.md`)}
 			/>
-			<span className="px-1 text-xs text-muted-foreground">{t('一个项目或一类经验一个文件；在「目录」里留一行指过去，AI 才知道去读。')}</span>
+			<span className="px-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('一个项目或一类经验一个文件；在「目录」里留一行指过去，AI 才知道去读。')}</span>
 		</div>
 	);
 }
 
 /** 改动记录: every change, the latest first, who made it, when, the lines; 撤销 (one changed since: 还是撤销, asked first). */
 function History({ changes, sources, doing }: { changes: MemoryChange[]; sources: Sources; doing: Doing }) {
-	if (!changes.length) return <p className="text-[13px] text-muted-foreground">{t('还没有改动。AI 记的、整理改的、你改的，都会列在这里，每一次都能撤销。')}</p>;
+	if (!changes.length) return <p className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('还没有改动。AI 记的、整理改的、你改的，都会列在这里，每一次都能撤销。')}</p>;
 	return (
 		<ul id="memory-history" className="grid gap-2">
 			{changes.map((change) => (
 				<li key={change.id} className="memory-change grid gap-1.5 rounded-lg border border-border px-3 py-2" data-by={change.by}>
-					<div className="flex items-baseline gap-2 text-xs text-muted-foreground">
-						<span className="rounded bg-muted px-1.5 py-0.5 text-foreground">{BY[change.by]()}</span>
+					<div className="flex items-baseline gap-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
+						<span className="rounded-xs bg-(--retainnote-hover) px-1.5 py-0.5 text-foreground">{BY[change.by]()}</span>
 						<span>{at(change.at)}</span>
 						<span>{fileName(change.path)}</span>
 						{change.conversation && <SourceLink id={change.conversation} sources={sources} />}
@@ -654,7 +654,7 @@ function History({ changes, sources, doing }: { changes: MemoryChange[]; sources
 							{change.undone ? (
 								<span>{t('已撤销')}</span>
 							) : change.by === 'undo' ? null : change.canUndo ? (
-								<Button type="button" variant="ghost" size="sm" className="memory-undo h-6 gap-1 px-1.5 text-xs" onClick={() => void doing(() => undoMemoryChange(change.id), t('撤销了'), t('没能撤销'))}>
+								<Button type="button" variant="ghost" size="sm" className="memory-undo h-6 gap-1 px-1.5 text-(length:--retainnote-fs-caption)" onClick={() => void doing(() => undoMemoryChange(change.id), t('撤销了'), t('没能撤销'))}>
 									<Undo2 aria-hidden className="size-3" />
 									{t('撤销')}
 								</Button>
@@ -663,7 +663,7 @@ function History({ changes, sources, doing }: { changes: MemoryChange[]; sources
 									type="button"
 									variant="ghost"
 									size="sm"
-									className="memory-undo-anyway h-6 px-1.5 text-xs"
+									className="memory-undo-anyway h-6 px-1.5 text-(length:--retainnote-fs-caption)"
 									title={t('这个文件在这之后又改过')}
 									onClick={() => window.confirm(t('{path} 在这之后又改过。还是恢复成这次改动之前的样子？之后的改动会一起丢掉（这一步也能再撤销）。', { path: change.path })) && void doing(() => undoMemoryChange(change.id, true), t('恢复了'), t('没能恢复'))}
 								>
@@ -681,18 +681,18 @@ function History({ changes, sources, doing }: { changes: MemoryChange[]; sources
 
 /** 已归档: entries set aside, each where it was and when; 放回去. */
 function Archived({ entries, doing }: { entries: ArchivedEntry[]; doing: Doing }) {
-	if (!entries.length) return <p className="text-[13px] text-muted-foreground">{t('没有归档的记忆。不想让 AI 再用、又不想删的，可以归档：放在这里，随时能放回去。')}</p>;
+	if (!entries.length) return <p className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('没有归档的记忆。不想让 AI 再用、又不想删的，可以归档：放在这里，随时能放回去。')}</p>;
 	return (
 		<ul id="memory-archived" className="grid gap-1">
 			{entries.map((entry) => {
 				const parsed = blocksOf(entry.line)[0];
 				return (
-					<li key={entry.raw} className="memory-archived-entry group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
+					<li key={entry.raw} className="memory-archived-entry group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-sm px-2 py-1.5 hover:bg-(--retainnote-hover)">
 						<div className="grid min-w-0 gap-0.5">
-							<span className="text-[13px] leading-relaxed text-foreground">{parsed?.kind === 'entry' ? parsed.text : entry.line}</span>
-							<span className="text-xs text-muted-foreground">{t('{day} 从「{file}」归档', { day: entry.day, file: fileName(entry.from) })}</span>
+							<span className="text-(length:--retainnote-fs-ui) leading-relaxed text-foreground">{parsed?.kind === 'entry' ? parsed.text : entry.line}</span>
+							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('{day} 从「{file}」归档', { day: entry.day, file: fileName(entry.from) })}</span>
 						</div>
-						<Button type="button" variant="ghost" size="sm" className="memory-restore h-6 px-1.5 text-xs" onClick={() => void doing(() => restoreMemoryEntry(entry.raw), t('放回「{file}」了', { file: fileName(entry.from) }), t('没能放回去'))}>
+						<Button type="button" variant="ghost" size="sm" className="memory-restore h-6 px-1.5 text-(length:--retainnote-fs-caption)" onClick={() => void doing(() => restoreMemoryEntry(entry.raw), t('放回「{file}」了', { file: fileName(entry.from) }), t('没能放回去'))}>
 							{t('放回去')}
 						</Button>
 					</li>

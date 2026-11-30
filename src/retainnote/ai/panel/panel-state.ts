@@ -104,6 +104,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		shellSandbox: remembered(SHELL_SANDBOX_KEY) === 'true',
 		conversation: null,
 		items: [],
+		opening: null,
 		jumpToItem: null,
 		currentContext: { article: null, selection: '', selectionLines: null },
 		starting: false,
@@ -216,7 +217,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				if (starting === started) {
 					starting = null;
 					set({ starting: false });
-					follow(made);
+					follow(made, undefined, true);
 				}
 				return made;
 			},
@@ -233,10 +234,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return started;
 	}
 
+	/** Whether something was said in the conversation shown (or it is one of before, being opened: its words on their way). */
+	function spokenIn(): boolean {
+		const { conversation, items, opening } = get();
+		return items.length > 0 || (conversation !== null && opening === conversation.id);
+	}
+
 	/** Another conversation begun; the one shown, never spoken to, let go (no empty 新对话 left behind). */
 	function beginAfresh(): Promise<Conversation | null> {
-		const { conversation, items } = get();
-		const unused = conversation && !items.length ? conversation : null;
+		const { conversation } = get();
+		const unused = conversation && !spokenIn() ? conversation : null;
 		const made = begin();
 		if (unused) void api.closeConversation(unused.id).catch(() => {});
 		return made;
@@ -261,11 +268,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return now;
 	}
 
-	/** Shows `next` (or nothing yet), following it. */
-	function follow(next: Conversation | null, itemToShow?: string): void {
+	/**
+	 * Shows `next` (or nothing yet), following it. Until what was said in it is here (its first `all`), it is being
+	 * opened (`opening`): not shown as one nothing was said in (the welcome); `fresh`: one just begun, nothing said in it.
+	 */
+	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], asides: [], aside: null, jumpToItem: null });
+		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -294,7 +304,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// What it shows of the conversation (its items, the 问问 kept with it), as the event changes it.
 		const was = get();
 		const change = followedAfter(was, event);
-		if (change) set(change);
+		// What was said in the one being opened is here: opened.
+		if (change) set(event.type === 'all' ? { ...change, opening: null } : change);
 		switch (event.type) {
 			case 'all':
 				lost = false;
@@ -504,7 +515,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		await showing;
 		await models.switched();
 		const target = get().conversation;
-		if (!target || ((target.state === 'closed' || target.state === 'failed') && !get().items.length)) return starting ?? begin();
+		if (!target || ((target.state === 'closed' || target.state === 'failed') && !spokenIn())) return starting ?? begin();
 		return starting ?? target;
 	}
 
@@ -790,7 +801,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		chooseAgent(agent: string): void {
 			remember(AGENT_KEY, agent);
 			set({ agent });
-			if (get().conversation && get().items.length) void switchTo({ agent, provider: null, value: '', name: '' });
+			if (get().conversation && spokenIn()) void switchTo({ agent, provider: null, value: '', name: '' });
 			else void beginAfresh();
 		},
 		setShellSandbox(enabled: boolean): void {
@@ -1145,14 +1156,23 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		open(id: string): Promise<void> {
 			asked = true;
 			if (get().conversation?.id === id) return showing;
+			if (get().opening === id && !get().conversation) return showing;
 			follow(null);
+			// Its id known, its words on their way: not a new conversation meanwhile (no welcome, no 新对话 above).
+			set({ opening: id });
 			showing = (async () => {
 				try {
 					await load();
 					const entry = (await api.listConversations()).conversations.find((candidate) => candidate.id === id);
+					// Another asked for meanwhile (opened, begun): that one.
+					if (get().opening !== id || get().conversation) return;
 					if (entry) follow(entry);
-					else say(t('找不到这个对话（可能已经删了）'), true);
+					else {
+						set({ opening: null });
+						say(t('找不到这个对话（可能已经删了）'), true);
+					}
 				} catch (error) {
+					if (get().opening === id && !get().conversation) set({ opening: null });
 					say(error instanceof Error ? error.message : t('读不到对话'), true);
 				}
 			})();

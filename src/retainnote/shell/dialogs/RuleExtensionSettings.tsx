@@ -59,34 +59,34 @@ export function RuleExtensionSettings({ revision = 0 }: { revision?: number }) {
 	return (
 		<section className="mt-4 grid gap-2 border-t px-2 pt-3" aria-label={t('CSV 规则扩展')}>
 			<div className="flex items-center justify-between">
-				<h3 className="text-[13px] font-medium">{t('CSV 规则扩展')}</h3>
+				<h3 className="text-(length:--retainnote-fs-ui) font-medium">{t('CSV 规则扩展')}</h3>
 				<Button variant="ghost" size="sm" disabled={busy} onClick={() => void run('refresh')}>{t('刷新')}</Button>
 			</div>
-			{!token && <p className="text-xs text-muted-foreground">{t('请在 RetainNote.app 主窗口审阅和启用规则。')}</p>}
+			{!token && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('请在 RetainNote.app 主窗口审阅和启用规则。')}</p>}
 			{listed && !listed.pending.length && !listed.active.length &&
-				<p className="text-xs text-muted-foreground">{t('还没有规则。可以在 AI 对话中提交一套 CSV 预检规则。')}</p>}
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没有规则。可以在 AI 对话中提交一套 CSV 预检规则。')}</p>}
 			{listed?.pending.map(({ pack, digest, examples }) => (
-				<details key={digest} className="rounded-md border px-3 py-2 text-sm">
+				<details key={digest} className="rounded-md border px-3 py-2 text-(length:--retainnote-fs-body)">
 					<summary className="cursor-pointer break-words">
 						{pack.title} · {t('版本 {version}', { version: pack.version })} · {t('待批准')}
 					</summary>
-					<p className="my-2 break-all font-mono text-xs">{pack.id} · SHA-256 {digest}</p>
-					<ul className="mb-2 text-xs">
+					<p className="my-2 break-all font-mono text-(length:--retainnote-fs-caption)">{pack.id} · SHA-256 {digest}</p>
+					<ul className="mb-2 text-(length:--retainnote-fs-caption)">
 						{pack.columns.map(({ name, checks }) => (
 							<li key={name} className="break-all">{name} · {checks.join(', ') || t('必需列')}</li>
 						))}
 					</ul>
 					{pack.examples.map(({ csv }, index) => (
-						<div key={index} className="my-2 text-xs">
+						<div key={index} className="my-2 text-(length:--retainnote-fs-caption)">
 							<ExampleResult index={index} expected={pack.examples[index]!.expect} actual={examples[index]?.actual} />
-							<pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2">{csv}</pre>
+							<pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-sm bg-(--retainnote-card) p-2">{csv}</pre>
 						</div>
 					))}
 					<Button size="sm" disabled={busy || !token} title={!token ? t('请在 RetainNote.app 主窗口操作') : undefined} onClick={() => void run('approve', pack.id, digest)}>{t('批准并启用')}</Button>
 				</details>
 			))}
 			{listed?.active.map(({ id, version, title, digest }) => (
-				<div key={id} className="flex items-center justify-between gap-2 text-sm">
+				<div key={id} className="flex items-center justify-between gap-2 text-(length:--retainnote-fs-body)">
 					<span className="min-w-0 break-words">{title} · {t('版本 {version}', { version })}</span>
 					<Button variant="outline" size="sm" disabled={busy || !token} title={!token ? t('请在 RetainNote.app 主窗口操作') : undefined} onClick={() => void run('disable', id, digest)}>{t('停用')}</Button>
 				</div>

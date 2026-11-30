@@ -116,7 +116,7 @@ export function ReplaceDialog({ ask, onClose }: { ask: ReplaceAsk; onClose(): vo
 						{t('查找')}
 					</Button>
 				</div>
-				<div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+				<div className="flex flex-wrap gap-4 text-(length:--retainnote-fs-caption) text-muted-foreground">
 					<label className="flex items-center gap-1.5">
 						<input id="replace-case" type="checkbox" checked={caseSensitive} onChange={(event) => setCaseSensitive(event.target.checked)} />
 						{t('区分大小写')}
@@ -133,21 +133,21 @@ export function ReplaceDialog({ ask, onClose }: { ask: ReplaceAsk; onClose(): vo
 					const all = keys.every((each) => chosen.has(each));
 					return (
 						<li key={article.slug} className="replace-article grid gap-0.5 py-1">
-							<div className="flex items-center gap-2 px-2 text-[13px]">
+							<div className="flex items-center gap-2 px-2 text-(length:--retainnote-fs-ui)">
 								<input type="checkbox" aria-label={t('「{title}」的全部', { title: article.title })} checked={all} onChange={(event) => toggle(keys, event.target.checked)} />
 								<button type="button" className="replace-title truncate font-medium hover:underline" onClick={() => ask.open(article.slug)}>
 									{article.icon ? `${article.icon} ` : ''}
 									{article.title}
 								</button>
-								<span className="text-xs text-muted-foreground">{t('{count} 处', { count: article.matches.length })}</span>
+								<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('{count} 处', { count: article.matches.length })}</span>
 							</div>
 							{article.matches.map((match, index) => (
-								<label key={index} className="replace-place grid grid-cols-[16px_auto_minmax(0,1fr)] items-baseline gap-2 rounded-md px-2 py-0.5 pl-6 text-xs hover:bg-muted">
+								<label key={index} className="replace-place grid grid-cols-[16px_auto_minmax(0,1fr)] items-baseline gap-2 rounded-sm px-2 py-0.5 pl-6 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover)">
 									<input type="checkbox" checked={chosen.has(key(article.slug, index))} onChange={(event) => toggle([key(article.slug, index)], event.target.checked)} />
-									<span className="text-xs text-muted-foreground tabular-nums">{t('第 {line} 行', { line: match.line })}</span>
+									<span className="text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{t('第 {line} 行', { line: match.line })}</span>
 									<span className="truncate">
 										{match.before}
-										<del className="bg-[var(--retainnote-fill-3)] text-muted-foreground">{match.text}</del>
+										<del className="bg-(--retainnote-pressed) text-muted-foreground">{match.text}</del>
 										<ins className="font-medium no-underline">{replacement}</ins>
 										{match.after}
 									</span>

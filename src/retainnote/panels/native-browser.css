@@ -1,30 +1,30 @@
 .native-browser-tabs { display: flex; flex: none; align-items: center; gap: 3px; padding: 5px 8px 0; }
-.native-browser-tabs select { flex: 1; min-width: 0; height: 28px; border: 1px solid var(--retainnote-hairline); border-radius: 5px; background: var(--surface); color: inherit; font: inherit; font-size: 12px; }
-.native-browser-tabs button, .native-browser-external { display: grid; flex: none; width: 26px; height: 28px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: inherit; cursor: pointer; }
-.native-browser-tabs button:hover, .native-browser-external:hover { background: var(--surface-soft); }
+.native-browser-tabs select { flex: 1; min-width: 0; height: var(--retainnote-h-sm); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); }
+.native-browser-tabs button, .native-browser-external { display: grid; flex: none; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); place-items: center; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: inherit; cursor: pointer; }
+.native-browser-tabs button:hover, .native-browser-external:hover { background: var(--retainnote-hover); }
 .native-browser-tabs button:disabled { opacity: 0.35; cursor: default; }
-.native-browser-tabs svg, .native-browser-external svg { width: 15px; height: 15px; }
+.native-browser-tabs svg, .native-browser-external svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .native-browser-bar {
 	display: flex;
 	flex: none;
 	align-items: center;
 	gap: 2px;
 	padding: 6px 8px;
-	border-block: 1px solid var(--retainnote-hairline);
+	border-block: 1px solid var(--retainnote-line);
 }
 
 .native-browser-bar input {
 	box-sizing: border-box;
 	flex: 1;
 	min-width: 0;
-	height: 30px;
+	height: var(--retainnote-h-sm);
 	padding: 0 8px;
-	border: 1px solid var(--retainnote-hairline);
-	border-radius: 6px;
+	border: 1px solid var(--retainnote-line-strong);
+	border-radius: var(--retainnote-radius-md);
 	background: var(--surface-soft);
 	color: inherit;
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--retainnote-fs-ui);
 }
 
 .native-browser-bar input:focus-visible {
@@ -34,20 +34,20 @@
 .native-browser-bar button {
 	display: grid;
 	flex: none;
-	width: 26px;
-	height: 28px;
+	width: var(--retainnote-h-sm);
+	height: var(--retainnote-h-sm);
 	place-items: center;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--retainnote-radius-md);
 	background: transparent;
 	color: inherit;
 	cursor: pointer;
 }
 
 .native-browser-bar button:disabled { opacity: 0.35; cursor: default; }
-.native-browser-bar button:not(:disabled):hover { background: var(--surface-soft); }
-.native-browser-bar svg { width: 15px; height: 15px; }
+.native-browser-bar button:not(:disabled):hover { background: var(--retainnote-hover); }
+.native-browser-bar svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .native-browser-surface { display: grid; flex: 1; min-height: 0; place-items: center; }
-.native-browser-surface p, .native-browser-error { margin: 12px; font-size: 12px; color: rgb(var(--gray)); }
+.native-browser-surface p, .native-browser-error { margin: 12px; font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); }
 .native-browser-error { color: var(--danger); }

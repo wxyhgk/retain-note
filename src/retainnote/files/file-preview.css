@@ -6,15 +6,15 @@
 .file-preview-stage { display: flex; flex: 1; min-height: 0; overflow: auto; background: var(--surface-soft); }
 .file-preview-stage img { margin: auto; flex: none; }
 .file-preview-stage.is-fit img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.file-preview-bar { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; padding: 6px; border-top: 1px solid var(--retainnote-hairline); color: rgb(var(--gray)); font-size: 12px; }
+.file-preview-bar { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; padding: 6px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .file-preview-bar span { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .file-preview-bar .file-preview-size { margin-left: 12px; }
-.file-preview-bar button { min-width: 28px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.file-preview-bar button:hover { background: var(--retainnote-fill-2); color: rgb(var(--black)); }
+.file-preview-bar button { min-width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: none; color: inherit; font: inherit; cursor: pointer; }
+.file-preview-bar button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .file-preview-scroll { flex: 1; min-height: 0; overflow: auto; }
-.file-preview-table { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.file-preview-table th, .file-preview-table td { padding: 4px 10px; border-bottom: 1px solid var(--retainnote-hairline); text-align: left; white-space: nowrap; }
+.file-preview-table { border-collapse: collapse; font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
+.file-preview-table th, .file-preview-table td { padding: 4px 10px; border-bottom: 1px solid var(--retainnote-line); text-align: left; white-space: nowrap; }
 .file-preview-table th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
-.file-preview-table tbody tr:hover { background: var(--retainnote-fill); }
-.file-preview-text { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.file-preview-table tbody tr:hover { background: var(--retainnote-hover); }
+.file-preview-text { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--retainnote-fs-caption)/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .file-preview-office { flex: 1; min-height: 0; overflow: auto; padding: 16px; }

@@ -20,7 +20,7 @@ function IconButton({ className, ...props }: ComponentProps<'button'>) {
 
 /** A page's icon in the bar: its emoji, or a page drawn. */
 function PageIcon({ icon }: { icon?: string }) {
-	return icon ? <span className="grid size-4 flex-none place-items-center text-[14px] leading-none">{icon}</span> : <FileText aria-hidden className="size-4 flex-none text-muted-foreground" />;
+	return icon ? <span className="grid size-4 flex-none place-items-center text-(length:--retainnote-fs-body) leading-none">{icon}</span> : <FileText aria-hidden className="size-4 flex-none text-muted-foreground" />;
 }
 
 /** Drawn again every `ms`, for what says how long ago something was. */
@@ -40,7 +40,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 	const article = view === 'editor';
 	return (
 		<>
-			<div className="flex min-w-0 items-center gap-[5px] text-[13px]">
+			<div className="flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui)">
 				<IconButton
 					id="toggle-sidebar"
 					aria-label={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
@@ -58,14 +58,14 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				{/* The pages the open one is under, as Notion's path, each with its icon; the › after each, a menu of the pages under it (as SiYuan's). */}
 				{article &&
 					path.map((page) => [
-						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-[var(--retainnote-fill)] hover:text-foreground max-[720px]:hidden" onClick={() => act.openPage(page.slug)}>
+						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground max-[720px]:hidden" onClick={() => act.openPage(page.slug)}>
 							<PageIcon icon={page.icon} />
 							<span className="truncate">{page.title}</span>
 						</button>,
 						<button
 							key={`${page.slug}:under`}
 							type="button"
-							className="page-path-separator grid h-7 w-4 place-items-center rounded-md text-muted-foreground/70 hover:bg-[var(--retainnote-fill)] hover:text-foreground max-[720px]:hidden"
+							className="page-path-separator grid h-7 w-4 place-items-center rounded-md text-muted-foreground/70 hover:bg-(--retainnote-hover) hover:text-foreground max-[720px]:hidden"
 							aria-label={t('「{title}」下面的页面', { title: page.title })}
 							onClick={(event) => showContextMenu(act.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => act.openPage(child.slug) })), event.currentTarget)}
 						>
@@ -83,14 +83,14 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				)}
 				{!article && <strong className="truncate font-semibold">{viewName(view)}</strong>}
 			</div>
-			<div className="flex flex-none items-center gap-[7px]">
-				<span id="edited-at" className="text-xs whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
+			<div className="flex flex-none items-center gap-2">
+				<span id="edited-at" className="text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
 					{edited === null ? '' : t('编辑于{time}', { time: timeAgo(edited) })}
 				</span>
 				{/* Saved and saving are quiet; unsaved edits, reviews and save errors stay visible, including in narrow windows. */}
 				<span
 					id="save-status"
-					className={cn('min-w-0 max-w-[230px] truncate text-xs text-muted-foreground data-[state=dirty]:text-amber-700 data-[state=error]:text-destructive max-[720px]:max-w-[130px]', status.tone === 'saved' || status.tone === 'saving' ? 'sr-only' : '')}
+					className={cn('min-w-0 max-w-[230px] truncate text-(length:--retainnote-fs-caption) text-muted-foreground data-[state=dirty]:text-amber-700 data-[state=error]:text-destructive max-[720px]:max-w-[130px]', status.tone === 'saved' || status.tone === 'saving' ? 'sr-only' : '')}
 					data-state={status.tone}
 					title={status.text || t('改动会自动保存，⌘S 立即保存')}
 					aria-live="polite"

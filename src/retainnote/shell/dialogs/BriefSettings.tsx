@@ -181,8 +181,8 @@ export function BriefSettings() {
 						</Labeled>
 					</div>
 					<Topics found={found} onChange={changeFound} />
-					<div id="found-sources" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[13px]">
-						<span className="text-xs text-muted-foreground">{t('去哪找')}</span>
+					<div id="found-sources" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-(length:--retainnote-fs-ui)">
+						<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('去哪找')}</span>
 						<label className="flex items-center gap-1.5">
 							<input id="found-source-arxiv" type="checkbox" checked={found.sources.arxiv} onChange={(event) => changeFound({ sources: { arxiv: event.target.checked } })} />
 							arXiv
@@ -220,7 +220,7 @@ function Topics({ found, onChange }: { found: FoundShown; onChange(change: Param
 	};
 	return (
 		<div id="found-topics" className="grid gap-2 px-2">
-			<span className="text-xs text-muted-foreground">{t('关注的方向')}</span>
+			<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('关注的方向')}</span>
 			<div className="flex flex-wrap gap-1.5">
 				{found.made.map((topic) => (
 					<Chip key={`made-${topic.name}`} kind="made" name={topic.name} title={topic.query} onRemove={() => onChange({ removed: [...found.removed, topic.name] })} />
@@ -228,12 +228,12 @@ function Topics({ found, onChange }: { found: FoundShown; onChange(change: Param
 				{found.topics.map((topic) => (
 					<Chip key={`own-${topic}`} kind="own" name={topic} onRemove={() => onChange({ topics: found.topics.filter((each) => each !== topic) })} />
 				))}
-				{!found.made.length && !found.topics.length && <span className="text-xs text-muted-foreground">{t('还没有：找一次后，从记忆和最近改的笔记里总结出来的会列在这里；也可以自己加。')}</span>}
+				{!found.made.length && !found.topics.length && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没有：找一次后，从记忆和最近改的笔记里总结出来的会列在这里；也可以自己加。')}</span>}
 			</div>
 			<div className="flex items-center gap-2">
 				<Input
 					id="found-topic-input"
-					className="h-8 max-w-64 text-[13px]"
+					className="h-8 max-w-64 text-(length:--retainnote-fs-ui)"
 					placeholder={t('加一个方向，比如 溶剂化模型')}
 					value={adding}
 					maxLength={40}
@@ -245,12 +245,12 @@ function Topics({ found, onChange }: { found: FoundShown; onChange(change: Param
 						}
 					}}
 				/>
-				<Button id="found-topic-add" type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" disabled={!adding.trim()} onClick={add}>
+				<Button id="found-topic-add" type="button" variant="outline" size="sm" className="h-8 gap-1 text-(length:--retainnote-fs-caption)" disabled={!adding.trim()} onClick={add}>
 					<Plus aria-hidden className="size-3.5" />
 					{t('加')}
 				</Button>
 				{found.removed.length > 0 && (
-					<Button id="found-topics-restore" type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={() => onChange({ removed: [] })}>
+					<Button id="found-topics-restore" type="button" variant="ghost" size="sm" className="h-8 text-(length:--retainnote-fs-caption)" onClick={() => onChange({ removed: [] })}>
 						{t('放回去掉的 {count} 个', { count: found.removed.length })}
 					</Button>
 				)}
@@ -262,9 +262,9 @@ function Topics({ found, onChange }: { found: FoundShown; onChange(change: Param
 /** A direction: its name (what it is searched by, on hover), × takes it out. Made ones dashed, the author's solid. */
 function Chip({ kind, name, title, onRemove }: { kind: 'made' | 'own'; name: string; title?: string; onRemove(): void }) {
 	return (
-		<span data-topic={name} data-kind={kind} title={title} className={cn('found-topic inline-flex h-6 items-center gap-1 rounded-full border border-border pr-1 pl-2.5 text-xs', kind === 'made' ? 'border-dashed text-muted-foreground' : 'bg-[var(--retainnote-fill)] text-foreground')}>
+		<span data-topic={name} data-kind={kind} title={title} className={cn('found-topic inline-flex h-6 items-center gap-1 rounded-full border border-border pr-1 pl-2.5 text-(length:--retainnote-fs-caption)', kind === 'made' ? 'border-dashed text-muted-foreground' : 'bg-(--retainnote-hover) text-foreground')}>
 			{name}
-			<button type="button" aria-label={t('去掉 {topic}', { topic: name })} className="grid size-4 place-items-center rounded-full hover:bg-[var(--retainnote-fill-2)] hover:text-foreground" onClick={onRemove}>
+			<button type="button" aria-label={t('去掉 {topic}', { topic: name })} className="grid size-4 place-items-center rounded-full hover:bg-accent hover:text-foreground" onClick={onRemove}>
 				<X aria-hidden className="size-3" />
 			</button>
 		</span>
@@ -274,10 +274,10 @@ function Chip({ kind, name, title, onRemove }: { kind: 'made' | 'own'; name: str
 /** A setting: its name and what it does on the left, its switch on the right. */
 function Row({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
 	return (
-		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
 			<div className="grid min-w-0 gap-0.5">
-				<strong className="text-[13px] font-semibold text-accent-foreground">{title}</strong>
-				<span className="text-xs leading-normal text-muted-foreground">{about}</span>
+				<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</strong>
+				<span className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{about}</span>
 			</div>
 			<span className="pt-0.5">{children}</span>
 		</div>
@@ -286,7 +286,7 @@ function Row({ id, title, about, children }: { id: string; title: string; about:
 
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<label className="flex items-center gap-2 text-xs text-muted-foreground">
+		<label className="flex items-center gap-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 			{label}
 			{children}
 		</label>
@@ -315,16 +315,16 @@ function RunLine({ id, line, error, more = '', action, disabled, onRun }: { id: 
 	return (
 		<div className="flex flex-wrap items-center gap-2 px-2">
 			<span className="grid min-w-0 flex-1 gap-0.5">
-				<span id={`${id}-last-run`} className={cn('text-xs leading-normal text-muted-foreground', error && 'is-error text-destructive')}>
+				<span id={`${id}-last-run`} className={cn('text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground', error && 'is-error text-destructive')}>
 					{line}
 				</span>
 				{more && (
-					<span id={`${id}-last-error`} className="is-error text-xs leading-normal text-destructive">
+					<span id={`${id}-last-error`} className="is-error text-(length:--retainnote-fs-caption) leading-normal text-destructive">
 						{more}
 					</span>
 				)}
 			</span>
-			<Button id={`${id}-run`} type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={disabled} onClick={onRun}>
+			<Button id={`${id}-run`} type="button" variant="outline" size="sm" className="h-7 px-2.5 text-(length:--retainnote-fs-caption)" disabled={disabled} onClick={onRun}>
 				{action}
 			</Button>
 		</div>
@@ -337,11 +337,11 @@ function Latest({ id, kept, label }: { id: string; kept: Kept; label: string }) 
 	if (!kept) return null;
 	return (
 		<div className="grid gap-1.5 px-2">
-			<button id={`${id}-latest`} type="button" className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" aria-expanded={open} onClick={() => setOpen(!open)}>
+			<button id={`${id}-latest`} type="button" className="w-fit text-(length:--retainnote-fs-caption) text-muted-foreground underline underline-offset-2 hover:text-foreground" aria-expanded={open} onClick={() => setOpen(!open)}>
 				{open ? t('收起') : t('{label}（{date}）', { label, date: kept.date })}
 			</button>
 			{open && (
-				<pre id={`${id}-preview`} className="max-h-72 overflow-auto rounded-md border border-border bg-[var(--retainnote-fill)] p-3 font-sans text-xs leading-relaxed whitespace-pre-wrap text-foreground">
+				<pre id={`${id}-preview`} className="max-h-72 overflow-auto rounded-md border border-border bg-(--retainnote-card) p-3 font-sans text-(length:--retainnote-fs-caption) leading-relaxed whitespace-pre-wrap text-foreground">
 					{kept.text}
 				</pre>
 			)}

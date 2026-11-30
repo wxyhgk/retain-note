@@ -20,13 +20,13 @@ export type TrashHost = {
 /** A line of a list of things to bring back (the trash's, the history's): an icon, what it is, where and when, its buttons. */
 export function Row({ icon, name, where, children }: { icon: string; name: string; where: string; children: ReactNode }) {
 	return (
-		<li className="trash-item grid grid-cols-[22px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
-			<span className="trash-icon text-center text-[15px] text-muted-foreground">
+		<li className="trash-item grid grid-cols-[22px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-(--retainnote-hover)">
+			<span className="trash-icon text-center text-(length:--retainnote-fs-title) text-muted-foreground">
 				<GlyphIcon icon={icon} />
 			</span>
 			<span className="grid min-w-0 gap-px">
-				<span className="trash-name truncate text-[13px]">{name}</span>
-				<span className="trash-where truncate text-xs text-muted-foreground">{where}</span>
+				<span className="trash-name truncate text-(length:--retainnote-fs-ui)">{name}</span>
+				<span className="trash-where truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{where}</span>
 			</span>
 			{children}
 		</li>
@@ -42,7 +42,7 @@ function whereOf(entry: TrashEntry): string {
 }
 
 export const listLook = 'grid max-h-[min(56vh,460px)] gap-0.5 overflow-y-auto';
-export const emptyLook = 'trash-empty px-2 py-[22px] text-center text-[13px] text-muted-foreground';
+export const emptyLook = 'trash-empty px-2 py-[22px] text-center text-(length:--retainnote-fs-ui) text-muted-foreground';
 
 /** 回收站: what was deleted in the last 30 days, to put back or delete for good. */
 export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): void }) {

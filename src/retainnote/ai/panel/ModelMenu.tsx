@@ -94,9 +94,44 @@ function routeShown(name: string, vendor: Vendor | null): string | null {
 }
 
 /**
- * The model, as Notion's: its maker's logo and its name under the input; chosen from a picker of the starred ones and
- * each maker's (with whether a subscription account or an API key pays for it), found by typing its name; at its foot,
- * which AI runs it and what it may do without asking. Another service's or AI's: the conversation gone on with by it.
+ * Which AI the conversation is had with (Claude Code, Codex, pi…), under the input at the left of its model: its logo
+ * and name (its logo alone where the panel is narrow, ai-panel.css), chosen from a menu; another one goes on with the
+ * conversation (panel-state.ts chooseAgent). Not while it works.
+ */
+export function AgentMenu({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { conversation, agents, switching } = state;
+	const agentId = conversation?.agent.id ?? state.agent;
+	const name = agents.find((entry) => entry.id === agentId)?.name ?? conversation?.agent.name ?? 'AI';
+	const busy = conversation?.state === 'running' || conversation?.state === 'starting' || switching;
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<button type="button" className="ai-agent" disabled={busy} aria-label={t('AI：{name}', { name })} title={busy ? t('{name}（它在做事时不能换）', { name }) : t('{name}（点一下换别的 AI）', { name })}>
+					<AgentLogo id={agentId} name={name} />
+					<span className="ai-agent-label">{name}</span>
+					<ChevronDown aria-hidden />
+				</button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent side="top" align="start" className="ai-menu w-56">
+				<DropdownMenuLabel className="ai-menu-label">{t('用哪个 AI')}</DropdownMenuLabel>
+				<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => value !== agentId && actions.chooseAgent(value)}>
+					{agents.map((entry) => (
+						<DropdownMenuRadioItem key={entry.id} value={entry.id} className="ai-menu-item">
+							<AgentLogo id={entry.id} name={entry.name} />
+							{entry.name}
+						</DropdownMenuRadioItem>
+					))}
+				</DropdownMenuRadioGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/**
+ * The model, as Notion's: its maker's logo and its name under the input, after the AI that runs it (AgentMenu); chosen
+ * from a picker of the starred ones and each maker's (with whether a subscription account or an API key pays for it),
+ * found by typing its name; at its foot, what it may do without asking. Another service's: the conversation gone on
+ * with by it.
  */
 export function ModelMenu({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, agents, favorites, switching, picking } = state;
@@ -161,7 +196,8 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const at = Math.min(active, Math.max(0, rows.length - 1));
 
 	const shownVendor = current ? vendorOf([current.value, current.name, current.description], through) : null;
-	const label = switching ? t('正在换…') : current ? shortName(modelName(current), shownVendor) : (agent?.name ?? 'AI');
+	// No model said (an AI that does not tell its models): its own, as the AI chooses (its name is beside it, AgentMenu).
+	const label = switching ? t('正在换…') : current ? shortName(modelName(current), shownVendor) : t('默认模型');
 
 	function choose(entry: Entry): void {
 		if (busy) return;
@@ -294,21 +330,12 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						</button>
 					)}
 				</div>
-				<div className="ai-picker-foot" hidden={purpose === 'opinion'}>
+				{/* Which AI runs it is a menu of its own beside this one (AgentMenu); here what else it is run with. */}
+				<div className="ai-picker-foot" hidden={purpose === 'opinion' || (!mode && kind !== 'pi')}>
 					{kind === 'pi' && <label className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground">
 						<span>{t('新对话使用 OS 命令沙盒')}</span>
 						<Switch checked={state.shellSandbox} onCheckedChange={actions.setShellSandbox} aria-label={t('新对话使用 OS 命令沙盒')} />
 					</label>}
-					<FootMenu label={t('程序')} value={agent?.name ?? 'AI'} disabled={busy}>
-						<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => { setOpen(false); actions.chooseAgent(value); }}>
-							{agents.map((entry) => (
-								<DropdownMenuRadioItem key={entry.id} value={entry.id} className="ai-menu-item">
-									<AgentLogo id={entry.id} name={entry.name} />
-									{entry.name}
-								</DropdownMenuRadioItem>
-							))}
-						</DropdownMenuRadioGroup>
-					</FootMenu>
 					{mode && (
 						<FootMenu label={t('权限')} value={OPTION_NAMES[String(mode.currentValue)] ?? choicesOf(mode).find((choice) => choice.value === String(mode.currentValue))?.name ?? ''}>
 							<DropdownMenuRadioGroup

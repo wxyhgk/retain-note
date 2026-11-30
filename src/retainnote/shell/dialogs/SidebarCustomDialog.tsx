@@ -27,10 +27,10 @@ export function SidebarCustomDialog({ onClose }: { onClose(): void }) {
 					const on = pinned.includes(key);
 					const at = pinned.indexOf(key);
 					return (
-						<li key={key} data-key={key} className="flex h-9 items-center gap-2 rounded-md pr-1 pl-2 hover:bg-[var(--retainnote-fill)]">
-							<span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+						<li key={key} data-key={key} className="flex h-9 items-center gap-2 rounded-md pr-1 pl-2 hover:bg-(--retainnote-hover)">
+							<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) text-foreground">
 								{name(key)}
-								{key === 'review' && <span className="ml-1.5 text-xs text-muted-foreground">{t('有 AI 改过的页面时才出现')}</span>}
+								{key === 'review' && <span className="ml-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('有 AI 改过的页面时才出现')}</span>}
 							</span>
 							<Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={t('上移：{name}', { name: name(key) })} disabled={!on || at === 0} onClick={() => moveFunction(key, -1)}>
 								<ArrowUp aria-hidden />

@@ -35,7 +35,7 @@ function stateText(shown: QQShown): string {
 const testText = (result: string) =>
 	result === 'sent' ? t('已发出，看看手机 QQ') : result === 'nowhere' ? t('还没有能发的地方：先连上 QQ、绑定你的 QQ') : t('没有发出（{result}）', { result });
 
-const Heading = ({ children }: { children: ReactNode }) => <h3 className="text-[13px] font-medium text-foreground">{children}</h3>;
+const Heading = ({ children }: { children: ReactNode }) => <h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{children}</h3>;
 
 /**
  * 设置 › 连接 › QQ 和主动消息: the author's QQ bot (made by scanning a code with phone QQ, or its AppID and AppSecret
@@ -104,19 +104,19 @@ function QQSettings() {
 			<Heading>QQ</Heading>
 			<label className="flex items-center justify-between gap-4">
 				<span className="grid gap-0.5">
-					<span className="text-[13px] text-foreground">{t('在 QQ 上收 RetainNote 的消息、和 AI 说话')}</span>
-					<span className="text-xs text-muted-foreground">{t('用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}</span>
+					<span className="text-(length:--retainnote-fs-ui) text-foreground">{t('在 QQ 上收 RetainNote 的消息、和 AI 说话')}</span>
+					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}</span>
 				</span>
 				<Switch id="qq-on" checked={shown.on && set} disabled={!set} onCheckedChange={(on) => void saveQQ({ on }).then(show, failed(t('没能保存')))} />
 			</label>
-			<p id="qq-state" className={cn('text-xs', shown.state === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
+			<p id="qq-state" className={cn('text-(length:--retainnote-fs-caption)', shown.state === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
 				{t('连接：{state}', { state: stateText(shown) })}
 			</p>
 
 			{scanning ? (
 				<div id="qq-login" className="grid justify-items-center gap-2 rounded-lg border border-border p-4">
-					{login.code ? <div className="size-[208px] rounded bg-white p-1 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: renderSVG(login.code, { ecc: 'M', pixelSize: 5, border: 2, whiteColor: '#fff', blackColor: '#000' }) }} /> : <span className="text-xs text-muted-foreground">{t('正在向 QQ 要登录码…')}</span>}
-					<span className="max-w-[320px] text-center text-[12px] leading-relaxed text-muted-foreground">{t('用手机 QQ 扫这个码，按提示建一个机器人（或者选一个已有的）。扫完这里会自己连上，扫码的 QQ 就是它的主人。')}</span>
+					{login.code ? <div className="size-[208px] rounded-xs bg-white p-1 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: renderSVG(login.code, { ecc: 'M', pixelSize: 5, border: 2, whiteColor: '#fff', blackColor: '#000' }) }} /> : <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('正在向 QQ 要登录码…')}</span>}
+					<span className="max-w-[320px] text-center text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{t('用手机 QQ 扫这个码，按提示建一个机器人（或者选一个已有的）。扫完这里会自己连上，扫码的 QQ 就是它的主人。')}</span>
 					<Button id="qq-login-stop" type="button" size="xs" variant="outline" onClick={() => void stopQQLogin().then(show, () => {})}>
 						{t('取消')}
 					</Button>
@@ -126,8 +126,8 @@ function QQSettings() {
 					<Button id="qq-login-start" type="button" size="sm" variant={set ? 'outline' : 'default'} onClick={() => void qqLogin().then(show, failed(t('没能开始扫码登录')))}>
 						{set ? t('重新扫码登录') : t('扫码登录')}
 					</Button>
-					{login?.state === 'expired' && <span className="text-xs text-muted-foreground">{t('码过期了，再点一次')}</span>}
-					{login?.state === 'error' && <span className="text-xs text-destructive">{login.error}</span>}
+					{login?.state === 'expired' && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('码过期了，再点一次')}</span>}
+					{login?.state === 'error' && <span className="text-(length:--retainnote-fs-caption) text-destructive">{login.error}</span>}
 				</div>
 			)}
 
@@ -135,22 +135,22 @@ function QQSettings() {
 				<div className="grid gap-2">
 					{shown.owner ? (
 						<div className="flex items-center justify-between gap-3">
-							<span id="qq-owner" className="text-[13px] text-foreground">{t('已绑定你的 QQ：只有你发的消息它才理')}</span>
+							<span id="qq-owner" className="text-(length:--retainnote-fs-ui) text-foreground">{t('已绑定你的 QQ：只有你发的消息它才理')}</span>
 							<Button id="qq-unbind" type="button" size="xs" variant="outline" onClick={() => void unbindQQ().then(show, failed(t('没能解除')))}>
 								{t('解除绑定')}
 							</Button>
 						</div>
 					) : shown.pairing ? (
 						<div id="qq-pairing" className="grid gap-1 rounded-lg border border-border p-3">
-							<span className="text-[12px] text-muted-foreground">{t('在手机 QQ 里给机器人发：')}</span>
-							<span className="font-mono text-[18px] tracking-[0.15em] text-foreground">
+							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在手机 QQ 里给机器人发：')}</span>
+							<span className="font-mono text-(length:--retainnote-fs-title) tracking-[0.15em] text-foreground">
 								{t('绑定')} <span id="qq-pairing-code">{shown.pairing.code}</span>
 							</span>
-							<span className="text-xs text-muted-foreground">{t('10 分钟内有效；发了以后这里会显示已绑定')}</span>
+							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('10 分钟内有效；发了以后这里会显示已绑定')}</span>
 						</div>
 					) : (
 						<div className="flex items-center justify-between gap-3">
-							<span className="text-[13px] text-muted-foreground">{t('还没绑定你的 QQ')}</span>
+							<span className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('还没绑定你的 QQ')}</span>
 							<Button id="qq-pair" type="button" size="xs" variant="outline" onClick={() => void qqPairingCode().then(show, failed(t('没能生成绑定码')))}>
 								{t('拿绑定码')}
 							</Button>
@@ -163,9 +163,9 @@ function QQSettings() {
 			)}
 
 			<details id="qq-manual" className="group rounded-lg border border-border px-3 py-2">
-				<summary className="cursor-pointer text-[13px] text-muted-foreground select-none">{t('手动填 AppID 和 AppSecret')}</summary>
+				<summary className="cursor-pointer text-(length:--retainnote-fs-ui) text-muted-foreground select-none">{t('手动填 AppID 和 AppSecret')}</summary>
 				<form className="grid gap-3 pt-3" onSubmit={(event) => void save(event)}>
-					<ol className="grid list-decimal gap-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+					<ol className="grid list-decimal gap-1 pl-5 text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
 						<li>
 							{t('在电脑上打开')}{' '}
 							<a className="text-foreground underline underline-offset-2" href="https://q.qq.com" target="_blank" rel="noreferrer">
@@ -225,7 +225,7 @@ function NotifySettings() {
 		<section className="grid gap-4 border-t border-border pt-5">
 			<div className="grid gap-1">
 				<Heading>{t('主动告诉你')}</Heading>
-				<p className="text-xs text-muted-foreground">{t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}</p>
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}</p>
 			</div>
 			<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('什么时候发')}>
 				{modes.map((mode) => (
@@ -235,7 +235,7 @@ function NotifySettings() {
 						role="radio"
 						data-always={mode.always}
 						aria-checked={shown.always === mode.always}
-						className={cn('h-8 rounded-md border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]', shown.always === mode.always && 'border-foreground font-medium text-foreground')}
+						className={cn('h-8 rounded-md border border-input px-3 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)', shown.always === mode.always && 'border-foreground font-medium text-foreground')}
 						onClick={() => change({ always: mode.always })}
 					>
 						{mode.label}
@@ -243,13 +243,13 @@ function NotifySettings() {
 				))}
 			</div>
 			{!shown.always && (
-				<label className="flex items-center gap-2 text-[13px] text-foreground">
+				<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
 					{t('离开多久算离开')}
 					<Input id="notify-away" className="h-8 w-16" inputMode="numeric" value={away} onChange={(event) => setAway(event.target.value)} onBlur={() => Number(away) !== shown.awayAfter && change({ awayAfter: Number(away) })} />
 					{t('分钟')}
 				</label>
 			)}
-			<label className="flex items-center gap-2 text-[13px] text-foreground">
+			<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
 				{t('免打扰')}
 				<Input
 					id="notify-quiet"
@@ -260,13 +260,13 @@ function NotifySettings() {
 					onBlur={() => quiet !== shown.quiet && change({ quiet: quiet.trim() })}
 					onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
 				/>
-				<span className="text-xs text-muted-foreground">{t('这段时间攒着，过了再发；空着就不限')}</span>
+				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这段时间攒着，过了再发；空着就不限')}</span>
 			</label>
 			<div className="grid gap-1">
-				<span className="text-xs text-muted-foreground">{t('告诉你这些事')}</span>
+				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('告诉你这些事')}</span>
 				{kinds().map((kind) => (
-					<label key={kind.id} className="flex items-center justify-between gap-4 rounded-md px-1 py-1 hover:bg-[var(--retainnote-fill)]">
-						<span className="text-[13px] text-foreground">{kind.label}</span>
+					<label key={kind.id} className="flex items-center justify-between gap-4 rounded-sm px-1 py-1 hover:bg-(--retainnote-hover)">
+						<span className="text-(length:--retainnote-fs-ui) text-foreground">{kind.label}</span>
 						<Switch data-kind={kind.id} aria-label={kind.label} checked={shown.kinds[kind.id]} onCheckedChange={(on) => change({ kinds: { [kind.id]: on } })} />
 					</label>
 				))}

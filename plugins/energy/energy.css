@@ -22,4 +22,4 @@
 .note-energy-plot .energy-path-3 { stroke: rgb(var(--gray)); }
 .note-energy-plot .energy-link.energy-path-3 { stroke-dasharray: 5 4; }
 .note-energy figcaption { margin-top: 0.5em; color: rgb(var(--gray)); font-size: 0.9em; }
-.note-energy-empty { margin: 0; padding: 10px 12px; border: 1px dashed rgb(var(--gray-light)); border-radius: 6px; color: rgb(var(--gray)); font-size: 14px; }
+.note-energy-empty { margin: 0; padding: 10px 12px; border: 1px dashed var(--retainnote-line-strong, rgb(var(--gray-light))); border-radius: var(--retainnote-radius-md, 6px); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body, 14px); }

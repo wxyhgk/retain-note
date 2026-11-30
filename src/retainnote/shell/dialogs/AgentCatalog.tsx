@@ -58,18 +58,18 @@ export function AgentCatalog({ connected, onConnected }: { connected: Set<string
 	const row = (agent: CatalogAgent) => {
 		const on = connected.has(agent.id);
 		return (
-			<li key={agent.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted" data-catalog-agent={agent.id}>
+			<li key={agent.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)" data-catalog-agent={agent.id}>
 				<div className="grid min-w-0 gap-0.5">
-					<strong className="flex items-center gap-1.5 text-[13px] font-semibold text-accent-foreground">
+					<strong className="flex items-center gap-1.5 text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">
 						<AgentLogo id={agent.id} name={agent.name} />
 						{agent.name}
 					</strong>
-					<span className="line-clamp-2 text-xs leading-normal text-muted-foreground">{agent.description}</span>
+					<span className="line-clamp-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{agent.description}</span>
 				</div>
 				{on ? (
-					<span className="text-xs text-muted-foreground">{t('已接入')}</span>
+					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('已接入')}</span>
 				) : (
-					<button type="button" className="rounded-md border px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-50" disabled={busy !== '' || !runWith(agent)} onClick={() => void connect(agent)}>
+					<button type="button" className="rounded-md border border-input px-2.5 py-1 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover) disabled:opacity-50" disabled={busy !== '' || !runWith(agent)} onClick={() => void connect(agent)}>
 						{busy === agent.id ? t('正在接入…') : t('接入')}
 					</button>
 				)}
@@ -79,18 +79,18 @@ export function AgentCatalog({ connected, onConnected }: { connected: Set<string
 
 	return (
 		<section id="agents-catalog" aria-label={t('接入更多 AI')}>
-			{!agents && !said.error && <p className="text-xs text-muted-foreground">{t('正在读 AI 目录…')}</p>}
+			{!agents && !said.error && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('正在读 AI 目录…')}</p>}
 			<ul className="grid gap-0.5">{known.map(row)}</ul>
 			{others.length > 0 && (
 				<>
-					<button type="button" className="mt-1 px-2 py-1 text-xs text-muted-foreground hover:text-accent-foreground" aria-expanded={more} onClick={() => setMore(!more)}>
+					<button type="button" className="mt-1 px-2 py-1 text-(length:--retainnote-fs-caption) text-muted-foreground hover:text-accent-foreground" aria-expanded={more} onClick={() => setMore(!more)}>
 						{more ? t('收起其他') : t('其他（{count} 个）', { count: others.length })}
 					</button>
 					{more && <ul className="grid gap-0.5">{others.map(row)}</ul>}
 				</>
 			)}
 			{said.text && (
-				<p className="mt-2 text-xs" role="status" data-tone={said.error ? 'error' : 'ok'}>
+				<p className="mt-2 text-(length:--retainnote-fs-caption)" role="status" data-tone={said.error ? 'error' : 'ok'}>
 					{said.text}
 				</p>
 			)}

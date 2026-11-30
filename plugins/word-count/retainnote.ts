@@ -22,16 +22,16 @@ const CHART_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" 
 
 const STYLE = `
 .word-count { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; color: rgb(var(--gray-dark)); }
-.word-count-title { margin: 0; font-size: 12px; color: rgb(var(--gray)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.word-count-title { margin: 0; font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .word-count-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.word-count-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface-soft); }
-.word-count-card strong { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.word-count-card span { font-size: 12px; color: rgb(var(--gray)); }
-.word-count-list { margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: 14px; }
+.word-count-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.word-count-card strong { font-size: var(--retainnote-fs-heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+.word-count-card span { font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); }
+.word-count-list { margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: var(--retainnote-fs-body); }
 .word-count-list dt { color: rgb(var(--gray)); }
 .word-count-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.word-count-list dd small { margin-left: 6px; color: rgb(var(--gray)); font-size: 12px; }
-.word-count-empty { margin: 0; font-size: 14px; color: rgb(var(--gray)); }
+.word-count-list dd small { margin-left: 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.word-count-empty { margin: 0; font-size: var(--retainnote-fs-body); color: rgb(var(--gray)); }
 `;
 
 const number = (value: number): string => value.toLocaleString('en-US');

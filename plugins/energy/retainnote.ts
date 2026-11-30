@@ -12,7 +12,7 @@ const ICON =
 
 /** The editor's own part: what could not be read, under the diagram. */
 const EDITOR_CSS = `
-.note-energy-problems { margin: 6px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: 12px; text-align: left; }
+.note-energy-problems { margin: 6px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: left; }
 `;
 
 type Hast = { type: 'element'; tagName: string; properties: Record<string, unknown>; children: (Hast | { type: 'text'; value: string })[] };
