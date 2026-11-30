@@ -173,7 +173,7 @@ export class OpenCodeProgram {
 		});
 	}
 
-	/** What 设置 › 模型和账号 and the AI panel show: whether OpenCode is here, which, its version; a download going on. */
+	/** What 设置 › AI and the AI panel show: whether OpenCode is here, which, its version; a download going on. */
 	async status() {
 		const found = this.find();
 		return {

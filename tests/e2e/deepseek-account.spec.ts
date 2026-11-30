@@ -21,10 +21,10 @@ test.afterEach(async ({ request }) => {
 	rmSync(settingsFile(), { force: true });
 });
 
-/** ⚙ › 模型和账号, DeepSeek chosen in its list of AIs: its account's card at the right. */
+/** ⚙ › 设置 › AI, DeepSeek chosen in its list of AIs: its account's card at the right. */
 async function chooseDeepSeek(page: Page): Promise<void> {
 	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-	await page.getByRole('menuitem', { name: '模型和账号' }).click();
+	await page.getByRole('menuitem', { name: '设置 › AI' }).click();
 	await page.locator('#agents-list li[data-agent="deepseek-harness"] [data-config-key]').click();
 	await expect(card(page)).toBeVisible();
 }

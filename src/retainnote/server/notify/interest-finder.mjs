@@ -12,7 +12,7 @@ import { webSearch } from '../web/web-search.mjs';
 import { cut, dayOf, ScheduledRun, timeOf } from './scheduled-run.mjs';
 
 /**
- * 找你可能感兴趣的: each day (09:00) or week, new papers and pages the author may care for, on their phone when they
+ * 论文推荐: each day (09:00) or week, new papers and pages the author may care for, on their phone when they
  * are away (notifier.mjs, `found`). Their interests: what the cheap model makes of the AIs' memory (projects, methods)
  * and the titles and tags of the notes changed lately, as a few topics, each with English words to search by, and the
  * topics the author added themselves (those it made the author may take out, 设置 › AI › 简报和推荐). Searched for on
@@ -258,7 +258,7 @@ export class InterestFinder extends ScheduledRun {
 	}
 
 	get label() {
-		return t('找你可能感兴趣的');
+		return t('论文推荐');
 	}
 
 	async plan() {

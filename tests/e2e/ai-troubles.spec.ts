@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openRetainNote } from './retainnote.ts';
 
 // What went wrong with the AI, in words anyone follows (ai/panel/troubles.ts): what to do about it, and where to go
-// (模型和账号, at the AI's card, pointed at); the service's own words folded. And what could not be sent, kept.
+// (设置 › AI, at the AI's card, pointed at); the service's own words folded. And what could not be sent, kept.
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -14,7 +14,7 @@ async function say(page: Page, words: string): Promise<void> {
 	await page.keyboard.press('Enter');
 }
 
-test('a wrong key, said plainly: what to do, 模型和账号 first and at the AI’s card; the service’s words folded under', async ({ page }) => {
+test('a wrong key, said plainly: what to do, 设置 › AI first and at the AI’s card; the service’s words folded under', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await say(page, '报错：401 Authentication Fails, Your api key: ****abcd is invalid');
@@ -28,7 +28,7 @@ test('a wrong key, said plainly: what to do, 模型和账号 first and at the AI
 	await expect(raw).toHaveText(/401 Authentication Fails/u);
 	// Its fix first: the settings, at the card of this AI, pointed at.
 	const actions = card.locator('.ai-failed-actions button');
-	await expect(actions.first()).toHaveText('模型和账号');
+	await expect(actions.first()).toHaveText('设置 › AI');
 	await actions.first().click();
 	const dialog = page.locator('#settings-dialog');
 	await expect(dialog.locator('nav [data-section="ai"]')).toHaveAttribute('aria-current', /page|true/u);
@@ -54,7 +54,7 @@ test('its AI could not start: said plainly in the status line, and what was writ
 	// Every new conversation refused, as the server refuses one with no key.
 	await page.route('**/api/retainnote/conversations', (route) =>
 		route.request().method() === 'POST'
-			? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: '还没有填 pi 用的 DeepSeek 的 API key：在 AI 面板右上角「⋯ › 模型和账号」里填' }) })
+			? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: '还没有填 pi 用的 DeepSeek 的 API key：在「设置 › AI」里填' }) })
 			: route.fallback(),
 	);
 	await pane(page).getByRole('button', { name: '新对话' }).click();

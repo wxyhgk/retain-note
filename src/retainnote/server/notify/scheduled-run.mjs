@@ -8,7 +8,7 @@ import { cheapModel } from '../ai/cheap-model.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
 
 /**
- * What 每天简报 (daily-brief.mjs) and 找你可能感兴趣的 (interest-finder.mjs) share: run once a day (or a week) at a time
+ * What 每天简报 (daily-brief.mjs) and 论文推荐 (interest-finder.mjs) share: run once a day (or a week) at a time
  * the author set, or at the first chance after it (the Mac asleep then, the RetainNote closed) — once, however many were
  * missed; a run that failed tried again an hour on; by hand too. Asked only of the cheap model the author already has
  * (cheap-model.mjs cheapModel: DeepSeek's fast one, never Kimi); none, nothing done. The last run and what each
@@ -185,7 +185,7 @@ export class ScheduledRun {
 
 	async #modelOrRefuse() {
 		const { model } = await this.plan();
-		if (!model) throw Object.assign(new Error(t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行）')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行）')), { statusCode: 400 });
 		return model;
 	}
 

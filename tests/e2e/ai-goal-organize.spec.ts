@@ -84,7 +84,7 @@ test('整理成笔记: how and under which page asked (the page open first); a n
 		await openAi(page);
 		// Not offered (under ···) before anything is said.
 		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-		await expect(page.getByRole('menuitem', { name: '模型和账号' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: '设置 › AI' })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: '整理成笔记' })).toHaveCount(0);
 		await page.keyboard.press('Escape');
 		await page.locator('#page-menu').click();

@@ -121,7 +121,7 @@ function ProviderGallery({ providers, chosen, using, onChoose }: { providers: Pi
 /**
  * 设置 › AI › pi: which service of pi's catalog it uses (the gallery), with that service's key, tried with a
  * word (检查, which lists its models) and saved (保存: new pi conversations use it). The key goes to this machine's
- * settings only; the page is never given it back. `shown`, `onShown`: what is saved, kept by the 模型和账号 page (its
+ * settings only; the page is never given it back. `shown`, `onShown`: what is saved, kept by the 设置 › AI page (its
  * list says from it whether pi can answer).
  */
 export function PiSettings({ shown, onShown, host }: { shown: PiShown | null; onShown(next: PiShown): void; host: ModelsHost | null }) {
@@ -189,10 +189,9 @@ export function PiSettings({ shown, onShown, host }: { shown: PiShown | null; on
 							<Field label="API key" hint={<KeyLink url={current.keyUrl} />}>
 								<input type="password" autoComplete="off" spellCheck={false} placeholder={current.hasKey ? t('已保存（不改就留空）') : t('粘贴 API key（pi 从 {env} 读）', { env: current.env })} value={key} onChange={(event) => setKey(event.target.value)} />
 							</Field>
-							<p className="ai-sheet-note">{t('「检查」用一句话试一下，并列出这家的模型。')}</p>
 						</div>
 						<div className="ai-sheet-actions">
-							<button type="button" hidden={own} disabled={checking} onClick={() => void check()}>
+							<button title={t('「检查」用一句话试一下，并列出这家的模型。')} type="button" hidden={own} disabled={checking} onClick={() => void check()}>
 								{t('检查')}
 							</button>
 							<button type="button" className="is-primary" onClick={() => void save()}>

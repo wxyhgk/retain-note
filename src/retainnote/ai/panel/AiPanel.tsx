@@ -47,7 +47,7 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 						)}
 						<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
 							<Settings2 aria-hidden />
-							{t('模型和账号')}
+							{t('设置 › AI')}
 						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>

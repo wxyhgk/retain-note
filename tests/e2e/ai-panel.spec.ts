@@ -67,12 +67,12 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ··· › 模型和账号: 设置 › AI › 模型和账号 opened, the AIs listed at its left (Claude Code and Codex on in the tests:
+ * ··· › 设置 › AI: 设置 › AI opened, the AIs listed at its left (Claude Code and Codex on in the tests:
  * RETAINNOTE_AGENTS_ON); `ai` chosen there, its settings shown at the right.
  */
 async function openModels(page: Page, ai?: 'pi' | 'claude') {
 	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-	await page.getByRole('menuitem', { name: '模型和账号' }).click();
+	await page.getByRole('menuitem', { name: '设置 › AI' }).click();
 	const sheet = page.locator('#settings-ai-models #config-center');
 	await expect(sheet).toBeVisible();
 	if (ai) {
@@ -355,7 +355,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 });
 
-test('⚙ 模型和账号: another service, tried with a word and saved, is the one the next conversation is started for; its key never comes back', async ({ page }) => {
+test('⚙ 设置 › AI: another service, tried with a word and saved, is the one the next conversation is started for; its key never comes back', async ({ page }) => {
 	// A service that speaks Anthropic's API, here: it answers 「好」.
 	const asked: string[] = [];
 	const service = createServer((request, response) => {
@@ -394,7 +394,7 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
+test('⋯ › 设置 › AI opens 设置’s AI page, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
@@ -1233,7 +1233,7 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await tell(page, '出错');
 	const failed = pane(page).locator('.ai-failed');
 	await expect(failed.locator('.ai-error')).toHaveText(/\S/u);
-	await expect(failed.getByRole('button')).toHaveText(['重试', '换个模型重试', '模型和账号']);
+	await expect(failed.getByRole('button')).toHaveText(['重试', '换个模型重试', '设置 › AI']);
 	await failed.getByRole('button', { name: '重试', exact: true }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('接着做完了');
 	await expect(failed).toHaveCount(0);

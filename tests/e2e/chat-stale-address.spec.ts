@@ -4,7 +4,7 @@ import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // An address naming a conversation no longer there (?chat=…): one begun and never spoken in, gone with the server's
 // restart (only conversations spoken in are kept), or one deleted. Reloaded, the page opens a new conversation, the
-// address following it, with no 「找不到这个对话」 and no 「模型和账号」 under the input: there is nothing to set up.
+// address following it, with no 「找不到这个对话」 and no 「设置 › AI」 under the input: there is nothing to set up.
 
 test.beforeEach(() => resetFixture());
 
@@ -21,7 +21,7 @@ test('reloaded on a conversation not there: a new one, no error, the address fol
 	await expect(page.locator('.ai-status .ai-status-fix')).toHaveCount(0);
 });
 
-test('the server away: said plainly, no 「模型和账号」 for it', async ({ page }) => {
+test('the server away: said plainly, no 「设置 › AI」 for it', async ({ page }) => {
 	await openRetainNote(page);
 	await page.route('**/api/retainnote/conversations', (route) => route.abort());
 	await page.goto(page.url().replace(/\?.*$/, '') + '?chat=chat-19990101-000000-gone');

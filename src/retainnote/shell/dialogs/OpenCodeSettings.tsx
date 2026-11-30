@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { HardDriveDownload } from 'lucide-react';
+import { HardDriveDownload, ShieldAlert } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { installOpenCode, opencodeStatus, useOpenCode, type OpenCodeShown } from '../../api/conversations';
 import { AgentPanelCard } from './agent-panel-layout';
 import { errorText } from './Frame';
+import { Hint } from './settings-parts';
 
 /** The words of what OpenCode is put to use with (the toast, the panel then on it). */
 export const OPENCODE_IN_USE = t('AI 面板现在用 OpenCode 的免费模型：不用登录，模型在输入框下面选');
@@ -105,7 +106,7 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 						? t('还没有 OpenCode：点下面下载（约 {size}），下好就能用。', { size: shown.size })
 						: t('这台电脑上还没有 OpenCode，RetainNote 也下载不了这种系统的：到 opencode.ai 照说明装一个。');
 	return (
-		// What it is, its name and logo, are above the card (the 模型和账号 page's): here, the program and its use.
+		// What it is, its name and logo, are above the card (设置 › AI's): here, the program and its use.
 		<AgentPanelCard data-testid="models-opencode" data-settings-card="opencode" icon={HardDriveDownload} title={t('程序')}>
 			<p className="text-(length:--retainnote-fs-caption) leading-relaxed" role="status">
 				{status}
@@ -126,8 +127,10 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 					</a>
 				)}
 			</div>
-			<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
-				{t('模型在 AI 面板输入框下面选，名字带 free 的是免费的，哪几个免费由 OpenCode 定、会变。免费模型的提供方可能会用你发过去的内容改进模型：没发表的论文、隐私内容，换用自己的 key 或账号。')}
+			<p className="flex items-center gap-1.5 text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
+				<ShieldAlert aria-hidden className="size-(--retainnote-icon-sm) flex-none text-(--warning)" />
+				<span className="min-w-0">{t('免费模型的提供方可能会用你发过去的内容改进模型')}</span>
+				<Hint text={t('模型在 AI 面板输入框下面选，名字带 free 的是免费的，哪几个免费由 OpenCode 定、会变。免费模型的提供方可能会用你发过去的内容改进模型：没发表的论文、隐私内容，换用自己的 key 或账号。')} />
 			</p>
 			{said && <p className="text-(length:--retainnote-fs-caption)">{said}</p>}
 		</AgentPanelCard>

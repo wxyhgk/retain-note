@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, Plus, ScanSearch, ScanText, Search, SlidersHorizontal, UserRound } from 'lucide-react';
+import { ChartColumnBig, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
+import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { Switch } from '@retainnote/ui/switch';
 import type { AiSettingsShown } from '../../api/client';
 import { checkPanelModels, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
@@ -16,11 +17,11 @@ import { errorText, Status } from './Frame';
 import { OpenCodeSettings } from './OpenCodeSettings';
 import { PiSettings, type PiShown } from './PiSettings';
 import { SemanticSettings } from './SemanticSettings';
-import { Fold, usePointed } from './settings-parts';
-import { UsageSettings } from './UsageSettings';
+import { Fold, Hint, StateIcon, usePointed } from './settings-parts';
+import { USAGE_COUNTED, UsageSettings } from './UsageSettings';
 import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Field, KeyLink, Result, failure, quiet, type Line, type Said } from './models-parts';
 
-/** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
+/** What 设置 › AI asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
 	/** Runs a command in the 终端 tab (an account's login, which asks in the browser and the terminal). */
 	runInTerminal(command: string): void;
@@ -64,36 +65,23 @@ function builtIns(): Entry[] {
  */
 const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' ? GENERAL : card || '');
 
-/** A small dot for a standing: filled when it can answer, a ring when something is to be done, gray otherwise. */
+/** A standing as a small icon: green when it can answer, amber when something is to be done first, turning while busy. */
 function Dot({ tone }: { tone: Standing['tone'] }) {
-	return (
-		<span
-			aria-hidden
-			className={cn(
-				'size-2 flex-none rounded-full',
-				tone === 'ok' && 'bg-foreground',
-				tone === 'todo' && 'border-[1.5px] border-foreground',
-				tone === 'busy' && 'animate-pulse bg-muted-foreground',
-				tone === 'off' && 'bg-muted-foreground/40',
-			)}
-		/>
-	);
+	return <StateIcon tone={tone} />;
 }
 
 /** The head of what is shown at the right: its logo, its name, what it is, where it stands. */
 function PaneHead({ icon, name, badge, about, standing }: { icon: ReactNode; name: string; badge?: string; about: ReactNode; standing?: Standing | null }) {
 	return (
-		<header className="flex items-start gap-3">
+		<header className="flex items-center gap-3">
 			<span className="grid size-9 flex-none place-items-center rounded-md border border-border bg-background text-muted-foreground">{icon}</span>
-			<div className="grid min-w-0 flex-1 gap-1">
-				<h3 className="flex flex-wrap items-center gap-1.5 text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">
-					{name}
-					{badge && <span className="rounded-full bg-foreground px-1.5 text-(length:--retainnote-fs-caption) font-medium leading-[18px] text-background">{badge}</span>}
-				</h3>
-				<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</p>
-			</div>
+			<h3 className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">
+				{name}
+				{badge && <span className="rounded-full bg-foreground px-1.5 text-(length:--retainnote-fs-caption) font-medium leading-[18px] text-background">{badge}</span>}
+				<Hint text={about} />
+			</h3>
 			{standing && (
-				<span className="flex flex-none items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-standing={standing.tone}>
+				<span className={cn('flex flex-none items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground', standing.tone === 'ok' && 'text-foreground')} data-standing={standing.tone}>
 					<Dot tone={standing.tone} />
 					{standing.word}
 				</span>
@@ -185,10 +173,9 @@ function ClaudeCodeSettings({ shown, onShown, line, accountSaid, readFailed, onL
 					<Field label={t('快速模型（小事和子任务）')}>
 						<input placeholder={t('留空：和主模型一样')} {...field('fast')} />
 					</Field>
-					<p className="ai-sheet-note">{t('模型名各家常改，以它们官网为准；填好点「检查」，用一句话试一下。')}</p>
 				</div>
 				<div className="ai-sheet-actions">
-					<button
+					<button title={t('模型名各家常改，以它们官网为准；填好点「检查」，用一句话试一下。')}
 						type="button"
 						hidden={isAccount}
 						disabled={checking}
@@ -227,7 +214,7 @@ function ClaudeCodeSettings({ shown, onShown, line, accountSaid, readFailed, onL
 }
 
 /**
- * 设置 › AI (the AI panel's 模型和账号 opens it): the AIs set up in one place, in two columns (the idea of Vibex's
+ * 设置 › AI (the AI panel's 设置 › AI opens it): the AIs set up in one place, in two columns (the idea of Vibex's
  * 配置中心: the AIs listed at the left, each with its logo, where it stands and its switch, the one chosen set up at the
  * right; drawn here anew). At the left, RetainNote's AIs (OpenCode, DeepSeek, pi, Claude Code, Codex) and those connected
  * from the ACP registry, each with a word for where it stands (能用, 要下载, 要登录, 要填 key, 没打开) and whether the AI
@@ -411,8 +398,11 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 		entry.agent !== 'opencode' &&
 		entry.agent !== 'deepseek-harness' &&
 		!isOn(entry.agent) && (
-			<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground">
-				<span>{t('AI 面板里还没有 {name}：打开后，选 AI 的地方就有它。', { name: entry.name })}</span>
+			<div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
+				<EyeOff aria-hidden className="size-(--retainnote-icon-sm) flex-none" />
+				<span className="min-w-0 flex-1" title={t('打开后，选 AI 的地方就有它。')}>
+					{t('AI 面板里还没有 {name}', { name: entry.name })}
+				</span>
 				<button type="button" className="rounded-md border border-input px-2.5 py-1 text-(length:--retainnote-fs-caption) text-foreground hover:bg-(--retainnote-hover)" onClick={() => void turn(entry.agent, true)}>
 					{t('打开')}
 				</button>
@@ -571,17 +561,18 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 							<AgentPanelCard
 								id="agents-default"
 								data-settings-card="agents-default"
+								icon={Star}
 								title={t('新对话默认用')}
 								description={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}
 								control={
-									<select className="ai-sheet-provider" aria-label={t('新对话默认用')} value={agents.panelDefault ?? 'pi'} onChange={(event) => void chooseDefault(event.target.value)}>
-										<option value="pi">pi</option>
+									<NativeSelect size="sm" className="w-36" aria-label={t('新对话默认用')} value={agents.panelDefault ?? 'pi'} onChange={(event) => void chooseDefault(event.target.value)}>
+										<NativeSelectOption value="pi">pi</NativeSelectOption>
 										{agents.agents.filter((entry) => entry.on).map((entry) => (
-											<option key={entry.id} value={entry.id}>
+											<NativeSelectOption key={entry.id} value={entry.id}>
 												{entry.name}
-											</option>
+											</NativeSelectOption>
 										))}
-									</select>
+									</NativeSelect>
 								}
 							/>
 						)}
@@ -590,6 +581,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 								<AgentPanelCard
 									id="agents-go-on"
 									data-settings-card="agents-go-on"
+									icon={RotateCcw}
 									title={t('重启后接着做')}
 									description={t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}
 									control={<Switch checked={agents.goOnAfterRestart !== false} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />}
@@ -617,7 +609,13 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(USAGE)} data-config-pane={USAGE} aria-label={t('用量')}>
-						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')} />
+						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={
+								<>
+									{t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')}
+									<br />
+									{USAGE_COUNTED()}
+								</>
+							} />
 						{seen.has(USAGE) && (
 							<section id="settings-ai-usage" data-settings-card={USAGE} className="rounded-lg">
 								<UsageSettings />

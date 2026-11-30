@@ -442,7 +442,7 @@ export function SettingsFix({ agent }: { agent?: string }) {
 	const card = settingsCardOf(agent ?? conversation?.agent.id);
 	return (
 		<button type="button" className="ai-status-fix" onClick={() => actions.openModels(card)}>
-			{t('模型和账号')}
+			{t('设置 › AI')}
 		</button>
 	);
 }

@@ -36,12 +36,12 @@ test('nothing that can answer yet: 免费用 OpenCode, one click, and the panel 
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
 });
 
-test('设置 › 模型和账号: OpenCode first, found on this machine with its version; what a free model is given, said', async ({ page }) => {
+test('设置 › AI: OpenCode first, found on this machine with its version; what a free model is given, said', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	await page.locator('#settings-dialog nav [data-section="ai"]').click();
 	const card = page.getByTestId('models-opencode');
-	// First in the list of AIs, and shown as 模型和账号 opens.
+	// First in the list of AIs, and shown as 设置 › AI opens.
 	await expect(page.locator('#agents-list > li').first()).toHaveAttribute('data-agent', 'opencode');
 	await expect(card).toBeVisible();
 	await expect(card.getByRole('status')).toHaveText('已装好 OpenCode 2.0.16。');

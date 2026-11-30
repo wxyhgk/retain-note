@@ -5,6 +5,40 @@
  * its `SETTINGS_TABS` and `SETTINGS_SECTIONS` (a tab and the sections in it, a section found by ⌘K and opened at by
  * `/settings/$tab?section=<id>`); written anew for the RetainNote.
  */
+import {
+	Blocks,
+	Bot,
+	Brain,
+	Bug,
+	ChartColumnBig,
+	FileSearch,
+	FileSymlink,
+	HardDrive,
+	Languages,
+	MessageCircle,
+	MessagesSquare,
+	MonitorSmartphone,
+	Newspaper,
+	Package,
+	Palette,
+	PencilLine,
+	Plug,
+	Plus,
+	Puzzle,
+	RotateCcw,
+	ScanSearch,
+	ScanText,
+	Settings2,
+	ShieldCheck,
+	Sparkles,
+	Star,
+	Stethoscope,
+	Table2,
+	Telescope,
+	WandSparkles,
+	type LucideIcon,
+} from 'lucide-react';
+
 import { t } from '@blog/i18n/index.mjs';
 
 /** The pages of 设置, as the column lists them (诊断 at its foot). */
@@ -48,7 +82,10 @@ export function placeOf(section: SettingsSection, card?: string): { page: Settin
 	return { page: old.page, ...(pointed ? { card: pointed } : {}) };
 }
 
-/** A page as the column names it, and the line under its title. */
+/** A page's icon (the column's, its title's). */
+export const PAGE_ICONS: Record<SettingsPage, LucideIcon> = { general: Settings2, ai: Sparkles, auto: WandSparkles, connect: Plug, plugins: Puzzle, upkeep: Stethoscope };
+
+/** A page as the column names it, and what it is (in ⓘ beside its title). */
 export function pageInfo(page: SettingsPage): { label: string; description: string } {
 	switch (page) {
 		case 'general':
@@ -70,46 +107,51 @@ export function pageInfo(page: SettingsPage): { label: string; description: stri
  * A card of 设置, as a search finds it: its page, its name, the words it is found by besides. `point`: false for one
  * that is a whole page (插件), only shown, not pointed at.
  */
-export type SettingsCardEntry = { id: string; page: SettingsPage; label: string; words: string; point?: false };
+export type SettingsCardEntry = { id: string; page: SettingsPage; label: string; words: string; icon: LucideIcon; point?: false };
 
 /** Every card, in the order of the pages. */
 export function settingsCards(): SettingsCardEntry[] {
 	return [
-		{ id: 'locale', page: 'general', label: t('语言'), words: t('language locale 界面 中文 english') },
-		{ id: 'theme', page: 'general', label: t('外观'), words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
-		{ id: 'editing', page: 'general', label: t('编辑'), words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
-		{ id: 'files', page: 'general', label: t('打开文件'), words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
+		{ id: 'locale', page: 'general', label: t('语言'), icon: Languages, words: t('language locale 界面 中文 english') },
+		{ id: 'theme', page: 'general', label: t('外观'), icon: Palette, words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
+		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
+		{ id: 'files', page: 'general', label: t('打开文件'), icon: FileSymlink, words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
 
-		{ id: 'opencode', page: 'ai', label: 'OpenCode', words: t('opencode 免费 free 下载 不用登录') },
-		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
-		{ id: 'pi', page: 'ai', label: 'pi', words: t('pi key api 模型 服务商 供应商 kimi 智谱 通义 千问 minimax openrouter') },
-		{ id: 'claude', page: 'ai', label: 'Claude Code', words: t('claude anthropic key 账号 登录 订阅 pro max') },
-		{ id: 'codex', page: 'ai', label: 'Codex', words: t('codex chatgpt openai 账号 登录 订阅') },
-		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), words: t('default 默认 新对话 ai 面板 通用') },
-		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), words: t('restart resume 重启 接着做 继续 通用') },
-		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },
-		{ id: 'ai-search', page: 'ai', label: t('按意思搜'), words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
-		{ id: 'ai-usage', page: 'ai', label: t('用量'), words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
-		{ id: 'catalog', page: 'ai', label: t('接入更多 AI'), words: t('acp agent registry 目录 接入 更多 gemini cline kimi grok cursor') },
+		{ id: 'opencode', page: 'ai', label: 'OpenCode', icon: Bot, words: t('opencode 免费 free 下载 不用登录') },
+		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', icon: Bot, words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
+		{ id: 'pi', page: 'ai', label: 'pi', icon: Bot, words: t('pi key api 模型 服务商 供应商 kimi 智谱 通义 千问 minimax openrouter') },
+		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max') },
+		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅') },
+		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
+		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用') },
+		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },
+		{ id: 'ai-search', page: 'ai', label: t('按意思搜'), icon: ScanSearch, words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
+		{ id: 'ai-usage', page: 'ai', label: t('用量'), icon: ChartColumnBig, words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
+		{ id: 'catalog', page: 'ai', label: t('接入更多 AI'), icon: Plus, words: t('acp agent registry 目录 接入 更多 gemini cline kimi grok cursor') },
 
-		{ id: 'ai-memory', page: 'auto', label: t('记忆'), words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 夜里 preferences') },
-		{ id: 'ai-chats', page: 'auto', label: t('对话整理'), words: t('chat folder 对话 整理 归类 文件夹 标题 起名 归档 自动 archive tidy') },
-		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
-		{ id: 'found', page: 'auto', label: t('论文推荐'), words: t('推荐 论文 arxiv 感兴趣 关注 方向 订阅 每周 found paper') },
+		{ id: 'ai-memory', page: 'auto', label: t('记忆'), icon: Brain, words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 夜里 preferences') },
+		{ id: 'ai-chats', page: 'auto', label: t('对话整理'), icon: MessagesSquare, words: t('chat folder 对话 整理 归类 文件夹 标题 起名 归档 自动 archive tidy') },
+		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), icon: Newspaper, words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
+		{ id: 'found', page: 'auto', label: t('论文推荐'), icon: Telescope, words: t('推荐 论文 arxiv 感兴趣 关注 方向 订阅 每周 found paper') },
 
-		{ id: 'reach', page: 'connect', label: t('QQ 和主动消息'), words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
-		{ id: 'remote', page: 'connect', label: t('其他设备访问'), words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
-		{ id: 'notion', page: 'connect', label: 'Notion', words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
+		{ id: 'reach', page: 'connect', label: t('QQ 和主动消息'), icon: MessageCircle, words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
+		{ id: 'remote', page: 'connect', label: t('其他设备访问'), icon: MonitorSmartphone, words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
+		{ id: 'notion', page: 'connect', label: 'Notion', icon: Table2, words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
 
-		{ id: 'plugins', page: 'plugins', label: t('插件'), words: t('plugins 插件 块 计算 分子 扩展 开关'), point: false },
-		{ id: 'capability-packages', page: 'plugins', label: t('AI 能力包'), words: t('capability package 能力 包 高级') },
-		{ id: 'rule-extensions', page: 'plugins', label: t('CSV 规则扩展'), words: t('csv rule 规则 扩展 预检 高级') },
-		{ id: 'capabilities', page: 'plugins', label: t('能力授权与审计'), words: t('capability grant audit 授权 审计 限时 高级') },
+		{ id: 'plugins', page: 'plugins', label: t('插件'), icon: Puzzle, words: t('plugins 插件 块 计算 分子 扩展 开关'), point: false },
+		{ id: 'capability-packages', page: 'plugins', label: t('AI 能力包'), icon: Package, words: t('capability package 能力 包 高级') },
+		{ id: 'rule-extensions', page: 'plugins', label: t('CSV 规则扩展'), icon: Blocks, words: t('csv rule 规则 扩展 预检 高级') },
+		{ id: 'capabilities', page: 'plugins', label: t('能力授权与审计'), icon: ShieldCheck, words: t('capability grant audit 授权 审计 限时 高级') },
 
-		{ id: 'upkeep-files', page: 'upkeep', label: t('文件检查'), words: t('unused missing file 文件 图片 附件 没用 多余 清理 找不到 丢失 断开 引用 回收站 维护') },
-		{ id: 'upkeep-storage', page: 'upkeep', label: t('存储占用'), words: t('storage disk space size 存储 空间 占用 硬盘 磁盘 大小 缓存 清理 维护') },
-		{ id: 'upkeep-errors', page: 'upkeep', label: t('出错记录'), words: t('error log bug crash 出错 错误 报错 日志 白屏 崩溃 启动 维护') },
+		{ id: 'upkeep-files', page: 'upkeep', label: t('文件检查'), icon: FileSearch, words: t('unused missing file 文件 图片 附件 没用 多余 清理 找不到 丢失 断开 引用 回收站 维护') },
+		{ id: 'upkeep-storage', page: 'upkeep', label: t('存储占用'), icon: HardDrive, words: t('storage disk space size 存储 空间 占用 硬盘 磁盘 大小 缓存 清理 维护') },
+		{ id: 'upkeep-errors', page: 'upkeep', label: t('出错记录'), icon: Bug, words: t('error log bug crash 出错 错误 报错 日志 白屏 崩溃 启动 维护') },
 	];
+}
+
+/** A card's icon (its head's, the search's), by its id. */
+export function cardIcon(id: string): LucideIcon | undefined {
+	return settingsCards().find((card) => card.id === id)?.icon;
 }
 
 /** The cards a search finds: each word of it (split at spaces) in the card's name, its words or its page's name. */

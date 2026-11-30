@@ -6,12 +6,16 @@ import { Input } from '@retainnote/ui/input';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { aiSettings, saveAiSettings, type AiSettingsShown } from '../../api/client';
 import { Actions, errorText, Status } from './Frame';
+import { Hint } from './settings-parts';
 
 /** A field: its name above it. */
-export function Field({ label, id, hidden, children }: { label: string; id?: string; hidden?: boolean; children: ReactNode }) {
+export function Field({ label, id, hidden, hint, children }: { label: string; id?: string; hidden?: boolean; hint?: ReactNode; children: ReactNode }) {
 	return (
 		<label id={id} className="grid gap-1.5" hidden={hidden}>
-			<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{label}</span>
+			<span className="flex items-center gap-1 text-(length:--retainnote-fs-caption) text-muted-foreground">
+				{label}
+				{hint && <Hint text={hint} />}
+			</span>
 			{children}
 		</label>
 	);
@@ -101,10 +105,9 @@ function AiForm({ shown, why, onSaved }: { shown: AiSettingsShown; why: string; 
 					onChange={(event) => setBaseUrl(event.target.value)}
 				/>
 			</Field>
-			<Field label="Key">
+			<Field label="Key" hint={saved ? t('要换 key 就填新的；要删掉保存的 key，填一个空格再保存。') : undefined}>
 				<Input id="ai-key" ref={fields.key} type="password" autoComplete="off" value={key} placeholder={saved ? t('已保存（不改就空着）') : openai ? t('空着就用环境变量 OPENAI_API_KEY') : t('空着就用环境变量 ANTHROPIC_API_KEY')} onChange={(event) => setKey(event.target.value)} />
 			</Field>
-			{saved && <small className="-mt-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('要换 key 就填新的；要删掉保存的 key，填一个空格再保存。')}</small>}
 			{/* Only Claude's keys may belong to a whole organization rather than one workspace. */}
 			<Field label={t('工作区 ID')} id="ai-workspace-field" hidden={openai}>
 				<Input id="ai-workspace" autoComplete="off" spellCheck={false} value={workspace} placeholder={t('一般空着；key 属于整个组织时填 wrkspc_…')} onChange={(event) => setWorkspace(event.target.value)} />

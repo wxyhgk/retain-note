@@ -59,7 +59,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
  * conversations (@blog/agents' AgentSessions, told as the RetainNote tells: retainnote-agents.mjs) and what goes on around them:
  * what a turn changed, put back; what it used; 记忆 and 记住这条？; a conversation settled, titled, filed, its 要点;
- * the notices (消息, QQ), what an AI tells the author itself; 定时任务, 每天简报, 找你可能感兴趣的.
+ * the notices (消息, QQ), what an AI tells the author itself; 定时任务, 每天简报, 论文推荐.
  *
  * How they are told of each other, here only:
  * - a turn begun (`beforeTurn`): the memory, and the notices sent since the conversation last spoke (QQ's), told with it;
@@ -182,7 +182,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const panelModels = new PanelModels(settingsFile);
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
-	// Signed in, it is among the panel's AIs (设置 › AI › 模型和账号 on).
+	// Signed in, it is among the panel's AIs (设置 › AI on).
 	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
 		whenSignedIn: async () => {
 			const { on } = await agentSettings.config(panel.used);
@@ -231,7 +231,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
-	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI › 模型和账号 (routes/conversations.mjs).
+	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI (routes/conversations.mjs).
 	// Browser tests: RETAINNOTE_ACP_REGISTRY_FILE, a registry of their own, not the network's.
 	const registryFile = ownEnv('ACP_REGISTRY_FILE');
 	const acpCatalog = createAcpAgentCatalogCapability({
@@ -354,7 +354,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
 	const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: testing });
 	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
-	// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is
+	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
 	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
 	// on their own in the browser tests (by hand only, of stand-ins on this machine).
 	const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: testing });
@@ -379,7 +379,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!testing) chatFiling.start();
 			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
-			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI › 模型和账号; not an archived
+			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI; not an archived
 			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
 			if (!testing) {
 				void agentSettings

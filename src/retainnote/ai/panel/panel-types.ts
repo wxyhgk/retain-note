@@ -76,7 +76,7 @@ export type PanelServices = {
 	scheduledTasks(ask: AutomationsAsk): void;
 	/** 导入其他 AI 的对话 (shell/dialogs/ask.ts importChats): `done` given the conversations imported, why the others were not. */
 	importChats(done: (ids: string[], failed: string[]) => void): void;
-	/** 设置 › AI › 模型和账号; that AI chosen in its list, at the card that sets it up (`data-settings-card`: pi, claude, codex, deepseek, opencode), pointed at. */
+	/** 设置 › AI; that AI chosen in its list, at the card that sets it up (`data-settings-card`: pi, claude, codex, deepseek, opencode), pointed at. */
 	openModels(card?: string): void;
 	/** 设置 › AI › 记忆 (shell/dialogs/ask.ts openMemory): the AIs' memory, at the file `path` and its entry `line`. */
 	openMemory(path?: string, line?: string): void;
@@ -116,7 +116,7 @@ export type PanelState = {
 	/** A conversation being begun (said by `status` meanwhile). */
 	starting: boolean;
 	/** `retry`: what 重试 does after it (said again what failed, the last thing said, the AI started again). */
-	/** `plain`: not the AI's (the server away, a conversation not found): no 「模型和账号」 offered for it. */
+	/** `plain`: not the AI's (the server away, a conversation not found): no 「设置 › AI」 offered for it. */
 	status: { text: string; error: boolean; retry?: 'send' | 'last' | 'start'; plain?: boolean };
 	/** Whole in the middle (AI 问答). */
 	full: boolean;

@@ -91,7 +91,7 @@ export type PanelActions = ReturnType<typeof createPanelState>['actions'];
  * The AI panel's conversation and what goes with it: which AI, the conversation followed (@blog/agents/agent-sessions.mjs,
  * over the Agent Client Protocol), what is typed and told with it. The panel (AiPanel.tsx) draws `store`; its buttons
  * call `actions`. `api`: what it asks the server, `services`: what it uses of the shell and the browser (stand-ins in
- * a test: tests/ai-panel-state.test.ts). `models`, returned: what 设置 › AI › 模型和账号 asks of it (given to the
+ * a test: tests/ai-panel-state.test.ts). `models`, returned: what 设置 › AI asks of it (given to the
  * dialogs where it is made: wiring/ai-chat.ts, windows/window-main.ts).
  */
 export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: ConversationApi, services: PanelServices) {
@@ -154,7 +154,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		});
 	}
 
-	/** What 设置 › AI › 模型和账号 tells: a service saved for `agent`, for conversations begun with it from now on. */
+	/** What 设置 › AI tells: a service saved for `agent`, for conversations begun with it from now on. */
 	const modelsHost: ModelsHost = {
 		runInTerminal: (command) => host.runInTerminal(command),
 		saved(agent, name) {
@@ -772,7 +772,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	const actions = {
 		say,
-		/** ⚙: 设置 › AI › 模型和账号. */
+		/** ⚙: 设置 › AI. */
 		// From the panel with no AI named: the one the panel is on, chosen in the list.
 		openModels: (card?: string) => services.openModels(card ?? settingsCardOf(get().conversation?.agent.id ?? get().agent)),
 		openMemory: (path?: string, line?: string) => services.openMemory(path, line),

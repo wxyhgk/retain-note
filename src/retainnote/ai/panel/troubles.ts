@@ -18,7 +18,7 @@ export type Trouble = {
 	title: string;
 	/** What to do about it. */
 	hint: string;
-	/** Put right in 设置 › AI › 模型和账号 (its button shown first). */
+	/** Put right in 设置 › AI (its button shown first). */
 	settings: boolean;
 };
 
@@ -34,9 +34,9 @@ const KINDS: Array<[TroubleKind, RegExp]> = [
 ];
 
 const SAID: Record<TroubleKind, Omit<Trouble, 'kind'>> = {
-	'no-balance': { title: t('账户没钱了'), hint: t('到这家 AI 服务的网站充值；或者在「模型和账号」里换一家。'), settings: true },
-	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「模型和账号」里填上。不想弄 key 的话，换成免费的 OpenCode，不用登录。'), settings: true },
-	'bad-key': { title: t('钥匙不对，或者没有权限'), hint: t('多半是复制时少了几个字，或者这把 key 已经删掉了。到「模型和账号」重新粘贴一遍；用账号登录的，重新登录一次。'), settings: true },
+	'no-balance': { title: t('账户没钱了'), hint: t('到这家 AI 服务的网站充值；或者在「设置 › AI」里换一家。'), settings: true },
+	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「设置 › AI」里填上。不想弄 key 的话，换成免费的 OpenCode，不用登录。'), settings: true },
+	'bad-key': { title: t('钥匙不对，或者没有权限'), hint: t('多半是复制时少了几个字，或者这把 key 已经删掉了。到「设置 › AI」重新粘贴一遍；用账号登录的，重新登录一次。'), settings: true },
 	'no-model': { title: t('这个模型用不了'), hint: t('名字可能写错了，或者这家已经不提供它。在输入框下面换一个模型。'), settings: false },
 	rate: { title: t('请求太频繁了'), hint: t('稍等一会儿再点「重试」就好。'), settings: false },
 	busy: { title: t('AI 服务那边出了问题'), hint: t('不是你的问题。过一会儿点「重试」，或者换个模型。'), settings: false },
@@ -49,7 +49,7 @@ export function troubleOf(message: string): Trouble | null {
 	return found ? { kind: found[0], ...SAID[found[0]] } : null;
 }
 
-/** The card in 设置 › AI › 模型和账号 that sets up this AI (ModelsSettings' `data-settings-card`: it chooses that AI there), if it has one. */
+/** The card in 设置 › AI that sets up this AI (ModelsSettings' `data-settings-card`: it chooses that AI there), if it has one. */
 export function settingsCardOf(agent: string | null | undefined): string | undefined {
 	if (!agent) return undefined;
 	if (agent === 'deepseek-harness') return 'deepseek';

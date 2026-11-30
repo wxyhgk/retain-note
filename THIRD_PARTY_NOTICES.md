@@ -565,6 +565,7 @@ SOFTWARE.
 | `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`（正在做的那步右边转圈、用时往上数）、`Plan` 每项前的图标 | `packages/theme-ui/src/chat/ToolCallBlockView.tsx`（`ToolCallStatusIcon`、`ToolCallBadge`）、`packages/theme-ui/src/chat/ProgressGroupView.tsx`（`ProgressGroupRowStatus`） |
 | `src/retainnote/design.css` 的 `--success`、`--warning`（状态只用绿、黄、红三种颜色） | `apps/desktop/DESIGN.md` §1.3（只借做法） |
 | `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
+| `src/retainnote/shell/dialogs/settings-parts.tsx` 的 `SettingRow`、`SettingsGroup`（设置里的一行：左边图标和短名字、右边开关；几行放在一个圆角框里，中间一条细线） | `packages/theme-ui/src/settings/SettingChrome.tsx`（`SettingRow`、`SettingSection`，只借了样子和做法；说明改放在名字旁的 ⓘ 里） |
 | `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
 
 Open Vetta 的 NOTICE：

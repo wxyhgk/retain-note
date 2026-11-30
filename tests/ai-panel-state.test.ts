@@ -669,7 +669,7 @@ test('stopped by the author, what is queued waits for them (发出, 全部删掉
 	assert.deepEqual(panel.named('tellConversation').map((call) => call[2]), ['然后加个图', '再写个总结', '先说这句']);
 });
 
-test('模型和账号 opened from the panel with no AI named: the one the panel is on chosen in it', async () => {
+test('设置 › AI opened from the panel with no AI named: the one the panel is on chosen in it', async () => {
 	const panel = await shownPanel();
 	panel.actions.openModels();
 	assert.deepEqual(panel.named('openModels').at(-1), ['openModels', 'pi']);

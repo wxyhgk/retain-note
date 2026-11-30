@@ -64,7 +64,7 @@ export function unbindQQ(): Promise<QQShown> {
 }
 
 /**
- * 简报和推荐 (server/routes/reach.mjs): 每天简报 (server/notify/daily-brief.mjs) and 找你可能感兴趣的
+ * 简报和推荐 (server/routes/reach.mjs): 每天简报 (server/notify/daily-brief.mjs) and 论文推荐
  * (server/notify/interest-finder.mjs).
  */
 
