@@ -4,7 +4,7 @@ import { Plus, Search, SlidersHorizontal, UserRound } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
-import { checkPanelModels, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelModels, type AgentsShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
+import { checkPanelModels, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
@@ -299,6 +299,18 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 		}
 	}
 
+	/** 通用 › 新对话默认用: saved, and the panel on it now (a conversation begun afresh with it). */
+	async function chooseDefault(agent: string): Promise<void> {
+		try {
+			setAgents(await savePanelDefault(agent));
+			const name = agent === 'pi' ? 'pi' : (agents?.agents.find((entry) => entry.id === agent)?.name ?? agent);
+			setAgentsSaid({ text: t('已保存：新对话默认用 {name}。', { name }), error: false });
+			host?.connected(agent, name, t('新对话默认用 {name}，AI 面板现在用它', { name }));
+		} catch (error) {
+			setAgentsSaid({ text: errorText(error, t('没能保存')), error: true });
+		}
+	}
+
 	async function goOn(on: boolean): Promise<void> {
 		try {
 			setAgents(await saveGoOnAfterRestart(on));
@@ -532,6 +544,23 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 
 					<section className={pane(GENERAL)} data-config-pane={GENERAL} aria-label={t('通用')}>
 						<PaneHead icon={<SlidersHorizontal className="size-4" aria-hidden />} name={t('通用')} about={t('所有 AI 都一样的设置。')} />
+						{agents && (
+							<AgentPanelCard
+								id="agents-default"
+								title={t('新对话默认用')}
+								description={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}
+								control={
+									<select className="ai-sheet-provider" aria-label={t('新对话默认用')} value={agents.panelDefault ?? 'pi'} onChange={(event) => void chooseDefault(event.target.value)}>
+										<option value="pi">pi</option>
+										{agents.agents.filter((entry) => entry.on).map((entry) => (
+											<option key={entry.id} value={entry.id}>
+												{entry.name}
+											</option>
+										))}
+									</select>
+								}
+							/>
+						)}
 						{agents && (
 							<AgentPanelCard
 								id="agents-go-on"

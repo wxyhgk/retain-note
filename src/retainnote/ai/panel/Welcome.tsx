@@ -174,26 +174,27 @@ function useIdeas(agent: string, page: string, on: boolean) {
 }
 
 /**
- * The lines of what to ask, one a row, centred (the author's 「极简」): a click puts its whole sentence in the input,
- * not sent; ↻ beside the last, others in their place (spinning while they are made).
+ * What to ask, as cards two by two (the author's call): a click puts its whole sentence in the input, not sent; ↻ 换一批
+ * under them, others in their place (spinning while they are made).
  */
 function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: boolean; ask(text: string): void; again(): void }) {
 	if (!ideas.length) return null;
 	return (
-		<ul className="ai-welcome-ideas" aria-label={t('可以这样问')} aria-busy={making}>
-			{ideas.map((idea, at) => (
-				<li key={`${idea.from}:${idea.label}`} className="ai-welcome-idea-row">
-					<button type="button" className="ai-welcome-idea" data-source={idea.source} title={plainly(idea.prompt)} onClick={() => ask(idea.prompt)}>
-						{idea.label}
-					</button>
-					{at === ideas.length - 1 && (
-						<button type="button" className={`ai-welcome-again${making ? ' is-making' : ''}`} aria-label={t('换一批')} title={t('换一批')} disabled={making} onClick={again}>
-							<RotateCw aria-hidden />
+		<div className="ai-welcome-ideas-box">
+			<ul className="ai-welcome-ideas" aria-label={t('可以这样问')} aria-busy={making}>
+				{ideas.map((idea) => (
+					<li key={`${idea.from}:${idea.label}`} className="ai-welcome-idea-row">
+						<button type="button" className="ai-welcome-idea" data-source={idea.source} title={plainly(idea.prompt)} onClick={() => ask(idea.prompt)}>
+							{idea.label}
 						</button>
-					)}
-				</li>
-			))}
-		</ul>
+					</li>
+				))}
+			</ul>
+			<button type="button" className={`ai-welcome-again${making ? ' is-making' : ''}`} aria-label={t('换一批')} title={t('换一批')} disabled={making} onClick={again}>
+				<RotateCw aria-hidden />
+				<span>{t('换一批')}</span>
+			</button>
+		</div>
 	);
 }
 
