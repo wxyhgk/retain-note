@@ -109,8 +109,10 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 
 ### 模型菜单
 - **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。
-- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）
+  - 厂商按**模型的制造商**认，不按转发它的网关：`cloudflare-ai-gateway/Muse Spark` 是 Meta 的，`openrouter/meta-llama/…` 是 Meta 的，`opencode/…-free` 看后面的模型名（mimo 是小米、nemotron 是 NVIDIA）；模型名认不出时才看前面的网关（`cloudflare-ai-gateway/Beam` 归 Cloudflare），都认不出（Big Pickle、Ember 1）归「其他」，显示方块。图标是 lobe-icons 的（`ai/logos/logos.ts`，五十多家）。
+  - 名字里带网关的（OpenCode 的 `cloudflare-ai-gateway/Muse Spark`），菜单里只写模型名，网关写在后面、灰一点、太长时先截它；网关就是它所在的那组时不写。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；认厂商、模型名 `src/retainnote/ai/panel/model-vendors.ts`（`VENDORS`、`vendorOf`、`modelName`）；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
+- **测试**：`tests/ai-model-vendor.test.ts`；`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）；`tests/e2e/opencode.spec.ts`（「its models in the menu by their makers」）
 
 ### 常用模型
 - **怎么用**：模型旁边的星标设为常用，常用的排在菜单最前面；⌥⌘↑↓ 在常用的之间换。

@@ -23,12 +23,22 @@ const DSH_GROUPS = [
 	{ group: 'deepseek-official', name: 'DeepSeek', options: [dshModel('deepseek-official', 'deepseek-v4-flash')] },
 	{ group: 'deepseek-account', name: 'DeepSeek Account', options: [dshModel('deepseek-account', 'deepseek-v4-pro'), dshModel('deepseek-account', 'deepseek-v4-flash')] },
 ];
-// As OpenCode (fake-agents/opencode, `opencode acp`): its free models, as OpenCode offers them signed in to nothing.
+// As OpenCode (fake-agents/opencode, `opencode acp`): its free models, as OpenCode offers them signed in to nothing;
+// after them, some had through gateways, named as OpenCode names them (`service/Name`): whose each is, for the menu's logos.
 const asOpenCode = process.env.FAKE_ACP_AS === 'opencode';
+const OPENCODE_MORE = [
+	{ value: 'opencode/nemotron-3-super-free', name: 'Nemotron 3 Super Free' },
+	{ value: 'opencode/hy4-free', name: 'Hy4' },
+	{ value: 'opencode/ember-1', name: 'Ember 1' },
+	{ value: 'cloudflare-ai-gateway/muse-spark', name: 'cloudflare-ai-gateway/Muse Spark' },
+	{ value: 'cloudflare-ai-gateway/beam', name: 'cloudflare-ai-gateway/Beam' },
+	{ value: 'cloudflare-ai-gateway/mistral-large-3', name: 'cloudflare-ai-gateway/Mistral Large 3 Instruct 2512 Preview' },
+	{ value: 'openrouter/meta-llama/llama-4-maverick', name: 'openrouter/Llama 4 Maverick' },
+];
 const MODELS = asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
 	: asOpenCode
-		? [{ value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }]
+		? [{ value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }, ...OPENCODE_MORE]
 		: asPi
 		? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
 		: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];

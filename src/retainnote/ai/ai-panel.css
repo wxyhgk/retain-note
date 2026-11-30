@@ -650,6 +650,9 @@ details.ai-compaction > summary { cursor: pointer; }
 .ai-pick.is-active, .ai-picker-keyless:hover { background: var(--surface-soft); }
 .ai-pick[aria-disabled='true'] { cursor: default; opacity: 0.55; }
 .ai-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The service it is had through (cloudflare-ai-gateway): fainter, after the name, the first cut short when long. */
+.ai-pick:has(.ai-pick-route) .ai-pick-name { flex: 0 1 auto; }
+.ai-pick-route { flex: 1 1 0; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-pick-via { flex: none; padding: 0 5px; border-radius: 4px; background: rgba(var(--black), 0.05); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
 .ai-pick-check { flex: none; width: 14px; height: 14px; visibility: hidden; }
 .ai-pick.is-current .ai-pick-check { visibility: visible; }

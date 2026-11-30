@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Switch } from '@retainnote/ui/switch';
 import { LOGOS, type Vendor } from '../logos/logos';
+import { modelName, routeOf, shortName, vendorOf, VENDORS } from './model-vendors';
 import { AgentLogo } from '../logos/AgentLogo';
 import type { ConversationOption } from '@blog/agent-protocol/conversation.ts';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
@@ -27,31 +28,10 @@ const OPTION_NAMES: Record<string, string> = {
 	agent: t('自动（只问不安全的）'),
 	'agent-full-access': t('完全访问（不再问）'),
 };
-/** Names written as their makers write them, in a model's id made readable. */
-const SPELLED: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', kimi: 'Kimi', qwen: 'Qwen', minimax: 'MiniMax', grok: 'Grok', gemini: 'Gemini', mimo: 'MiMo', o3: 'o3', o4: 'o4' };
 
 type Choice = { value: string; name: string; description?: string | null };
 
 const choicesOf = (option: ConversationOption | undefined): Choice[] => (option?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
-
-/**
- * A model as the menu names it: what its adapter calls it, an id made readable (`deepseek/deepseek-v4-pro` →
- * DeepSeek V4 Pro, `claude-haiku-4-5` → Haiku 4.5); Claude Code's default, by the model it stands for.
- */
-export function modelName(choice: Choice): string {
-	if (choice.value === 'default' && choice.description && choice.description.length <= 24) return choice.description;
-	const name = choice.name.trim();
-	if (!/^[a-z0-9][\w.:-]*(\/[\w.:-]+)?$/u.test(name)) return name;
-	const id = name.split('/').pop()!.replace(/-\d{8}$/u, '').replace(/^claude-/u, '');
-	const words = id.split(/[-_]/u);
-	const out: string[] = [];
-	for (const word of words) {
-		// Versions written with dots: 4-5 → 4.5.
-		if (/^\d+$/u.test(word) && /\d$/u.test(out.at(-1) ?? '')) out[out.length - 1] += `.${word}`;
-		else out.push(SPELLED[word] ?? (/^[a-z]\d/u.test(word) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)));
-	}
-	return out.join(' ');
-}
 
 /** How hard it thinks, as bars: as many filled as the level is high among those it has. */
 function Bars({ level, of }: { level: number; of: number }) {
@@ -92,27 +72,6 @@ export function EffortMenu({ option, onChange }: { option: ConversationOption; o
 	);
 }
 
-/** The makers, in the order the picker groups their models, with the names their groups go by. */
-const VENDORS: Array<{ id: Vendor; name: string; match: RegExp }> = [
-	{ id: 'claude', name: 'Claude', match: /claude|anthropic|opus|sonnet|haiku|fable/u },
-	{ id: 'openai', name: 'OpenAI', match: /gpt|openai|codex|\bo[134]\b/u },
-	{ id: 'gemini', name: 'Gemini', match: /gemini|google/u },
-	{ id: 'deepseek', name: 'DeepSeek', match: /deepseek/u },
-	{ id: 'kimi', name: 'Kimi', match: /kimi|moonshot/u },
-	{ id: 'qwen', name: t('通义千问'), match: /qwen|tongyi/u },
-	{ id: 'zhipu', name: t('智谱 GLM'), match: /glm|zhipu|zai/u },
-	{ id: 'minimax', name: 'MiniMax', match: /minimax/u },
-	{ id: 'grok', name: 'Grok', match: /grok|xai/u },
-	{ id: 'xiaomi', name: t('小米 MiMo'), match: /mimo|xiaomi/u },
-	{ id: 'openrouter', name: 'OpenRouter', match: /openrouter/u },
-];
-
-/** Whose model it is, by its id, its name, the service it is had through (by its id: Claude Code's tiers, through the Claude account, are Claude's). */
-function vendorOf(...said: Array<string | null | undefined>): Vendor | null {
-	const text = said.filter(Boolean).join(' ').toLowerCase();
-	return VENDORS.find((vendor) => vendor.match.test(text))?.id ?? null;
-}
-
 /** A maker's logo: in its own colours in the picker, in one colour (the words') under the input. */
 export function Logo({ vendor, color = false }: { vendor: Vendor | null; color?: boolean }) {
 	if (!vendor) return <Box className="ai-logo is-none" aria-hidden />;
@@ -120,18 +79,19 @@ export function Logo({ vendor, color = false }: { vendor: Vendor | null; color?:
 	return <span className="ai-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: color ? LOGOS[vendor].color : LOGOS[vendor].mono }} />;
 }
 
-/** A name without its maker's (the logo says it): DeepSeek V4 Pro → V4 Pro, Claude Haiku 5.5 → Haiku 5.5. */
-function shortName(name: string, vendor: Vendor | null): string {
-	const maker = VENDORS.find((entry) => entry.id === vendor);
-	const words = [maker?.name, vendor === 'claude' ? 'Claude' : '', vendor === 'kimi' ? 'Kimi' : ''].filter(Boolean) as string[];
-	for (const word of words) {
-		if (name.toLowerCase().startsWith(`${word.toLowerCase()} `) && name.length > word.length + 1) return name.slice(word.length + 1);
-	}
-	return name;
-}
-
 /** A model as the picker lists it: what choosing it does, whose it is, its names, how it is paid for. */
-type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: string; via: 'account' | 'key' | null };
+type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: string; route: string | null; via: 'account' | 'key' | null };
+
+/**
+ * The service a model's name says it is had through, shown apart and fainter than the name (which goes without it, so a
+ * long one is not cut short by it): `cloudflare-ai-gateway/Muse Spark` → Muse Spark, under Meta, cloudflare-ai-gateway.
+ * Not when the service is its maker's own (`deepseek/DeepSeek V4`), or the group it is under (Cloudflare's `Beam`).
+ */
+function routeShown(name: string, vendor: Vendor | null): string | null {
+	const route = routeOf(name);
+	const routeVendor = route ? vendorOf([], route) : null;
+	return route && !(routeVendor && routeVendor === vendor) ? route : null;
+}
 
 /**
  * The model, as Notion's: its maker's logo and its name under the input; chosen from a picker of the starred ones and
@@ -168,23 +128,23 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	for (const choice of choices) {
 		const named = modelName(choice);
 		const provider = kind === 'pi' && choice.value.includes('/') ? choice.value.split('/')[0]! : here;
-		const vendor = vendorOf(choice.value, named, choice.description, through);
-		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: kind === 'claude' ? here : null, value: choice.value, name: named }, vendor, name: named, via: viaOf(provider) });
+		const vendor = vendorOf([choice.value, choice.name, choice.description], through);
+		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: kind === 'claude' ? here : null, value: choice.value, name: named }, vendor, name: named, route: routeShown(choice.name, vendor), via: viaOf(provider) });
 	}
 	for (const service of services) {
 		if (!service.usable || service.id === here || kind !== 'claude') continue;
 		const models = service.models.length ? service.models : [{ value: '', name: t('默认模型') }];
 		for (const choice of models) {
 			const named = choice.value ? modelName(choice) : choice.name;
-			const vendor = vendorOf(choice.value, named, service.id);
-			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, via: viaOf(service.id) });
+			const vendor = vendorOf([choice.value, choice.name], service.id);
+			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, route: routeShown(choice.name, vendor), via: viaOf(service.id) });
 		}
 	}
 	// An answer looked at: by another AI too, with the model it begins with.
 	if (purpose === 'opinion') {
 		for (const other of agents) {
 			if (other.id === agentId) continue;
-			entries.push({ key: `agent:${other.id}`, choice: { agent: other.id, provider: null, value: '', name: other.name }, vendor: vendorOf(other.id, other.name), name: t('{name}（它的默认模型）', { name: other.name }), via: null });
+			entries.push({ key: `agent:${other.id}`, choice: { agent: other.id, provider: null, value: '', name: other.name }, vendor: vendorOf([other.id, other.name]), name: t('{name}（它的默认模型）', { name: other.name }), route: null, via: null });
 		}
 	}
 	const keyless = services.filter((service) => !service.usable);
@@ -195,12 +155,12 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const matches = (entry: Entry) => !needle || [entry.name, VENDORS.find((vendor) => vendor.id === entry.vendor)?.name, entry.choice.value].join(' ').toLowerCase().includes(needle);
 	const starred: Entry[] = needle
 		? []
-		: favorites.map((choice) => entries.find((entry) => sameChoice(entry.choice, choice)) ?? { key: `star:${choice.agent}:${choice.provider}:${choice.value}`, choice, vendor: vendorOf(choice.value, choice.name), name: choice.name, via: viaOf(choice.provider) });
+		: favorites.map((choice) => entries.find((entry) => sameChoice(entry.choice, choice)) ?? { key: `star:${choice.agent}:${choice.provider}:${choice.value}`, choice, vendor: vendorOf([choice.value, choice.name], choice.provider), name: choice.name, route: null, via: viaOf(choice.provider) });
 	const groups = [...VENDORS.map((vendor) => vendor.id), null].map((vendor) => ({ vendor, entries: entries.filter((entry) => entry.vendor === vendor && matches(entry)) })).filter((group) => group.entries.length);
 	const rows = [...starred, ...groups.flatMap((group) => group.entries)];
 	const at = Math.min(active, Math.max(0, rows.length - 1));
 
-	const shownVendor = current ? vendorOf(current.value, modelName(current), current.description, through) : null;
+	const shownVendor = current ? vendorOf([current.value, current.name, current.description], through) : null;
 	const label = switching ? t('正在换…') : current ? shortName(modelName(current), shownVendor) : (agent?.name ?? 'AI');
 
 	function choose(entry: Entry): void {
@@ -256,9 +216,10 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 				onClick={() => choose(entry)}
 			>
 				<Logo vendor={entry.vendor} color />
-				<span className="ai-pick-name" title={entry.name}>
+				<span className="ai-pick-name" title={entry.route ? `${entry.route}/${entry.name}` : entry.name}>
 					{name}
 				</span>
+				{entry.route && <span className="ai-pick-route">{entry.route}</span>}
 				{entry.via && <span className="ai-pick-via">{entry.via === 'account' ? t('账号') : 'key'}</span>}
 				<Check className="ai-pick-check" aria-hidden />
 				<button
