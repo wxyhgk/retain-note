@@ -1,7 +1,9 @@
 import type { EditorView } from '@milkdown/prose/view';
+import { Columns2, FileText } from 'lucide-react';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleFileHead, articleFileUrl, articleGlance, codeFileFigure, copyPageFiles, uploadArticleFile } from '../api/client';
+import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import type { RetainNoteEditorHost } from '../editor/retainnote-editor';
 import { linkPath } from '../files/article-files';
@@ -19,13 +21,15 @@ export type EditorHostParts = {
 	readonly pages: ReturnType<typeof createPages>;
 	readonly library: ReturnType<typeof createLibrary>;
 	insertTemplate(view: EditorView): Promise<void>;
+	/** 在旁边打开: a page in the column beside the article open (wiring/side-article.ts), read only; at a heading of it. */
+	openBeside(slug: string, heading?: string): void;
 };
 
 /**
  * What an editor of a page asks of the RetainNote, for the page `slugOf()` names: the open article's (the editor in the
  * middle), or a database row's (the one in its side peek, wiring/peek-editor.ts). `own`: what differs between them.
  */
-export type OwnEditorHost = Pick<RetainNoteEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'selectionChanged' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading'>;
+export type OwnEditorHost = Pick<RetainNoteEditorHost, 'subPage' | 'editFile' | 'openFile' | 'fileMenu' | 'changed' | 'selectionChanged' | 'openArticle' | 'makePage' | 'enterPage' | 'askAI' | 'writeWithAI' | 'ocrPdf' | 'recognize' | 'reviewing' | 'shown' | 'reading' | 'linkMenu' | 'pictureSizes' | 'drawing'>;
 
 /** The hosts of the RetainNote's editors (the article's in the middle, a database row's in its side peek). */
 export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (slugOf: () => string | null, own: OwnEditorHost) => RetainNoteEditorHost {
@@ -103,6 +107,15 @@ export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (sl
 			},
 			pickCitation: () => parts.library.pick(),
 			articleTitle: (slug) => retainnote.articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
+			// A link to a page, right-clicked: opened as a click opens it, or beside the article open.
+			linkMenu: (slug, heading, at) =>
+				showContextMenu(
+					[
+						{ label: t('打开'), icon: FileText, action: () => own.openArticle(slug, heading || undefined) },
+						{ label: t('在旁边打开'), icon: Columns2, action: () => parts.openBeside(slug, heading || undefined) },
+					],
+					at,
+				),
 			...own,
 		};
 	};

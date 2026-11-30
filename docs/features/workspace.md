@@ -84,6 +84,11 @@
 - **代码**：`src/retainnote/pages/outline.ts`、`src/retainnote/pages/OutlineTree.tsx`
 - **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/outline-drag.spec.ts`
 
+### 在旁边打开（并排对照）
+- **怎么用**：页面树里右键一页、正文里右键一个页面链接、或 ⌘K 里选中一页按 ⌘↵ →「在旁边打开」：正文分成左右两栏，右边是那一页，排版和正文一样，能滚动、用它自己的目录跳转（书也一样，一段段放进来）、在它里面 ⌘F（最后点的是右栏时）。右栏只读：能选中、复制，不能打字，没有块把手、斜杠菜单。同一篇也能放到旁边，前后对照。中间的线拖动改宽度（双击两边一样宽，记在这台电脑上）；AI 等右侧面板照旧在最右边，窗口窄时可以收起右侧面板。右栏顶上：「只读」、标题、⇄「换成主编辑区」（这篇到左边去写，左边那篇换到右边接着看；不想要就按 ×）、× 关掉。地址里写着 `?beside=`，刷新后还在；磁盘上那篇改了（左边保存了同一篇、AI 改了）右栏跟着变，看到的位置不动。公式的自定义命令、图片尺寸、插件块都按各自的文章画。
+- **代码**：`src/retainnote/wiring/side-article.ts`（`createSideArticle`）、`src/retainnote/page/side-article.css`；按编辑器取的文章：`packages/math/render.ts`（`useMacros(…, root)`、`macrosAt`）、`src/retainnote/editor/figure-block.ts`（`pictureSizes`）、`src/retainnote/editor/retainnote-editor.ts`（`readonly`、`drawing`）、插件的 `ctx.retainnote.shownAt`
+- **测试**：`tests/e2e/side-article.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`（右栏里的书）
+
 ### 页面菜单（⋯）
 - **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
 - **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）

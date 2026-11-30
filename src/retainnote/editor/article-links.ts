@@ -32,6 +32,8 @@ export type ArticleLinkHost = {
 	pickArticle(): Promise<{ title: string; href: string } | null>;
 	/** Opens an article of the blog in the RetainNote; at one of its headings, by the blog's id for it (`#…` of a link). */
 	openArticle(slug: string, heading?: string): void;
+	/** A link to an article right-clicked: what can be done with it (打开, 在旁边打开), at the pointer. */
+	linkMenu?(slug: string, heading: string, at: { x: number; y: number }): void;
 	/** A glance at an article, for a link to it pointed at (link-preview.ts): its title, its first words or a heading's. */
 	glance?(slug: string, heading: string): Promise<ArticleGlance>;
 	/** The title of one of the blog's articles; null when there is none by that name. */
@@ -231,6 +233,18 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						view.dispatch(view.state.tr.delete(from - 1, paired ? from + 1 : from));
 						void linkArticleAt(view, host, from - 1, open + open);
 						return true;
+					},
+					handleDOMEvents: {
+						// A link to a page right-clicked: its menu (在旁边打开), not the browser's.
+						contextmenu(_view, event) {
+							const link = (event.target as Element | null)?.closest?.('a[href]');
+							const href = link?.getAttribute('href') ?? '';
+							const slug = ARTICLE_ADDRESS.exec(href)?.[2];
+							if (!slug || !host.linkMenu) return false;
+							event.preventDefault();
+							host.linkMenu(slug, linkedHeading(href), { x: event.clientX, y: event.clientY });
+							return true;
+						},
 					},
 					handleClick(_view, _pos, event) {
 						// A link opens with a click, as in Notion: a page here, a web address in the browser (RetainNote.app gives

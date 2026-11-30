@@ -1,0 +1,48 @@
+/*
+ * 在旁边打开 (wiring/side-article.ts): the article open and another beside it, two columns of the middle, the line
+ * between them dragged; the right column (AI, files…) stays at the right, as before.
+ */
+.article-columns { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.retainnote-shell:is([data-view='drive'], [data-view='table'], [data-view='chat'], [data-view='apps']) .article-columns { display: none; }
+.article-columns > .editor-panel { flex: 1 1 0; min-width: 0; }
+/* Two columns: the text nearer the edges, as the window is narrower (room still for a block's handle in the article open). */
+.article-columns.is-split > .editor-panel { min-width: min(320px, 45%); --retainnote-editor-padding: clamp(36px, 8%, 64px); }
+.article-columns.is-resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+
+.side-article-divider { position: relative; z-index: 13; flex: none; width: 1px; background: var(--retainnote-hairline); cursor: col-resize; touch-action: none; }
+/* Easier to take than the line it shows. */
+.side-article-divider::before { content: ''; position: absolute; inset: 0 -4px; }
+.side-article-divider:hover, .side-article-divider:focus-visible, .article-columns.is-resizing .side-article-divider { background: var(--retainnote-fill-3); outline: none; box-shadow: 0 0 0 1px var(--retainnote-fill-3); }
+
+.side-article { position: relative; display: flex; flex: 0 0 50%; min-width: min(300px, 45%); min-height: 0; flex-direction: column; overflow: hidden; background: var(--surface); --retainnote-editor-padding: clamp(20px, 7%, 56px); }
+
+.side-article-bar { display: flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--retainnote-hairline); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.side-article-badge { flex: none; padding: 0 6px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-fill-2); font-size: var(--retainnote-fs-caption); line-height: 20px; }
+.side-article-name { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.side-article-bar button { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) ease, color var(--retainnote-dur-fast) ease; }
+.side-article-bar button:hover { background: var(--retainnote-fill-2); color: rgb(var(--black)); }
+.side-article-bar button:focus-visible { outline: 2px solid var(--retainnote-fill-3); outline-offset: 1px; }
+
+/* Its title over its text, as the page's own (pages/header/), a little smaller in the narrower column. */
+.side-article-head { box-sizing: border-box; width: min(100%, var(--retainnote-editor-width)); margin: 0 auto; padding: 40px var(--retainnote-editor-padding) 8px; }
+.side-article-icon { display: block; margin-bottom: 6px; font-size: 44px; line-height: 1.2; }
+.side-article-icon[hidden] { display: none; }
+.side-article-title { margin: 0; overflow-wrap: anywhere; color: rgb(var(--black)); font-family: var(--font-text); font-size: calc(var(--retainnote-title-size) * 0.8); font-weight: 600; line-height: 1.25; }
+.side-article .crepe-host { min-height: 0; }
+/* Its text as far in as its title, whatever the window's width (the page's own narrow rules are the middle's). */
+.side-article .crepe-host .milkdown .ProseMirror { padding-inline: var(--retainnote-editor-padding); }
+
+/* Read only: nothing to type, no caret, no placeholder; what is selected still shows. */
+.side-article-editor .milkdown .ProseMirror { caret-color: transparent; }
+.side-article-editor .milkdown .ProseMirror .crepe-placeholder::before { content: none; }
+.side-article-editor .milkdown :is(.milkdown-block-handle, .milkdown-slash-menu, .milkdown-toolbar) { display: none; }
+
+/* Its ⌘F, under its bar. */
+.side-article .find-bar { top: 44px; right: 14px; width: min(380px, calc(100% - 28px)); }
+.side-article .outline-rail { top: 60px; right: 10px; }
+
+/* A narrow window: the column over the article open, the whole width. */
+@media (max-width: 720px) {
+	.side-article-divider { display: none; }
+	.side-article { position: absolute; z-index: 20; inset: 0; min-width: 0; }
+}

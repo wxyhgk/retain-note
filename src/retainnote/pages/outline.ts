@@ -31,7 +31,8 @@ export type OutlineBook = {
 
 type OutlineHeading = OutlineEntry & { element: HTMLElement; nested: boolean };
 
-export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: OutlineBook, edit?: { view(): EditorView | null }) {
+/** `edit.readOnly`: the article is only read (beside the one open): its headings gone to, not moved nor changed. */
+export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: OutlineBook, edit?: { view(): EditorView | null; readOnly?: boolean }) {
 	const list = rail.querySelector<HTMLElement>('.outline-list')!;
 	const root = retainnoteRoot(list, '.outline-list');
 	const marks = rail.querySelector<HTMLElement>('.outline-marks')!;
@@ -148,7 +149,7 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 				createElement(OutlineTree, {
 					items,
 					// A book's is a window of it in the editor: its headings are not moved from here.
-					movable: !all && Boolean(view) && !documentHeadings.some((heading) => heading.nested),
+					movable: !all && Boolean(view) && !edit?.readOnly && !documentHeadings.some((heading) => heading.nested),
 					go: (index: number) => void go(index),
 					canMove: (move: OutlineMove) => planned(move) !== null,
 					move: (move: OutlineMove) => moved(move),
@@ -197,7 +198,7 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 	function menu(index: number, at: { x: number; y: number }): void {
 		const view = edit?.view();
 		const entry = view ? entries(view)?.[index] : null;
-		if (!view || !entry || entry.nested) return;
+		if (!view || !entry || entry.nested || edit?.readOnly) return;
 		const relevel = (level: number) => {
 			const tr = moveSection(view.state, entry.pos, entry.pos, level);
 			if (tr) view.dispatch(tr);

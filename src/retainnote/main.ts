@@ -89,6 +89,7 @@ import { bindPageKeys } from './wiring/keys';
 import { createReading } from './wiring/reading';
 import { createReadingPlace } from './pages/reading-place';
 import { createFindBar } from './editor/find-in-article';
+import { createSideArticle } from './wiring/side-article';
 
 const shell = document.querySelector<HTMLElement>('.retainnote-shell')!;
 // 设置 › 插件: how each is doing here, and turning one off or on at once.
@@ -258,6 +259,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 			if (session.slug && session.slug !== slug) articleList.select(session.slug);
 		});
 	},
+	openBeside: (slug) => openBeside(slug),
 	duplicate: (article) => void articleActions.duplicate(article),
 	remove: (article) => void articleActions.remove(article),
 	commit: (article) => void articleActions.commit(article),
@@ -462,6 +464,7 @@ const editorHost = editorHosts(retainnote, {
 		return library;
 	},
 	insertTemplate: (view) => insertTemplate(retainnote, view),
+	openBeside: (slug, heading) => openBeside(slug, heading),
 });
 
 const editor = createRetainNoteEditor(
@@ -498,6 +501,25 @@ const editor = createRetainNoteEditor(
 	}),
 );
 madeEditor = editor;
+// 在旁边打开: another article (or this one) in a column beside it, read only (wiring/side-article.ts).
+const side = createSideArticle({
+	columns: shell.querySelector<HTMLElement>('.article-columns')!,
+	mainPanel: editorPanel,
+	hostFor: (slugOf, own) => editorHost(slugOf, own),
+	mainSlug: () => session.slug ?? null,
+	mainShown: () => shownArticle,
+	async openMain(slug) {
+		showView('editor');
+		await session.open(slug);
+	},
+	showing: (slug) => retainnotePlugins.emit('retainnote/article-showing', slug),
+	findEverywhere: (words) => findEverywhere(words),
+	changed: () => snapshot.changed(),
+});
+function openBeside(slug: string, heading?: string): void {
+	showView('editor');
+	void side.open(slug, heading);
+}
 const reviewBar = createReviewBar(shell, {
 	acceptAll: () => editor.acceptAll(),
 	rejectAll: () => editor.rejectAll(),
@@ -637,7 +659,9 @@ const library = createLibrary(retainnote);
 const safe = safeModeNow();
 showSafeModeBar(safe);
 startPlugins(retainnote, {
-	shown: () => shownArticle,
+	// The article beside it while that one is drawn (wiring/side-article.ts).
+	shown: () => side.drawing() ?? shownArticle,
+	shownAt: (element) => side.slugAt(element) ?? shownArticle?.slug ?? null,
 	safe,
 	// A plugin's block asking the AI (问 AI on a calculation): in the AI panel's input, for the author to finish and send.
 	askAI: (text) => {
@@ -660,6 +684,7 @@ const quickFind = createQuickFind({
 	// The `#` of 链接到页面: a page's headings, with the blog's ids for them.
 	headings: async (slug) => (await articleGlance(slug)).headings,
 	open: (slug, text) => pages.openAt(slug, text),
+	openBeside: (slug) => openBeside(slug),
 	openDriveFile(path) {
 		showView('drive');
 		void drive.page.reveal(path);
@@ -736,7 +761,8 @@ function showView(view: View, folder?: string): void {
 bindPageKeys(session, {
 	find: () => quickFind.open(),
 	go: (by) => pages.visited.step(by),
-	findInArticle: () => (shell.dataset.view ?? 'editor') === 'editor' && findBar.open(),
+	// In the article beside it when the keys were last there.
+	findInArticle: () => (shell.dataset.view ?? 'editor') === 'editor' && (side.wantsFind() ? side.find() : findBar.open()),
 	findEverywhere: () => {
 		const view = editor.view();
 		const selected = view && !view.state.selection.empty ? view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, ' ') : '';
@@ -755,6 +781,9 @@ const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.o
 	() => {
 		articleActions.offerPendingUndo();
 		refreshGit();
+		// The article that was beside it (`?beside=`), there again.
+		const beside = new URL(window.location.href).searchParams.get('beside');
+		if (beside && articleList.articles().some((entry) => entry.slug === beside)) void side.open(beside);
 	},
 	showInitialArticleError,
 );

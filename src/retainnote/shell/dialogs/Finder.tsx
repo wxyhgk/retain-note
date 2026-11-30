@@ -56,6 +56,7 @@ export function Finder({
 	onClose,
 	aside,
 	onTab,
+	onChooseAside,
 	needle,
 }: {
 	id: string;
@@ -76,6 +77,8 @@ export function Finder({
 	aside?: ReactNode;
 	/** Tab in the field (not Shift+Tab, nor while a word is being put together): this instead of leaving it. */
 	onTab?(): void;
+	/** ⌘↵ on a line: taken another way (⌘K's: a page opened beside the article open). */
+	onChooseAside?(key: string): void;
 	/** What is marked in the lines found; the words typed unless given ('' marks nothing). */
 	needle?: string;
 }) {
@@ -114,6 +117,13 @@ export function Finder({
 							value={query}
 							onChange={(event) => onQuery(event.target.value)}
 							onKeyDown={(event) => {
+								if (onChooseAside && event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+									// Not the list's ↵ too.
+									event.preventDefault();
+									event.stopPropagation();
+									onChooseAside(selected);
+									return;
+								}
 								if (!onTab || event.key !== 'Tab' || event.shiftKey || event.nativeEvent.isComposing) return;
 								event.preventDefault();
 								onTab();
