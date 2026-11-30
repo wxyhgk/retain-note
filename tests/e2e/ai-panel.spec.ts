@@ -25,6 +25,9 @@ const menuItem = (page: Page, name: string) => page.locator('.ai-menu [role^="me
 const picker = (page: Page) => page.locator('.ai-picker');
 const pick = (page: Page, name: string) => picker(page).locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: exactly(name) }) }).first();
 
+/** The paperclip of an article's chip above the input: aria-pressed says whether it goes with what is said. */
+const articleToggle = (page: Page, title: string) => pane(page).getByRole('button', { name: `附上「${title}」`, exact: true });
+
 async function attachNote(page: Page, name: '问这篇' | '问选中内容'): Promise<void> {
 	await page.locator('#page-menu').click();
 	await page.getByRole('menuitem', { name, exact: true }).click();
@@ -429,7 +432,7 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await openAi(page);
 		const chips = pane(page).locator('.ai-context .ai-chip-label');
 		await expect(chips).toHaveText('RetainNote 测试夹具');
-		await expect(pane(page).locator('.ai-context-attach')).toBeVisible();
+		await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'false');
 		await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
 		await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
 		await attachNote(page, '问选中内容');
@@ -468,8 +471,9 @@ test('a note and its selection are sent only when attached; switching notes pres
 		await attachNote(page, '问这篇');
 		await expect(chips).toHaveText('另一篇笔记');
 		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(1);
+		// × leaves it out: only shown again (its own × now hides it), not sent.
 		await pane(page).locator('.ai-context .ai-chip-remove').click();
-		await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+		await expect(articleToggle(page, '另一篇笔记')).toHaveAttribute('aria-pressed', 'false');
 		await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 		await tell(page, '上下文');
 		await expect(pane(page).locator('.ai-message')).toHaveCount(2);
@@ -491,9 +495,16 @@ test('the current article and editor selection are visible before they are attac
 	await expect(selectionChip.locator('.ai-chip-label')).toHaveAttribute('title', '结尾段落。');
 	await selectionChip.locator('.ai-chip-label').click();
 	await expect(page.locator('.editor-scroll .cite-flash')).toBeVisible();
-	const attach = pane(page).locator('.ai-context-attach');
-	await attach.click();
+	// The article's chip clicked: it attached, and what is selected with it.
+	await articleToggle(page, 'RetainNote 测试夹具').click();
+	await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'true');
+	await expect(selectionChip).toHaveAttribute('data-attached', 'true');
 	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(2);
+	// × on it: both left out, both only shown again; then closed.
+	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
+	await expect(chips).toHaveText(['RetainNote 测试夹具', '选中的内容']);
+	await expect(articleToggle(page, 'RetainNote 测试夹具')).toHaveAttribute('aria-pressed', 'false');
+	await expect(selectionChip).toHaveAttribute('data-attached', 'false');
 	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
 	await expect(chips).toHaveText('选中的内容');
 	await pane(page).locator('.ai-selection-chip .ai-chip-remove').click();
@@ -520,7 +531,7 @@ test('a drag from the article margin offers the selected blocks to the AI', asyn
 
 	const selection = pane(page).getByRole('button', { name: '选中的内容', exact: true });
 	await expect(selection).toHaveAttribute('title', '框选的第一段。\n\n框选的第二段。');
-	await pane(page).locator('.ai-context-attach').click();
+	await articleToggle(page, 'RetainNote 测试夹具').click();
 	await selection.click();
 	await expect(page.locator('.editor-scroll .cite-flash')).toBeVisible();
 	await tell(page, '上下文');
@@ -538,7 +549,8 @@ test('long article titles stay compact in the composer context chip', async ({ p
 	await openAi(page);
 	const chip = pane(page).locator('.ai-page-context-chip');
 	const pageTitle = chip.locator('.ai-page-chip');
-	await expect(pageTitle).toHaveAttribute('title', title);
+	// Its title whole where the pointer rests (before what a click does).
+	await expect(pageTitle).toHaveAttribute('title', new RegExp(`^${title}\n`, 'u'));
 	expect(await chip.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(240);
 	expect(await pageTitle.evaluate((element) => getComputedStyle(element.querySelector('.ai-page-title')!).textOverflow)).toBe('ellipsis');
 });

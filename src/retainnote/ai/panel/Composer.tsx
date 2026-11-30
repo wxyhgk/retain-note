@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip } from 'lucide-react';
+import { ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip, Plus } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -13,6 +13,7 @@ import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Markdown, PageChip, SettingsFix } from './Items';
+import { PageIcon } from './PagePeek';
 import { troubleOf } from './troubles';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
@@ -60,19 +61,42 @@ function naming(draft: string, caret: number): { from: number; query: string } |
 	return found ? { from: before.length - found[2]!.length - 1, query: found[2]! } : null;
 }
 
-/** What is told with what is said; an article's, a link to it. */
-function Chip({ label, title, page, onRemove }: { label: string; title: string; page?: PageInfo; onRemove?: () => void }) {
+/**
+ * An article given with what is said, above the input. Two looks, so the author can tell whether it goes: not attached
+ * (the article open, only shown: dashed and dim, clicked to attach it, `onAttach`), and attached (solid, a paperclip,
+ * its title a link to it; × leaves it out, back to the first look). The paperclip at its left is one toggle in both
+ * (aria-pressed), so a screen reader, and a test, tell the two apart by it.
+ */
+function ArticleChip({ label, page, attached, alsoSelection = false, onAttach, onLeaveOut, onHide }: { label: string; page?: PageInfo; attached: boolean; alsoSelection?: boolean; onAttach?: () => void; onLeaveOut(): void; onHide?: () => void }) {
+	const toggleName = t('附上「{title}」', { title: label });
+	if (!attached) {
+		const hint = alsoSelection ? t('还没附上：点一下，连选中的内容一起附上，发出时带上') : t('还没附上：点一下附上，发出时带上这篇');
+		return (
+			<span className="ai-chip ai-page-context-chip ai-article-chip" data-attached="false">
+				<button type="button" className="ai-chip-label ai-page-chip ai-article-toggle" aria-pressed="false" aria-label={toggleName} title={`${label}\n${hint}`} disabled={!onAttach} onClick={onAttach}>
+					<Plus className="ai-article-clip" aria-hidden />
+					<PageIcon page={page} />
+					<span className="ai-page-title">{label}</span>
+				</button>
+				{onHide && <button type="button" className="ai-chip-remove" aria-label={t('不显示{label}', { label })} title={t('不显示{label}', { label })} onClick={onHide}>×</button>}
+			</span>
+		);
+	}
 	return (
-		<span className={cn('ai-chip', page && 'ai-page-context-chip', !onRemove && 'is-live-context')} title={page ? undefined : title}>
-			{page ? <PageChip page={page} label={label} title={label} /> : <span className="ai-chip-label">{label}</span>}
-			{onRemove && <button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onRemove}>×</button>}
+		<span className="ai-chip ai-page-context-chip ai-article-chip is-attached" data-attached="true">
+			<button type="button" className="ai-article-toggle" aria-pressed="true" aria-label={toggleName} title={t('已附上：发出时会带上这篇（点一下取消）')} onClick={onLeaveOut}>
+				<Paperclip className="ai-article-clip" aria-hidden />
+			</button>
+			<PageChip page={page} label={label} title={t('{title}：发出时会带上这篇', { title: label })} />
+			<button type="button" className="ai-chip-remove" aria-label={t('不带上{label}', { label })} title={t('不带上{label}', { label })} onClick={onLeaveOut}>×</button>
 		</span>
 	);
 }
 
-function SelectionChip({ label, text, onJump, onRemove }: { label: string; text: string; onJump(): void; onRemove(): void }) {
+function SelectionChip({ label, text, attached, onJump, onRemove }: { label: string; text: string; attached: boolean; onJump(): void; onRemove(): void }) {
+	// Dashed while only shown (selected in the article), solid once it goes with what is said: as the article's chip.
 	return (
-		<span className="ai-chip ai-selection-chip">
+		<span className={cn('ai-chip ai-selection-chip', attached && 'is-attached')} data-attached={String(attached)}>
 			<button type="button" className="ai-chip-label" title={text} onClick={onJump}>{label}</button>
 			<button type="button" className="ai-chip-remove" aria-label={t('不带上选中的内容')} title={t('不带上选中的内容')} onClick={onRemove}>×</button>
 		</span>
@@ -321,31 +345,33 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const currentArticleDismissed = Boolean(currentArticle && dismissedArticle === currentArticle.slug);
 	const currentSelectionKey = currentArticle ? `${currentArticle.slug}\n${selectionLines?.start ?? ''}:${selectionLines?.end ?? ''}\n${currentSelection}` : '';
 	const currentSelectionDismissed = Boolean(currentSelection && dismissedSelection === currentSelectionKey);
-	const currentArticleVisible = Boolean(currentArticle && !currentArticleDismissed);
 	const currentSelectionVisible = Boolean(currentSelection && !currentSelectionDismissed);
-	const currentContextAttached = Boolean(sameArticle && (!currentSelection || attachedSelectionMatches));
 	useEffect(() => {
 		if (dismissedArticle && dismissedArticle !== currentArticle?.slug) setDismissedArticle(null);
 	}, [currentArticle?.slug, dismissedArticle]);
 	useEffect(() => {
 		if (dismissedSelection && dismissedSelection !== currentSelectionKey) setDismissedSelection(null);
 	}, [currentSelectionKey, dismissedSelection]);
-	if (currentArticleVisible && currentArticle) chips.push(
-		<Chip
+	// The article open: shown whether or not it goes (dashed until attached; hidden only if closed while not attached).
+	if (currentArticle && (sameArticle || !currentArticleDismissed)) chips.push(
+		<ArticleChip
 			key="current-article"
 			label={currentArticle.title}
 			page={pageOf(currentArticle.slug)}
-			title={t('当前文章')}
-			onRemove={() => {
-				if (sameArticle) actions.leaveOutArticle();
-				setDismissedArticle(currentArticle.slug);
-			}}
+			attached={sameArticle}
+			alsoSelection={currentSelectionVisible}
+			// A selection closed is not attached with it (nor any while it is not shown).
+			onAttach={actions.canAttachCurrentContext() ? () => actions.attachCurrentContext(currentSelectionVisible) : undefined}
+			onLeaveOut={actions.leaveOutArticle}
+			onHide={() => setDismissedArticle(currentArticle.slug)}
 		/>,
 	);
-	if (open && (!sameArticle || currentArticleDismissed)) chips.push(<Chip key="article" label={open.title} page={pageOf(open.slug)} title={t('随这条消息附上的页面')} onRemove={actions.leaveOutArticle} />);
+	// Another article attached (问这篇 there, then gone to this one): it still goes.
+	if (open && !sameArticle) chips.push(<ArticleChip key="article" label={open.title} page={pageOf(open.slug)} attached onLeaveOut={actions.leaveOutArticle} />);
 	if (currentSelectionVisible) chips.push(
 		<SelectionChip
 			key="current-selection"
+			attached={attachedSelectionMatches}
 			label={sameArticle && note?.selection && !attachedSelectionMatches ? t('当前选中的内容') : t('选中的内容')}
 			text={currentSelection}
 			onJump={() => currentArticle && (selectionLines
@@ -358,16 +384,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		/>,
 	);
 	if (note?.selection && !sameArticle) chips.push(
-		<SelectionChip key="selection" label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
+		<SelectionChip key="selection" attached label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
 	if (sameArticle && note?.selection && currentSelection && (!attachedSelectionMatches || currentSelectionDismissed)) chips.push(
-		<SelectionChip key="attached-selection" label={t('已附加的选区')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
+		<SelectionChip key="attached-selection" attached label={t('已附加的选区')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
 	if (sameArticle && note?.selection && !currentSelection) chips.push(
-		<SelectionChip key="attached-selection" label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
+		<SelectionChip key="attached-selection" attached label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
-	if (currentArticleVisible && !currentContextAttached && !currentSelectionDismissed && actions.canAttachCurrentContext()) chips.push(
-		<button type="button" key="attach-context" className="ai-context-attach" title={t('附加到这条消息')} aria-label={t('附加到这条消息')} onClick={actions.attachCurrentContext}>
+	// The article attached, the words selected since not: the paperclip attaches them too (the article's chip, before it
+	// is attached, attaches both at once).
+	if (sameArticle && currentSelectionVisible && !attachedSelectionMatches && actions.canAttachCurrentContext()) chips.push(
+		<button type="button" key="attach-context" className="ai-context-attach" title={t('附上选中的内容')} aria-label={t('附上选中的内容')} onClick={() => actions.attachCurrentContext(true)}>
 			<Paperclip aria-hidden />
 		</button>,
 	);
