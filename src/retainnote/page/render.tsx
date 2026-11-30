@@ -6,7 +6,7 @@ import { SITE_TITLE } from '../../consts';
 import { PAGES } from './page-styles.mjs';
 import { earlyWatch } from './early-watch.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
-import { pageVersions, retainnoteBlogRoot } from '../server/articles/page-version.mjs';
+import { initialPageVersion, retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../server/locale-settings.mjs';
 import { setLocale, t } from '@blog/i18n/index.mjs';
 import { askedLocales } from '@blog/i18n/server.mjs';
@@ -101,7 +101,10 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 	// The 文件 tab as it is with no article open; the page's script draws it from then on.
 	const files = createFilePanelState({ source: () => '', revision: () => '', settle: async () => {}, moved: async () => {}, insertMarkdown() {}, viewOffice() {}, editFile() {}, openFile() {}, fileHistory() {}, sheetRows: async () => [], ocr() {} });
 	// The mark of what the page shows with each article open (page-snapshot.ts); the address, which picks the article, is the browser's to read.
-	const pages = { first: articles[0]?.slug ?? null, versions: await pageVersions(blogRoot, articles.map(({ slug }: { slug: string }) => slug)) };
+	const slugs = articles.map(({ slug }: { slug: string }) => slug);
+	// The initial page is the only one the server can know without browser storage. Keep its snapshot mark for
+	// the common first-page path; the browser asks the existing single-page endpoint for a remembered or linked page.
+	const pages = { ...(await initialPageVersion(blogRoot, slugs)), slugs };
 	const [current, dropFiles, empty] = [t('当前'), t('拖入文件即可上传 · 右键查看更多操作'), t('空')].map((word) => JSON.stringify(word));
 	const words = `--word-current: ${current}; --word-drop-files: ${dropFiles}; --word-empty: ${empty}`;
 	const { styles } = PAGES.retainnote;
@@ -220,18 +223,36 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 					// The article main.ts opens (wiring/pages.ts): the address's, the one open last, or the first.
 					const address = new URLSearchParams(window.location.search);
 					const last = localStorage.getItem(${stored('lastArticle')});
-					const slug = Object.hasOwn(pages.versions, address.get('article')) ? address.get('article') : Object.hasOwn(pages.versions, last) ? last : pages.first;
-					const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
-					if (slug && !address.has('drive') && !address.has('pages') && kept?.slug === slug && kept.version === pages.versions[slug] && kept.locale === document.documentElement.lang && !navigator.webdriver) {
+					const article = address.get('article');
+					const slug = pages.slugs.includes(article) ? article : pages.slugs.includes(last) ? last : pages.first;
+					const selectedSlug = () => {
+						const currentAddress = new URLSearchParams(window.location.search);
+						if (currentAddress.has('drive') || currentAddress.has('pages')) return null;
+						const currentArticle = currentAddress.get('article');
+						const currentLast = localStorage.getItem(${stored('lastArticle')});
+						return pages.slugs.includes(currentArticle) ? currentArticle : pages.slugs.includes(currentLast) ? currentLast : pages.first;
+					};
+					const showSnapshot = (currentSlug, version) => {
+						if (!currentSlug || selectedSlug() !== currentSlug || !version || navigator.webdriver) return;
+						const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
+						if (kept?.slug !== currentSlug || kept.version !== version || kept.locale !== document.documentElement.lang) return;
 						const template = document.createElement('template');
 						template.innerHTML = kept.html;
 						const picture = template.content.firstElementChild;
+						if (!picture) return;
 						picture.classList.add('retainnote-snapshot');
 						picture.inert = true;
 						picture.setAttribute('aria-hidden', 'true');
 						shell.after(picture);
 						// Should the editor never come, the page as it is.
 						setTimeout(() => picture.remove(), 10000);
+					};
+					if (slug && pages.versions[slug]) showSnapshot(slug, pages.versions[slug]);
+					else if (slug) {
+						fetch('/api/retainnote/articles/' + encodeURIComponent(slug) + '/page-version')
+							.then((response) => response.ok ? response.json() : null)
+							.then((result) => result && showSnapshot(slug, result.version))
+							.catch(() => {});
 					}
 				} catch {
 					// Storage refused, or a picture from another version of the page (or in another language): it loads as it is.
