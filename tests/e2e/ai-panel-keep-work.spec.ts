@@ -63,11 +63,12 @@ test('its usage limit reached for a moment: gone on with on its own once it rese
 	await expect(card(page)).toHaveCount(0);
 });
 
-test('设置 › AI › 高级: 重启后接着做, on unless turned off', async ({ page }) => {
+test('设置 › AI › 模型和账号 › 通用: 重启后接着做, on unless turned off', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai-advanced"]').click();
+	await dialog.locator('nav [data-section="ai-models"]').click();
+	await dialog.locator('[data-config-key="general"]').click();
 	const goOn = dialog.getByRole('switch', { name: '重启后接着做' });
 	await expect(goOn).toBeChecked();
 	await goOn.click();

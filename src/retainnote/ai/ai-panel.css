@@ -264,6 +264,9 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 /* 模型和账号 (shell/dialogs/ModelsSettings.tsx): its form, in 设置 › AI. */
 .ai-sheet { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 16px; }
+/* The card 设置 was opened at (openSettings(section, card): an error's 模型和账号, the welcome's ways to connect), ringed a moment. */
+#settings-dialog [data-settings-card] { transition: box-shadow 0.3s; }
+#settings-dialog [data-settings-card].is-pointed { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); }
 .ai-sheet[hidden] { display: none; }
 /* 设置 › AI › 模型和账号: the same form in the settings' page, its room theirs. */
 .ai-sheet.is-in-settings { flex: none; padding: 0; overflow: visible; font-size: 13px; }

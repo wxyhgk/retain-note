@@ -294,7 +294,7 @@ export class AgentSessions {
 	 * question), gone on with so RESTARTS_MAX times in RESTARTS_WINDOW already, or that the host leaves out (`skip`: an
 	 * archived one). And the turns a usage limit stopped, gone on with when it resets (#limitChanged). Resolves with
 	 * the ids of those gone on with.
-	 * @param {{ restart?: boolean, skip?: (id: string) => Promise<boolean> | boolean }} [options] `restart`: whether turns cut off are gone on with (设置 › AI › 高级)
+	 * @param {{ restart?: boolean, skip?: (id: string) => Promise<boolean> | boolean }} [options] `restart`: whether turns cut off are gone on with (设置 › AI › 模型和账号)
 	 */
 	async goOnAfterRestart({ restart = true, skip = () => false } = {}) {
 		if (!this.store) return [];

@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote, workspaceMenu } from './retainnote.ts';
 
-// 设置 › AI › 高级 › 接入更多 AI (shell/dialogs/AgentCatalog.tsx): the official ACP registry's AIs (the tests' own:
-// fixtures/acp-registry.json), codeg's logos on them; one connected once its download is agreed to; then among the AIs.
+// 设置 › AI › 模型和账号 › 接入更多 AI (shell/dialogs/AgentCatalog.tsx): the official ACP registry's AIs (the tests' own:
+// fixtures/acp-registry.json), codeg's logos on them; one connected once its download is agreed to; then in the list of AIs.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 const shots = process.env.E2E_WELCOME_SHOTS;
@@ -14,18 +14,20 @@ const shots = process.env.E2E_WELCOME_SHOTS;
 test.beforeEach(() => rmSync(settingsFile(), { force: true }));
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
-async function openAdvanced(page: Page) {
+/** 模型和账号, 接入更多 AI chosen at the foot of its list of AIs. */
+async function openCatalog(page: Page) {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai-advanced"]').click();
+	await dialog.locator('nav [data-section="ai-models"]').click();
+	await dialog.locator('[data-config-key="catalog"]').click();
 	const catalog = dialog.locator('#agents-catalog');
 	await expect(catalog).toBeVisible();
 	return { dialog, catalog };
 }
 
 test('接入更多 AI: the registry’s AIs with their logos (those with none under 其他), one connected once agreed to, then among the AIs, on', async ({ page }) => {
-	const { dialog, catalog } = await openAdvanced(page);
+	const { dialog, catalog } = await openCatalog(page);
 	// Those it has logos for first, each with its own; what RetainNote has already (Claude, OpenCode) not again.
 	const rows = catalog.locator('[data-catalog-agent]');
 	await expect(rows).toHaveCount(2);
@@ -50,8 +52,10 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 	await expect(catalog.getByRole('status')).toHaveText('已接入 Cline：AI 面板里选 AI 的地方就有它了。');
 	expect(asked).toContain('cline@1.0.0');
 	await expect(catalog.locator('[data-catalog-agent="cline"]')).toContainText('已接入');
-	// Among the AIs above, on; kept in the settings as the command the registry gives.
+	// In the list of AIs, on; kept in the settings as the command the registry gives. Chosen: what it said of itself.
 	await expect(dialog.getByRole('switch', { name: '在 AI 面板里用 Cline' })).toBeChecked();
+	await dialog.locator('#agents-list li[data-agent="cline"] [data-config-key]').click();
+	await expect(dialog.locator('[data-config-pane="cline"] [data-standing]')).toHaveText('已打开');
 	const saved = JSON.parse(readFileSync(settingsFile(), 'utf8')).agents;
 	expect(saved.list.find((agent: { id: string }) => agent.id === 'cline').acp).toBe('"npx" "--yes" "cline@1.0.0" "--acp"');
 
@@ -63,7 +67,7 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 });
 
 test('接入更多 AI, said no to: nothing connected', async ({ page }) => {
-	const { catalog } = await openAdvanced(page);
+	const { catalog } = await openCatalog(page);
 	page.once('dialog', (dialog) => void dialog.dismiss());
 	await catalog.locator('[data-catalog-agent="gemini"]').getByRole('button', { name: '接入' }).click();
 	await expect(catalog.locator('[data-catalog-agent="gemini"]').getByRole('button', { name: '接入' })).toBeVisible();

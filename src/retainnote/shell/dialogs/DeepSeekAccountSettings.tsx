@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cancelDeepSeekSignIn, deepseekAccount, installDeepSeek, signInDeepSeek, signOutDeepSeek, type DeepSeekAccountShown } from '../../api/conversations';
-import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentPanelCard } from './agent-panel-layout';
 
 /** How often what is going on (a download, a sign-in) is asked again. */
@@ -17,12 +17,15 @@ const sizeOf = (bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).t
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * 设置 › AI › 模型和账号, first: 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs). One button for all of it: DeepSeek
+ * 设置 › AI › 模型和账号 › DeepSeek: 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs). One button for all of it: DeepSeek
  * Harness downloaded the first time (its progress shown), then DeepSeek's login page opened in the browser; back from
  * it, signed in, and DeepSeek the AI panel's AI (`connected`). Signed in: the account's usage and topping up, signing out.
  */
-/** `begin`: its sign-in begun as it opens (用 DeepSeek 账号登录 on the AI panel's welcome: one click, not two). */
-export function DeepSeekAccountSettings({ connected, begin = false }: { connected?(agent: string, name: string): void; begin?: boolean }) {
+/**
+ * `begin`: its sign-in begun as it opens (用 DeepSeek 账号登录 on the AI panel's welcome: one click, not two). `onShown`:
+ * told each time what it knows changes (the page's list of AIs says from it whether DeepSeek is signed in).
+ */
+export function DeepSeekAccountSettings({ connected, begin = false, onShown }: { connected?(agent: string, name: string): void; begin?: boolean; onShown?(shown: DeepSeekAccountShown): void }) {
 	const [shown, setShown] = useState<DeepSeekAccountShown | null>(null);
 	const [said, say] = useState<{ text: string; error: boolean }>({ text: '', error: false });
 	const [busy, setBusy] = useState(false);
@@ -88,6 +91,7 @@ export function DeepSeekAccountSettings({ connected, begin = false }: { connecte
 	}, [installing, signing]);
 	useEffect(() => {
 		if (!shown) return;
+		onShown?.(shown);
 		if (shown.installed && signInAfter.current) {
 			signInAfter.current = false;
 			void signIn();
@@ -151,21 +155,10 @@ export function DeepSeekAccountSettings({ connected, begin = false }: { connecte
 		</button>
 	);
 
-	// A card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, the one button at its right.
+	// A card of its own (agent-panel-layout.tsx, codeg's): the account, the one button at its right. What DeepSeek is,
+	// its name and logo, are above it (the 模型和账号 page's).
 	return (
-		<AgentPanelCard
-			data-testid="deepseek-account"
-			data-settings-card="deepseek"
-			icon={<AgentLogo id="deepseek-harness" name="DeepSeek" />}
-			title={
-				<>
-					{t('DeepSeek 账号')}
-					<span className="ai-sheet-badge">{t('推荐')}</span>
-				</>
-			}
-			description={t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。')}
-			control={button}
-		>
+		<AgentPanelCard data-testid="deepseek-account" data-settings-card="deepseek" icon={UserRound} title={t('DeepSeek 账号')} control={button}>
 			<p className="ai-sheet-result" role="status" data-tone={failed ? 'error' : shown?.signedIn ? 'ok' : ''}>
 				{status}
 			</p>

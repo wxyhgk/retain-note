@@ -19,7 +19,7 @@ import { onThisMachine } from '../on-this-machine.mjs';
  *
  * Asked only when it is worth it (@blog/agents/memory-gate.mjs: not small talk, not too short, not again too soon), of
  * DeepSeek's fast model when a DeepSeek key is set (for Claude Code or for pi, 设置 › AI › 模型和账号): never another
- * service, never Kimi. No such key: it says nothing. Turned off in 设置 › AI › 高级 (`memorySuggest.on`).
+ * service, never Kimi. No such key: it says nothing. Turned off in 设置 › AI › 记忆 (`memorySuggest.on`).
  *
  * On unless turned off: nothing reaches the file without the author's 记住, it is asked only of a DeepSeek key the
  * author gave the RetainNote for its AIs, and seldom (one turn in a few minutes at most, small talk never), so it costs

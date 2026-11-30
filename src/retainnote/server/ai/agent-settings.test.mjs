@@ -129,6 +129,9 @@ test('approved ACP distribution metadata survives settings reload and exposes ru
 	assert.equal(registered.uvRequired, '0.6.12');
 	const shown = (await settings.shown()).agents.find(({ id }) => id === 'science-agent');
 	assert.deepEqual(shown.distribution, distribution);
+	// What it says of itself, for where it is set up.
+	assert.equal(shown.description, 'A custom ACP package');
+	assert.equal(shown.repository, 'https://example.org/science-agent');
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents.list[0].distribution, distribution);
 });
 

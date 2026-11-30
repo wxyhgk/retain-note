@@ -49,7 +49,7 @@ export function troubleOf(message: string): Trouble | null {
 	return found ? { kind: found[0], ...SAID[found[0]] } : null;
 }
 
-/** The card in 设置 › AI › 模型和账号 that sets up this AI (models-settings' `data-settings-card`), if it has one. */
+/** The card in 设置 › AI › 模型和账号 that sets up this AI (ModelsSettings' `data-settings-card`: it chooses that AI there), if it has one. */
 export function settingsCardOf(agent: string | null | undefined): string | undefined {
 	if (!agent) return undefined;
 	if (agent === 'deepseek-harness') return 'deepseek';

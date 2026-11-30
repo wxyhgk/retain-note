@@ -20,9 +20,9 @@ function runWith(agent: CatalogAgent): { choice: Parameters<typeof connectCatalo
 }
 
 /**
- * 设置 › AI › 高级 › 接入更多 AI: the official ACP registry's AIs, codeg's logos on those it has them for, first; one
+ * 设置 › AI › 模型和账号 › 接入更多 AI: the official ACP registry's AIs, codeg's logos on those it has them for, first; one
  * connected once the author says yes to what it downloads and runs (on first use, on this machine). Connected, it is
- * among the AIs above (`connected`), on.
+ * among the AIs listed at the page's left (`connected`), on. Its title and what it is for are the page's, above it.
  */
 export function AgentCatalog({ connected, onConnected }: { connected: Set<string>; onConnected(name: string): void }) {
 	const [agents, setAgents] = useState<CatalogAgent[] | null>(null);
@@ -78,9 +78,7 @@ export function AgentCatalog({ connected, onConnected }: { connected: Set<string
 	};
 
 	return (
-		<section className="mt-6" id="agents-catalog" aria-label={t('接入更多 AI')}>
-			<h3 className="text-[13px] font-semibold text-accent-foreground">{t('接入更多 AI')}</h3>
-			<p className="mb-2 mt-1 text-xs leading-relaxed text-muted-foreground">{t('从 ACP 官方目录接入别的编程 AI。点「接入」并确认后，第一次用它时会在这台电脑上下载并运行它；接入后在上面打开或关掉。')}</p>
+		<section id="agents-catalog" aria-label={t('接入更多 AI')}>
 			{!agents && !said.error && <p className="text-xs text-muted-foreground">{t('正在读 AI 目录…')}</p>}
 			<ul className="grid gap-0.5">{known.map(row)}</ul>
 			{others.length > 0 && (

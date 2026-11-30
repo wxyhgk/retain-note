@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { HardDriveDownload } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { installOpenCode, opencodeStatus, useOpenCode, type OpenCodeShown } from '../../api/conversations';
-import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentPanelCard } from './agent-panel-layout';
 import { errorText } from './Frame';
 
@@ -18,9 +18,10 @@ const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_
  * 设置 › AI › 模型和账号 › OpenCode (server/ai/opencode-program.mjs): free models, no account, no key; RetainNote's own
  * downloaded on first use (as its installer does, from a mirror in China), or the one on this machine; what is given to
  * a free model, said plainly. `begin`: its download begun as it opens, and the panel on it once it is down (免费用
- * OpenCode on the AI panel's welcome: one click).
+ * OpenCode on the AI panel's welcome: one click). `onShown`: told each time what it knows changes (the page's list of
+ * AIs says from it whether OpenCode is there, being downloaded).
  */
-export function OpenCodeSettings({ connected, begin = false }: { connected?(agent: string, name: string, said?: string): void; begin?: boolean }) {
+export function OpenCodeSettings({ connected, begin = false, onShown }: { connected?(agent: string, name: string, said?: string): void; begin?: boolean; onShown?(shown: OpenCodeShown): void }) {
 	const [shown, setShown] = useState<OpenCodeShown | null>(null);
 	const [said, say] = useState('');
 	/** Downloaded because it was asked to be used: used once it is down. */
@@ -83,6 +84,10 @@ export function OpenCodeSettings({ connected, begin = false }: { connected?(agen
 		}
 	}, [shown?.installed]);
 
+	useEffect(() => {
+		if (shown) onShown?.(shown);
+	}, [shown]);
+
 	const installing = shown?.installing;
 	const status = !shown
 		? t('正在看有没有 OpenCode…')
@@ -100,13 +105,8 @@ export function OpenCodeSettings({ connected, begin = false }: { connected?(agen
 						? t('还没有 OpenCode：点下面下载（约 {size}），下好就能用。', { size: shown.size })
 						: t('这台电脑上还没有 OpenCode，RetainNote 也下载不了这种系统的：到 opencode.ai 照说明装一个。');
 	return (
-		<AgentPanelCard
-			data-testid="models-opencode"
-			data-settings-card="opencode"
-			icon={<AgentLogo id="opencode" name="OpenCode" />}
-			title="OpenCode"
-			description={t('免费模型：不用登录，不用填 key。RetainNote 自带，第一次用时下载。')}
-		>
+		// What it is, its name and logo, are above the card (the 模型和账号 page's): here, the program and its use.
+		<AgentPanelCard data-testid="models-opencode" data-settings-card="opencode" icon={HardDriveDownload} title={t('程序')}>
 			<p className="text-xs leading-relaxed" role="status">
 				{status}
 				{installing?.phase === 'downloading' && installing.registry === 'npmmirror' && <span className="text-muted-foreground"> {t('（国内镜像）')}</span>}

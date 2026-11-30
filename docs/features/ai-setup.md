@@ -5,39 +5,44 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 
 ## 能用哪些 AI
 
+### 模型和账号：一页配好所有 AI
+- **怎么用**：「设置 › AI › 模型和账号」分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下是「接入更多 AI」（ACP 官方目录）和「通用」（重启后接着做）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`、`standingOf`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/ask.ts`（`openSettings`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.shown`：接入的 AI 带上它的说明和仓库）
+- **测试**：`tests/e2e/ai-config-center.spec.ts`；`tests/e2e/settings.spec.ts`
+
 ### pi（默认）
 - **怎么用**：AI 面板默认就是 pi。在「设置 › AI › 模型和账号」里给它选一家模型、填上那家的 key 就能用；没选过别的 AI 时，新对话都用 pi。
 - **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`AGENT_PRESETS`、`AgentSettings.config`）；`src/retainnote/server/ai/pi-agent.mjs`（`piInProcess`：pi 在 RetainNote 自己的进程里跑，不另开程序）
 - **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`
 
 ### DeepSeek（用 DeepSeek 账号）
-- **怎么用**：在「模型和账号」最上面点「用 DeepSeek 账号登录」，登录后 AI 面板里选「DeepSeek」就能用，不用填 key，费用从账号余额里扣。默认就是打开的。
+- **怎么用**：在「模型和账号」左边选 DeepSeek，点「用 DeepSeek 账号登录」，登录后 AI 面板里选「DeepSeek」就能用，不用填 key，费用从账号余额里扣。默认就是打开的。
 - **代码**：`src/retainnote/server/ai/deepseek-account.mjs`（`DeepSeekAccount`）；`bin/retainnote-deepseek-harness-acp.mjs`（经 ACP 启动 DeepSeek Harness）；`src/retainnote/server/ai/deepseek-harness-acp.patch.yml`
 - **测试**：`tests/e2e/deepseek-account.spec.ts`；`src/retainnote/server/ai/deepseek-account.test.mjs`
 
 ### Claude Code
-- **怎么用**：在「设置 › AI › 高级」里打开，面板里选 AI 的地方就有它。用 Claude 账号登录，或者接一家兼容 Anthropic 接口的服务（DeepSeek、Kimi、智谱、通义千问、MiniMax、别的地址）。
+- **怎么用**：在「模型和账号」左边它那一行打开，面板里选 AI 的地方就有它。用 Claude 账号登录，或者接一家兼容 Anthropic 接口的服务（DeepSeek、Kimi、智谱、通义千问、MiniMax、别的地址）。
 - **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`claude` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels`）
 - **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Codex
-- **怎么用**：在「高级」里打开，用 ChatGPT 账号登录后就能在面板里用。
+- **怎么用**：在「模型和账号」左边它那一行打开，用 ChatGPT 账号登录后就能在面板里用。
 - **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`codex` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
 - **测试**：`tests/e2e/settings.spec.ts`
 
 ### 还没连上 AI 时的引导
-- **怎么用**：选的 AI 还不能回答（比如 pi 选了一家却没填 key），面板欢迎页先列出三种连法：用 DeepSeek 账号登录、用 ChatGPT 或 Claude 账号、我有 API key，点了直接打开对应的设置。
+- **怎么用**：选的 AI 还不能回答（比如 pi 选了一家却没填 key），面板欢迎页先列出几种连法：免费用 OpenCode、用 DeepSeek 账号登录、用 ChatGPT 或 Claude 账号、我有 API key，点了直接打开「模型和账号」并在左边选好对应的 AI（ChatGPT 或 Claude 账号选 Claude Code，那里一点就到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
 ### OpenCode：免费模型，不用登录
-- **怎么用**：OpenCode 是内置的 AI、默认打开，自带几个免费模型（名字带 free），不用登录、不用填 key。RetainNote 自带它：第一次用时下载官方 2.0.16（约 80 MB，国内镜像和 npm 谁快用谁，对过校验码，只留程序本身，放在 `.retainnote-cache/opencode`）；电脑上自己装过的（`~/.opencode/bin` 或 PATH 里）在没下载时也能用。欢迎页「免费用 OpenCode」点一下：有就换过去，没有就开始下载、下好自动换过去。「模型和账号」第一张卡片写着装没装、下载进度、版本，并提醒免费模型的提供方可能用发过去的内容改进模型。以前从「接入更多 AI」加的 OpenCode 让位给它。
+- **怎么用**：OpenCode 是内置的 AI、默认打开，自带几个免费模型（名字带 free），不用登录、不用填 key。RetainNote 自带它：第一次用时下载官方 2.0.16（约 80 MB，国内镜像和 npm 谁快用谁，对过校验码，只留程序本身，放在 `.retainnote-cache/opencode`）；电脑上自己装过的（`~/.opencode/bin` 或 PATH 里）在没下载时也能用。欢迎页「免费用 OpenCode」点一下：有就换过去，没有就开始下载、下好自动换过去。「模型和账号」左边第一个就是它，右边写着装没装、下载进度、版本，并提醒免费模型的提供方可能用发过去的内容改进模型。以前从「接入更多 AI」加的 OpenCode 让位给它。
 - **代码**：`src/retainnote/server/ai/opencode-program.mjs`（`OpenCodeProgram`、`opencodeTarget`、`opencodePackage`）、`bin/retainnote-opencode-acp.mjs`、`src/retainnote/server/ai/agent-settings.mjs`（`OPENCODE`）、`src/retainnote/shell/dialogs/OpenCodeSettings.tsx`
 - **测试**：`tests/e2e/opencode.spec.ts`；`src/retainnote/server/ai/opencode-program.test.mjs`
 
 ### 从 AI 面板打开
-- **怎么用**：AI 面板的 ⚙ 就是「设置 › AI › 模型和账号」；只显示在「高级」里打开了的 AI。关掉设置，对话还在原处。
-- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/agent-panel-layout.tsx`（每个 AI 一张卡片）
+- **怎么用**：AI 面板的 ⚙ 就是「设置 › AI › 模型和账号」，列出所有 AI，没打开的也在（写着「没打开」）。关掉设置，对话还在原处。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/agent-panel-layout.tsx`（右边每块设置一张卡片）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号 is 设置 › AI › 模型和账号」）
 
 ### DeepSeek 账号一键登录（自动下载）
@@ -51,9 +56,10 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/e2e/deepseek-account.spec.ts`
 
 ### pi 的模型来源和 key
-- **怎么用**：在 pi 卡片里选一家（DeepSeek、Kimi、Kimi Code 会员、智谱 GLM Coding、MiniMax、通义千问、小米 MiMo、OpenRouter、OpenAI、Google Gemini、Anthropic、xAI Grok……），粘贴 key，点「检查」用一句话试一下并列出这家的模型，点「保存」后新开的 pi 对话就用它。有「去哪里拿 key」的链接。
-- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/server/ai/panel-models.mjs`（`PiModels`、`PI_PROVIDERS`）；`src/retainnote/server/ai/model-presets.json`（`pi`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「pi: a service of its catalog and a key」）；`src/retainnote/server/ai/panel-models.test.mjs`
+- **怎么用**：左边选 pi，右边是各家服务商的图鉴：按「国内」（DeepSeek、Kimi、Kimi Code 会员、智谱 GLM Coding、MiniMax、通义千问、小米 MiMo）、「国外」（OpenAI、Google Gemini、Anthropic、xAI Grok）、「中转」（OpenRouter）、「本机」（pi 自己的设置）分组，每格是图标、名字、网址（pi 正在用的那家写「pi 现在用它」，填过 key 的有钥匙标记）；上面能搜，名字、拼音（zhipu、qianwen）、英文（gemini、moonshot）都行。点一家，下面是填 key 的框：粘贴 key，点「检查」用一句话试一下并列出这家的模型，点「保存」后新开的 pi 对话就用它。有「去哪里拿 key」的链接。只点不保存，pi 还用原来那家。图鉴的布局借鉴 Vibex 的「新建供应商」（只借鉴设计）；图标是 `ai/logos/logos.ts` 里的单色版（lobe-icons），没有图标的用首字母方块。
+- **只放 pi 自带的服务商**：pi 只认它自己目录里的服务商（`@earendil-works/pi-ai` 的 providers，按环境变量给 key）。硅基流动、豆包/火山方舟、ModelScope、本机 Ollama 不在 pi 的目录里，要另写 pi 的 `models.json`（接口地址、模型列表），这里「填一个 key」的做法接不上，所以没有放进图鉴；要用它们，选「pi 自己的设置（~/.pi）」。
+- **代码**：`src/retainnote/shell/dialogs/PiSettings.tsx`（`ProviderGallery`、`PiSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PiModels`、`PI_PROVIDERS`）；`src/retainnote/server/ai/model-presets.json`（`pi`：`group` 分组、`site` 网址、`words` 搜索用的别名）
+- **测试**：`tests/e2e/ai-config-center.spec.ts`（「pi’s services as a gallery」）；`tests/e2e/ai-panel.spec.ts`（「pi: a service of its catalog and a key」）；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### pi 用这台电脑上自己的设置
 - **怎么用**：pi 的模型来源选「pi 自己的设置（~/.pi）」，就用 pi 在这台电脑上已有的登录和配置，模型从输入框下面选。
@@ -61,13 +67,13 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Claude Code 接哪家服务
-- **怎么用**：Claude Code 卡片里选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
-- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
+- **怎么用**：左边选 Claude Code，右边选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ClaudeCodeSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Claude、ChatGPT 账号登录
-- **怎么用**：Claude Code、Codex 卡片上显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。
-- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`Account`）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
+- **怎么用**：Claude Code、Codex 的设置里显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。两边底下各有一句「用 ChatGPT 的订阅？去 Codex 登录」「用 Claude 的订阅？去 Claude Code 登录」，一点就换过去。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/shell/dialogs/models-parts.tsx`（`Account`）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
 - **测试**：无
 
 ### key 只存在这台电脑上
@@ -75,20 +81,22 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/server/ai/panel-models.mjs`；`src/retainnote/server/ai/ai-settings.mjs`
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
 
-## 设置 › AI › 高级
+## 打开、关掉、接入更多 AI
+
+以前在「设置 › AI › 高级」；2026-11-30 起都在「模型和账号」里，「高级」这一页去掉了。
 
 ### 打开或关掉别的 AI
-- **怎么用**：「高级」里每个 AI（Claude Code、Codex、DeepSeek、接入的）一个开关；打开后面板里选 AI 的地方就有它。关掉后，已经和它说过的对话还用它，新对话用 pi。
-- **代码**：`src/retainnote/shell/dialogs/AgentsSettings.tsx`；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.set`）
-- **测试**：`tests/e2e/settings.spec.ts`（「设置 › AI › 高级」）；`src/retainnote/server/ai/agent-settings.test.mjs`
+- **怎么用**：「模型和账号」左边每个 AI（OpenCode、DeepSeek、Claude Code、Codex、接入的）一行一个开关；打开后面板里选 AI 的地方就有它。关掉后，已经和它说过的对话还用它，新对话用 pi。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`turn`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.set`）
+- **测试**：`tests/e2e/settings.spec.ts`（「设置 › AI › 模型和账号: the AIs beside pi」）；`tests/e2e/ai-config-center.spec.ts`；`src/retainnote/server/ai/agent-settings.test.mjs`
 
 ### 重启后接着做
-- **怎么用**：默认打开。RetainNote 重启时 AI 正做到一半，重新打开后让它接着做，并叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。超过一天的、在等你回答的不接着做。
-- **代码**：`src/retainnote/shell/dialogs/AgentsSettings.tsx`；`src/retainnote/server/ai/agent-settings.mjs`（`goOnAfterRestart`）；`packages/agents/agent-sessions.mjs`（`goOnAfterRestart`）；`packages/agents/going-on.mjs`
+- **怎么用**：默认打开，在「模型和账号」左栏底下的「通用」里。RetainNote 重启时 AI 正做到一半，重新打开后让它接着做，并叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。超过一天的、在等你回答的不接着做。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`goOn`）；`src/retainnote/server/ai/agent-settings.mjs`（`goOnAfterRestart`）；`packages/agents/agent-sessions.mjs`（`goOnAfterRestart`）；`packages/agents/going-on.mjs`
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`；`src/retainnote/server/ai/agent-settings.test.mjs`；`packages/agents/test/agent-sessions.test.mjs`
 
 ### 接入更多 AI（ACP 官方目录）
-- **怎么用**：「高级」下面列出 ACP 官方目录里的编程 AI（有图标的在前，其余收在「其他」里）。点「接入」，确认它会下载并运行什么（npm、uv 的包，或这台电脑用的程序），之后它就在上面的列表里、是打开的。只能在这台电脑上接入，不能从别的设备。
+- **怎么用**：「模型和账号」左栏底下点「接入更多 AI」，右边列出 ACP 官方目录里的编程 AI（有图标的在前，其余收在「其他」里；选了它才去读目录）。点「接入」，确认它会下载并运行什么（npm、uv 的包，或这台电脑用的程序），之后它就在左边的列表里、是打开的；点它，右边是它的说明和仓库地址。只能在这台电脑上接入，不能从别的设备。
 - **代码**：`src/retainnote/shell/dialogs/AgentCatalog.tsx`；`src/retainnote/server/ai/acp-agent-catalog.mjs`（`createAcpAgentCatalogCapability`）；`src/retainnote/server/ai/acp-agent-installer.mjs`（下载的程序核对 SHA-256，放进缓存）
 - **测试**：`tests/e2e/agent-catalog.spec.ts`；`src/retainnote/server/ai/acp-agent-catalog.test.mjs`；`src/retainnote/server/ai/acp-agent-installer.test.mjs`
 
