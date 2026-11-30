@@ -43,7 +43,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.get('/conversations', async () => {
 		const known = await agentSettings.config(used);
 		return {
-			// pi first, those of 高级 turned on after it; which ones talk to the services of 设置 › AI › 模型和账号 (their
+			// pi first, those turned on in 模型和账号 after it; which ones talk to the services of 设置 › AI › 模型和账号 (their
 			// models listed by service in the model menu).
 			agents: known.listed.map((agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : 'other' })),
 			default: known.default,
@@ -55,10 +55,10 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.get('/conversations/live', () => ({ conversations: conversations.live() }));
 	// The conversations with these words in their title or in what was said (搜索对话).
 	api.get('/conversations/search', async ({ query }) => ({ results: await conversations.search(query.get('q') ?? '') }));
-	// 设置 › AI › 高级: Claude Code and Codex, on or off.
+	// 设置 › AI › 模型和账号: the AIs besides pi, each on or off; 重启后接着做.
 	api.get('/agents', () => agentSettings.shown(used));
 	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));
-	// 接入更多 AI (设置 › AI › 高级): the official ACP registry's AIs (acp-agent-catalog.mjs's capability, as an AI connects
+	// 接入更多 AI (设置 › AI › 模型和账号): the official ACP registry's AIs (acp-agent-catalog.mjs's capability, as an AI connects
 	// one), the one the author chose connected: their click here is the approval an AI asks for. From another device, no.
 	api.get('/agents/catalog', async ({ query }) => ({ agents: await acpCatalog.operations.search.execute({ query: query.get('q') ?? '' }, {}) }));
 	api.post('/agents/catalog/connect', async ({ json, request }) => {
@@ -323,7 +323,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		return (await conversations.find(params.id)).setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
 	});
 	// 记住这条？ after a turn: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not
-	// offered again (memory-suggest.mjs). Whether it is offered at all (设置 › AI › 高级), and the model it asks.
+	// offered again (memory-suggest.mjs). Whether it is offered at all (设置 › AI › 记忆), and the model it asks.
 	api.post('/conversations/:id/memory/:item', async ({ params, json }) => {
 		const { keep } = await json();
 		if (typeof keep !== 'boolean') throw refuse(400, t('要说记住还是不用'));
@@ -362,7 +362,7 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.post('/deepseek-account/cancel', () => deepseekAccount.cancelSignIn());
 	api.post('/deepseek-account/sign-out', async ({ json }) => deepseekAccount.signOut(await json().catch(() => ({}))));
 	// OpenCode on its free models (opencode-program.mjs): whether it is on this machine; turned on among the panel's AIs
-	// (免费用 OpenCode, for those whose 高级 was saved before it was there).
+	// (免费用 OpenCode, for those whose AIs on were saved before it was there).
 	api.get('/opencode', () => opencode.status());
 	// RetainNote's own OpenCode downloaded (its progress in the status).
 	api.post('/opencode/install', () => opencode.install());

@@ -160,7 +160,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const panelModels = new PanelModels(settingsFile);
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
-	// Signed in, it is among the panel's AIs (设置 › AI › 高级 on).
+	// Signed in, it is among the panel's AIs (设置 › AI › 模型和账号 on).
 	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
 		whenSignedIn: async () => {
 			const { on } = await agentSettings.config(panel.used);
@@ -209,7 +209,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
-	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI › 高级 (routes/conversations.mjs).
+	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI › 模型和账号 (routes/conversations.mjs).
 	// Browser tests: RETAINNOTE_ACP_REGISTRY_FILE, a registry of their own, not the network's.
 	const registryFile = ownEnv('ACP_REGISTRY_FILE');
 	const acpCatalog = createAcpAgentCatalogCapability({
@@ -349,7 +349,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!testing) chatFiling.start();
 			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
-			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI › 高级; not an archived
+			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI › 模型和账号; not an archived
 			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
 			if (!testing) {
 				void agentSettings

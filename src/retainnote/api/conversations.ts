@@ -8,11 +8,14 @@ import { jsonOptions, request } from './http.ts';
  */
 export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, RememberedFile, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
-/** 设置 › AI › 高级 (server/ai/agent-settings.mjs): Claude Code and Codex, each whether it is in the AI panel beside pi. */
-export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean }>; goOnAfterRestart?: boolean };
+/**
+ * The AIs besides pi (server/ai/agent-settings.mjs), as 设置 › AI › 模型和账号 lists them: each whether it is in the AI
+ * panel beside pi; one connected from the ACP registry with what it said of itself (`description`, `repository`).
+ */
+export type AgentsShown = { agents: Array<{ id: string; name: string; install: string; on: boolean; description?: string; repository?: string }>; goOnAfterRestart?: boolean };
 
 /**
- * An AI of the official ACP registry (server/ai/acp-agent-catalog.mjs), as 设置 › AI › 高级 lists it to connect: how it
+ * An AI of the official ACP registry (server/ai/acp-agent-catalog.mjs), as 设置 › AI › 模型和账号 › 接入更多 AI lists it to connect: how it
  * is run (npx, uvx, or a program for this machine), whether RetainNote's tools work with it.
  */
 export type CatalogAgent = {
@@ -42,12 +45,12 @@ export function listAgents(): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents');
 }
 
-/** Those of 高级 turned on (`on`, their ids), the others off. */
+/** The AIs turned on (`on`, their ids), the others off. */
 export function saveAgents(on: string[]): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { on }));
 }
 
-/** Whether a turn RetainNote's restart cut off is gone on with once it is back (设置 › AI › 高级). */
+/** Whether a turn RetainNote's restart cut off is gone on with once it is back (设置 › AI › 模型和账号 › 通用). */
 export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 	return request<AgentsShown>('/api/retainnote/agents', jsonOptions('PUT', { goOnAfterRestart: on }));
 }
@@ -123,7 +126,7 @@ export async function undoRemembered(id: string, item: string): Promise<Extract<
 	return request(`${conversationApi(id, 'remembered')}/${encodeURIComponent(item)}/undo`, jsonOptions('POST', {}));
 }
 
-/** Whether preferences said in the AI panel are offered to be remembered (设置 › AI › 高级), and the model asked (null: none). */
+/** Whether preferences said in the AI panel are offered to be remembered (设置 › AI › 记忆), and the model asked (null: none). */
 export type MemorySuggestShown = { on: boolean; model: { service: string; model: string } | null };
 
 export function memorySuggest(): Promise<MemorySuggestShown> {
@@ -229,8 +232,12 @@ export function checkPanelModels(): Promise<{ ok: true; model: string; answered:
 	return request('/api/retainnote/panel-models/check', jsonOptions('POST', {}));
 }
 
-/** A service pi can use (its own catalog of them), by the environment variable it reads the key from. */
-export type PiProvider = { id: string; name: string; env: string; keyUrl: string; hasKey: boolean };
+/**
+ * A service pi can use (its own catalog of them), by the environment variable it reads the key from; where 模型和账号
+ * lists it (`group`: 国内, 国外, 中转, 本机), its name there when the whole is long (`short`), the line under it (`site`),
+ * what else a search finds it by (`words`).
+ */
+export type PiProvider = { id: string; name: string; env: string; keyUrl: string; hasKey: boolean; group?: 'cn' | 'global' | 'relay' | 'local'; short?: string; site?: string; words?: string };
 
 export function piModels(): Promise<{ chosen: string; providers: PiProvider[] }> {
 	return request('/api/retainnote/panel-models/pi');

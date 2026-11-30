@@ -14,6 +14,7 @@ import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, Note
 import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
+import { settingsCardOf } from './troubles.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
 export { levelName, sameChoice } from './model-choice.ts';
@@ -761,7 +762,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	const actions = {
 		say,
 		/** ⚙: 设置 › AI › 模型和账号. */
-		openModels: (card?: string) => services.openModels(card),
+		// From the panel with no AI named: the one the panel is on, chosen in the list.
+		openModels: (card?: string) => services.openModels(card ?? settingsCardOf(get().conversation?.agent.id ?? get().agent)),
 		openMemory: (path?: string, line?: string) => services.openMemory(path, line),
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),

@@ -41,7 +41,9 @@ test('设置 › 模型和账号: OpenCode first, found on this machine with its
 	await workspaceMenu(page, 'open-settings');
 	await page.locator('#settings-dialog nav [data-section="ai-models"]').click();
 	const card = page.getByTestId('models-opencode');
-	await expect(page.locator('#settings-ai-models .ai-sheet > [data-testid]').first()).toHaveAttribute('data-testid', 'models-opencode');
+	// First in the list of AIs, and shown as 模型和账号 opens.
+	await expect(page.locator('#agents-list > li').first()).toHaveAttribute('data-agent', 'opencode');
+	await expect(card).toBeVisible();
 	await expect(card.getByRole('status')).toHaveText('已装好 OpenCode 2.0.16。');
 	await expect(card).toContainText('可能会用你发过去的内容改进模型');
 	if (shots) await card.screenshot({ path: join(shots, 'settings-opencode.png') });

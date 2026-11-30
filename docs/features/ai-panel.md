@@ -39,7 +39,7 @@
 ## 欢迎页
 
 ### 欢迎页和建议
-- **怎么用**：还没说话的对话显示问候、几张「能让 AI 做什么」的卡片（总结这一页、帮我写一段、出个主意……），点一下把那句话放进输入框，补完再发；下面是能换的 AI 和一条随机的小提示。选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」指着 pi 填 key 的卡片；「用 ChatGPT 或 Claude 账号」去「高级」。
+- **怎么用**：还没说话的对话显示问候、几张「能让 AI 做什么」的卡片（总结这一页、帮我写一段、出个主意……），点一下把那句话放进输入框，补完再发；下面是能换的 AI 和一条随机的小提示。选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「模型和账号」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
@@ -401,7 +401,7 @@
 ## 出错、重试、额度
 
 ### 出错的卡片
-- **怎么用**：没做完时显示一张卡片。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置并指着这家 AI 的那张卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **怎么用**：没做完时显示一张卡片。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`、`SettingsFix`）、`src/retainnote/ai/panel/troubles.ts`（`troubleOf`）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`usePointedCard`）
 - **测试**：`tests/e2e/ai-troubles.spec.ts`、`tests/e2e/ai-panel.spec.ts`；`tests/ai-troubles.test.ts`
 
@@ -421,7 +421,7 @@
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 
 ### 重启后接着做
-- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 高级里可以关）。
+- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 模型和账号 › 通用里可以关）。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 

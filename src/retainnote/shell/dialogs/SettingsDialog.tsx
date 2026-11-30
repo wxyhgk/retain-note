@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, Brain, Bug, ChartColumnBig, FileCode, FileSearch, HardDrive, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
+import { BellRing, Brain, Bug, ChartColumnBig, FileCode, FileSearch, HardDrive, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import type { AiSettingsShown } from '../../api/client';
-import { AgentsSettings } from './AgentsSettings';
 import { AiSettings } from './AiSettings';
 import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
@@ -25,7 +24,7 @@ import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
 import { UsageSettings } from './UsageSettings';
 
-export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'ai-advanced' | 'plugins' | 'upkeep-errors' | 'upkeep-files' | 'upkeep-storage';
+export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-memory' | 'ai-brief' | 'ai-chats' | 'ai-usage' | 'plugins' | 'upkeep-errors' | 'upkeep-files' | 'upkeep-storage';
 
 /**
  * 设置 opened at `section`. For want of an AI setting (识别图片): `why` said above it, and `done` told what was saved
@@ -53,14 +52,13 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 			name: 'AI',
 			// The AI's settings, all here: what the panel talks to, what reads pictures, and the AIs other than pi.
 			entries: [
-				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('AI 面板用哪家的模型：最省事是登录 DeepSeek 账号；也可以给 pi 填 key，或用「高级」里打开的 Claude Code、Codex。key 和账号只存在这台电脑上。'), words: t('ai pi claude codex key 模型 账号 登录 deepseek kimi api 面板 dsh harness 充值 余额') },
+				{ id: 'ai-models', label: t('模型和账号'), icon: KeyRound, title: t('模型和账号'), description: t('左边选一个 AI，右边是它的设置。key 和账号只存在这台电脑上。'), words: t('ai pi claude codex opencode key 模型 账号 登录 deepseek kimi api 面板 dsh harness 充值 余额 高级 程序 agent acp 接入 重启后接着做 服务商 供应商') },
 				{ id: 'ai-vision', label: t('识别图片'), icon: ScanText, title: t('识别图片'), description: t('识别图片时用的大模型。key 只存在这台电脑上。'), words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口') },
 				{ id: 'ai-search', label: t('按意思搜'), icon: ScanSearch, title: t('按意思搜'), description: t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。'), words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
 				{ id: 'ai-memory', label: t('记忆'), icon: Brain, title: t('记忆'), description: t('AI 跨对话记住的东西（笔记仓库的 .agents/memory，只在这台电脑上）：你的偏好、项目做到哪、试出来的经验。在这里看、改、归档、撤销；夜里整理的建议也在这里等你点头。'), words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 preferences') },
 				{ id: 'ai-brief', label: t('简报和推荐'), icon: Newspaper, title: t('简报和推荐'), description: t('每天早上一份简报（昨天做了什么、今天要注意的），和按你关心的方向从 arXiv 找来的新论文；你不在电脑前时发到手机上。用 DeepSeek 便宜的模型，只根据你的对话、计算、记忆和笔记写。'), words: t('brief 简报 早报 日报 推荐 论文 arxiv 感兴趣 关注 方向 订阅 每天 每周 手机 qq 推送') },
 				{ id: 'ai-chats', label: t('对话整理'), icon: FolderTree, title: t('对话整理'), description: t('AI 面板的对话停下后，用 DeepSeek 便宜的模型起个认得出的标题、放进合适的文件夹；30 天没动的归档。AI 做的都标着、能撤销，你自己改的名字和放的位置从不动。'), words: t('chat folder 对话 整理 归类 文件夹 标题 起名 归档 自动 archive tidy') },
 				{ id: 'ai-usage', label: t('用量'), icon: ChartColumnBig, title: t('用量'), description: t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。'), words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
-				{ id: 'ai-advanced', label: t('高级'), icon: SlidersHorizontal, title: t('高级'), description: t('pi 以外的 AI：在 AI 面板里也用 Claude Code、Codex'), words: t('ai claude codex 高级 程序 agent acp') },
 			],
 		},
 		{
@@ -88,7 +86,7 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
 
 /**
  * 设置, as Notion's: the parts in a column on the left (a search above them), the one chosen on the right — 语言, 外观,
- * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 简报和推荐, 对话整理, 用量, 高级), 插件, 维护 (文件检查, 存储占用, 出错记录). Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
+ * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 简报和推荐, 对话整理, 用量), 插件, 维护 (文件检查, 存储占用, 出错记录). Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
  */
 /**
  * The card asked for (`data-settings-card`: where an error said the fix is, 去设置), scrolled to and pointed at a
@@ -179,8 +177,9 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					))}
 					{!found.length && <p className="px-2 text-xs text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 				</nav>
-				<section id={`settings-${shown}`} className="min-h-0 overflow-y-auto px-8 pt-9 pb-8 sm:px-14">
-					<div className="mx-auto grid max-w-[560px] gap-6">
+				{/* 模型和账号 is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
+				<section id={`settings-${shown}`} className={cn('min-h-0 overflow-y-auto pt-9 pb-8', shown === 'ai-models' ? 'px-6' : 'px-8 sm:px-14')}>
+					<div className={cn('mx-auto grid gap-6', shown === 'ai-models' ? 'max-w-[720px]' : 'max-w-[560px]')}>
 						<header className="grid gap-1.5 pr-6">
 							<DialogTitle className="text-[22px] font-semibold text-accent-foreground">{entry.title}</DialogTitle>
 							<DialogDescription className="text-xs leading-normal">{entry.description}</DialogDescription>
@@ -193,10 +192,9 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							{shown === 'remote' && <RemoteSettings />}
 							{shown === 'notion' && <NotionSettings />}
 							{shown === 'reach' && <ReachSettings />}
-							{shown === 'ai-models' && <ModelsSettings host={models} begin={section === 'ai-models' && begin ? card : undefined} />}
+							{shown === 'ai-models' && <ModelsSettings host={models} card={section === 'ai-models' ? card : undefined} begin={section === 'ai-models' && begin ? card : undefined} />}
 							{shown === 'ai-search' && <SemanticSettings />}
 							{shown === 'ai-memory' && <MemorySettings focus={section === 'ai-memory' ? memory : undefined} onClose={close} />}
-							{shown === 'ai-advanced' && <AgentsSettings />}
 							{shown === 'ai-brief' && <BriefSettings />}
 							{shown === 'ai-chats' && <ChatTidySettings />}
 							{shown === 'ai-usage' && <UsageSettings />}

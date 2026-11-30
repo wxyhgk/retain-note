@@ -43,7 +43,9 @@ export function openPageAt(slug: string, text: string): void {
 
 /**
  * 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: 语言 first by default; at its card `card`
- * (`data-settings-card`), pointed at; `begin`: what that card is for begun as well (the DeepSeek card: its sign-in).
+ * (`data-settings-card`), pointed at; `begin`: what that card is for begun as well (the DeepSeek card: its sign-in,
+ * OpenCode's: its download). In 模型和账号, `card` chooses the AI it sets up in the list at the left (opencode,
+ * deepseek, pi, claude, codex, a connected AI's id), or 接入更多 AI (`catalog`), or 通用 (`general`).
  */
 export function openSettings(section: SettingsSection = 'locale', card?: string, begin = false): void {
 	openDialog('settings', { section, plugins, models, ...(card ? { card } : {}), ...(begin ? { begin } : {}) });

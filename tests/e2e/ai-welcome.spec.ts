@@ -73,6 +73,11 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	await welcome(page).getByRole('button', { name: /^我有 API key/u }).click();
 	await expect(page.getByTestId('models-pi')).toHaveClass(/is-pointed/u);
 	await page.keyboard.press('Escape');
+	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there.
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();
-	await expect(page.locator('#settings-dialog [data-section="ai-advanced"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#agents-list li[data-agent="claude"] [data-config-key]')).toHaveAttribute('aria-current', 'true');
+	await expect(page.getByTestId('models-claude')).toBeVisible();
+	await page.locator('[data-config-pane="claude"]').getByRole('button', { name: '去 Codex 登录' }).click();
+	await expect(page.getByTestId('models-codex')).toBeVisible();
 });

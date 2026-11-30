@@ -11,7 +11,7 @@ import { ownEnv } from '../own-names.mjs';
  * additional ACP commands installed from the official catalog. RetainNote keeps their launch command and compatibility
  * profile in local settings. Pi remains the default; other registered agents can be enabled in the panel.
  *
- * Kept in the RetainNote's settings (out of git) as `agents.on`: the ids of those of 高级 turned on. Not said yet: those
+ * Kept in the RetainNote's settings (out of git) as `agents.on`: the ids of those turned on in 模型和账号. Not said yet: those
  * a conversation kept in chats/ was had with (`used`), as the author had them before. Settings saved before (when the
  * AIs were also started in the terminal and by Alt+Enter) are read as far as they still mean anything: an AI the author
  * added with an adapter of its own is listed after these; its other command lines are let be.
@@ -125,7 +125,7 @@ export class AgentSettings {
 	/**
 	 * @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json)
 	 * @param {{ env?: NodeJS.ProcessEnv }} [options] `RETAINNOTE_TERMINAL_AGENT_DIR`: the browser tests' stand-ins, by their full
-	 *   path; `RETAINNOTE_AGENTS_ON`: the AIs of 高级 on when the settings say nothing, the first the default (the tests talk
+	 *   path; `RETAINNOTE_AGENTS_ON`: the AIs on when the settings say nothing, the first the default (the tests talk
 	 *   to the Claude stand-in first)
 	 */
 	constructor(settingsFile, { env = process.env } = {}) {
@@ -134,7 +134,7 @@ export class AgentSettings {
 	}
 
 	/**
-	 * All the AIs (pi's, 高级's, any the author added), those listed in the panel (`listed`), which of 高级 are on, and
+	 * All the AIs (pi, RetainNote's others, any the author added), those listed in the panel (`listed`), which are on, and
 	 * the one a conversation is begun with when the author has chosen none.
 	 * @param {() => Promise<string[]> | string[]} [used] the AIs of the conversations kept, for `on` when nothing is saved
 	 * @returns {Promise<{ list: Agent[], listed: Agent[], on: string[], default: string }>}
@@ -179,7 +179,7 @@ export class AgentSettings {
 		return (await readSettings(this.settingsFile)).agents?.goOnAfterRestart !== false;
 	}
 
-	/** 设置 › AI › 高级: the AIs of 高级, each whether it is on; whether a turn cut off by a restart is gone on with. */
+	/** 设置 › AI › 模型和账号: the AIs besides pi, each whether it is on; whether a turn cut off by a restart is gone on with. */
 	async shown(used) {
 		const { list, on } = await this.config(used);
 		return {
@@ -189,6 +189,9 @@ export class AgentSettings {
 				install: agent.install ?? '',
 				on: on.includes(agent.id),
 				...(agent.distribution ? { distribution: agent.distribution } : {}),
+				// What one connected from the ACP registry says of itself: shown where it is set up (模型和账号).
+				...(agent.description ? { description: agent.description } : {}),
+				...(agent.repository ? { repository: agent.repository } : {}),
 			})),
 			goOnAfterRestart: await this.goOnAfterRestart(),
 		};

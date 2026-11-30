@@ -33,7 +33,7 @@ import { onThisMachine } from '../on-this-machine.mjs';
  * When: every day at `at` (03:00), or at the first chance after (the Mac asleep then, the RetainNote closed); by hand too
  * (现在整理). Asked only of DeepSeek's fast model when a DeepSeek key is set (cheap-model.mjs cheapModel: never
  * another service, never Kimi), and not at all when no conversation was had nor note changed since. On unless turned
- * off (设置 › AI › 高级, `memoryDream.on`), as 记住这条？ is: it costs next to nothing and changes nothing without the author.
+ * off (设置 › AI › 记忆, `memoryDream.on`), as 记住这条？ is: it costs next to nothing and changes nothing without the author.
  */
 
 /** What the model is told: the task, then the memory and the conversations. Chinese, as the author speaks (i18n-ignore: for the AI). */

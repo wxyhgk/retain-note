@@ -21,20 +21,27 @@ test.afterEach(async ({ request }) => {
 	rmSync(settingsFile(), { force: true });
 });
 
+/** ⚙ › 模型和账号, DeepSeek chosen in its list of AIs: its account's card at the right. */
+async function chooseDeepSeek(page: Page): Promise<void> {
+	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
+	await page.getByRole('menuitem', { name: '模型和账号' }).click();
+	await page.locator('#agents-list li[data-agent="deepseek-harness"] [data-config-key]').click();
+	await expect(card(page)).toBeVisible();
+}
+
 async function openModels(page: Page): Promise<void> {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
-	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-	await page.getByRole('menuitem', { name: '模型和账号' }).click();
-	await expect(card(page)).toBeVisible();
+	await chooseDeepSeek(page);
 }
 
 test('用 DeepSeek 账号登录: one click opens DeepSeek’s page; back from it, signed in, and the AI panel goes on with DeepSeek on the account’s models', async ({ page, context }) => {
 	await openModels(page);
 	// Right after OpenCode (free, no login), before the services with a key; dsh is there already (the stand-in), not signed in.
-	await expect(page.locator('#settings-ai-models .ai-sheet > [data-testid]').nth(1)).toHaveAttribute('data-testid', 'deepseek-account');
-	await expect(card(page).locator('p.font-medium')).toHaveText('DeepSeek 账号推荐');
+	await expect(page.locator('#agents-list > li').nth(1)).toHaveAttribute('data-agent', 'deepseek-harness');
+	await expect(page.locator('[data-config-pane="deepseek"] h3')).toHaveText('DeepSeek推荐');
+	await expect(card(page).locator('p.font-medium')).toHaveText('DeepSeek 账号');
 	await expect(card(page).getByRole('status').first()).toHaveText('还没有登录。');
 
 	const opened = context.waitForEvent('page');
@@ -63,8 +70,7 @@ test('用 DeepSeek 账号登录: one click opens DeepSeek’s page; back from it
 	await page.keyboard.press('Escape');
 
 	// Signed out: the button again.
-	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-	await page.getByRole('menuitem', { name: '模型和账号' }).click();
+	await chooseDeepSeek(page);
 	await card(page).getByRole('button', { name: '退出登录' }).click();
 	await expect(card(page).getByRole('status').first()).toHaveText('还没有登录。');
 	await expect(card(page).getByRole('button', { name: '用 DeepSeek 账号登录' })).toBeEnabled();

@@ -55,17 +55,21 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ··· › 模型和账号: 设置 › AI › 模型和账号 opened, pi's form first, then Claude Code's (on in the tests: RETAINNOTE_AGENTS_ON), then
- * Codex's account.
+ * ··· › 模型和账号: 设置 › AI › 模型和账号 opened, the AIs listed at its left (Claude Code and Codex on in the tests:
+ * RETAINNOTE_AGENTS_ON); `ai` chosen there, its settings shown at the right.
  */
-async function openModels(page: Page) {
+async function openModels(page: Page, ai?: 'pi' | 'claude') {
 	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
 	await page.getByRole('menuitem', { name: '模型和账号' }).click();
-	const sheet = page.locator('#settings-ai-models .ai-sheet');
+	const sheet = page.locator('#settings-ai-models #config-center');
 	await expect(sheet).toBeVisible();
+	if (ai) {
+		await sheet.locator(`#agents-list li[data-agent="${ai}"] [data-config-key]`).click();
+		await expect(sheet.locator(`[data-config-pane="${ai}"]`)).toBeVisible();
+	}
 	return {
 		sheet,
-		// Each AI a card of its own (after the DeepSeek account's): its key, its buttons, what it said, in it.
+		// Each AI's settings a card of its own: its key, its buttons, what it said, in it.
 		pi: { key: sheet.getByTestId('models-pi').getByLabel('API key'), actions: sheet.getByTestId('models-pi').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-pi').locator('.ai-sheet-result') },
 		claude: { key: sheet.getByTestId('models-claude').getByLabel('API key'), actions: sheet.getByTestId('models-claude').locator('.ai-sheet-actions'), result: sheet.getByTestId('models-claude').locator('.ai-sheet-result') },
 	};
@@ -293,7 +297,7 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	const address = `http://127.0.0.1:${(service.address() as import('node:net').AddressInfo).port}`;
 	try {
 		await openAi(page);
-		const { sheet, claude } = await openModels(page);
+		const { sheet, claude } = await openModels(page, 'claude');
 		await sheet.getByLabel('模型来源', { exact: true }).selectOption('custom');
 		await sheet.getByLabel('接口地址').fill(address);
 		await claude.key.fill('sk-test');
@@ -311,7 +315,7 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 		await tell(page, '环境');
 		await expect(pane(page).locator('.ai-message')).toHaveText(`地址 ${address} 模型 fake-main key 有`);
 		// The key stays on the server.
-		const again = await openModels(page);
+		const again = await openModels(page, 'claude');
 		await expect(again.claude.key).toHaveValue('');
 		await expect(again.claude.key).toHaveAttribute('placeholder', '已保存（不改就留空）');
 		expect(await page.content()).not.toContain('sk-test');
@@ -320,13 +324,15 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI › 模型和账号, pi first; closed, the conversation is where it was', async ({ page }) => {
+test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
-	// Each AI a card, its name its title: OpenCode first (free, no login), then the DeepSeek account.
-	await expect(sheet.locator(':scope > [data-testid]')).toHaveCount(5);
-	await expect(sheet.locator(':scope > [data-testid] p.font-medium')).toHaveText(['OpenCode', 'DeepSeek 账号推荐', 'pi', 'Claude Code', 'Codex']);
+	// Each AI a row, the easiest first: OpenCode (free, no login), the DeepSeek account, pi (a key), the subscriptions'.
+	await expect(sheet.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
+	// The first shown at the right, the others not.
+	await expect(sheet.getByTestId('models-opencode')).toBeVisible();
+	await expect(sheet.getByTestId('models-pi')).toBeHidden();
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
@@ -334,8 +340,8 @@ test('⚙ 模型和账号 is 设置 › AI › 模型和账号, pi first; closed
 
 test('pi: a service of its catalog and a key, saved; the next pi conversation has that key and only that service’s models', async ({ page }) => {
 	await openAi(page);
-	const { sheet, pi } = await openModels(page);
-	await sheet.getByLabel('pi 的模型来源').selectOption('deepseek');
+	const { sheet, pi } = await openModels(page, 'pi');
+	await sheet.getByRole('radiogroup', { name: 'pi 的模型来源' }).getByRole('radio', { name: 'DeepSeek', exact: true }).click();
 	await expect(pi.key).toHaveAttribute('placeholder', '粘贴 API key（pi 从 DEEPSEEK_API_KEY 读）');
 	await pi.key.fill('sk-deepseek');
 	await pi.actions.getByRole('button', { name: '保存' }).click();
@@ -369,7 +375,7 @@ test('pi: a service of its catalog and a key, saved; the next pi conversation ha
 test('the model menu: another service or AI goes on with the same conversation; a starred model is first in it; how hard it thinks, from the bars', async ({ page }) => {
 	await openAi(page);
 	// A service of Claude Code's with a key (its address never asked here): the conversation begun on it.
-	const { sheet, claude } = await openModels(page);
+	const { sheet, claude } = await openModels(page, 'claude');
 	await sheet.getByLabel('模型来源', { exact: true }).selectOption('custom');
 	await sheet.getByLabel('接口地址').fill('http://127.0.0.1:9');
 	await claude.key.fill('sk-test');

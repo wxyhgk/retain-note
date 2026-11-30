@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
-// 设置: 语言, the AI's (模型和账号, 识别图片, 用量, 高级) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
+// 设置: 语言, the AI's (模型和账号, 识别图片, 用量) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
@@ -24,7 +24,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', '高级', 'Notion', 'QQ 和主动消息', '插件', '文件检查', '存储占用', '出错记录']);
+	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', 'Notion', 'QQ 和主动消息', '插件', '文件检查', '存储占用', '出错记录']);
 	// 语言 first, the search with the keys.
 	await expect(dialog.locator('#settings-locale #retainnote-locale')).toBeVisible();
 	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('语言');
@@ -34,7 +34,7 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 	await dialog.locator('#settings-search').fill('key');
 	await expect(nav).toHaveText(['模型和账号', '识别图片', '按意思搜', 'Notion']);
 	await dialog.locator('#settings-search').press('Enter');
-	await expect(dialog.locator('#settings-ai-models .ai-sheet')).toBeVisible();
+	await expect(dialog.locator('#settings-ai-models #config-center')).toBeVisible();
 	await nav.filter({ hasText: '识别图片' }).click();
 	await expect(dialog.locator('#settings-ai-vision #ai-provider')).toBeVisible();
 	await dialog.locator('#settings-search').fill('没有这种设置');
@@ -60,13 +60,15 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 	await expect(dialog.locator('#ai-model')).toHaveValue('qwen-vl-max');
 });
 
-test('设置 › AI › 高级: Claude Code and Codex beside pi in the AI panel, each on or off', async ({ page }) => {
+test('设置 › AI › 模型和账号: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai-advanced"]').click();
+	await dialog.locator('nav [data-section="ai-models"]').click();
 	const rows = dialog.locator('#agents-list li');
-	await expect(rows.locator('strong')).toHaveText(['Claude', 'Codex', 'DeepSeek']);
+	await expect(rows.locator('strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
+	// pi is always there: no switch.
+	await expect(rows.filter({ has: page.locator('[data-config-key="pi"]') }).getByRole('switch')).toHaveCount(0);
 	// Nothing saved: as the tests start (RETAINNOTE_AGENTS_ON), both on.
 	const codex = dialog.getByRole('switch', { name: '在 AI 面板里用 Codex' });
 	await expect(codex).toBeChecked();
