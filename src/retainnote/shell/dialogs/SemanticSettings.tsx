@@ -85,8 +85,8 @@ function SemanticForm({ shown, status, onStatus }: { shown: SemanticSettingsShow
 			<Field label="Key">
 				<Input id="semantic-key" type="password" autoComplete="off" value={key} placeholder={keySaved ? t('已保存（不改就空着）') : t('本机的 Ollama 不用填')} onChange={(event) => setKey(event.target.value)} />
 			</Field>
-			{keySaved && <small className="-mt-2 text-xs leading-normal text-muted-foreground">{t('要换 key 就填新的；要删掉保存的 key，填一个空格再保存。')}</small>}
-			<small className="-mt-1 text-xs leading-normal text-muted-foreground">{t('换了接口地址或模型，旧的索引会丢掉，全部重新建立。公式照原样交给模型；分子结构、计算输入输出这类数据块只交给它一行说明。')}</small>
+			{keySaved && <small className="-mt-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('要换 key 就填新的；要删掉保存的 key，填一个空格再保存。')}</small>}
+			<small className="-mt-1 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('换了接口地址或模型，旧的索引会丢掉，全部重新建立。公式照原样交给模型；分子结构、计算输入输出这类数据块只交给它一行说明。')}</small>
 			<Status id="semantic-settings-status" {...said} />
 			<Actions>
 				<Button id="semantic-rebuild" type="button" variant="outline" size="sm" disabled={!status?.configured || status.state === 'indexing'} onClick={() => void rebuild()}>
@@ -96,7 +96,7 @@ function SemanticForm({ shown, status, onStatus }: { shown: SemanticSettingsShow
 					{t('保存')}
 				</Button>
 			</Actions>
-			<p id="semantic-index-status" className={line.error ? 'is-error text-xs leading-normal text-destructive' : 'text-xs leading-normal text-muted-foreground'} role="status" aria-live="polite">
+			<p id="semantic-index-status" className={line.error ? 'is-error text-(length:--retainnote-fs-caption) leading-normal text-destructive' : 'text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground'} role="status" aria-live="polite">
 				{line.text}
 			</p>
 		</form>

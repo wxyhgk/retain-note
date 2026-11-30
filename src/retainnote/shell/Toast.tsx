@@ -15,7 +15,7 @@ function Message({ shown }: { shown: ToastShown }) {
 		<div
 			role={shown.error ? 'alert' : 'status'}
 			className={cn(
-				'retainnote-toast fixed bottom-6 left-1/2 z-[60] flex max-w-[min(560px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3.5 rounded-lg px-3.5 py-2 text-xs leading-normal shadow-lg animate-in fade-in-0 slide-in-from-bottom-2',
+				'retainnote-toast fixed bottom-6 left-1/2 z-[60] flex max-w-[min(560px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3.5 rounded-lg px-3.5 py-2 text-(length:--retainnote-fs-caption) leading-normal shadow-lg animate-in fade-in-0 slide-in-from-bottom-2',
 				shown.error ? 'is-error bg-destructive text-white' : 'bg-foreground text-background',
 			)}
 		>
@@ -23,7 +23,7 @@ function Message({ shown }: { shown: ToastShown }) {
 			{shown.action && (
 				<button
 					type="button"
-					className="retainnote-toast-action flex-none rounded-[5px] border border-current/35 px-2 py-0.5 font-semibold hover:bg-white/10"
+					className="retainnote-toast-action flex-none rounded-sm border border-current/35 px-2 py-0.5 font-semibold hover:bg-white/10"
 					onClick={() => {
 						dismissToast(shown.round);
 						shown.action!.run();

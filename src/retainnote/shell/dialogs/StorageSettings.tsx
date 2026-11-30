@@ -46,8 +46,8 @@ export function StorageSettings() {
 		<div id="storage-settings" className="flex flex-col gap-6">
 			<div className="flex items-end gap-2">
 				<div className="grid flex-1 gap-0.5">
-					<span id="storage-total" className="text-[22px] font-semibold tabular-nums">{use ? fileSize(use.total) : '—'}</span>
-					<span className="text-xs text-muted-foreground">{use ? t('{files} 个文件', { files: use.files.toLocaleString('en-US') }) + (use.cut ? t('（太多了，只数了这些）') : '') : t('正在统计…')}</span>
+					<span id="storage-total" className="text-(length:--retainnote-fs-heading) font-semibold tabular-nums">{use ? fileSize(use.total) : '—'}</span>
+					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{use ? t('{files} 个文件', { files: use.files.toLocaleString('en-US') }) + (use.cut ? t('（太多了，只数了这些）') : '') : t('正在统计…')}</span>
 				</div>
 				<Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void load()}>
 					{t('重新统计')}
@@ -57,12 +57,12 @@ export function StorageSettings() {
 			<ul id="storage-kinds" className="grid gap-3">
 				{use?.kinds.map((kind) => (
 					<li key={kind.kind} data-kind={kind.kind} className="storage-kind grid gap-1">
-						<div className="flex items-baseline gap-2 text-[13px]">
+						<div className="flex items-baseline gap-2 text-(length:--retainnote-fs-ui)">
 							<span className="font-medium">{kinds[kind.kind].name}</span>
-							<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{kinds[kind.kind].what}</span>
+							<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{kinds[kind.kind].what}</span>
 							<span className="storage-size flex-none tabular-nums">{fileSize(kind.size)}</span>
 						</div>
-						<div className="h-1.5 overflow-hidden rounded-full bg-[var(--retainnote-fill-2)]" aria-hidden>
+						<div className="h-1.5 overflow-hidden rounded-full bg-accent" aria-hidden>
 							<div className="h-full rounded-full bg-foreground/60" style={{ width: `${Math.max(1, (kind.size / most) * 100)}%` }} />
 						</div>
 					</li>
@@ -71,10 +71,10 @@ export function StorageSettings() {
 
 			{use && use.biggest.length > 0 && (
 				<section className="grid gap-2">
-					<h3 className="text-[13px] font-semibold">{t('最大的文件')}</h3>
+					<h3 className="text-(length:--retainnote-fs-ui) font-semibold">{t('最大的文件')}</h3>
 					<ul id="storage-biggest" className="grid gap-0.5">
 						{use.biggest.map((file) => (
-							<li key={`${file.kind}/${file.path}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-[var(--retainnote-fill)]">
+							<li key={`${file.kind}/${file.path}`} className="flex items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover)">
 								<span className="flex-none text-muted-foreground">{kinds[file.kind].name}</span>
 								<span className="min-w-0 flex-1 truncate font-mono text-foreground" title={file.path}>
 									{file.path}

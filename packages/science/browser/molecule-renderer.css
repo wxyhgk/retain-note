@@ -1,7 +1,7 @@
 .chem-viewer {
 	margin: 1.25em 0;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 10px;
+	border: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 10px);
 	overflow: hidden;
 	background: var(--surface);
 }
@@ -29,15 +29,15 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 	justify-content: space-between;
 	gap: 1em;
 	padding: 0.45em 0.7em;
-	border-top: 1px solid rgb(var(--gray-light));
+	border-top: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
 	color: rgb(var(--gray));
 	font-size: 0.7em;
 }
 
 .chem-view-controls button {
 	padding: 0.28em 0.65em;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 6px;
+	border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-sm, 6px);
 	background: var(--surface);
 	color: inherit;
 	cursor: pointer;
@@ -66,7 +66,7 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 
 .chem-viewer figcaption {
 	padding: 0.65em 0.9em;
-	border-top: 1px solid rgb(var(--gray-light));
+	border-top: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
 	color: rgb(var(--gray));
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 0.7em;
@@ -74,17 +74,17 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 }
 
 .chem-error .chem-stage { color: var(--danger); }
-.chem-warning { margin: 0; padding: 6px 12px; border-top: 1px solid rgb(var(--gray-light)); color: #b54708; font-size: 12px; line-height: 1.5; }
+.chem-warning { margin: 0; padding: 6px 12px; border-top: 1px solid var(--retainnote-line, rgb(var(--gray-light))); color: #b54708; font-size: var(--retainnote-fs-caption, 12px); line-height: 1.5; }
 html[data-theme='dark'] .chem-warning { color: #fdb022; }
 
 .cube-controls {
 	margin: 0;
 	padding: 0.7em;
-	border-top: 1px solid rgb(var(--gray-light));
+	border-top: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
 	border-right: 0;
 	border-bottom: 0;
 	border-left: 0;
-	background: var(--surface-soft);
+	background: var(--retainnote-card, var(--surface-soft));
 	color: rgb(var(--gray));
 	font-size: 0.7em;
 }
@@ -120,15 +120,15 @@ html[data-theme='dark'] .chem-warning { color: #fdb022; }
 .cube-phase-control > div { display: flex; flex-wrap: wrap; gap: 0.35em 0.7em; }
 .cube-phase-control label { display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap; }
 .cube-phase-control input { margin: 0; accent-color: var(--accent); }
-.cube-phase-control i { width: 0.75em; height: 0.75em; border-radius: 999px; }
+.cube-phase-control i { width: 0.75em; height: 0.75em; border-radius: var(--retainnote-radius-pill, 999px); }
 .cube-phase-control .positive { background: #2563eb; }
 .cube-phase-control .negative { background: #dc2626; }
 
 .cube-control select,
 .cube-reset-display {
 	min-height: 2.1em;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 6px;
+	border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-sm, 6px);
 	background: var(--surface);
 	color: rgb(var(--gray-dark));
 }

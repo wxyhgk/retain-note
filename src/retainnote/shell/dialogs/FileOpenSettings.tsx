@@ -32,7 +32,7 @@ export function FileOpenSettings() {
 					</NativeSelect>
 				</Field>
 			))}
-			<p className="text-xs leading-normal text-muted-foreground">
+			<p className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">
 				{t('「在 RetainNote 里打开」：脚本、数据这类文本在弹窗里看和改，PDF、图片、音视频、表格、Office 文件在弹窗里预览；压缩包这类 RetainNote 看不了的，用默认程序打开。⇧ 单击照旧是选中文字。')}
 			</p>
 		</div>

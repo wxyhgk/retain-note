@@ -15,7 +15,7 @@ export function EditingSettings() {
 			<Row id="editing-auto-space" title={t('中英文之间自动加空格')} about={t('打字时，英文字母、数字和汉字挨着就在中间加一个空格（用B3LYP算 → 用 B3LYP 算）。按 ⌫ 去掉刚加的空格。默认关着；整篇一次排好用 ⌘K 里的命令「中英文之间加空格」。')}>
 				<Switch checked={shown.autoSpace} aria-label={t('中英文之间自动加空格')} onCheckedChange={(autoSpace) => setShown(setTypingSettings({ autoSpace }))} />
 			</Row>
-			<p className="px-2 pt-2 text-xs leading-normal text-muted-foreground">
+			<p className="px-2 pt-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">
 				{t('一直都有的：**粗体**、*斜体*、~~删除线~~、`代码` 打完就变；-- 变 —，... 变 …，单独一行打 --- 是分割线；一行 | 表头 | 表头 | 按 ↩ 变表格。刚变完按 ⌫ 变回原来打的字。')}
 			</p>
 		</section>
@@ -24,10 +24,10 @@ export function EditingSettings() {
 
 function Row({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
 	return (
-		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
 			<div className="grid min-w-0 gap-0.5">
-				<strong className="text-[13px] font-semibold text-accent-foreground">{title}</strong>
-				<span className="text-xs leading-normal text-muted-foreground">{about}</span>
+				<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</strong>
+				<span className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{about}</span>
 			</div>
 			<span className="pt-0.5">{children}</span>
 		</div>

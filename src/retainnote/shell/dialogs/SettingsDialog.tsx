@@ -139,8 +139,8 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					if (why) event.preventDefault();
 				}}
 			>
-				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-[var(--retainnote-sidebar)] p-2.5" aria-label={t('设置')}>
-					<label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-[13px] text-muted-foreground focus-within:border-ring">
+				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-2" aria-label={t('设置')}>
+					<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input
 							id="settings-search"
@@ -156,7 +156,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					</label>
 					{found.map((group) => (
 						<div key={group.name} className="grid gap-0.5">
-							<span className="px-2 pb-0.5 text-xs text-muted-foreground">{group.name}</span>
+							<span className="px-2 pb-0.5 text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{group.name}</span>
 							{group.entries.map((each) => (
 								<button
 									key={each.id}
@@ -164,25 +164,25 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 									data-section={each.id}
 									aria-current={each.id === shown ? 'page' : undefined}
 									className={cn(
-										'flex h-8 items-center gap-2.5 rounded-lg px-2 text-left text-[13px] text-foreground transition-colors hover:bg-[var(--retainnote-fill-2)]',
-										each.id === shown && 'bg-[var(--retainnote-fill-2)] font-medium',
+										'flex h-8 items-center gap-2.5 rounded-sm px-2 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors hover:bg-(--retainnote-hover)',
+										each.id === shown && 'bg-accent font-medium text-accent-foreground hover:bg-accent',
 									)}
 									onClick={() => setShown(each.id)}
 								>
-									<each.icon aria-hidden className="size-4 text-muted-foreground" />
+									<each.icon aria-hidden className="size-3.5 text-muted-foreground" />
 									{each.label}
 								</button>
 							))}
 						</div>
 					))}
-					{!found.length && <p className="px-2 text-xs text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
+					{!found.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 				</nav>
 				{/* 模型和账号 is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
 				<section id={`settings-${shown}`} className={cn('min-h-0 overflow-y-auto pt-9 pb-8', shown === 'ai-models' ? 'px-6' : 'px-8 sm:px-14')}>
 					<div className={cn('mx-auto grid gap-6', shown === 'ai-models' ? 'max-w-[720px]' : 'max-w-[560px]')}>
 						<header className="grid gap-1.5 pr-6">
-							<DialogTitle className="text-[22px] font-semibold text-accent-foreground">{entry.title}</DialogTitle>
-							<DialogDescription className="text-xs leading-normal">{entry.description}</DialogDescription>
+							<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{entry.title}</DialogTitle>
+							<DialogDescription className="text-(length:--retainnote-fs-caption) leading-normal">{entry.description}</DialogDescription>
 						</header>
 						<div className="border-t border-border pt-5">
 							{shown === 'locale' && <LocaleSettings />}

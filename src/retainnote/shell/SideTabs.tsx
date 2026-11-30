@@ -47,14 +47,14 @@ export function SideTabs() {
 					data-panel={entry.id.startsWith('side-tab-plugin-') ? entry.key : undefined}
 					title={entry.label}
 					aria-label={entry.label}
-					className="grid h-7 min-w-8 place-items-center rounded-md px-2 text-xs whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
+					className="grid h-7 min-w-8 place-items-center rounded-md px-2 text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
 					onClick={() => act.chooseTab(entry.key)}
 					onKeyDown={(event) => step(event, at)}
 				>
 					<TabMark tab={entry} />
 				</button>
 			))}
-			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-[27px] self-center text-muted-foreground hover:text-foreground" aria-label={t('收起右侧面板')} onClick={act.closePanel}>
+			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-7 self-center text-muted-foreground hover:text-foreground" aria-label={t('收起右侧面板')} onClick={act.closePanel}>
 				<X aria-hidden className="size-4" />
 			</Button>
 		</>
