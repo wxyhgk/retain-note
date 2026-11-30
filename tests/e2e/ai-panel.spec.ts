@@ -40,8 +40,16 @@ async function chooseModel(page: Page, name: string): Promise<void> {
 	await expect(picker(page)).toHaveCount(0);
 }
 
-/** From the picker's foot: the AI that runs it (程序), or what it may do without asking (权限). */
-async function chooseAtFoot(page: Page, which: '程序' | '权限', name: string): Promise<void> {
+/** The AI that runs it, from its own menu under the input (left of the model's). */
+async function chooseAgent(page: Page, name: string): Promise<void> {
+	await pane(page).locator('.ai-agent').click();
+	await page.getByRole('menuitemradio', { name, exact: true }).click();
+	await expect(page.getByRole('menuitemradio', { name, exact: true })).toHaveCount(0);
+	await expect(pane(page).locator('.ai-agent')).toHaveAttribute('aria-label', `AI：${name}`);
+}
+
+/** From the picker's foot: what it may do without asking (权限). */
+async function chooseAtFoot(page: Page, which: '权限', name: string): Promise<void> {
 	await modelButton(page).click();
 	await picker(page).locator('.ai-picker-foot-item', { hasText: which }).click();
 	await page.getByRole('menuitemradio', { name, exact: true }).click();
@@ -256,10 +264,63 @@ test('a turn is stopped from the send button; ＋ begins another conversation, t
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('慢慢来');
 });
 
+test('the input in three rows: the chips and the paperclip; the input; the AI, its model, how hard it thinks and 发送 (a narrow panel too); the AI chosen from its own button', async ({ page }) => {
+	await openAi(page);
+	const box = pane(page).locator('.ai-composer-box');
+	const top = box.locator('.ai-composer-top');
+	const bar = box.locator('.ai-composer-bar');
+	const at = async (selector: string) => (await box.locator(selector).first().boundingBox())!;
+	// First row: the article open (a chip), the paperclip after it. Second: the input. Third: AI, model, effort; 发送 at the right.
+	await expect(top.locator('.ai-article-chip')).toBeVisible();
+	await expect(top.getByRole('button', { name: '附上文件', exact: true })).toBeVisible();
+	for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) await expect(bar.locator(control)).toBeVisible();
+	await expect(bar.locator('.ai-agent')).toHaveAttribute('aria-label', 'AI：Claude');
+	expect((await at('.ai-composer-top')).y).toBeLessThan((await at('.ai-input')).y);
+	expect((await at('.ai-input')).y).toBeLessThan((await at('.ai-composer-bar')).y);
+	const [agent, model, effort, send] = await Promise.all(['.ai-agent', '.ai-model', '.ai-effort', '.ai-send'].map(at));
+	expect(agent.x).toBeLessThan(model.x);
+	expect(model.x).toBeLessThan(effort.x);
+	expect(effort.x + effort.width).toBeLessThan(send.x);
+	// 发送 at the box's right, the AI at its left.
+	const whole = (await box.boundingBox())!;
+	expect(whole.x + whole.width - (send.x + send.width)).toBeLessThan(12);
+	expect(agent.x - whole.x).toBeLessThan(12);
+
+	// The paperclip: a file chosen, a chip of it in the first row.
+	await box.locator('.ai-attach-file').setInputFiles({ name: 'results.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
+	await expect(top.locator('.ai-chip', { hasText: 'results.csv' })).toBeVisible();
+
+	// Narrow (the panel's own 340px, and less): all of it in the box, nothing over its edge; the AI by its logo alone.
+	for (const width of [340, 300]) {
+		await page.evaluate((px) => document.querySelector<HTMLElement>('.retainnote-shell')!.style.setProperty('--panel-width', `${px}px`), width);
+		await expect(bar.locator('.ai-agent-label')).toBeHidden();
+		const edge = (await box.boundingBox())!;
+		for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) {
+			const shown = (await bar.locator(control).boundingBox())!;
+			expect(shown.x).toBeGreaterThanOrEqual(edge.x);
+			expect(shown.x + shown.width).toBeLessThanOrEqual(edge.x + edge.width);
+			expect(shown.y + shown.height).toBeLessThanOrEqual(edge.y + edge.height);
+		}
+		expect(await bar.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+		expect(await pane(page).evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+	}
+	await page.evaluate(() => document.querySelector<HTMLElement>('.retainnote-shell')!.style.setProperty('--panel-width', '480px'));
+	await expect(bar.locator('.ai-agent-label')).toHaveText('Claude');
+
+	// The AI chosen from its own button; the model picker no longer has 程序 (its foot keeps 权限).
+	await modelButton(page).click();
+	await expect(picker(page).locator('.ai-picker-foot-item', { hasText: '权限' })).toBeVisible();
+	await expect(picker(page).locator('.ai-picker-foot-item', { hasText: '程序' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await chooseAgent(page, 'pi');
+	await expect(modelButton(page)).toHaveAttribute('title', /（pi 运行）$/u);
+	await expect(bar.locator('.ai-agent-label')).toHaveText('pi');
+});
+
 test('an agent whose adapter is missing says so where the answer would be', async ({ page }) => {
 	await openAi(page);
 	// The tests have no Codex stand-in: its adapter is not found.
-	await chooseAtFoot(page, '程序', 'Codex');
+	await chooseAgent(page, 'Codex');
 	await expect(pane(page).locator('.ai-status')).toContainText('Codex 没能启动');
 	await expect(pane(page).locator('.ai-status')).toHaveClass(/is-error/u);
 	// Tried again from there.
@@ -351,7 +412,7 @@ test('pi: a service of its catalog and a key, saved; the next pi conversation ha
 	await expect(pi.result).toHaveText('已保存；新开的 pi 对话会用它。');
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
-	await chooseAtFoot(page, '程序', 'pi');
+	await chooseAgent(page, 'pi');
 	await expect(pane(page).locator('.ai-where')).toHaveText('DeepSeek');
 	// Its models under their maker's name and logo, paid for by a key; the services with no key, to give one in ⚙.
 	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Flash');
@@ -417,7 +478,7 @@ test('the model menu: another service or AI goes on with the same conversation; 
 	await expect(effort).toHaveAttribute('aria-label', '思考：高');
 
 	// Another AI: the same conversation, told its gist (what was said, the last turns) and where the whole is.
-	await chooseAtFoot(page, '程序', 'pi');
+	await chooseAgent(page, 'pi');
 	await expect(modelButton(page)).toHaveAttribute('title', /（pi 运行）$/u);
 	await tell(page, '上下文');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('另一个 AI');
@@ -972,7 +1033,7 @@ test('said while it works: Claude Code takes it in between; pi, once its turn is
 	await expect(pane(page).locator('.ai-user-context', { hasText: '插话' })).toHaveCount(1);
 
 	// pi (here, an adapter that takes nothing in between): what is said waits for its turn to be over.
-	await chooseAtFoot(page, '程序', 'pi');
+	await chooseAgent(page, 'pi');
 	await tell(page, '慢慢来');
 	await expect(placeholder(page)).toHaveText('排队：它做完这一轮就发（Enter）');
 	await tell(page, '环境');
