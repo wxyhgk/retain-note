@@ -46,11 +46,35 @@ html:root {
 	--retainnote-shadow-pop: 0 0 0 1px rgba(84, 72, 49, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 14px 28px -6px rgba(0, 0, 0, 0.1);
 	--retainnote-shadow-modal: 0 0 0 1px rgba(84, 72, 49, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.22);
 
-	--retainnote-radius-xs: 6px;
-	--retainnote-radius-sm: 8px;
-	--retainnote-radius-md: 10px;
+	/*
+	 * The scale (2026-11-30, after codeg's, Open Vetta's and Vibex's: a few corners, sizes and fills, kept to everywhere,
+	 * is most of what reads as finish). Every corner, size, line, fill and duration of the RetainNote's styles is one of
+	 * these; nothing in between (no 5px corner, no 12.5px text).
+	 * Corners: 4 inline (code, a key), 6 a row (a menu's, a list's, a chip), 8 a control (a button, an input, a small
+	 * card), 12 a card or a pop-up (a menu, a popover, a panel), 16 a dialog; a pill. Nested ones concentric.
+	 */
+	--retainnote-radius-xs: 4px;
+	--retainnote-radius-sm: 6px;
+	--retainnote-radius-md: 8px;
 	--retainnote-radius-lg: 12px;
 	--retainnote-radius-xl: 16px;
+	--retainnote-radius-pill: 999px;
+	/*
+	 * Lines: the ink at a low alpha, not a solid grey (right on any ground: the page, the sidebar, a card, a pop-up, the
+	 * dark). --retainnote-line between things; -strong where a line is the control (an input, a checkbox).
+	 * Fills, over whatever is under them: a row hovered (-hover), chosen (-selected), pressed (-pressed); a card's ground
+	 * (-card: a card is told apart by its ground, not a shadow).
+	 */
+	--retainnote-line: var(--retainnote-hairline);
+	--retainnote-line-strong: rgba(55, 53, 47, 0.16);
+	--retainnote-hover: var(--retainnote-fill);
+	--retainnote-selected: var(--retainnote-fill-2);
+	--retainnote-pressed: var(--retainnote-fill-3);
+	--retainnote-card: rgba(55, 53, 47, 0.025);
+	/* Icons (lucide's line icons): 14 in a row of text, 16 in a button; a stroke of 1.75, not lucide's 2. */
+	--retainnote-icon-sm: 14px;
+	--retainnote-icon-md: 16px;
+	--retainnote-icon-stroke: 1.75;
 
 	/*
 	 * Type: notes, small print, the interface, its body (the left column, menus, dialogs). Set for Chinese, not only
@@ -62,6 +86,9 @@ html:root {
 	--retainnote-fs-footnote: 12px;
 	--retainnote-fs-ui: 13px;
 	--retainnote-fs-body: 14px;
+	/* A card's or a section's title; a page's or a dialog's (the article's own sizes are the editor's: tokens.css). */
+	--retainnote-fs-title: 16px;
+	--retainnote-fs-heading: 20px;
 	/* Lines of text that run on (a message, a description, a note): Chinese wants more room between them than Latin. */
 	--retainnote-lh-text: 1.6;
 	/* Controls: inline, small, regular (a row of a list or a menu). */
@@ -69,9 +96,14 @@ html:root {
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
 
+	/* Motion: feedback (hover, press) at -fast, a thing shown (a menu, a popover) at -dur, opened up (a list, a section)
+	   at -slow; settling (ease-out) in, quickly (ease-in) away. Off under prefers-reduced-motion. */
 	--retainnote-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--retainnote-ease: cubic-bezier(0.2, 0, 0, 1);
+	--retainnote-ease-in: cubic-bezier(0.4, 0, 1, 1);
 	--retainnote-dur-fast: 120ms;
 	--retainnote-dur: 180ms;
+	--retainnote-dur-slow: 240ms;
 }
 
 html:root[data-theme='dark'] {
@@ -92,6 +124,8 @@ html:root[data-theme='dark'] {
 	--retainnote-fill-2: rgba(255, 255, 255, 0.085);
 	--retainnote-fill-3: rgba(255, 255, 255, 0.13);
 	--retainnote-hairline: rgba(255, 255, 255, 0.094);
+	--retainnote-line-strong: rgba(255, 255, 255, 0.16);
+	--retainnote-card: rgba(255, 255, 255, 0.03);
 	--retainnote-select: rgba(55, 148, 255, 0.24);
 	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
 	--retainnote-sidebar: #202020;
