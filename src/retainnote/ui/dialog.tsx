@@ -8,7 +8,10 @@ import { t } from "@blog/i18n/index.mjs"
 import { Button } from "@retainnote/ui/button"
 import { FADE, OpenContext, RISE, useOpenState } from "@retainnote/ui/motion"
 
-/** shadcn/ui's Dialog (Radix): its shade fading, itself rising in and out with motion (ui/motion.tsx). */
+/**
+ * shadcn/ui's Dialog (Radix): its shade fading, itself rising in and out with motion (ui/motion.tsx). A dialog's corner
+ * (16) and shadow (--retainnote-shadow-modal, its ring the edge: no border), as design.css has them.
+ */
 function Dialog({
   open,
   defaultOpen,
@@ -72,7 +75,7 @@ function DialogContent({
             asChild
             data-slot="dialog-content"
             className={cn(
-              "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg outline-none sm:max-w-lg",
+              "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl bg-background p-6 shadow-(--retainnote-shadow-modal) outline-none sm:max-w-lg",
               className
             )}
             {...props}
@@ -82,7 +85,7 @@ function DialogContent({
               {showCloseButton && (
                 <DialogPrimitive.Close
                   data-slot="dialog-close"
-                  className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                  className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) ease-(--retainnote-ease) hover:bg-(--retainnote-hover) hover:text-foreground active:bg-(--retainnote-pressed) focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)"
                 >
                   <XIcon />
                   <span className="sr-only">{t('关闭')}</span>
@@ -126,7 +129,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{t('关闭')}</Button>
         </DialogPrimitive.Close>
       )}
     </div>
@@ -140,7 +143,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-snug font-semibold", className)}
+      className={cn("text-(length:--retainnote-fs-heading) leading-snug font-semibold", className)}
       {...props}
     />
   )
@@ -153,7 +156,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-sm leading-relaxed text-muted-foreground", className)}
+      className={cn("text-(length:--retainnote-fs-body) leading-(--retainnote-lh-text) text-muted-foreground", className)}
       {...props}
     />
   )
