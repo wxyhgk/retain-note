@@ -16,8 +16,8 @@ import { REGISTRIES } from './deepseek-account.mjs';
  *
  * RetainNote comes with it: on first use its own OpenCode is downloaded, as OpenCode's own installer does it
  * (opencode.ai/v2/install): the program of this machine's platform, the npm package `@opencode/cli-<platform>` (its
- * tarball, checked against the registry's sha512; not `npm install`), from npmmirror in China or npm's own, whichever
- * answers first; only its program kept (.retainnote-cache/opencode/bin). Its version is the one tried here; one the
+ * tarball, checked against the registry's sha512; not `npm install`), from npmmirror in China first, with npm's own as
+ * fallback; only its program is kept (.retainnote-cache/opencode/bin). Its version is the one tried here; one the
  * author installed is used when RetainNote's own is not there yet.
  */
 export const OPENCODE_SITE = 'https://opencode.ai';
@@ -81,20 +81,30 @@ function execFileSyncQuiet(file, args) {
 
 /**
  * Where OpenCode's package for `target` comes from: of the registries asked at once, the first to have this version,
- * with its tarball and sha512; null when none answers.
+ * with its tarball and sha512. The domestic mirror is tried first; npm is a fallback if it is unavailable or behind.
  * @param {string} target
  * @param {{ registries?: Array<{ id: string, url: string }>, version?: string, fetchImpl?: typeof fetch, timeout?: number }} [options]
  */
-export function opencodePackage(target, { registries = REGISTRIES, version = OPENCODE_VERSION, fetchImpl = fetch, timeout = 8000 } = {}) {
+async function* opencodePackages(target, { registries = REGISTRIES, version = OPENCODE_VERSION, fetchImpl = fetch, timeout = 8000 } = {}) {
 	const name = `${SCOPE}/cli-${target}`;
-	return Promise.any(registries.map(async (registry) => {
-		const response = await fetchImpl(`${registry.url.replace(/\/+$/u, '')}/${name.replace('/', '%2f')}/${version}`, { signal: AbortSignal.timeout(timeout) });
-		if (!response.ok) throw new Error(String(response.status));
-		const found = await response.json();
-		const integrity = String(found?.dist?.integrity ?? '');
-		if (!found?.dist?.tarball || !integrity.startsWith('sha512-')) throw new Error('no tarball');
-		return { registry: registry.id, name, tarball: String(found.dist.tarball), integrity };
-	})).catch(() => null);
+	for (const registry of registries) {
+		try {
+			const response = await fetchImpl(`${registry.url.replace(/\/+$/u, '')}/${name.replace('/', '%2f')}/${version}`, { signal: AbortSignal.timeout(timeout) });
+			if (!response.ok) continue;
+			const found = await response.json();
+			const integrity = String(found?.dist?.integrity ?? '');
+			if (!found?.dist?.tarball || !integrity.startsWith('sha512-')) continue;
+			yield { registry: registry.id, name, tarball: String(found.dist.tarball), integrity };
+		} catch {
+			// Keep the domestic registry first, then use npm if it is unavailable or has not synchronized this version.
+		}
+	}
+	return null;
+}
+
+export async function opencodePackage(target, options = {}) {
+	for await (const candidate of opencodePackages(target, options)) return candidate;
+	return null;
 }
 
 export class OpenCodeProgram {
@@ -201,9 +211,23 @@ export class OpenCodeProgram {
 	}
 
 	async #download(target, since) {
-		const found = await opencodePackage(target, { registries: this.registries, fetchImpl: this.fetchImpl });
+		let found = false;
+		let lastError = null;
+		for await (const candidate of opencodePackages(target, { registries: this.registries, fetchImpl: this.fetchImpl })) {
+			found = true;
+			this.installing = { ...this.installing, bytes: 0, total: null, registry: candidate.registry };
+			try {
+				await this.#downloadPackage(candidate, since);
+				return;
+			} catch (error) {
+				lastError = error;
+			}
+		}
+		if (lastError) throw lastError;
 		if (!found) throw new Error(t('连不上下载 OpenCode 的地方（npm 和国内镜像都没有回应）'));
-		this.installing = { ...this.installing, registry: found.registry };
+	}
+
+	async #downloadPackage(found, since) {
 		const folder = /** @type {string} */ (this.folder);
 		await mkdir(folder, { recursive: true });
 		const work = await mkdtemp(join(folder, 'download-'));
