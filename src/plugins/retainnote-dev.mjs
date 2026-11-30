@@ -83,6 +83,12 @@ function sayWhyItEnds() {
 	process.once('exit', (code) => say(`退出码 ${code}`)); // i18n-ignore: developer log
 }
 
+function deferred() {
+	let resolve;
+	const promise = new Promise((done) => { resolve = done; });
+	return { promise, resolve };
+}
+
 export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 	return {
 		name: 'local-article-retainnote',
@@ -188,7 +194,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'),
 				warn: (message) => server.config.logger.warn(`[retainnote] ${message}`),
 			});
-			await tasks.ready;
+			const tasksReady = tasks.ready;
 			/** Where this server is, once it listens. */
 			const ownUrl = () => {
 				const address = server.httpServer?.address();
@@ -219,6 +225,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const embeddingSettings = new EmbeddingSettings(settingsFile);
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
+			const appsDeferred = deferred();
+			const extensionsDeferred = deferred();
+			const startupReady = { tasks: tasksReady, apps: appsDeferred.promise, ruleExtensions: extensionsDeferred.promise };
 			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
 			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {
@@ -229,8 +238,15 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				}
 			};
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
-			await ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
+			const restoreExtensions = () => ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
 			server.httpServer?.once('listening', () => ai.start());
+			server.httpServer?.once('listening', () => {
+				void restoreExtensions().finally(() => extensionsDeferred.resolve());
+				void Promise.all([miniApps.list(), appPackages.list()]).then(([apps, packages]) => {
+					if (stopped) return;
+					for (const app of [...apps, ...packages]) syncApp(app.id, app);
+				}).catch((error) => server.config.logger.warn(`[retainnote] app capabilities: ${error instanceof Error ? error.message : error}`)).finally(() => appsDeferred.resolve());
+			});
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
 				blogRoot,
@@ -253,7 +269,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				clearTimeout(changedApps.get(id));
 				changedApps.set(id, setTimeout(() => {
 					changedApps.delete(id);
-					void miniApps.get(id).then((app) => {
+					void appsDeferred.promise.then(() => miniApps.get(id)).then((app) => {
 						syncApp(id, app);
 						if (app?.kind === 'page') for (const listener of appListeners) listener(id);
 					}).catch((error) => server.config.logger.warn(String(error)));
@@ -283,7 +299,6 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				parent.unref?.();
 				appsWatchers.push(parent);
 			}
-			for (const app of [...await miniApps.list(), ...await appPackages.list()]) syncApp(app.id, app);
 			// A project app's development server's live line (its HMR), under its address.
 			server.httpServer?.on('upgrade', (request, socket, head) => {
 				const id = (request.url ?? '').match(/^\/retainnote-apps\/([^/?]+)\//u)?.[1];
@@ -291,6 +306,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				if (port) forwardUpgrade(request, socket, head, port);
 			});
 			server.httpServer?.on('close', () => {
+				appsDeferred.resolve();
+				extensionsDeferred.resolve();
 				for (const appsWatcher of appsWatchers) appsWatcher.close();
 				for (const timer of changedApps.values()) clearTimeout(timer);
 				projectApps.closeAll();
@@ -377,6 +394,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 
 			const api = retainnoteApi({
+				startupReady,
 				site,
 				projectRoot: server.config.root,
 				notesRoot: notes,
@@ -435,6 +453,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					if (site && site !== 'same-origin' && site !== 'none') return sendJson(response, 403, { error: t('小程序只能在 RetainNote 里打开') });
 					const id = decodePathComponent(appFileMatch[1]);
 					const tail = appFileMatch[2];
+					await appsDeferred.promise;
 					if ((tail === 'api' || tail.startsWith('api/')) && (projectApps.ownsBackend(id) || (await miniApps.get(id))?.managedBackend)) {
 						const port = projectApps.backendPort(id);
 						if (!port) return sendJson(response, 503, { error: t('这个应用的后端暂不可用') });

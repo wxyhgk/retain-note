@@ -35,6 +35,7 @@ import { webRoutes } from './web.mjs';
  * @property {string} projectRoot the RetainNote's code
  * @property {string} notesRoot the author's notes: blog/, apps/, chats/, templates/, settings (notes-root.mjs)
  * @property {string} blogRoot
+ * @property {{ tasks: Promise<unknown>, apps: Promise<unknown>, ruleExtensions: Promise<unknown> }} [startupReady]
  * @property {{ blog: boolean, drive: boolean }} testing browser tests' own blog/ and drive: no windows opened
  * @property {(slug: string) => string} articleFolder
  * @property {(slug: string | null, driveRoot: string | null) => Record<string, string>} programEnv
@@ -125,7 +126,7 @@ export function retainnoteApi(retainnote) {
 	reachRoutes(api, retainnote);
 	automationRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);
-	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview);
+	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);
 	settingRoutes(api, retainnote);
 	repoRoutes(api, retainnote);
 	notionRoutes(api, retainnote);
