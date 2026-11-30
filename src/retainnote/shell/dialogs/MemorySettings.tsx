@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, Check, FilePlus2, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Archive, Check, FilePlus2, Pencil, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
-import { Switch } from '@retainnote/ui/switch';
-import { memorySuggest, saveMemorySuggest, type MemorySuggestShown } from '../../api/client';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import { RetainNoteApiError } from '../../api/http';
 import {
 	answerProposal,
@@ -15,13 +14,10 @@ import {
 	listMemoryFiles,
 	memoryDream,
 	memoryHistory,
-	memoryState,
 	readMemoryFile,
 	removeMemoryFile,
 	restoreMemoryEntry,
 	runMemoryDream,
-	saveMemoryDream,
-	saveMemoryState,
 	undoMemoryChange,
 	writeMemoryFile,
 	type ArchivedEntry,
@@ -32,7 +28,7 @@ import {
 	type MemoryChangeBy,
 } from '../../api/memory';
 import { blocksOf, CHAT_ID, entryHas, entryLine, NOTE_ID, type MemoryBlock, type MemoryEntry } from '../../common/memory-entries';
-import { memoryHost } from './ask';
+import { memoryHost, openSettings } from './ask';
 import { errorText, Status } from './Frame';
 
 /** Where 记忆 is opened at: the proposals (`tidy`), 改动记录, the entries set aside; a file, an entry of it (its line). */
@@ -66,7 +62,7 @@ function today(): string {
 }
 
 /** How the last 整理 went, in a line. */
-function lastRunText(run: DreamRun): string {
+export function lastRunText(run: DreamRun): string {
 	const when = at(run.started);
 	switch (run.status) {
 		case 'running':
@@ -92,17 +88,57 @@ function fileName(path: string): string {
 	return path.replace(/\.md$/iu, '');
 }
 
+/** 记忆 opened (ask.ts openMemory): where at; `round` new each time it is asked for, the same window then gone there. */
+export type MemoryAsk = { focus?: MemoryFocus; round: number };
+
 /**
- * 设置 › AI › 记忆: all of the AIs' memory in one place (server/ai/agent-memory.mjs, memory-dream.mjs, memory-suggest.mjs).
- * Above, whether the AIs remember at all, 记住这条？, and the nightly 整理 with how its last run went; then the changes
- * 整理 proposed, each with the words of the conversation or the note that show it, 同意 or 不要. Then the memory itself,
- * entry by entry, each file a group (the index first, how full it is): each entry its day, whether it is confirmed, the
- * conversation it was learnt in (opened in the AI panel) or the note (opened in the RetainNote); 确认, 改, 归档, 删 each; a
- * file written whole as text (原文); 改动记录, every change whoever made it, each undone; 已归档, entries set aside, put back.
+ * 记忆, a window of its own (ask.ts openMemory: ⌘K › 记忆, the AI panel's 查看记忆, 整理's toast, 设置 › 自动帮你做 ›
+ * 管理记忆…): the memory itself (MemorySettings, below). Whether the AIs remember, 记住这条？ and the nightly 整理 are
+ * switched in 设置 (MemorySwitches.tsx), a click away at its head.
+ */
+export function MemoryDialog({ focus, onClose }: MemoryAsk & { onClose(): void }) {
+	return (
+		<Dialog open onOpenChange={(open) => !open && onClose()}>
+			<DialogContent id="memory-dialog" className="grid h-[min(720px,calc(100vh-2rem))] max-w-[calc(100vw-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[760px]">
+				<header className="flex items-start gap-3 border-b border-border px-6 pt-5 pb-4 pr-14">
+					<div className="grid min-w-0 flex-1 gap-1">
+						<DialogTitle className="text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">{t('记忆')}</DialogTitle>
+						<DialogDescription className="truncate text-(length:--retainnote-fs-caption)" title={t('AI 跨对话记住的东西（笔记仓库的 .agents/memory，只在这台电脑上）：你的偏好、项目做到哪、试出来的经验。')}>
+							{t('AI 跨对话记住的东西（笔记仓库的 .agents/memory，只在这台电脑上）：你的偏好、项目做到哪、试出来的经验。')}
+						</DialogDescription>
+					</div>
+					<Button
+						id="memory-open-settings"
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="h-7 flex-none gap-1 px-2 text-(length:--retainnote-fs-caption) text-muted-foreground"
+						onClick={() => {
+							onClose();
+							openSettings('ai-memory');
+						}}
+					>
+						<Settings2 aria-hidden className="size-3.5" />
+						{t('记忆的开关')}
+					</Button>
+				</header>
+				<div className="min-h-0 overflow-y-auto px-6 pt-5 pb-8">
+					<MemorySettings focus={focus} onClose={onClose} />
+				</div>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+/**
+ * 记忆: all of the AIs' memory in one place (server/ai/agent-memory.mjs, memory-dream.mjs). Above, how the last nightly
+ * 整理 went and 现在整理; then the changes 整理 proposed, each with the words of the conversation or the note that show it,
+ * 同意 or 不要. Then the memory itself, entry by entry, each file a group (the index first, how full it is): each entry its
+ * day, whether it is confirmed, the conversation it was learnt in (opened in the AI panel) or the note (opened in the
+ * RetainNote); 确认, 改, 归档, 删 each; a file written whole as text (原文); 改动记录, every change whoever made it, each
+ * undone; 已归档, entries set aside, put back.
  */
 export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClose(): void }) {
-	const [on, setOn] = useState<boolean | null>(null);
-	const [suggest, setSuggest] = useState<MemorySuggestShown | null>(null);
 	const [dream, setDream] = useState<DreamShown | null>(null);
 	const [files, setFiles] = useState<Shown[] | null>(null);
 	const [history, setHistory] = useState<MemoryChange[]>([]);
@@ -140,8 +176,6 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 	}
 
 	useEffect(() => {
-		memoryState().then((state) => setOn(state.on), () => setOn(true));
-		memorySuggest().then(setSuggest, () => {});
 		void load();
 		// Back to the RetainNote (an AI may have written meanwhile, in another window): read again.
 		const again = () => void load();
@@ -206,45 +240,16 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 
 	return (
 		<div ref={page} id="memory-settings" className="grid gap-6">
-			<div className="grid gap-0.5">
-				<Row id="memory-on" title={t('让 AI 记东西')} about={t('每个对话开头把记忆的目录和你的偏好带给 AI，告诉它记忆是干什么的；它觉得以后用得上的，自己记下来，对话里会出一张「记下了」，可以撤销。关了，AI 就不知道有记忆，也不往里写。')}>
-					<Switch
-						checked={on ?? true}
-						disabled={on === null}
-						aria-label={t('让 AI 记东西')}
-						onCheckedChange={(value) =>
-							void saveMemoryState(value).then(
-								(state) => (setOn(state.on), said(state.on ? t('已打开：从下一句话起 AI 就知道记忆') : t('已关上：从下一句话起 AI 不再记'))),
-								(error: unknown) => failed(error, t('没能保存')),
-							)
-						}
-					/>
-				</Row>
-				{suggest && (
-					<Row id="memory-suggest" title={t('对话后问要不要记住偏好')} about={suggest.model ? t('你说了「以后都这样」的话，这一轮之后问一句「记住这条？」，点了才记进你的偏好。用 {service} 的 {model}，很便宜。', { service: suggest.model.service, model: suggest.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不会问。')}>
-						<Switch checked={suggest.on} aria-label={t('对话后问要不要记住偏好')} onCheckedChange={(value) => void saveMemorySuggest(value).then(setSuggest, (error: unknown) => failed(error, t('没能保存')))} />
-					</Row>
-				)}
-				{dream && (
-					<Row
-						id="memory-dream"
-						title={t('每天夜里整理记忆')}
-						about={dream.model ? t('夜里 3 点左右拿当天的对话和最近改过的笔记把记忆过一遍：错的、过时的、重复的、该记的，还有从笔记里看出的你在做什么、怎么做，提成建议，每条附上对话或笔记里的原话；你同意了才改。用 {service} 的 {model}，很便宜。', { service: dream.model.service, model: dream.model.model }) : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就不整理。')}
-						more={
-							<span className="mt-1 flex flex-wrap items-center gap-2">
-								<span id="memory-last-run" className={cn('text-(length:--retainnote-fs-caption) text-muted-foreground', dream.lastRun?.status === 'failed' && !dream.running && 'text-destructive')}>
-									{dream.running ? t('正在整理…') : dream.lastRun ? lastRunText(dream.lastRun) : t('还没有整理过。')}
-								</span>
-								<Button id="memory-dream-run" type="button" variant="outline" size="sm" className="h-6 px-2 text-(length:--retainnote-fs-caption)" disabled={!dream.model || dream.running} onClick={() => void runMemoryDream().then(setDream, (error: unknown) => failed(error, t('没能开始整理')))}>
-									{dream.running ? t('整理中…') : t('现在整理')}
-								</Button>
-							</span>
-						}
-					>
-						<Switch checked={dream.on} aria-label={t('每天夜里整理记忆')} onCheckedChange={(value) => void saveMemoryDream(value).then(setDream, (error: unknown) => failed(error, t('没能保存')))} />
-					</Row>
-				)}
-			</div>
+			{dream && (
+				<div id="memory-dream-strip" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-(--retainnote-card) px-3 py-2">
+					<span id="memory-last-run" className={cn('min-w-0 flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground', dream.lastRun?.status === 'failed' && !dream.running && 'text-destructive')}>
+						{dream.running ? t('正在整理…') : dream.lastRun ? lastRunText(dream.lastRun) : t('还没有整理过。')}
+					</span>
+					<Button id="memory-dream-run" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-(length:--retainnote-fs-caption)" disabled={!dream.model || dream.running} title={dream.model ? undefined : t('要先在「设置 › AI」里给 Claude Code 或 pi 填上 DeepSeek 的 key')} onClick={() => void runMemoryDream().then(setDream, (error: unknown) => failed(error, t('没能开始整理')))}>
+						{dream.running ? t('整理中…') : t('现在整理')}
+					</Button>
+				</div>
+			)}
 
 			{dream && dream.proposals.length > 0 && <Proposals dream={dream} flashed={flashed === 'proposals'} sources={sources} answered={load} said={said} failed={failed} />}
 
@@ -303,20 +308,6 @@ export function MemorySettings({ focus, onClose }: { focus?: MemoryFocus; onClos
 				{view === 'archived' && <Archived entries={archived} doing={doing} />}
 			</div>
 			<Status id="memory-status" {...status} />
-		</div>
-	);
-}
-
-/** A setting: its name and what it does on the left, its switch on the right. */
-function Row({ id, title, about, more, children }: { id: string; title: string; about: string; more?: ReactNode; children: ReactNode }) {
-	return (
-		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
-			<div className="grid min-w-0 gap-0.5">
-				<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</strong>
-				<span className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{about}</span>
-				{more}
-			</div>
-			<span className="pt-0.5">{children}</span>
 		</div>
 	);
 }

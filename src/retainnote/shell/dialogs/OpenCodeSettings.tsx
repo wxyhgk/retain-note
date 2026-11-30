@@ -15,7 +15,7 @@ const LOOK_AGAIN = 1000;
 const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0);
 
 /**
- * 设置 › AI › 模型和账号 › OpenCode (server/ai/opencode-program.mjs): free models, no account, no key; RetainNote's own
+ * 设置 › AI › OpenCode (server/ai/opencode-program.mjs): free models, no account, no key; RetainNote's own
  * downloaded on first use (as its installer does, from a mirror in China), or the one on this machine; what is given to
  * a free model, said plainly. `begin`: its download begun as it opens, and the panel on it once it is down (免费用
  * OpenCode on the AI panel's welcome: one click). `onShown`: told each time what it knows changes (the page's list of

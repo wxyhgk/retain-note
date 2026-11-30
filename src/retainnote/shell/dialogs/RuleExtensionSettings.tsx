@@ -57,7 +57,7 @@ export function RuleExtensionSettings({ revision = 0 }: { revision?: number }) {
 	}
 
 	return (
-		<section className="mt-4 grid gap-2 border-t px-2 pt-3" aria-label={t('CSV 规则扩展')}>
+		<section className="grid gap-2 px-2" aria-label={t('CSV 规则扩展')} data-settings-card="rule-extensions">
 			<div className="flex items-center justify-between">
 				<h3 className="text-(length:--retainnote-fs-ui) font-medium">{t('CSV 规则扩展')}</h3>
 				<Button variant="ghost" size="sm" disabled={busy} onClick={() => void run('refresh')}>{t('刷新')}</Button>

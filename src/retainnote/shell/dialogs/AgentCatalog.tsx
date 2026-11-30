@@ -20,7 +20,7 @@ function runWith(agent: CatalogAgent): { choice: Parameters<typeof connectCatalo
 }
 
 /**
- * 设置 › AI › 模型和账号 › 接入更多 AI: the official ACP registry's AIs, codeg's logos on those it has them for, first; one
+ * 设置 › AI › 接入更多 AI: the official ACP registry's AIs, codeg's logos on those it has them for, first; one
  * connected once the author says yes to what it downloads and runs (on first use, on this machine). Connected, it is
  * among the AIs listed at the page's left (`connected`), on. Its title and what it is for are the page's, above it.
  */

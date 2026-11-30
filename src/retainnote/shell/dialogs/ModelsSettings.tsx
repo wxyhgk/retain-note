@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Plus, Search, SlidersHorizontal, UserRound } from 'lucide-react';
+import { ChartColumnBig, Plus, ScanSearch, ScanText, Search, SlidersHorizontal, UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
+import type { AiSettingsShown } from '../../api/client';
 import { checkPanelModels, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
+import { AiSettings } from './AiSettings';
 import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
 import { OpenCodeSettings } from './OpenCodeSettings';
 import { PiSettings, type PiShown } from './PiSettings';
+import { SemanticSettings } from './SemanticSettings';
+import { Fold, usePointed } from './settings-parts';
+import { UsageSettings } from './UsageSettings';
 import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Field, KeyLink, Result, failure, quiet, type Line, type Said } from './models-parts';
 
 /** What 模型和账号 asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
@@ -31,9 +36,16 @@ type Entry = { key: string; agent: string; name: string; about: string; badge?: 
 /** Where an AI stands, in a word anyone follows: ok (it can answer), todo (something to do first), busy, off. */
 type Standing = { word: string; tone: 'ok' | 'todo' | 'busy' | 'off' };
 
-/** Not AIs, at the foot of the list: the registry's AIs to connect, and what is the same for all of them. */
+/**
+ * Not AIs, at the foot of the list: what is the same for all of them (通用), the AI settings that are not the panel's
+ * (识别图片, 按意思搜, 用量: each its old part's name, `#settings-<it>` as it was), the registry's AIs to connect.
+ */
 const CATALOG = 'catalog';
 const GENERAL = 'general';
+const VISION = 'ai-vision';
+const SEMANTIC = 'ai-search';
+const USAGE = 'ai-usage';
+const FOOT = [GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
 
 /** RetainNote's own AIs, the easiest first: free with no login, an account in the browser, a key, a subscription's accounts. */
 function builtIns(): Entry[] {
@@ -46,8 +58,11 @@ function builtIns(): Entry[] {
 	];
 }
 
-/** The card asked for (`openSettings('ai-models', card)`) as the AI it chooses: an AI's id is taken for its card too. */
-const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card || '');
+/**
+ * The card asked for (`openSettings('ai', card)`, or found by 设置's search) as what it chooses in the list: an AI's id is
+ * taken for its card too; 新对话默认用 and 重启后接着做 are 通用's.
+ */
+const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' ? GENERAL : card || '');
 
 /** A small dot for a standing: filled when it can answer, a ring when something is to be done, gray otherwise. */
 function Dot({ tone }: { tone: Standing['tone'] }) {
@@ -212,23 +227,27 @@ function ClaudeCodeSettings({ shown, onShown, line, accountSaid, readFailed, onL
 }
 
 /**
- * 设置 › AI › 模型和账号 (the AI panel's ⚙ opens it): the AIs set up in one place, in two columns (the idea of Vibex's
+ * 设置 › AI (the AI panel's 模型和账号 opens it): the AIs set up in one place, in two columns (the idea of Vibex's
  * 配置中心: the AIs listed at the left, each with its logo, where it stands and its switch, the one chosen set up at the
  * right; drawn here anew). At the left, RetainNote's AIs (OpenCode, DeepSeek, pi, Claude Code, Codex) and those connected
  * from the ACP registry, each with a word for where it stands (能用, 要下载, 要登录, 要填 key, 没打开) and whether the AI
- * panel offers it (pi always); at the foot, 接入更多 AI (the registry) and 通用 (重启后接着做). The columns go one above
- * the other where the dialog is narrow.
+ * panel offers it (pi always); at the foot, 通用 (新对话默认用; 重启后接着做 under 更多), 识别图片 (`vision`: 设置 opened
+ * for want of it, and told when it is saved), 按意思搜, 用量, and 接入更多 AI (the registry). The columns go one above the
+ * other where the dialog is narrow.
  *
  * `card`: what is chosen as it opens (`data-settings-card`: opencode, deepseek, pi, claude, codex, a connected AI's id,
- * catalog, general), its card pointed at by 设置; `begin`: what that card is for begun at once (OpenCode's download,
+ * general, ai-vision, ai-search, ai-usage, catalog), its card pointed at by 设置 (another pointed at later: chosen too); `begin`: what that card is for begun at once (OpenCode's download,
  * DeepSeek's sign-in). Every AI's settings stay mounted, the others hidden: a download or a sign-in going on is followed
  * (and its AI taken up once done) whichever is shown. Keys go to this machine's settings only; the page never gets them.
  */
-export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null; card?: string; begin?: string }) {
+export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void } }) {
 	const [selected, select] = useState(() => keyOf(card) || 'opencode');
 	const [query, setQuery] = useState('');
-	/** The registry is read (from the network) only once 接入更多 AI is chosen. */
-	const [catalogSeen, setCatalogSeen] = useState(false);
+	/**
+	 * What is not an AI is read only once it is chosen (the registry from the network, the usage of every conversation),
+	 * and kept then: what was typed in it stays while another is looked at.
+	 */
+	const [seen, setSeen] = useState<Set<string>>(() => new Set());
 
 	const [agents, setAgents] = useState<AgentsShown | null>(null);
 	const [agentsSaid, setAgentsSaid] = useState({ text: '', error: false });
@@ -276,12 +295,13 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 		window.addEventListener('focus', back);
 		return () => window.removeEventListener('focus', back);
 	}, []);
-	// Asked for another card while open: that one chosen.
+	// Another card pointed at while open (设置 asked again, its search): that one chosen.
+	const pointed = usePointed();
 	useEffect(() => {
-		if (keyOf(card)) select(keyOf(card));
-	}, [card]);
+		if (keyOf(pointed?.card)) select(keyOf(pointed?.card));
+	}, [pointed]);
 	useEffect(() => {
-		if (selected === CATALOG) setCatalogSeen(true);
+		if (FOOT.includes(selected) && !seen.has(selected)) setSeen(new Set([...seen, selected]));
 	}, [selected]);
 
 	const isOn = (agent: string) => agent === 'pi' || Boolean(agents?.agents.find((each) => each.id === agent)?.on);
@@ -378,7 +398,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 	const entries = [...ours, ...connected];
 	const listed = fuzzyFilter(entries, query, { title: (entry) => entry.name, also: (entry) => `${entry.agent} ${entry.about}` });
 	// One asked for that is not there (any more): the first instead.
-	const here = !agents || [...entries.map((entry) => entry.key), CATALOG, GENERAL].includes(selected) ? selected : 'opencode';
+	const here = !agents || [...entries.map((entry) => entry.key), ...FOOT].includes(selected) ? selected : 'opencode';
 	const pane = (key: string) => cn('grid min-w-0 content-start gap-4', key !== here && 'hidden');
 
 	/**
@@ -459,9 +479,12 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 						)}
 					</ul>
 					{!listed.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
-					<ul className="grid gap-0.5 border-t border-border pt-2">
-						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
+					<ul id="config-foot" className="grid gap-0.5 border-t border-border pt-2">
 						{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
+						{row(VISION, footIcon(ScanText), t('识别图片'), null)}
+						{row(SEMANTIC, footIcon(ScanSearch), t('按意思搜'), null)}
+						{row(USAGE, footIcon(ChartColumnBig), t('用量'), null)}
+						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
 					</ul>
 				</aside>
 
@@ -539,7 +562,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 
 					<section className={pane(CATALOG)} data-config-pane={CATALOG} aria-label={t('接入更多 AI')}>
 						<PaneHead icon={<Plus className="size-4" aria-hidden />} name={t('接入更多 AI')} about={t('从 ACP 官方目录接入别的编程 AI。点「接入」并确认后，第一次用它时会在这台电脑上下载并运行它；接入后它在左边的列表里，在那里打开或关掉。')} />
-						{catalogSeen && agents && <AgentCatalog connected={new Set(agents.agents.map((agent) => agent.id))} onConnected={() => void loadAgents()} />}
+						{seen.has(CATALOG) && agents && <AgentCatalog connected={new Set(agents.agents.map((agent) => agent.id))} onConnected={() => void loadAgents()} />}
 					</section>
 
 					<section className={pane(GENERAL)} data-config-pane={GENERAL} aria-label={t('通用')}>
@@ -547,6 +570,7 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 						{agents && (
 							<AgentPanelCard
 								id="agents-default"
+								data-settings-card="agents-default"
 								title={t('新对话默认用')}
 								description={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}
 								control={
@@ -562,12 +586,42 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 							/>
 						)}
 						{agents && (
-							<AgentPanelCard
-								id="agents-go-on"
-								title={t('重启后接着做')}
-								description={t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}
-								control={<Switch checked={agents.goOnAfterRestart !== false} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />}
-							/>
+							<Fold id="agents-more" label={t('更多')} cards={['agents-go-on']}>
+								<AgentPanelCard
+									id="agents-go-on"
+									data-settings-card="agents-go-on"
+									title={t('重启后接着做')}
+									description={t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}
+									control={<Switch checked={agents.goOnAfterRestart !== false} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />}
+								/>
+							</Fold>
+						)}
+					</section>
+
+					<section className={pane(VISION)} data-config-pane={VISION} aria-label={t('识别图片')}>
+						<PaneHead icon={<ScanText className="size-4" aria-hidden />} name={t('识别图片')} about={t('识别图片时用的大模型。key 只存在这台电脑上。')} />
+						{seen.has(VISION) && (
+							<section id="settings-ai-vision" data-settings-card={VISION} className="rounded-lg">
+								<AiSettings why={vision?.why ?? ''} onSaved={(settings) => vision?.onSaved(settings)} />
+							</section>
+						)}
+					</section>
+
+					<section className={pane(SEMANTIC)} data-config-pane={SEMANTIC} aria-label={t('按意思搜')}>
+						<PaneHead icon={<ScanSearch className="size-4" aria-hidden />} name={t('按意思搜')} about={t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。')} />
+						{seen.has(SEMANTIC) && (
+							<section id="settings-ai-search" data-settings-card={SEMANTIC} className="rounded-lg">
+								<SemanticSettings />
+							</section>
+						)}
+					</section>
+
+					<section className={pane(USAGE)} data-config-pane={USAGE} aria-label={t('用量')}>
+						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')} />
+						{seen.has(USAGE) && (
+							<section id="settings-ai-usage" data-settings-card={USAGE} className="rounded-lg">
+								<UsageSettings />
+							</section>
 						)}
 					</section>
 				</div>

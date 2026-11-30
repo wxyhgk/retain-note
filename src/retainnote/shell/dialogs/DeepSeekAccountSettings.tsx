@@ -17,7 +17,7 @@ const sizeOf = (bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).t
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * 设置 › AI › 模型和账号 › DeepSeek: 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs). One button for all of it: DeepSeek
+ * 设置 › AI › DeepSeek: 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs). One button for all of it: DeepSeek
  * Harness downloaded the first time (its progress shown), then DeepSeek's login page opened in the browser; back from
  * it, signed in, and DeepSeek the AI panel's AI (`connected`). Signed in: the account's usage and topping up, signing out.
  */

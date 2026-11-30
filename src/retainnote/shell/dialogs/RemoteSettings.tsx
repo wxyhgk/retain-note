@@ -10,7 +10,7 @@ import { errorText, Status } from './Frame';
 const when = (time: number) => new Date(time).toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /**
- * 设置 › 其他设备访问: the door for the author's other devices (server/remote/remote-access.mjs), on or off; where they
+ * 设置 › 连接 › 其他设备访问: the door for the author's other devices (server/remote/remote-access.mjs), on or off; where they
  * come in by (a browser: its https address; the certificate's fingerprint to check its warning against); a code to pair
  * with (5 minutes, once), a QR code for the RetainNote's iPad app, typed into a browser's page; the devices paired, each to
  * remove.

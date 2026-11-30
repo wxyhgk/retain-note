@@ -119,7 +119,7 @@ function ProviderGallery({ providers, chosen, using, onChoose }: { providers: Pi
 }
 
 /**
- * 设置 › AI › 模型和账号 › pi: which service of pi's catalog it uses (the gallery), with that service's key, tried with a
+ * 设置 › AI › pi: which service of pi's catalog it uses (the gallery), with that service's key, tried with a
  * word (检查, which lists its models) and saved (保存: new pi conversations use it). The key goes to this machine's
  * settings only; the page is never given it back. `shown`, `onShown`: what is saved, kept by the 模型和账号 page (its
  * list says from it whether pi can answer).

@@ -575,7 +575,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 					<button type="button" onClick={() => actions.pick('retry')}>
 						{t('换个模型重试')}
 					</button>
-					{needsCapabilityGrant && <button type="button" onClick={() => openSettings('plugins')}>{t('前往设置 › 插件 › 能力授权')}</button>}
+					{needsCapabilityGrant && <button type="button" onClick={() => openSettings('plugins', 'capabilities')}>{t('前往设置 › 插件 › 能力授权')}</button>}
 					{!trouble?.settings && <SettingsFix />}
 				</div>
 			)}

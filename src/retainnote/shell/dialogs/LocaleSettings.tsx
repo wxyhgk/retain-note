@@ -3,10 +3,9 @@ import { useEffect, useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { localeSettings, saveLocale, type LocalesShown } from '../../api/client';
-import { Field } from './AiSettings';
 import { errorText, Status } from './Frame';
 
-/** 设置 › 语言: the RetainNote's, chosen among those there are, or the system's; the page loaded again in it. */
+/** 设置 › 通用 › 语言, a line at the top: the RetainNote's, chosen among those there are, or the system's; the page loaded again in it. */
 export function LocaleSettings() {
 	const [shown, setShown] = useState<LocalesShown | null>(null);
 	const [chosen, setChosen] = useState('system');
@@ -31,9 +30,13 @@ export function LocaleSettings() {
 		);
 	};
 	return (
-		<div className="grid gap-4">
-			<Field label={t('语言')}>
-				<NativeSelect id="retainnote-locale" className="w-full" value={chosen} onChange={(event) => choose(event.target.value)}>
+		<div className="grid gap-1">
+			<label className="flex items-center justify-between gap-4">
+				<span className="grid min-w-0 gap-0.5">
+					<span className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{t('语言')}</span>
+					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('RetainNote 界面和提示用的语言。')}</span>
+				</span>
+				<NativeSelect id="retainnote-locale" className="w-40 flex-none" value={chosen} onChange={(event) => choose(event.target.value)}>
 					<NativeSelectOption value="system">{t('跟随系统')}</NativeSelectOption>
 					{shown.locales.map((entry) => (
 						<NativeSelectOption key={entry.id} value={entry.id}>
@@ -41,8 +44,8 @@ export function LocaleSettings() {
 						</NativeSelectOption>
 					))}
 				</NativeSelect>
-			</Field>
-			<Status id="locale-status" {...status} />
+			</label>
+			{status.text && <Status id="locale-status" {...status} />}
 		</div>
 	);
 }

@@ -21,7 +21,7 @@ export const STORAGE_KINDS = (): Record<StorageKind, { name: string; what: strin
 });
 
 /**
- * 设置 › 维护 › 存储占用 (server/system/storage-use.mjs): how much the notes and what is kept beside them take, by kind
+ * 设置 › 诊断 › 存储占用 (server/system/storage-use.mjs): how much the notes and what is kept beside them take, by kind
  * (each a bar against the biggest), and the biggest files. Only looks.
  */
 export function StorageSettings() {
