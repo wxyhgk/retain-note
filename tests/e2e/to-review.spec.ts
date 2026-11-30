@@ -27,13 +27,13 @@ test('an article changed during an AI turn is still offered for review after swi
 	try {
 		await openAi(page);
 		await tell(page, '慢慢来');
-		await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+		await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
 		editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
 		await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 
 		await page.locator(`.page-item[data-slug="${other}"] .page-row`).click();
 		await expect(editor(page)).toContainText('另一页的正文');
-		await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+		await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
 		await pane(page).locator('.ai-send').click();
 		await expect(page.locator('#review-bar')).toBeHidden();
 		await expect(editor(page)).toContainText('另一页的正文');

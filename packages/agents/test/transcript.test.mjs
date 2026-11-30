@@ -17,7 +17,12 @@ test('its words and thinking: a message’s chunks added to it (told as appended
 	t.update(chunk('agent_message_chunk', '再', 'm2'));
 	t.update(chunk('agent_message_chunk', '', 'm2'));
 	assert.deepEqual(t.items.map(({ kind, text }) => [kind, text]), [['message', '你好'], ['thought', '想'], ['message', '再']]);
-	assert.deepEqual(told.map((event) => event.type), ['item', 'append', 'item', 'item']);
+	// The thought ended as the message after it began (told again, with when: how long it thought).
+	assert.deepEqual(told.map((event) => event.type), ['item', 'append', 'item', 'item', 'item']);
+	const thought = t.items[1];
+	assert.equal(thought.kind, 'thought');
+	assert.ok(typeof thought.startedAt === 'number' && typeof thought.endedAt === 'number' && thought.endedAt >= thought.startedAt);
+	assert.equal(told[3].item.id, thought.id);
 	assert.deepEqual(told[1], { type: 'append', id: t.items[0].id, text: '好' });
 });
 

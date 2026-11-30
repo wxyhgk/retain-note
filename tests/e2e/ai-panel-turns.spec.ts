@@ -30,22 +30,31 @@ async function tell(page: Page, text: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('a turn: its clock while it goes; finished, its row (open while it is the last, folded after), its answer’s details and what it used; kept after a reload', async ({ page }) => {
+test('a turn: its clock while it goes; finished, its row (✓ 已完成 · how long · how many steps), folded to its answer till opened; its answer’s details and what it used; kept after a reload', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '干点活 久一点');
-	// Going on: how long so far, at the end, ticking.
+	// Going on: how long so far, at the end, ticking; its steps shown as they come.
 	const clock = pane(page).locator('.ai-running-clock');
 	await expect(clock).toContainText(/正在做 · [12]秒/u);
+	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
 	await expect(clock).toContainText(/正在做 · [23]秒/u);
 	const answer = pane(page).locator('.ai-answer', { hasText: '读完了' });
 	await expect(answer).toBeVisible();
 	// Over: the clock gone (its place kept, empty).
 	await expect(clock).toHaveText('');
 	const head = pane(page).locator('.ai-turn-head');
-	await expect(head).toHaveText(/^已完成 · 用时 3秒$/u);
-	// The last turn: open, its work shown.
+	await expect(head).toHaveText(/^已完成 · 3秒 · 2 步$/u);
+	await expect(head).toHaveAttribute('data-ended', 'done');
+	// Done: folded to its answer at once (Open Vetta's AgentMessageFold), opened from its row.
+	await expect(head).toHaveAttribute('aria-expanded', 'false');
+	await expect(pane(page).locator('.ai-steps')).toHaveCount(0);
+	await head.click();
 	await expect(head).toHaveAttribute('aria-expanded', 'true');
-	await expect(pane(page).locator('.ai-work')).toHaveCount(1);
+	await expect(pane(page).locator('.ai-steps')).toHaveCount(1);
+	// The two reads one after another, as one: 读了 2 个文件, their names beside it.
+	const reads = pane(page).locator('.ai-steps .ai-step-group[data-kind="read"]');
+	await expect(reads.locator('> .ai-tool-row .ai-tool-title')).toHaveText('读了 2 个文件');
+	await expect(reads.locator('> .ai-tool-row .ai-tool-sub')).toHaveText('a.md、b.md');
 	// Under its answer: who answered, how long (with steps: no rate), what it used.
 	await expect(answer.locator('.ai-answer-meta')).toHaveText('Claude · Small · 3秒');
 	const pill = answer.locator('.ai-usage-pill');
@@ -62,20 +71,18 @@ test('a turn: its clock while it goes; finished, its row (open while it is the l
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
 
-	// Something more said: the turn before folded (its answer stays), opened by its row.
+	// Something more said: the turn before kept as the author left it (open), its answer there; folded by its row.
 	await tell(page, '用量');
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' })).toBeVisible();
-	await expect(head).toHaveAttribute('aria-expanded', 'false');
-	await expect(pane(page).locator('.ai-work')).toHaveCount(0);
+	await expect(head).toHaveAttribute('aria-expanded', 'true');
 	await expect(answer).toBeVisible();
 	// A turn that only answered: no row over it; how fast it wrote said.
 	await expect(pane(page).locator('.ai-turn-head')).toHaveCount(1);
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' }).locator('.ai-answer-meta')).toHaveText(/^Claude · Small · \d+秒 · \d+(\.\d)? tok\/s$/u);
 	await head.click();
-	await expect(head).toHaveAttribute('aria-expanded', 'true');
-	await expect(pane(page).locator('.ai-work')).toHaveCount(1);
-	await head.click();
-	await expect(pane(page).locator('.ai-work')).toHaveCount(0);
+	await expect(head).toHaveAttribute('aria-expanded', 'false');
+	await expect(pane(page).locator('.ai-steps')).toHaveCount(0);
+	await expect(answer).toBeVisible();
 
 	// Another model: a line saying so, before what was said with it.
 	await modelButton(page).click();
@@ -85,32 +92,39 @@ test('a turn: its clock while it goes; finished, its row (open while it is the l
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
 	await expect(pane(page).locator('.ai-row:has(.ai-switched) + .ai-row')).toContainText('你好');
 
-	// Kept: after a reload, as it was.
+	// Kept: after a reload, as it was (done: folded).
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
-	await expect(pane(page).locator('.ai-turn-head')).toHaveText(/^已完成 · 用时 3秒$/u);
+	await expect(pane(page).locator('.ai-turn-head')).toHaveText(/^已完成 · 3秒 · 2 步$/u);
 	await expect(pane(page).locator('.ai-turn-head')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
 	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('消耗 12.4K');
 });
 
-test('a turn stopped: its row says so and does not fold it; its work stays', async ({ page }) => {
+test('a turn stopped: its row says so (gray), open, its work and the step cut off shown; folded by its row as any', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
 	const send = pane(page).locator('.ai-send');
-	await expect(pane(page).locator('.ai-work.is-going')).toBeVisible();
+	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
 	await send.click();
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 	const head = pane(page).locator('.ai-turn-head');
-	await expect(head).toHaveText(/^已停止 · 用时 \d+秒$/u);
-	await expect(head).toBeDisabled();
+	// (The fake AI says its command failed as it is stopped.)
+	await expect(head).toHaveText(/^已停止 · \d+秒 · 1 步1 步失败$/u);
+	await expect(head).toHaveAttribute('data-ended', 'stopped');
+	await expect(head).toHaveAttribute('aria-expanded', 'true');
+	const step = pane(page).locator('.ai-steps .ai-tool');
+	await expect(step).toHaveCount(1);
 	await tell(page, '你好');
 	await expect(pane(page).locator('.ai-answer').last()).toBeVisible();
-	// Not folded with something said after it either.
-	await expect(pane(page).locator('.ai-work')).toHaveCount(1);
+	// Not folded with something said after it either; folded from its row.
+	await expect(step).toHaveCount(1);
+	await head.click();
+	await expect(step).toHaveCount(0);
+	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 });
 
-test('a long conversation of turns (their rows, formulas, tables, the last one’s work open) opened: at its very end at once, and so again after another', async ({ page }) => {
+test('a long conversation of turns (their rows, formulas, tables) opened: at its very end at once, and so again after another', async ({ page }) => {
 	richConversation('chat-20261118-090000', '一轮轮甲', 200);
 	richConversation('chat-20261118-100000', '一轮轮乙', 200);
 	await openAi(page);

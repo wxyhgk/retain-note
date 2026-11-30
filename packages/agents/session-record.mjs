@@ -71,6 +71,11 @@ export function keptItems(items) {
 		const kept = cutOff(item) ?? item;
 		// pi's tries again, kept before they came as passing (the flag lost on the way): passing now.
 		if (kept.kind === 'notice' && !kept.passing && TRIED_AGAIN.test(kept.title)) return { ...kept, passing: true };
+		// A thought left being written (RetainNote closed mid-thought): how long it thought not known.
+		if (kept.kind === 'thought' && kept.startedAt && !kept.endedAt) {
+			const { startedAt: _, ...rest } = kept;
+			return rest;
+		}
 		// Kept before diffs were cut to the change: cut now (written so when it is saved next).
 		return kept.kind === 'tool' && Array.isArray(kept.content) ? { ...kept, content: kept.content.map(trimmedDiff) } : kept;
 	});

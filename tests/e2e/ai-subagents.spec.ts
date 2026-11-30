@@ -21,8 +21,8 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 
 	const card = pane(page).locator('.ai-subagents');
 	await expect(card.locator('.ai-subagents-title')).toContainText('2 个子代理并行');
-	// In the conversation, not in the folded line of steps.
-	await expect(pane(page).locator('.ai-work .ai-subagents')).toHaveCount(0);
+	// In the conversation, not among the steps (nor folded with them once the turn is done).
+	await expect(pane(page).locator('.ai-steps .ai-subagents')).toHaveCount(0);
 	const [scout, planner] = [card.locator('.ai-subagent').nth(0), card.locator('.ai-subagent').nth(1)];
 	await expect(scout).toHaveAttribute('data-status', 'running');
 	await expect(scout.locator('.ai-subagent-name')).toHaveText('scout');
@@ -45,7 +45,8 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 
 	// Opened: what it was given, its steps, what it said.
 	await scout.locator('.ai-subagent-row').click();
-	await expect(scout.locator('.ai-subagent-steps li')).toHaveText(['›_grep -rn auth src']);
+	await expect(scout.locator('.ai-subagent-steps li')).toHaveText(['grep -rn auth src']);
+	await expect(scout.locator('.ai-subagent-steps li .ai-tool-icon svg')).toHaveClass(/lucide-square-terminal/u);
 	await expect(scout.locator('.ai-subagent-output strong')).toHaveText('src/auth.ts');
 	await expect(scout.locator('.ai-subagent-model')).toHaveText('fake/m1');
 });
@@ -57,8 +58,9 @@ test('a step still going when its turn is over (its end never told) says it was 
 	await input(page).fill('漏掉');
 	await input(page).press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('做完了。');
-	await pane(page).locator('.ai-work').last().click();
-	const step = pane(page).locator('.ai-work-body .ai-tool');
+	// Its turn done: folded to its answer, opened from its row.
+	await pane(page).locator('.ai-turn-head').click();
+	const step = pane(page).locator('.ai-steps .ai-tool');
 	await expect(step).toHaveAttribute('data-status', 'interrupted');
 	await expect(step.locator('.ai-tool-state')).toHaveText('已中断');
 	// Gray, not the red of a failure, and not turning.

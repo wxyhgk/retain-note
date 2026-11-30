@@ -50,18 +50,22 @@ test('a leave asked, answered by keys with focus in its card: Enter allows, Esc 
 	await asked.locator('.ai-permission-what').click();
 	await expect(asked.locator('.ai-keys-hint')).toHaveText('回车允许 · Esc 拒绝');
 	await page.keyboard.press('Enter');
-	await expect(asked.locator('.ai-permission-answer')).toHaveText('已允许');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
+	// Answered: a row among the turn's steps (folded with them once it is done).
+	await pane(page).locator('.ai-turn-head').click();
+	await expect(pane(page).locator('.ai-transcript .ai-permission-answer')).toHaveText('已允许');
+	await pane(page).locator('.ai-turn-head').click();
 
 	await tell(page, '再跑一下');
 	const again = pane(page).locator('.ai-permission').last();
 	await expect(again.locator('button', { hasText: '允许' }).first()).toBeEnabled();
 	await again.locator('.ai-permission-ask').click();
 	await page.keyboard.press('Escape');
-	await expect(again.locator('.ai-permission-answer')).toHaveText('已拒绝');
 	// Esc was the card's: the turn not stopped, it said so.
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
 	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
+	await pane(page).locator('.ai-turn-head').last().click();
+	await expect(pane(page).locator('.ai-transcript .ai-permission-answer')).toHaveText('已拒绝');
 });
 
 test('a question answered by keys: a number picks, ⌘↩ answers; ↓ and Enter take one; Esc skips; (推荐) a tag', async ({ page }) => {
@@ -170,9 +174,8 @@ test('a command and what it printed apart; an edit’s +N −M; what the plan’
 	await tell(page, '跑一下');
 	await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
-	const work = pane(page).locator('.ai-work');
-	const steps = pane(page).locator('.ai-work-body');
-	await work.nth(1).click();
+	await pane(page).locator('.ai-turn-head').click();
+	const steps = pane(page).locator('.ai-steps');
 	const run = steps.locator('.ai-tool[data-kind="execute"]');
 	await run.locator('.ai-tool-row').click();
 	await expect(run.locator('.ai-console-part.is-command .ai-console-text')).toHaveText('echo hi');
@@ -182,8 +185,7 @@ test('a command and what it printed apart; an edit’s +N −M; what the plan’
 	const plan = steps.locator('.ai-plan');
 	await expect(plan.locator('.ai-plan-changed')).toHaveText('2 更新');
 	await expect(plan.locator('.ai-plan-change')).toHaveText(['原来进行中', '原来未开始']);
-	await work.nth(1).click();
-	await work.nth(2).click();
+	await expect(plan.locator('.ai-plan-count')).toHaveText('2/2');
 	await expect(steps.locator('.ai-tool[data-kind="edit"] .ai-tool-counts')).toHaveText('+1 −1');
 });
 
@@ -209,8 +211,8 @@ test.describe('copies said by a check', () => {
 		await tell(page, '跑一下');
 		await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 		await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
-		await pane(page).locator('.ai-work', { hasText: '运行了' }).last().click();
-		const run = pane(page).locator('.ai-work-body .ai-tool[data-kind="execute"]');
+		await pane(page).locator('.ai-turn-head').last().click();
+		const run = pane(page).locator('.ai-steps .ai-tool[data-kind="execute"]');
 		await run.locator('.ai-tool-row').click();
 		await run.getByRole('button', { name: '复制输出' }).click();
 		await expect.poll(clipboard).toBe('hi');

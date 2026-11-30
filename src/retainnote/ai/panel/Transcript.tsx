@@ -40,18 +40,36 @@ import { copyPayload } from './selection-copy';
 import { type PanelActions, type PanelState } from './panel-state';
 
 /**
+ * Whether a stretch of work is going on: nothing after it but more of the same stretch (react-virtuoso draws a row a
+ * moment with the rows before a step came, and the step is after it then: going all the same, not drawn as stopped for
+ * that moment).
+ */
+function stretchGoing(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): boolean {
+	const last = run.at(-1)!;
+	return conversation?.state === 'running' && items.slice(items.indexOf(last) + 1).every((item) => WORK_KINDS.has(item.kind) && !(item.kind === 'tool' && item.subagents));
+}
+
+/**
  * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
  * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
  */
 function workSummary(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): { text: string; going: boolean; failed: number } {
 	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
 	const failed = tools.filter((tool) => tool.status === 'failed' && !exitedOnly(tool)).length;
-	const last = run.at(-1)!;
-	// Going on: nothing after it but more of the same stretch (react-virtuoso draws a row a moment with the rows before
-	// a step came, and the step is after it then: going all the same, not drawn as stopped for that moment).
-	const going = conversation?.state === 'running' && items.slice(items.indexOf(last) + 1).every((item) => WORK_KINDS.has(item.kind) && !(item.kind === 'tool' && item.subagents));
+	const going = stretchGoing(run, conversation, items);
 	const relative = (path: string) => relativeTo(conversation, path);
-	return { text: going ? goingLabel(last, relative) : doneLabel(run, relative), going, failed };
+	return { text: going ? goingLabel(run.at(-1)!, relative) : doneLabel(run, relative), going, failed };
+}
+
+/** The pictures a turn's steps looked at (a plot the agent drew, read), the first few: on its row, small. */
+function turnPictures(items: ConversationItem[], begun: string): string[] {
+	const pictures = new Set<string>();
+	for (let at = items.findIndex((item) => item.id === begun) + 1; at > 0 && at < items.length && pictures.size < 3; at += 1) {
+		const item = items[at]!;
+		if (item.kind === 'user' && !item.steer) break;
+		if (item.kind === 'tool') for (const path of picturesOf(item)) pictures.add(path);
+	}
+	return [...pictures].slice(0, 3);
 }
 
 /** A picture in what is said or in a step, clicked: large, over everything, among the others of where it is. */
@@ -189,7 +207,40 @@ function workIcon(run: ConversationItem[]): [string, LucideIcon] {
 }
 
 /**
- * A stretch of work, as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
+ * A stretch's steps, each a row (its icon, a few words, how it went at the end): a thought, a plan, runs of tool calls
+ * (each run a box of a height of its own, at its end while it goes on).
+ */
+function StepList({ run, going }: { run: ConversationItem[]; going: boolean }) {
+	const { items } = useContext(ItemsContext)!;
+	return (
+		<>
+			{stepGroups(run).map((group, at, all) =>
+				'tools' in group ? (
+					<ToolRun key={group.tools[0]!.id} tools={group.tools} going={going && at === all.length - 1} />
+				) : (
+					<Item key={group.item.id} {...itemProps(group.item, items)} />
+				),
+			)}
+		</>
+	);
+}
+
+/**
+ * A stretch of work of a turn kept (going on, or opened from its row over it): its steps as they are, a row each, as
+ * codeg's activity timeline and Vibex's steps show them; no line of its own to open first.
+ */
+function Steps({ run }: { run: ConversationItem[] }) {
+	const { conversation, items } = useContext(ItemsContext)!;
+	const going = stretchGoing(run, conversation, items);
+	return (
+		<div className={cn('ai-steps', going && 'is-going')} role="group" aria-label={t('过程')}>
+			<StepList run={run} going={going} />
+		</div>
+	);
+}
+
+/**
+ * A stretch of work said before turns were kept (no row over its turn to fold it with), as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
  * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page. Opened and
  * scrolled down in, its row stays at the top (stuck there, 收起 on it); closed from there, the conversation is left at
  * the row, not wherever what came after it falls.
@@ -266,14 +317,8 @@ function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boole
 				</button>
 			</div>
 			{open && (
-				<div className="ai-work-body" role="group" aria-label={t('过程')}>
-					{stepGroups(run).map((group, at, all) =>
-						'tools' in group ? (
-							<ToolRun key={group.tools[0]!.id} tools={group.tools} going={going && at === all.length - 1} />
-						) : (
-							<Item key={group.item.id} {...itemProps(group.item, items)} />
-						),
-					)}
+				<div className="ai-work-body ai-steps" role="group" aria-label={t('过程')}>
+					<StepList run={run} going={going} />
 				</div>
 			)}
 		</div>
@@ -574,7 +619,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const fresh = far !== null && items.length > far.at;
 	/** The stretches of work opened (by their first step). */
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-	/** Finished turns the author folded or opened (by what began each); the others: the last open, those before folded. */
+	/** Finished turns the author folded or opened (by what began each); the others: done ones folded, the rest open. */
 	const [turnsOpen, setTurnsOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
 	const [gallery, setGallery] = useState<Gallery | null>(null);
 	/** ⌘F's bar open (FindBar.tsx). */
@@ -584,7 +629,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
-	const rows = useMemo(() => laidOut(items, (id, latest) => turnsOpen.get(id) ?? latest), [items, turnsOpen]);
+	const rows = useMemo(() => laidOut(items, (id, otherwise) => turnsOpen.get(id) ?? otherwise), [items, turnsOpen]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
@@ -912,9 +957,9 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					context={clock}
 					itemContent={(_, row) =>
 						'work' in row ? (
-							<WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} />
+							row.loose ? <WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} /> : <Steps run={row.work} />
 						) : 'head' in row ? (
-							<TurnHeadRow head={row.head} onToggle={() => setTurnsOpen((now) => new Map(now).set(row.head.id, !row.head.open))} />
+							<TurnHeadRow head={row.head} pictures={turnPictures(items, row.head.id)} onToggle={() => setTurnsOpen((now) => new Map(now).set(row.head.id, !row.head.open))} />
 						) : 'switched' in row ? (
 							<SwitchRow line={row.switched} />
 						) : (
@@ -993,7 +1038,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						rows,
 						topRow: () => topRow.current,
 						leaveEnd: () => sticking.current?.leave(),
-						workOpen: (id) => opened.has(id),
+						workOpen: (id) => opened.has(id) || rows.some((row) => 'work' in row && row.work[0]!.id === id && !row.loose),
 						openWork: (id) => setOpened((now) => new Set(now).add(id)),
 						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),
 					}}

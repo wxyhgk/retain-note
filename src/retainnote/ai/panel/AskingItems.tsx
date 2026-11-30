@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 
+import { ShieldCheck, ShieldX } from 'lucide-react';
+
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { answerWords, formAnswer } from './asked-list';
@@ -109,6 +111,23 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 	// Waiting, in the conversation: a line (the card is above the input).
 	if (live && !docked) return <AskedBelow asked={item.id} what={t('要允许它{what}吗？', { what })} />;
 	const chosen = item.chosen ? item.options.find((entry) => entry.optionId === item.chosen) : undefined;
+	const answer = item.chosen ? (chosen ? (PERMISSION_CHOSEN[chosen.kind] ?? t('已{choice}', { choice: chosen.name })) : t('没有回答（已停止）')) : '';
+	// Answered, in the conversation: a step's row, not a card (as the steps around it): what it was for, the answer.
+	if (item.chosen && !docked) {
+		const allowed = chosen?.kind.startsWith('allow') ?? false;
+		const Icon = allowed ? ShieldCheck : ShieldX;
+		return (
+			<div className="ai-permission is-answered is-line" data-answer={allowed ? 'allow' : 'reject'}>
+				<span className="ai-tool-icon">
+					<Icon aria-hidden />
+				</span>
+				<code className="ai-permission-what" title={what}>
+					{what}
+				</code>
+				<span className="ai-permission-answer">{answer}</span>
+			</div>
+		);
+	}
 	// What it asks leave for, there to be read before it is allowed: the change to a file, the plan, what it says of it.
 	const diffs = tool?.content.flatMap((content) => (content.type === 'diff' ? [content] : [])) ?? [];
 	const plan = (tool?.rawInput as { plan?: unknown } | null)?.plan;
@@ -126,7 +145,7 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 				</div>
 			)}
 			{item.chosen ? (
-				<p className="ai-permission-answer">{chosen ? (PERMISSION_CHOSEN[chosen.kind] ?? t('已{choice}', { choice: chosen.name })) : t('没有回答（已停止）')}</p>
+				<p className="ai-permission-answer">{answer}</p>
 			) : (
 				<div className="ai-permission-choices">
 					{item.options.map((option) => (

@@ -1119,6 +1119,7 @@ export class AgentSession {
 
 	/** What was going when its turn ended: cut off (status `interrupted`), not left turning. */
 	#settle() {
+		this.#transcript.thoughtEnds();
 		for (const item of [...this.items]) {
 			const cut = cutOff(item);
 			if (cut) this.#put(cut, true);

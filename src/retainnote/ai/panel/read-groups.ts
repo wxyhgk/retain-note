@@ -44,3 +44,30 @@ function nameOf(step: Step): string {
 export function readNames(steps: Step[]): string[] {
 	return [...new Set(steps.map(nameOf).filter(Boolean))];
 }
+
+/** A step on its own, or steps of a kind in a row (two or more): reads, searches, pages looked up. */
+export type KindGroup<T> = { step: T } | { kind: string; steps: T[] };
+
+/**
+ * The steps, those of a kind in `kinds` one after another (two or more) grouped: 读了 5 个文件, 搜索了 3 次 (as
+ * readGroups the reads; after codeg's explore groups, Apache-2.0, THIRD_PARTY_NOTICES.md).
+ */
+export function kindGroups<T extends Step>(steps: T[], kinds: ReadonlySet<string>): Array<KindGroup<T>> {
+	const groups: Array<KindGroup<T>> = [];
+	let run: T[] = [];
+	const close = () => {
+		if (run.length >= 2) groups.push({ kind: run[0]!.toolKind!, steps: run });
+		else for (const step of run) groups.push({ step });
+		run = [];
+	};
+	for (const step of steps) {
+		if (run.length && run[0]!.toolKind !== step.toolKind) close();
+		if (step.toolKind && kinds.has(step.toolKind)) run.push(step);
+		else {
+			close();
+			groups.push({ step });
+		}
+	}
+	close();
+	return groups;
+}

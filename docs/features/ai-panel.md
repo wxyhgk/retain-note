@@ -209,14 +209,14 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 思考
-- **怎么用**：AI 的思考折成一行「思考 · 它在想什么」，点开看全部。
-- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Thought`）、`live-title.ts`
+- **怎么用**：AI 正在思考时，一行「正在思考」（光扫过），下面一个三行高的小窗滚动显示最新的几行、上下渐隐；想完收成一行「思考了 12 秒」，点开看全文。2026-11-30 以前的对话没记下想了多久，写「思考 · 它在想什么」。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Thought`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）、`live-title.ts`；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 每一轮的标题行
-- **怎么用**：每一轮做完，过程上面有一行「已完成 · 用时 1分3秒」（或「已停止」「失败」），点它整轮的过程收起或展开，回答照样留着；最新一轮先开着，你再说话它就收起。还在做时最后一行是「正在做 · 12秒」。
-- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`）、`turn-layout.ts`
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-subagents.spec.ts`
+- **怎么用**：每一轮做完，整轮的过程收成一行「✓ 已完成 · 1分3秒 · 8 步」（绿勾；「已停止」灰、「失败」红；有步骤失败时后面红字「1 步失败」；看过图的，后面带小图），只露出答案，点它展开看每一步（中间说的话也回来）、再点收起。做完的一轮默认收着；停下、出错的一轮默认开着（看得到断在哪）。子代理的卡片不收。还在做时每一步边做边出现，最后一行是转圈的「正在做 · 12秒」。
+- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`；照 Open Vetta 的 AgentMessageFold、codeg 的 ActivityHeader）、`turn-layout.ts`
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`
 
 ### 谁答的、用了多少
 - **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
@@ -270,33 +270,33 @@
 
 ## AI 做事的过程
 
-### 过程收成一行
-- **怎么用**：两次回答之间的思考、读文件、运行命令、改文件合成一行灰字，比如「改了 index.md · 运行了 2 个命令 · 读了 8 个文件」，点开看每一步；正在做时写着当前这一步，文字上有光扫过。
-- **代码**：`src/retainnote/ai/panel/work-label.ts`、`step-groups.ts`、`live-title.ts`、`Shimmer.tsx`、`Transcript.tsx`（`WorkRow`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+### 每一步一行
+- **怎么用**：AI 干活的每一步一行：前面是表示类型的图标（思考、读、改文件、新建文件、运行、搜索、网页、计划、子代理……），后面是很短的说明（文件名、命令本身用等宽字、搜的词），右边小灰字是用时、改动的 +N −M（绿/红）或者没顺利做完时的一个词；正在做的那一步右边转圈、字上有光扫过、用时一秒一秒往上数。一轮里的步骤直接列出来，不用先点开；一长串步骤正在做时放在一个固定高度的框里跟到最新。2026-11-25 以前（没记下一轮的）对话，两次回答之间的过程还是收成一行灰字，比如「改了 index.md · 运行了 2 个命令 · 读了 8 个文件」，点开看每一步。
+- **代码**：`src/retainnote/ai/panel/step-visuals.ts`（图标和说明，照 codeg 的 step-visuals、Open Vetta 的 parse-tool）、`Transcript.tsx`（`Steps`、`WorkRow`）、`step-groups.ts`、`work-label.ts`、`Shimmer.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`；`tests/ai-step-visuals.test.ts`
 
-### 每次调用工具一行
-- **怎么用**：运行命令、读文件、搜索、改文件各一行，右边是等待、转圈、✓、✗，跑久了写用时；点开看命令和输出（各有复制按钮，网址能点），改文件看加了和删了的行（+N −M）。退出码不是 0 但不算失败的写成灰色。
+### 点开一步看细节
+- **怎么用**：点一步（鼠标移上去才出现 ›）看它的细节：命令和输出（各有复制按钮，网址能点），改文件看加了和删了的行，读的图。顺利做完的不写字；等你允许的写黄色「等待」，失败的图标和「失败」是红的，你拒绝的写灰色「已拒绝」，停下时没做完的写灰色「已中断」，退出码不是 0 但不算失败的（grep 没找到）写成灰色「退出码 1」「没找到」。你回答过的「要不要允许」也是一行。
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`tool-output.ts`、`tool-words.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
-### 连着读的文件并成一行
-- **怎么用**：连着读的几个文件并成一行「读了 a.ts、b.ts 等 5 个文件」，点开是每一次读。
-- **代码**：`src/retainnote/ai/panel/read-groups.ts`、`ToolItems.tsx`
-- **测试**：`tests/e2e/ai-panel-docks.spec.ts`
+### 连着的同类步骤并成一行
+- **怎么用**：连着读的几个文件并成一行「读了 5 个文件」，后面灰字是文件名；连着的搜索「搜索了 3 次」、查网页「查了 2 个网页」也这样，点开是每一次。
+- **代码**：`src/retainnote/ai/panel/read-groups.ts`（`kindGroups`）、`ToolItems.tsx`（`GroupRow`）
+- **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
 
 ### 计划
-- **怎么用**：AI 列的计划做一项勾一项，更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
+- **怎么用**：AI 列的计划做一项勾一项（做完绿勾、正在做实心圈），标题旁写着做了几项「1/3」，更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/chat-list-status.spec.ts`
 
 ### 子代理
-- **怎么用**：AI 派出去的子代理单独一张卡片，每个一行：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步和最后说的话。（只有 RetainNote 里跑的 pi 有。）
+- **怎么用**：AI 派出去的子代理单独一张卡片（一轮收起时也留着），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。（只有 RetainNote 里跑的 pi 有。）
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
 - **测试**：`tests/e2e/ai-subagents.spec.ts`
 
 ### 没做完的步骤标「已中断」
-- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）标成灰色的「已中断」，不会一直转圈。
+- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）标成灰色的「已中断」，不会一直转圈；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
 - **测试**：`tests/e2e/ai-subagents.spec.ts`
 
@@ -418,7 +418,7 @@
 ## 出错、重试、额度
 
 ### 出错的卡片
-- **怎么用**：没做完时显示一张卡片。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **怎么用**：没做完时显示一张卡片（不是红块：标题前一个图标说是哪类错，要你去改的红、会过去的黄；服务原话是灰字）。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`、`SettingsFix`）、`src/retainnote/ai/panel/troubles.ts`（`troubleOf`）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`usePointedCard`）
 - **测试**：`tests/e2e/ai-troubles.spec.ts`、`tests/e2e/ai-panel.spec.ts`；`tests/ai-troubles.test.ts`
 
@@ -428,7 +428,7 @@
 - **测试**：`tests/ai-panel-state.test.ts`、`tests/e2e/ai-troubles.spec.ts`
 
 ### 等待重试
-- **怎么用**：模型没回应、自动重试时显示「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。
+- **怎么用**：模型没回应、自动重试时显示黄色沙漏和「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。
 - **代码**：`src/retainnote/ai/panel/RetryNotice.tsx`
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 

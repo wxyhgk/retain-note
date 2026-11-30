@@ -343,6 +343,10 @@ SOFTWARE.
 | `src/retainnote/ai/panel/Transcript.tsx` 的 `workIcon`、`ai-panel.css` 的 `.ai-work`（每段过程收成一个可点的胶囊，前面的图标按做了什么换：思考、命令、改文件、读、计划） | `docs/images/office-light.png` 里「Thought」「Ran 6 commands」的样子（只借样子） |
 | `src/retainnote/ai/logos/agents/*.svg`、`agent-logos.ts`（各家 AI 程序的图标：pi、OpenCode、Gemini、Cline、Kimi、Grok、Cursor……；`LICENSE` 是 codeg 的） | `docs/images/agents/*.svg`（原样搬来） |
 | `src/retainnote/shell/dialogs/agent-panel-layout.tsx`（设置里每家 AI 一张卡片：`AgentPanelGroup`、`AgentPanelCard`、`AgentPanelSaveBar`），用在 `ModelsSettings.tsx`、`DeepSeekAccountSettings.tsx` | `src/components/settings/agent-panel-layout.tsx`（搬过来改的） |
+| `src/retainnote/ai/panel/step-visuals.ts`（每种步骤一个图标，从不换成表示好坏的图标）、`ToolItems.tsx` 的 `Tool` 右边的 +N −M（绿、红）和没顺利做完时的一个词 | `src/components/message/activity/step-visuals.tsx`（`toolIcon`、`DiffFigure`、`StatusFigure`；只借样子和做法） |
+| `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`、`GroupRow`，`ai-panel.css` 的 `.ai-tool*`、`.ai-steps`（一步一行：图标、几个字、右边的小灰字；› 鼠标移上去才出现，位置一直留着） | `src/components/message/activity/activity-row.tsx`（`ActivityRow`、`RowChevron`、`RowFigure`；只借样子和做法） |
+| `src/retainnote/ai/panel/read-groups.ts` 的 `kindGroups`（连着的读、搜索、查网页并成一行） | `src/components/message/activity/rows/explore-rows.tsx`（只借做法） |
+| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `TurnHeadRow`（一轮数几步、几步失败）、`RunningClock` 前的转圈 `.ai-running-clock-mark` | `src/components/message/activity/activity-header.tsx`（`ActivityHeader`）、`activity/rail-icon.tsx`（`TurningRing`；只借样子和做法） |
 
 ```
                                  Apache License
@@ -550,14 +554,20 @@ SOFTWARE.
 
 ## Open Vetta
 
-<https://github.com/openvetta/open-vetta>（2026-11-30 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>，全文和上面 codeg 一节的一样）。借了它设置页的做法，照 RetainNote 自己的写法重写，没有搬代码：
+<https://github.com/openvetta/open-vetta>（2026-11-27 的 main，`b542bf7`），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>，全文见上面 codeg 一节末尾）。`ThinkingWindow.tsx` 是搬过来改的（Tailwind 的类换成我们的 CSS，只放思考的最后一段）；其余只借了样子和做法（还有设置页的做法），照 RetainNote 自己的写法重写，颜色用 RetainNote 的（只加了绿和黄）。每个文件开头写着出处。
 
 | RetainNote 里的文件 | Open Vetta 里的来源 |
 |---|---|
+| `src/retainnote/ai/panel/ThinkingWindow.tsx`、`ai-panel.css` 的 `.ai-thinking*`（正在思考时三行高的小窗，跟到最新、上下渐隐） | `packages/theme-ui/src/chat/LiveThinkingView.tsx`（搬过来改的） |
+| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `TurnHeadRow`、`turn-layout.ts` 的 `laidOut`（做完的一轮收成一行「已完成 · 用时」，只露出答案，点开看全过程） | `apps/desktop/src/renderer/domains/conversation/conversation-view/agent-message.tsx`（`AgentMessageFold`）、`packages/theme-ui/src/chat/AssistantMessageView.tsx`（`AssistantMessageFold`）、`apps/desktop/src/renderer/domains/conversation/components/message-list/progressGroupModel.ts`（`groupBlocksForWork`） |
+| `src/retainnote/ai/panel/step-visuals.ts` 的 `stepLabel`（一步用几个字说：文件用名字，搜索用它搜的词） | `apps/desktop/src/renderer/domains/conversation/components/blocks/tool-views/shared/parse-tool.ts`（`toolLabel`、`toolIcon`） |
+| `src/retainnote/ai/panel/Items.tsx` 的 `TroubleIcon`、`ai-panel.css` 的 `.ai-failed-icon`（出错的卡片：一类错一个图标，不用红块） | `apps/desktop/src/renderer/domains/conversation/components/blocks/ErrorBlock.tsx`（`ICON_BY_KIND`）、`packages/theme-ui/src/chat/MessageBlockSegmentsView.tsx`（`ErrorBlockView`） |
+| `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`（正在做的那步右边转圈、用时往上数）、`Plan` 每项前的图标 | `packages/theme-ui/src/chat/ToolCallBlockView.tsx`（`ToolCallStatusIcon`、`ToolCallBadge`）、`packages/theme-ui/src/chat/ProgressGroupView.tsx`（`ProgressGroupRowStatus`） |
+| `src/retainnote/design.css` 的 `--success`、`--warning`（状态只用绿、黄、红三种颜色） | `apps/desktop/DESIGN.md` §1.3（只借做法） |
 | `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
 | `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
 
-它的 NOTICE：
+Open Vetta 的 NOTICE：
 
 ```
 Open Vetta

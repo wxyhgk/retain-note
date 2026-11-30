@@ -213,7 +213,8 @@ const app = agent({ name: 'fake' })
 			const lines = (what, count) => Array.from({ length: count }, (_, at) => `${what}第 ${at + 1} 行：先看看这一步要做什么，再决定下一步。`).join('\n');
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: lines('想法', 40) }, messageId: `thought-a-${state.turns}` });
 			// A read and a command by turns (reads in a row would be one row: 读很多 below).
-			for (let at = 1; at <= 14; at += 1) {
+			// Slowly: more of them (a run long enough to be scrolled in while it goes on).
+			for (let at = 1; at <= (gap ? 30 : 14); at += 1) {
 				if (at % 2) await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `Read chapter-${at}.md`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/chapter-${at}.md` }] });
 				else await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}-${at}`, title: `wc -l chapter-${at - 1}.md`, kind: 'execute', status: 'completed', rawInput: { command: `wc -l chapter-${at - 1}.md` } });
 				if (gap) await pause(gap);
@@ -293,6 +294,40 @@ const app = agent({ name: 'fake' })
 		}
 		if (said.startsWith('你好')) {
 			await words('agent_message_chunk', '你好。');
+			return { stopReason: 'end_turn' };
+		}
+		// Thinking that goes on till it is stopped (the live thought's window: its latest lines, scrolling).
+		if (said.startsWith('一直想')) {
+			const think = (text) => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text }, messageId: `long-thought-${state.turns}` });
+			for (let at = 1; at <= 12; at += 1) {
+				await think(`第 ${at} 步：先把配置读一遍，看看测试为什么在这台机器上挂了，再决定改哪里。\n`);
+				await pause(60);
+			}
+			while (!state.cancelled) await pause(20);
+			return { stopReason: 'cancelled' };
+		}
+		// A turn of every kind of step (the steps' rows, icons and figures): a thought, reads in a row, a command that took
+		// a while and printed, an edit, a search, a page looked up, a command that only exited 1, another thought, the answer.
+		if (said.startsWith('全套')) {
+			const cwd = process.cwd();
+			const printed = (text) => [{ type: 'content', content: { type: 'text', text } }];
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '**先看看代码**\n读几个文件，再跑测试。' }, messageId: `all-thought-a-${state.turns}` });
+			for (const [at, name] of ['panel.ts', 'items.ts', 'words.ts', 'style.css', 'notes.md'].entries()) await update({ sessionUpdate: 'tool_call', toolCallId: `all-read-${state.turns}-${at}`, title: `Read src/${name}`, kind: 'read', status: 'completed', locations: [{ path: `${cwd}/src/${name}` }] });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-run-${state.turns}`, title: 'npm test', kind: 'execute', status: 'in_progress', rawInput: { command: 'npm test -- --reporter=dot' } });
+			// 慢: the command going on till it is stopped (what a turn going on shows; a step left unfinished).
+			if (said.includes('慢')) {
+				while (!state.cancelled) await pause(20);
+				return { stopReason: 'cancelled' };
+			}
+			await pause(2100);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `all-run-${state.turns}`, status: 'completed', content: printed('```console\n12 passing (1.8s)\n```') });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-edit-${state.turns}`, title: 'Edit src/panel.ts', kind: 'edit', status: 'completed', locations: [{ path: `${cwd}/src/panel.ts` }], content: [{ type: 'diff', path: `${cwd}/src/panel.ts`, oldText: 'a\nb\nc\nd', newText: 'a\nB\nc\nd\ne\nf' }] });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-search-${state.turns}`, title: 'grep -rn WorkRow src', kind: 'search', status: 'completed', rawInput: { pattern: 'WorkRow', path: 'src' } });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-fetch-${state.turns}`, title: 'Fetch https://lucide.dev/icons', kind: 'fetch', status: 'completed', rawInput: { url: 'https://lucide.dev/icons' } });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-grep-${state.turns}`, title: 'grep -c TODO notes.md', kind: 'execute', status: 'failed', rawInput: { command: 'grep -c TODO notes.md' }, content: printed('0\n\nCommand exited with code 1') });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `all-mail-${state.turns}`, title: 'mail -s hi', kind: 'execute', status: 'failed', rawInput: { command: 'mail -s hi' }, content: printed('zsh:1: command not found: mail\n\nCommand exited with code 127') });
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '测试都过了，改动也小。' }, messageId: `all-thought-b-${state.turns}` });
+			await words('agent_message_chunk', '改好了：测试都过了。');
 			return { stopReason: 'end_turn' };
 		}
 		// An error in the words a service says it in (报错：401 …), as pi sends them on (troubles.ts tells them apart).

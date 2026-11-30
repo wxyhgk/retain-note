@@ -51,3 +51,21 @@ export function exitedOnly(item: ToolItem): boolean {
 export function exitWords(item: ToolItem, code: number): string {
 	return item.toolKind === 'search' && code === 1 ? t('没找到') : t('退出码 {code}', { code });
 }
+
+/** How long, as a person says it: 42 秒, 3 分 05 秒 (under a second: 1 秒). */
+export function lasted(ms: number): string {
+	const seconds = Math.max(1, Math.round(ms / 1000));
+	return seconds < 60 ? t('{seconds} 秒', { seconds }) : t('{minutes} 分 {seconds} 秒', { minutes: Math.floor(seconds / 60), seconds: String(seconds % 60).padStart(2, '0') });
+}
+
+/** How long a step took (any kind), when it took a second or more: beside it. Going on: how long so far, from `now`. */
+export function stepTook(item: { startedAt?: number; endedAt?: number; status?: string }, now = Date.now()): number | null {
+	if (!item.startedAt) return null;
+	const took = (item.endedAt ?? (item.status === 'in_progress' ? now : item.startedAt)) - item.startedAt;
+	return took >= 1000 ? took : null;
+}
+
+/** How long a thought took, when that was kept (since 2026-11-30). */
+export function thoughtTook(item: { startedAt?: number; endedAt?: number }): number | null {
+	return item.startedAt && item.endedAt ? Math.max(0, item.endedAt - item.startedAt) : null;
+}

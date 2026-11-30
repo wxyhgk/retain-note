@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, ChevronDown, Download, Eye, File, FilePlus2, GitBranch, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Undo2 } from 'lucide-react';
+import { BellRing, Brain, ChevronDown, ChevronRight, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -11,7 +11,8 @@ import { canPreviewChatFile, openChatFilePreview } from '../../files/file-previe
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
-import { commandOf, tookOf } from './tool-words';
+import { commandOf, lasted, thoughtTook, tookOf } from './tool-words';
+import { ThinkingWindow } from './ThinkingWindow';
 import { Act, Markdown, PageChip, useItems, type ToolItem } from './item-base';
 import { Permission, Question } from './AskingItems';
 import { Changes } from './Changes';
@@ -343,37 +344,36 @@ function Opinion({ aside }: { aside: AsideRecord }) {
 }
 
 /**
- * A thought, folded: 思考 and what it is about in a line (while it is written, its latest heading or paragraph, faded at
- * its right end as it grows; written, its heading or first line). Opened: all of it, as Markdown, in a box of a height
- * of its own (at its end as it is written, faded at the edge there is more of).
+ * A thought, as a row of the steps: its icon, 思考了 12 秒 (how long, when that was kept; before, 思考 and what it was
+ * about, quieter); opened, all of it as Markdown, in a box of a height of its own. While it is written: 正在思考, a
+ * light passing over it, and under it a window of its latest lines (ThinkingWindow.tsx, after Open Vetta's
+ * LiveThinkingView, Apache-2.0).
  *
- * After DeepSeek Harness's ReasoningRow (MIT, Copyright (c) 2026 DeepSeek): packages/client/ui-chat/src/client/chat/
- * ReasoningRow.tsx and its CSS. See THIRD_PARTY_NOTICES.md.
+ * The box opened after DeepSeek Harness's ReasoningRow (MIT, Copyright (c) 2026 DeepSeek): packages/client/ui-chat/src/
+ * client/chat/ReasoningRow.tsx and its CSS. See THIRD_PARTY_NOTICES.md.
  */
 function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thought' }>; last: boolean }) {
 	const { conversation } = useItems();
 	const thinking = last && conversation?.state === 'running';
 	const [open, setOpen] = useState(false);
-	const line = open ? '' : thoughtLine(item.text, thinking);
+	const took = thoughtTook(item);
+	const title = thinking ? t('正在思考') : took !== null ? t('思考了 {time}', { time: lasted(took) }) : t('思考');
+	// Before how long it thought was kept: what it was about, beside it.
+	const line = !thinking && took === null && !open ? thoughtLine(item.text, false) : '';
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
 			<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`} data-thought={item.id}>
 				<CollapsibleTrigger asChild>
 					<button type="button" className="ai-thought-head" title={open ? t('收起思考') : t('展开思考')}>
-						<Shimmer className="ai-thought-title" text={t('思考')} active={thinking} />
-						{line && (
-							<>
-								<span className="ai-thought-dot" aria-hidden="true" />
-								<span className="ai-thought-line" data-streaming={thinking || undefined}>
-									<Shimmer text={line} active={thinking} />
-								</span>
-							</>
-						)}
-						<span className="ai-thought-more" aria-hidden="true">
-							›
+						<span className="ai-thought-icon">
+							<Brain aria-hidden />
 						</span>
+						<Shimmer className="ai-thought-title" text={title} active={thinking} />
+						{line && <span className="ai-thought-line">{line}</span>}
+						<ChevronRight className="ai-thought-more" aria-hidden />
 					</button>
 				</CollapsibleTrigger>
+				{thinking && !open && <ThinkingWindow text={item.text} />}
 				<CollapsibleContent>
 					<ThoughtText text={item.text} thinking={thinking} />
 				</CollapsibleContent>
@@ -457,6 +457,18 @@ export function RawError({ message }: { message: string }) {
 	);
 }
 
+/**
+ * What went wrong, by an icon (after Open Vetta's ErrorBlock, Apache-2.0: an icon of the kind of trouble, not a red
+ * card): what passes (too many requests, the service down, the network) in amber; what the author has to put right
+ * (money, a key, a model) in red; anything else a plain alert.
+ */
+const TROUBLE_ICONS: Record<string, LucideIcon> = { 'no-balance': Wallet, 'no-key': KeyRound, 'bad-key': KeyRound, 'no-model': CircleAlert, rate: Timer, busy: ServerOff, network: WifiOff };
+const PASSING_TROUBLES = new Set(['rate', 'busy', 'network']);
+function TroubleIcon({ kind, icon }: { kind?: string; icon?: LucideIcon }) {
+	const Icon = icon ?? (kind ? TROUBLE_ICONS[kind] : undefined) ?? CircleAlert;
+	return <Icon className="ai-failed-icon" data-tone={kind && PASSING_TROUBLES.has(kind) ? 'wait' : kind === 'limit' ? 'quiet' : 'bad'} aria-hidden />;
+}
+
 /** A notice of the turn's going wrong (試了 N 次…), said in the card of the error after it, not apart. */
 const toldWith = (notice: ConversationItem | undefined): notice is Extract<ConversationItem, { kind: 'notice' }> => notice?.kind === 'notice' && !notice.passing && notice.severity === 'warning';
 
@@ -490,9 +502,9 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
 /**
  * What an item needs of the others: whether it is the last; a leave asked, the tool call it is for; an error, the
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
- * back to before (`goBack`).
+ * back to before (`goBack`); a tool call, whether the author would not allow it (`refused`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; refused?: boolean } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
@@ -506,7 +518,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message') === item;
 	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
 	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
-	return { item, last: end === item, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	// A tool call the author would not allow (its leave asked, answered no): said so, not as a failure.
+	const refused = item.kind === 'tool' && item.status === 'failed' && items.some((entry) => entry.kind === 'permission' && entry.toolCallId === item.id && entry.options.find((option) => option.optionId === entry.chosen)?.kind.startsWith('reject'));
+	return { item, last: end === item, ...(refused ? { refused } : {}), ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -521,7 +535,10 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	if (item.refused) {
 		return (
 			<div className="ai-failed">
-				<p className="ai-failed-title">{t('被服务的内容审核拦下了')}</p>
+				<p className="ai-failed-title">
+					<TroubleIcon icon={ShieldAlert} />
+					{t('被服务的内容审核拦下了')}
+				</p>
 				<p className="ai-failed-why">{t('多半是这几轮读到或说到的内容引起的。它们还在对话里，每次都会一起发过去，所以重试、压缩都没用；回退到它们之前，就去掉了。')}</p>
 				<p className="ai-error">{item.message}</p>
 				{last && (
@@ -545,7 +562,10 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	if (item.limit) {
 		return (
 			<div className="ai-failed is-limit">
-				<p className="ai-failed-title">{t('额度用完了')}</p>
+				<p className="ai-failed-title">
+					<TroubleIcon kind="limit" icon={Timer} />
+					{t('额度用完了')}
+				</p>
 				<p className="ai-failed-why">{item.message}</p>
 			</div>
 		);
@@ -554,7 +574,10 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	const trouble = troubleOf(item.message);
 	return (
 		<div className="ai-failed" data-trouble={trouble?.kind}>
-			<p className="ai-failed-title">{trouble?.title ?? tried ?? t('这一轮没做完')}</p>
+			<p className="ai-failed-title">
+				<TroubleIcon kind={trouble?.kind} />
+				{trouble?.title ?? tried ?? t('这一轮没做完')}
+			</p>
 			{trouble ? (
 				<>
 					{tried && <p className="ai-failed-why">{tried}</p>}
@@ -584,7 +607,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 }
 
 /** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, refused }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; refused?: boolean }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
@@ -596,7 +619,7 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 		case 'thought':
 			return <Thought item={item} last={last} />;
 		case 'tool':
-			return item.subagents ? <Subagents item={item} /> : <Tool item={item} />;
+			return item.subagents ? <Subagents item={item} /> : <Tool item={item} refused={refused ?? false} />;
 		case 'plan':
 			return <Plan item={item} />;
 		case 'permission':
@@ -626,6 +649,7 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 		case 'stop':
 			return (
 				<div className="ai-stop">
+					<CircleStop className="ai-stop-icon" aria-hidden />
 					{STOP_NAMES[item.reason] ?? t('停了（{reason}）', { reason: item.reason })}
 					{/* Stopped by the author, the last thing in the conversation: gone on with where it was. */}
 					{last && item.reason === 'cancelled' && (
