@@ -32,7 +32,7 @@
 	height: 22px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--retainnote-radius-sm);
 	background: transparent;
 	color: rgba(var(--gray), 0.6);
 	cursor: pointer;
@@ -40,34 +40,34 @@
 }
 .bookmark-ghost[hidden] { display: none; }
 .bookmark-ghost svg { width: 15px; height: 15px; }
-.bookmark-ghost:hover { background: var(--retainnote-fill-2, rgba(var(--gray), 0.12)); color: rgb(var(--black)); }
+.bookmark-ghost:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .bookmark-ghost[data-marked] { color: rgb(var(--gray-dark)); }
 .bookmark-ghost[data-marked] svg { fill: currentColor; }
 
 /* A block gone to, lit up for a moment: held 400 ms, faded over 800 ms (ArcMD's flashHold, flashFade). */
-.crepe-host .milkdown .ProseMirror > .is-bookmark-flash { border-radius: 6px; animation: bookmark-flash 1200ms linear; }
+.crepe-host .milkdown .ProseMirror > .is-bookmark-flash { border-radius: var(--retainnote-radius-sm); animation: bookmark-flash 1200ms linear; }
 @keyframes bookmark-flash {
 	0%, 33.3% { background-color: rgba(var(--gray), 0.16); box-shadow: 0 0 0 6px rgba(var(--gray), 0.16); }
 	100% { background-color: rgba(var(--gray), 0); box-shadow: 0 0 0 6px rgba(var(--gray), 0); }
 }
 
 /* 书签 · N, under the outline's headings. */
-.outline-bookmarks { margin: 2px 4px 4px; padding: 6px 0 0; border-top: 1px solid rgb(var(--gray-light)); }
+.outline-bookmarks { margin: 2px 4px 4px; padding: 6px 0 0; border-top: 1px solid var(--retainnote-line); }
 .outline-bookmarks[hidden] { display: none; }
-.outline-bookmarks-title { margin: 0; padding: 2px 8px 4px; color: rgb(var(--gray)); font-size: 12px; font-weight: 500; }
+.outline-bookmarks-title { margin: 0; padding: 2px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 .outline-bookmarks ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .outline-bookmarks li { position: relative; display: flex; align-items: center; }
-.outline-bookmark { display: flex; flex: 1; align-items: center; min-width: 0; gap: 8px; min-height: 26px; padding: 2px 26px 2px 8px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.outline-bookmark:hover { background: var(--surface-hover); color: rgb(var(--black)); }
+.outline-bookmark { display: flex; flex: 1; align-items: center; min-width: 0; gap: 8px; min-height: 26px; padding: 2px 26px 2px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; }
+.outline-bookmark:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .outline-bookmark svg { flex: none; width: 13px; height: 13px; fill: currentColor; opacity: 0.75; }
 .outline-bookmark-text { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .outline-bookmark-text.is-formula .katex { font-size: 1em; }
 .outline-bookmarks li.is-lost .outline-bookmark { opacity: 0.5; }
-.outline-bookmark-remove { position: absolute; right: 4px; display: grid; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; place-items: center; }
+.outline-bookmark-remove { position: absolute; right: 4px; display: grid; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; place-items: center; }
 .outline-bookmark-remove svg { width: 12px; height: 12px; }
 .outline-bookmarks li:hover .outline-bookmark-remove, .outline-bookmark-remove:focus-visible { opacity: 1; }
-.outline-bookmark-remove:hover { background: var(--retainnote-fill-2, rgba(var(--gray), 0.12)); color: rgb(var(--black)); }
-.outline-bookmark-name { flex: 1; min-width: 0; height: 26px; margin: 0 4px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--black)); font: inherit; font-size: 13px; outline: none; }
+.outline-bookmark-remove:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.outline-bookmark-name { flex: 1; min-width: 0; height: 26px; margin: 0 4px; padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .outline-bookmark-name:focus { border-color: rgba(var(--gray), 0.7); }
 /* In the rail, under the headings' lines: a small mark for each bookmark (and something to point at with no headings). */
 .outline-bookmark-ticks { position: absolute; top: 100%; right: 0; display: grid; justify-items: end; gap: 6px; width: 24px; padding: 2px 4px 8px; pointer-events: auto; }
@@ -80,13 +80,13 @@
 /* Every block but the caret's faded (ArcMD lays the page over them at 0.62); the one just left fades out (its afterglow, ~3 τ of 65 ms), the one come to is there at once. Only these two carry a transition: entering the mode does not start one per block. */
 .editor-panel.is-focus-mode .crepe-host .milkdown .ProseMirror > * { opacity: 0.38; }
 .editor-panel.is-focus-mode .crepe-host .milkdown .ProseMirror > .is-focus-block { opacity: 1; }
-.editor-panel.is-focus-mode .crepe-host .milkdown .ProseMirror > .is-focus-left { transition: opacity 200ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+.editor-panel.is-focus-mode .crepe-host .milkdown .ProseMirror > .is-focus-left { transition: opacity var(--retainnote-dur) var(--retainnote-ease-out); }
 .editor-panel.is-focus-mode .annotation-mark { opacity: 0.38; }
 .editor-panel.is-focus-mode .annotation-mark.is-lit { opacity: 1; }
-.editor-panel.is-focus-mode .document-header { opacity: 0.38; transition: opacity 200ms ease; }
+.editor-panel.is-focus-mode .document-header { opacity: 0.38; transition: opacity var(--retainnote-dur) var(--retainnote-ease); }
 .editor-panel.is-focus-mode .document-header:hover, .editor-panel.is-focus-mode .document-header:focus-within { opacity: 1; }
 /* The controls only on hover. */
-.editor-panel.is-focus-mode .outline-rail { opacity: 0; transition: opacity 160ms ease; }
+.editor-panel.is-focus-mode .outline-rail { opacity: 0; transition: opacity var(--retainnote-dur) var(--retainnote-ease); }
 .editor-panel.is-focus-mode .outline-rail:hover, .editor-panel.is-focus-mode .outline-rail:focus-within { opacity: 1; }
 .editor-panel.is-focus-mode .crepe-host .milkdown .ProseMirror > .has-bookmark:not(:hover)::after { opacity: 0; }
 .editor-panel.is-focus-mode .milkdown-block-handle:not(:hover) { opacity: 0.35; }
@@ -100,7 +100,7 @@
 /* ---- 平滑光标 (off unless turned on): the system's caret hidden, one drawn that glides. ---- */
 .crepe-host .milkdown .ProseMirror.has-gliding-caret { caret-color: transparent; }
 .crepe-host .milkdown .ProseMirror.has-gliding-caret :is(input, textarea, .cm-editor, .milkdown-code-block) { caret-color: auto; }
-.gliding-caret { position: absolute; z-index: 4; top: 0; left: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: rgb(var(--black)); pointer-events: none; will-change: transform; }
+.gliding-caret { position: absolute; z-index: 4; top: 0; left: 0; width: 2px; margin-left: -1px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); pointer-events: none; will-change: transform; }
 .gliding-caret[hidden] { display: none; }
 .gliding-caret.is-blinking { animation: gliding-caret-blink 1.06s steps(1, end) 0.5s infinite; }
 @keyframes gliding-caret-blink { 50% { opacity: 0; } }
@@ -131,13 +131,13 @@ html[data-theme='dark'] .annotation-mark.is-under { mix-blend-mode: screen; }
 /* Drawn in one after another as the article opens: motion's (annotation-layer.ts drawIn). */
 
 /* The panel the toolbar's 手绘标注 opens: the looks, each drawn on its name; the tones; 移除标注. */
-.annotation-panel { position: fixed; z-index: 70; box-sizing: border-box; width: 300px; padding: 4px 10px 12px; border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop, var(--box-shadow)); color: rgb(var(--gray-dark)); font-size: 12px; }
-.annotation-panel-title { margin: 8px 2px 6px; color: rgb(var(--gray)); font-size: 12px; font-weight: 500; }
+.annotation-panel { position: fixed; z-index: 70; box-sizing: border-box; width: 300px; padding: 4px 10px 12px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.annotation-panel-title { margin: 8px 2px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 .annotation-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.annotation-tile { display: grid; height: 46px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; place-items: center; }
-.annotation-tile:hover { background: var(--surface-hover); }
-.annotation-tile[aria-pressed='true'] { border-color: rgba(var(--gray), 0.8); background: var(--retainnote-fill-2, rgba(var(--gray), 0.12)); }
-.annotation-sample { position: relative; display: inline-block; font-size: 13px; line-height: 1.4; }
+.annotation-tile { display: grid; height: 46px; padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; place-items: center; }
+.annotation-tile:hover { background: var(--retainnote-hover); }
+.annotation-tile[aria-pressed='true'] { border-color: var(--retainnote-line-strong); background: var(--retainnote-selected); }
+.annotation-sample { position: relative; display: inline-block; font-size: var(--retainnote-fs-ui); line-height: 1.4; }
 .annotation-sample > span { position: relative; z-index: 1; }
 .annotation-sample > svg { position: absolute; z-index: 2; overflow: visible; pointer-events: none; }
 .annotation-sample > svg.is-under { z-index: 0; }
@@ -148,6 +148,6 @@ html[data-theme='dark'] .annotation-mark.is-under { mix-blend-mode: screen; }
 .annotation-tone[data-tone='silver'] { background-color: rgba(var(--gray), 0.5); }
 .annotation-tone { box-shadow: 0 0 0 0 transparent; padding: 3px; }
 .annotation-tone[aria-pressed='true'] { border-color: rgb(var(--gray-dark)); }
-.annotation-remove { width: 100%; height: 26px; margin-top: 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.annotation-remove:hover:not(:disabled) { background: var(--surface-hover); }
+.annotation-remove { width: 100%; height: 26px; margin-top: 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.annotation-remove:hover:not(:disabled) { background: var(--retainnote-hover); }
 .annotation-remove:disabled { opacity: 0.45; cursor: default; }
