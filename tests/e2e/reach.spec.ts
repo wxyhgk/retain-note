@@ -35,7 +35,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	const shown = await openSettings(page, 'reach');
 	await expect(shown.locator('#qq-state')).toContainText('还没有机器人');
 	await expect(shown.locator('#qq-on')).toBeDisabled();
-	await shown.locator('#qq-manual summary').click();
+	await shown.locator('[data-fold-trigger="qq-manual"]').click();
 	await shown.locator('#qq-app-id').fill(qq.appId);
 	await shown.locator('#qq-secret').fill(qq.secret);
 	await shown.locator('#qq-save').click();
@@ -60,8 +60,10 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	expect(qq.state.sent[1]).toMatchObject({ openid: 'the-author', msg_type: 2 });
 	expect(qq.state.sent[1].text).toContain('RetainNote 测试消息');
 
-	// 主动告诉你: always, 免打扰, a kind off — kept.
+	// 主动告诉你: always, 免打扰, a kind off (these two under 更多) — kept.
 	await shown.locator('[role="radio"][data-always="true"]').click();
+	await expect(shown.locator('#notify-quiet')).toHaveCount(0);
+	await shown.locator('[data-fold-trigger="notify-more"]').click();
 	await shown.locator('#notify-quiet').fill('23:00-07:00');
 	await shown.locator('#notify-quiet').press('Enter');
 	await shown.locator('[data-kind="found"]').click();

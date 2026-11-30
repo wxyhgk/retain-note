@@ -12,7 +12,7 @@ App 很小：一个网页视图打开 Mac 上的 RetainNote，加上扫码配对
 2. 左边点最上面的 **RetainNote**，在 **Signing & Capabilities** 里，**Team** 选你的 Apple ID（没有就 Add Account…）。如果提示 Bundle Identifier 不可用，把 `blog.retainnote.ipad` 改成独一无二的，比如在后面加上你的名字。
 3. 用线把 iPad 连到 Mac，iPad 上点「信任」。第一次还要在 iPad 的 **设置 › 隐私与安全性 › 开发者模式** 里打开开发者模式（会重启）。
 4. Xcode 顶上选你的 iPad，点 ▶︎ 运行。第一次 iPad 可能说「不受信任的开发者」：**设置 › 通用 › VPN 与设备管理**，信任你的 Apple ID。
-5. 打开 App，点「扫码配对」，扫 Mac 上 RetainNote「设置 › 其他设备访问 › 配对一台设备」出现的二维码。它会问能不能用相机、能不能访问本地网络，都要允许。
+5. 打开 App，点「扫码配对」，扫 Mac 上 RetainNote「设置 › 连接 › 其他设备访问 › 配对一台设备」出现的二维码。它会问能不能用相机、能不能访问本地网络，都要允许。
 
 用免费 Apple ID 装的 App 7 天后会打不开，再用 Xcode 运行一次就好；付费开发者账号是一年。
 

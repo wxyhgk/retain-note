@@ -14,7 +14,7 @@ const RUNNING_EVERY = 1500;
 /** Why there is no model, in words. */
 function noModel(why: TidyShown['why']): string {
 	if (why === 'not-local') return t('测试服务器只问本机的模型，不会去问真的服务。');
-	return t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就什么都不做。');
+	return t('还没有便宜的模型（见这一页开头），先不做。');
 }
 
 /** How 现在整理 went (or goes), in a line. */
@@ -34,7 +34,7 @@ function runLine(run: TidyRun | null): string {
 }
 
 /**
- * 设置 › AI › 对话整理 (server/ai/chat-filing.mjs): 自动起标题, 自动归类 (直接放 or 先问我), 30 天没动自动归档, each on or
+ * 设置 › 自动帮你做 › 对话整理 (server/ai/chat-filing.mjs): 自动起标题, 自动归类 (直接放 or 先问我), 30 天没动自动归档, each on or
  * off; the model it asks or why none; 现在整理所有对话 with its progress and what it did; the last error in red.
  */
 export function ChatTidySettings() {

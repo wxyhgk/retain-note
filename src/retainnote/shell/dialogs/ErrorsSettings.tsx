@@ -29,7 +29,7 @@ export function errorAsText(error: PageError): string {
 }
 
 /**
- * 设置 › 维护 › 出错记录: what went wrong in RetainNote's pages that nothing caught (page/early-watch.mjs,
+ * 设置 › 诊断 › 出错记录: what went wrong in RetainNote's pages that nothing caught (page/early-watch.mjs,
  * common/page-errors.ts), the latest first, the same one counted; each opened to its stack. 复制全部 (to hand to an AI),
  * 清空.
  */

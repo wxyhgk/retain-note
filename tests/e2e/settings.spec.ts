@@ -1,10 +1,12 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { openRetainNote, openSettings, resetFixture, workspaceMenu } from './retainnote.ts';
 
-// 设置: 语言, the AI's (模型和账号, 识别图片, 用量) and 插件 in one dialog, as Notion's: the parts in a column with a search, the one chosen beside it.
+// 设置: six pages in a column (通用, AI, 自动帮你做, 连接, 插件, and 诊断 at its foot), no groups; a search above them that
+// finds cards, not pages, and goes to the one chosen, pointing at it; what is seldom changed folded under 高级 or 更多;
+// the parts' old names (openSettings('ai-search'), 'notion', 'upkeep-errors'…) still landing on their cards.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
@@ -14,7 +16,16 @@ test.beforeEach(() => {
 });
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
-test('one 设置 in the workspace menu: its parts in a column, found by a search, each shown beside it', async ({ page }) => {
+/** shell/dialogs/ask.ts's openSettings, as the RetainNote calls it (an error's 去设置, the welcome's cards, ⌘K…). */
+async function openAt(page: Page, section: string, card?: string): Promise<void> {
+	const ask = '/src/retainnote/shell/dialogs/ask.ts';
+	await page.evaluate(async ([url, section, card]) => (await import(url!)).openSettings(section, card), [ask, section, card] as const);
+	await expect(page.locator('#settings-dialog')).toBeVisible();
+}
+
+const pointedAt = (page: Page, card: string) => page.locator(`#settings-dialog [data-settings-card="${card}"]`);
+
+test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断 at its foot; each shown beside it', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#workspace-menu').click();
 	// The three that were in the menu are one now.
@@ -24,47 +35,165 @@ test('one 设置 in the workspace menu: its parts in a column, found by a search
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['语言', '外观', '编辑', '打开文件', '其他设备访问', '模型和账号', '识别图片', '按意思搜', '记忆', '简报和推荐', '对话整理', '用量', 'Notion', 'QQ 和主动消息', '插件', '文件检查', '存储占用', '出错记录']);
-	// 语言 first, the search with the keys.
-	await expect(dialog.locator('#settings-locale #retainnote-locale')).toBeVisible();
-	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('语言');
+	await expect(nav).toHaveText(['通用', 'AI', '自动帮你做', '连接', '插件', '诊断']);
+	// No group headings any more.
+	for (const group of ['偏好', '扩展', '维护']) await expect(dialog.locator('nav').getByText(group, { exact: true })).toHaveCount(0);
+	// 诊断 at the foot of the column, away from the others.
+	const plugins = (await nav.filter({ hasText: '插件' }).boundingBox())!;
+	const upkeep = (await nav.filter({ hasText: '诊断' }).boundingBox())!;
+	const column = (await dialog.locator('nav').boundingBox())!;
+	expect(upkeep.y - (plugins.y + plugins.height)).toBeGreaterThan(100);
+	expect(column.y + column.height - (upkeep.y + upkeep.height)).toBeLessThan(16);
+
+	// 通用 first: 语言 a line at its top, the search with the keys.
+	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('通用');
+	await expect(dialog.locator('#settings-page-general #settings-locale #retainnote-locale')).toBeVisible();
 	await expect(dialog.locator('#settings-search')).toBeFocused();
+	// Each page a line saying what it is, in one line.
+	const said = dialog.locator('#settings-page-general [data-slot="dialog-description"]');
+	expect(await said.evaluate((line) => line.scrollHeight <= line.clientHeight + 1)).toBe(true);
+	// 打开文件, seldom changed, under 更多.
+	await expect(dialog.locator('#settings-files')).toHaveCount(0);
+	await dialog.locator('[data-fold-trigger="general-more"]').click();
+	await expect(dialog.locator('#settings-files #file-open-click')).toBeVisible();
 
-	// Found by what they are about, not only their names; Enter shows the first found.
-	await dialog.locator('#settings-search').fill('key');
-	await expect(nav).toHaveText(['模型和账号', '识别图片', '按意思搜', 'Notion']);
-	await dialog.locator('#settings-search').press('Enter');
-	await expect(dialog.locator('#settings-ai-models #config-center')).toBeVisible();
-	await nav.filter({ hasText: '识别图片' }).click();
-	await expect(dialog.locator('#settings-ai-vision #ai-provider')).toBeVisible();
-	await dialog.locator('#settings-search').fill('没有这种设置');
-	await expect(nav).toHaveCount(0);
-	await expect(dialog.locator('nav')).toContainText('没有找到「没有这种设置」');
-	await dialog.locator('#settings-search').fill('');
+	for (const [section, shown] of [
+		['ai', '#config-center'],
+		['auto', '#settings-ai-memory #memory-on'],
+		['connect', '#settings-reach #qq-state'],
+		['plugins', '#settings-plugins .plugin-row[data-plugin="job"]'],
+		['upkeep', '#settings-upkeep-files #files-check'],
+	]) {
+		await dialog.locator(`nav [data-section="${section}"]`).click();
+		await expect(dialog.locator(`#settings-page-${section} ${shown}`)).toBeVisible();
+	}
 
-	// Saved here, it stays open, saying so.
+	// Saved on the AI page (识别图片), it stays open, saying so; opened again, what was saved is shown.
+	await dialog.locator('nav [data-section="ai"]').click();
+	await dialog.locator('[data-config-key="ai-vision"]').click();
 	await dialog.locator('#ai-provider').selectOption('openai');
 	await dialog.locator('#ai-model').fill('qwen-vl-max');
 	await dialog.locator('#ai-settings-save').click();
 	await expect(dialog.locator('#ai-settings-status')).toHaveText('已保存');
 	await expect(dialog).toBeVisible();
-
-	await nav.filter({ hasText: '插件' }).click();
-	await expect(dialog.locator('#settings-plugins .plugin-row[data-plugin="job"]')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
-
-	// Opened again: what was saved is shown.
-	await workspaceMenu(page, 'open-settings');
-	await dialog.locator('nav [data-section="ai-vision"]').click();
+	await openSettings(page, 'ai-vision');
 	await expect(dialog.locator('#ai-model')).toHaveValue('qwen-vl-max');
 });
 
-test('设置 › AI › 模型和账号: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {
+test('the search finds cards, not pages: ↵ shows the first one’s page and points at it, a fold opened for it; Esc empties it', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai-models"]').click();
+	const search = dialog.locator('#settings-search');
+	const results = dialog.locator('[data-settings-result]');
+
+	// By what they are about, not only their names; each says its page.
+	await search.fill('key');
+	await expect(results.locator('span:first-child')).toHaveText(['pi', 'Claude Code', '识别图片', 'Notion']);
+	await expect(results.nth(2)).toContainText('AI');
+	await expect(results.nth(3)).toContainText('连接');
+	await expect(dialog.locator('nav [data-section]')).toHaveCount(0);
+	// ↓↓ ↵: the third, 识别图片, on the AI page, chosen in its list and pointed at.
+	await search.press('ArrowDown');
+	await search.press('ArrowDown');
+	await expect(results.nth(2)).toHaveAttribute('aria-selected', 'true');
+	await search.press('Enter');
+	await expect(dialog.locator('#settings-page-ai')).toBeVisible();
+	await expect(dialog.locator('[data-config-key="ai-vision"]')).toHaveAttribute('aria-current', 'true');
+	await expect(pointedAt(page, 'ai-vision')).toHaveClass(/is-pointed/u);
+
+	// A card under a fold: the fold opened, the card pointed at.
+	await search.fill('免打扰');
+	await expect(results.locator('span:first-child')).toHaveText(['QQ 和主动消息']);
+	await search.press('Enter');
+	await expect(pointedAt(page, 'reach')).toHaveClass(/is-pointed/u);
+	await search.fill('csv');
+	await search.press('Enter');
+	await expect(dialog.locator('#settings-page-plugins')).toBeVisible();
+	await expect(pointedAt(page, 'rule-extensions')).toBeVisible();
+	await expect(pointedAt(page, 'rule-extensions')).toHaveClass(/is-pointed/u);
+	// Clicked, as ↵.
+	await search.fill('重启');
+	await results.filter({ hasText: '重启后接着做' }).click();
+	await expect(dialog.locator('[data-config-key="general"]')).toHaveAttribute('aria-current', 'true');
+	await expect(dialog.getByRole('switch', { name: '重启后接着做' })).toBeVisible();
+	await expect(pointedAt(page, 'agents-go-on')).toHaveClass(/is-pointed/u);
+	// A tab of 诊断.
+	await search.fill('出错');
+	await search.press('Enter');
+	await expect(dialog.locator('[data-settings-tab="upkeep-errors"]')).toHaveAttribute('aria-selected', 'true');
+	await expect(dialog.locator('#settings-upkeep-errors #errors-settings')).toBeVisible();
+
+	await search.fill('没有这种设置');
+	await expect(results).toHaveCount(0);
+	await expect(dialog.locator('nav')).toContainText('没有找到「没有这种设置」');
+	// Esc in the search: emptied, the pages back, 设置 still open.
+	await search.press('Escape');
+	await expect(search).toHaveValue('');
+	await expect(dialog).toBeVisible();
+	await expect(dialog.locator('nav [data-section]')).toHaveCount(6);
+});
+
+test('the parts’ old names still land on their cards: page shown, fold opened, AI chosen, tab chosen, card pointed at', async ({ page }) => {
+	await openRetainNote(page);
+	const dialog = page.locator('#settings-dialog');
+	const cases: Array<[string, string | undefined, string, string]> = [
+		['locale', undefined, 'general', 'locale'],
+		['files', undefined, 'general', 'files'],
+		['ai-models', 'claude', 'ai', 'claude'],
+		['ai-models', 'agents-go-on', 'ai', 'agents-go-on'],
+		['ai-search', undefined, 'ai', 'ai-search'],
+		['ai-usage', undefined, 'ai', 'ai-usage'],
+		['ai-memory', undefined, 'auto', 'ai-memory'],
+		['ai-chats', undefined, 'auto', 'ai-chats'],
+		['ai-brief', undefined, 'auto', 'ai-brief'],
+		['notion', undefined, 'connect', 'notion'],
+		['remote', undefined, 'connect', 'remote'],
+		['plugins', 'capabilities', 'plugins', 'capabilities'],
+		['upkeep-storage', undefined, 'upkeep', 'upkeep-storage'],
+	];
+	for (const [section, card, shown, pointed] of cases) {
+		await openAt(page, section, card);
+		await expect(dialog.locator(`nav [data-section="${shown}"]`)).toHaveAttribute('aria-current', 'page');
+		await expect(pointedAt(page, pointed)).toBeVisible();
+		await expect(pointedAt(page, pointed)).toHaveClass(/is-pointed/u);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+	}
+	// The AI panel's 模型和账号 (no card): the AI page, nothing pointed at; 插件 alone: its page.
+	await openAt(page, 'ai-models');
+	await expect(dialog.locator('nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
+	await expect(dialog.locator('.is-pointed')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await openAt(page, 'plugins');
+	await expect(dialog.locator('#settings-plugins .plugin-row').first()).toBeVisible();
+	await expect(dialog.locator('[data-fold-trigger="plugins-advanced"]')).toHaveAttribute('aria-expanded', 'false');
+	// Asked again while open, for another card of the same part: there.
+	await openAt(page, 'ai-models', 'codex');
+	await expect(dialog.locator('[data-config-key="codex"]')).toHaveAttribute('aria-current', 'true');
+	await openAt(page, 'ai-models', 'pi');
+	await expect(dialog.locator('[data-config-key="pi"]')).toHaveAttribute('aria-current', 'true');
+	await expect(pointedAt(page, 'pi')).toHaveClass(/is-pointed/u);
+});
+
+test('自动帮你做 says what it needs: DeepSeek’s cheap model, by a key for Claude Code or pi; 去填 key goes there', async ({ page }) => {
+	await openRetainNote(page);
+	const auto = await openSettings(page, 'auto');
+	const note = auto.locator('#settings-cheap-model');
+	await expect(note).toHaveAttribute('data-ready', 'false');
+	await expect(note).toContainText('DeepSeek 的 API key');
+	await note.locator('#settings-cheap-model-go').click();
+	await expect(page.locator('#settings-dialog nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('[data-config-key="pi"]')).toHaveAttribute('aria-current', 'true');
+});
+
+test('设置 › AI: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {
+	await openRetainNote(page);
+	await workspaceMenu(page, 'open-settings');
+	const dialog = page.locator('#settings-dialog');
+	await dialog.locator('nav [data-section="ai"]').click();
 	const rows = dialog.locator('#agents-list li');
 	await expect(rows.locator('strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
 	// pi is always there: no switch.

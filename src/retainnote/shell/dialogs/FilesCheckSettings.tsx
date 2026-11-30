@@ -21,7 +21,7 @@ const KINDS = (): Record<string, string> => ({
 });
 
 /**
- * 设置 › 维护 › 文件检查 (server/files/files-check.mjs): across all the pages, the files of their img/ and assets/ that
+ * 设置 › 诊断 › 文件检查 (server/files/files-check.mjs): across all the pages, the files of their img/ and assets/ that
  * nothing points at, each or those chosen moved to the 回收站 (asked first; never by itself); and what a page points at
  * that is not there, 去看 opening the page where it does.
  */

@@ -10,7 +10,7 @@ import type { ModelsHost } from './ModelsSettings';
 import type { OrganizeAsk } from './OrganizeDialog';
 import type { OrganizeStyle } from '../../ai/panel/panel-state';
 import type { PluginsHost } from './PluginSettings';
-import type { SettingsSection } from './SettingsDialog';
+import type { SettingsSection } from './settings-registry';
 import type { Mentioned, Picked, QuickFindHost } from './QuickFindDialog';
 
 // What the rest of the RetainNote asks through the dialogs: each opened with what it shows, answering when it is closed.
@@ -26,13 +26,13 @@ export function providePlugins(host: PluginsHost): void {
 	plugins = host;
 }
 
-/** What 设置 › AI › 模型和账号 asks of the AI panel (given where the panel is made: wiring/ai-chat.ts, windows/window-main.ts). */
+/** What 设置 › AI asks of the AI panel (given where the panel is made: wiring/ai-chat.ts, windows/window-main.ts). */
 let models: ModelsHost | null = null;
 export function provideModels(host: ModelsHost): void {
 	models = host;
 }
 
-/** A page opened where it shows `text` (a path: the picture or file it points at), for 设置 › 维护 › 文件检查; given by main.ts. */
+/** A page opened where it shows `text` (a path: the picture or file it points at), for 设置 › 诊断 › 文件检查; given by main.ts. */
 let pageOpener: ((slug: string, text: string) => void) | null = null;
 export function providePageOpener(open: (slug: string, text: string) => void): void {
 	pageOpener = open;
@@ -42,12 +42,14 @@ export function openPageAt(slug: string, text: string): void {
 }
 
 /**
- * 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: 语言 first by default; at its card `card`
- * (`data-settings-card`), pointed at; `begin`: what that card is for begun as well (the DeepSeek card: its sign-in,
- * OpenCode's: its download). In 模型和账号, `card` chooses the AI it sets up in the list at the left (opencode,
- * deepseek, pi, claude, codex, a connected AI's id), or 接入更多 AI (`catalog`), or 通用 (`general`).
+ * 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: a page (通用 first by default: 'general', 'ai', 'auto',
+ * 'connect', 'plugins', 'upkeep'), or a part by its name before 设置 was six pages ('ai-models', 'ai-search', 'notion',
+ * 'ai-memory'…: settings-registry.ts says where each is now); at its card `card` (`data-settings-card`), pointed at;
+ * `begin`: what that card is for begun as well (the DeepSeek card: its sign-in, OpenCode's: its download). On the AI
+ * page, `card` chooses what it sets up in the list at the left (opencode, deepseek, pi, claude, codex, a connected AI's
+ * id), or 通用 (`general`), 识别图片 (`ai-vision`), 按意思搜 (`ai-search`), 用量 (`ai-usage`), 接入更多 AI (`catalog`).
  */
-export function openSettings(section: SettingsSection = 'locale', card?: string, begin = false): void {
+export function openSettings(section: SettingsSection = 'general', card?: string, begin = false): void {
 	openDialog('settings', { section, plugins, models, ...(card ? { card } : {}), ...(begin ? { begin } : {}) });
 }
 
@@ -100,7 +102,7 @@ export function importChats(done: (ids: string[], failed: string[]) => void): vo
 }
 
 /**
- * What 设置 › AI › 记忆 is given of the RetainNote around it (main.ts gives it; none in a window of its own): how a
+ * What 记忆 (MemorySettings.tsx) is given of the RetainNote around it (main.ts gives it; none in a window of its own): how a
  * conversation it names is opened in the AI panel, how a note it names is opened (`openArticle`) and called (its title,
  * null when there is no such note), the last run of 整理记忆 whose proposals the author has seen (wiring/memory-notice.ts).
  */
@@ -116,11 +118,13 @@ export function memoryHost(): { openChat: ((id: string) => void) | null; openArt
 }
 
 /**
- * 设置 › AI › 记忆 (shell/dialogs/MemorySettings.tsx): the AIs' memory, all of it; opened at the changes 整理 proposed
- * (`tab: 'tidy'`), 改动记录 or 已归档, or at a file (`path`) and an entry of it (`line`, as it is in the file), lit up.
+ * 记忆 (shell/dialogs/MemorySettings.tsx), a window of its own: the AIs' memory, all of it; opened at the changes 整理
+ * proposed (`tab: 'tidy'`), 改动记录 or 已归档, or at a file (`path`) and an entry of it (`line`, as it is in the file), lit
+ * up. Its switches are in 设置 › 自动帮你做 (openSettings('ai-memory')).
  */
+let memoryRound = 0;
 export function openMemory(focus: MemoryFocus = {}): void {
-	openDialog('settings', { section: 'ai-memory', plugins, models, memory: focus });
+	openDialog('memory', { focus, round: ++memoryRound });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

@@ -114,7 +114,7 @@ export function UsageSettings() {
 						<div id="usage-hours" className="grid grid-cols-[1.25rem_repeat(24,minmax(0,1fr))] gap-[2px] text-(length:--retainnote-fs-caption) text-muted-foreground">
 							<span />
 							{Array.from({ length: 24 }, (_, hour) => (
-								<span key={hour} className="text-center tabular-nums">
+								<span key={hour} className="text-center whitespace-nowrap tabular-nums">
 									{hour % 6 === 0 ? hour : ''}
 								</span>
 							))}

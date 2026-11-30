@@ -123,7 +123,7 @@ E2E_PORT=4960 npm run test:ai-capabilities -- phase2
 
 在 Pi 桌面对话中，请 AI 为过渡态计算结果提交预检规则。样板要求运行 ID 非空且唯一、能量为有限十进制数、虚频计数为整数。样板里的第二份 CSV 的第 3 条记录（含表头）包含三项错误。可把 JSON 样板贴进对话，请 Pi 调用 `extensions.propose`。[科研 CSV 样板](../../tests/fixtures/research-csv-rule.json)
 
-打开 RetainNote.app 主窗口的「设置 › 插件 › CSV 规则扩展」。核对列、检查项、正反样例及 SHA-256，点击「批准并启用」。回到原对话，上传 UTF-8 CSV 并请 Pi 用刚批准的规则预检。Pi 从 `/extensions/transition-state-results` 发现动作，结果给出记录号、列名和问题类型。预检仅生成报告，入库需要单独操作。
+打开 RetainNote.app 主窗口的「设置 › 插件 › 高级 › CSV 规则扩展」。核对列、检查项、正反样例及 SHA-256，点击「批准并启用」。回到原对话，上传 UTF-8 CSV 并请 Pi 用刚批准的规则预检。Pi 从 `/extensions/transition-state-results` 发现动作，结果给出记录号、列名和问题类型。预检仅生成报告，入库需要单独操作。
 
 JSON 保存在笔记目录的 `.retainnote-rule-extensions/`。待审记录随服务退出失效。通过桌面批准的规则进入带完整性校验的批准清单。服务启动时核对清单与规则字节的摘要，停用也会更新清单。审阅需要 RetainNote.app 启动服务。主窗口每次加载时生成的随机令牌经父子进程管道送到服务，批准操作同时核对该令牌和待审摘要。每次预检都重新验证并使用该次读取的规则字节。
 

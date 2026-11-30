@@ -4,7 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { Switch } from '@retainnote/ui/switch';
 import { setTypingSettings, typingSettings } from '../../common/typing-settings';
 
-/** 设置 › 编辑: how typing in the article is helped (editor/smart-typing.ts); kept in this browser, at once. */
+/** 设置 › 通用 › 编辑: how typing in the article is helped (editor/smart-typing.ts); kept in this browser, at once. */
 export function EditingSettings() {
 	const [shown, setShown] = useState(typingSettings);
 	return (

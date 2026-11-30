@@ -111,18 +111,20 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	// One click: the DeepSeek card, pointed at, its sign-in begun (DeepSeek's page opened), not a second click there.
 	const opened = context.waitForEvent('page');
 	await welcome(page).getByRole('button', { name: /^用 DeepSeek 账号登录/u }).click();
-	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByTestId('deepseek-account')).toHaveClass(/is-pointed/u);
 	await expect((await opened).getByRole('heading')).toHaveText('DeepSeek 登录（测试）');
 	await expect(page.getByTestId('deepseek-account').getByRole('status').first()).toHaveText('在浏览器里登录你的 DeepSeek 账号；登录好了会自动回到这里。');
 	await page.keyboard.press('Escape');
+	// The sign-in given up (it goes on in the server, and a test after this one on the same server begins signed out).
+	expect((await request.post('/api/retainnote/deepseek-account/cancel', { data: {} })).ok()).toBe(true);
 	// 我有 API key: pi's card, where its key goes.
 	await welcome(page).getByRole('button', { name: /^我有 API key/u }).click();
 	await expect(page.getByTestId('models-pi')).toHaveClass(/is-pointed/u);
 	await page.keyboard.press('Escape');
 	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there.
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();
-	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('#agents-list li[data-agent="claude"] [data-config-key]')).toHaveAttribute('aria-current', 'true');
 	await expect(page.getByTestId('models-claude')).toBeVisible();
 	await page.locator('[data-config-pane="claude"]').getByRole('button', { name: '去 Codex 登录' }).click();

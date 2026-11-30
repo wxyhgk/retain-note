@@ -9,6 +9,7 @@ import { Switch } from '@retainnote/ui/switch';
 import { notifyShown, qqLogin, qqPairingCode, qqShown, saveNotify, saveQQ, sendTestNotice, stopQQLogin, unbindQQ, type NotifyShown, type QQShown } from '../../api/reach';
 import { Field } from './AiSettings';
 import { errorText, Status } from './Frame';
+import { Fold } from './settings-parts';
 
 /** The kinds of notices, as the author turns them on or off. */
 const kinds = (): Array<{ id: keyof NotifyShown['kinds']; label: string }> => [
@@ -40,7 +41,8 @@ const Heading = ({ children }: { children: ReactNode }) => <h3 className="text-(
 /**
  * 设置 › 连接 › QQ 和主动消息: the author's QQ bot (made by scanning a code with phone QQ, or its AppID and AppSecret
  * typed; the secret never read back), on or off, how it is connected, the author's QQ bound to it, a test message; and
- * 主动告诉你: when the RetainNote tells them of itself (away from the Mac only, or always), 免打扰 hours, of what.
+ * 主动告诉你: when the RetainNote tells them of itself (away from the Mac only, or always); under 更多, of what (seven
+ * kinds), how long away is away, 免打扰 hours.
  */
 export function ReachSettings() {
 	return (
@@ -162,9 +164,8 @@ function QQSettings() {
 				</div>
 			)}
 
-			<details id="qq-manual" className="group rounded-lg border border-border px-3 py-2">
-				<summary className="cursor-pointer text-(length:--retainnote-fs-ui) text-muted-foreground select-none">{t('手动填 AppID 和 AppSecret')}</summary>
-				<form className="grid gap-3 pt-3" onSubmit={(event) => void save(event)}>
+			<Fold id="qq-manual" label={t('手动填 AppID 和 AppSecret')}>
+				<form id="qq-manual" className="grid gap-3" onSubmit={(event) => void save(event)}>
 					<ol className="grid list-decimal gap-1 pl-5 text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
 						<li>
 							{t('在电脑上打开')}{' '}
@@ -186,7 +187,7 @@ function QQSettings() {
 						{t('保存')}
 					</Button>
 				</form>
-			</details>
+			</Fold>
 			<Status id="qq-status" {...status} />
 		</section>
 	);
@@ -242,35 +243,40 @@ function NotifySettings() {
 					</button>
 				))}
 			</div>
-			{!shown.always && (
-				<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
-					{t('离开多久算离开')}
-					<Input id="notify-away" className="h-8 w-16" inputMode="numeric" value={away} onChange={(event) => setAway(event.target.value)} onBlur={() => Number(away) !== shown.awayAfter && change({ awayAfter: Number(away) })} />
-					{t('分钟')}
-				</label>
-			)}
-			<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
-				{t('免打扰')}
-				<Input
-					id="notify-quiet"
-					className="h-8 w-36"
-					placeholder="22:00-08:00"
-					value={quiet}
-					onChange={(event) => setQuiet(event.target.value)}
-					onBlur={() => quiet !== shown.quiet && change({ quiet: quiet.trim() })}
-					onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-				/>
-				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这段时间攒着，过了再发；空着就不限')}</span>
-			</label>
-			<div className="grid gap-1">
-				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('告诉你这些事')}</span>
-				{kinds().map((kind) => (
-					<label key={kind.id} className="flex items-center justify-between gap-4 rounded-sm px-1 py-1 hover:bg-(--retainnote-hover)">
-						<span className="text-(length:--retainnote-fs-ui) text-foreground">{kind.label}</span>
-						<Switch data-kind={kind.id} aria-label={kind.label} checked={shown.kinds[kind.id]} onCheckedChange={(on) => change({ kinds: { [kind.id]: on } })} />
+			{/* Seldom changed: what is told, how long away is away, the quiet hours. */}
+			<Fold id="notify-more" label={t('更多')}>
+				<div className="grid gap-4">
+					{!shown.always && (
+						<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
+							{t('离开多久算离开')}
+							<Input id="notify-away" className="h-8 w-16" inputMode="numeric" value={away} onChange={(event) => setAway(event.target.value)} onBlur={() => Number(away) !== shown.awayAfter && change({ awayAfter: Number(away) })} />
+							{t('分钟')}
+						</label>
+					)}
+					<label className="flex items-center gap-2 text-(length:--retainnote-fs-ui) text-foreground">
+						{t('免打扰')}
+						<Input
+							id="notify-quiet"
+							className="h-8 w-36"
+							placeholder="22:00-08:00"
+							value={quiet}
+							onChange={(event) => setQuiet(event.target.value)}
+							onBlur={() => quiet !== shown.quiet && change({ quiet: quiet.trim() })}
+							onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+						/>
+						<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这段时间攒着，过了再发；空着就不限')}</span>
 					</label>
-				))}
-			</div>
+					<div className="grid gap-1">
+						<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('告诉你这些事')}</span>
+						{kinds().map((kind) => (
+							<label key={kind.id} className="flex items-center justify-between gap-4 rounded-sm px-1 py-1 hover:bg-(--retainnote-hover)">
+								<span className="text-(length:--retainnote-fs-ui) text-foreground">{kind.label}</span>
+								<Switch data-kind={kind.id} aria-label={kind.label} checked={shown.kinds[kind.id]} onCheckedChange={(on) => change({ kinds: { [kind.id]: on } })} />
+							</label>
+						))}
+					</div>
+				</div>
+			</Fold>
 			<Status id="notify-status" {...status} />
 		</section>
 	);

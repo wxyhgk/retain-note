@@ -28,13 +28,13 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		// DeepSeek Harness (deepseek-account.mjs): its home, signed in to the account; the account's models shown.
 		if (agent.id === DEEPSEEK && deepseekAccount) {
 			const status = await deepseekAccount.status();
-			if (!status.installed) throw Object.assign(new Error(t('还没有下载 DeepSeek：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
-			if (!status.signedIn) throw Object.assign(new Error(t('还没有登录 DeepSeek 账号：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
+			if (!status.installed) throw Object.assign(new Error(t('还没有下载 DeepSeek：在 设置 › AI 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
+			if (!status.signedIn) throw Object.assign(new Error(t('还没有登录 DeepSeek 账号：在 设置 › AI 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
 			return { env: deepseekAccount.acpEnv(), models: { id: ACCOUNT_PROVIDER, name: t('DeepSeek 账号'), provider: ACCOUNT_PROVIDER } };
 		}
 		// OpenCode (opencode-program.mjs): the one found here, on its own setup and free models.
 		if (agent.id === OPENCODE && opencode) {
-			if (!opencode.find()) throw Object.assign(new Error(t('还没有下载 OpenCode：在 设置 › 模型和账号 里点「下载 OpenCode」，下好就能用，不用登录')), { statusCode: 409 });
+			if (!opencode.find()) throw Object.assign(new Error(t('还没有下载 OpenCode：在 设置 › AI 里点「下载 OpenCode」，下好就能用，不用登录')), { statusCode: 409 });
 			return { env: opencode.acpEnv(), models: null };
 		}
 		return { env: {}, models: null };

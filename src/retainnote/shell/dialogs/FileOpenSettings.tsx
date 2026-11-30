@@ -8,7 +8,7 @@ import { Field } from './AiSettings';
 const CLICKS: FileClick[] = ['click', 'mod', 'alt'];
 const WAYS: FileOpenWay[] = ['retainnote', 'app', 'folder'];
 
-/** 设置 › 打开文件: for each way of clicking a link to a file of the article, how it opens; kept at once. */
+/** 设置 › 通用 › 更多 › 打开文件: for each way of clicking a link to a file of the article, how it opens; kept at once. */
 export function FileOpenSettings() {
 	const [ways, setWays] = useState(fileOpenWays);
 	return (

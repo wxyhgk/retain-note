@@ -62,7 +62,7 @@ function watch(where: 'retainnote' | 'window'): string {
 			failedTitle: t('RetainNote 没能启动完'),
 			slowTitle: t('RetainNote 还没启动完'),
 			explain: t('页面的代码出错了，或者一直没载入完。笔记都在磁盘上，不会丢。可以重新加载；还不行就用最小启动（不载入插件）。'),
-			hint: t('最小启动也不行：关掉 RetainNote 再打开，它会提出用上次能正常启动的版本。出了什么错记在「设置 › 维护 › 出错记录」里。'),
+			hint: t('最小启动也不行：关掉 RetainNote 再打开，它会提出用上次能正常启动的版本。出了什么错记在「设置 › 诊断 › 出错记录」里。'),
 			reload: t('重新加载'),
 			safe: t('最小启动'),
 			wait: t('继续等'),

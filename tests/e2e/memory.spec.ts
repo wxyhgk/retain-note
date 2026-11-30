@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
+import { openRetainNote, openSettings, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
-// 设置 › AI › 记忆: the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
+// 记忆, a window of its own (its switches in 设置 › 自动帮你做): the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
 // its day, whether it is confirmed, its source; 确认, 改, 归档 (put back), 删; a file whole as text; 改动记录, each undone;
 // 整理记忆's proposals, asked of a stand-in for DeepSeek on this machine, 同意 applied to the file; one learnt from a
 // note, called by the note's title and opening it.
@@ -51,10 +51,11 @@ test.afterAll(() => {
 	rmSync(join(chats(), CHAT), { recursive: true, force: true });
 });
 
-test('记忆 in 设置: entry by entry, each confirmed, changed, set aside and put back, deleted; 改动记录 undoes it', async ({ page }) => {
+test('记忆: entry by entry, each confirmed, changed, set aside and put back, deleted; 改动记录 undoes it', async ({ page }) => {
 	await openRetainNote(page);
 	await openMemory(page);
-	await expect(page.locator('#settings-dialog [data-section="ai-memory"]')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('#memory-dialog')).toBeVisible();
+	await expect(page.locator('#settings-dialog')).toHaveCount(0);
 	// The index first, how full it is; the preferences; what each is.
 	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好']);
 	await expect(fileCard(page, 'MEMORY.md').locator('header')).toContainText('每个对话都带上');
@@ -108,7 +109,7 @@ test('记忆 in 设置: entry by entry, each confirmed, changed, set aside and p
 	await expect(page.locator('#memory-history .memory-change').first()).toHaveAttribute('data-by', 'undo');
 });
 
-test('记忆 in 设置: a file whole as text (an AI wrote it meanwhile: not written over); 加一条; a new file; one deleted', async ({ page }) => {
+test('记忆: a file whole as text (an AI wrote it meanwhile: not written over); 加一条; a new file; one deleted', async ({ page }) => {
 	await openRetainNote(page);
 	await openMemory(page);
 	const card = fileCard(page, 'MEMORY.md');
@@ -147,6 +148,28 @@ test('记忆 in 设置: a file whole as text (an AI wrote it meanwhile: not writ
 	// Found by its words.
 	await page.locator('#memory-search').fill('中文');
 	await expect(page$(page).locator('.memory-entry')).toHaveText([/回复一律用中文/u]);
+});
+
+test('记忆 from 设置: only its switches there; 管理记忆… opens the window of its own, whose 开关 goes back to them', async ({ page }) => {
+	await openRetainNote(page);
+	const card = await openSettings(page, 'ai-memory');
+	await expect(page.locator('#settings-dialog nav [data-section="auto"]')).toHaveAttribute('aria-current', 'page');
+	await expect(card.locator('#memory-on [role="switch"]')).toBeChecked();
+	await expect(card.locator('#memory-suggest')).toBeVisible();
+	await expect(card.locator('#memory-dream')).toBeVisible();
+	// The memory itself is not in 设置.
+	await expect(page$(page)).toHaveCount(0);
+
+	await card.locator('#memory-manage').click();
+	await expect(page.locator('#settings-dialog')).toHaveCount(0);
+	await expect(page.locator('#memory-dialog')).toBeVisible();
+	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好']);
+	await expect(page.locator('#memory-dialog #memory-on')).toHaveCount(0);
+
+	await page.locator('#memory-open-settings').click();
+	await expect(page.locator('#memory-dialog')).toHaveCount(0);
+	await expect(page.locator('#settings-ai-memory #memory-on')).toBeVisible();
+	await expect(page.locator('#settings-dialog nav [data-section="auto"]')).toHaveAttribute('aria-current', 'page');
 });
 
 /** DeepSeek's stand-in: one proposal that holds and one that does not (its lines not in the file), or `proposals`; what it is asked kept. */
@@ -227,8 +250,11 @@ test('整理 from a note: the notes changed lately read; its source called by th
 		await openRetainNote(page);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
 		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
-		await openMemory(page);
+		// What 整理 reads, said where it is switched on (设置 › 自动帮你做 › 记忆).
+		await openSettings(page, 'ai-memory');
 		await expect(page.locator('#memory-dream')).toContainText('最近改过的笔记');
+		await page.keyboard.press('Escape');
+		await openMemory(page);
 		await page.locator('#memory-dream-run').click();
 
 		const proposal = page.locator('#memory-proposals .memory-proposal');
@@ -238,7 +264,7 @@ test('整理 from a note: the notes changed lately read; its source called by th
 		await expect(proposal.locator('.memory-line-added')).toContainText('待确认');
 		await expect(proposal.locator('.memory-proposal-evidence .memory-note')).toHaveText('笔记「溶剂化自由能」');
 
-		// Its source clicked: 设置 closed, the note opened.
+		// Its source clicked: 记忆 closed, the note opened.
 		await proposal.locator('.memory-note').click();
 		await expect(page$(page)).toHaveCount(0);
 		await expect(page).toHaveURL(new RegExp(`article=${NOTE_SLUG}`, 'u'));

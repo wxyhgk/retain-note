@@ -25,7 +25,7 @@ test.afterEach(async ({ request }) => {
 async function openCenter(page: Page): Promise<Locator> {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
-	await page.locator('#settings-dialog nav [data-section="ai-models"]').click();
+	await page.locator('#settings-dialog nav [data-section="ai"]').click();
 	const center = page.locator('#settings-dialog #config-center');
 	await expect(center).toBeVisible();
 	return center;
@@ -84,9 +84,17 @@ test('the AIs at the left, each where it stands in a word; one chosen, its setti
 	await expect(center.locator('[data-config-pane="codex"]')).toContainText('AI 面板里还没有 Codex');
 	expect(saved().agents.on).toEqual(['claude', 'deepseek-harness', 'opencode']);
 
-	// The foot of the list: 接入更多 AI (the registry), 通用 (重启后接着做).
+	// The foot of the list: 通用 (重启后接着做 under 更多), 识别图片, 按意思搜, 用量, 接入更多 AI (the registry).
+	await expect(center.locator('#config-foot [data-config-key]')).toHaveText(['通用', '识别图片', '按意思搜', '用量', '接入更多 AI']);
 	await center.locator('[data-config-key="general"]').click();
+	await center.locator('[data-fold-trigger="agents-more"]').click();
 	await expect(center.locator('#agents-go-on').getByRole('switch', { name: '重启后接着做' })).toBeChecked();
+	await center.locator('[data-config-key="ai-vision"]').click();
+	await expect(center.locator('#settings-ai-vision #ai-provider')).toBeVisible();
+	await center.locator('[data-config-key="ai-search"]').click();
+	await expect(center.locator('#settings-ai-search #semantic-base-url')).toBeVisible();
+	await center.locator('[data-config-key="ai-usage"]').click();
+	await expect(center.locator('#settings-ai-usage #usage-settings')).toBeVisible();
 	await center.locator('[data-config-key="catalog"]').click();
 	await expect(center.locator('#agents-catalog [data-catalog-agent]').first()).toBeVisible();
 	if (shots) await page.locator('#settings-dialog').screenshot({ path: join(shots, 'config-center-catalog.png') });

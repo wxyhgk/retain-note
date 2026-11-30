@@ -6,6 +6,7 @@ import { BookmarksDialog, type BookmarksAsk } from './BookmarksDialog';
 import { ChatSearchDialog, type ChatSearchAsk } from './ChatSearchDialog';
 import { HistoryDialog, type HistoryHost } from './HistoryDialog';
 import { ImportChatsDialog, type ImportChatsAsk } from './ImportChatsDialog';
+import { MemoryDialog, type MemoryAsk } from './MemorySettings';
 import { NewAppDialog, type NewAppAsk } from './NewAppDialog';
 import { NotionDialog, type NotionAsk } from './NotionDialog';
 import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
@@ -21,6 +22,7 @@ type Asks = {
 	trash: { host: TrashHost };
 	history: { slug: string; host: HistoryHost };
 	settings: SettingsAsk;
+	memory: MemoryAsk;
 	publishCheck: PublishCheckAsk;
 	deletePage: DeletePageAsk;
 	finder: QuickFindAsk;
@@ -72,6 +74,7 @@ export function Dialogs() {
 			{asks.bookmarks && <BookmarksDialog key={asks.bookmarks.round} ask={asks.bookmarks} onClose={closer('bookmarks')} />}
 			{custom.open && <SidebarCustomDialog onClose={() => customizing.set({ open: false })} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
+			{asks.memory && <MemoryDialog key={asks.memory.round} {...asks.memory} onClose={closer('memory')} />}
 		</>
 	);
 }

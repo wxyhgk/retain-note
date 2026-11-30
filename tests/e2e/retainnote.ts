@@ -136,13 +136,63 @@ export async function workspaceMenu(page: Page, id: string): Promise<void> {
 	await page.locator(`#${id}`).click();
 }
 
-/** 设置 opened from the workspace's menu, at a part of it (语言 `locale`, 打开文件 `files`, 识别图片 `ai-vision`, 插件 `plugins`…): what it shows. */
-export async function openSettings(page: Page, section: 'locale' | 'theme' | 'files' | 'remote' | 'notion' | 'reach' | 'ai-models' | 'ai-vision' | 'ai-search' | 'ai-chats' | 'ai-usage' | 'plugins' | 'upkeep-errors' | 'upkeep-files' | 'upkeep-storage'): Promise<Locator> {
+/** The pages of 设置 (shell/dialogs/settings-registry.ts), as its column lists them. */
+export type SettingsPage = 'general' | 'ai' | 'auto' | 'connect' | 'plugins' | 'upkeep';
+
+/**
+ * The parts 设置 had before it was six pages (each its `#settings-<part>` still): the page each is on now, and how it is
+ * shown there: under a fold (`fold`), chosen in the AI page's list (`config`), a tab of 诊断 (`tab`).
+ */
+const SETTINGS_PARTS = {
+	locale: { page: 'general' },
+	theme: { page: 'general' },
+	editing: { page: 'general' },
+	files: { page: 'general', fold: 'general-more' },
+	remote: { page: 'connect' },
+	notion: { page: 'connect' },
+	reach: { page: 'connect' },
+	'ai-models': { page: 'ai' },
+	'ai-vision': { page: 'ai', config: 'ai-vision' },
+	'ai-search': { page: 'ai', config: 'ai-search' },
+	'ai-usage': { page: 'ai', config: 'ai-usage' },
+	'ai-memory': { page: 'auto' },
+	'ai-brief': { page: 'auto' },
+	'ai-chats': { page: 'auto' },
+	plugins: { page: 'plugins' },
+	'upkeep-files': { page: 'upkeep', tab: 'upkeep-files' },
+	'upkeep-storage': { page: 'upkeep', tab: 'upkeep-storage' },
+	'upkeep-errors': { page: 'upkeep', tab: 'upkeep-errors' },
+} satisfies Record<string, { page: SettingsPage; fold?: string; config?: string; tab?: string }>;
+export type SettingsPart = keyof typeof SETTINGS_PARTS;
+
+/**
+ * 设置 opened from the workspace's menu, at a page of it (`general`, `ai`, …: the page shown), or at a part by its old
+ * name (语言 `locale`, 打开文件 `files`, 识别图片 `ai-vision`, 插件 `plugins`…): its page chosen in the column, then the
+ * fold opened, the AI chosen or the tab it is in; what it shows.
+ */
+export async function openSettings(page: Page, section: SettingsPage | SettingsPart): Promise<Locator> {
 	await workspaceMenu(page, 'open-settings');
-	await page.locator(`#settings-dialog nav [data-section="${section}"]`).click();
+	const dialog = page.locator('#settings-dialog');
+	if (!(section in SETTINGS_PARTS)) {
+		await dialog.locator(`nav [data-section="${section}"]`).click();
+		const shown = page.locator(`#settings-page-${section}`);
+		await expect(shown).toBeVisible();
+		return shown;
+	}
+	const part: { page: SettingsPage; fold?: string; config?: string; tab?: string } = SETTINGS_PARTS[section as SettingsPart];
+	await dialog.locator(`nav [data-section="${part.page}"]`).click();
+	if (part.fold) await dialog.locator(`[data-fold-trigger="${part.fold}"]`).click();
+	if (part.config) await dialog.locator(`#config-center [data-config-key="${part.config}"]`).click();
+	if (part.tab) await dialog.locator(`[data-settings-tab="${part.tab}"]`).click();
 	const shown = page.locator(`#settings-${section}`);
 	await expect(shown).toBeVisible();
 	return shown;
+}
+
+/** A fold of 设置 (高级, 更多: settings-parts.tsx Fold) opened, if it is not. */
+export async function openFold(page: Page, id: string): Promise<void> {
+	const trigger = page.locator(`#settings-dialog [data-fold-trigger="${id}"]`);
+	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 }
 
 export const editor = (page: Page): Locator => page.locator('#crepe-editor .milkdown .ProseMirror');

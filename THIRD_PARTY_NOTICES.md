@@ -547,3 +547,21 @@ SOFTWARE.
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## Open Vetta
+
+<https://github.com/openvetta/open-vetta>（2026-11-30 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>，全文和上面 codeg 一节的一样）。借了它设置页的做法，照 RetainNote 自己的写法重写，没有搬代码：
+
+| RetainNote 里的文件 | Open Vetta 里的来源 |
+|---|---|
+| `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
+| `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
+
+它的 NOTICE：
+
+```
+Open Vetta
+Copyright 2026 Vetta
+
+This product includes software developed at Vetta (https://www.openvetta.com).
+```

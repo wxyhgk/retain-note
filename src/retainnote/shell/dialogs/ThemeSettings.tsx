@@ -7,7 +7,7 @@ import { useStore } from '../../common/store';
 import type { ThemeChoice } from '../../common/theme';
 import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
 
-/** 设置 › 外观: light, dark, or the system's (followed as it changes); the article's text size; shown at once. */
+/** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes); the article's text size; shown at once. */
 export function ThemeSettings() {
 	const { theme: chosen, textSize: size, canWrite } = useStore(appearance);
 	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [

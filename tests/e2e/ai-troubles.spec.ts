@@ -31,7 +31,7 @@ test('a wrong key, said plainly: what to do, 模型和账号 first and at the AI
 	await expect(actions.first()).toHaveText('模型和账号');
 	await actions.first().click();
 	const dialog = page.locator('#settings-dialog');
-	await expect(dialog.locator('nav [data-section="ai-models"]')).toHaveAttribute('aria-current', /page|true/u);
+	await expect(dialog.locator('nav [data-section="ai"]')).toHaveAttribute('aria-current', /page|true/u);
 	// This AI (the Claude stand-in) chosen in the list of AIs, its card shown and pointed at.
 	await expect(dialog.locator('#agents-list li[data-agent="claude"] [data-config-key]')).toHaveAttribute('aria-current', 'true');
 	await expect(dialog.locator('[data-settings-card].is-pointed')).toHaveCount(1);

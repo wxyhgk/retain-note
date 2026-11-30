@@ -24,7 +24,7 @@ export class NotionError extends Error {
 /** What Notion said went wrong, as the author is told it. */
 function said(status, body) {
 	const code = body?.code ?? '';
-	if (status === 401 || code === 'unauthorized') return new NotionError(t('Notion 不认这个密钥：在设置 › Notion 里换一个'), 401, 'unauthorized');
+	if (status === 401 || code === 'unauthorized') return new NotionError(t('Notion 不认这个密钥：在 设置 › 连接 › Notion 里换一个'), 401, 'unauthorized');
 	if (status === 404 || code === 'object_not_found') return new NotionError(t('Notion 里找不到它：要先在 Notion 里把这一页分享给集成（页面右上角 ⋯ › 连接）'), 404, 'not-found');
 	if (code === 'restricted_resource') return new NotionError(t('集成没有这个权限：在 Notion 的集成设置里打开读取、更新、插入内容'), 403, code);
 	return new NotionError(t('Notion：{message}', { message: body?.message ?? String(status) }), status >= 500 ? 502 : 400, code);
@@ -35,7 +35,7 @@ export class NotionApi {
 	 * @param {{ token: string, base?: string, fetch?: typeof fetch, spacing?: number, wait?: (ms: number) => Promise<void> }} options
 	 */
 	constructor({ token, base = 'https://api.notion.com/v1', fetch: send = globalThis.fetch, spacing = SPACING, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
-		if (!token) throw new NotionError(t('还没有 Notion 的密钥：在设置 › Notion 里填'), 400, 'no-token');
+		if (!token) throw new NotionError(t('还没有 Notion 的密钥：在 设置 › 连接 › Notion 里填'), 400, 'no-token');
 		this.token = token;
 		this.base = base.replace(/\/+$/u, '');
 		this.send = send;

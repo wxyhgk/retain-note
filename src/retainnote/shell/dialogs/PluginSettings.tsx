@@ -8,6 +8,7 @@ import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPl
 import { RuleExtensionSettings } from './RuleExtensionSettings';
 import { CapabilityGovernance } from './CapabilityGovernance';
 import { errorText, Status } from './Frame';
+import { Fold } from './settings-parts';
 
 /** What 设置 › 插件 asks of the RetainNote's plugins (plugins.ts). */
 export type PluginsHost = {
@@ -36,7 +37,7 @@ function stateOf(plugin: PluginEntry, retainnote: PluginStatus | null): { text: 
 /**
  * 设置 › 插件: the project's plugins (plugins/<name>/), each turned on or off in the RetainNote. Off, its retainnote.ts and
  * server.mjs are taken out at once (all they registered undone); the blog's build and its pages use it all the same.
- * Kept in the RetainNote's settings, not in git.
+ * Kept in the RetainNote's settings, not in git. Under 高级: AI 能力包, CSV 规则扩展, 能力授权与审计.
  */
 export function PluginSettings({ host }: { host: PluginsHost }) {
 	const [plugins, setPlugins] = useState<PluginEntry[] | null>(null);
@@ -97,9 +98,12 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 				{plugins?.length === 0 && <li className="px-2 py-3.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
 			</ul>
 			<Status id="plugins-status" {...status} />
-			<CapabilitySettings revision={capabilitiesRevision} />
-			<RuleExtensionSettings revision={capabilitiesRevision} />
-			<CapabilityGovernance revision={capabilitiesRevision} />
+			{/* What only some need: the AI's capability packages, the CSV rules an AI proposed, grants and their audit. */}
+			<Fold id="plugins-advanced" cards={['capability-packages', 'rule-extensions', 'capabilities']}>
+				<CapabilitySettings revision={capabilitiesRevision} />
+				<RuleExtensionSettings revision={capabilitiesRevision} />
+				<CapabilityGovernance revision={capabilitiesRevision} />
+			</Fold>
 		</>
 	);
 }
@@ -131,7 +135,7 @@ function CapabilitySettings({ revision }: { revision: number }) {
 	}
 
 	return (
-		<section className="mt-4 border-t pt-3" aria-label={t('AI 能力包')}>
+		<section className="grid gap-1" aria-label={t('AI 能力包')} data-settings-card="capability-packages">
 			<h3 className="px-2 text-(length:--retainnote-fs-ui) font-medium">{t('AI 能力包')}</h3>
 			{listed && !listed.canManage && <p className="px-2 pt-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('能力包只能在这台 Mac 上设置')}</p>}
 			{listed?.packages.length === 0 && <p className="px-2 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有已注册的能力包')}</p>}

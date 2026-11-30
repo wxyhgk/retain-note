@@ -81,10 +81,10 @@ function foundLine(run: ReachRun | null, running: boolean): string {
 }
 
 const WEEKDAYS = () => [t('周日'), t('周一'), t('周二'), t('周三'), t('周四'), t('周五'), t('周六')];
-const NO_MODEL = () => t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），没有就什么都不做。');
+const NO_MODEL = () => t('还没有便宜的模型（见这一页开头），先不做。');
 
 /**
- * 设置 › AI › 简报和推荐 (server/notify/daily-brief.mjs, interest-finder.mjs): 每天简报, on or off, when, what it does
+ * 设置 › 自动帮你做 › 每天简报和论文推荐 (server/notify/daily-brief.mjs, interest-finder.mjs): 每天简报, on or off, when, what it does
  * when there is nothing new; 找你可能感兴趣的, on or off, when, how often, the directions it looks in (those it made of
  * the memory and the notes, each taken out; the author's own, added and taken out), where it looks. Each: how its last
  * run went (what went wrong in red), one now, the latest kept read here.
@@ -154,7 +154,7 @@ export function BriefSettings() {
 			)}
 
 			{found && (
-				<section className="grid gap-2 border-t border-border pt-5">
+				<section className="grid gap-2 border-t border-border pt-5" data-settings-card="found">
 					<Row id="found-on" title={t('找你可能感兴趣的')} about={found.model ? t('按你关心的方向（从记忆和最近改的笔记里总结，加上你自己加的）去 arXiv 找新论文，没看过的交给 {service} 的 {model} 挑出真正相关的几篇（最多 5 篇），每篇一句为什么和你有关，你不在电脑前时发到手机上。', { service: found.model.service, model: found.model.model }) : NO_MODEL()}>
 						<Switch checked={found.on} aria-label={t('找你可能感兴趣的')} onCheckedChange={(on) => changeFound({ on })} />
 					</Row>

@@ -255,7 +255,7 @@
 - **测试**：`tests/e2e/files.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
 
 ### 点文件链接打开
-- **怎么用**：正文里指向文件的链接或文件卡片，单击在 RetainNote 里打开，⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法换成哪种打开方式在「设置 › 打开文件」里选。文件面板里双击和单击链接一样。
+- **怎么用**：正文里指向文件的链接或文件卡片，单击在 RetainNote 里打开，⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法换成哪种打开方式在「设置 › 通用 › 更多 › 打开文件」里选。文件面板里双击和单击链接一样。
 - **代码**：`src/retainnote/files/file-open.ts`、`src/retainnote/shell/dialogs/FileOpenSettings.tsx`
 - **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-cards.spec.ts`
 
@@ -280,12 +280,12 @@
 - **测试**：`tests/e2e/drive.spec.ts`；`src/retainnote/server/drive/drive.test.mjs`
 
 ### 文件检查
-- **怎么用**：设置 › 维护 › 文件检查：列出所有页面里没用到的图片和附件（一个个或勾几个「移到回收站」，先问一句），和页面引用了却找不到的文件（「去看」打开那一页停在引用处）。从来不自己删。
+- **怎么用**：设置 › 诊断 › 文件检查（标签）：列出所有页面里没用到的图片和附件（一个个或勾几个「移到回收站」，先问一句），和页面引用了却找不到的文件（「去看」打开那一页停在引用处）。从来不自己删。
 - **代码**：`src/retainnote/shell/dialogs/FilesCheckSettings.tsx`、`src/retainnote/server/files/files-check.mjs`
 - **测试**：`tests/e2e/files.spec.ts`；`src/retainnote/server/files/files-check.test.mjs`
 
 ### 存储占用
-- **怎么用**：设置 › 维护 › 存储占用：页面正文、图片附件、历史版本、AI 对话、小程序、回收站、缓存各占多少，和最大的 15 个文件。只看，不删东西。
+- **怎么用**：设置 › 诊断 › 存储占用（标签）：页面正文、图片附件、历史版本、AI 对话、小程序、回收站、缓存各占多少，和最大的 15 个文件。只看，不删东西。
 - **代码**：`src/retainnote/shell/dialogs/StorageSettings.tsx`、`src/retainnote/server/system/storage-use.mjs`
 - **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/system/storage-use.test.mjs`
 
@@ -302,7 +302,7 @@
 - **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`
 
 ### 终端里点路径打开
-- **怎么用**：终端输出里的路径（可以带行号，如 `a.py:12:3`）和网址，鼠标移上去有下划线，点一下打开：网址在浏览器里开，笔记里的文件按「设置 › 打开文件」在 RetainNote 里开，资料库的文件在资料库里显示；笔记和资料库以外的不开。
+- **怎么用**：终端输出里的路径（可以带行号，如 `a.py:12:3`）和网址，鼠标移上去有下划线，点一下打开：网址在浏览器里开，笔记里的文件按「设置 › 通用 › 更多 › 打开文件」在 RetainNote 里开，资料库的文件在资料库里显示；笔记和资料库以外的不开。
 - **代码**：`src/retainnote/panels/terminal-links.ts`
 - **测试**：`tests/e2e/terminal-links.spec.ts`
 
@@ -351,37 +351,50 @@
 ## 设置
 
 ### 设置窗口
-- **怎么用**：工作区菜单 →「设置」：左边一列分组（偏好、AI、连接、扩展、维护），顶上能搜索设置（中英文关键词都行，回车跳到第一个），右边是选中的那一页。
-- **代码**：`src/retainnote/shell/dialogs/SettingsDialog.tsx`
+- **怎么用**：工作区菜单 →「设置」：左边一列六页，不分组：通用、AI、自动帮你做、连接、插件，「诊断」在最下面；右边是选中的那一页，顶上一句话说这页管什么。每页先放开关、再放列表，少用的收在「高级」或「更多」里（点开才有）。
+  - **通用**：语言（一行）、外观、编辑；「更多」里是打开文件。
+  - **AI**：左边列出各个 AI，底下是通用（新对话默认用；「更多」里是重启后接着做）、识别图片、按意思搜、用量、接入更多 AI。
+  - **自动帮你做**：顶上说明这些都要先有便宜的模型（在「AI」里给 Claude Code 或 pi 填了 DeepSeek 的 API key；只登录 DeepSeek 账号不算），下面是记忆的三个开关和「管理记忆…」、对话整理、每天简报和论文推荐。
+  - **连接**：QQ 和主动消息（几类提醒、离开多久、免打扰在「更多」里）、其他设备访问、Notion。
+  - **插件**：插件开关；「高级」里是 AI 能力包、CSV 规则扩展、能力授权与审计。
+  - **诊断**：文件检查、存储占用、出错记录三个标签。
+- **搜索**：顶上的搜索找的是一张张卡片（「免打扰」「重启后接着做」「CSV」……，中英文关键词都行），↑↓ 选、回车跳过去：换到那一页，收着的打开，那张卡片框一下。Esc 清空搜索。
+- **别处打开设置**：出错卡片的「模型和账号」、欢迎页的几种连法、⌘K 按意思搜、Notion 导入等，用的还是以前的名字（`ai-models`、`ai-search`、`notion`、`upkeep-errors`……），会落到新的那一页的那张卡片上（`src/retainnote/shell/dialogs/settings-registry.ts`）。
+- **代码**：`src/retainnote/shell/dialogs/SettingsDialog.tsx`、`settings-registry.ts`（几页、每张卡片、旧名字落在哪；借了 Open Vetta 的做法，见 `THIRD_PARTY_NOTICES.md`）、`settings-parts.tsx`（卡片、「高级」「更多」、标签）
 - **测试**：`tests/e2e/settings.spec.ts`
 
+### 记忆窗口
+- **怎么用**：记忆自己一个窗口：⌘K `>记忆`、AI 面板里「记下了」卡片的「查看记忆」、夜里整理后的提示「看看」、设置 › 自动帮你做 › 记忆 ›「管理记忆…」都打开它。上面是上次整理怎么样和「现在整理」，再是整理的建议（同意、不要），然后一条条的记忆、改动记录、已归档。三个开关（让 AI 记东西、对话后问要不要记住偏好、每天夜里整理）在设置里，窗口右上角「记忆的开关」点过去。
+- **代码**：`src/retainnote/shell/dialogs/MemorySettings.tsx`（`MemoryDialog`）、`MemorySwitches.tsx`、`ask.ts`（`openMemory`）
+- **测试**：`tests/e2e/memory.spec.ts`、`tests/e2e/agent-memory.spec.ts`
+
 ### 外观：亮色、暗色、跟随系统
-- **怎么用**：设置 › 外观选「亮色」「暗色」或「跟随系统」，马上生效，独立窗口、小程序和博客页面一起变；⌘K `>切换亮色 / 暗色` 一下切换。别的设备上只能看不能改。
+- **怎么用**：设置 › 通用 › 外观选「亮色」「暗色」或「跟随系统」，马上生效，独立窗口、小程序和博客页面一起变；⌘K `>切换亮色 / 暗色` 一下切换。别的设备上只能看不能改。
 - **代码**：`src/retainnote/shell/dialogs/ThemeSettings.tsx`、`src/retainnote/common/appearance.ts`、`src/retainnote/server/appearance-settings.mjs`
 - **测试**：`tests/e2e/theme.spec.ts`；`src/retainnote/server/routes/settings-appearance.test.mjs`
 
 ### 正文字号
-- **怎么用**：设置 › 外观 › 正文字号，14 到 20（默认 16），只改页面正文的字，侧栏菜单不变；整个窗口放大缩小用 Mac 应用的 ⌘= ⌘-。
+- **怎么用**：设置 › 通用 › 外观 › 正文字号，14 到 20（默认 16），只改页面正文的字，侧栏菜单不变；整个窗口放大缩小用 Mac 应用的 ⌘= ⌘-。
 - **代码**：`src/retainnote/common/text-size.ts`、`src/retainnote/shell/dialogs/ThemeSettings.tsx`
 - **测试**：`tests/e2e/theme.spec.ts`
 
 ### 编辑偏好
-- **怎么用**：设置 › 编辑：打字时自动配对括号和引号、中英文之间自动加空格，两个开关，马上生效。
+- **怎么用**：设置 › 通用 › 编辑：打字时自动配对括号和引号、中英文之间自动加空格，两个开关，马上生效。
 - **代码**：`src/retainnote/shell/dialogs/EditingSettings.tsx`、`src/retainnote/common/typing-settings.ts`
 - **测试**：`tests/e2e/editor-input.spec.ts`
 
 ### 语言
-- **怎么用**：设置 › 语言，选一种或「跟随系统」，选了就生效，存在本机；服务器说的话（比如出错原因）也按这个语言。
+- **怎么用**：设置 › 通用 › 语言（最上面一行），选一种或「跟随系统」，选了就生效，存在本机；服务器说的话（比如出错原因）也按这个语言。
 - **代码**：`src/retainnote/shell/dialogs/LocaleSettings.tsx`、`src/retainnote/server/locale-settings.mjs`、`src/retainnote/locale.ts`、`packages/i18n/`
 - **测试**：`tests/e2e/locale.spec.ts`
 
 ### QQ 和主动消息
-- **怎么用**：设置 › 连接 › QQ 和主动消息：绑一个 QQ 机器人（填 AppID 或扫码），你不在电脑前时计算跑完、AI 做完或在等你会发到 QQ，在 QQ 里也能回它。是否「不在」看 RetainNote 窗口有没有在用。
+- **怎么用**：设置 › 连接 › QQ 和主动消息：绑一个 QQ 机器人（填 AppID 或扫码），你不在电脑前时计算跑完、AI 做完或在等你会发到 QQ，在 QQ 里也能回它。是否「不在」看 RetainNote 窗口有没有在用。什么事发（七类）、离开多久算离开、免打扰在「更多」里，手动填 AppID 和 AppSecret 也收着。
 - **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`
 - **测试**：`tests/e2e/reach.spec.ts`
 
 ### 出错记录
-- **怎么用**：设置 › 维护 › 出错记录：RetainNote 页面里没被处理的错误，最近的在前，点开看调用栈、在哪个页面、什么浏览器；「复制全部」贴给 AI 查，「清空」先问一句。
+- **怎么用**：设置 › 诊断 › 出错记录（标签）：RetainNote 页面里没被处理的错误，最近的在前，点开看调用栈、在哪个页面、什么浏览器；「复制全部」贴给 AI 查，「清空」先问一句。
 - **代码**：`src/retainnote/shell/dialogs/ErrorsSettings.tsx`、`src/retainnote/common/page-errors.ts`、`src/retainnote/server/system/page-errors.mjs`
 - **测试**：`tests/e2e/safe-start.spec.ts`；`src/retainnote/server/system/page-errors.test.mjs`
 
@@ -437,7 +450,7 @@
 ## 其他设备访问
 
 ### 别的电脑和 iPad 用这台 Mac 上的 RetainNote
-- **怎么用**：Mac 上设置 › 其他设备访问，打开开关，下面列出局域网和 Tailscale 的地址；「配对一台设备」出二维码和配对码（几分钟内有效，只能用一次）。别的电脑浏览器打开地址、核对证书指纹、输配对码；iPad 用 RetainNote 的 App 扫码。配对过的设备列在下面，可以「移除」；开关、配对、移除只能在 Mac 上做。
+- **怎么用**：Mac 上设置 › 连接 › 其他设备访问，打开开关，下面列出局域网和 Tailscale 的地址；「配对一台设备」出二维码和配对码（几分钟内有效，只能用一次）。别的电脑浏览器打开地址、核对证书指纹、输配对码；iPad 用 RetainNote 的 App 扫码。配对过的设备列在下面，可以「移除」；开关、配对、移除只能在 Mac 上做。
 - **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
 - **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
 
@@ -449,7 +462,7 @@
 ## 半成品
 
 ### 别的语言
-- **怎么用**：设置 › 语言的开关、`t()` 和翻译表的路子都做好了，但现在只有中文一种（`packages/i18n/locales/index.mjs` 里没有登记别的语言），选单里只有「跟随系统」和「中文」。
+- **怎么用**：设置 › 通用 › 语言的开关、`t()` 和翻译表的路子都做好了，但现在只有中文一种（`packages/i18n/locales/index.mjs` 里没有登记别的语言），选单里只有「跟随系统」和「中文」。
 - **代码**：`packages/i18n/locales/index.mjs`、`src/retainnote/shell/dialogs/LocaleSettings.tsx`
 - **测试**：`tests/e2e/locale.spec.ts`
 

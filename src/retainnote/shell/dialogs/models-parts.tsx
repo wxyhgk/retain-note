@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 
-// What the forms of 设置 › AI › 模型和账号 share (ModelsSettings.tsx, PiSettings.tsx): a field with its label, what a
+// What the forms of 设置 › AI share (ModelsSettings.tsx, PiSettings.tsx): a field with its label, what a
 // save or a check said, where a key is got, an account's login. Styled by ai-panel.css's .ai-sheet rules.
 
 /** The logins, with the project's own Claude Code and Codex (their commands as the dependencies install them). */

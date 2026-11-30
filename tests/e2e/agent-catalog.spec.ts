@@ -19,7 +19,7 @@ async function openCatalog(page: Page) {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai-models"]').click();
+	await dialog.locator('nav [data-section="ai"]').click();
 	await dialog.locator('[data-config-key="catalog"]').click();
 	const catalog = dialog.locator('#agents-catalog');
 	await expect(catalog).toBeVisible();

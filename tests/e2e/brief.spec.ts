@@ -69,7 +69,7 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		writeFileSync(settingsFile(), JSON.stringify({ ...saved, interestFinder: { arxivUrl: stand.arxiv } }));
 
 		await workspaceMenu(page, 'open-settings');
-		await page.locator('#settings-dialog nav [data-section="ai-brief"]').click();
+		await page.locator('#settings-dialog nav [data-section="auto"]').click();
 		const shown = page.locator('#settings-ai-brief #brief-settings');
 		await expect(shown).toBeVisible();
 

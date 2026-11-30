@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-import { openFunction, openRetainNote, openSettings } from './retainnote.ts';
+import { openFunction, openFold, openRetainNote, openSettings } from './retainnote.ts';
 
 test('a persisted CSV batch is shared by the app and the same Pi conversation after the window closes', async ({ page }) => {
 	test.skip(process.env.E2E_ISOLATED !== '1' || process.env.E2E_RUNTIME_CONTROLS !== '1', 'Requires the in-process Pi and a local model fixture.');
@@ -107,6 +107,8 @@ test('a persisted CSV batch is shared by the app and the same Pi conversation af
 		expect(await checkedInApp.json()).toEqual(report?.result);
 
 		const settings = await openSettings(page, 'plugins');
+		// Under 高级.
+		await openFold(page, 'plugins-advanced');
 		const toggle = settings.getByRole('switch', { name: '启用能力包 app.research-csv' });
 		await expect(toggle).toBeChecked();
 		await toggle.click();

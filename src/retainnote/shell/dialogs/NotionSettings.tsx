@@ -11,7 +11,7 @@ import { Actions, errorText, Status } from './Frame';
 const whom = (shown: NotionShown) => t('已连上 Notion：{workspace}（集成「{name}」）', { workspace: shown.workspace || t('工作区'), name: shown.name || 'Notion' });
 
 /**
- * 设置 › Notion: the key of an internal integration of the author's (notion.so › 集成), kept on this machine; how to
+ * 设置 › 连接 › Notion: the key of an internal integration of the author's (notion.so › 集成), kept on this machine; how to
  * make one and share pages with it; whether it works. The key is written, never read back.
  */
 export function NotionSettings() {

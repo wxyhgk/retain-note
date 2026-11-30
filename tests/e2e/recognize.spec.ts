@@ -65,6 +65,8 @@ test('a picture read as a formula: AI 设置 asked for first, the formula comes 
 	const dialog = page.locator('#settings-dialog');
 	await expect(dialog).toBeVisible();
 	await expect(dialog.locator('#ai-settings-reason')).toContainText('识别图片要用大模型');
+	// openAiSettings(why): 设置 › AI › 识别图片.
+	await expect(dialog.locator('[data-config-key="ai-vision"]')).toHaveAttribute('aria-current', 'true');
 	await dialog.locator('#ai-provider').selectOption('anthropic');
 	await expect(dialog.locator('#ai-workspace')).toBeVisible();
 	await dialog.locator('#ai-provider').selectOption('openai');

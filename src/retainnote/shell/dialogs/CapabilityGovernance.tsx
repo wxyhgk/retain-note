@@ -14,7 +14,6 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 	const [status, setStatus] = useState({ text: '', error: false });
 	const [minutes, setMinutes] = useState(15);
 	const [now, setNow] = useState(Date.now);
-	const [expanded, setExpanded] = useState(false);
 	useEffect(() => {
 		const ready = () => setToken(desktopBridge()?.reviewToken ?? null);
 		window.addEventListener('retainnote-review-ready', ready);
@@ -24,12 +23,13 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 		};
 	}, []);
 	useEffect(() => {
-		if (!expanded || !grants?.grants.some(({ expiresAt }) => expiresAt !== null && expiresAt > Date.now())) return;
+		if (!grants?.grants.some(({ expiresAt }) => expiresAt !== null && expiresAt > Date.now())) return;
 		const timer = window.setInterval(() => setNow(Date.now()), 1000);
 		return () => window.clearInterval(timer);
-	}, [expanded, grants, now]);
+	}, [grants, now]);
+	// Drawn only while 设置 › 插件 › 高级 is open (ui/collapsible: shut, it is not on the page): read as it is drawn.
 	useEffect(() => {
-		if (expanded) void refresh();
+		void refresh();
 	}, [revision]);
 
 	async function refresh(id?: string, duration = 0) {
@@ -50,13 +50,9 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 	}
 
 	return (
-		<details className="mt-4 border-t px-2 pt-3" onToggle={(event) => {
-			const open = event.currentTarget.open;
-			setExpanded(open);
-			if (open) void refresh();
-		}}>
-			<summary className="cursor-pointer text-(length:--retainnote-fs-ui) font-medium">{t('能力授权与审计')}</summary>
-			<div className="mt-2 grid gap-2 text-(length:--retainnote-fs-body)">
+		<section className="grid gap-2 px-2" aria-label={t('能力授权与审计')} data-settings-card="capabilities">
+			<h3 className="text-(length:--retainnote-fs-ui) font-medium">{t('能力授权与审计')}</h3>
+			<div className="grid gap-2 text-(length:--retainnote-fs-body)">
 				<div className="flex flex-wrap items-center gap-2">
 					<Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>{t('刷新')}</Button>
 				</div>
@@ -84,6 +80,6 @@ export function CapabilityGovernance({ revision = 0 }: { revision?: number }) {
 				].filter(Boolean).join(' · ')).join('\n') || t('没有匹配的审计记录')}</pre>}
 				<Status id="capability-governance-status" {...status} />
 			</div>
-		</details>
+		</section>
 	);
 }

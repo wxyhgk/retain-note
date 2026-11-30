@@ -62,7 +62,7 @@ test('after two starts that did not finish, the next is safe by itself', async (
 	await expect(page.locator('#safe-mode-bar')).toHaveCount(0);
 });
 
-test('出错记录: an error nothing caught is told to the server once, counted again, shown in 设置 › 维护, copied, cleared', async ({ page }) => {
+test('出错记录: an error nothing caught is told to the server once, counted again, shown in 设置 › 诊断, copied, cleared', async ({ page }) => {
 	await openRetainNote(page);
 	await page.request.delete('/api/retainnote/page-errors');
 	// Thrown from the same place of the code (a stack as a file's: the same in each load of the page).
