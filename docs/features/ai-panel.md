@@ -1,0 +1,534 @@
+# AI 面板
+
+右边的 AI 面板、「AI 问答」整页、单独的 AI 窗口，以及文章、终端、资料库里通往 AI 的入口。接哪家 AI、账号和模型怎么设，见 [ai-setup.md](ai-setup.md)。
+
+面板的代码主要在 `src/retainnote/ai/panel/`：`AiPanel.tsx`（顶栏）、`Composer.tsx`（输入框）、`Transcript.tsx`（对话）、`panel-state.ts`（状态和动作）。
+
+## 打开和摆放
+
+### 显示方式：侧栏、悬浮、全屏、新窗口
+- **怎么用**：面板右上角「显示方式」按钮，选侧栏（右边的 AI 页签）、悬浮（浮在 RetainNote 上面，拖顶栏移动、拖边和角改大小，下次还在那里）、全屏（就是「AI 问答」），或新窗口（AI 变成单独的窗口，关掉后回到 RetainNote 里）。
+- **代码**：`src/retainnote/common/layout-menu.ts`（`layoutItems`）、`src/retainnote/ai/ai-float.ts`（`aiFloatingBox`）、`src/retainnote/wiring/ai-chat.ts`、`src/retainnote/windows/window-main.ts`
+- **测试**：`tests/e2e/chat-page.spec.ts`
+
+### AI 问答（整页）
+- **怎么用**：左边栏上方在「页面」和「AI 问答」之间切换：AI 面板本身挪到中间、放宽，左边列出所有对话；切回「页面」，面板回到右边。地址里带着 `?chat=…`，刷新后还是这个对话。
+- **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）
+- **测试**：`tests/e2e/chat-page.spec.ts`
+
+### 单独的 AI 窗口
+- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。
+- **代码**：`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`
+- **测试**：`tests/e2e/chat-page.spec.ts`
+
+### 顶栏
+- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「模型和账号」）。
+- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 新对话，空的不留
+- **怎么用**：点「新对话」开一个新的；一句话都没说的对话不进列表，也不存下来，不会留下一堆空的「新对话」。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`newConversation`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 它在等你、做完了的提醒
+- **怎么用**：面板不在眼前时，AI 要你批准、问你问题或做完了，AI 页签上出一个黑点，窗口标题前加「● 」，下面弹一句「AI 在等你：…」/「AI 做完了：…」，点「去看看」回到面板；RetainNote.app 在后台时还发到 Mac 的通知中心。
+- **代码**：`src/retainnote/wiring/ai-chat.ts`
+- **测试**：`tests/e2e/ai-subagents.spec.ts`
+
+## 欢迎页
+
+### 欢迎页和建议
+- **怎么用**：还没说话的对话显示问候、几张「能让 AI 做什么」的卡片（总结这一页、帮我写一段、出个主意……），点一下把那句话放进输入框，补完再发；下面是能换的 AI 和一条随机的小提示。
+- **代码**：`src/retainnote/ai/panel/Welcome.tsx`
+- **测试**：`tests/e2e/ai-welcome.spec.ts`
+
+### 还没连上 AI 时
+- **怎么用**：选的 AI 还不能回答（比如没填 key、没登录）时，欢迎页先列出连上 AI 的几种办法，点一个直接打开对应的设置。
+- **代码**：`src/retainnote/ai/panel/Welcome.tsx`
+- **测试**：`tests/e2e/ai-welcome.spec.ts`
+
+## 输入框
+
+### 像文章一样写的输入框
+- **怎么用**：输入框和文章编辑器一样认 Markdown：`$…$` 写的公式当场画出来，加粗、链接照常显示，发出去是原来写的样子。
+- **代码**：`src/retainnote/ai/panel/prompt-editor.ts`（`createPromptEditor`）、`Composer.tsx`（`PromptInput`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 展开、收起输入框
+- **怎么用**：输入框右上角的展开按钮把它放大到面板的大半，写长一点的内容；再点收起；发出去以后自动变回小的。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`PromptInput`）
+- **测试**：`tests/e2e/input-experience.spec.ts`
+
+### @ 提到页面
+- **怎么用**：输入 `@`，列出最近打开的页面，接着打字就搜；↑↓ 选，Enter 或 Tab 定下，变成一个页面链接，跟着这句话告诉 AI；⌫ 一下删掉整个链接。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`naming`、`mention`）、`prompt-editor.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### @ 别的对话
+- **怎么用**：`@` 的列表里，页面后面还有别的对话（标着「对话」）；选了以后输入框上方多一个「对话：…」标签，发出去时那个对话说过的话作为文件交给 AI。也可以把左边列表里的对话直接拖到输入框上。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`chatsDragged`、对话标签）
+- **测试**：`tests/e2e/chat-list-status.spec.ts`
+
+### 当前页面和选中内容的标签
+- **怎么用**：输入框上方的「当前页面」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签上的 × 不带上它；回形针按钮把它们正式附到这条消息上。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Chip`、`SelectionChip`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 从文章边上把块拖给 AI
+- **怎么用**：在文章里选中几块，从左边的把手拖到 AI 面板上，就作为选中的内容交给 AI。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`drop`）、`src/retainnote/wiring/ai-chat.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 粘贴图片
+- **怎么用**：在输入框里粘贴截图或图片，它在输入框上方显示成小图，跟着这句话发给 AI；× 去掉。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`pasted`、图片标签）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 粘贴或拖进文件
+- **怎么用**：把任何文件粘贴或拖进输入框，它变成一个带回形针的标签；发出去时文件存进这个对话的文件夹，AI 被告知在哪里，自己去读。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`filesIn`、`addFiles`）、`src/retainnote/api/conversations.ts`（`keepConversationFile`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 长粘贴变成标签，能看能改
+- **怎么用**：一下粘贴很多行（日志、输出）时，它不铺满输入框，而是一个「粘贴了 N 行」的标签；点开能看全部、直接改，「完成」留下改动，「放回输入框」变回普通文字。你说的话下面这段是折起来的，点开能看。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`PasteChip`）、`paste-label.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/input-experience.spec.ts`
+
+### 插入分子
+- **怎么用**：输入框下面的六边形按钮，选「插入分子」里的一种（比如 SMILES），分子像文章里一样画在输入框里，发出去是它的代码块。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`insertables`）、`prompt-editor.ts`
+- **测试**：`tests/e2e/input-experience.spec.ts`
+
+### / 命令
+- **怎么用**：在开头输入 `/`，列出这个 AI 提供的命令（比如 `/compact`）和 RetainNote 自己的 `/goal`，选一个照原样发出去。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`RETAINNOTE_COMMANDS`、`command`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 对话的目标（/goal）
+- **怎么用**：写 `/goal 把推导写完整` 给这段对话定个目标，之后每一轮都提醒 AI；输入框上方一行灰字「目标：……」，旁边能暂停、继续、×清除。`/goal pause`、`/goal resume`、`/goal clear` 也行。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`GoalLine`）、`src/retainnote/api/conversations.ts`（`setConversationGoal`）
+- **测试**：`tests/e2e/ai-goal-organize.spec.ts`
+
+### ↑ 翻出说过的话
+- **怎么用**：输入框空着时按 ↑，一句句翻出之前说过的话（最近的在先），↓ 往回，最后回到你正在写的；翻出来的改了就是你的新草稿。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`recall`、`keyDown`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 每个对话自己的草稿
+- **怎么用**：写了一半去看别的对话，回来还在；刷新后文字也还在。左边列表里有没发的话的对话标着「草稿」。
+- **代码**：`src/retainnote/ai/panel/panel-drafts.ts`、`src/retainnote/common/chat-drafts.ts`
+- **测试**：`tests/e2e/chat-list-status.spec.ts`
+
+### 随手打字进输入框
+- **怎么用**：点了一下对话里的字（不是按钮、输入框）以后直接打字或粘贴，字进到输入框里，不用先点输入框。
+- **代码**：`src/retainnote/ai/panel/type-to-input.ts`（`typeToInput`）
+- **测试**：`tests/e2e/chat-list-status.spec.ts`
+
+### 用了多少上下文
+- **怎么用**：输入框下面一个小圆圈和百分比，鼠标停上去看用了多少、这次对话花了多少钱；快满时圆圈变深，点一下用 `/compact` 压缩（AI 有这个命令时）。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Usage`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 发送、停下、排队
+
+### 发送和换行、中文输入法
+- **怎么用**：Enter 发送，Shift+Enter 换行；中文输入法正在选字时按 Enter 不会发出去。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`keyDown`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 停下和继续
+- **怎么用**：AI 在做时发送键变成 ■，点它或按 Esc 让它停下；停下以后「已停止」后面有「继续」，点了从停下的地方接着做。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`、`AiPanel.tsx`（Esc）、`Items.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 插话
+- **怎么用**：AI 在做时照样打字，能插话的 AI 按 Enter 就插话，它做完手头这一步就看到；你的话下面标着「插话」。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`、`panel-state.ts`（`steerable`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### 排队要说的话
+- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 取回。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### 输入框下面的状态
+- **怎么用**：连不上 RetainNote 服务器等情况在输入框上方用一句话说明，有「重试」或去设置的按钮；没发出去的话放回输入框，可以再发。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`、`Items.tsx`（`SettingsFix`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 模型、思考强度、权限
+
+### 模型菜单
+- **怎么用**：输入框下面点模型名（或按 ⌘/），打字搜，Enter 选定；换一家 AI 或换模型都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`ModelMenu`）、`model-choice.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 换了 AI 或模型的那条线
+- **怎么用**：换了 AI 或模型以后说的第一句话上面，有一条细线「换成了 某某」。
+- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`SwitchRow`）、`turn-layout.ts`
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`
+
+### 思考强度
+- **怎么用**：输入框下面的「思考」菜单选低、中、高；Shift+Tab 在几档之间换，换了会提示一下。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`EffortMenu`）、`Composer.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 什么要问你
+- **怎么用**：模型菜单里的「权限」一栏选 AI 做事前要不要问你：每步都问、自动改文件（命令要问）、自动（只问危险的）、全部允许、只做计划；Codex 是只读到完全访问四档。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 对话怎么显示
+
+### 回答边来边显示
+- **怎么用**：AI 的回答一边生成一边显示，最后有个小点、新字淡入；模型一次送来一大段（或整段才送来）时也一小段一小段放出来，不一下子跳出整屏。
+- **代码**：`src/retainnote/ai/panel/paced-text.ts`、`Items.tsx`（`Message`）、`src/retainnote/ai/ai-streamdown.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### 思考
+- **怎么用**：AI 的思考折成一行「思考 · 它在想什么」，点开看全部。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Thought`）、`live-title.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 每一轮的标题行
+- **怎么用**：每一轮做完，过程上面有一行「已完成 · 用时 1分3秒」（或「已停止」「失败」），点它整轮的过程收起或展开，回答照样留着；最新一轮先开着，你再说话它就收起。还在做时最后一行是「正在做 · 12秒」。
+- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`）、`turn-layout.ts`
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-subagents.spec.ts`
+
+### 谁答的、用了多少
+- **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
+- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`、`UsagePill`）
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`
+
+### 很长的一句话折起来
+- **怎么用**：你说的很长的话只显示前几行，下面「展开」；展开后「收起」。
+- **代码**：`src/retainnote/ai/panel/fold.ts`、`Items.tsx`（`UserText`）
+- **测试**：`tests/e2e/ai-panel-details.spec.ts`
+
+### 只想了没说
+- **怎么用**：一轮结束 AI 只想了、什么都没说时，对话里说一声，「接着说」让它把想出来的结论说出来。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 压缩上下文
+- **怎么用**：AI 压缩之前的内容时，对话里一行「正在压缩上下文…」，压完是「上下文已压缩」。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Compaction`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 长对话不卡
+- **怎么用**：几百轮的对话打开、滚动、拖面板宽度都和短对话一样快；打开时直接在最后。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`Virtuoso`）、`stick-to-end.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
+
+### 跟到最新、↓ 回到最新
+- **怎么用**：AI 说话时对话一直停在最后；你往上翻了就不再拽回来，右下角出现 ↓，有新内容时带一个点，点它回到最后。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`stick-to-end.ts`、`follow-end.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
+
+### 再打开停在读到的地方
+- **怎么用**：往上翻着看的对话，换到别的再回来，还在原来那一行；期间有了新内容就到最后。
+- **代码**：`src/retainnote/ai/panel/reading-place.ts`
+- **测试**：`tests/e2e/chat-list-status.spec.ts`
+
+### 右边的跳转条
+- **怎么用**：对话右边每句你说的话一道短线，鼠标停上去看那句话，点一下跳过去；⌘⌥[ 和 ⌘⌥] 跳到上一句、下一句。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`ai-rail`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### 这段对话里的提问
+- **怎么用**：右下角一个按钮，打开是这段对话里「我问的」「问问」「AI 问我的」三栏，点一条跳到那里。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`asked-list.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 要点
+- **怎么用**：说过一阵的对话，顶上有一张「要点」卡片：结论、关键数字、用过的命令、踩过的坑、还没解决的；点一条跳到说它的地方，能「更新要点」「复制」。
+- **代码**：`src/retainnote/ai/panel/DigestCard.tsx`、`src/retainnote/api/digest.ts`
+- **测试**：`tests/e2e/chat-digest.spec.ts`
+
+## AI 做事的过程
+
+### 过程收成一行
+- **怎么用**：两次回答之间的思考、读文件、运行命令、改文件合成一行灰字，比如「改了 index.md · 运行了 2 个命令 · 读了 8 个文件」，点开看每一步；正在做时写着当前这一步，文字上有光扫过。
+- **代码**：`src/retainnote/ai/panel/work-label.ts`、`step-groups.ts`、`live-title.ts`、`Shimmer.tsx`、`Transcript.tsx`（`WorkRow`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 每次调用工具一行
+- **怎么用**：运行命令、读文件、搜索、改文件各一行，右边是等待、转圈、✓、✗，跑久了写用时；点开看命令和输出（各有复制按钮，网址能点），改文件看加了和删了的行（+N −M）。退出码不是 0 但不算失败的写成灰色。
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`tool-output.ts`、`tool-words.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### 连着读的文件并成一行
+- **怎么用**：连着读的几个文件并成一行「读了 a.ts、b.ts 等 5 个文件」，点开是每一次读。
+- **代码**：`src/retainnote/ai/panel/read-groups.ts`、`ToolItems.tsx`
+- **测试**：`tests/e2e/ai-panel-docks.spec.ts`
+
+### 计划
+- **怎么用**：AI 列的计划做一项勾一项，更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
+- **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/chat-list-status.spec.ts`
+
+### 子代理
+- **怎么用**：AI 派出去的子代理单独一张卡片，每个一行：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步和最后说的话。（只有 RetainNote 里跑的 pi 有。）
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
+- **测试**：`tests/e2e/ai-subagents.spec.ts`
+
+### 没做完的步骤标「已中断」
+- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）标成灰色的「已中断」，不会一直转圈。
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
+- **测试**：`tests/e2e/ai-subagents.spec.ts`
+
+## AI 问你的
+
+### 要不要允许
+- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话里那里留一行「在输入框上方等你回答」。焦点在卡片上时，回车允许、Esc 拒绝。
+- **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+### AI 问你选哪个
+- **怎么用**：AI 问你问题时是一张带选项的表单，也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。
+- **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`question-keys.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+
+## 改了哪些文件、回退、另开
+
+### 这一轮改了哪些文件，撤销
+- **怎么用**：一轮做完，如果笔记里有文件变了，最后有一行「改了 3 个文件 +12 −3」；点开是每个文件，点文件名看改了什么，「撤销」放回这一轮之前的样子，不止一个时有「全部撤销」。图片、大文件放不回去（按钮是灰的）。
+- **代码**：`src/retainnote/ai/panel/Changes.tsx`、`src/retainnote/api/conversations.ts`（`undoConversationChanges`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`
+
+### 改了开着的文章，做完一起过目
+- **怎么用**：AI 改了你正打开的文章时不打扰你，这一轮做完再把它改的地方逐处标出来，让你接受或拒绝。
+- **代码**：`src/retainnote/wiring/ai-chat.ts`（`heldChanges`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
+
+### 回到这里，改一改再问
+- **怎么用**：你说过的话下面有「回到这里，改一改再问」：先问你这句之后的几轮要不要连同 AI 改过的文件一起退回，退回以后这句话放回输入框，改了再发。插话只有「改一改再问」（放回输入框，不退）。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）、`panel-state.ts`（`rewind`）、`src/retainnote/shell/dialogs/ask.ts`（`askRewind`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 从这里另开对话
+- **怎么用**：AI 的回答下面「从这里另开对话」：复制到这一轮为止的对话另开一个，原来的不动；新对话顶上有「查看另开对话的原消息」回到原来那个。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）、`src/retainnote/api/conversations.ts`（`forkConversation`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 每条消息的按钮
+
+### 回答下面的按钮
+- **怎么用**：回答下面有「插入到页面」「复制」「从这里另开对话」「让另一个 AI 看看」；最新的回答一直显示，之前的回答鼠标移上去才显示。复制好了按钮变成一个勾。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）、`copy-button.tsx`
+- **测试**：`tests/e2e/ai-panel-details.spec.ts`
+
+### 你说的话下面的按钮
+- **怎么用**：你说的话下面有「复制」和「回到这里，改一改再问」；还写着这句话带上了哪些页面、选中内容、文件。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 回答按块拖进文章
+- **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」，拖到文章里就放在那里，点一下放在光标处。
+- **代码**：`src/retainnote/ai/ai-markdown.ts`、`src/retainnote/ai/panel/item-base.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 复制选中的一段回答
+- **怎么用**：在回答里选中一段按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑；只选表格里几格，贴进 Excel 是一张表。
+- **代码**：`src/retainnote/ai/panel/selection-copy.ts`
+- **测试**：`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+
+### 引用回答里的一段
+- **怎么用**：在回答里选中几个字，上面出「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`offerQuote`）、`Composer.tsx`（引用）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 回答里的内容
+
+### 页面链接和悬停卡片
+- **怎么用**：回答和你的话里提到的页面是链接，鼠标停上去出一张卡片（标题、上级页面），点一下打开那一页。
+- **代码**：`src/retainnote/ai/panel/PagePeek.tsx`、`Items.tsx`（`PageChip`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 引用笔记的几行
+- **怎么用**：回答里引用笔记的几行显示成小标签，鼠标停上去看那几行的内容，点一下打开文章跳到那里、标出来。
+- **代码**：`src/retainnote/ai/panel/CitePeek.tsx`、`src/retainnote/ai/cited-lines.ts`
+- **测试**：`tests/e2e/ai-cite.spec.ts`
+
+### 插件的块
+- **怎么用**：回答里的分子、能量图、书签等和编辑器里画得一样，拖进文章就是那种块。
+- **代码**：`src/retainnote/ai/ai-markdown.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 回答里的交互模块
+- **怎么用**：AI 可以在回答里写一个带滑块、按钮的小模块；点里面的按钮会替你对 AI 说一句话，调的值下次说话时告诉 AI；右上角能放大操作；没写完时只显示「正在写交互模块…」。
+- **代码**：`src/retainnote/ai/ai-markdown.ts`、`src/retainnote/ai/panel/panel-state.ts`（`widgetAsked`、`widgetTold`）
+- **测试**：`tests/e2e/ai-widgets.spec.ts`
+
+### 图片和看大图
+- **怎么用**：回答里本机的图、AI 发来的图、它读过的图都显示出来；点一下看大图，← → 换下一张，捏合、⌘滚轮、+ − 0 放大缩小，Esc 关掉。
+- **代码**：`src/retainnote/ai/panel/PictureViewer.tsx`、`picture-gallery.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-find.spec.ts`
+
+### 本轮产物
+- **怎么用**：AI 这一轮生成的文件列在回答下面，能点开预览，也能下载。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Attachment`）、`Transcript.tsx`
+- **测试**：`tests/e2e/chat-attachment.spec.ts`
+
+## 问问和让另一个 AI 看看
+
+### 问问（选中回答里的字单独追问）
+- **怎么用**：选中回答里的一个概念或一句话，点「问问」，旁边弹出小窗，默认问「解释一下这个」，回车或改成自己的问题；可以接着追问。小窗里的问答不进主对话，主对话的 AI 不知道。
+- **代码**：`src/retainnote/ai/panel/Aside.tsx`、`src/retainnote/api/conversations.ts`（`askAside`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 问问的小窗
+- **怎么用**：拖标题栏移动，拖边和角改大小（记住大小），双击标题栏收起或展开；底下「放进对话」把这段问答带到输入框上方，「插入到页面」「复制」照常；Esc 在回答时停下，否则关掉。
+- **代码**：`src/retainnote/ai/panel/Aside.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 问过的问问留在回答下面
+- **怎么用**：问过的回答下面有小标签「问问「质量」2」，点一下重新打开那个小窗，之前问的都在，可以接着问；重启后也在。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 让另一个 AI 看看
+- **怎么用**：回答下面的眼睛按钮，选一个模型，它只看不改地检查这条回答，结果在问问那样的小窗里；看完的意见留在回答下面，你下一句话会自动带给主 AI（标着「带上了 某某 的意见」）。
+- **代码**：`src/retainnote/ai/panel/Aside.tsx`、`Items.tsx`（`Opinion`）、`ModelMenu.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+## 出错、重试、额度
+
+### 出错的卡片
+- **怎么用**：没做完时显示一张卡片，红字写原因，下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」（打开模型菜单）、「模型和账号」。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 等待重试
+- **怎么用**：模型没回应、自动重试时显示「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。
+- **代码**：`src/retainnote/ai/panel/RetryNotice.tsx`
+- **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+
+### 额度用完
+- **怎么用**：订阅或服务额度用完时，输入框上方一张卡片「额度用完了 · 14:00 恢复」，「到点自动接着做」默认勾着，到点自己接着做；「换个模型」马上换一个接着做。
+- **代码**：`src/retainnote/ai/panel/Docks.tsx`、`src/retainnote/api/conversations.ts`（`setLimitAuto`）
+- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
+
+### 重启后接着做
+- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 高级里可以关）。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）
+- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
+
+## 在对话里找
+
+### ⌘F 在这段对话里找
+- **怎么用**：焦点在 AI 面板里按 ⌘F，上方出查找框，写着第几处/一共几处；↩/↓ 下一处，⇧↩/↑ 上一处，收起的轮次、过程、思考会自己打开；Esc 关掉。
+- **代码**：`src/retainnote/ai/panel/FindBar.tsx`、`chat-find.ts`
+- **测试**：`tests/e2e/ai-panel-find.spec.ts`
+
+## 对话记录和列表
+
+### 对话记录菜单
+- **怎么用**：顶栏的「对话记录」列出别的对话（AI、时间、在不在做），点一个接着聊；上面还有「搜索对话…」「定时任务…」「导入其他 AI 的对话…」，最下面「删除这个对话」（先问你）。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`history`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 搜索对话
+- **怎么用**：在所有对话的标题、你说的话和 AI 的回答里找，空格隔开的词都要有；每个对话下面列出找到的句子，词加粗，↑↓ 选，Enter 打开。
+- **代码**：`src/retainnote/shell/dialogs/ChatSearchDialog.tsx`、`src/retainnote/api/conversations.ts`（`searchConversations`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 对话存成页面、重启后还在
+- **怎么用**：说过话的对话存在笔记文件夹的 `chats/` 里，一个对话一个文件夹，有一页能读的 `index.md`；重启后打开还是原来的样子，接着说 AI 还记得。
+- **代码**：`src/retainnote/api/conversations.ts`（`pageConversation`、`followConversation`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
+
+### 左边的对话列表
+- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。
+- **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`、`chat-list.ts`
+- **测试**：`tests/e2e/chat-folders.spec.ts`
+
+### 每个对话现在怎样
+- **怎么用**：列表里每个对话右边写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间；文件夹右边的小点是里面最要紧的那个。
+- **代码**：`src/retainnote/shell/chat-status.ts`、`chat-seen.ts`、`ChatList.tsx`
+- **测试**：`tests/e2e/chat-list-status.spec.ts`
+
+### 改名、置顶、归档、删除
+- **怎么用**：右键或「···」菜单：重命名（也可以 F2、双击）、置顶、归档、移到…、删除；删除和归档后列表下面有「撤销」，过一会儿才真删。
+- **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-list.ts`
+- **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/chat-page.spec.ts`
+
+### 对话文件夹
+- **怎么用**：新建文件夹（可以套子文件夹）把对话分组；「移到…」按路径找文件夹或直接新建；也可以拖进拖出，⌘/⇧ 多选一起移；文件夹上的「＋」在里面新建对话；删除文件夹不删对话，里面的移到上一层。
+- **代码**：`src/retainnote/shell/ChatList.tsx`、`ChatFolderPicker.tsx`、`src/retainnote/api/library.ts`
+- **测试**：`tests/e2e/chat-folders.spec.ts`
+
+### AI 自动起标题和归类
+- **怎么用**：对话停下一阵后，便宜的模型给它起一个好认的标题、放进合适的文件夹（标着「AI 放的」，右键「撤销 AI 的归类」）；选「先问我」时，建议的文件夹显示在对话下面，「放进」或「不用」。
+- **代码**：`src/retainnote/api/chat-tidy.ts`、`src/retainnote/shell/ChatList.tsx`
+- **测试**：`tests/e2e/chat-tidy.spec.ts`、`tests/e2e/chat-folders.spec.ts`
+
+### 导入其他 AI 的对话
+- **怎么用**：「对话记录 › 导入其他 AI 的对话…」列出这台电脑上 Claude Code、Codex、pi、OpenCode 的会话（按项目文件夹分），勾上导入，导进来的能接着说，再导不会重复。
+- **代码**：`src/retainnote/shell/dialogs/ImportChatsDialog.tsx`
+- **测试**：`tests/e2e/import-chats.spec.ts`
+
+## 整理、记住、定时
+
+### 整理成笔记
+- **怎么用**：顶栏「··· › 整理成笔记」，选怎么整理（摘要、详细、问答）和放在哪个页面下面，「开始整理」后 AI 在一个新对话里把这段对话写成一篇笔记，写完提示你打开。
+- **代码**：`src/retainnote/shell/dialogs/OrganizeDialog.tsx`、`src/retainnote/ai/panel/conversation-words.ts`、`panel-state.ts`（`organize`）
+- **测试**：`tests/e2e/ai-goal-organize.spec.ts`
+
+### 记住这条？
+- **怎么用**：你在对话里说了「以后都……」这类偏好，这一轮之后出一张灰色小卡片「记住这条？」，下面是你的原话，点「记住」写进偏好文件，「不用」收起；AI 自己记下的显示「记下了」，可以撤销。
+- **代码**：`src/retainnote/ai/panel/MemoryItems.tsx`
+- **测试**：`tests/e2e/memory-suggest.spec.ts`
+
+### 定时任务
+- **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」。
+- **代码**：`src/retainnote/shell/dialogs/AutomationsDialog.tsx`、`src/retainnote/ai/automations/schedule-rules.ts`、`src/retainnote/ai/panel/Items.tsx`（`QuietAnswer`）
+- **测试**：`tests/e2e/automations.spec.ts`
+
+## 别处的「问 AI」
+
+### 页面菜单：问这篇、问选中内容
+- **怎么用**：文章右上角的页面菜单里「问这篇」把这页附给 AI 面板；选中了内容时还有「问选中内容」，连那几行一起附上。
+- **代码**：`src/retainnote/wiring/pages.ts`、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 正文里的 AI 改写（⌘J）
+- **怎么用**：选中一段（或光标在某段里）按 ⌘J，或点选中工具栏、块菜单里的「AI 改写」，在小框里写要求或选现成的（更通顺、更简洁、扩写、改错字、翻译、改成要点）；结果在原处逐处标出来，接受或拒绝，不满意「重试」，写的时候 Esc 停下。
+- **代码**：`src/retainnote/ai/inline-ai.ts`、`src/retainnote/wiring/editor-ai.ts`（`askAI`）、`src/retainnote/editor/block-menu.ts`
+- **测试**：`tests/e2e/inline-ai.spec.ts`、`tests/e2e/block-menu.spec.ts`
+
+### 正文里的 AI 续写（空行按空格）
+- **怎么用**：在空行上按空格，弹出同样的小框（接着写下一段、写小结、列要点、举个例子，或自己写），AI 写的内容放在这一行，照样逐处过目。
+- **代码**：`src/retainnote/ai/inline-ai.ts`
+- **测试**：`tests/e2e/inline-ai.spec.ts`
+
+### 在终端里问 AI
+- **怎么用**：⌘J 小框最后一项「在终端里问 AI…」：把选中块所在的行和一句问题写进终端，交给终端里的 AI，你补完再发。
+- **代码**：`src/retainnote/ai/inline-ai.ts`（`askInTerminal`）、`src/retainnote/wiring/editor-ai.ts`
+- **测试**：`tests/e2e/terminal.spec.ts`
+
+### 终端里选几行问 AI
+- **怎么用**：在终端里选中几行，右下出「问 AI」，点了 AI 面板打开，输入框上方多一个「终端 · 第 120–180 行」，跟着你下一句话一起发。
+- **代码**：`src/retainnote/panels/terminal.ts`、`src/retainnote/panels/terminal-links.ts`（`terminalPaste`）
+- **测试**：`tests/e2e/terminal-links.spec.ts`
+
+### 资料库里的文件问 AI
+- **怎么用**：资料库里文件的菜单「问 AI」（标着「终端」）：打开终端，把这个文件和它的文字在哪里写进去，交给终端里的 AI。
+- **代码**：`src/retainnote/files/drive/drive-state.ts`、`src/retainnote/wiring/drive.ts`（`askAI`）
+- **测试**：`tests/e2e/drive.spec.ts`
+
+### 计算块问 AI
+- **怎么用**：计算块卡片上和打开后的「问 AI」：把这次运行的程序、结果、文件在哪写进 AI 面板的输入框，后面跟一句按结果问的话，你改一改再发。
+- **代码**：`plugins/job/retainnote/job-block.ts`、`src/retainnote/main.ts`
+- **测试**：`tests/e2e/jobs.spec.ts`
+
+### 文章里的交互模块问 AI
+- **怎么用**：文章里的交互模块点了「问 AI」这类按钮，话放进 AI 面板的输入框，由你决定发不发。
+- **代码**：`src/retainnote/main.ts`、`src/retainnote/ai/panel/panel-state.ts`
+- **测试**：`tests/e2e/ai-widgets.spec.ts`
+
+## 半成品
+
+- **问问只在 AI 回答里**：文章正文里选中文字直接「问问」还没有；文章里的内容现在只能附给 AI 面板（「选中的内容」标签、「问选中内容」）或用 ⌘J。
+- **子代理卡片、插话只对部分 AI**：子代理单独的卡片只有 RetainNote 里跑的 pi 有，Claude Code、Codex 的子代理还收在过程那一行里；不能插话的 AI，在它做事时说的话只能排队。

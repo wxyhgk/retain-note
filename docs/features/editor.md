@@ -1,0 +1,492 @@
+# 编辑器
+
+文章中间那块写字的地方：打字、块、公式、表格、代码、图片、复制粘贴、拖动、查找、阅读、长文章、保存。编辑器是 Milkdown / Crepe（`third_party/milkdown` 是它的 fork），RetainNote 自己的部件在 `src/retainnote/editor/`，不认识 RetainNote 的部件在 `packages/editor-kit/`（AI 面板的输入框也用这一份），公式怎么画在 `packages/math/`。
+
+插件的块（化学、计算任务、数据库、小程序、视频、书签、能量图……）见 [plugins.md](plugins.md)；编辑器里的 AI（空行按空格让 AI 写、⌘J、选中文字的「AI 改写」）见 [ai-panel.md](ai-panel.md)。
+
+## 打字和 Markdown 快捷输入
+
+### Markdown 快捷输入
+- **怎么用**：行首打 `# `、`## ` 是标题，`- `、`1. ` 是列表，`[] ` 是待办，`> ` 是引用，```` ``` ```` 加空格是代码块，单独一行 `---` 是分割线；空的一页写着「写点什么，或输入 / 插入块」。
+- **代码**：`third_party/milkdown`（Crepe 自带的输入规则）、`packages/editor-kit/blocks/block-keys.ts`（`todoInputRule`）、`src/retainnote/editor/block-key-plugins.ts`
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-input.spec.ts`
+
+### 中文输入法下的快捷输入
+- **怎么用**：不用切英文：行首打 `》` 是引用，`【】` 是待办，`···`（反引号那个键）加空格是代码块，`、` 打开斜杠菜单，`【【` 是链接到页面。
+- **代码**：`src/retainnote/editor/typing-rules.ts`（`fullWidthRules`）、`src/retainnote/editor/slash-search.ts`（`SLASH_TRIGGERS`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/typing-cn.spec.ts`
+
+### 边打边变：粗体、斜体、删除线、代码、破折号、省略号
+- **怎么用**：`**粗**`、`*斜*`、`***都***`、`~~删~~`、`` `码` `` 打完收尾的符号就变成样式，后面接着打的字是普通字；`--` 变 —（`C--H`、`--gfn` 这类不变），`...` 变 …；一个 `~` 照样是字。
+- **代码**：`packages/editor-kit/typing/smart-typing.ts`、`packages/editor-kit/typing/smart-input.ts`、`src/retainnote/editor/smart-typing.ts`
+- **测试**：`tests/e2e/editor-input.spec.ts`、`tests/e2e/syntax.spec.ts`、`packages/editor-kit/test/smart-typing.test.ts`
+
+### 括号和引号自动配对
+- **怎么用**：打 `(`、`[`、`{`、`"` 和中文的「『（【《，自动补上另一半，光标在中间；光标所在的一对画成浅色胶囊、右上角有 ⇥，按 Tab 跳出；选中文字再打括号是把它括起来；空的一对里 ⌫ 两个一起删。公式、代码里和输入法正在拼字时不配对。可以在「设置 › 编辑」关掉。
+- **代码**：`packages/editor-kit/typing/smart-typing.ts`（`autoPairsPlugin`）、`src/retainnote/common/typing-settings.ts`、`src/retainnote/shell/dialogs/EditingSettings.tsx`
+- **测试**：`tests/e2e/editor-input.spec.ts`
+
+### 刚变完按 ⌫ 变回原来打的字
+- **怎么用**：上面这些自动变化（还有 `# `、`- `、`[] `、`[文字](地址)`、`| 表头 |` 变表格）刚发生时按一下 ⌫，就还原成你打的字，光标在原处。
+- **代码**：`packages/editor-kit/typing/smart-typing.ts`（`smartBackspacePlugin`）
+- **测试**：`tests/e2e/editor-input.spec.ts`、`packages/editor-kit/test/smart-typing.test.ts`
+
+### 打字时中英文之间自动加空格
+- **怎么用**：「设置 › 编辑」打开后，汉字和英文字母、数字挨着时自动在中间加一个空格（`用B3LYP算` → `用 B3LYP 算`），⌫ 去掉刚加的空格。默认关着。
+- **代码**：`packages/editor-kit/typing/smart-typing.ts`（`autoSpace`）、`src/retainnote/common/typing-settings.ts`
+- **测试**：`tests/e2e/editor-input.spec.ts`
+
+### 整页或选中的一段中英文之间加空格
+- **怎么用**：页面 ⋯ →「中英文之间加空格」，或 ⌘K `>空格`；选中了一段就只改那一段，否则整页；代码、公式、链接地址不动，⌘Z 一步撤回。
+- **代码**：`packages/editor-kit/blocks/cjk-spacing.ts`（`spaceOutCjk`）、`src/retainnote/wiring/pages.ts`、`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/cjk-spacing.spec.ts`、`packages/editor-kit/test/cjk-spacing.test.ts`
+
+### 撤销一步一步来
+- **怎么用**：⌘Z 先撤回刚打的字，再撤回自动变成的标题、列表，再撤回 `#` 本身，不会一下全没；斜杠菜单选了一项后 ⌘Z 还原成打的 `/…`。
+- **代码**：`src/retainnote/editor/typing-rules.ts`（`ruleStepApart`）
+- **测试**：`tests/e2e/typing-cn.spec.ts`、`tests/e2e/formula.spec.ts`
+
+### 链接、行内代码后面接着打是普通字
+- **怎么用**：在链接或 `行内代码` 的末尾接着打字（含输入法打的、粘贴的），字落在它外面，不会被并进链接或代码里。
+- **代码**：`src/retainnote/editor/block-key-plugins.ts`（`inlineCodeEnds`）
+- **测试**：`tests/e2e/link-ends.spec.ts`、`tests/e2e/typing.spec.ts`、`tests/e2e/input-experience.spec.ts`
+
+## 选中文字的工具条和行内样式
+
+### 选中文字的工具条
+- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、上标、下标、按键、行内代码、公式、链接、手绘标注、清除格式。用鼠标拖着选时等松手才出来。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarClear`、`buildToolbarAsk`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`
+
+### 下划线、高亮、上标、下标、按键
+- **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。
+- **代码**：`packages/editor-kit/inline-marks.ts`（`buildToolbarMarks`）、`packages/editor-kit/syntax.ts`
+- **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 清除格式
+- **怎么用**：选中后点工具条最后的「清除格式」，去掉粗体、斜体、删除线、代码这些样式，链接留着。
+- **代码**：`src/retainnote/editor/block-menu.ts`（`buildToolbarClear`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/inline-marks.spec.ts`
+
+### 中文旁边的粗体
+- **怎么用**：`**公制单位（毫米 mm）**微观` 这种紧挨中文标点、汉字的 `**` 也认成粗体（标准 Markdown 不认，星号会露出来），保存时原样写回；斜体只斜英文字母，汉字不硬斜。
+- **代码**：`packages/editor-kit/syntax.ts`（`syntaxPlugins`）
+- **测试**：`tests/e2e/syntax.spec.ts`
+
+### 手绘标注
+- **怎么用**：选中文字，工具条上的标注按钮打开一个面板：十二种手绘样子（圈出、波浪线、荧光笔、方框、打叉……）和几种颜色，点一种就画在字上，再点同一种去掉；跨粗体和普通字也是一处标注，重新打开页面还在。
+- **代码**：`src/retainnote/reading/annotations/`（`annotation-menu.ts`、`annotation-mark.ts`、`annotation-layer.ts`、`remark-annotations.ts`）
+- **测试**：`tests/e2e/reading.spec.ts`
+
+## 斜杠菜单
+
+### 打开斜杠菜单、按拼音和英文找
+- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项写着它是做什么的、Markdown 里怎么写。在列表项里用也行。
+- **代码**：`src/retainnote/editor/slash-search.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 BlockEdit 配置）
+- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
+
+### 斜杠菜单里能插的块
+- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、链接到页面，以及插件的块（数据库、化学、计算……见 [plugins.md](plugins.md)）。
+- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
+- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
+
+## 块：手柄、菜单、选中、移动
+
+### 块的手柄
+- **怎么用**：鼠标放到一块上，左边出现手柄；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。
+- **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
+- **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
+
+### 块菜单
+- **怎么用**：手柄或右键打开：创建副本（⌘D）、上移、下移、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
+- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
+- **测试**：`tests/e2e/block-menu.spec.ts`
+
+### 转换成别的块
+- **怎么用**：块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`）、`packages/editor-kit/blocks/containers.ts`
+- **测试**：`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
+
+### 整块选中
+- **怎么用**：Esc 选中光标所在的块；从页面左边留白拖出框选几块；⇧↑ / ⇧↓ 先选到行首行尾、再扩成整块、继续多选；⇧点另一块选到那里；在一块里拖进另一块也变成整块选中；拖着贴到底边自动滚动。Esc 或 ↩ 回到写字。
+- **代码**：`packages/editor-kit/blocks/block-range.ts`、`packages/editor-kit/blocks/block-range-drag.ts`（`blockRangePlugin`）、`packages/editor-kit/blocks/block-keys.ts`（`growIntoBlocks`）
+- **测试**：`tests/e2e/block-keys.spec.ts`、`tests/e2e/block-click.spec.ts`、`tests/e2e/block-drag-inside.spec.ts`、`tests/e2e/block-select-inside.spec.ts`、`packages/editor-kit/test/block-range.test.ts`
+
+### 对选中的块：删除、复制、接着打字
+- **怎么用**：选中的块按 ⌫ 删除，右键菜单一起复制、删除、转换；不小心打了一个字，它写在选中的块后面，块不丢；按 Tab、⇧Tab 焦点留在编辑器里。
+- **代码**：`packages/editor-kit/blocks/block-range.ts`（`blockRangeKey`）、`src/retainnote/editor/block-key-plugins.ts`（`keepTab`）
+- **测试**：`tests/e2e/block-selected.spec.ts`
+
+### ⌘A 先选这一块，再选全部
+- **怎么用**：⌘A 第一下选中这一块的文字，第二下把全部块选中（之后 ⌫ 清空整篇）。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`selectTextblock`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
+
+### 上下移动、创建副本、复制整块
+- **怎么用**：⌘⇧↑ / ⌘⇧↓ 把块（或选中的几块）上移下移，⌘D 在下面放一份副本；什么都没选时 ⌘C / ⌘X 复制或剪切光标所在的整块。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`moveBlocks`、`duplicateBlocks`）、`src/retainnote/editor/block-key-plugins.ts`（`wholeBlockIfNothing`）
+- **测试**：`tests/e2e/block-keys.spec.ts`、`tests/e2e/block-later.spec.ts`、`packages/editor-kit/test/block-keys.test.ts`
+
+### 拖动块
+- **怎么用**：拖手柄移动，选中的几块按住其中任何一块一起拖走；中间一条线显示放在哪；拖到另一块的左右边缘就并排成分栏，按住 ⌥ 是复制；贴近底边自动滚动；放下后光标在它末尾，不留高亮。有序列表的项拖出去还带着编号，段落不会被放进表格的行之间。
+- **代码**：`packages/editor-kit/blocks/block-range-drag.ts`、`packages/editor-kit/blocks/columns-block.ts`、`src/retainnote/editor/block-key-plugins.ts`（`dropCaret`）
+- **测试**：`tests/e2e/block-drag.spec.ts`、`tests/e2e/block-drop.spec.ts`、`tests/e2e/block-drop-more.spec.ts`
+
+### 块边上的 ⌫ ↩ ↑↓
+- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列）；第一行按 ↑ 到标题；点最后一块下面接着写一行（不写就不改文件）；写到底部时光标下面留着空。
+- **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
+- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`
+
+## 标题、列表、引用、提示块、折叠块、分栏
+
+### 标题
+- **怎么用**：`#` 到 `###` 或斜杠菜单；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
+- **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-edges.ts`、`src/retainnote/editor/retainnote-editor.ts`（`withHeadingIds`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
+
+### 折叠标题下面的一节
+- **怎么用**：鼠标放到标题上，左边出现三角，点它折起标题下面到下一个同级标题为止的内容，再点展开；块菜单里也有。折叠只是看的方式，不写进文章，重新打开还折着（记在这个浏览器里）；⌘F 找到折起来的内容会自动展开。
+- **代码**：`packages/editor-kit/blocks/heading-fold.ts`、`src/retainnote/pages/heading-folds.ts`
+- **测试**：`tests/e2e/heading-fold.spec.ts`
+
+### 只看这一节
+- **怎么用**：标题的块菜单「只看这一节」，页面只显示这个标题和它下面的内容，上面一条横栏或 Esc 回到整篇。
+- **代码**：`packages/editor-kit/blocks/heading-fold.ts`、`src/retainnote/editor/block-menu.ts`
+- **测试**：`tests/e2e/heading-fold.spec.ts`
+
+### 标题编号
+- **怎么用**：页面 ⋯ →「标题编号」，标题前面显示 1、1.1 这样的编号，从用到的最高一级开始数；文章里只记一个 `numbered: true`，标题文字不变。
+- **代码**：`packages/editor-kit/blocks/heading-numbers.ts`（`showHeadingNumbers`）、`src/retainnote/wiring/pages.ts`
+- **测试**：`tests/e2e/heading-fold.spec.ts`
+
+### 把一节转成子页面
+- **怎么用**：标题的块菜单「转成子页面」，这一节变成这篇下面的一个新页面，原处留一行指向它的链接；页面树里右键「并入上级页面…」能把它放回来。
+- **代码**：`src/retainnote/editor/split-section.ts`（`headingSection`）、`src/retainnote/wiring/pages.ts`
+- **测试**：`tests/e2e/split-page.spec.ts`、`tests/split-section.test.ts`
+
+### 列表和待办
+- **怎么用**：Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 引用
+- **怎么用**：`> ` 或 `》` 开始；开头 ⌫ 把这一行移出引用；中间的空行 ↩ 是引用里新的一行。
+- **代码**：`src/retainnote/editor/typing-rules.ts`、`packages/editor-kit/blocks/block-edges.ts`
+- **测试**：`tests/e2e/block-edges.spec.ts`
+
+### 提示块
+- **怎么用**：斜杠菜单「提示块」或「转换成」，一个带图标的框；点图标换种类（说明、提示、重要、警告、小心）。文件里写成 `> [!TIP]`，和 GitHub、博客一样。
+- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`
+- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`
+
+### 折叠块
+- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
+- **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
+- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
+
+### 分栏
+- **怎么用**：斜杠菜单「两栏」「三栏」，或把一块拖到另一块的左右边缘；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；「＋」加一栏；空的一栏按 ⌫ 去掉，只剩一栏时内容回到正文。文件里是 `<div class="columns">` 包着 Markdown。
+- **代码**：`packages/editor-kit/blocks/columns-block.ts`（`insertColumns`）、`packages/editor-kit/blocks/touches.ts`（`snapSplit`）
+- **测试**：`tests/e2e/columns.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`packages/editor-kit/test/columns.test.ts`
+
+## 公式
+
+### 行内公式
+- **怎么用**：打 `$` 自带收尾的 `$`，公式照样画在行里，源码在下面浮着的一条里写，那一行不动；打收尾的 `$`、Tab 或回车离开，点公式再打开；想打美元符号按 Esc 去掉收尾的那个（`$5`）；公式后面按 ⌫ 是打开它的源码，不是删掉。⌘⇧E 或斜杠菜单「行内公式」在光标处新建一个（选中了字就把字变成公式）。
+- **代码**：`packages/editor-kit/math/inline-math.ts`、`packages/editor-kit/math/inline/`（`keys.ts`、`capsule.ts`、`typing.ts`）
+- **测试**：`tests/e2e/math-capsule.spec.ts`、`tests/e2e/formula.spec.ts`、`tests/e2e/slash-menu.spec.ts`、`packages/editor-kit/test/inline-math.test.ts`、`packages/editor-kit/test/math-capsule.test.ts`
+
+### 独立公式（公式块）
+- **怎么用**：空行打 `$$` 回车得到空的公式块；一行打完 `$$ x $$` 变成公式，回车到下面新的一段；刚变完按 ⌫ 或 Esc 还原成那一行字。写的时候公式在上、源码在下连成一张卡片，在源码末尾回车两次、Tab 或打 `$$` 离开；方向键经过公式时停在它上面，↩ 打开。
+- **代码**：`packages/editor-kit/math/display-math.ts`、`packages/editor-kit/math/display-fence.ts`、`packages/editor-kit/math/source-popup.ts`、`packages/editor-kit/math/formula-block.ts`
+- **测试**：`tests/e2e/math-capsule.spec.ts`、`tests/e2e/formula.spec.ts`、`tests/e2e/block-edges.spec.ts`
+
+### 边写边画、写错了怎么显示
+- **怎么用**：公式写到哪画到哪；写错时留着上一次画好的样子，源码条的边变红，停手一秒才说哪里错。正在写的公式像 MathLive：光标画在公式里，光标所在的一层有浅底，空位是虚线方框。
+- **代码**：`packages/editor-kit/math/formula-typing.ts`、`packages/editor-kit/math/formula-marks.ts`
+- **测试**：`tests/e2e/formula.spec.ts`、`tests/e2e/math-capsule.spec.ts`、`packages/editor-kit/test/formula-typing.test.ts`
+
+### LaTeX 命令补全和括号配对
+- **怎么用**：在公式源码里打 `\fr` 弹出补全，选 `\frac{}{}`，光标在第一个空里，Tab 跳到下一个 `{}`、没有了就离开；`{` 自带 `}`，空的 `{}` 里 ⌫ 一起删；Esc 只关补全列表。文章自己的宏也在补全里。
+- **代码**：`packages/editor-kit/math/latex-assist.ts`、`packages/editor-kit/math/latex-completion-menu.ts`
+- **测试**：`tests/e2e/formula.spec.ts`、`tests/e2e/math-capsule.spec.ts`、`packages/editor-kit/test/latex-assist.test.ts`
+
+### 公式编号和引用
+- **怎么用**：只给自己写了 `\tag{…}` 的公式编号，不自动编；`\label{…}` 起名，`\eqref{…}`、`\ref{…}` 显示那个编号，和博客上一样。
+- **代码**：`packages/editor-kit/math/equation-numbers.ts`、`packages/math/equations.mjs`
+- **测试**：`tests/e2e/formula.spec.ts`、`packages/math/test/equations.test.ts`
+
+### 宏、化学式、`\text{}` 里的中文
+- **怎么用**：网站自带的宏（`\dd`、`\expval`……）和页面属性 `macros:` 里自定义的命令都能用；`\ce{H2O}` 画化学式（mhchem）；`\text{}` 里可以写中文。
+- **代码**：`packages/math/macros.mjs`、`packages/math/render.ts`（`renderMathHtml`、`useMacros`）、`packages/math/katex-options.mjs`
+- **测试**：`tests/e2e/formula.spec.ts`、`packages/math/test/macros.test.ts`、`packages/math/test/render.test.ts`
+
+### `\( \)` 和 `\[ \]` 写法
+- **怎么用**：`\(…\)`、`\[…\]` 也当公式显示（AI 常这样写）；没改过的段落保存时原样保留这种写法，`$$` 紧贴公式写的也能认出来。
+- **代码**：`packages/editor-kit/math/math-brackets.ts`、`packages/math/plugins/remark-math-brackets.mjs`
+- **测试**：`tests/e2e/formula.spec.ts`、`packages/math/test/math-brackets.test.ts`
+
+### 太长的公式自动断行
+- **怎么用**：比版面宽的独立公式不左右滑动：一串等式在关系符号处换行、等号对齐，长加减式在 `+`、`−` 处换行；还放不下就缩小，最多到 60%，再长才滑动。文章里的 LaTeX 不变。
+- **代码**：`packages/math/line-breaks.mjs`（`breakIntoLines`）、`packages/math/browser/fit-formulas.ts`（`keepFormulasFitted`）
+- **测试**：`tests/e2e/long-formulas.spec.ts`、`tests/e2e/formula-layers.spec.ts`、`packages/math/test/line-breaks.test.ts`
+
+## 表格
+
+### 新建表格
+- **怎么用**：斜杠菜单「表格」；或者一行打 `| 表头 | 表头 |` 按 ↩，变成表格，光标在第一个空格子里（刚变完 ⌫ 还原）。
+- **代码**：`packages/editor-kit/typing/pipe-table.ts`、`third_party/milkdown`（Crepe 的 Table）
+- **测试**：`tests/e2e/editor-input.spec.ts`
+
+### 在格子里写
+- **怎么用**：点格子光标就在点的地方，不会把原来的字整格替换；↩ 或 ⇧↩ 在格子里换行（存成 `<br>`），Tab / ⇧Tab 换格，⌘↩ 离开表格在下面接着写。
+- **代码**：`packages/editor-kit/blocks/table-breaks.ts`（`tableCellBreaks`）、`src/retainnote/editor/retainnote-editor.ts`（`tableKeymap`）
+- **测试**：`tests/e2e/table-lines.spec.ts`
+
+### 行、列的把手和整张表的操作
+- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
+- **代码**：`third_party/milkdown`（Crepe 的 Table，按钮文字在 `src/retainnote/editor/retainnote-editor.ts`）、`packages/editor-kit/blocks/table-actions.ts`
+- **测试**：`tests/e2e/table-lines.spec.ts`
+
+### 拖动列宽
+- **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
+- **代码**：`third_party/milkdown`（preset-gfm 的 table）、`packages/editor-kit/blocks/touches.ts`（`tableColumnSnap`）
+- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 往表格里粘贴几格
+- **怎么用**：从表格、电子表格或几列文字复制一块，贴进表格的某一格，从这一格起一格格替换，表格不会被拆开或变大。
+- **代码**：`src/retainnote/editor/smart-paste.ts`（`clipboardCells`）
+- **测试**：`tests/e2e/typing.spec.ts`
+
+## 代码块
+
+### 代码块
+- **怎么用**：```` ``` ````、`···` 或斜杠菜单「代码」；右上角选语言（可搜）、复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
+- **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
+- **测试**：`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 缩进跟着代码走
+- **怎么用**：代码块里 Tab / ⇧Tab 按这段代码已经用的缩进来（四个空格写的 Python 就是四个），还没有缩进时按语言定。
+- **代码**：`src/retainnote/editor/code-indent.ts`（`codeIndentByContent`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/code-indent.test.ts`
+
+### 代码块显示文章里的文件、另存为文件
+- **怎么用**：代码块里只写一行 `@file ./assets/opt.py`，就显示那个文件的内容（行号、可折叠，`lines=`、`title=` 选显示哪几行和标题，VASP 的 INCAR 这类按博客的方式上色），「编辑」打开文件改。普通代码块的块菜单「另存为文件」把内容存进 `assets/`，原处换成 `@file`。
+- **代码**：`src/retainnote/editor/code-files.ts`（`codeFilePreview`、`saveCodeBlockAsFile`）
+- **测试**：`tests/e2e/code-files.spec.ts`
+
+## 图片和文件
+
+### 插入图片
+- **怎么用**：斜杠菜单「图片」选文件，或把图片粘贴、拖进文章；图片存进这一页的 `img/`，放在段落后面（不会把一句话拆开）；拖进来时先占好位置、弹进来，图注接着就能打。
+- **代码**：`src/retainnote/editor/file-drop.ts`（`articleFileDrop`、`replaceSlashImageItem`）、`src/retainnote/editor/figure-block.ts`
+- **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 图片的工具：对齐、图注、宽度、换图、看大图
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、换一张、看大图（Esc 关）、删除；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
+- **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
+
+### 把文件拖进文章
+- **怎么用**：从 Finder、右栏「文件」或资料库把文件拖进来，拖的时候显示一条虚线说放在哪、旁边一张小卡片；脚本、数据、PDF 成为链接，Word / PPT / Excel 成为卡片，CSV、Excel 的第一张表变成表格，结构文件成为化学块（见 [plugins.md](plugins.md)）；从「文件」栏拖来的不重新上传。
+- **代码**：`src/retainnote/editor/file-drop.ts`、`src/retainnote/editor/editor-touches.ts`、`src/retainnote/files/dropped-files.ts`
+- **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/office.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 文件卡片和句子里的文件链接
+- **怎么用**：单独一行的文件链接显示成卡片：类型图标、名字（太长用 … 收尾，悬停看全名）、是什么、多大，⋯ 里有打开、用默认程序打开、在 Finder 中显示、历史版本、复制路径；写在句子里的前面带一个类型小图标。Word、PowerPoint、Excel 的卡片还显示文件开头。Markdown 里都是普通链接。
+- **代码**：`src/retainnote/editor/article-links.ts`（文件卡片的装饰）、`src/retainnote/editor/office-card-block.ts`（`officeCardPlugins`）
+- **测试**：`tests/e2e/file-cards.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/office.spec.ts`
+
+### 点文件链接打开
+- **怎么用**：单击在 RetainNote 里打开（脚本、文本能改，⌘S 存回文件；PDF、图片、表格、Office 预览），⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法打开成什么在「设置 › 打开文件」里改。⇧ 单击照旧是选字。
+- **代码**：`src/retainnote/editor/file-links.ts`（`openFileLinks`）、`src/retainnote/files/file-open.ts`
+- **测试**：`tests/e2e/file-editor.spec.ts`
+
+### 把网络图片存到本页
+- **怎么用**：页面里有网上的图片时，页面 ⋯（或 ⌘K `>网络图片`）里有「把网络图片存到本页」：每张下载到 `img/`、链接改成本地的；下载不到的保留原网址，⌘Z 一步撤回。
+- **代码**：`src/retainnote/editor/web-pictures.ts`、`src/retainnote/wiring/pages.ts`
+- **测试**：`tests/e2e/web-pictures.spec.ts`
+
+## 链接、引用文献、@
+
+### `[[` 链接到另一页
+- **怎么用**：打 `[[` 或 `【【`（或斜杠菜单「链接到页面」）弹出找页面的框，选一篇插入它的链接；打一个还没有的标题就新建一个子页面；`页面名#` 列出那页的标题，链到某个标题，只打 `#` 是这一页的标题；不选了两个括号照样留着。
+- **代码**：`src/retainnote/editor/article-links.ts`（`linkArticleAt`）
+- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/link-glance.spec.ts`、`tests/e2e/split-page.spec.ts`
+
+### 页面链接显示成页面
+- **怎么用**：一行只有一个指向别的页面的链接时，显示成一个页面（图标、标题跟着那页改名），点它打开；句子里的页面链接前面带页面图标。斜杠菜单「页面」新建子页面并放这样一行。
+- **代码**：`src/retainnote/editor/article-links.ts`（`insertPage`、`articleLinkPlugins`）、`src/retainnote/editor/page-line.ts`
+- **测试**：`tests/e2e/page-block.spec.ts`、`tests/e2e/blocks.spec.ts`
+
+### 点链接、链接的小卡片
+- **怎么用**：点一下链接就打开：网址在浏览器里，文章链接在这里，链到标题的滚到那个标题并闪一下。鼠标停在链接上，下面出现它的地址，旁边有复制、「编辑」（改地址）。
+- **代码**：`src/retainnote/editor/article-links.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 LinkTooltip 配置）
+- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/link-glance.spec.ts`
+
+### 页面链接的预览
+- **怎么用**：鼠标指着指向别的页面的链接停一下，上面出来一张小卡片：那页的标题和开头几行（公式照样画），链到标题的是那个标题下面的字；鼠标离开就没了。
+- **代码**：`src/retainnote/editor/link-preview.ts`
+- **测试**：`tests/e2e/link-glance.spec.ts`
+
+### 加链接：⌘K 和 `[文字](地址)`
+- **怎么用**：选中文字按 ⌘K 给它加链接（没选中时 ⌘K 是找页面）；直接打 `[文字](地址)` 也变成链接。
+- **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-keys.ts`（`linkInputRule`）
+- **测试**：`tests/e2e/block-keys.spec.ts`、`tests/e2e/typing.spec.ts`
+
+### 粘贴网址
+- **怎么用**：网址粘在选中的文字上，文字变成链接；单独粘贴是一个链接；博客文章的地址变成以文章标题为字的链接。空的一行里单独粘一个网址，下面弹出小菜单（视频播放器、网页书签、保持链接，见 [plugins.md](plugins.md)），↩ 选、Esc 或接着打字保持链接；单独一行的链接在块菜单「转换成」里也能变。
+- **代码**：`src/retainnote/editor/smart-paste.ts`（`ownArticlePath`）、`src/retainnote/editor/link-embeds.ts`
+- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/link-embeds.spec.ts`
+
+### 引用文献 `[@…]`
+- **怎么用**：打 `[@` 选一篇文献，插入 `[@becke1993]`；显示成博客上的编号 `[1]`、`[2,3]`，悬停看是哪篇；整段打完或粘贴的引用也认。文献来自这一页的文献库（`assets/refs.bib`）。
+- **代码**：`src/retainnote/editor/citations.ts`（`citationPlugins`）
+- **测试**：`tests/e2e/citations.spec.ts`
+
+### `@` 插入文件、页面、日期
+- **怎么用**：句子里打 `@`，先列这篇的文件，再列页面，打字筛选，也能找资料库里的文件（复制进这篇再链接）；打 `今天`、`mt`、`yesterday` 这类还给出日期，插入成 `2026-11-22`。Esc 不插，`@` 照样留着；邮箱里的 `@` 不弹。
+- **代码**：`src/retainnote/editor/article-links.ts`（`mentionAt`）、`src/retainnote/editor/mention-dates.ts`、`src/retainnote/shell/dialogs/QuickFindDialog.tsx`
+- **测试**：`tests/e2e/mention.spec.ts`、`tests/e2e/editor-input.spec.ts`、`tests/mention-dates.test.ts`
+
+## 复制和粘贴
+
+### 复制到 Word：公式是能编辑的公式
+- **怎么用**：选中一段 ⌘C，贴到 Word 里公式是 Word 自己的公式（MathML），行内的还在句子里，公式块单独一段；贴到纯文本的地方还是 `$…$`；用到 `macros:` 的已经展开；贴回 RetainNote 还是原来的公式。
+- **代码**：`packages/editor-kit/math/formula-copy.ts`（`formulaCopyPlugins`）、`packages/math/mathml.ts`（`formulaMathml`）
+- **测试**：`tests/e2e/formula-copy.spec.ts`、`packages/math/test/mathml.test.ts`
+
+### 粘贴网页、AI 回答里的公式
+- **怎么用**：从 ChatGPT 这类 AI 回答、维基百科、用 KaTeX / MathJax 画公式的网页复制，公式还原成 `$…$`、`$$…$$` 和公式块；贴进来的公式块不自动打开，光标在它后面接着写。
+- **代码**：`packages/editor-kit/math/formula-paste.ts`（`formulasAsText`）、`packages/editor-kit/math/inline/paste.ts`、`packages/editor-kit/blocks/caret-past-pasted.ts`
+- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/block-paste.spec.ts`
+
+### 粘贴 Markdown、VS Code 里的代码
+- **怎么用**：聊天软件当网页格式复制出来、其实是 Markdown 的内容，和纯文本的 Markdown，都按 Markdown 变成块；从 VS Code 复制的 Markdown 按 Markdown 读，复制的代码变成一个带语言的代码块；网页上复制的代码保留语言。贴在空行上就替换那一行。
+- **代码**：`packages/editor-kit/text-paste.ts`、`src/retainnote/editor/smart-paste.ts`、`third_party/milkdown/packages/plugins/plugin-clipboard/src/index.ts`
+- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`、`tests/e2e/typing-cn.spec.ts`
+
+### 粘贴 Word 的列表
+- **怎么用**：从 Word 复制的编号、项目符号列表贴进来还是列表，层级也在，编号不变成字。
+- **代码**：`packages/editor-kit/word-paste.ts`（`wordListsAsLists`）
+- **测试**：`tests/e2e/block-paste.spec.ts`
+
+### 几列文字粘成表格
+- **怎么用**：从终端或表格软件复制、用 Tab 隔开的几列文字，贴进来变成表格，第一行是表头。
+- **代码**：`packages/editor-kit/text-paste.ts`、`src/retainnote/editor/smart-paste.ts`
+- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`
+
+### 在页面之间复制块，文件跟着走
+- **怎么用**：从一页复制的块（PDF 卡片、图片、结构块的 `@file`）贴到另一页，用到的文件一起复制到那一页的 `img/`、`assets/`；那边有同名不同内容的就另起名（`paper-1.pdf`）、链接跟着改，内容一样的就用那一个。
+- **代码**：`src/retainnote/editor/paste-files.ts`（`pasteFilesPlugin`）
+- **测试**：`tests/e2e/paste-files.spec.ts`
+
+## 查找和目录
+
+### ⌘F 在这一篇里查找替换
+- **怎么用**：右上角出查找栏，找到的标灰、当前一处深一点，↩ / ⇧↩ 下一处上一处，「Aa」区分大小写；下面「替换」「全部替换」（⌘Z 能撤销）；代码、公式里能找到但不能替换；折叠起来的内容找到时自动展开；Esc 关掉。长文章还没画出来的部分画出来后也能找到。
+- **代码**：`src/retainnote/editor/find-in-article.ts`（`findPlugins`）、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/find-replace.spec.ts`、`tests/e2e/editor-find-safety.spec.ts`、`tests/e2e/heading-fold.spec.ts`、`tests/find-in-article.test.ts`
+
+### ⌘⇧F 在全部页面里查找替换
+- **怎么用**：⌘⇧F、⌘K `>查找替换` 或查找栏的「⋯」：先列出每篇里的每一处（第几行、前后的字、换成什么），取消勾选不想换的，再「替换勾选的 N 处」；每篇改之前存一份历史版本；默认不碰代码、公式、链接地址和页面属性。
+- **代码**：`src/retainnote/shell/dialogs/ReplaceDialog.tsx`、`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/find-replace.spec.ts`
+
+### 右边的目录
+- **怎么用**：编辑器右边一列小横线，每条是一个标题，当前的深一点，鼠标放上去显示标题，点一下跳过去；跟着编辑更新；书签也列在这里。
+- **代码**：`src/retainnote/pages/outline.ts`、`src/retainnote/pages/OutlineTree.tsx`
+- **测试**：`tests/e2e/outline-drag.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`
+
+### 在目录里拖标题
+- **怎么用**：在目录里拖一个标题，它下面的一节跟着搬走；拖到两个标题之间放在那一级，拖到一个标题上变成它下面一级；目录里的菜单能把标题升一级、降一级。每次一步就能 ⌘Z 撤回。
+- **代码**：`src/retainnote/pages/OutlineTree.tsx`、`packages/editor-kit/blocks/heading-sections.ts`（`moveSection`、`planOutlineDrop`）
+- **测试**：`tests/e2e/outline-drag.spec.ts`、`packages/editor-kit/test/heading-sections.test.ts`
+
+## 阅读
+
+### 书签
+- **怎么用**：鼠标放到一块上，右边空白里有个空心书签，点它（或 ⇧⌘D）给这一块加书签，再点去掉；⌃⌘↑ / ⌃⌘↓ 跳到上一个、下一个；书签列在目录里，点了滑过去并闪一下；⌘K「搜索书签…」列出所有页面的书签。书签不写进文章，前面改了字也跟着这一块。
+- **代码**：`src/retainnote/reading/bookmarks.ts`、`src/retainnote/reading/bookmark-list.ts`、`src/retainnote/reading/bookmark-model.ts`、`src/retainnote/wiring/reading.ts`
+- **测试**：`tests/e2e/reading.spec.ts`、`tests/reading.test.ts`
+
+### 专注模式
+- **怎么用**：⌥⌘F 或 ⌘K「专注模式」，除了光标所在的那一块，别的都变淡，跟着光标走；Esc 或再按一次离开。
+- **代码**：`src/retainnote/reading/focus-mode.ts`（`createFocusMode`）
+- **测试**：`tests/e2e/reading.spec.ts`
+
+### 打字机模式
+- **怎么用**：⌘K「打字机模式」，光标所在的行一直停在页面中间，最后一行后面留出半页空。
+- **代码**：`src/retainnote/reading/focus-mode.ts`、`src/retainnote/reading/glide.ts`
+- **测试**：`tests/e2e/reading.spec.ts`
+
+### 平滑光标
+- **怎么用**：⌘K「平滑光标」打开（默认关）：光标滑到新的位置，打字时不滑；输入法拼字、代码块、选中文字时用系统的光标。
+- **代码**：`src/retainnote/reading/gliding-caret.ts`
+- **测试**：`tests/e2e/reading.spec.ts`
+
+## 很长的文章
+
+### 长文章分段打开
+- **怎么用**：几十万字的文章先显示开头一段，其余的在后台接着放进来；这期间打的字照样保存，切到别的文章也不会混进去。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`mountShown`、`bodyParts`）
+- **测试**：`tests/e2e/long-article-parts.spec.ts`、`tests/e2e/long-article.spec.ts`
+
+### 屏幕附近才画公式、图片
+- **怎么用**：长文章里的公式、引用、图片、小程序到屏幕附近才画或才载入，没载入的图片先占好位置，滚动时不跳。
+- **代码**：`packages/editor-kit/near-screen.ts`、`src/retainnote/editor/figure-block.ts`
+- **测试**：`tests/e2e/near-screen-loading.spec.ts`、`tests/e2e/blockwise-markdown.spec.ts`、`tests/e2e/formula.spec.ts`
+
+### 特别长的「书」一次只放一段
+- **怎么用**：特别长或公式特别多的文章，编辑器里只放几屏，滚到哪儿接着放进来，另一头放走；目录列出全部标题，点远处的标题先打开那里。在很远处改的字保存在原位。
+- **代码**：`src/retainnote/editor/book-window.ts`（`BookText`、`isBook`）
+- **测试**：`tests/e2e/book-window.spec.ts`、`tests/book-window.test.ts`
+
+### 只保存改了的块
+- **怎么用**：保存时只重写改动碰到的那一两块，别的块原样不动：没改的段落、列表、HTML、表格写法都保留，长文章保存也快。
+- **代码**：`src/retainnote/editor/blockwise-markdown.ts`（`blockwiseMarkdown`）、`packages/editor-kit/changed-range.ts`
+- **测试**：`tests/e2e/blockwise-markdown.spec.ts`、`tests/e2e/syntax.spec.ts`、`tests/incremental-sync.test.ts`
+
+### 滚动不跳，回到上次看到的地方
+- **怎么用**：上面的块变高变矮（比如公式画出来）时，或屏幕外的代码块休眠时，眼前的字不动；整块选中公式、图片也不滚动。回到一篇文章（页面树、‹ ›、链接、重开）停在上次离开的地方（记在这个浏览器里）。
+- **代码**：`src/retainnote/pages/scroll-anchor.ts`、`src/retainnote/pages/reading-place.ts`
+- **测试**：`tests/e2e/scroll-steady.spec.ts`、`tests/e2e/navigation.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`
+
+## 保存和磁盘上的改动
+
+### 自动保存
+- **怎么用**：停手一会儿自动保存，⌘S（或 ⌘↩）立刻保存；切到别的文章、切到后台、关窗口前先存；保存途中打的字下一次存。顶栏平时不显示「正在保存」，只在保存出错时说一声（窄窗口里也看得见）。
+- **代码**：`src/retainnote/state/autosave.ts`（`Autosave`）、`src/retainnote/state/article-session.ts`、`src/retainnote/wiring/keys.ts`（`bindPageKeys`）
+- **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
+
+### 每篇自己的撤销
+- **怎么用**：切到别的页面再回来，⌘Z 还能撤回离开前的改动（最近 12 篇）；离开期间文件在别处被改过，就按新文件重读、之前的撤销不再有；分段打开的长文章不留。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`keepShown`、`keptFor`、`KEPT_STATES`）
+- **测试**：`tests/e2e/article-undo.spec.ts`、`tests/e2e/switch-articles.spec.ts`
+
+### 磁盘上的改动自动合进来
+- **怎么用**：终端、Finder、AI 改了打开着的文章，改动自动出现在原处；你正在改另一段时两边自动合并，光标不动，⌘Z 能一步撤回进来的改动；顶部一条「查看」逐处标出来，可以一处处或全部接受、拒绝（拒绝就写回原样）。RetainNote 自己的保存不算外面的改动；AI 边做边改时等它这一轮做完再一起合进来。
+- **代码**：`src/retainnote/wiring/disk-changes.ts`（`followDisk`）、`src/retainnote/pages/review-bar.ts`、`src/retainnote/state/article-session.ts`、`src/retainnote/state/writes.ts`
+- **测试**：`tests/e2e/disk.spec.ts`
+
+### 两边改了同一块时选哪一版
+- **怎么用**：你没保存的改动和磁盘上的改动碰到同一块时，正文上方列出这些块的「你的」和「磁盘上的」两版，逐字标出不同，选一版或两版都留；选完之前不保存，选错了「历史版本」能找回。
+- **代码**：`src/retainnote/pages/merge-review.ts`、`packages/document/three-way-merge.ts`
+- **测试**：`tests/e2e/disk.spec.ts`
+
+## 半成品
+
+### RetainPDF 摘录段落的出处标志
+- **怎么用**：以前从 RetainPDF 摘进来的段落，右上角显示 RetainPDF 标志和「书名 · 第几页」，存的时候原样写回；更早的 ```` ```retainpdf ```` 块打开时读成这种段落。只是认得，点它不再打开书（2026-11-06 起书库不在 RetainNote 里）。
+- **代码**：`src/retainnote/editor/retainpdf-source.ts`、`src/retainnote/editor/retainpdf-quote.ts`
+- **测试**：`tests/retainpdf-quote.test.ts`
+
+### 「书」里的限制
+- **怎么用**：特别长、一次只放一段的文章里，目录不能拖标题，也不留每篇自己的撤销；书签只在整篇放进来时找回。
+- **代码**：`src/retainnote/pages/OutlineTree.tsx`、`src/retainnote/wiring/reading.ts`、`src/retainnote/editor/book-window.ts`
+- **测试**：无
+
+### Crepe 自带的 AI 和顶栏关着
+- **怎么用**：用户看不到：Crepe 自带的 AI 功能和顶部工具栏（`CrepeFeature.AI`、`CrepeFeature.TopBar`）都关掉了，编辑器里的 AI 用 RetainNote 自己的（见 [ai-panel.md](ai-panel.md)）。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`
+- **测试**：无
