@@ -6,11 +6,12 @@ import { atomicWriteText } from './atomic-write.mjs';
 
 const STORE_VERSION = 1;
 const MAX_RECORD_BYTES = 512 * 1024;
-const STATUSES = new Set(['queued', 'running', 'completed', 'failed', 'cancelled', 'interrupted']);
+const STATUSES = new Set(['queued', 'running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']);
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 const transitions = {
 	queued: new Set(['queued', 'running', 'failed', 'cancelled', 'interrupted']),
-	running: new Set(['running', 'completed', 'failed', 'cancelled', 'interrupted']),
+	running: new Set(['running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']),
+	blocked: new Set(['blocked', 'running', 'completed', 'failed', 'cancelled', 'interrupted']),
 	interrupted: new Set(['interrupted', 'running', 'failed', 'cancelled']),
 	completed: new Set(['completed']),
 	failed: new Set(['failed']),

@@ -95,6 +95,23 @@ test('input, state transitions, and immutable fields are validated', async (t) =
 	assert.equal(resumed.endedAt, null);
 });
 
+test('a running delegation can be blocked on a child permission and resume afterward', async (t) => {
+	const { store } = await fixture(t);
+	const queued = await store.create(request());
+	const running = await store.update(queued.id, queued.parentConversationId, { status: 'running', childConversationId: 'chat-child-1' });
+	const blocked = await store.update(queued.id, queued.parentConversationId, { status: 'blocked', blockedOn: { kind: 'permission', id: 'permission-1' } });
+	assert.equal(blocked.status, 'blocked');
+	assert.equal(blocked.endedAt, null);
+	assert.equal(blocked.revision, running.revision + 1);
+	const resumed = await store.update(queued.id, queued.parentConversationId, { status: 'running', blockedOn: null });
+	assert.equal(resumed.status, 'running');
+	assert.equal(resumed.endedAt, null);
+	await store.update(queued.id, queued.parentConversationId, { status: 'blocked' });
+	const cancelled = await store.update(queued.id, queued.parentConversationId, { status: 'cancelled' });
+	assert.equal(cancelled.status, 'cancelled');
+	await assert.rejects(store.update(queued.id, queued.parentConversationId, { status: 'running' }), (error) => error.code === 'delegation_transition_invalid');
+});
+
 test('concurrent store instances serialize updates without losing fields', async (t) => {
 	const { file, store } = await fixture(t);
 	const record = await store.create(request());
