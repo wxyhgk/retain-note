@@ -160,3 +160,46 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
 #ui-layer > .retainnote-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
 .retainnote-broken-part-error { max-width: 100%; overflow-wrap: anywhere; color: var(--danger); font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .retainnote-broken-part button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+
+/*
+ * Kept to everywhere (2026-11-30, the scale above at work, after codeg's, Open Vetta's and Vibex's ways; their values
+ * taken, not their code): the icons' stroke, the scrollbars, words chosen, what is going on, and no motion when the
+ * system asks for less.
+ */
+
+/* lucide's line icons at the scale's stroke (1.75, not lucide's 2): only those left at lucide's own 2 (an icon given a
+   stroke of its own keeps it), and of no weight (a part's own `stroke-width` wins: a check's 3, a file's 1.75). */
+:where(svg.lucide[stroke-width='2']) { stroke-width: var(--retainnote-icon-stroke); }
+
+/*
+ * Scrollbars: a thumb 6px across (in a 10px bar: what is under it does not move), round, faint at rest, there under the
+ * pointer in what scrolls, darker held or hovered; no track. Of more weight than retainnote-page.css's (`*`), which they
+ * take the place of; those hidden by their parts (`display: none`, `scrollbar-width: none`) stay so. Where there are no
+ * ::-webkit-scrollbar (Firefox), the standard thin ones of the same colours: not where there are, since Chromium drops
+ * the ::-webkit- ones of an element given either.
+ */
+:root *::-webkit-scrollbar { width: 10px; height: 10px; }
+:root *::-webkit-scrollbar-track, :root *::-webkit-scrollbar-corner { background: transparent; }
+:root *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-line) padding-box; }
+:root *:hover::-webkit-scrollbar-thumb { background-color: rgba(var(--gray), 0.35); }
+:root *::-webkit-scrollbar-thumb:hover, :root *::-webkit-scrollbar-thumb:active { background-color: rgba(var(--gray), 0.6); }
+@supports not selector(::-webkit-scrollbar) {
+	* { scrollbar-width: thin; scrollbar-color: var(--retainnote-line-strong) transparent; }
+}
+
+/* Words chosen: the light blue of blocks chosen in the editor (--retainnote-select), not the system's, in the page,
+   the panels and the inputs alike. */
+::selection { background: var(--retainnote-select); }
+
+/* The system asking for less motion: nothing moves (each change at once). Not none: what waits for an animation's or a
+   transition's end (animationend, transitionend) still has it, at once. Motion's own: motion-tokens.ts. */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
+		scroll-behavior: auto !important;
+	}
+}
