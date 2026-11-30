@@ -141,6 +141,13 @@ export type PanelState = {
 	/** Said while it worked, to one that cannot take words then: each said in turn once it is done. */
 	queued: Said[];
 	/**
+	 * The author stopped it (■, Esc) with something queued: the queue waits for them (已停下：排队的话还没发, with 发出 and
+	 * 全部删掉), not said by itself once a turn is over, until it is sent or emptied.
+	 */
+	queueHeld: boolean;
+	/** The author pressed Enter in the input while a card waited above it (leave, a question): counted, each a flash of it. */
+	nudged: number;
+	/**
 	 * The model picker asked open (⌘/, 换个模型重试): what the model chosen is for, counted so each ask is one (0: not
 	 * asked yet).
 	 */

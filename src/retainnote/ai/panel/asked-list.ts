@@ -29,7 +29,48 @@ export function answerWords(item: QuestionItem): string {
 		.flatMap((value) => (Array.isArray(value) ? value : [value]))
 		.filter((value) => value !== undefined && value !== null && value !== '')
 		.map(String);
-	return said.length ? t('你答：{answer}', { answer: said.join('；') }) : t('没有回答（已停止）');
+	// Accepted with nothing in it (only an older panel let that go): said as it was, not as if it had been stopped.
+	return said.length ? t('你答：{answer}', { answer: said.join('；') }) : t('回答了，但什么都没选');
+}
+
+type FormSchema = QuestionItem['schema'];
+
+/** Whether a field was given something: a choice, words, a number, a box ticked or not (empty words, none of several: not). */
+function given(value: unknown): boolean {
+	if (Array.isArray(value)) return value.length > 0;
+	if (typeof value === 'string') return value.trim() !== '';
+	return value !== undefined && value !== null;
+}
+
+/**
+ * What a question's form says as its answer: the fields given, a box left unticked `false`. Null when nothing was chosen
+ * or written: that is not sent, as an AI given `{}` reads its answer as `undefined` (Claude Code's AskUserQuestion
+ * does), while the conversation would say nothing was answered.
+ */
+export function formAnswer(schema: FormSchema | null | undefined, values: Record<string, unknown>): Record<string, unknown> | null {
+	const fields = Object.entries(schema?.properties ?? {});
+	const boxes = fields.filter(([, field]) => field.type === 'boolean' && !field.oneOf && !field.items?.anyOf).map(([key]) => key);
+	const content: Record<string, unknown> = {};
+	for (const [key] of fields) if (given(values[key])) content[key] = typeof values[key] === 'string' ? (values[key] as string).trim() : values[key];
+	// A box unticked is an answer (no) only beside something else given, or where the form is only boxes.
+	const answered = Object.entries(content).some(([key, value]) => !boxes.includes(key) || value === true) || (boxes.length > 0 && boxes.length === fields.length);
+	if (!answered) return null;
+	for (const key of boxes) content[key] ??= false;
+	return content;
+}
+
+/**
+ * The one field of a question's form that takes the author's own words (Claude Code's `…_custom`, or a form's only
+ * field of words): what is typed in the panel's input while the form waits is its answer. Null when there is none, or
+ * more than one (two questions asked at once: which the words are for is not known).
+ */
+export function ownWordsField(schema: FormSchema | null | undefined): string | null {
+	const words = Object.entries(schema?.properties ?? {})
+		.filter(([, field]) => !field.oneOf?.length && !field.items?.anyOf?.length && (field.type === 'string' || !field.type))
+		.map(([key]) => key);
+	if (words.length === 1) return words[0]!;
+	const own = words.filter((key) => /_custom$/u.test(key));
+	return own.length === 1 ? own[0]! : null;
 }
 
 /**

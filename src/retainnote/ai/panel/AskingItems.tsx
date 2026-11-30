@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { answerWords } from './asked-list';
+import { answerWords, formAnswer } from './asked-list';
 import { commandOf } from './tool-words';
 import { Diff, Markdown, useItems, type ToolItem } from './item-base';
 import { compositionGuard, permissionKey, questionKey, recommended, type QuestionKeyZone } from './question-keys';
@@ -191,6 +191,8 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 	}
 	if (asking && !docked) return <AskedBelow asked={item.id} what={item.message} />;
 	const waiting = conversation?.state === 'running' && !sent;
+	/** What 回答 sends: null while nothing is chosen or written (回答 not to be pressed then, and said why). */
+	const ready = formAnswer(item.schema, values);
 	/** The fields with choices, in order: those the keys go through. */
 	const choosing = fields.filter(([key]) => !own(key) && choicesOf(key).length > 0).map(([key]) => key);
 	const buttonsOf = (key: string) => [...(card.current?.querySelectorAll<HTMLButtonElement>(`[data-field="${CSS.escape(key)}"] .ai-question-choices button`) ?? [])];
@@ -225,7 +227,8 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 			case 'dismiss':
 				return answer({ action: 'decline' });
 			case 'submit':
-				return answer({ action: 'accept', content: values });
+				// Nothing chosen or written: not sent (the hint by 回答 says why).
+				return ready ? answer({ action: 'accept', content: ready }) : undefined;
 			case 'number':
 				take(field!, choices[intent.index]!, true);
 				return buttons[intent.index]?.focus();
@@ -239,7 +242,8 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 				// On to the next question's choices; after the last, answered.
 				const next = choosing[choosing.indexOf(field) + 1];
 				if (next) return buttonsOf(next)[0]?.focus();
-				return answer({ action: 'accept', content: made });
+				const content = formAnswer(item.schema, made);
+				return content ? answer({ action: 'accept', content }) : undefined;
 			}
 		}
 	};
@@ -302,12 +306,14 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 				);
 			})}
 			<div className="ai-question-actions">
-				<button type="button" className="is-answer" disabled={!waiting} onClick={() => answer({ action: 'accept', content: values })}>
+				<button type="button" className="is-answer" disabled={!waiting || !ready} title={ready ? undefined : t('先选一个，或者自己写一句')} onClick={() => ready && answer({ action: 'accept', content: ready })}>
 					{t('回答')}
 				</button>
 				<button type="button" disabled={!waiting} onClick={() => answer({ action: 'decline' })}>
 					{t('跳过')}
 				</button>
+				{/* Why 回答 cannot be pressed yet: an empty answer reaches the AI as `undefined`. */}
+				{waiting && !ready && <span className="ai-question-need">{t('先选一个，或者自己写一句')}</span>}
 				<span className="ai-keys-hint">{t('数字选 · ↑↓ 移动 · 回车确定 · ⌘↩ 回答 · Esc 跳过')}</span>
 			</div>
 		</div>

@@ -20,7 +20,8 @@ import { Docks } from './Docks';
 import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
-import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, type PageInfo, type PanelActions, type PanelState } from './panel-state';
+import { ownWordsField } from './asked-list';
+import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, waitingAsk, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
 /** The RetainNote's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
 const RETAINNOTE_COMMANDS: Conversation['commands'] = [{ name: 'goal', description: t('给这段对话定一个目标，每一轮都提醒 AI（pause、resume、clear）') }];
@@ -285,6 +286,9 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const [dismissedArticle, setDismissedArticle] = useState<string | null>(null);
 	const [dismissedSelection, setDismissedSelection] = useState<string | null>(null);
 	const running = conversation?.state === 'running';
+	/** What the AI waits for the author to answer above the input: what is typed goes to it (panel-state.ts answerTyped). */
+	const asking = waitingAsk(conversation, state.items);
+	const root = useRef<HTMLDivElement>(null);
 	/**
 	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
 	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
@@ -295,6 +299,17 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	useEffect(() => {
 		if (state.focusAsked) editor.current?.focus();
 	}, [state.focusAsked]);
+
+	// Enter pressed while a card waits (the words kept): the card brought into sight and flashed, as a row gone to is.
+	useEffect(() => {
+		if (!state.nudged) return;
+		const card = root.current?.querySelector<HTMLElement>('.ai-dock [data-asking]');
+		if (!card) return;
+		card.scrollIntoView({ block: 'nearest' });
+		card.classList.remove('is-flashed');
+		void card.offsetWidth;
+		card.classList.add('is-flashed');
+	}, [state.nudged]);
 
 	const open = note?.article;
 	const pages = actions.articles();
@@ -560,6 +575,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const used = conversation?.usage;
 	return (
 		<div
+			ref={root}
 			className={cn('ai-composer', dropping && 'is-dropping')}
 			onDragOver={(event) => {
 				if (![...event.dataTransfer.items].some((item) => item.kind === 'file') && ![...event.dataTransfer.types].includes(CHATS_DRAGGED)) return;
@@ -619,6 +635,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			 */}
 			{queued.length > 0 && (
 				<div className="ai-queue" aria-label={t('排队要说的话')}>
+					{/* Stopped by the author: what is queued waits for them, not said by itself (panel-state.ts queueHeld). */}
+					{state.queueHeld && !running && (
+						<div className="ai-queue-held" role="status">
+							<span className="ai-queue-held-text">{t('已停下：排队的话还没发')}</span>
+							<button type="button" title={t('按顺序发出排队的话')} onClick={actions.releaseQueue}>
+								{t('发出')}
+							</button>
+							<button type="button" title={t('删掉排队的话，一句都不发')} onClick={actions.dropQueue}>
+								{t('全部删掉')}
+							</button>
+						</div>
+					)}
 					{queued.map((said) => (
 						<div key={said.id} className="ai-queued">
 							<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
@@ -629,7 +657,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 									{t('插话')}
 								</button>
 							)}
-							<button type="button" title={t('停下它正在做的事，先说这句')} onClick={() => actions.sayNow(said.id)}>
+							<button type="button" title={running ? t('停下它正在做的事，先说这句') : t('现在就发这句')} onClick={() => actions.sayNow(said.id)}>
 								{t('立刻发')}
 							</button>
 							<button type="button" className="ai-chip-remove" aria-label={t('取回这句')} title={t('取回这句')} onClick={() => actions.unqueue(said.id)}>
@@ -713,7 +741,20 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				onReady={(made) => setInsertables(made.insertables)}
 				// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
 				// article (a word in between goes alone), said once it is done.
-				placeholder={running ? (conversation?.canSteer && !note ? t('插话：它会尽快看到（Enter）') : t('排队：它做完这一轮就发（Enter）')) : t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')}
+				// A card waiting above it: that answered first (a question that takes words: what is written here is its answer).
+				placeholder={
+					asking
+						? asking.kind === 'question' && ownWordsField(asking.schema)
+							? t('先回答上面的问题：可以在这里写你的回答（Enter）')
+							: asking.kind === 'question'
+								? t('先回答上面的问题，再说别的')
+								: t('先回答上面的卡片：点「允许」或「拒绝」')
+						: running
+							? conversation?.canSteer && !note
+								? t('插话：它会尽快看到（Enter）')
+								: t('排队：它做完这一轮就发（Enter）')
+							: t('让 AI 做点什么…（@ 提到页面，/ 命令，$ 写公式，可以粘贴图片）')
+				}
 			/>
 			<div className="ai-composer-bar">
 				{/* A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes. */}

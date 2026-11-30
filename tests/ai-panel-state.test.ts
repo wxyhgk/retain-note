@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
+import { answerWords, formAnswer, ownWordsField } from '../src/retainnote/ai/panel/asked-list.ts';
 import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/retainnote/ai/panel/panel-state.ts';
 
 // The AI panel's state (ai/panel/panel-state.ts) in node: the server, the RetainNote around it, its dialogs and the browser
@@ -71,6 +72,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		rewindConversation: record('rewindConversation', async () => ({ text: '原来那句', quotes: ['引的'], restored: ['blog/a/index.md'], failed: [] })),
 		switchConversation: record('switchConversation', async (id: string, to: { agent?: string }) => conversation('idle', { id, agent: { id: to.agent ?? 'pi', name: to.agent ?? 'pi' } })),
 		stopConversation: record('stopConversation', async () => {}),
+		answerQuestion: record('answerQuestion', async () => {}),
 		startConversation: record('startConversation', async () => conversation('idle', { id: 'new' })),
 		closeConversation: record('closeConversation', async () => {}),
 		setConversationGoal: record('setConversationGoal', async (id: string, command: { action: string; objective?: string }) =>
@@ -542,4 +544,127 @@ test('its AI not started: what was written goes back in the input, not lost; wri
 	await settled();
 	assert.equal(panel.state().draft, '解释一下熵\n\n还有焓呢');
 	assert.equal(panel.named('tellConversation').length, 0);
+});
+
+const leaveAsked: ConversationItem = { kind: 'permission', id: 'p1', title: 'echo hi', toolCallId: null, options: [{ optionId: 'yes', name: 'Yes', kind: 'allow_once' }, { optionId: 'no', name: 'No', kind: 'reject_once' }], chosen: null };
+const basisAsked = (id: string, answer: Extract<ConversationItem, { kind: 'question' }>['answer'] = null): ConversationItem => ({
+	kind: 'question',
+	id,
+	toolCallId: null,
+	message: '用哪个基组？',
+	schema: { type: 'object', properties: { question_0: { type: 'string', title: '基组', oneOf: [{ const: 'def2-SVP' }, { const: 'def2-TZVP' }] }, question_0_custom: { type: 'string', title: 'Other' } } },
+	answer,
+});
+
+test('a card waiting: Enter in the input does not say it in between; a question that takes words is answered with them, leave asked keeps them', async () => {
+	const panel = await shownPanel({ items: [said('u1', '跑个命令'), leaveAsked]});
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+
+	// Leave asked: not said (in between, nor queued); kept in the input; the card flashed; the status says what it waits for.
+	panel.actions.type('可以，运行吧');
+	panel.actions.submit();
+	await settled();
+	panel.actions.submit(true);
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.deepEqual(panel.state().queued, []);
+	assert.equal(panel.state().draft, '可以，运行吧');
+	assert.equal(panel.state().nudged, 2);
+	assert.equal(panel.state().status.text, 'AI 在等你点上面的「允许」或「拒绝」；你打的字留着，回答完再发');
+	// Ticked on (each second, each event): still said while it waits.
+	for (const tick of panel.timers) tick();
+	assert.match(panel.state().status.text, /AI 在等你点上面/u);
+
+	// Answered: the status line as it was; Enter is words in between again.
+	panel.tell({ type: 'item', item: { ...leaveAsked, chosen: 'yes' } as ConversationItem });
+	assert.equal(panel.state().status.text, '');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '可以，运行吧', {}, { steer: true }]]);
+
+	// A question with words of one's own: what is typed its answer, out of the input.
+	panel.tell({ type: 'item', item: basisAsked('q1') });
+	panel.actions.type('用 def2-SVP 吧');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('answerQuestion'), [['answerQuestion', 'c1', 'q1', { action: 'accept', content: { question_0_custom: '用 def2-SVP 吧' } }]]);
+	assert.equal(panel.state().draft, '');
+	assert.equal(panel.named('tellConversation').length, 1);
+});
+
+test('a question answered with nothing chosen or written is not sent; said as it was', async () => {
+	const schema = (basisAsked('q') as Extract<ConversationItem, { kind: 'question' }>).schema;
+	assert.equal(formAnswer(schema, {}), null);
+	assert.equal(formAnswer(schema, { question_0: undefined, question_0_custom: '  ' }), null);
+	assert.deepEqual(formAnswer(schema, { question_0: 'def2-TZVP', question_0_custom: '' }), { question_0: 'def2-TZVP' });
+	assert.deepEqual(formAnswer(schema, { question_0_custom: ' 自己写的 ' }), { question_0_custom: '自己写的' });
+	// Of several, none: nothing; a box alone, unticked: an answer (no).
+	assert.equal(formAnswer({ type: 'object', properties: { many: { type: 'array', items: { anyOf: [{ const: 'a' }] } } } }, { many: [] }), null);
+	assert.deepEqual(formAnswer({ type: 'object', properties: { sure: { type: 'boolean' } } }, {}), { sure: false });
+	assert.equal(ownWordsField(schema), 'question_0_custom');
+	assert.equal(ownWordsField({ type: 'object', properties: { q0: { type: 'string', oneOf: [{ const: 'a' }] }, q0_custom: { type: 'string' }, q1: { type: 'string', oneOf: [{ const: 'b' }] }, q1_custom: { type: 'string' } } }), null);
+
+	const panel = await shownPanel({ items: [said('u1', '问我'), basisAsked('q1')]});
+	panel.tell({ type: 'session', session: conversation('running') });
+	assert.equal(await panel.actions.answerQuestion('q1', { action: 'accept', content: {} }), false);
+	assert.equal(panel.named('answerQuestion').length, 0);
+	assert.deepEqual(panel.toasts, ['先选一个，或者自己写一句']);
+
+	assert.equal(answerWords(basisAsked('q', { action: 'accept', content: {} }) as Extract<ConversationItem, { kind: 'question' }>), '回答了，但什么都没选');
+	assert.equal(answerWords(basisAsked('q', { action: 'cancel' }) as Extract<ConversationItem, { kind: 'question' }>), '没有回答（已停止）');
+});
+
+test('stopped by the author, what is queued waits for them (发出, 全部删掉); a turn over by itself, it is said', async () => {
+	const panel = await shownPanel({ items: [said('u1', '开始')] });
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.actions.type('然后加个图');
+	panel.actions.submit(true);
+	panel.actions.type('再写个总结');
+	panel.actions.submit(true);
+	await settled();
+	assert.deepEqual(panel.state().queued.map((entry) => entry.text), ['然后加个图', '再写个总结']);
+
+	// ■: stopped, the queue held.
+	panel.actions.sendOrStop();
+	assert.equal(panel.named('stopConversation').length, 1);
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0, 'nothing said by itself');
+	assert.equal(panel.state().queueHeld, true);
+	assert.equal(panel.state().queued.length, 2);
+
+	// 发出: the first said now, the queue no longer held: the next said once that turn is over.
+	panel.actions.releaseQueue();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation').map((call) => call[2]), ['然后加个图']);
+	assert.equal(panel.state().queueHeld, false);
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.deepEqual(panel.named('tellConversation').map((call) => call[2]), ['然后加个图', '再写个总结']);
+	assert.deepEqual(panel.state().queued, []);
+
+	// Stopped again with one queued: 全部删掉, none of it said.
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.actions.type('别发这句');
+	panel.actions.submit(true);
+	await settled();
+	panel.actions.sendOrStop();
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.equal(panel.state().queueHeld, true);
+	panel.actions.dropQueue();
+	assert.deepEqual(panel.state().queued, []);
+	assert.equal(panel.state().queueHeld, false);
+	assert.equal(panel.named('tellConversation').length, 2);
+
+	// 立刻发 (stops it to say its words): said once it has stopped.
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.actions.type('先说这句');
+	panel.actions.submit(true);
+	await settled();
+	panel.actions.sayNow(panel.state().queued[0]!.id);
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.deepEqual(panel.named('tellConversation').map((call) => call[2]), ['然后加个图', '再写个总结', '先说这句']);
 });
