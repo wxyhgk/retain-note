@@ -53,6 +53,9 @@ const STDERR_KEPT = 4000;
 export const ASLEEP = new Set(['saved', 'closed', 'failed']);
 /** How long one told to stop may take to, before it is stopped by force (AgentSession #forceStop). */
 const STOP_WAIT = 10_000;
+const PROMPT_QUEUE_LIMIT = 20;
+const PROMPT_QUEUE_BYTES = 1024 * 1024;
+const PROMPT_QUEUE_TOTAL_BYTES = 4 * 1024 * 1024;
 
 /** One conversation: its adapter, its ACP session, its transcript, who follows it. */
 export class AgentSession {
@@ -150,6 +153,10 @@ export class AgentSession {
 	mcpServers = [];
 	/** Told of each turn over, however it ended (AgentSessions' `turnOver`). */
 	turnOver = null;
+	/** @type {((desktop: boolean) => void) | null} The host's callback when an accepted queued prompt begins. */
+	queuedPromptStarted = null;
+	/** @type {(() => Promise<void> | void) | null} The host's persistence barrier before a queued prompt is delivered. */
+	prepareQueuedPrompt = null;
 	/**
 	 * The memory last told its agent (PromptContext `memory`, its `key`), told again only when it changes, or to a session
 	 * of the agent's begun anew; pi in this process has it in its system prompt each run.
@@ -163,6 +170,9 @@ export class AgentSession {
 	#listing = Promise.resolve();
 	#forget = () => {};
 	#runtimeRequirements = {};
+	/** Prompts accepted while this conversation is busy; serialized with the conversation record. */
+	/** @type {import('@blog/agent-protocol/conversation.ts').QueuedPrompt[]} */
+	#queuedPrompts = [];
 
 	/** @param {{ agent: { id: string, name: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
 	constructor({ agent, cwd, slug, models = null, shellSandbox = false, id = randomUUID(), tell = plainTell }) {
@@ -220,6 +230,7 @@ export class AgentSession {
 		session.goal = goalOf(record);
 		session.forkOrigin = forkOriginOf(record);
 		session.imported = record.imported;
+		session.#queuedPrompts = Array.isArray(record.queuedPrompts) ? record.queuedPrompts : [];
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
@@ -322,7 +333,103 @@ export class AgentSession {
 			forkOrigin: this.forkOrigin,
 			restarts: this.restarts,
 			imported: this.imported,
+			queuedPrompts: this.#queuedPrompts,
 		});
+	}
+
+	/** Prompts waiting to be sent after the active turn. */
+	get queuedPrompts() {
+		return this.#queuedPrompts.map(({ id, text, createdAt, delivery }) => ({ id, text, createdAt, delivery }));
+	}
+
+	/**
+	 * Accepts a prompt for delivery after the active turn, returning its stable queue ID.
+	 * @param {string} text
+	 * @param {import('./telling.mjs').PromptContext} context
+	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[] }} with_
+	 * @param {{ desktop?: boolean }} source
+	 */
+	queuePrompt(text, context = {}, with_ = {}, { desktop = false } = {}) {
+		if (this.state !== 'running' && this.state !== 'starting') throw Object.assign(new Error(t('对话现在没有正在进行的一轮，直接发送即可')), { statusCode: 409 });
+		const pastes = Array.isArray(with_?.pastes) ? with_.pastes : [];
+		if (!context || typeof context !== 'object' || Array.isArray(context)) throw Object.assign(new Error(t('排队消息的上下文格式无效')), { statusCode: 400 });
+		if (typeof text !== 'string' || (!text.trim() && !pastes.some((paste) => typeof paste === 'string' && paste.trim()))) {
+			throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
+		}
+		if (this.#queuedPrompts.length >= PROMPT_QUEUE_LIMIT) throw Object.assign(new Error(t('排队消息已满，请等当前消息发出后再添加')), { statusCode: 429 });
+		let payload;
+		try {
+			payload = JSON.parse(JSON.stringify({
+				text,
+				context,
+				with: {
+					pictures: Array.isArray(with_?.pictures) ? with_.pictures.filter((value) => typeof value === 'string') : [],
+					files: Array.isArray(with_?.files) ? with_.files.filter((value) => typeof value === 'string') : [],
+					quotes: Array.isArray(with_?.quotes) ? with_.quotes.filter((value) => typeof value === 'string') : [],
+					pastes: Array.isArray(with_?.pastes) ? with_.pastes.filter((value) => typeof value === 'string') : [],
+				},
+			}));
+		} catch {
+			throw Object.assign(new Error(t('排队消息必须是可保存的文本和上下文')), { statusCode: 400 });
+		}
+		const size = Buffer.byteLength(JSON.stringify(payload));
+		if (size > PROMPT_QUEUE_BYTES || Buffer.byteLength(JSON.stringify(this.#queuedPrompts)) + size > PROMPT_QUEUE_TOTAL_BYTES) {
+			throw Object.assign(new Error(t('排队消息太大，请减少附件或粘贴内容')), { statusCode: 413 });
+		}
+		const entry = { id: randomUUID(), createdAt: Date.now(), delivery: 'pending', desktop, ...payload };
+		this.#queuedPrompts.push(entry);
+		this.#events.session(this.summary());
+		return { id: entry.id, pendingCount: this.#queuedPrompts.length };
+	}
+
+	/** Removes a prompt that has not started yet. */
+	cancelQueuedPrompt(id) {
+		const index = this.#queuedPrompts.findIndex((entry) => entry.id === id);
+		if (index < 0) return false;
+		this.#queuedPrompts.splice(index, 1);
+		this.#events.session(this.summary());
+		return true;
+	}
+
+	/** Starts the oldest queued prompt after a restart or when explicitly resumed. */
+	async resumeQueuedPrompts() {
+		if (this.state !== 'idle') throw Object.assign(new Error(t('等当前这一轮结束后再继续排队消息')), { statusCode: 409 });
+		return this.#drainQueuedPrompt({ explicit: true });
+	}
+
+	async #drainQueuedPrompt({ explicit = false } = {}) {
+		if (this.state !== 'idle' || !this.#queuedPrompts.length) return false;
+		const entry = this.#queuedPrompts[0];
+		if (entry.delivery === 'outcome-unknown' && !explicit) return false;
+		entry.delivery = 'outcome-unknown';
+		this.#events.session(this.summary());
+		try {
+			await this.prepareQueuedPrompt?.();
+		} catch (error) {
+			this.#add({ kind: 'error', id: randomUUID(), message: t('排队消息状态没能写入磁盘，因此没有发送：{error}', { error: error instanceof Error ? error.message : String(error) }) });
+			return false;
+		}
+		try {
+			this.prompt(entry.text, entry.context, entry.with);
+		} catch (error) {
+			this.#add({ kind: 'error', id: randomUUID(), message: t('排队消息没能发送：{error}', { error: error instanceof Error ? error.message : String(error) }) });
+			this.#setState('idle');
+			return false;
+		}
+		this.#queuedPrompts.shift();
+		this.#events.session(this.summary());
+		this.queuedPromptStarted?.(entry.desktop);
+		void Promise.resolve(this.prepareQueuedPrompt?.()).catch(() => {});
+		return true;
+	}
+
+	#clearQueuedPrompts() {
+		if (!this.#queuedPrompts.length) return 0;
+		const count = this.#queuedPrompts.length;
+		this.#queuedPrompts = [];
+		this.#events.session(this.summary());
+		this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('排队消息已清除'), description: t('停止当前一轮时，已清除 {count} 条尚未发送的排队消息。', { count }) });
+		return count;
 	}
 
 	/**
@@ -452,6 +559,7 @@ export class AgentSession {
 			sessionUpdates.pending = [];
 			await this.#chooseAgain(agent, chosen);
 			this.#setState('idle');
+			if (this.#queuedPrompts.length) void this.#drainQueuedPrompt();
 		} catch (error) {
 			this.error = this.#why(error);
 			this.close();
@@ -875,6 +983,7 @@ export class AgentSession {
 				const limit = done.stopReason === 'end_turn' && answered.length < 400 ? usageLimitOf(answered) : null;
 				// Over: done, stopped (cancelled), or gone wrong (cut off by its tokens, refused, nothing said).
 				this.#turnEnds(done.stopReason === 'cancelled' ? 'stopped' : done.stopReason !== 'end_turn' || !turn.length || limit ? 'failed' : 'done', used);
+				if (done.stopReason === 'cancelled') this.#clearQueuedPrompts();
 				if (limit) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 的额度用完了', { name: this.agent.name }), limit: { ...limit, auto: true } });
 				else if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
@@ -894,6 +1003,7 @@ export class AgentSession {
 						// The host's: the conversation goes on.
 					}
 				}
+				if (done.stopReason !== 'cancelled' && !limit) void this.#drainQueuedPrompt();
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
@@ -907,6 +1017,7 @@ export class AgentSession {
 				this.#changed();
 				this.#over();
 				this.#setState('idle');
+				void this.#drainQueuedPrompt();
 			},
 		);
 	}
@@ -984,6 +1095,7 @@ export class AgentSession {
 	cancel() {
 		if (this.state !== 'running') return;
 		this.#stoppedEarly = true;
+		this.#clearQueuedPrompts();
 		for (const answer of this.#asked.values()) answer(null);
 		void this.#connection.agent.notify('session/cancel', { sessionId: this.#acpId }).catch(() => {});
 		const turn = this.#turns;

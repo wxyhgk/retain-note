@@ -14,6 +14,7 @@ export function liveConversationSummary(session: AgentSession, details: SummaryD
 		...titledBy(session),
 		...(forkOrigin ? { forkOrigin } : {}),
 		onPage: session.madePage || spokenTo(session),
+		...(session.queuedPrompts.length ? { queuedPrompts: session.queuedPrompts.map(({ id, text, createdAt, delivery }) => ({ id, text, createdAt, delivery })) } : {}),
 		...progressOf(session.items, { running: state === 'running' }),
 	};
 }

@@ -278,6 +278,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				.then((placed) => (placed.archived ? chatLibrary.place([session.id], { archived: false }, { by: placed.by === 'ai' ? 'ai' : 'you' }) : null))
 				.catch(() => {});
 		},
+		queuedPromptStarted: (session, desktop) => markDesktopTurn(session, desktop),
+		prepareQueuedPrompt: (session) => conversations.saveNow(session),
 		changed: (session, event) => {
 			shellAudit.observe(session, event);
 			sessionNotices.changed(session, event);
