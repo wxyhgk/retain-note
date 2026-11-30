@@ -33,6 +33,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * The AI panel's conversations (@blog/agents/agent-sessions.mjs): the agents it can talk to (those with an ACP adapter) and the
  * conversations going on; one begun, in the open article's folder or the repository; what it is told, stopped,
  * the leave it asks answered, its options (model, mode, effort) set; followed as events; closed.
+ * Returns the AI in the editor's sessions (InlineAi), which other routes ask the panel's AI once with.
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
@@ -449,6 +450,8 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 		conversations.close(params.id);
 		return { id: params.id };
 	});
+	// The editor's AI's sessions, for the routes that ask the panel's AI once (welcome.mjs).
+	return { inline };
 }
 
 /** OpenCode account metadata routes, kept independently testable from conversation setup. */

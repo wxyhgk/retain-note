@@ -52,3 +52,28 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 	assert.deepEqual(editing, ['method/index.md', 'method/index.md']);
 	assert.deepEqual(await sessions.list(), []);
 });
+
+test('once: asked in a session of its own that only reads, closed after; what it said, its thinking left out', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'inline-ai-once-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const envs = [];
+	const inline = new InlineAi({
+		sessions,
+		cwd,
+		start: async () => ({ agent: { id: 'claude', name: 'Claude', acp: standIn }, env: { PATH: process.env.PATH }, models: null }),
+	});
+	const started = sessions.start.bind(sessions);
+	sessions.start = (options) => (envs.push(options.env), started(options));
+	const said = await inline.once('claude', '给欢迎页的建议。\n\n<recent-pages>\n- 《方法》\n</recent-pages>', { timeout: 20_000 });
+	assert.match(said, /"label":"假 AI：理一理最近","prompt":"把《方法》整理成表"/u);
+	// Begun only reading; none of the panel's conversations, none left open.
+	assert.equal(envs[0].RETAINNOTE_READ_ONLY, '1');
+	assert.deepEqual(await sessions.list(), []);
+	assert.deepEqual(sessions.live?.() ?? [], []);
+	// Nothing said back in time: refused, the session stopped and closed.
+	await assert.rejects(inline.once('claude', '没回应，一直', { timeout: 300 }), /太久没有回答/u);
+});

@@ -1,63 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import {
-	BookOpenCheck,
-	Calculator,
-	FilePenLine,
-	Gift,
-	KeyRound,
-	Lightbulb,
-	ListTree,
-	MessageCircleQuestion,
-	ScanSearch,
-	Sparkles,
-	TextQuote,
-	UserRound,
-	type LucideIcon,
-} from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { deepseekAccount, opencodeStatus, piModels, useOpenCode } from '../../api/conversations';
+import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, piModels, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
+import { shell } from '../../shell/shell-state';
 import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
+import { chosenAI } from './panel-state';
 
 /**
- * The AI panel with nothing said yet, as codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, WelcomeTip and
- * quick actions' cards; see THIRD_PARTY_NOTICES.md), in the RetainNote's black, white and grey: a greeting; when the AI
- * chosen cannot answer yet (pi with no key for its service, DeepSeek not signed in), the ways to connect one, first;
- * else what it can be asked, a few large cards and a row of small ones, each putting its words in the input to finish
- * and send; the AIs there are, one click from another (codeg's agent pills: the one in use named, the others by their
- * logo); and a tip of how the panel is used, one at random.
+ * The AI panel with nothing said yet, after codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, quick
+ * actions' cards and agent pills; see THIRD_PARTY_NOTICES.md), in the RetainNote's black, white and grey, and kept
+ * short: a greeting of the time of day; when the AI chosen cannot answer yet (pi with no key for its service, DeepSeek
+ * not signed in), the ways to connect one; else three or four lines of what to ask, made for the author from their own
+ * notes (server/ai/welcome-suggestions.mjs: the day's, and the open page's), each putting its whole sentence in the
+ * input to finish and send, ↻ for others; the AIs there are, one click from another (the one in use named, the others
+ * by their logo).
  */
-
-type Action = { icon: LucideIcon; title: string; hint: string; text: string };
-
-/** With a page open: about it. */
-const ON_PAGE: Action[] = [
-	{ icon: TextQuote, title: t('总结这一页'), hint: t('几句话说清这页讲了什么'), text: t('总结这一页') },
-	{ icon: ScanSearch, title: t('检查公式和单位'), hint: t('看看有没有写错的地方'), text: t('检查这篇的公式和单位有没有错') },
-	{ icon: Calculator, title: t('重新算一遍'), hint: t('把页面里的计算跑一遍，核对结果'), text: t('把页面里的计算重新跑一遍，核对结果') },
-	{ icon: BookOpenCheck, title: t('核对参考文献'), hint: t('找出引用了却没在 refs.bib 里的'), text: t('找出正文里引用了却没在 refs.bib 里的文献') },
-];
-
-/** No page open: anything. */
-const ANYWHERE: Action[] = [
-	{ icon: MessageCircleQuestion, title: t('解释一个概念'), hint: t('用大白话讲清楚'), text: t('用通俗的话给我解释一下：') },
-	{ icon: FilePenLine, title: t('帮我写一段'), hint: t('一段介绍、总结或说明'), text: t('帮我写一段关于下面这个内容的介绍：') },
-	{ icon: ListTree, title: t('整理我的笔记'), hint: t('看看都有哪些，列个目录'), text: t('看看我的笔记都有哪些，按主题帮我列个目录') },
-	{ icon: Sparkles, title: t('出个主意'), hint: t('换个角度想想'), text: t('我在做下面这件事，帮我出几个主意：') },
-];
-
-/** How the panel is used: one shown, at random; each true of it (docs/retainnote.md). */
-const TIPS: Array<() => ReactNode> = [
-	() => <>{t('输入框里打 @ 可以提到某个页面，AI 会去读它')}</>,
-	() => <>{t('截图、图片可以直接粘贴进输入框，一起发给 AI')}</>,
-	() => <>{t('输入框里打 $ 可以写公式，打 / 有现成的命令')}</>,
-	() => <>{t('在页面里选中一段文字，按')} <kbd>⌘J</kbd> {t('让 AI 改写它')}</>,
-	() => <>{t('回答下面的按钮能把回答插入页面，或从那里另开一个对话')}</>,
-	() => <>{t('AI 改过的页面都会让你过目，不满意可以撤销')}</>,
-	() => <>{t('想换一家 AI？在 设置 › AI › 模型和账号 里换')}</>,
-];
 
 /** Whether the AI chosen can answer: pi with a key for its service (or pi's own setup), DeepSeek signed in. Others: as they are. */
 function canAnswer(agent: string): Promise<boolean> {
@@ -144,15 +104,106 @@ async function useFreeOpenCode(takeUp: (agent: string, said: string) => void): P
 	takeUp('opencode', OPENCODE_IN_USE);
 }
 
-export function Welcome({ agent, agents, note, ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; note: boolean; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
+/** Said first: good morning, afternoon or evening, as the clock of this machine says. */
+function greeting(hour = new Date().getHours()): string {
+	if (hour >= 5 && hour < 12) return t('早上好，想问点什么？');
+	if (hour >= 12 && hour < 18) return t('下午好，想问点什么？');
+	return t('晚上好，想问点什么？');
+}
+
+/** A sentence as the button's tooltip shows it: the pages it names (links, as @ makes them) by their title. */
+const plainly = (prompt: string) => prompt.replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1');
+
+/** How long a page is open before its own lines are asked of a model (pages gone through one after another are not). */
+const PAGE_SETTLES = 1200;
+
+/**
+ * The page the welcome's lines are about: the one given to the AI (问这篇), else the one open in the editor while it
+ * is the view (not under AI 问答); none: ''. Drawn again only when it changes, not at each change of the shell.
+ */
+function usePage(given: string): string {
+	const open = useSyncExternalStore(
+		shell.subscribe,
+		() => {
+			const now = shell.get();
+			return now.view === 'editor' ? now.slug : '';
+		},
+		() => '',
+	);
+	return given || open;
+}
+
+/**
+ * The welcome's lines for `page` with `agent` chosen: at once what the server has (kept, or put together from the
+ * titles); then, if a model could make better, made in the background and put in their place. `again` (↻): others,
+ * made now. `on`: only while the AI can answer (no lines beside the ways to connect one).
+ */
+function useIdeas(agent: string, page: string, on: boolean) {
+	const [ideas, setIdeas] = useState<WelcomeIdea[]>([]);
+	const [making, setMaking] = useState(false);
+	// Which ask is the latest: an answer to one before it (another page, another AI) is not shown.
+	const latest = useRef(0);
+	const make = (turn: number, force: boolean) => {
+		if (latest.current !== turn) return;
+		const chosen = chosenAI();
+		setMaking(true);
+		makeWelcomeIdeas({ page, agent, options: chosen.agent === agent ? chosen.options : {}, force })
+			.then((made) => latest.current === turn && setIdeas(made.ideas))
+			.catch(() => {})
+			.finally(() => latest.current === turn && setMaking(false));
+	};
+	useEffect(() => {
+		if (!on) return;
+		const turn = ++latest.current;
+		let timer = 0;
+		setMaking(false);
+		welcomeIdeas({ page, agent }).then(
+			(shown) => {
+				if (latest.current !== turn) return;
+				setIdeas(shown.ideas);
+				if (shown.stale) timer = window.setTimeout(() => make(turn, false), page ? PAGE_SETTLES : 0);
+			},
+			() => latest.current === turn && setIdeas([]),
+		);
+		return () => {
+			window.clearTimeout(timer);
+			latest.current += 1;
+		};
+	}, [agent, page, on]);
+	return { ideas, making, again: () => make(++latest.current, true) };
+}
+
+/**
+ * The lines of what to ask, one a row, centred (the author's 「极简」): a click puts its whole sentence in the input,
+ * not sent; ↻ beside the last, others in their place (spinning while they are made).
+ */
+function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: boolean; ask(text: string): void; again(): void }) {
+	if (!ideas.length) return null;
+	return (
+		<ul className="ai-welcome-ideas" aria-label={t('可以这样问')} aria-busy={making}>
+			{ideas.map((idea, at) => (
+				<li key={`${idea.from}:${idea.label}`} className="ai-welcome-idea-row">
+					<button type="button" className="ai-welcome-idea" data-source={idea.source} title={plainly(idea.prompt)} onClick={() => ask(idea.prompt)}>
+						{idea.label}
+					</button>
+					{at === ideas.length - 1 && (
+						<button type="button" className={`ai-welcome-again${making ? ' is-making' : ''}`} aria-label={t('换一批')} title={t('换一批')} disabled={making} onClick={again}>
+							<RotateCw aria-hidden />
+						</button>
+					)}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; page?: string; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
 	const connected = useConnected(agent);
-	const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]!);
-	const actions = note ? ON_PAGE : ANYWHERE;
+	const page = usePage(given);
+	const { ideas, making, again } = useIdeas(agent, page, connected === true);
 	return (
 		<div className="ai-welcome">
-			<h2 className="ai-welcome-title">
-				{t('今天想让 AI')} <strong>{t('帮你')}</strong> {t('做些什么？')}
-			</h2>
+			<h2 className="ai-welcome-title">{greeting()}</h2>
 			{connected === false ? (
 				<>
 					<p className="ai-welcome-lead">{t('先连上一个 AI，它才能回答你。选一种：')}</p>
@@ -164,28 +215,9 @@ export function Welcome({ agent, agents, note, ask, choose, takeUp }: { agent: s
 					</div>
 				</>
 			) : (
-				<>
-					<p className="ai-welcome-lead">{t('它会自己读文件、运行命令、改页面；改了页面会像别的改动一样让你过目。')}</p>
-					<div className="ai-welcome-cards">
-						{actions.slice(0, 3).map((action) => (
-							<Card key={action.title} icon={action.icon} title={action.title} hint={action.hint} onClick={() => ask(action.text)} />
-						))}
-					</div>
-					<div className="ai-welcome-rail">
-						{actions.slice(3).map(({ icon: Icon, title, text }) => (
-							<button key={title} type="button" className="ai-welcome-bar" onClick={() => ask(text)}>
-								<Icon aria-hidden />
-								{title}
-							</button>
-						))}
-					</div>
-				</>
+				<Ideas ideas={ideas} making={making} ask={ask} again={again} />
 			)}
 			<AgentPills agents={agents} agent={agent} choose={choose} />
-			<p className="ai-welcome-tip">
-				<Lightbulb aria-hidden />
-				<span>{tip()}</span>
-			</p>
 		</div>
 	);
 }

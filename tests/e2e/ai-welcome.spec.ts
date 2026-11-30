@@ -1,21 +1,30 @@
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote } from './retainnote.ts';
 
-// The AI panel with nothing said yet (panel/Welcome.tsx, after codeg's welcome): a greeting; what to ask (cards that put
-// their words in the input) when the AI chosen can answer; the ways to connect one when it cannot; a tip.
+// The AI panel with nothing said yet (panel/Welcome.tsx, after codeg's welcome, kept short): a greeting; when the AI
+// chosen can answer, a few lines of what to ask, made from the author's notes (server/ai/welcome-suggestions.mjs: put
+// together from the titles, or made by a model: here the panel's stand-in AI, never a real one), each putting its
+// sentence in the input, ↻ for others; the ways to connect one when it cannot.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
+/** Where the lines a model made are kept (beside the conversations). */
+const keptFile = () => join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, 'welcome-suggestions.json');
 const pane = (page: Page) => page.locator('#side-ai');
 const welcome = (page: Page) => pane(page).locator('.ai-welcome');
+const ideas = (page: Page) => welcome(page).locator('.ai-welcome-idea');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 const shots = process.env.E2E_WELCOME_SHOTS;
 
-test.beforeEach(() => rmSync(settingsFile(), { force: true }));
-test.afterEach(() => rmSync(settingsFile(), { force: true }));
+const clean = () => {
+	rmSync(settingsFile(), { force: true });
+	rmSync(keptFile(), { force: true });
+};
+test.beforeEach(clean);
+test.afterEach(clean);
 
 async function openAi(page: Page): Promise<void> {
 	await openRetainNote(page);
@@ -23,31 +32,59 @@ async function openAi(page: Page): Promise<void> {
 	await expect(welcome(page)).toBeVisible();
 }
 
-test('an AI that can answer: a greeting, what to ask as cards and a row (about the page once it is given), a tip; a card’s words go in the input', async ({ page }) => {
+test('an AI that can answer: a greeting and a few lines from the notes’ titles (no model: put together), the open page’s first; one’s sentence goes in the input; ↻ others', async ({ page }) => {
 	await openAi(page);
-	await expect(welcome(page).locator('.ai-welcome-title')).toHaveText('今天想让 AI 帮你 做些什么？');
-	// No page given to it: anything.
-	await expect(welcome(page).locator('.ai-welcome-card-title')).toHaveText(['解释一个概念', '帮我写一段', '整理我的笔记']);
-	await expect(welcome(page).locator('.ai-welcome-bar')).toHaveText(['出个主意']);
-	// The page given (问这篇): about it.
-	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '问这篇', exact: true }).click();
-	await expect(welcome(page).locator('.ai-welcome-card-title')).toHaveText(['总结这一页', '检查公式和单位', '重新算一遍']);
-	await expect(welcome(page).locator('.ai-welcome-bar')).toHaveText(['核对参考文献']);
-	await expect(welcome(page).locator('.ai-welcome-tip')).toHaveText(/\S/u);
+	await expect(welcome(page).locator('.ai-welcome-title')).toHaveText(/^(早上好|下午好|晚上好)，想问点什么？$/u);
+	// Kept short: no line of what the AI does, no cards, no tip.
+	await expect(welcome(page).locator('.ai-welcome-lead, .ai-welcome-card, .ai-welcome-tip, .ai-welcome-bar')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-input-placeholder')).toHaveText('问点什么…');
+	// Four lines, no model on the test server: put together from the titles, the open page's first.
+	await expect(ideas(page)).toHaveCount(4);
+	await expect(ideas(page).first()).toHaveText('总结《RetainNote…》');
+	await expect(ideas(page).nth(1)).toHaveText('检查《RetainNote…》');
+	for (const idea of await ideas(page).all()) await expect(idea).toHaveAttribute('data-source', 'composed');
 	// The AIs there are, one click from another: the one in use named, the others by their logo.
 	const pills = welcome(page).locator('.ai-welcome-agent');
 	await expect(pills).toHaveCount(3);
 	await expect(welcome(page).locator('.ai-welcome-agent.is-on')).toHaveText('Claude');
 	await expect(welcome(page).locator('.ai-welcome-agent:not(.is-on)')).toHaveText(['', '']);
 	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-side.png') });
-	await welcome(page).getByRole('button', { name: /^检查公式和单位/u }).click();
-	await expect(input(page)).toHaveText('检查这篇的公式和单位有没有错');
-	// Nothing sent: the welcome stays until the author sends it.
+	// A line: its whole sentence in the input, the page it names a link to it (as @ makes one); nothing sent.
+	await ideas(page).first().click();
+	await expect(input(page)).toHaveText('总结一下RetainNote 测试夹具这一页讲了什么');
+	await expect(input(page).locator('a[href="/blog/retainnote-fixture/"]')).toHaveText('RetainNote 测试夹具');
 	await expect(welcome(page)).toBeVisible();
+	// ↻: others in their place.
+	const before = await ideas(page).allTextContents();
+	await welcome(page).getByRole('button', { name: '换一批' }).click();
+	await expect.poll(() => ideas(page).allTextContents()).not.toEqual(before);
+	await expect(ideas(page)).toHaveCount(4);
 	await welcome(page).getByRole('radio', { name: 'Codex' }).click();
 	await expect(welcome(page).locator('.ai-welcome-agent.is-on')).toHaveText('Codex');
 	await expect(pane(page).locator('.ai-model')).toHaveAttribute('title', /（Codex 运行）$/u);
+});
+
+test('made by the panel’s AI (turned on for the test, a stand-in): its lines in place of those put together, kept for the next time; ↻ asks it again', async ({ page }) => {
+	writeFileSync(settingsFile(), JSON.stringify({ welcomeSuggestions: { agent: true } }));
+	await openAi(page);
+	// Shown at once (put together), the stand-in's put in their place once it has answered: the page's first.
+	const made = ['假 AI：讲这页', '假 AI：挑错', '假 AI：理一理最近', '假 AI：接着聊'];
+	await expect(ideas(page)).toHaveText(made, { timeout: 30_000 });
+	for (const idea of await ideas(page).all()) await expect(idea).toHaveAttribute('data-source', 'agent');
+	await ideas(page).first().click();
+	await expect(input(page)).toHaveText('讲讲RetainNote 测试夹具的思路');
+	await expect(input(page).locator('a[href="/blog/retainnote-fixture/"]')).toHaveCount(1);
+	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-agent.png') });
+	// Kept: opened again, there at once.
+	await page.reload();
+	await page.locator('#side-tab-ai').click();
+	await expect(ideas(page)).toHaveText(made);
+	await expect(ideas(page).first()).toHaveAttribute('data-source', 'agent');
+	// ↻: asked again (spinning meanwhile), its lines again.
+	const again = welcome(page).getByRole('button', { name: '换一批' });
+	await again.click();
+	await expect(again).toBeEnabled({ timeout: 30_000 });
+	await expect(ideas(page)).toHaveText(made);
 });
 
 test('an AI that cannot answer yet (pi with no key for its service): the ways to connect one first, each opening its setting (DeepSeek’s sign-in begun at once)', async ({ page, request, context }) => {
@@ -59,7 +96,7 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	await expect(cards).toHaveText(['免费用 OpenCode推荐', '用 DeepSeek 账号登录', '用 ChatGPT 或 Claude 账号', '我有 API key']);
 	await expect(welcome(page).locator('.ai-welcome-lead')).toHaveText('先连上一个 AI，它才能回答你。选一种：');
 	// What to ask is not offered while nothing could answer it.
-	await expect(welcome(page).locator('.ai-welcome-bar')).toHaveCount(0);
+	await expect(ideas(page)).toHaveCount(0);
 	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-connect.png') });
 	// One click: the DeepSeek card, pointed at, its sign-in begun (DeepSeek's page opened), not a second click there.
 	const opened = context.waitForEvent('page');

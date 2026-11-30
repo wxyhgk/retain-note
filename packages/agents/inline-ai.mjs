@@ -112,6 +112,47 @@ export class InlineAi {
 		return session;
 	}
 
+	/**
+	 * `prompt` asked once of `agentId`, in a session begun for it that only reads (take's `readOnly`), closed after:
+	 * resolves with what it said (its messages; its thinking left out). For the host's own small asks of the AI the
+	 * author chose (the AI panel's suggestions when there is no cheap model). What it asks leave for is refused; an
+	 * error, a stop, nothing said, or no answer within `timeout`: rejects.
+	 * @param {string} agentId
+	 * @param {string} prompt
+	 * @param {{ options?: Record<string, string>, timeout?: number }} [how]
+	 */
+	async once(agentId, prompt, { options = {}, timeout = 120_000 } = {}) {
+		const session = await this.take(agentId, options, { readOnly: true });
+		let stop = () => {};
+		let timer;
+		try {
+			const done = new Promise((resolve, reject) => {
+				let began = false;
+				stop = session.subscribe((event) => {
+					if (event.type === 'item' && event.item.kind === 'permission' && !event.item.chosen) session.answer(event.item.id, null);
+					if (session.state === 'running') began = true;
+					else if (began) resolve();
+				});
+				timer = setTimeout(() => {
+					session.cancel();
+					reject(Object.assign(new Error(t('AI 太久没有回答')), { statusCode: 504 }));
+				}, timeout);
+			});
+			session.prompt(prompt);
+			await done;
+			const said = session.items.slice(session.items.findIndex((item) => item.kind === 'user') + 1);
+			const failed = said.find((item) => item.kind === 'error' || item.kind === 'stop');
+			if (failed) throw Object.assign(new Error(failed.kind === 'stop' ? t('已停止') : failed.message), { statusCode: 502 });
+			const text = said.filter((item) => item.kind === 'message').map((item) => item.text).join('\n\n').trim();
+			if (!text) throw Object.assign(new Error(t('AI 没有给出内容')), { statusCode: 502 });
+			return text;
+		} finally {
+			clearTimeout(timer);
+			stop();
+			session.close();
+		}
+	}
+
 	/** Stops what is asked under `id`. */
 	cancel(id) {
 		this.#asking.get(id)?.cancel();

@@ -380,6 +380,19 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', asked.action === 'accept' ? `就用 ${asked.content.question_0_custom || asked.content.question_0}` : `没答（${asked.action}）`);
 			return { stopReason: 'end_turn' };
 		}
+		// The AI panel's welcome asking for its suggestions (welcome-suggestions.mjs): its JSON, of the first page and
+		// conversation it was given, and of the page open if it was given one.
+		if (said.includes('欢迎页的建议')) {
+			const recent = /<recent-pages>\n- 《([^》]+)》/u.exec(said)?.[1] ?? '';
+			const chat = /<recent-conversations>\n- 「([^」]+)」/u.exec(said)?.[1] ?? '';
+			const open = /<open-page title="([^"]+)">/u.exec(said)?.[1] ?? '';
+			const daily = recent
+				? [{ label: '假 AI：理一理最近', prompt: `把《${recent}》整理成表` }, { label: '假 AI：接着聊', prompt: `接着「${chat || '上次'}」聊` }, { label: '假 AI：出个题', prompt: `就《${recent}》给我出一道题` }]
+				: [];
+			const page = open ? [{ label: '假 AI：讲这页', prompt: `讲讲《${open}》的思路` }, { label: '假 AI：挑错', prompt: `挑挑《${open}》的错` }] : [];
+			await words('agent_message_chunk', `好的：\n\`\`\`json\n${JSON.stringify({ daily, page })}\n\`\`\``);
+			return { stopReason: 'end_turn' };
+		}
 		// The AI in the editor's asks: a paragraph rewritten, or one written where the caret is.
 		if (said.includes('只输出改好的这一段')) {
 			await words('agent_message_chunk', `这是 AI 改写后的段落（第 ${state.turns} 次）。`);

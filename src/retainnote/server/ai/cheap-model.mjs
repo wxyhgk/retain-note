@@ -3,7 +3,8 @@ import presets from './model-presets.json' with { type: 'json' };
 /**
  * The cheap model the RetainNote asks for its own small jobs, the author's AIs aside: 记住这条？ (memory-suggest.mjs), 要点
  * (chat-digest.mjs), 对话整理 (chat-filing.mjs), 整理记忆 (memory-dream.mjs), 每天简报 (daily-brief.mjs), 找你可能感兴趣的
- * (interest-finder.mjs), the scheduled runs (scheduled-run.mjs). Which one (cheapModel) and how it is asked (askModel).
+ * (interest-finder.mjs), the scheduled runs (scheduled-run.mjs), the AI panel's welcome's suggestions
+ * (welcome-suggestions.mjs). Which one (cheapModel) and how it is asked (askModel).
  *
  * 识别图片 is not of it: the model for pictures is the one the author set for it (ai-vision.mjs).
  */
