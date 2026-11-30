@@ -112,6 +112,15 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 	--crepe-shadow-2: var(--retainnote-shadow-pop);
 	min-height: 100%;
 }
+
+/*
+ * Words selected in an editor (an article's, the AI's input): the blue of design.css's ::selection, which Crepe's own
+ * `.milkdown .ProseMirror *::selection` (its --crepe-color-selected, a grey fill here) had put back to a faint grey.
+ * Crepe's more particular rules (a block selected whole, a drag) still clear it.
+ */
+html .milkdown .ProseMirror *::selection, html .milkdown .ProseMirror::selection { background: var(--retainnote-text-select); }
+/* Cells selected in a table: the blue of blocks selected (Crepe's was its grey at 40%, some 3%: hardly seen). */
+html .milkdown .milkdown-table-block .selectedCell::after { background-color: var(--retainnote-select); opacity: 1; }
 .crepe-host .milkdown .ProseMirror { box-sizing: border-box; width: min(100%, var(--retainnote-editor-width)); min-height: 100%; margin: 0 auto; padding: 10px var(--retainnote-editor-padding) 180px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-editor-font-size); line-height: var(--retainnote-editor-line-height); }
 .crepe-host .milkdown .ProseMirror h1 { font-size: 1.7em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.35em; }
 .crepe-host .milkdown .ProseMirror h2 { font-size: 1.35em; font-weight: 700; line-height: 1.3; margin: 1.5em 0 0.3em; }
