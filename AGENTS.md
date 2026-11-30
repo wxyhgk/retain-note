@@ -5,6 +5,7 @@ RetainPDF 仓库的前端目录，2026-11-06 带着那边的历史拿回这里�
 笔记不在这里，在 `.retainnote-local.json` 指向的笔记文件夹里（见 [README](README.md)）。
 
 - **改代码**：先读 [`docs/development.md`](docs/development.md)：目录、怎么接、测试怎么跑。
+- **提新功能、借鉴别的项目之前**：先查 [`docs/features/`](docs/features/README.md)，已经有的别当成缺的；加了或删了功能顺手改它。
 - **分支**：一件事一个分支，放在单独的 worktree 里改；作者说「合」才合进 main（`git merge --no-ff`），说「推送」才推送。
 - **RetainPDF**：2026-11-06 起这里不再放 RetainPDF 的书库、阅读页（作者：书库很影响 RetainNote）；读书、翻译在 RetainPDF 里做。
   以前摘进笔记的段落还认得（`editor/retainpdf-source.ts`：右上角的出处标志，点了不开书）。

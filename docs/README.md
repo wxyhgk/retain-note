@@ -4,6 +4,7 @@ RetainNote 是一个只在本机用的写作工具。笔记都是普通 Markdown
 
 | 文档 | 讲什么 |
 |---|---|
+| [已有的功能](features/README.md) | RetainNote 现在能做什么，按区域列，每条带代码位置和测试；提新功能、借鉴别的项目前先查 |
 | [RetainNote 使用说明](retainnote.md) | 打开 RetainNote，写文章，整理页面树，发布和提交 |
 | [给大模型用的接口](ai-tools.md) | `retainnote` 命令和 MCP 服务：让 AI 建页、拆分、移动、发布 |
 | [开发和测试](development.md) | 目录结构、命令、测试怎么跑 |

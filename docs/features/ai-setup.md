@@ -1,0 +1,280 @@
+# 接 AI
+
+AI 面板能用哪些 AI、怎么打开，账号和模型，AI 能做什么、要先问你什么，识别图片，给 AI 用的命令和 MCP，对话怎么存、怎么接着做。
+AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
+
+## 能用哪些 AI
+
+### pi（默认）
+- **怎么用**：AI 面板默认就是 pi。在「设置 › AI › 模型和账号」里给它选一家模型、填上那家的 key 就能用；没选过别的 AI 时，新对话都用 pi。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`AGENT_PRESETS`、`AgentSettings.config`）；`src/retainnote/server/ai/pi-agent.mjs`（`piInProcess`：pi 在 RetainNote 自己的进程里跑，不另开程序）
+- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`
+
+### DeepSeek（用 DeepSeek 账号）
+- **怎么用**：在「模型和账号」最上面点「用 DeepSeek 账号登录」，登录后 AI 面板里选「DeepSeek」就能用，不用填 key，费用从账号余额里扣。默认就是打开的。
+- **代码**：`src/retainnote/server/ai/deepseek-account.mjs`（`DeepSeekAccount`）；`bin/retainnote-deepseek-harness-acp.mjs`（经 ACP 启动 DeepSeek Harness）；`src/retainnote/server/ai/deepseek-harness-acp.patch.yml`
+- **测试**：`tests/e2e/deepseek-account.spec.ts`；`src/retainnote/server/ai/deepseek-account.test.mjs`
+
+### Claude Code
+- **怎么用**：在「设置 › AI › 高级」里打开，面板里选 AI 的地方就有它。用 Claude 账号登录，或者接一家兼容 Anthropic 接口的服务（DeepSeek、Kimi、智谱、通义千问、MiniMax、别的地址）。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`claude` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels`）
+- **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/ai/panel-models.test.mjs`
+
+### Codex
+- **怎么用**：在「高级」里打开，用 ChatGPT 账号登录后就能在面板里用。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`codex` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
+- **测试**：`tests/e2e/settings.spec.ts`
+
+### 还没连上 AI 时的引导
+- **怎么用**：选的 AI 还不能回答（比如 pi 选了一家却没填 key），面板欢迎页先列出三种连法：用 DeepSeek 账号登录、用 ChatGPT 或 Claude 账号、我有 API key，点了直接打开对应的设置。
+- **代码**：`src/retainnote/ai/panel/Welcome.tsx`
+- **测试**：`tests/e2e/ai-welcome.spec.ts`
+
+## 设置 › AI › 模型和账号
+
+### 从 AI 面板打开
+- **怎么用**：AI 面板的 ⚙ 就是「设置 › AI › 模型和账号」；只显示在「高级」里打开了的 AI。关掉设置，对话还在原处。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/agent-panel-layout.tsx`（每个 AI 一张卡片）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号 is 设置 › AI › 模型和账号」）
+
+### DeepSeek 账号一键登录（自动下载）
+- **怎么用**：第一次点「用 DeepSeek 账号登录」，会先下载 DeepSeek 的程序（约 1.2 GB，只下一次，显示进度，国内自动走镜像），下完自动打开浏览器里的登录页，登好自动回来，面板接着用 DeepSeek。装了 DeepSeek Harness.app 就不用下载，两边共用登录。Node.js 太旧会说要装新的。
+- **代码**：`src/retainnote/shell/dialogs/DeepSeekAccountSettings.tsx`；`src/retainnote/server/ai/deepseek-account.mjs`（`install`、`signIn`、`cancelSignIn`）
+- **测试**：`tests/e2e/deepseek-account.spec.ts`；`src/retainnote/server/ai/deepseek-account.test.mjs`
+
+### DeepSeek 账号：用量、充值、退出
+- **怎么用**：登录后卡片上有「查看用量」「充值」（打开 DeepSeek 的网页）和「退出登录」；浏览器没自动打开时有一个链接手动打开登录页。没登录就和 DeepSeek 说话，会告诉你去哪里登录。
+- **代码**：`src/retainnote/shell/dialogs/DeepSeekAccountSettings.tsx`；`src/retainnote/server/ai/deepseek-account.mjs`（`signOut`）
+- **测试**：`tests/e2e/deepseek-account.spec.ts`
+
+### pi 的模型来源和 key
+- **怎么用**：在 pi 卡片里选一家（DeepSeek、Kimi、Kimi Code 会员、智谱 GLM Coding、MiniMax、通义千问、小米 MiMo、OpenRouter、OpenAI、Google Gemini、Anthropic、xAI Grok……），粘贴 key，点「检查」用一句话试一下并列出这家的模型，点「保存」后新开的 pi 对话就用它。有「去哪里拿 key」的链接。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/server/ai/panel-models.mjs`（`PiModels`、`PI_PROVIDERS`）；`src/retainnote/server/ai/model-presets.json`（`pi`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「pi: a service of its catalog and a key」）；`src/retainnote/server/ai/panel-models.test.mjs`
+
+### pi 用这台电脑上自己的设置
+- **怎么用**：pi 的模型来源选「pi 自己的设置（~/.pi）」，就用 pi 在这台电脑上已有的登录和配置，模型从输入框下面选。
+- **代码**：`src/retainnote/server/ai/model-presets.json`（`pi-own`）；`src/retainnote/server/ai/panel-models.mjs`
+- **测试**：`src/retainnote/server/ai/panel-models.test.mjs`
+
+### Claude Code 接哪家服务
+- **怎么用**：Claude Code 卡片里选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
+
+### Claude、ChatGPT 账号登录
+- **怎么用**：Claude Code、Codex 卡片上显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。
+- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`Account`）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
+- **测试**：无
+
+### key 只存在这台电脑上
+- **怎么用**：填的 key 存在本机的设置文件里，不进 git；页面只知道「已保存」，从不显示回来。不改就留空。
+- **代码**：`src/retainnote/server/ai/panel-models.mjs`；`src/retainnote/server/ai/ai-settings.mjs`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
+
+## 设置 › AI › 高级
+
+### 打开或关掉别的 AI
+- **怎么用**：「高级」里每个 AI（Claude Code、Codex、DeepSeek、接入的）一个开关；打开后面板里选 AI 的地方就有它。关掉后，已经和它说过的对话还用它，新对话用 pi。
+- **代码**：`src/retainnote/shell/dialogs/AgentsSettings.tsx`；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.set`）
+- **测试**：`tests/e2e/settings.spec.ts`（「设置 › AI › 高级」）；`src/retainnote/server/ai/agent-settings.test.mjs`
+
+### 重启后接着做
+- **怎么用**：默认打开。RetainNote 重启时 AI 正做到一半，重新打开后让它接着做，并叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。超过一天的、在等你回答的不接着做。
+- **代码**：`src/retainnote/shell/dialogs/AgentsSettings.tsx`；`src/retainnote/server/ai/agent-settings.mjs`（`goOnAfterRestart`）；`packages/agents/agent-sessions.mjs`（`goOnAfterRestart`）；`packages/agents/going-on.mjs`
+- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`；`src/retainnote/server/ai/agent-settings.test.mjs`；`packages/agents/test/agent-sessions.test.mjs`
+
+### 接入更多 AI（ACP 官方目录）
+- **怎么用**：「高级」下面列出 ACP 官方目录里的编程 AI（有图标的在前，其余收在「其他」里）。点「接入」，确认它会下载并运行什么（npm、uv 的包，或这台电脑用的程序），之后它就在上面的列表里、是打开的。只能在这台电脑上接入，不能从别的设备。
+- **代码**：`src/retainnote/shell/dialogs/AgentCatalog.tsx`；`src/retainnote/server/ai/acp-agent-catalog.mjs`（`createAcpAgentCatalogCapability`）；`src/retainnote/server/ai/acp-agent-installer.mjs`（下载的程序核对 SHA-256，放进缓存）
+- **测试**：`tests/e2e/agent-catalog.spec.ts`；`src/retainnote/server/ai/acp-agent-catalog.test.mjs`；`src/retainnote/server/ai/acp-agent-installer.test.mjs`
+
+### 让 AI 帮你接入别的 AI
+- **怎么用**：在桌面上的 AI 对话里让 pi 去目录里找、去接一个 AI（也可以是指定版本的 npm / uv 包）；它会在对话里请你批准，写明包名、版本、校验值、会不会把 RetainNote 的工具转给它。
+- **代码**：`src/retainnote/server/ai/acp-agent-catalog.mjs`（`connect`）；`src/retainnote/server/ai/assemble.mjs`（`approve`）；`src/retainnote/server/ai/agent-settings.mjs`（`customAgentDistribution`）
+- **测试**：`src/retainnote/server/ai/acp-agent-catalog.test.mjs`；`src/retainnote/server/ai/agent-settings.test.mjs`
+
+## 选模型和思考强度
+
+### 模型菜单
+- **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）
+
+### 常用模型
+- **怎么用**：模型旁边的星标设为常用，常用的排在菜单最前面；⌥⌘↑↓ 在常用的之间换。
+- **代码**：`src/retainnote/ai/panel/model-choice.ts`（`FAVORITES_KEY`、`readFavorites`）；`src/retainnote/ai/panel/ModelMenu.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「a starred model is first in it」）
+
+### 换模型或换 AI，接着同一个对话
+- **怎么用**：在模型菜单里选另一家服务或另一个 AI，同一个对话由它接着说；新 AI 会拿到之前对话的要点。菜单底下「程序」也能换 AI。
+- **代码**：`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/switch`）；`packages/agents/handoff.mjs`（`handoffOf`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「another service or AI goes on with the same conversation」）；`packages/agents/test/handoff.test.mjs`
+
+### 思考强度
+- **怎么用**：输入框下的几道横条表示 AI 想得多深，点开选「低、中、高……」，或按 Shift+Tab 轮换；只有 AI 提供这个选项时才有。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（思考强度菜单）；`src/retainnote/ai/panel/model-choice.ts`（`levelName`）；`src/retainnote/server/ai/pi-agent.mjs`（pi 的 `thought_level`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「how hard it thinks, from the bars」「keys: Shift+Tab」）
+
+### 权限模式
+- **怎么用**：模型菜单底下「权限」选 AI 不问你就能做什么：每步都问、自动改文件（命令要问）、只做计划、自动（只问危险的）、全部允许等，名字随 AI 不同。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`OPTION_NAMES`、`FootMenu`）；`packages/agents/agent-session.mjs`（`configure`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
+### 记住上次的选择
+- **怎么用**：上次用的 AI、给每个 AI 选的模型、思考强度、权限模式都记着，下一个和这个 AI 开的对话照样用；什么都没选过时用 pi 和它的默认。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`chosenAgain`、`setOption`）；`src/retainnote/ai/panel/model-choice.ts`（`AGENT_KEY`、`OPTIONS_KEY`）
+- **测试**：`tests/ai-panel-state.test.ts`（「another AI: … the choice kept」）
+
+### RetainNote 自己的小活用便宜的模型
+- **怎么用**：起标题、整理对话、记忆建议、每天简报这些 RetainNote 自己的小事，用 DeepSeek 的快模型，用的是你给 Claude Code 或 pi 填的 DeepSeek key；没有 DeepSeek key 就不做。
+- **代码**：`src/retainnote/server/ai/cheap-model.mjs`（`cheapModel`、`askModel`）
+- **测试**：`src/retainnote/server/ai/cheap-model.test.mjs`
+
+## AI 能做什么、要先问你
+
+### 做之前问你
+- **怎么用**：AI 要运行命令、改文件时（看权限模式），对话里出现请求，选允许、总是允许、拒绝（有哪些选项由那个 AI 给）；不在电脑前时也能在 QQ 里回「允许」「总是允许」「不要」。
+- **代码**：`packages/agents/agent-session.mjs`（`#askLeave`、`answer`）；`src/retainnote/server/notify/qq-messages.mjs`；`src/retainnote/ai/panel/AskingItems.tsx`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「asks leave to run a command, runs it once allowed」「leave to change a file shows the change」）；`src/retainnote/server/notify/session-notices.test.mjs`
+
+### pi 的 OS 命令沙盒
+- **怎么用**：用 pi 时模型菜单底下有「新对话使用 OS 命令沙盒」开关（默认关）。打开后新的 pi 对话：命令只能在笔记文件夹里跑、不能联网、碰不到 RetainNote 的设置和程序文件；删文件夹、丢掉改动、kill、再开开发服务器这类命令先问你；文章的属性和整篇覆盖被挡住。关着时 pi 的命令和文件工具不受这些限制。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；`src/retainnote/server/ai/bash-sandbox.mjs`（`sandboxedBash`）；`src/retainnote/server/ai/protected-files.mjs`；`src/retainnote/server/ai/pi-agent.mjs`（`tool_call`）；`packages/agents/risky-commands.mjs`（`riskOf`）
+- **测试**：`src/retainnote/server/ai/bash-sandbox.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`（「unrestricted unless the OS sandbox was selected」）；`tests/ai-panel-state.test.ts`（「the OS shell sandbox choice is remembered」）；`packages/agents/test/risky-commands.test.mjs`
+
+### 文章不会被 AI 改坏
+- **怎么用**：沙盒里的 pi 用文件工具改文章时，正文照常改（改动给你接受或拒绝），但改属性、整篇覆盖、手写新页面会被拒绝并告诉它用 `update_page` / `create_page`；改坏了属性就放回原样。
+- **代码**：`src/retainnote/server/ai/article-guard.mjs`（`articleGuard`）
+- **测试**：`src/retainnote/server/ai/article-guard.test.mjs`
+
+### AI 不推送 git
+- **怎么用**：RetainNote 里的任何 AI 可以提交，推送一律推不出去，并说明「推送由作者自己做」。
+- **代码**：`packages/agents/risky-commands.mjs`（`noPushEnv`）；`bin/git-remote-retainnote-ai-may-not-push`；`src/retainnote/server/ai/panel-conversations.mjs`
+- **测试**：`packages/agents/test/risky-commands.test.mjs`
+
+### pi 的子代理
+- **怎么用**：pi 可以开子代理分头做事；子代理没人可问，所以沙盒对话里主 pi 要先问你的命令，子代理直接不做，并说明原因。
+- **代码**：`src/retainnote/server/ai/pi-child.mjs`；`src/retainnote/server/ai/pi-child-guard.mjs`
+- **测试**：`src/retainnote/server/ai/pi-child.test.mjs`；`tests/e2e/ai-subagents.spec.ts`
+
+### 能力调用只在这台 Mac 上批准
+- **怎么用**：AI 要用会改东西的 RetainNote 能力（接入 AI、把文件发到 QQ……）时，请求只能在这台 Mac 的 RetainNote 里批准，从别的设备不行。
+- **代码**：`packages/agents/agent-session.mjs`（`retainnoteDesktopApproval`）；`src/retainnote/server/ai/assemble.mjs`（`approve`）；`src/retainnote/server/ai/capability-tools.mjs`
+- **测试**：`src/retainnote/server/ai/pi-agent.test.mjs`（「binds approval and execution to its RetainNote session」）
+
+### AI 改设置，能撤销
+- **怎么用**：可以让 pi 改界面语言、外观、通知开关；改了会在「消息」里告诉你，能撤销，key 和服务地址它读不到。
+- **代码**：`src/retainnote/server/capabilities/settings.mjs`（`createSettingsCapability`）
+- **测试**：`src/retainnote/server/capabilities/settings.test.mjs`；`tests/e2e/ai-capability-settings.spec.ts`（要单独的 pi 测试环境才跑）
+
+### 工具结果有大小限制
+- **怎么用**：pi 的工具返回太长的文字（超过约 6 万字）只给它开头一段并说明不完整；图片要是真的 PNG/JPEG/GIF/WebP 且不超过 4 MB，否则不给。AI 不会被一个巨大的结果卡住。
+- **代码**：`src/retainnote/server/ai/tool-result-policy.mjs`（`toolResult`、`toolTextResult`）
+- **测试**：`src/retainnote/server/ai/tool-result-policy.test.mjs`
+
+### AI 程序的运行环境检查
+- **怎么用**：开对话前先看那个 AI 的程序在不在、要的 Node.js / uv 版本够不够；不够会在对话里出一条「Agent 运行环境检查」的提醒（仍会试着启动）。程序根本没装时，回答的位置会说明。
+- **代码**：`packages/agents/acp-preflight.mjs`（`preflightAgent`）；`packages/agents/agent-session.mjs`
+- **测试**：`packages/agents/test/acp-preflight.test.mjs`；`tests/e2e/ai-panel.spec.ts`（「an agent whose adapter is missing says so」）
+
+### 能力授权与审计
+- **怎么用**：「设置 › 插件」底下的「能力授权与审计」能看 AI 调用 RetainNote 能力的记录，按请求 ID 查；授权和撤销要在 RetainNote.app 主窗口里做。
+- **代码**：`src/retainnote/shell/dialogs/CapabilityGovernance.tsx`；`src/retainnote/server/capabilities/registry.mjs`；`src/retainnote/server/capabilities/audit.mjs`；`src/retainnote/server/routes/capability-governance.mjs`
+- **测试**：`src/retainnote/server/capabilities/governance.test.mjs`；`src/retainnote/server/capabilities/registry.test.mjs`
+
+## 识别图片
+
+### 设置 › AI › 识别图片
+- **怎么用**：选识别图片用的大模型：Claude，或 OpenAI 兼容接口（通义千问、DeepSeek、智谱、OpenRouter……），填模型、接口地址、key（Claude 还可填工作区 ID）。key 不填就用环境变量；要删掉保存的 key，填一个空格再保存。
+- **代码**：`src/retainnote/shell/dialogs/AiSettings.tsx`；`src/retainnote/server/ai/ai-settings.mjs`；`src/retainnote/server/ai/model-presets.json`（`aiSettings`）
+- **测试**：`tests/e2e/recognize.spec.ts`；`src/retainnote/server/ai/ai-vision.test.mjs`
+
+### 图片的「识别…」
+- **怎么用**：图片块菜单里「识别…」，选识别成公式、文字、表格等，大模型读出的东西放在图下面，你接受或拒绝。还没设好模型时，先打开「识别图片」设置，存好就接着识别。
+- **代码**：`src/retainnote/wiring/editor-ai.ts`（`recognizePicture`）；`src/retainnote/server/ai/ai-vision.mjs`（`askAboutImage`）；`src/retainnote/server/routes/ai.mjs`（`/recognize`、`/below-image`）
+- **测试**：`tests/e2e/recognize.spec.ts`；`src/retainnote/server/ai/ai-vision.test.mjs`
+
+## 给 AI 用的命令和 MCP
+
+### `retainnote` 命令
+- **怎么用**：RetainNote 的终端里（AI 运行的命令里也是）直接有 `retainnote` 命令：看页面树、读、搜、新建、改、移动、拆分、合并、删除页面，发布前检查、发布、提交（不推送），读网页、网上搜索、剪藏，结果是 JSON。`retainnote help` 列出全部。
+- **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`
+- **测试**：`tests/retainnote-ops.test.ts`
+
+### MCP 服务
+- **怎么用**：同一套操作也是一个 MCP 服务，Claude Code 等支持 MCP 的工具在外面也能登记它来改笔记；另有 `notes.create/search/get/update` 和 `note://` 资源。
+- **代码**：`bin/retainnote-mcp.mjs`；`src/retainnote/ops/operations.mjs`
+- **测试**：`tests/retainnote-ops.test.ts`
+
+### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
+- **怎么用**：在 AI 面板里用 Claude Code、Codex（和已知支持的接入 AI）时，它们自动拿到 RetainNote 的控制 MCP（`control_list` 等，只读），写东西用 `retainnote` 命令。
+- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_CONTROLS_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
+- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/capabilities/registry.test.mjs`
+
+### pi 直接用 RetainNote 的操作
+- **怎么用**：pi 不用跑命令，页面操作就是它自己的工具，还能用 `show_picture` 把图片放进对话、用 RetainNote 的能力（读设置、查后台任务进度等）。它也知道你正打开哪篇、选中了哪几行。
+- **代码**：`src/retainnote/server/ai/pi-agent.mjs`（`retainnoteTools`、`RETAINNOTE_TOOLS_SAID`）；`src/retainnote/server/ai/capability-tools.mjs`；`src/retainnote/server/capabilities/runtime-status.mjs`
+- **测试**：`src/retainnote/server/ai/pi-agent.test.mjs`
+
+### 笔记 API 的重试安全和审计
+- **怎么用**：`notes.create`、`notes.update` 要带幂等 key，重试同一请求不会建出两篇；每次成功、失败记进笔记缓存里的审计日志（不记正文和标题）。
+- **代码**：`src/retainnote/ops/idempotency-ledger.mjs`；`src/retainnote/ops/mcp-audit.mjs`；`bin/retainnote-mcp.mjs`
+- **测试**：`src/retainnote/ops/idempotency-ledger.test.mjs`；`src/retainnote/ops/mcp-audit.test.mjs`
+
+### AI 主动告诉你、读别的对话
+- **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「消息」，你不在电脑前时发到 QQ；用 `read_conversation` 读另一个 AI 对话最近几轮。
+- **代码**：`src/retainnote/ops/operations.mjs`（`tell_author`、`read_conversation`）
+- **测试**：`tests/e2e/reach.spec.ts`（「an AI tells the author」）；`tests/retainnote-ops.test.ts`
+
+### 读网页和搜索
+- **怎么用**：AI 能读一个网页（转成 Markdown，分段给）、网上搜索（开源项目先搜 GitHub，其余 DuckDuckGo）、把网页剪藏成草稿页；不读本机和内网地址。
+- **代码**：`src/retainnote/ops/operations.mjs`（`web_fetch`、`web_search`、`clip_url`）；`src/retainnote/server/capabilities/browser.mjs`
+- **测试**：`tests/retainnote-ops.test.ts`；`tests/e2e/web-clip.spec.ts`；`src/retainnote/server/capabilities/browser.test.mjs`
+
+## 对话怎么存、怎么接着做
+
+### 对话存在 chats/ 里
+- **怎么用**：AI 面板的每段对话存在笔记文件夹旁边的 `chats/<id>/`：全部记录一份，再写一份能当页面打开的 `index.md`；重开 RetainNote 还在，从列表删掉时文件夹也删。
+- **代码**：`packages/agents/chat-store.mjs`（`ChatStore`）；`packages/agents/session-record.mjs`；`src/retainnote/server/ai/retainnote-agents.mjs`（`retainnoteChatPage`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「a conversation is kept in chats/ as a page」）；`packages/agents/test/chat-store.test.mjs`
+
+### 以前的对话接着说
+- **怎么用**：打开一段以前的对话直接接着说，它的 AI 自动重新启动；pi 接回它自己的会话，接不上就把要点交给新的会话。
+- **代码**：`packages/agents/agent-sessions.mjs`（`wake`、`find`）；`src/retainnote/server/ai/pi-agent.mjs`
+- **测试**：`packages/agents/test/agent-sessions.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`（「gone on with after a restart」）
+
+### 额度用完，到点接着做
+- **怎么用**：AI 的额度用完了，输入框上面说什么时候恢复；勾着「到点自动接着做」就在恢复时接着做，不勾就不做；也可以「换个模型」。
+- **代码**：`src/retainnote/ai/panel/Docks.tsx`；`packages/agents/usage-limits.mjs`（`usageLimitOf`、`dueToGoOn`）；`packages/agents/agent-sessions.mjs`（`#limitChanged`）
+- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`；`packages/agents/test/agent-sessions.test.mjs`
+
+### 闲着的 AI 程序自动停掉
+- **怎么用**：一段对话一阵子没说话，它的 AI 程序会停掉省内存，再说话时自动重新启动；还有后台程序在跑的留着（最多 4 小时）。
+- **代码**：`packages/agents/agent-sessions.mjs`（`IDLE_SLEEP`、`BACKGROUND_KEEP`）；`packages/agents/background-work.mjs`（`leftRunning`）
+- **测试**：`packages/agents/test/agent-sessions.test.mjs`
+
+### 导入其他 AI 的对话
+- **怎么用**：AI 面板菜单里「导入其他 AI 的对话」，列出这台电脑上 Claude Code、Codex、pi、OpenCode 的会话，按项目分组；勾上的导进来，能看也能接着说，再导不会重复。
+- **代码**：`src/retainnote/shell/dialogs/ImportChatsDialog.tsx`；`packages/agents/session-import.mjs`；`packages/agents/session-importers.mjs`
+- **测试**：`tests/e2e/import-chats.spec.ts`；`packages/agents/test/session-import.test.mjs`；`src/retainnote/server/ai/session-import.test.mjs`
+
+## 设置 › AI 的其他页
+
+### 用量
+- **怎么用**：「设置 › AI › 用量」看所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI 分，和一周里什么时候用得多；只算 AI 自己报的。
+- **代码**：`src/retainnote/shell/dialogs/UsageSettings.tsx`；`src/retainnote/server/ai/ai-usage.mjs`；`packages/agents/usage-meter.mjs`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「设置 › AI › 用量」）；`src/retainnote/server/ai/ai-usage.test.mjs`；`packages/agents/test/usage-meter.test.mjs`
+
+### 记忆、按意思搜、简报和推荐、对话整理
+- **怎么用**：「设置 › AI」里还有：记忆（AI 跨对话记住的东西，看、改、撤销）、按意思搜（向量模型和索引）、简报和推荐（每天的简报和 arXiv 论文）、对话整理（自动起标题、归文件夹、归档）。
+- **代码**：`src/retainnote/shell/dialogs/MemorySettings.tsx`；`src/retainnote/shell/dialogs/SemanticSettings.tsx`；`src/retainnote/shell/dialogs/BriefSettings.tsx`；`src/retainnote/shell/dialogs/ChatTidySettings.tsx`
+- **测试**：`tests/e2e/memory.spec.ts`；`tests/e2e/semantic-search.spec.ts`；`tests/e2e/brief.spec.ts`；`tests/e2e/chat-tidy.spec.ts`
+
+## 半成品
+
+- **OpenCode Provider 状态**：服务器能读 OpenCode 已连的服务（`src/retainnote/server/ai/opencode-credentials.mjs`、`/opencode/providers`，测试 `src/retainnote/server/ai/opencode-credentials.test.mjs`），但界面里还没有地方显示它。
+- **限时授权**：「能力授权与审计」里能给能力限时授权、撤销（`CapabilityRegistry.grant`），但现在没有哪项能力要这种授权，列表是「暂无支持限时授权的能力」。
+- **自定义 ACP 包**：指定版本的 npm / uv 包只能让 AI 去登记（要你批准），「接入更多 AI」里没有手填的入口。
+- **项目的 `.mcp.json`**：`docs/ai-tools.md` 说项目根目录登记了 `retainnote` MCP 服务，但仓库里没有这个文件；外面的 Claude Code 要自己登记 `bin/retainnote-mcp.mjs`。
+- **AI 改设置的浏览器测试**：`tests/e2e/ai-capability-settings.spec.ts` 默认跳过，要单独的 pi 测试环境（`E2E_RUNTIME_CONTROLS=1`）才跑。

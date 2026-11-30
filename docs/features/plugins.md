@@ -1,0 +1,362 @@
+# 插件块和插件功能
+
+`plugins/` 里每个文件夹是一个插件（内核 `packages/kernel`，写法见 [plugins/README.md](../../plugins/README.md)）。下面按插件列出现在用户能用到的功能；数据库和小程序不是插件，也放在这里。
+
+`plugins/` 里的插件**默认全部打开**，没有默认关着的；作者可以在「设置 › 插件」里关掉任何一个。
+
+## 插件的开关和自己写插件
+
+### 设置 › 插件：开关每个插件
+- **怎么用**：左栏底部菜单「设置 › 插件」列出每个插件：一句话说明、在哪些环境里（构建、博客页面、RetainNote、开发服务器）、现在怎样（运行中、没能启动的原因、在等服务），右边一个开关。关掉马上生效，不用刷新；块插件关掉后，那种代码块显示成普通代码。开关只管 RetainNote，博客构建照常用全部插件。
+- **代码**：`src/retainnote/shell/dialogs/PluginSettings.tsx`（`PluginSettings`）、`src/retainnote/server/plugin-settings.mjs`（`PluginSettings`，存在 `.retainnote-settings.json` 的 `plugins.disabled`）、`src/retainnote/plugins.ts`（`setRetainNotePluginEnabled`、`retainnotePluginInfo`）
+- **测试**：`tests/e2e/plugins-dialog.spec.ts`
+
+### 插件热插拔：改了立刻生效
+- **怎么用**：在 `plugins/` 里新建、修改、删除一个插件文件夹，RetainNote 不刷新就把它撤下再装上，右下角提示「已重新载入插件：…」；启动失败用红字说原因，改好后自动再试。块插件改了，正文用新块重画，没保存的输入不丢。
+- **代码**：`src/retainnote/plugins.ts`（`reload`、`syncPlugins`）、`src/retainnote/plugin-modules.ts`（`pluginLoaders`）
+- **测试**：`tests/e2e/hot-plugins.spec.ts`；`packages/kernel/test/kernel.test.ts`
+
+### 插件加的页签、按钮、命令、快捷键
+- **怎么用**：插件可以在右栏加页签、在左栏加按钮、在斜杠菜单的「插件」组和右上角 ⋯ 菜单里加命令、挂快捷键；⌘K 输入 `>` 也能找到这些命令。插件关掉，这些一起消失。
+- **代码**：`src/retainnote/plugin-ui.ts`（`showPluginUi`、`runCommand`）、`packages/kernel/ui.ts`（`Panels`、`Commands`、`RESERVED_KEYS`）
+- **测试**：`tests/e2e/plugin-ui.spec.ts`；`packages/kernel/test/ui.test.ts`
+
+### 用插件改外观
+- **怎么用**：自己写一个只有 `retainnote.ts` 的插件，用 `ctx.theme.set({ 'editor-width': '720px' })` 改设计变量（正文宽度、字号、颜色……），或用 `ctx.styles.add(css)` 加一段 CSS；关掉插件就恢复原样。变量名写错会直接报错并列出全部名字。
+- **代码**：`packages/kernel/theme.ts`（`DESIGN_TOKENS`）
+- **测试**：`packages/kernel/test/theme.test.ts`；`tests/e2e/hot-plugins.spec.ts`
+
+### 安全模式：不载入插件也能打开
+- **怎么用**：地址后面加 `?safe`，或连续两次没能正常启动时，RetainNote 不载入任何插件，顶上一条说明，文章照常能写能存；点「正常启动」把插件装回来。
+- **代码**：`src/retainnote/safe-mode.ts`（`safeModeNow`）、`src/retainnote/plugins.ts`（`startRetainNotePlugins` 的 `safe`）
+- **测试**：`tests/e2e/safe-start.spec.ts`
+
+## 化学（chemistry）
+
+### 化学块：SMILES、SDF、XYZ、GJF、Cube
+- **怎么用**：斜杠菜单「化学」一组里选「化学 SMILES / SDF / XYZ / GJF / Cube」插入一块，或直接打 ```` ```smiles ```` 之类的代码块开头；块里画出分子：平面的（SMILES、2D 的 SDF/MOL）用 RDKit 画，三维的（XYZ、GJF、3D SDF）可以拖动旋转。博客上画得一样。
+- **代码**：`plugins/chemistry/retainnote.ts`（`apply`）、`plugins/chemistry/crepe-science-block.ts`（`scienceBlockPlugins`）、`plugins/chemistry/science-block.ts`（`SCIENCE_BLOCK_KINDS`）、`packages/science/parsers/molecule-block.ts`（`MOLECULE_LANGUAGES`）、`packages/science/browser/science-renderer.ts`、`plugins/chemistry/page.ts`
+- **测试**：`tests/e2e/chemistry.spec.ts`、`tests/e2e/slash-menu.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`、`plugins/chemistry/test/science-slash-menu.test.ts`、`plugins/chemistry/test/build.test.ts`、`packages/science/test/parsers.test.ts`、`packages/science/test/rendering.test.ts`
+
+### 结构的窗口：「结构」和「源码」两个页签
+- **怎么用**：单击选中化学块（不打开东西）；双击、按回车或点块上的「编辑」打开它的窗口：「结构」页签里画或改结构，「源码」页签里直接写，旁边边写边预览。关窗口时块是空的就自动删掉（像 Notion）。
+- **代码**：`plugins/chemistry/science-sheet.ts`（`openScienceSheet`）、`plugins/chemistry/crepe-science-block.ts`
+- **测试**：`tests/e2e/chemistry.spec.ts`
+
+### 平面结构编辑器（Structura）
+- **怎么用**：SMILES 或 2D 的 SDF/MOL 块，打开窗口的「结构」页签就是结构式编辑器（chem-structura），画好的结构写回块里：SMILES 写回 SMILES，SMILES 写不下的（如通用基团）改成 SDF；SDF 块写回 MOL。编辑器的菜单、弹框都在窗口里正常能点。
+- **代码**：`plugins/chemistry/structure-editor.ts`、`plugins/chemistry/structura-style.ts`（`adoptStructuraStyle`）、`plugins/chemistry/science-sheet.ts`（`structureDrawing`）
+- **测试**：`tests/e2e/structure.spec.ts`；`plugins/chemistry/test/structura-style.test.ts`
+
+### 平面结构变成三维（生成三维结构）
+- **怎么用**：SMILES 块的窗口里点「生成三维结构」，交给 RetainMol 生成三维构象、补上氢，块变成三维 SDF。
+- **代码**：`plugins/chemistry/science-sheet.ts`（`make3D`）、`plugins/retainmol/frame.ts`
+- **测试**：`tests/e2e/structure.spec.ts`
+
+### 三维结构用 RetainMol 改
+- **怎么用**：XYZ、3D SDF 块双击打开窗口，「结构」页签里是 RetainMol，改动写回块里（XYZ 或 MOL）。
+- **代码**：`plugins/chemistry/science-sheet.ts`（`editableIn3D`）、`plugins/retainmol/retainnote.ts`
+- **测试**：`tests/e2e/chemistry.spec.ts`
+
+### 块菜单：换格式、编辑源码、复制、删除
+- **怎么用**：化学块左边拖动手柄（或块上 ⋯）的菜单里有「编辑源码」（打开窗口停在「源码」）、换成 SMILES / SDF / XYZ / GJF / Cube、复制、删除；斜杠菜单「化学」组里还有「删除当前块」。
+- **代码**：`plugins/chemistry/retainnote.ts`（`chemistryMenu`）、`plugins/chemistry/science-block-menu.ts`（`dispatchScienceAction`）、`plugins/chemistry/science-slash-menu.ts`（`scienceSlashEntries`）
+- **测试**：`tests/e2e/chemistry.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`
+
+### 结构来自文章里的文件（@file）
+- **怎么用**：块里写 `@file ./assets/分子.xyz` 就画这个文件；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
+- **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`
+- **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
+
+### 三维视角存进文章
+- **怎么用**：三维分子转到满意的角度，点「保存视角到页面」，下次打开（和博客上）还是这个角度；「重置视角」回到自动视角。视角存在文章的 `article.views.json`。
+- **代码**：`packages/science/browser/molecule-renderer.ts`（`setMoleculeViewContext`）、`packages/science/view-state.mjs`、`packages/science/view-key.mjs`
+- **测试**：`tests/e2e/molecule-views.spec.ts`；`packages/science/test/view-state.test.ts`、`tests/article-views-keys.test.ts`
+
+### Cube 体数据（轨道、密度）
+- **怎么用**：```` ```cube ```` 块（通常 `@file` 一个 `.cube` 文件，不超过 8 MB）画出等值面，下面的「Cube 显示」可以调等值面大小、透明度，只显示正相位或负相位，分子骨架换成球棍、空间填充或细棍；设好的显示和视角一起存进文章。
+- **代码**：`packages/science/browser/cube-renderer.ts`、`packages/science/cube-display.mjs`、`packages/science/parsers/cube.ts`
+- **测试**：`tests/e2e/molecule-views.spec.ts`；`packages/science/test/cube.test.ts`
+
+### 给 AI 的话里放一个分子
+- **怎么用**：AI 面板输入框左下角的六边形按钮「插入分子」，选 SMILES 等，就在要说的话里放一个和文章里一样的化学块（双击能画、能改），发出去时 AI 收到的是 ```` ```smiles ```` 代码块。AI 回答里的化学块也照文章里的样子画出来。
+- **代码**：`src/retainnote/ai/panel/prompt-editor.ts`（`INPUT_BLOCKS`）、`src/retainnote/ai/panel/Composer.tsx`、`src/retainnote/ai/ai-streamdown.tsx`
+- **测试**：`tests/e2e/input-experience.spec.ts`
+
+### 外面改了化学块时的对比
+- **怎么用**：AI 或别的程序在磁盘上改了一个化学块，审阅改动时它算作整块替换：显示旧的结构和新的源码，整块接受或拒绝。
+- **代码**：`plugins/chemistry/retainnote.ts`（`drawnWhole`）
+- **测试**：`tests/e2e/disk.spec.ts`
+
+## RetainMol 分子编辑器（retainmol）
+
+### RetainMol：搭三维结构的编辑器
+- **怎么用**：化学块的「结构」页签、计算块的「搭建」页签里出现的三维分子编辑器就是它；第一次用时可能要等它准备好（「正在准备 RetainMol…」）。它从另一个仓库（RetainMol）构建，位置在 `.retainnote-settings.json` 的 `retainmolRoot`（默认在旁边的 `RetainMol` 文件夹）；找不到时窗口里会说明。
+- **代码**：`plugins/retainmol/retainnote.ts`（`ctx.molecules.register`）、`plugins/retainmol/frame.ts`、`plugins/retainmol/server.mjs`、`plugins/retainmol/retainmol-host.mjs`（`RetainmolHost`）
+- **测试**：`plugins/retainmol/test/retainmol-host.test.mjs`；`tests/e2e/chemistry.spec.ts`、`tests/e2e/structure.spec.ts`（用替身 `tests/e2e/fake-retainmol.mjs`）
+
+## 计算块（job）
+
+### 计算块：在笔记里跑计算
+- **怎么用**：斜杠菜单「计算（xtb / CREST）」插入一个 ```` ```job ```` 块，显示成一张卡片：分子、程序、任务、这次运行的状态和结果摘要；卡片上有「运行」「问 AI」和 ⋯。双击打开它的窗口。
+- **代码**：`plugins/job/retainnote.ts`、`plugins/job/retainnote/job-block.ts`（`jobBlockPlugins`、`insertJob`）、`packages/compute/browser/job-card.ts`、`packages/compute/job-fence.mjs`
+- **测试**：`tests/e2e/jobs.spec.ts`；`plugins/job/test/build.test.ts`、`packages/compute/test/job-fence.test.ts`
+
+### 计算窗口：搭建、设置、结果、输出、历史
+- **怎么用**：新块从「搭建」页签开始：用 RetainMol 搭起始结构（或在「设置」里贴 XYZ、写 `@file ./assets/分子.xyz`）；「设置」里填名称、程序、机器、线程，选任务、方法、电荷、溶剂等，下面同步显示命令行；点「运行」（⌘↩）。「结果」看算出来的东西，「输出」看原文，「历史」列出每次运行，选哪次就让页面（和博客）显示哪次。
+- **代码**：`plugins/job/retainnote/job-block.ts`（`drawBuild`、`drawResult`、`drawHistory`）、`packages/compute/job-options.mjs`、`packages/compute/programs.mjs`
+- **测试**：`tests/e2e/jobs.spec.ts`；`packages/compute/test/programs.test.ts`
+
+### 运行、跟踪、停止，每次运行都留着
+- **怎么用**：运行时卡片和窗口里实时显示进度，卡片上的按钮变成「停止」；每次运行的文件存在文章的 `assets/jobs/<id>/`，不会被下一次覆盖。改了结构后，旧结果会标明「结构改过了，这是改之前的结果」。
+- **代码**：`plugins/job/server/job-runs.mjs`、`plugins/job/server/job-shell.mjs`、`plugins/job/server.mjs`、`plugins/job/retainnote/api.ts`
+- **测试**：`tests/e2e/jobs.spec.ts`；`plugins/job/test/job-runs.test.mjs`
+
+### 计算机器：本机、SSH 服务器、Slurm
+- **怎么用**：窗口「设置」里的「机器」选「管理计算机器…」：添加本机或用 SSH 连得上的服务器，选直接运行或交给 Slurm 排队（分区、时间上限），填工作目录、默认线程、各程序的路径和运行前的环境设置（如 `module load xtb`），「检测程序」看服务器上找不找得到。
+- **代码**：`plugins/job/retainnote/hosts-dialog.ts`（`createComputeHostsDialog`）、`plugins/job/server/compute-hosts.mjs`
+- **测试**：`tests/e2e/jobs.spec.ts`；`plugins/job/test/compute-hosts.test.mjs`
+
+### 算完了告诉你
+- **怎么用**：计算结束（完成、失败、停止）时，作者不在看它就提醒：RetainNote.app 在别的软件后面时发到 Mac 的通知中心；在前面但开着别的页面时右下角提示，点「去看看」打开那页、滚到那个块。几个一起结束只说一次（「3 个计算完成」）。不在电脑前时，服务器还会经设好的通知渠道说一次。
+- **代码**：`plugins/job/retainnote/job-watch.ts`（`watchJobEnds`）、`plugins/job/retainnote/job-notices.ts`（`JobNotices`、`sayEnded`）、`plugins/job/server/run-notice.mjs`
+- **测试**：`tests/e2e/jobs.spec.ts`；`plugins/job/test/job-notices.test.ts`
+
+### 把这次运行交给 AI
+- **怎么用**：卡片或窗口上的「问 AI」把这次运行的文件夹、输入、输出、状态和一个问题（失败的问「为什么没成功」，成功的问「读一下结果」）放进 AI 面板。
+- **代码**：`plugins/job/retainnote/job-block.ts`（`ask`）
+- **测试**：`tests/e2e/jobs.spec.ts`
+
+## xtb（xtb）
+
+### xtb 计算
+- **怎么用**：计算块的程序选 xtb：任务选单点能、结构优化、频率或优化 + 频率，方法选 GFN2 / GFN1 / GFN0 / GFN-FF，优化可选精度，还有电荷、未成对电子、溶剂。结果里有能量等数值、优化曲线、红外光谱，点峰播放振动。
+- **代码**：`plugins/xtb/program.mjs`、`plugins/xtb/view.ts`（`xtbView`）、`packages/compute/parsers/xtb.ts`、`packages/compute/browser/job-view.ts`
+- **测试**：`plugins/xtb/test/program.test.ts`、`packages/compute/test/parsers.test.ts`；`tests/e2e/jobs.spec.ts`
+
+## CREST（crest）
+
+### CREST 构象搜索
+- **怎么用**：计算块的程序选 CREST：选方法和能量窗口（默认 6 kcal/mol），以及电荷、溶剂等；结果是构象表，列出各构象的相对能量和玻尔兹曼占比。它会调用 xtb，所以机器上两个都要有。
+- **代码**：`plugins/crest/program.mjs`、`plugins/crest/view.ts`（`crestView`）、`packages/compute/parsers/crest.ts`
+- **测试**：`plugins/crest/test/program.test.ts`、`packages/compute/test/parsers.test.ts`
+
+## 计算结果：Gaussian、ORCA（qc）
+
+### 计算结果卡片
+- **怎么用**：把 Gaussian 的 `.log` 或 ORCA 的 `.out` 拖进正文（放进 `assets/`），或斜杠菜单「化学」组的「计算结果」选文件，就变成一张卡片：能量 E、自由能 G、虚频、开壳层 ⟨S²⟩、激发态，方法/基组、任务、化学式、电荷和多重度，旁边一张结构小图；没收敛、出错结束的用红字说明。只有开头是这两个程序写的文件才变卡片，别的 `.log` 照旧。博客上是同一张卡片。
+- **代码**：`plugins/qc/retainnote.ts`（`files.sniff`）、`plugins/qc/qc-block.ts`（`qcBlockPlugins`、`insertQc`）、`plugins/qc/qc-card.mjs`、`packages/compute/parsers/qc/`（`gaussian.mjs`、`orca.mjs`）
+- **测试**：`tests/e2e/qc.spec.ts`；`plugins/qc/test/qc.test.ts`、`packages/compute/test/qc.test.ts`
+
+### 计算结果的窗口：结果、输出、设置
+- **怎么用**：双击卡片（或选中后回车）打开：「结果」里是能量、热力学量、轨道能级、优化曲线、最终结构、频率；「输出」是原文；「设置」改标题、换文件。
+- **代码**：`plugins/qc/qc-sheet.ts`、`plugins/qc/qc-block.ts`（`settings`）
+- **测试**：`tests/e2e/qc.spec.ts`
+
+### 红外和 UV–Vis 谱
+- **怎么用**：红外谱可以调半峰宽和频率校正因子，点峰播放对应的振动；有激发态的输出显示 UV–Vis 谱和激发态表，横轴在 nm 和 eV 之间切换，只有禁阻跃迁时也标出强度为零。博客卡片点开是同样能动的谱。
+- **代码**：`plugins/qc/qc-spectrum.ts`、`packages/compute/browser/spectrum.ts`
+- **测试**：`tests/e2e/qc-spectrum.spec.ts`；`packages/compute/test/spectrum.test.ts`
+
+### 路径：优化、IRC、扫描逐帧播放
+- **怎么用**：输出里有多帧结构时窗口多一个「路径」页签：拖动能量曲线或滑块、点「播放」，三维结构跟着换帧。支持 Gaussian 和 ORCA 的优化、IRC、松弛扫描；ORCA 的 IRC 要把 `<文件名>_IRC_Full_trj.xyz` 放在输出旁边。
+- **代码**：`plugins/qc/qc-path.ts`、`plugins/qc/qc-path-data.mjs`、`packages/compute/parsers/qc/gaussian-path.mjs`、`packages/compute/parsers/qc/orca-path.mjs`
+- **测试**：`tests/e2e/qc-path.spec.ts`；`packages/compute/test/qc.test.ts`
+
+## 结构比较（compare）
+
+### 叠加比较两个结构
+- **怎么用**：斜杠菜单「化学」组的「结构比较」，块里写两行 `@file`（XYZ、Gaussian `.log` 或 ORCA `.out`，原子数和顺序要一样，第一份作参照）；点卡片上的「叠加比较结构」看对齐后的三维叠加、RMSD 和变化超过 0.1 Å 的键长，点一行在两个结构上标出这对原子的距离。
+- **代码**：`plugins/compare/retainnote.ts`、`plugins/compare/compare-view.ts`（`openComparison`）、`plugins/compare/alignment.ts`、`plugins/compare/structures.ts`
+- **测试**：`tests/e2e/compare.spec.ts`；`plugins/compare/test/compare.test.ts`
+
+## 反应能量图（energy）
+
+### 能量图
+- **怎么用**：斜杠菜单「化学」组的「能量图」，一行写一个物种和能量（`TS1 12.3`），`#` 开头另起一条路径，`title:`、`y:` 写图标题和纵轴；边写边重画，写错的行在图下说明。博客上是同一张图。
+- **代码**：`plugins/energy/retainnote.ts`（`energyPreview`）、`plugins/energy/energy.mjs`（`parseEnergy`、`energyFigure`）、`plugins/energy/build.mjs`
+- **测试**：`tests/e2e/energy.spec.ts`；`plugins/energy/test/energy.test.ts`
+
+### 能级连到计算输出
+- **怎么用**：能量后面加 `@./assets/ts1.log`（Gaussian 或 ORCA 输出），图上这个能级就能点（或 Tab 选中后回车），弹出输出里的最终结构和虚频。RetainNote 和博客上都能点。
+- **代码**：`plugins/energy/energy-structure.ts`（`bindEnergyStructures`）
+- **测试**：`tests/e2e/energy.spec.ts`
+
+## 其他块和工具
+
+### 网页书签（bookmark）
+- **怎么用**：斜杠菜单「网页书签」，填一个网址或 DOI，RetainNote 读一次网页（DOI 问 doi.org），显示成带标题、简介、图片的卡片，读到的写进文章；「改网址」换一个。也可以把网址单独贴在一行，在弹出的小菜单里选「网页书签」。
+- **代码**：`plugins/bookmark/retainnote.ts`、`plugins/bookmark/bookmark-block.ts`、`plugins/bookmark/bookmark.mjs`、`plugins/bookmark/server.mjs`、`plugins/bookmark/preview.mjs`
+- **测试**：`tests/e2e/bookmark.spec.ts`、`tests/e2e/link-embeds.spec.ts`；`plugins/bookmark/test/bookmark.test.ts`、`plugins/bookmark/test/preview.test.mjs`
+
+### 视频：B 站、YouTube（video）
+- **怎么用**：斜杠菜单「视频」贴一个 B 站或 YouTube 链接（b23.tv 短链接也行），显示成它们的播放器；把视频链接单独贴在一行，弹出的小菜单第一项就是视频，回车即可。一行只有链接时，块菜单「转换成」也能在链接、视频、书签之间换。
+- **代码**：`plugins/video/retainnote.ts`（`links`）、`plugins/video/video-block.ts`、`plugins/video/video.mjs`、`plugins/video/server.mjs`（短链接）
+- **测试**：`tests/e2e/video.spec.ts`、`tests/e2e/link-embeds.spec.ts`；`plugins/video/test/video.test.ts`、`plugins/video/test/server.test.mjs`
+
+### 视频：本机的视频文件
+- **怎么用**：视频块里点「选本地视频…」，或直接把 mp4、mov、webm 拖进正文，视频放进文章的 `assets/`（不进 git，不发布），RetainNote 里能放；自动截一帧做封面放进 `img/`，「做封面」把当前画面换成封面，博客上只显示封面。文件不在这台电脑上时块里会说。
+- **代码**：`plugins/video/video-block.ts`（`makeCover`）、`plugins/video/retainnote.ts`（`files`）
+- **测试**：`tests/e2e/video.spec.ts`
+
+### 交互模块（widget）
+- **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），在沙盒框里运行，高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。出错时块下面写出哪一行出了什么错。博客上一样能用。
+- **代码**：`plugins/widget/retainnote.ts`、`plugins/widget/widget-block.ts`、`plugins/widget/widget-host.ts`、`plugins/widget/build.mjs`
+- **测试**：`tests/e2e/widgets.spec.ts`；`plugins/widget/test/widgets.test.ts`
+
+### 交互模块问 AI
+- **怎么用**：交互模块里的脚本可以用 `note.ask` 向 AI 提问：在文章里，问题放进 AI 面板的输入框等作者发送；在 AI 的回答里，它还能把自己的值告诉 AI，并放大显示。AI 改文章里的交互模块时，它马上重画。
+- **代码**：`plugins/widget/widget-host.ts`（`asked`）
+- **测试**：`tests/e2e/ai-widgets.spec.ts`、`tests/e2e/widgets.spec.ts`
+
+### 能运行的代码块（run-blocks）
+- **怎么用**：python、sh、js、R、julia 的代码块，在块里按 ⌘⇧↵，或块菜单「运行（结果写在下面）」，或 ⌘K 输入 `> 运行`，就在这篇文章的文件夹里跑（经登录 shell，最多 10 分钟），输出写在下面的「运行结果」块里，再跑就换掉；出错时写出退出码。
+- **代码**：`plugins/run-blocks/retainnote.ts`、`plugins/run-blocks/server.mjs`、`plugins/run-blocks/run-blocks.mjs`（`runnerOf`）
+- **测试**：`tests/e2e/run-blocks.spec.ts`；`plugins/run-blocks/test/run-blocks.test.mjs`
+
+### 字数统计（word-count）
+- **怎么用**：左栏按钮「字数统计」打开右栏的「字数」页签，随打字实时数中文字、英文词、阅读时间，以及标题、行间公式、图片、代码块（其中计算块几个）；⌘⌥W、斜杠菜单或 ⋯ 菜单的「插入字数统计」把统计写成一行插到光标处。
+- **代码**：`plugins/word-count/retainnote.ts`、`plugins/word-count/count.ts`
+- **测试**：`tests/e2e/word-count.spec.ts`；`plugins/word-count/test/count.test.ts`
+
+### 识别图片（recognize）
+- **怎么用**：图片菜单里的「识别…」，选「公式 → LaTeX」「文字 → 段落」「表格 → Markdown 表格」「分子结构 → SMILES」，用「设置 › AI 模型」里的大模型读图，结果放在图下面，逐处接受或拒绝；没设 AI 时先请你去设，服务出错时说明、文章不动。
+- **代码**：`plugins/recognize/retainnote.ts`（`ctx.recognizers.register`）、`packages/kernel/ui.ts`（`Recognizers`）
+- **测试**：`tests/e2e/recognize.spec.ts`
+
+## 数据库（像 Notion）
+
+### 新建数据库
+- **怎么用**：正文里打 `/数据库`，在这一页下面建一个数据库页面，并在这里显示它；也可以在页面树某一页的菜单里「在下面新建数据库」，或 ⌘K「新建数据库」建一个整页的。数据库本身是一页，每一行是它下面的一个页面。
+- **代码**：`src/retainnote/editor/block-slash-menu.ts`、`src/retainnote/editor/database/database-block.ts`（`insertDatabase`）、`src/retainnote/server/articles/databases.mjs`、`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/database-block.spec.ts`；`src/retainnote/server/articles/databases.test.mjs`
+
+### 列：七种类型
+- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，单选/多选的选项能改名、删除（每一行跟着改）。拖右边缘改列宽，「换行显示」让长内容显示全。
+- **代码**：`packages/database/config.ts`（`COLUMN_TYPES`、`coerceValue`）、`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/database-parts.tsx`
+- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
+
+### 表格当电子表格用
+- **怎么用**：点格子选中，方向键、Tab 移动，回车或直接打字改，勾选按空格，⌫ 清空；⌘C 复制成表格文字（贴进 Excel 一格一格），⌘V 把 Excel 复制来的一块填进去，多的行自动新建、没有的选项自动加上。
+- **代码**：`src/retainnote/editor/database/DatabaseTable.tsx`、`packages/database/clipboard.ts`（`copiedText`、`pastedValue`）
+- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/clipboard.test.ts`
+
+### 筛选、排序、搜索、分组、底部计算
+- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条）、搜索，用着的显示成小标签；⋯ 的「分组…」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
+- **代码**：`src/retainnote/editor/database/database-filters.tsx`、`packages/database/config.ts`（`filterOps`、`calculate`）
+- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
+
+### 行：拖动排序、多选批量改、删除
+- **怎么用**：行左边的 ⋮⋮ 拖动排顺序，点它打开或删除；行左边的小方框选几行（⇧ 选一串），一起设成一个值或一起删除。
+- **代码**：`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`
+- **测试**：`tests/e2e/database-block.spec.ts`
+
+### 视图：表格、看板、画廊
+- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），能改名、复制、删除。看板按单选或勾选列分成几列，卡片拖到另一列就改了值；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。
+- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`packages/database/config.ts`（`cover`、`cardSize`）
+- **测试**：`tests/e2e/database-block.spec.ts`
+
+### 打开一行：侧边预览和整页
+- **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，下面直接写正文（公式、图片都能用），↑↓ 换行；整页打开时，标题下面列出数据库的各列，在那里改也一样。
+- **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/pages/header/RowProperties.tsx`
+- **测试**：`tests/e2e/database-block.spec.ts`
+
+### 把页面拖进数据库
+- **怎么用**：正文里一行页面链接按住把手拖到表格或看板上，或从页面树拖页面上来（⌘ 点选几篇一起拖），松手处成了新行，那行链接去掉（⌘Z 能找回）。
+- **代码**：`src/retainnote/editor/database/database-drop.ts`、`src/retainnote/wiring/databases.ts`
+- **测试**：`tests/e2e/database-block.spec.ts`；`tests/database-drop.test.ts`
+
+### 在别的页面显示一个数据库
+- **怎么用**：一个 ```` ```database ```` 块写 `{"source": "<数据库的文件夹名>"}`，就在这一页显示那个数据库（像 Notion 的链接数据库），上面是它的名字和图标，点了打开它；它被删了时块里会说。以前写在普通页面里的旧式数据库块，打开时自动变成一个数据库页面。
+- **代码**：`src/retainnote/editor/database/DatabaseLinked.tsx`、`packages/database/blocks.mjs`（`sourceOf`、`relinkDatabases`）
+- **测试**：`tests/e2e/database-block.spec.ts`
+
+## 小程序
+
+### 小程序页面
+- **怎么用**：左栏「小程序」（或 ⊞ 更多功能里）打开一整页：每个小程序一张卡片（图标、名字、说明、网页还是项目、给文章的块、开着没有），上面能搜。点卡片就整页使用，离开再回来还停在原处；卡片上的 ⧉ 在浮动窗口里打开。小程序在仓库的 `apps/` 里。
+- **代码**：`src/retainnote/panels/mini-apps.ts`、`src/retainnote/server/apps/mini-apps.mjs`、`src/retainnote/shell/Sidebar.tsx`
+- **测试**：`tests/e2e/mini-apps.spec.ts`
+
+### 小程序窗口：侧栏、悬浮、全屏、新窗口
+- **怎么用**：小程序顶上的「显示方式」在侧栏（右栏一个页签）、悬浮、全屏、新窗口（电脑上单独一个窗口，能拖到别的屏幕；「放回 RetainNote」回来）之间换，换的时候停在原来那一页。悬浮窗拖标题栏移动、拖边角改大小、双击放大，下次打开还是原样。
+- **代码**：`src/retainnote/panels/mini-apps.ts`、`src/retainnote/common/floating-box.ts`、`src/retainnote/windows/retainnote-line.ts`、`src/retainnote/windows/window-main.ts`
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`tests/floating-box.test.ts`
+
+### 能量单位换算
+- **怎么用**：Hartree、eV、kcal/mol、kJ/mol、cm⁻¹ 互换，点一个结果插到文章光标处（`\pu` 写法）。
+- **代码**：`apps/energy-units/`
+- **测试**：`tests/e2e/mini-apps.spec.ts`
+
+### Gaussian 输入生成
+- **怎么用**：选任务、方法、基组、溶剂等，结构取自文章里的 XYZ 块或直接粘贴；插进正文，或存成 `assets/` 里的 `.gjf`。
+- **代码**：`apps/gaussian-input/`
+- **测试**：`tests/e2e/mini-apps.spec.ts`
+
+### 算例对比看板
+- **怎么用**：导入当前文章附件里的或本机的 Gaussian / ORCA 输出，记下完成状态，按比较组看相对电子能量（kcal/mol），能筛出有问题的算例；关掉窗口后 AI 也能读到看板。
+- **代码**：`apps/calculation-workbench/`
+- **测试**：`tests/e2e/calculation-workbench.spec.ts`
+
+### 代码仓库和代码片段
+- **怎么用**：像 GitHub 那样看本机的代码仓库：列表、README、文件树、代码；能新建仓库或添加本机已有的（只在本机，不推送）。「片段」页签收着所有笔记里的代码块和脚本，能搜、按语言筛，同一段只算一条，点了跳回笔记里那一处。
+- **代码**：`apps/code-library/`、`src/retainnote/server/repos/repositories.mjs`、`src/retainnote/server/articles/notes-index.mjs`
+- **测试**：`tests/e2e/notes-library.spec.ts`；`src/retainnote/server/repos/repositories.test.mjs`、`src/retainnote/server/articles/notes-index.test.mjs`
+
+### 图片库
+- **怎么用**：所有笔记里的图片收成一面墙（文章里用的、只放在文件夹里没用上的会标出来，同一张只算一次），能搜、按笔记筛，看大图和出处，点了跳回笔记。
+- **代码**：`apps/image-library/`、`src/retainnote/server/articles/notes-index.mjs`
+- **测试**：`tests/e2e/notes-library.spec.ts`；`src/retainnote/server/articles/notes-index.test.mjs`
+
+### 科研 CSV 预检
+- **怎么用**：导入计算结果的 CSV，检查必填列、数值格式和重复编号；关掉窗口后，同一个 AI 对话还能读到这批记录和问题。
+- **代码**：`apps/research-csv/`、`src/retainnote/server/apps/app-capabilities.mjs`
+- **测试**：`tests/e2e/app-capabilities.spec.ts`；`src/retainnote/server/apps/app-capabilities.test.mjs`
+
+### 新建小程序
+- **怎么用**：小程序页面的「新建小程序」或 ⌘K `> 新建小程序…`：起名、选模板（一页网页，或 Vite + React + TS 项目），建好马上打开，并把「做小程序……我想要：」放进 AI 面板，说出想要什么让 AI 写。
+- **代码**：`src/retainnote/panels/mini-apps.ts`、`src/retainnote/server/apps/templates/`、`src/retainnote/server/apps/mini-apps.mjs`
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`src/retainnote/server/apps/mini-apps.test.mjs`
+
+### ⌘K 里的小程序命令
+- **怎么用**：⌘K 输入 `>` 列出所有命令：每个小程序的「打开」、小程序在 `app.json` 里给的命令（打开停在某一页，如「打开图片库」）、「新建小程序…」，还有插件的命令。
+- **代码**：`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/mini-apps.spec.ts`
+
+### 改了自动重新加载，出错交给 AI 修
+- **怎么用**：小程序的文件一保存，窗口自己重新加载（也可以点 ↻）；窗口里出错时标题栏出现红点和次数，点开看错误，「让 AI 修」把小程序名、文件夹、错误和最近日志放进 AI 面板。
+- **代码**：`src/retainnote/panels/mini-apps.ts`（`askToMend`）、`src/retainnote/panels/app-bridge.ts`
+- **测试**：`tests/e2e/mini-apps.spec.ts`
+
+### ⋯ 菜单：看源码、让 AI 改、检查点
+- **怎么用**：小程序窗口的 ⋯：看源码（在访达里显示文件夹）、让 AI 改这个、存一个检查点、回到检查点（回去之前先把现在的存一份），还有多页小程序的「打开页面：…」和「桥接调用」调试信息。让 AI 改之前会自动存检查点。
+- **代码**：`src/retainnote/panels/mini-apps.ts`（`showCheckpoints`、`showBridgeCalls`）、`src/retainnote/server/apps/app-checkpoints.mjs`
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`src/retainnote/server/apps/app-checkpoints.test.mjs`
+
+### 项目型小程序（自己的开发服务器和后端）
+- **怎么用**：`app.json` 里写了 `dev` 的小程序（React、npm 包、自己的后端），打开窗口时 RetainNote 用它自己的开发服务器跑它，改了热更新；标题栏显示运行状态，日志按钮看输出，能「重启」或单独「重启后端」。
+- **代码**：`src/retainnote/server/apps/project-apps.mjs`、`src/retainnote/server/apps/app-proxy.mjs`、`src/retainnote/server/apps/react-dev.mjs`
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`src/retainnote/server/apps/project-apps.test.mjs`
+
+### 小程序自己的数据
+- **怎么用**：小程序存的数据（JSON 和文件）放在笔记文件夹的 `app-data/<id>/`，刷新、换窗口、重启后还在；两个窗口同时改时会报冲突而不是互相覆盖。
+- **代码**：`src/retainnote/server/apps/app-data.mjs`、`src/retainnote/panels/app-bridge.ts`
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`src/retainnote/server/apps/app-data.test.mjs`
+
+### 导入、导出小程序包
+- **怎么用**：小程序页面的「导入小程序」选一个 `.retainnoteapp` 包；小程序窗口 ⋯ 里「导出小程序包」。导入的包在隔离的框里运行，读写文章、联网、跑命令都要每次在电脑上确认，不能带后端。
+- **代码**：`src/retainnote/server/apps/app-packages.mjs`、`src/retainnote/panels/mini-apps.ts`
+- **测试**：`src/retainnote/server/apps/app-packages.test.mjs`、`src/retainnote/server/apps/app-permissions.test.mjs`
+
+### 小程序给文章的块（app-blocks）
+- **怎么用**：小程序在 `app.json` 里写了 `blocks`（比如 ```` ```structura ````），斜杠菜单里按块的名字就能插入；块由小程序的页面画、改，改动直接写回正文，块下面一条可以 ↗ 在窗口里打开或让 AI 改；博客上显示它存下的图。项目型小程序没启动时块上是「启动」按钮。
+- **代码**：`plugins/app-blocks/retainnote.ts`、`plugins/app-blocks/app-blocks.mjs`（`picturePath`、`stateHash`）、`src/retainnote/panels/mini-apps.ts`（块的框）
+- **测试**：`tests/e2e/mini-apps.spec.ts`；`plugins/app-blocks/test/app-blocks.test.mjs`
+
+## 半成品
+
+- **小程序的块，仓库里没有自带的**：`apps/` 里现有的小程序都没写 `blocks`，app-blocks 只在作者自己的小程序（如仓库外的 structura）上用得到；而且只在 RetainNote 启动时读一次，小程序后来加的块要重新打开 RetainNote 才认。测试用的是测试夹具里的小程序。
+- **计算块只能跑 xtb 和 CREST**：Gaussian、ORCA 没有计算程序插件，只能看结果（`qc/`）或用「Gaussian 输入生成」写输入文件，不能从计算块提交。
+- **`ctx.sheetTabs`（给别的块的窗口加页签）**：接口在 `job/` 里有（`plugins/job/retainnote.ts` 的 `extraTabs`），现在没有插件用它。
+- **RetainMol 要另一个仓库**：三维编辑依赖本机另有的 RetainMol 代码（`retainmolRoot`）；没有时化学块和计算块的三维编辑用不了，只能写源码。
+- **小程序包的第四阶段后续**：从 Git 地址安装、依赖安装、包自带后端、第三方包跑本机命令都还没做（`docs/apps-design.md`「以后几步」）；同源小程序和宿主页的权限还没真正隔开。

@@ -1,0 +1,454 @@
+# 页面和工作区
+
+编辑器以外、又不是 AI 和插件块的部分：页面树、左栏、⌘K、模板、导入导出、Notion、文件和资料库、终端、右栏和窗口、设置、Mac 应用、其他设备访问。编辑器里打字和块见 [editor.md](editor.md)，AI 见 [ai-panel.md](ai-panel.md)、[ai-setup.md](ai-setup.md)，插件块和小程序见 [plugins.md](plugins.md)。
+
+## 页面和页面树
+
+### 新建页面
+- **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。
+- **代码**：`src/retainnote/wiring/pages.ts`（`newPage`、`enterNewPage`）、`src/retainnote/pages/tree/PageTree.tsx`（`page-add`）
+- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-title.spec.ts`
+
+### 页面树
+- **怎么用**：左栏「页面」下面是所有页面，子页面缩进在上级下面，点三角折叠或展开；折起来的显示下面有几页，草稿和已发布的看得出来，有没提交到 git 的改动会标一个小点。标题里的数字按数字排（「第2章」在「第10章」前面）。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/pages/tree/tree-state.ts`、`src/retainnote/pages/tree/page-tree.ts`
+- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
+
+### 拖动移动和排序
+- **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；拖的时候有线或框提示落点。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`zoneAt`、拖放）、`src/retainnote/wiring/pages.ts`（`movePages`）
+- **测试**：`tests/e2e/page-tree.spec.ts`
+
+### 移到…
+- **怎么用**：右键一页 →「移到…」，搜索要放到哪个页面下面（每个结果带路径，第一行是「最上层」）；有上级的页面还有「移到最上层」。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`menu`）、`src/retainnote/shell/dialogs/QuickFindDialog.tsx`（`place` 模式）
+- **测试**：`tests/e2e/page-tree.spec.ts`
+
+### 多选页面
+- **怎么用**：⌘ 点击逐个选、⇧ 点击选一段、Esc 取消；选中几篇后右键可以一起「移到…」「移到最上层」「移到回收站」，拖其中一篇几篇一起走，⌫ 一起删除。
+- **代码**：`src/retainnote/pages/tree/tree-state.ts`、`src/retainnote/pages/tree/PageTree.tsx`
+- **测试**：`tests/e2e/page-tree.spec.ts`
+
+### 用键盘操作页面树
+- **怎么用**：焦点在页面树上时，↑↓ 换页，→ 展开或进到第一个子页面，← 收起或回到上级，回车打开，⌫ 删除，菜单键（或 ⇧F10）打开右键菜单。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`keyDown`）
+- **测试**：`tests/e2e/page-tree.spec.ts`
+
+### 复制一份
+- **怎么用**：右键页面或页面的 ⋯ →「复制一份」，得到一篇标题带「副本」的草稿，马上打开。
+- **代码**：`src/retainnote/pages/article-actions.ts`（`duplicate`）
+- **测试**：`tests/e2e/articles.spec.ts`
+
+### 删除页面和撤销
+- **怎么用**：右键或 ⋯ →「移到回收站」。下面有子页面时问你连同它们一起删，还是只删这一篇、让子页面上移一级；有别的页面链到它时先列出来。删完点提示条里的「撤销」全部恢复。
+- **代码**：`src/retainnote/pages/article-actions.ts`（`remove`、`removeMany`）
+- **测试**：`tests/e2e/articles.spec.ts`、`tests/e2e/page-tree.spec.ts`
+
+### 回收站
+- **怎么用**：左栏底部工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，可以「恢复」或「彻底删除」；保留 30 天。
+- **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/server/files/file-manager.mjs`
+- **测试**：`tests/e2e/navigation.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
+
+### 转成子页面
+- **怎么用**：正文里一个标题的手柄菜单 →「转成子页面」：这个标题和它下面的内容变成当前页面下的新页面，用到的图片一起复制过去，原处留一条链接。
+- **代码**：`src/retainnote/wiring/pages.ts`（`subPage`）
+- **测试**：`tests/e2e/split-page.spec.ts`、`tests/split-section.test.ts`
+
+### 并入上级页面
+- **怎么用**：页面树里右键子页面 →「并入上级页面…」：它的内容作为一节回到上级，替换指向它的链接，图片和文件一起回去（重名的自动改名），它的子页面挂到上级下面，它自己进回收站；上级改之前的样子存进历史版本。
+- **代码**：`src/retainnote/pages/article-actions.ts`（`merge`）
+- **测试**：`tests/e2e/split-page.spec.ts`
+
+### 改标题和页面网址
+- **怎么用**：直接改页面顶上的标题；别的页面里文字和旧标题一样、指向它的链接会跟着改。页面的文件夹名是自动起的，发布时按标题换成可读的网址（中文转拼音），已经发布的不再改。
+- **代码**：`src/retainnote/pages/header/PageHeader.tsx`、`src/retainnote/wiring/pages.ts`（`publishAndName`）
+- **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
+
+### 顶栏：上级路径和编辑时间
+- **怎么用**：顶栏显示「上级 › 本篇」，点上级跳过去，点 › 列出那一级下面所有页面；旁边写着「编辑于…」，鼠标停上去看具体时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。
+- **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/top-bar.ts`
+- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
+
+### 页头：图标、封面、标签、简介
+- **怎么用**：标题上方「添加图标」（emoji）、「添加封面」（用页面 img/ 里的图或上传），下面有标签（回车或逗号加一个）、简介；已发布的页面还有发布日期、类型（博客 / 维基）、状态和「撤回」。图标也显示在页面树和常用里。
+- **代码**：`src/retainnote/pages/header/PageHeader.tsx`、`src/retainnote/pages/header/tags.ts`
+- **测试**：`tests/e2e/page-header.spec.ts`、`tests/e2e/properties.spec.ts`
+
+### 反向链接
+- **怎么用**：页头下面一行「↗ N 个页面链接到这里」，点开看是哪几页和链接前后的字。
+- **代码**：`src/retainnote/pages/backlinks.ts`
+- **测试**：`tests/e2e/database.spec.ts`
+
+### 页面右边的目录
+- **怎么用**：正文右边一列短线，一条一个标题；鼠标移上去出标题列表，点一个跳过去。
+- **代码**：`src/retainnote/pages/outline.ts`、`src/retainnote/pages/OutlineTree.tsx`
+- **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/outline-drag.spec.ts`
+
+### 页面菜单（⋯）
+- **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）
+- **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
+
+### 全宽
+- **怎么用**：⋯ →「全宽」，这一页的正文铺满宽度，博客上也一样；再点一次还原。
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）
+- **测试**：`tests/e2e/layout.spec.ts`
+
+### 全部页面（表格和看板）
+- **怎么用**：⊞ 菜单或固定在左栏的「全部页面」：所有页面排成一张表，点列头排序；也能换成按状态或类型分组的看板，按状态、类型、标签和文字筛选。点一行打开那页。
+- **代码**：`src/retainnote/pages/article-table.ts`
+- **测试**：`tests/e2e/database.spec.ts`
+
+### 自动保存和 ⌘S
+- **怎么用**：停下打字就自动保存，⌘S（或 ⌘↩）立刻保存；切到别的页面、切走窗口、关页面时先存好。窄窗口里保存出错也会一直显示。
+- **代码**：`src/retainnote/state/autosave.ts`、`src/retainnote/state/article-session.ts`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
+
+### 页面的历史版本
+- **怎么用**：⋯ →「历史版本…」按天列出：写作时每 10 分钟的自动存档、磁盘上被改动之前、恢复旧版本之前的样子；选一份「对比并恢复」，逐处接受或拒绝。只存在页面的 `ai/history/`，不发布。
+- **代码**：`src/retainnote/shell/dialogs/HistoryDialog.tsx`、`src/retainnote/server/articles/article-history.mjs`
+- **测试**：`tests/e2e/history.spec.ts`；`src/retainnote/server/articles/article-history.test.mjs`
+
+### 打开时先显示上次的样子
+- **怎么用**：再打开 RetainNote 时，编辑器还没载完就先显示上次离开时这一页的样子，载完自动接上；页面在磁盘上改过就不显示旧样子。
+- **代码**：`src/retainnote/pages/page-snapshot.ts`、`src/retainnote/server/articles/page-version.mjs`
+- **测试**：`tests/e2e/page-snapshot.spec.ts`
+
+### 提交到 git
+- **怎么用**：页面有没提交的改动时，右键菜单里多一项「提交到 git…」，只提交这一篇（`ai/` 不进 git）；推送自己做。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/server/articles/article-git.mjs`
+- **测试**：`tests/e2e/articles.spec.ts`；`src/retainnote/server/articles/article-git.test.mjs`
+
+### 发布到博客
+- **怎么用**：⋯ →「发布到博客…」先做发布前检查（会让博客构建失败的问题拦下来，只是显示不好的可以照样发），再改成已发布；发布后变成「撤回发布」。还有「复制博客链接」、顶栏的「在博客上打开」、工作区菜单的「博客首页」（笔记文件夹没有博客时会说没有）。
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu` 的 `publish`）、`src/retainnote/server/articles/article-check.mjs`
+- **测试**：`tests/e2e/properties.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/blog-preview.spec.ts`
+
+### 在 Finder 中显示
+- **怎么用**：页面 ⋯ →「在 Finder 中显示」打开这一页的文件夹（在别的系统上叫「在文件管理器中显示」）。
+- **代码**：`src/retainnote/server/system/reveal.mjs`
+- **测试**：`src/retainnote/server/system/reveal.test.mjs`
+
+## 左栏
+
+### 左栏的样子：页面和 AI 问答
+- **怎么用**：左栏顶上是消息和新建页面，下面搜索框（⌘K），再下面两个图标标签「页面」「AI 问答」，切换时两个列表左右滑动；在列表上两指左右滑也能切换。顶栏最左的按钮收起或展开左栏。
+- **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
+- **测试**：`tests/e2e/sidebar-layout.spec.ts`
+
+### 常用
+- **怎么用**：顶栏的 ☆ 或页面菜单「加入常用」，这一页就出现在左栏「常用」下面；拖动调整顺序，右键「移出常用」。只记在这台电脑的浏览器里。
+- **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
+- **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
+
+### 自定义侧栏和 ⊞ 菜单
+- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令默认收在左下角 ⊞ 菜单里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。
+- **代码**：`src/retainnote/shell/sidebar-layout.ts`、`src/retainnote/shell/dialogs/SidebarCustomDialog.tsx`、`src/retainnote/shell/Sidebar.tsx`（`MoreMenu`、`PinnedRows`）
+- **测试**：`tests/e2e/sidebar-layout.spec.ts`
+
+### 工作区菜单
+- **怎么用**：左栏最下面点工作区名字，菜单里有导入 Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页、回收站、博客首页、设置。
+- **代码**：`src/retainnote/shell/Sidebar.tsx`（`WorkspaceMenu`）
+- **测试**：`tests/e2e/settings.spec.ts`、`tests/e2e/export-import.spec.ts`
+
+### 消息
+- **怎么用**：左栏顶上的铃铛，数字是没读的条数；点开是 RetainNote 告诉你的事（定时任务的结果、简报、AI 发来的话等），最新的在前，点一条打开它说的东西，「全部已读」。新消息来时底部弹提示，窗口在后面时还发 Mac 的通知。
+- **代码**：`src/retainnote/shell/Inbox.tsx`、`src/retainnote/common/inbox.ts`
+- **测试**：`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
+
+### 待看
+- **怎么用**：AI 新建或改过、你还没看的页面会列在「待看」里（只在有的时候出现，在 ⊞ 菜单或 ⌘K 里），写着谁改的、改了哪些文件；点一页打开，或「看过了」放掉。
+- **代码**：`src/retainnote/shell/ToReview.tsx`、`src/retainnote/common/to-review.ts`
+- **测试**：`tests/e2e/to-review.spec.ts`
+
+## ⌘K 搜索和命令
+
+### ⌘K 搜页面
+- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/fuzzy-find.test.ts`
+
+### ⌘K 搜附件和资料库里的文字
+- **怎么用**：⌘K 里按文件里面的字找：页面 img/、assets/ 里的 Word、PowerPoint、Excel、PDF、文本文件，和资料库里的文件；选中就打开那一页或资料库里的那个文件。还没读完时会写「结果可能不全」。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/server/articles/article-files-text.mjs`、`src/retainnote/server/drive/drive-text.mjs`
+- **测试**：`tests/e2e/drive.spec.ts`；`src/retainnote/server/articles/article-files-text.test.mjs`、`src/retainnote/server/drive/drive-text.test.mjs`
+
+### ⌘K 按意思搜
+- **怎么用**：⌘K 里按 Tab 换成「按意思」，问一个问题或描述要找的内容，找意思相近的段落（笔记、资料库、AI 对话），回车打开到那个标题。没设向量模型时提示去「设置 › AI › 按意思搜」。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`（`toggleMeaning`）
+- **测试**：`tests/e2e/semantic-search.spec.ts`
+
+### ⌘K 里的命令（>）
+- **怎么用**：⌘K 里先打 `>`，按名字找命令：用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 消息 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
+- **代码**：`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/theme.spec.ts`
+
+### 全局快捷键
+- **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
+- **代码**：`src/retainnote/wiring/keys.ts`（`bindPageKeys`）
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/autosave.spec.ts`、`tests/e2e/find-replace.spec.ts`
+
+## 模板、导入导出
+
+### 用模板新建
+- **怎么用**：⌘K 打 `>` 和模板名，选「新建：计算记录」这样的一项，就按模板建一页；模板里的 `{{date}}`、`{{title}}` 等在新建时填好。模板是笔记文件夹 `templates/` 里的 `.md`。
+- **代码**：`src/retainnote/wiring/quick-commands.ts`、`src/retainnote/wiring/pages.ts`（`newFromTemplate`）、`src/retainnote/server/articles/templates.mjs`
+- **测试**：`tests/e2e/templates.spec.ts`；`src/retainnote/server/articles/templates.test.mjs`
+
+### 存为模板和插入模板
+- **怎么用**：页面 ⋯ →「存为模板…」起个名字，这篇的正文存成模板（图片和文件不带）；正文里打 `/模板` 选一个，内容放到光标处。
+- **代码**：`src/retainnote/wiring/templates.ts`（`insertTemplate`）、`src/retainnote/wiring/pages.ts`（`keepAsTemplate`）
+- **测试**：`tests/e2e/templates.spec.ts`
+
+### 导入 Markdown
+- **怎么用**：工作区菜单 →「导入 Markdown 文件…」或「…文件夹…」，或页面 ⋯ →「导入 Markdown 到这页下面…」：可以选 `.md`（连同图片）、Notion 或 Obsidian 导出的 `.zip`、整个文件夹。每个 `.md` 变成一页，文件夹变成父页面，图片和文件复制进来、链接跟着改，互相之间的链接改成指向导入的页面。
+- **代码**：`src/retainnote/pages/import-markdown.ts`、`src/retainnote/wiring/pages.ts`（`importMarkdown`）、`src/retainnote/server/articles/article-import.mjs`
+- **测试**：`tests/e2e/export-import.spec.ts`；`src/retainnote/server/articles/article-import.test.mjs`
+
+### 导出 Markdown
+- **怎么用**：页面 ⋯ →「导出 Markdown」，放进「下载」：没有文件的是一个 `.md`，有图片文件的是 `.zip`；有子页面时还有「导出 Markdown（连同子页面）」，每个子页面一个文件夹，互相的链接改成指向对方的 `.md`。
+- **代码**：`src/retainnote/wiring/pages.ts`（`exportPage`）、`src/retainnote/server/articles/article-export.mjs`
+- **测试**：`tests/e2e/export-import.spec.ts`；`src/retainnote/server/articles/article-export.test.mjs`
+
+### 剪藏网页
+- **怎么用**：工作区菜单或 ⋯ →「剪藏网页…」（或「剪藏网页到这页下面…」），填网址，网页上的文章（公式、表格、图片）存成一个页面并打开。不读本机和内网的地址。
+- **代码**：`src/retainnote/wiring/pages.ts`（`clipWeb`）、`src/retainnote/server/web/web-clip.mjs`
+- **测试**：`tests/e2e/web-clip.spec.ts`；`src/retainnote/server/web/web.test.mjs`
+
+### 把网络图片存到本页
+- **怎么用**：页面里有网上的图片时 ⋯ 里多一项「把网络图片存到本页」（⌘K 也有），每张下载到这页的 img/，链接改成本地的；没下载到的留原网址并说一声，⌘Z 一步撤回。
+- **代码**：`src/retainnote/wiring/pages.ts`（`keepWebPictures`）、`src/retainnote/server/files/web-picture.mjs`
+- **测试**：`tests/e2e/web-pictures.spec.ts`；`src/retainnote/server/files/web-picture.test.mjs`
+
+## Notion
+
+### 连接 Notion
+- **怎么用**：设置 › 连接 › Notion，填自己在 Notion 建的「内部」集成的密钥（`ntn_` 开头），保存后说连上了哪个工作区；密钥只存在这台电脑上，页面上看不到。在 Notion 里把页面「连接」给这个集成，RetainNote 才看得到。
+- **代码**：`src/retainnote/shell/dialogs/NotionSettings.tsx`、`src/retainnote/server/notion/notion-connector.mjs`、`src/retainnote/server/routes/notion.mjs`
+- **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
+
+### 从 Notion 导入
+- **怎么用**：工作区菜单 →「从 Notion 导入…」（⌘K 也有），或页面 ⋯ →「从 Notion 导入到这页下面…」，按标题找，点一下导进来并打开。子页面、数据库（每行一页）、图片和附件一起带过来；导过的标着「已在 RetainNote」。
+- **代码**：`src/retainnote/shell/dialogs/NotionDialog.tsx`、`src/retainnote/server/notion/notion-markdown.mjs`
+- **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
+
+### 发送到 Notion
+- **怎么用**：页面 ⋯ →「发送到 Notion」：第一次选放到 Notion 哪一页下面，以后再发就是更新那一页；图片和文件一起传，提示里有「在 Notion 中打开」。Notion 那边在上次发送后被改过，会先问要不要盖掉。只发这一页，数据库还不能发。
+- **代码**：`src/retainnote/wiring/pages.ts`（`sendNotion`）、`src/retainnote/server/notion/markdown-notion.mjs`
+- **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
+
+## 页面的文件和资料库
+
+### 文件面板
+- **怎么用**：右栏「文件」标签列出这一页放进来的图片和文件（img/、assets/），正文没用到的显示成灰的；页面自己的 index.md、ai/ 不列。可以「上传文件…」「上传文件夹…」、直接把文件或整个文件夹拖进来、新建文件夹，按类型放进 img/ 或 assets/。
+- **代码**：`src/retainnote/files/panel/FilePanel.tsx`、`src/retainnote/files/panel/file-panel-state.ts`、`src/retainnote/files/shared/use-drop-zone.ts`
+- **测试**：`tests/e2e/files.spec.ts`、`tests/retainnote-file-tree.test.ts`
+
+### 改名、移动、删除文件
+- **怎么用**：文件面板右键（或 F2）改名、拖到文件夹上移动，正文里引用它的地方跟着改；删除前说正文里有几处引用，进回收站，提示条「撤销」放回。右键还有编辑或预览、用默认程序打开、在 Finder 中显示、历史版本、复制路径、复制 Markdown 引用、CSV 这类「插入为表格」。
+- **代码**：`src/retainnote/files/panel/file-panel-state.ts`、`src/retainnote/server/files/file-manager.mjs`
+- **测试**：`tests/e2e/files.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
+
+### 点文件链接打开
+- **怎么用**：正文里指向文件的链接或文件卡片，单击在 RetainNote 里打开，⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法换成哪种打开方式在「设置 › 打开文件」里选。文件面板里双击和单击链接一样。
+- **代码**：`src/retainnote/files/file-open.ts`、`src/retainnote/shell/dialogs/FileOpenSettings.tsx`
+- **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-cards.spec.ts`
+
+### 在弹窗里改文本文件
+- **怎么用**：脚本、数据、文本（`.py`、`.json`、`.csv`……）在弹窗里看和改：行号、高亮、⌘F 搜索，⌘S 存回文件，有改动直接关掉也会保存；顶上有「用默认程序打开」。太大或不是文本的不在这里改。
+- **代码**：`src/retainnote/files/file-editor.ts`
+- **测试**：`tests/e2e/file-editor.spec.ts`
+
+### 预览图片、PDF、表格、音视频、Office
+- **怎么用**：图片（适应窗口、100%、放大缩小）、PDF、音频视频、CSV/TSV 表格（「编辑文本」改它的字）、Word / PowerPoint / Excel 在弹窗里预览；压缩包这类看不了的用默认程序打开。
+- **代码**：`src/retainnote/files/file-preview.ts`、`src/retainnote/files/table-text.ts`
+- **测试**：`tests/e2e/file-preview.spec.ts`、`tests/e2e/office.spec.ts`、`tests/table-text.test.ts`
+
+### 文件的历史版本
+- **怎么用**：页面里的文件被覆盖之前（替换上传、在弹窗里保存、恢复别的版本）先留一份旧的；文件弹窗的「历史版本」页签或文件面板右键「历史版本…」里看各个版本，「恢复这个版本」放回去。每个文件留最近 20 份，太大的不存。
+- **代码**：`src/retainnote/files/file-history-view.ts`、`src/retainnote/server/files/file-history.mjs`
+- **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-preview.spec.ts`；`src/retainnote/server/files/file-history.test.mjs`
+
+### 资料库
+- **怎么用**：选电脑上的一个文件夹（比如 iCloud 云盘、Dropbox 里的）当资料库，在 RetainNote 里浏览、预览、上传、新建文件夹、移动、删到资料库自己的回收站再放回；右键「插入到《当前页》」把文件复制进这一页，也能直接拖进正文；「问 AI」在资料库里开终端问它。左栏 ⊞ 菜单打开整页，右栏也有它的标签。
+- **代码**：`src/retainnote/files/drive/DriveBrowser.tsx`、`src/retainnote/files/drive/drive-state.ts`、`src/retainnote/wiring/drive.ts`、`src/retainnote/server/drive/drive.mjs`
+- **测试**：`tests/e2e/drive.spec.ts`；`src/retainnote/server/drive/drive.test.mjs`
+
+### 文件检查
+- **怎么用**：设置 › 维护 › 文件检查：列出所有页面里没用到的图片和附件（一个个或勾几个「移到回收站」，先问一句），和页面引用了却找不到的文件（「去看」打开那一页停在引用处）。从来不自己删。
+- **代码**：`src/retainnote/shell/dialogs/FilesCheckSettings.tsx`、`src/retainnote/server/files/files-check.mjs`
+- **测试**：`tests/e2e/files.spec.ts`；`src/retainnote/server/files/files-check.test.mjs`
+
+### 存储占用
+- **怎么用**：设置 › 维护 › 存储占用：页面正文、图片附件、历史版本、AI 对话、小程序、回收站、缓存各占多少，和最大的 15 个文件。只看，不删东西。
+- **代码**：`src/retainnote/shell/dialogs/StorageSettings.tsx`、`src/retainnote/server/system/storage-use.mjs`
+- **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/system/storage-use.test.mjs`
+
+## 右栏、终端和窗口
+
+### 右侧面板
+- **怎么用**：顶栏最右的按钮打开右栏，标签是 AI、文件、终端、资料库（Mac 应用里还有浏览器）和插件加的；← → 在标签间换，拖左边缘改宽度，× 收起。默认收着，开没开、开在哪个标签、多宽都记得；窗口窄时浮在正文上面。
+- **代码**：`src/retainnote/panels/side-panel.ts`（`createSidePanel`）、`src/retainnote/shell/SideTabs.tsx`
+- **测试**：`tests/e2e/layout.spec.ts`
+
+### 终端
+- **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；第一次用要先编译终端程序，约一分钟。
+- **代码**：`src/retainnote/panels/terminal.ts`、`src/retainnote/server/system/terminal-host.mjs`、`tools/retainnote-terminal/`
+- **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`
+
+### 终端里点路径打开
+- **怎么用**：终端输出里的路径（可以带行号，如 `a.py:12:3`）和网址，鼠标移上去有下划线，点一下打开：网址在浏览器里开，笔记里的文件按「设置 › 打开文件」在 RetainNote 里开，资料库的文件在资料库里显示；笔记和资料库以外的不开。
+- **代码**：`src/retainnote/panels/terminal-links.ts`
+- **测试**：`tests/e2e/terminal-links.spec.ts`
+
+### 终端选几行问 AI
+- **怎么用**：在终端里选中几行，右下出「问 AI」，点了 AI 面板打开，输入框上方带着「终端 · 第 N–M 行」，和你下一句话一起发出去。
+- **代码**：`src/retainnote/panels/terminal.ts`
+- **测试**：`tests/e2e/terminal-links.spec.ts`
+
+### 侧栏浏览器
+- **怎么用**：Mac 应用里右栏的「浏览器」标签：输入网址看网页，后退、前进、重新加载、在系统浏览器中打开；选中网页里的字点「把网页选区附到 AI 草稿」。登录状态存在这台电脑上。普通浏览器里打开 RetainNote 没有这个标签。
+- **代码**：`src/retainnote/panels/native-browser.tsx`（`registerNativeBrowser`）、`tools/retainnote-app/src/browser.rs`
+- **测试**：`tests/e2e/native-browser.spec.ts`
+
+### 后台任务
+- **怎么用**：PDF 识别这类后台任务显示在页面右下角：是什么、跑了多久，「日志」看输出，「取消」停掉；成功的过一会儿自己消失，出错的留着说为什么。
+- **代码**：`src/retainnote/panels/task-tray.ts`
+- **测试**：`tests/e2e/pdf-ocr.spec.ts`
+
+### 显示方式和独立窗口
+- **怎么用**：AI 面板、小程序的「显示方式」菜单可以选侧栏、悬浮、全屏或新窗口；新窗口是电脑自己的一个窗口，里面「放回 RetainNote」再放回来，主窗口改了笔记它会跟着知道。
+- **代码**：`src/retainnote/common/layout-menu.ts`、`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`、`src/retainnote/wiring/windows.ts`
+- **测试**：`tests/layout-menu.test.ts`、`tests/e2e/mini-apps.spec.ts`、`tests/e2e/chat-page.spec.ts`
+
+### 提示条和撤销
+- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。
+- **代码**：`src/retainnote/common/toast.ts`、`src/retainnote/shell/Toast.tsx`
+- **测试**：`tests/retainnote-toast.test.ts`
+
+## 在页面之间走
+
+### 后退和前进
+- **怎么用**：顶栏的 ‹ › 在打开过的页面之间后退、前进，⌘[ / ⌘] 和鼠标侧键也行。
+- **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`
+
+### 回到上次看到的地方
+- **怎么用**：回到一篇（点页面树、‹ ›、链接，或重开 RetainNote）时停在上次离开的位置，不是从头开始；记在这个浏览器里，最近 200 篇。
+- **代码**：`src/retainnote/pages/reading-place.ts`、`src/retainnote/pages/scroll-anchor.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`
+
+### 重开时打开上次那页
+- **怎么用**：关掉 RetainNote 再打开，打开的是上次正在看的那一页。
+- **代码**：`src/retainnote/state/article-session.ts`
+- **测试**：`tests/e2e/page-title.spec.ts`
+
+## 设置
+
+### 设置窗口
+- **怎么用**：工作区菜单 →「设置」：左边一列分组（偏好、AI、连接、扩展、维护），顶上能搜索设置（中英文关键词都行，回车跳到第一个），右边是选中的那一页。
+- **代码**：`src/retainnote/shell/dialogs/SettingsDialog.tsx`
+- **测试**：`tests/e2e/settings.spec.ts`
+
+### 外观：亮色、暗色、跟随系统
+- **怎么用**：设置 › 外观选「亮色」「暗色」或「跟随系统」，马上生效，独立窗口、小程序和博客页面一起变；⌘K `>切换亮色 / 暗色` 一下切换。别的设备上只能看不能改。
+- **代码**：`src/retainnote/shell/dialogs/ThemeSettings.tsx`、`src/retainnote/common/appearance.ts`、`src/retainnote/server/appearance-settings.mjs`
+- **测试**：`tests/e2e/theme.spec.ts`；`src/retainnote/server/routes/settings-appearance.test.mjs`
+
+### 正文字号
+- **怎么用**：设置 › 外观 › 正文字号，14 到 20（默认 16），只改页面正文的字，侧栏菜单不变；整个窗口放大缩小用 Mac 应用的 ⌘= ⌘-。
+- **代码**：`src/retainnote/common/text-size.ts`、`src/retainnote/shell/dialogs/ThemeSettings.tsx`
+- **测试**：`tests/e2e/theme.spec.ts`
+
+### 编辑偏好
+- **怎么用**：设置 › 编辑：打字时自动配对括号和引号、中英文之间自动加空格，两个开关，马上生效。
+- **代码**：`src/retainnote/shell/dialogs/EditingSettings.tsx`、`src/retainnote/common/typing-settings.ts`
+- **测试**：`tests/e2e/editor-input.spec.ts`
+
+### 语言
+- **怎么用**：设置 › 语言，选一种或「跟随系统」，选了就生效，存在本机；服务器说的话（比如出错原因）也按这个语言。
+- **代码**：`src/retainnote/shell/dialogs/LocaleSettings.tsx`、`src/retainnote/server/locale-settings.mjs`、`src/retainnote/locale.ts`、`packages/i18n/`
+- **测试**：`tests/e2e/locale.spec.ts`
+
+### QQ 和主动消息
+- **怎么用**：设置 › 连接 › QQ 和主动消息：绑一个 QQ 机器人（填 AppID 或扫码），你不在电脑前时计算跑完、AI 做完或在等你会发到 QQ，在 QQ 里也能回它。是否「不在」看 RetainNote 窗口有没有在用。
+- **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`
+- **测试**：`tests/e2e/reach.spec.ts`
+
+### 出错记录
+- **怎么用**：设置 › 维护 › 出错记录：RetainNote 页面里没被处理的错误，最近的在前，点开看调用栈、在哪个页面、什么浏览器；「复制全部」贴给 AI 查，「清空」先问一句。
+- **代码**：`src/retainnote/shell/dialogs/ErrorsSettings.tsx`、`src/retainnote/common/page-errors.ts`、`src/retainnote/server/system/page-errors.mjs`
+- **测试**：`tests/e2e/safe-start.spec.ts`；`src/retainnote/server/system/page-errors.test.mjs`
+
+## 启动、安全模式和磁盘上的改动
+
+### 安全模式
+- **怎么用**：地址后面加 `?safe`，或连着两次没启动完，RetainNote 就不载入插件启动，顶上一条「安全模式：这次没有载入插件」，页面照常能写能存；点「正常启动」回去。
+- **代码**：`src/retainnote/safe-mode.ts`（`safeModeNow`、`showSafeModeBar`）
+- **测试**：`tests/e2e/safe-start.spec.ts`
+
+### 启动不了、一块界面出错时
+- **怎么用**：页面代码没跑起来时，过几秒盖上一层「RetainNote 没能启动完」，可以「重新加载」或「最小启动」（安全模式），45 秒还没好也会出现、可以「继续等」；某一块界面画坏了只那一块写「这一块出错了」带「重新加载」，别的照常。代码在页面开着时更新了，页面自己重载一次。
+- **代码**：`src/retainnote/page/early-watch.mjs`、`src/retainnote/common/page-errors.ts`、`src/retainnote/page/render.tsx`
+- **测试**：`tests/e2e/safe-start.spec.ts`
+
+### 磁盘上的改动
+- **怎么用**：终端、Finder、别的编辑器或 AI 改了笔记，RetainNote 自己跟上：新加的文件出现在文件面板，新建的页面进页面树，正打开的那篇把改动合进来（光标和位置不动，⌘Z 一步撤回），提示「已合并磁盘上的改动」，「查看」逐处接受或拒绝。
+- **代码**：`src/retainnote/wiring/disk-changes.ts`（`followDisk`）、`src/retainnote/common/disk-events.ts`、`src/retainnote/server/articles/blog-watcher.mjs`、`src/retainnote/pages/review-bar.ts`
+- **测试**：`tests/e2e/disk.spec.ts`；`src/retainnote/server/articles/blog-watcher.test.mjs`、`tests/incremental-sync.test.ts`
+
+### 你和磁盘改了同一块
+- **怎么用**：你没保存的改动和磁盘上的改动碰在同一块时，正文上方列出这几块，「你的」「磁盘上的」并排、不同的字标出来，选「用你的」「用磁盘上的」或「两个都留」；选完之前不自动保存，两边的版本都先存进历史版本。
+- **代码**：`src/retainnote/pages/merge-review.ts`、`src/retainnote/state/article-session.ts`
+- **测试**：`tests/e2e/disk.spec.ts`
+
+### 建立索引的进度
+- **怎么用**：「按意思搜」在后台给笔记、资料库和 AI 对话建索引超过一会儿时，左栏搜索框下面出一条进度「建立索引 12/80」，建完就消失。
+- **代码**：`src/retainnote/wiring/indexing-progress.ts`（`showIndexingProgress`）、`src/retainnote/shell/Sidebar.tsx`
+- **测试**：无
+
+## Mac 应用
+
+### 打开 Mac 应用
+- **怎么用**：用 `tools/retainnote-app/build.sh` 装好 RetainNote.app，从启动台或程序坞打开，不用开终端：服务器已经在跑就用它，没有就自己起一个，退出应用（哪怕崩溃）时跟着停；服务器自己意外停了会再起。服务器用登录 shell 的环境，node、conda 里的程序都找得到。
+- **代码**：`tools/retainnote-app/src/main.rs`（`find_or_start`、`start_in`、`login_env`、`watch_started`）
+- **测试**：无
+
+### 窗口：关掉是藏起来、缩放、记住位置
+- **怎么用**：关掉窗口（红色按钮或 ⌘W）只是藏起来，点程序坞图标马上回来，⌘Q 才退出；⌘= ⌘- ⌘0 整个窗口放大缩小还原，下次还是这个大小；主窗口和 AI、小程序的独立窗口都记得上次的大小位置，那块屏幕不在了就用默认的。
+- **代码**：`tools/retainnote-app/src/main.rs`（`menu`、`set_zoom`、`place_of`、`open_own_window`）
+- **测试**：无
+
+### 链接、下载、对话框和通知
+- **怎么用**：新标签打开的链接、「打开博客」在默认浏览器里开，下载的文件放进「下载」；删除、合并这类要确认的事用 Mac 自己的对话框问；计算跑完、AI 做完或在等你，窗口不在前面时发到通知中心。
+- **代码**：`tools/retainnote-app/src/main.rs`（`open_outside`、`downloads`）、`tools/retainnote-app/src/dialogs.rs`、`tools/retainnote-app/src/notice.rs`、`src/retainnote/common/system-notice.ts`
+- **测试**：`tests/e2e/jobs.spec.ts`
+
+### 启动失败时用上次能用的版本
+- **怎么用**：代码改坏了、RetainNote 起不来时，应用的启动页写出最后的输出，提出「用上次能正常启动的版本」（以安全模式打开那一版，笔记还是你的），或「再等等」。
+- **代码**：`tools/retainnote-app/src/main.rs`（`offer_rescue`、`rescue`、`prepare_rescue`）、`src/retainnote/server/system/last-good.mjs`
+- **测试**：`src/retainnote/server/system/last-good.test.mjs`
+
+## 其他设备访问
+
+### 别的电脑和 iPad 用这台 Mac 上的 RetainNote
+- **怎么用**：Mac 上设置 › 其他设备访问，打开开关，下面列出局域网和 Tailscale 的地址；「配对一台设备」出二维码和配对码（几分钟内有效，只能用一次）。别的电脑浏览器打开地址、核对证书指纹、输配对码；iPad 用 RetainNote 的 App 扫码。配对过的设备列在下面，可以「移除」；开关、配对、移除只能在 Mac 上做。
+- **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
+- **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
+
+### iPad App
+- **怎么用**：用 Xcode 把 `tools/retainnote-ipad/` 装到 iPad，扫 Mac 上的配对二维码，以后直接打开；只认二维码里那张证书，局域网里也不会被别人看到或改掉。
+- **代码**：`tools/retainnote-ipad/RetainNote.swiftpm/App/`
+- **测试**：无
+
+## 半成品
+
+### 别的语言
+- **怎么用**：设置 › 语言的开关、`t()` 和翻译表的路子都做好了，但现在只有中文一种（`packages/i18n/locales/index.mjs` 里没有登记别的语言），选单里只有「跟随系统」和「中文」。
+- **代码**：`packages/i18n/locales/index.mjs`、`src/retainnote/shell/dialogs/LocaleSettings.tsx`
+- **测试**：`tests/e2e/locale.spec.ts`
+
+### Electron 版桌面应用
+- **怎么用**：除了 Tauri 的 RetainNote.app，还有一个 Electron 的壳（`tools/retainnote-electron/build.sh`）：同样起或复用服务器、关窗藏起来、⌘= ⌘- ⌘0、记住窗口位置、启动失败用上次能用的版本，右栏浏览器用多标签的 Chromium，并给 AI 读网页的通道。README 里没写怎么装，带账号的网页操作还要单独验收（`docs/plans/electron-browser.md`）。
+- **代码**：`tools/retainnote-electron/src/main.ts`、`tools/retainnote-electron/src/browser-tabs.ts`、`tools/retainnote-electron/src/cdp-bridge.ts`
+- **测试**：`tests/e2e/native-browser.spec.ts`；`tools/retainnote-electron/src/*.test.ts`、`tools/retainnote-electron/test/`
