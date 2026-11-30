@@ -3,12 +3,14 @@ import { SchemaReady, nodeViewCtx, prosePluginsCtx } from '@milkdown/kit/core';
 import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
 import { NodeSelection, Plugin, Selection, TextSelection } from '@milkdown/prose/state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from '@milkdown/prose/view';
+import { $prose } from '@milkdown/utils';
 
 import { breakIntoLines } from '@blog/math/line-breaks.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { equationLabels, equationNumbers, numberedSource, referencesKey } from './equation-numbers.ts';
 import { doubleEnterExit, fenceExit, forgetPromotion, freshPromotion, rollBackPromotion } from './display-fence.ts';
 import { isFormulaBlock } from './formula-block.ts';
+import { caretPastPasted } from '../blocks/caret-past-pasted.ts';
 import { renderWhileTyping } from './formula-typing.ts';
 import { drawNow, drawWhenNear, drawsLater, isWaiting } from '../near-screen.ts';
 import { SourcePopup } from './source-popup.ts';
@@ -468,4 +470,7 @@ const displayMathPlugin: MilkdownPlugin = (ctx: Ctx) => async () => {
 	};
 };
 
-export const displayMathPlugins = [equationNumbers, displayMathPlugin];
+/** A formula block pasted: the caret after it, its editor not opened. */
+const caretPastPastedFormula = $prose(() => caretPastPasted(isFormulaBlock));
+
+export const displayMathPlugins = [equationNumbers, displayMathPlugin, caretPastPastedFormula];

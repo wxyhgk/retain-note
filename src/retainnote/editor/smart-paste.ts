@@ -1,6 +1,6 @@
 import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
 import { parserCtx } from '@milkdown/kit/core';
-import { Slice, type Fragment, type Mark } from '@milkdown/prose/model';
+import type { Mark } from '@milkdown/prose/model';
 import { Plugin, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { TableMap } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
@@ -9,7 +9,9 @@ import { $prose } from '@milkdown/utils';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import type { ArticleLinkHost } from './article-links.ts';
 import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
-import { FORMULA_BLOCK_ATTRIBUTE } from '@blog/editor-kit/math/formula-copy.ts';
+import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
+import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
+import { MARKDOWN, blocksInPlace, markdownAsHtml, pasteMarkdown, pastedTable, tableMarkdown } from '@blog/editor-kit/text-paste.ts';
 
 /**
  * Pasting an address, as Notion takes it:
@@ -83,22 +85,6 @@ function ownOrigins(): string[] {
 	return origins;
 }
 
-/** Plain text that is columns: two lines or more, each with as many cells between tabs, two or more. */
-export function pastedTable(text: string): string[][] | null {
-	const lines = text.replace(/\r\n?/gu, '\n').replace(/\n+$/u, '').split('\n');
-	if (lines.length < 2) return null;
-	const rows = lines.map((line) => line.split('\t'));
-	const width = rows[0]!.length;
-	if (width < 2 || rows.some((row) => row.length !== width)) return null;
-	return rows;
-}
-
-/** The rows as a Markdown table, the first its header. */
-export function tableMarkdown(rows: string[][]): string {
-	const line = (cells: string[]) => `| ${cells.map((cell) => cell.trim().replaceAll('|', '\\|')).join(' | ')} |`;
-	return [line(rows[0]!), line(rows[0]!.map(() => '---')), ...rows.slice(1).map(line)].join('\n');
-}
-
 /** The cells of the clipboard: an HTML table's, or columns of text (one line of them too); null for none. */
 export function clipboardCells(html: string, text: string): string[][] | null {
 	if (/<table[\s>]/iu.test(html)) {
@@ -164,90 +150,6 @@ function pasteTable(ctx: Ctx, view: EditorView, rows: string[][]): boolean {
 	return true;
 }
 
-/**
- * Blocks pasted where the caret is: on an empty line, in its place (SiYuan's), not after it, the empty line left
- * above them (written `<br />`); else as the clipboard's own handling puts them.
- */
-function blocksInPlace(view: EditorView, content: Fragment): Transaction {
-	const { selection } = view.state;
-	const { $from } = selection;
-	if (selection.empty && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
-		const tr = view.state.tr.replaceWith($from.before(), $from.after(), content);
-		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before()) + content.size), -1));
-	}
-	return view.state.tr.replaceSelection(new Slice(content, 0, 0));
-}
-
-/** What marks Markdown in plain text: a heading, a list, a quote, a fence, a table row, bold, a formula. */
-const MARKDOWN = /^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|.*\|\s*$)|\*\*[^*\n]+\*\*|\$[^$\n]+\$/mu;
-/** HTML that says what its text is (headings, lists, emphasis, links, …), not just lines of it. */
-const SHAPED_HTML = /<(?:h[1-6]|ul|ol|li|table|pre|code|strong|b|em|i|a|blockquote|img|math)[\s>]/iu;
-
-/**
- * Whether the clipboard's HTML is Markdown as text: unshaped HTML (lines in
- * `<p>`s, `<div>`s, `<br>`s, maybe a `<span>` of style) round text that has
- * Markdown's marks. Pasted as the HTML, the marks would be text.
- */
-export function markdownAsHtml(html: string, text: string): boolean {
-	return Boolean(html) && Boolean(text.trim()) && !SHAPED_HTML.test(html) && MARKDOWN.test(text);
-}
-
-function pasteMarkdown(ctx: Ctx, view: EditorView, text: string): boolean {
-	const doc = ctx.get(parserCtx)(text);
-	if (!doc || typeof doc === 'string' || !doc.childCount) return false;
-	// One line of text joins the line it is pasted into.
-	const inline = doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph';
-	view.dispatch((inline ? view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)) : blocksInPlace(view, doc.content)).scrollIntoView());
-	return true;
-}
-
-/**
- * A page's formulas as `$…$` and `$$…$$` text, which the paste then makes
- * formulas of (as typed ones are): KaTeX's and MathML's TeX annotation,
- * MathJax's source script, the `alttext` Wikipedia gives its MathML. What
- * draws them goes.
- */
-export function formulasAsText(html: string): string {
-	if (!/katex|math\/tex|<math|mwe-math/iu.test(html)) return html;
-	const page = new DOMParser().parseFromString(html, 'text/html');
-	const write = (holder: Element, tex: string, display: boolean) =>
-		holder.replaceWith(page.createTextNode(display ? `$$${tex}$$` : `$${tex}$`));
-	const annotation = (root: Element) => root.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
-	// Copied from the editor (formula-copy.ts): a formula block as its code block again, its TeX from the MathML's
-	// alttext; an inline formula's own element is read as it is (its TeX in data-value), its MathML let go.
-	for (const holder of [...page.querySelectorAll(`[${FORMULA_BLOCK_ATTRIBUTE}]`)]) {
-		const pre = page.createElement('pre');
-		for (const { name, value } of [...holder.attributes]) if (name !== FORMULA_BLOCK_ATTRIBUTE) pre.setAttribute(name, value);
-		const code = page.createElement('code');
-		code.textContent = holder.querySelector('math')?.getAttribute('alttext') ?? holder.textContent ?? '';
-		pre.append(code);
-		holder.replaceWith(pre);
-	}
-	for (const own of [...page.querySelectorAll('span[data-type="math_inline"]')]) own.replaceChildren();
-	for (const holder of [...page.querySelectorAll('.katex-display, .katex')]) {
-		if (!holder.isConnected) continue;
-		const tex = annotation(holder);
-		if (tex) write(holder, tex, holder.classList.contains('katex-display'));
-	}
-	for (const script of [...page.querySelectorAll('script[type^="math/tex"]')]) {
-		const display = /mode=display/u.test(script.getAttribute('type') ?? '');
-		// What MathJax drew for it, just before it.
-		const drawn = script.previousElementSibling;
-		if (drawn && /MathJax/u.test(drawn.className)) drawn.remove();
-		write(script, (script.textContent ?? '').trim(), display);
-	}
-	for (const math of [...page.querySelectorAll('math')]) {
-		if (!math.isConnected) continue;
-		let tex = annotation(math) ?? math.getAttribute('alttext')?.trim();
-		if (!tex) continue;
-		tex = /^\{\\displaystyle\s*([\s\S]*)\}$/u.exec(tex)?.[1]?.trim() ?? tex;
-		const holder = math.closest('.mwe-math-element, mjx-container') ?? math;
-		const display = math.getAttribute('display') === 'block' || Boolean(holder.querySelector('.mwe-math-mathml-display')) || holder.getAttribute('display') === 'true';
-		write(holder, tex, display);
-	}
-	return page.body.innerHTML;
-}
-
 function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPasteHost): boolean {
 	const clipboard = event.clipboardData;
 	const link = view.state.schema.marks.link;
@@ -268,7 +170,7 @@ function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPas
 	// Markdown as plain text on an empty line (a table, a list): its blocks in the line's place, not after it.
 	const onEmptyLine = selection.empty && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
 	const plainMarkdown = !clipboard.getData('text/html') && onEmptyLine && MARKDOWN.test(clipboard.getData('text/plain'));
-	if ((plainMarkdown || markdownAsHtml(clipboard.getData('text/html'), clipboard.getData('text/plain'))) && pasteMarkdown(ctx, view, clipboard.getData('text/plain'))) {
+	if ((plainMarkdown || markdownAsHtml(clipboard.getData('text/html'), clipboard.getData('text/plain'))) && pasteMarkdown(ctx.get(parserCtx), view, clipboard.getData('text/plain'))) {
 		event.preventDefault();
 		return true;
 	}
@@ -300,6 +202,8 @@ function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPas
 	return true;
 }
 
+export { formulasAsText, markdownAsHtml, pastedTable, tableMarkdown };
+
 export function smartPastePlugins(host: SmartPasteHost): MilkdownPlugin[] {
 	// On the DOM event, ahead of the clipboard's own handling, which would put the address in place of the text.
 	const plugin = $prose(
@@ -307,7 +211,7 @@ export function smartPastePlugins(host: SmartPasteHost): MilkdownPlugin[] {
 			new Plugin({
 				props: {
 					handleDOMEvents: { paste: (view, event) => paste(ctx, view, event, host) },
-					transformPastedHTML: (html) => formulasAsText(html),
+					transformPastedHTML: (html) => wordListsAsLists(formulasAsText(html)),
 				},
 			}),
 	);

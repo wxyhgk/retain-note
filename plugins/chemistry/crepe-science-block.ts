@@ -1,3 +1,4 @@
+import { caretPastPasted } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
 import { $prose, $view } from '@milkdown/utils';
 import { blockMenuAPI } from '@milkdown/crepe/feature/block-edit';
 import { $fencedBlock } from '@milkdown/kit/preset/commonmark';
@@ -315,9 +316,13 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 });
 
 /** Register in `mountEditor` via `crepe.editor.use(...)`. */
+/** A molecule pasted: the caret after it, its sheet not opened over what one was doing. */
+const caretPastPastedMolecule = $prose(() => caretPastPasted((node) => node.type.name === SCIENCE_FENCE_TYPE));
+
 export const scienceBlockPlugins = [
 	...scienceBlockSchema,
 	scienceBlockView,
 	scienceBlockSelectionPlugin,
+	caretPastPastedMolecule,
 	scienceBlockKeys,
 ];
