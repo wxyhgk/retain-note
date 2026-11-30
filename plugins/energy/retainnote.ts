@@ -74,7 +74,8 @@ export const inject = ['blocks', 'styles', 'retainnote'];
 export function apply(ctx: Context): void {
 	ctx.styles.add(energyCss + EDITOR_CSS);
 	ctx.effect(() => bindEnergyStructures(document, (path, figure) => {
-		const slug = ctx.retainnote.shown();
+		// The article the figure is in (one beside the article open, 在旁边打开, is another than the one shown).
+		const slug = ctx.retainnote.shownAt?.(figure) ?? ctx.retainnote.shown();
 		return slug && figure.dataset.article === slug ? ctx.retainnote.fileUrl(slug, path) : null;
 	}), 'energy structure controls');
 	ctx.blocks.register({

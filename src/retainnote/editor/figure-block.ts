@@ -217,6 +217,8 @@ function showLarge(src: string, alt: string): void {
 /** What a figure asks of the editor around it: where its picture loads from, and a new one put in its page's folder. */
 export type FigureHost = {
 	fileUrl(src: string): string;
+	/** Its article's pictures' sizes, when the editor has its own (one beside the article open): else the article open's (`usePictureSizes`). */
+	pictureSizes?(): Record<string, [number, number]> | undefined;
 	/** Pictures put in the page's folder (`img/`): the paths they got there. */
 	upload?(files: readonly File[]): Promise<string[]>;
 };
@@ -411,7 +413,7 @@ class FigureView implements NodeView {
 		// Its path as written, there before it is loaded (what goes back to a picture in its note finds it by).
 		this.image.dataset.path = src;
 		// Its room kept, as large as the picture (when its size is known), till it is loaded.
-		const size = pictureSizes[src];
+		const size = (this.host.pictureSizes ? this.host.pictureSizes() ?? {} : pictureSizes)[src];
 		if (size) [this.image.width, this.image.height] = size;
 		else for (const name of ['width', 'height']) this.image.removeAttribute(name);
 		// As wide as the picture is, when no width is written (its frame is as wide as what it holds, nothing yet).

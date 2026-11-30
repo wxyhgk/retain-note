@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, ChevronRight, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, Plus, Star, Table2, Trash2 } from 'lucide-react';
+import { ArrowUpToLine, ChevronRight, Columns2, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, Plus, Star, Table2, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
@@ -77,6 +77,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 			return;
 		}
 		const items: MenuItem[] = [
+			...(host.openBeside ? [{ label: t('在旁边打开'), icon: Columns2, action: () => host.openBeside!(article.slug) }, 'separator' as const] : []),
 			...(committable ? [{ label: t('提交到 git…'), icon: GitCommitHorizontal, action: () => host.commit(article) }, 'separator' as const] : []),
 			{ label: isDatabase ? t('新建一行') : t('在下面新建页面'), icon: Plus, action: () => host.createChild(article) },
 			...(host.createDatabase && !isDatabase ? [{ label: t('在下面新建数据库'), icon: Table2, action: () => host.createDatabase!(article) }] : []),

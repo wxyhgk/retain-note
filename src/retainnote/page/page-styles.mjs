@@ -34,6 +34,8 @@ const CSS = {
 	// just before the rest of it.
 	blocksCss: '@blog/editor-kit/blocks/blocks.css',
 	retainnotePageCss: './retainnote-page.css',
+	// 在旁边打开: the article open and another beside it (wiring/side-article.ts).
+	sideArticleCss: './side-article.css',
 	windowPageCss: './window-page.css',
 };
 
@@ -45,7 +47,7 @@ const CSS = {
 export const PAGES = {
 	retainnote: {
 		entry: '/src/retainnote/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss],
 	},
 	window: {
 		entry: '/src/retainnote/windows/window-main.ts',

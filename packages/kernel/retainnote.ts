@@ -48,6 +48,12 @@ export type RetainNoteHost = {
 	 */
 	shown(): string | null;
 	/**
+	 * The article shown where `element` is: an article beside the one open (在旁边打开) is another than `shown()` gave when
+	 * its blocks were drawn. What a block fetches later (as it comes near the screen) asks this, from its element.
+	 * Optional: an older RetainNote has it not (`shown()` then).
+	 */
+	shownAt?(element: Element): string | null;
+	/**
 	 * What the article shown keeps of how its blocks are seen (article.views.json: a molecule's
 	 * camera, a cube's surfaces…), by key; `save` keeps one (written when the article is saved).
 	 */

@@ -150,6 +150,8 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 			<section class="workspace-main">
 				<header class="retainnote-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
 
+				<!-- The article open, and another beside it (在旁边打开, wiring/side-article.ts adds its column). -->
+				<div class="article-columns">
 				<section class="editor-panel" aria-label="${say.editor}">
 					<div class="panel-label">
 						<span id="editor-path">${say.chooseArticle}</span>
@@ -172,6 +174,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						<div class="outline-marks" aria-hidden="true"></div>
 					</nav>
 				</section>
+				</div>
 				<section id="drive-view" class="drive-page" aria-label="${say.drive}" hidden></section>
 				<section id="table-view" class="table-page" aria-label="${say.allArticles}" hidden></section>
 				<!-- 小程序: their list, or the one open as the page (mini-apps.ts draws it). -->
