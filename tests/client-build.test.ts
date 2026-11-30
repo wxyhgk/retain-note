@@ -4,7 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { builtPage, ClientBuilds, isSource, sourceStamp } from '../src/retainnote/client-build.mjs';
+import { builtClientNoWarmup, builtPage, clientOptimizeDeps, ClientBuilds, isSource, sourceStamp } from '../src/retainnote/client-build.mjs';
+
+test('the built client skips dependency discovery and dev-file warmup, while development keeps both', () => {
+	assert.deepEqual(clientOptimizeDeps('built'), { noDiscovery: true, entries: [], include: [] });
+	assert.deepEqual(clientOptimizeDeps('dev').entries, ['src/retainnote/**/*.tsx', '!src/retainnote/server/**', '!src/retainnote/page/**']);
+	const built = { server: { warmup: { clientFiles: ['./src/retainnote/main.ts'], ssrFiles: ['./src/retainnote/page/render.tsx'] } } };
+	builtClientNoWarmup('built').configResolved(built as never);
+	assert.deepEqual(built.server.warmup, { clientFiles: [], ssrFiles: [] });
+	const dev = { server: { warmup: { clientFiles: ['./src/retainnote/main.ts'], ssrFiles: [] } } };
+	builtClientNoWarmup('dev').configResolved(dev as never);
+	assert.deepEqual(dev.server.warmup.clientFiles, ['./src/retainnote/main.ts']);
+});
 
 /** A RetainNote's code, as far as its stamp sees it: src/, packages/, plugins/. */
 function code(t: test.TestContext): string {
