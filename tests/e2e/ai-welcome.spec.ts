@@ -50,7 +50,7 @@ test('an AI that can answer: a greeting, what to ask as cards and a row (about t
 	await expect(pane(page).locator('.ai-model')).toHaveAttribute('title', /（Codex 运行）$/u);
 });
 
-test('an AI that cannot answer yet (pi with no key for its service): the ways to connect one first, each opening its setting', async ({ page, request }) => {
+test('an AI that cannot answer yet (pi with no key for its service): the ways to connect one first, each opening its setting (DeepSeek’s sign-in begun at once)', async ({ page, request, context }) => {
 	// pi set to DeepSeek's service, no key given.
 	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
 	await openAi(page);
@@ -61,9 +61,17 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	// What to ask is not offered while nothing could answer it.
 	await expect(welcome(page).locator('.ai-welcome-bar')).toHaveCount(0);
 	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-connect.png') });
+	// One click: the DeepSeek card, pointed at, its sign-in begun (DeepSeek's page opened), not a second click there.
+	const opened = context.waitForEvent('page');
 	await welcome(page).getByRole('button', { name: /^用 DeepSeek 账号登录/u }).click();
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
-	await expect(page.getByTestId('deepseek-account')).toBeVisible();
+	await expect(page.getByTestId('deepseek-account')).toHaveClass(/is-pointed/u);
+	await expect((await opened).getByRole('heading')).toHaveText('DeepSeek 登录（测试）');
+	await expect(page.getByTestId('deepseek-account').getByRole('status').first()).toHaveText('在浏览器里登录你的 DeepSeek 账号；登录好了会自动回到这里。');
+	await page.keyboard.press('Escape');
+	// 我有 API key: pi's card, where its key goes.
+	await welcome(page).getByRole('button', { name: /^我有 API key/u }).click();
+	await expect(page.getByTestId('models-pi')).toHaveClass(/is-pointed/u);
 	await page.keyboard.press('Escape');
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();
 	await expect(page.locator('#settings-dialog [data-section="ai-advanced"]')).toHaveAttribute('aria-current', 'page');

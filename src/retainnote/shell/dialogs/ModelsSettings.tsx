@@ -80,7 +80,7 @@ function Account({ line, hidden, onLogin, onLook }: { line: Line; hidden?: boole
  * models, tried with a word, and whether the Claude and Codex accounts are logged in, with a login for each. Keys go to
  * this machine's settings only; the page is never given them back.
  */
-export function ModelsSettings({ host }: { host: ModelsHost | null }) {
+export function ModelsSettings({ host, begin }: { host: ModelsHost | null; begin?: string }) {
 	/** Those of 高级 turned on: only theirs shown. */
 	const [on, setOn] = useState<string[]>([]);
 	const [shown, setShown] = useState<PanelModelsShown | null>(null);
@@ -199,7 +199,7 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 		<section className="ai-sheet is-in-settings space-y-3" aria-label={t('模型和账号')}>
 			{/* Each AI a card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, its setting. */}
 			{/* The easiest first: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
-			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} />
+			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} begin={begin === 'deepseek'} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
 			<AgentPanelCard data-testid="models-pi" data-settings-card="pi" icon={<AgentLogo id="pi" name="pi" />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>
 				<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>

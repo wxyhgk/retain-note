@@ -21,7 +21,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * Harness downloaded the first time (its progress shown), then DeepSeek's login page opened in the browser; back from
  * it, signed in, and DeepSeek the AI panel's AI (`connected`). Signed in: the account's usage and topping up, signing out.
  */
-export function DeepSeekAccountSettings({ connected }: { connected?(agent: string, name: string): void }) {
+/** `begin`: its sign-in begun as it opens (用 DeepSeek 账号登录 on the AI panel's welcome: one click, not two). */
+export function DeepSeekAccountSettings({ connected, begin = false }: { connected?(agent: string, name: string): void; begin?: boolean }) {
 	const [shown, setShown] = useState<DeepSeekAccountShown | null>(null);
 	const [said, say] = useState<{ text: string; error: boolean }>({ text: '', error: false });
 	const [busy, setBusy] = useState(false);
@@ -72,7 +73,9 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 	}
 
 	useEffect(() => {
-		void look();
+		void look().then((now) => {
+			if (begin && now && !now.signedIn && now.nodeOk) void start();
+		});
 	}, []);
 
 	// While something goes on: asked again; downloaded (asked to sign in after), the sign-in begun; signed in, told.
