@@ -145,6 +145,24 @@ test.describe('the caret after a table or code pasted', () => {
 		await expect.poll(() => savedMarkdown()).toMatch(/\| 水 +\| 100 +\|\n\n接着写\n\n\| 方法/u);
 	});
 
+	test('a table pasted between two paragraphs: typing goes on in a line of its own, the paragraph after it as it was', async ({ page }) => {
+		const tables = editor(page).locator('.milkdown-table-block');
+		const before = await tables.count();
+		// 下一段。 written after the last paragraph, an empty line made above it, the caret there.
+		await caretAfter(page, '结尾段落。');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('下一段。');
+		for (let at = 0; at < '下一段。'.length; at++) await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('ArrowUp');
+		await paste(page, { text: TABLE_TEXT });
+		await expect(tables).toHaveCount(before + 1);
+		await page.keyboard.type('接着写');
+		// A line of its own (before: in front of the paragraph after the table, 接着写 joined to it).
+		await expect(editor(page).locator('p', { hasText: /^接着写$/u })).toBeVisible();
+		await expect(editor(page).locator('p', { hasText: /^下一段。$/u })).toBeVisible();
+	});
+
 	test('an HTML table pasted in the article (a page, a sheet): typing goes on after it', async ({ page }) => {
 		const tables = editor(page).locator('.milkdown-table-block');
 		const before = await tables.count();
