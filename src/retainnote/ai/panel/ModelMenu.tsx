@@ -211,7 +211,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 				role="option"
 				aria-selected={position === at}
 				aria-disabled={busy}
-				className={cn('ai-pick', position === at && 'is-active', isCurrent(entry.choice) && 'is-current')}
+				className={cn('ai-pick', entry.route && 'has-route', position === at && 'is-active', isCurrent(entry.choice) && 'is-current')}
 				onPointerMove={() => setActive(position)}
 				onClick={() => choose(entry)}
 			>
