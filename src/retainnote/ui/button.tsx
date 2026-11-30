@@ -3,31 +3,37 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@retainnote/lib/utils"
 import { Slot } from "radix-ui"
 
+/**
+ * shadcn/ui's Button, on design.css's scale: a control's corner (8), the interface's size (13; 12 for the smallest),
+ * controls 24/28/32 high, the ink's fills for hover (-hover) and press (-pressed), lines of the ink, no shadow (a
+ * shadow is a pop-up's). Only colours, its ring and opacity move, quickly (-fast), not `all` (as codeg's and Open
+ * Vetta's: a size or a padding that changes is there at once).
+ */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-(length:--retainnote-fs-ui) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/85 focus-visible:ring-destructive/30 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border border-input bg-background hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) aria-expanded:bg-accent dark:bg-transparent",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "bg-accent text-secondary-foreground hover:bg-(--retainnote-pressed) active:bg-(--retainnote-pressed)",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) aria-expanded:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
+        default: "h-8 px-3",
+        xs: "h-6 gap-1 px-2 text-(length:--retainnote-fs-caption) [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-7 gap-1.5 px-2.5",
+        lg: "h-9 px-4",
+        icon: "size-8",
+        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-sm)",
+        "icon-sm": "size-7",
+        "icon-lg": "size-9",
       },
     },
     defaultVariants: {

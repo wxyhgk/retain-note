@@ -26,7 +26,10 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
-/** `bare`: none of shadcn's look (its width, padding, border, shadow), the caller's class alone. */
+/**
+ * A pop-up's corner (12) and shadow, its ring the edge (no border), as design.css has them. `bare`: none of that look
+ * (its width, padding, corner, shadow), the caller's class alone.
+ */
 function PopoverContent({
   className,
   align = "center",
@@ -48,7 +51,7 @@ function PopoverContent({
             sideOffset={sideOffset}
             className={cn(
               "origin-(--radix-popover-content-transform-origin)",
-              !bare && "z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden",
+              !bare && "z-50 w-72 rounded-lg bg-popover p-4 text-popover-foreground shadow-(--retainnote-shadow-pop) outline-hidden",
               className
             )}
             {...props}
@@ -71,7 +74,7 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="popover-header"
-      className={cn("flex flex-col gap-1 text-sm", className)}
+      className={cn("flex flex-col gap-1 text-(length:--retainnote-fs-ui)", className)}
       {...props}
     />
   )

@@ -1,5 +1,8 @@
 import { MotionGlobalConfig, type Transition } from "motion"
 
+// What is going on, on one beat (spinners, breathing, shimmer): ui/beat.ts.
+import "./beat"
+
 /**
  * How things move in the RetainNote (motion, MIT: framer-motion's), one set for all of it (2026-11-26, the author: all of the
  * RetainNote's coming and going in motion). What comes up (a menu, a pop-over, a dialog, a card) springs in a little and
