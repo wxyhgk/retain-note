@@ -244,6 +244,10 @@ function aiWindow(): void {
 	const said = (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true);
 	const panel = createAiPanel(pane, {
 		article: () => state.article,
+		// The article open in the RetainNote, attached here (its chip clicked); what is selected there is not known here.
+		attachCurrentContext() {
+			if (state.article) panel.attachArticle(state.article);
+		},
 		articles: () => state.articles,
 		openArticle: (slug) => void line.call('ai.openArticle', slug).catch(said),
 		toast: (message, action) => showToast(message, action ? { action } : false),

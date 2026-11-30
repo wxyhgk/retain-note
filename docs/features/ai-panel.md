@@ -17,7 +17,7 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 单独的 AI 窗口
-- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。
+- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。输入框上方也有 RetainNote 里开着的那篇的标签，点一下附上，和侧栏一样。
 - **代码**：`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
@@ -73,9 +73,14 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 当前页面和选中内容的标签
-- **怎么用**：输入框上方的「当前页面」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签上的 × 不带上它；回形针按钮把它们正式附到这条消息上。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Chip`、`SelectionChip`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：输入框上方的「当前文章」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签有两种样子：
+  - **没附上**（只是「你在看这篇」）：虚线框、字是灰的，前面一个 +。点一下附上（有选中的内容就连它一起）；它的 × 是先不显示这个标签，换一篇文章又出来。
+  - **附上了**（下一句发出时会带上）：实线框、底色深一点，前面是回形针；鼠标停在标题上说「发出时会带上这篇」，点标题打开文章。× 或点回形针取消附上，回到虚线的样子。选中的内容附上了也是实线。
+  - 附上的是 `state.note`（和「问这篇」是同一个）：发出去以后清掉，标签回到虚线；发不出去时连附上的一起放回来。读屏和测试看回形针按钮「附上「标题」」的 `aria-pressed`、标签的 `data-attached`。
+  - 文章已经附上、之后又选了内容：标签旁边多一个回形针按钮「附上选中的内容」。
+  - 单独的 AI 窗口里一样：点标签附上 RetainNote 里开着的那篇（窗口不知道那边选中了什么，只附文章）。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`ArticleChip`、`SelectionChip`）、`src/retainnote/ai/panel/panel-state.ts`（`attachCurrentContext`、`leaveOutArticle`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）、`src/retainnote/windows/window-main.ts`（`attachCurrentContext`）、`src/retainnote/ai/ai-panel.css`（`.ai-article-chip`）
+- **测试**：`tests/e2e/ai-attached-chip.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 从文章边上把块拖给 AI
 - **怎么用**：在文章里选中几块，从左边的把手拖到 AI 面板上，就作为选中的内容交给 AI。
@@ -501,7 +506,7 @@
 ## 别处的「问 AI」
 
 ### 页面菜单：问这篇、问选中内容
-- **怎么用**：文章右上角的页面菜单里「问这篇」把这页附给 AI 面板；选中了内容时还有「问选中内容」，连那几行一起附上。
+- **怎么用**：文章右上角的页面菜单里「问这篇」把这页附给 AI 面板（输入框上方的标签变成实线、带回形针，见「当前页面和选中内容的标签」）；选中了内容时还有「问选中内容」，连那几行一起附上。AI 在单独的窗口里时附到那个窗口。
 - **代码**：`src/retainnote/wiring/pages.ts`、`src/retainnote/wiring/ai-chat.ts`（`askNote`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 

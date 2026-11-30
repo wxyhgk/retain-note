@@ -313,13 +313,25 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 4px 7px; }
 .ai-context[hidden] { display: none; }
 .ai-chip { display: inline-flex; align-items: center; gap: 4px; max-width: min(100%, 360px); height: 28px; padding: 0 5px 0 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 14px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-chip.is-live-context { color: rgb(var(--gray-dark)); }
 .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-selection-chip > .ai-chip-label { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ai-selection-chip > .ai-chip-label:hover { text-decoration: underline; text-underline-offset: 2px; }
 .ai-selection-chip > .ai-chip-label:focus-visible { border-radius: 3px; outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
 .ai-chip-remove { flex: none; width: 20px; height: 20px; margin: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 14px; line-height: 1; cursor: pointer; }
 .ai-chip-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+/* The article (and the words selected in it) above the input, attached or only shown (Composer.tsx ArticleChip): only
+   shown, dashed and dim, a + to say a click attaches it; attached, a solid line, darker, a paperclip as the files given
+   have. Black and white only: the line and the shade tell the two apart. */
+.ai-article-chip:not(.is-attached), .ai-selection-chip:not(.is-attached) { border-style: dashed; border-color: rgba(var(--gray), 0.45); background: transparent; color: rgb(var(--gray)); }
+.ai-article-chip:not(.is-attached):hover { border-color: rgb(var(--gray)); color: rgb(var(--gray-dark)); }
+.ai-article-chip.is-attached, .ai-selection-chip.is-attached { border-color: rgba(var(--gray), 0.7); background: var(--surface-soft); color: rgb(var(--black)); }
+.ai-article-toggle { display: inline-flex; flex: none; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ai-article-toggle:disabled { cursor: default; }
+.ai-article-toggle:focus-visible { border-radius: 3px; outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
+.ai-article-chip.is-attached > .ai-article-toggle { width: 18px; height: 18px; justify-content: center; margin-left: -4px; border-radius: 50%; }
+.ai-article-chip.is-attached > .ai-article-toggle:hover { background: rgb(var(--gray-light)); }
+.ai-article-clip { flex: none; width: 13px; height: 13px; }
+.ai-article-chip:not(.is-attached) .ai-article-toggle { flex: 0 1 auto; }
 .ai-context-attach { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-context-attach:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
 .ai-context-attach svg { width: 15px; height: 15px; }

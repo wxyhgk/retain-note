@@ -72,7 +72,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	}
 	const aiPanel = createAiPanel(aiPane, {
 		article,
-		attachCurrentContext: () => void askNote(hasSelection()),
+		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
 		articles() {
 			// The same list while the pages are (the panel's links drawn again only when they change).
 			const listed = retainnote.articleList.articles();

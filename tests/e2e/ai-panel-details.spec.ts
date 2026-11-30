@@ -152,8 +152,9 @@ test('queued while Claude Code works: 插话 says it now and what it does goes o
 	// Removing both attachments makes the deliberately queued message available for 插话.
 	await pane(page).getByRole('button', { name: '不带上选中的内容' }).click();
 	await pane(page).getByRole('button', { name: '不带上RetainNote 测试夹具' }).click();
-	await expect(context).toHaveCount(0);
-	await expect(pane(page).locator('.ai-context .ai-chip-remove')).toHaveCount(0);
+	// Left out, the article open only shown again.
+	await expect(context).toHaveText('RetainNote 测试夹具');
+	await expect(pane(page).getByRole('button', { name: '附上「RetainNote 测试夹具」', exact: true })).toHaveAttribute('aria-pressed', 'false');
 	await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 	await input(page).click();
 	await input(page).press('ControlOrMeta+Enter');

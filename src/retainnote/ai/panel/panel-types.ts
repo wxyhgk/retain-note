@@ -14,8 +14,8 @@ import type { OrganizeStyle } from './conversation-words.ts';
 export type AiPanelHost = {
 	/** The article open, if one is. */
 	article(): { slug: string; title: string } | null;
-	/** Attaches the current article and selected editor text to the next message. */
-	attachCurrentContext?(): void;
+	/** Attaches the current article (and, `withSelection`, the editor text selected in it) to the next message. */
+	attachCurrentContext?(withSelection: boolean): void;
 	/** The articles, to name one with @, and to show one the conversation names. */
 	articles(): PageInfo[];
 	/** Opens one of the articles (from AI 问答, back in the editor). */
