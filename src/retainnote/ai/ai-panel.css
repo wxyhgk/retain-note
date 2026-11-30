@@ -1080,3 +1080,15 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-failed-raw .ai-error { margin-top: 4px; }
 .ai-status-trouble { font-weight: 600; }
 
+/* Enter pressed in the input while a card waits above it (Composer.tsx): the card flashed, as a question gone to is. */
+.ai-permission.is-flashed { animation: ai-said-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.ai-permission.is-flashed { animation: none; }
+}
+/* Why a question's 回答 cannot be pressed yet (nothing chosen or written). */
+.ai-question-need { align-self: center; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* Stopped by the author with something queued: it waits for them (panel-state.ts queueHeld), 发出 or 全部删掉. */
+.ai-queue-held { display: flex; align-items: center; gap: 6px; padding: 0 4px 0 2px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-queue-held-text { flex: 1; min-width: 0; }
+.ai-queue-held > button { flex: none; padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
+.ai-queue-held > button:hover { border-color: rgb(var(--gray)); }

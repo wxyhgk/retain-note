@@ -138,19 +138,24 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 停下和继续
-- **怎么用**：AI 在做时发送键变成 ■，点它或按 Esc 让它停下；停下以后「已停止」后面有「继续」，点了从停下的地方接着做。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`、`AiPanel.tsx`（Esc）、`Items.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：AI 在做时发送键变成 ■，点它或按 Esc 让它停下；停下以后「已停止」后面有「继续」，点了从停下的地方接着做。停下时有排着队的话，它们不自动发出去（停下就是想让它停），队列上方写「已停下：排队的话还没发」，点「发出」按顺序发、点「全部删掉」一句都不发；每句的「立刻发」只发这一句。一轮自己做完（不是你按的停）时，排着的照旧自动发。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`、`AiPanel.tsx`（Esc）、`Items.tsx`、`panel-state.ts`（`stopAsked`、`queueHeld`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-waiting.spec.ts`、`tests/ai-panel-state.test.ts`
 
 ### 插话
-- **怎么用**：AI 在做时照样打字，能插话的 AI 按 Enter 就插话，它做完手头这一步就看到；你的话下面标着「插话」。
+- **怎么用**：AI 在做时照样打字，能插话的 AI 按 Enter 就插话，它做完手头这一步就看到；你的话下面标着「插话」。输入框上方有卡片在等你回答（要不要允许、AI 问你的）时不插话，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`、`panel-state.ts`（`steerable`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 排队要说的话
-- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 取回。
+- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 取回。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`
+
+### 卡片在等时打字
+- **怎么用**：输入框上方有卡片在等你回答时，输入框的占位字说先回答它。AI 问你的问题能自己写回答（有「或者自己写…」）时，在输入框里写的话按 Enter 就是这张表单的回答；要不要允许的卡片（和只能选、不能写的问题），按 Enter 不发出去，字留在输入框里，状态行说「AI 在等你点上面的「允许」或「拒绝」；你打的字留着，回答完再发」，卡片闪一下、滚到看得见。回答完以后 Enter 照常插话、排队或发送。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`waitingAsk`、`answerTyped`）、`Composer.tsx`（占位字、闪一下）、`asked-list.ts`（`ownWordsField`）
+- **测试**：`tests/e2e/ai-waiting.spec.ts`、`tests/ai-panel-state.test.ts`
 
 ### 输入框下面的状态
 - **怎么用**：连不上 RetainNote 服务器等情况在输入框上方用一句话说明，有「重试」或去设置的按钮；没发出去的话放回输入框，可以再发。
@@ -281,14 +286,14 @@
 ## AI 问你的
 
 ### 要不要允许
-- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话里那里留一行「在输入框上方等你回答」。焦点在卡片上时，回车允许、Esc 拒绝。
+- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话里那里留一行「在输入框上方等你回答」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### AI 问你选哪个
-- **怎么用**：AI 问你问题时是一张带选项的表单，也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。
-- **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`question-keys.ts`
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+- **怎么用**：AI 问你问题时是一张带选项的表单，也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。什么都没选、也没写字时「回答」按不了，旁边写着「先选一个，或者自己写一句」（空的回答 AI 收到的是 undefined）；不想答就「跳过」。也能直接在输入框里写回答，见「卡片在等时打字」。
+- **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`question-keys.ts`、`asked-list.ts`（`formAnswer`、`answerWords`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`
 
 ## 改了哪些文件、回退、另开
 

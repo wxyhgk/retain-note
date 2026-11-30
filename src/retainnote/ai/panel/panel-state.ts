@@ -12,6 +12,7 @@ import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
 import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
 import { keepDrafts } from './panel-drafts.ts';
+import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
@@ -61,6 +62,18 @@ export function steerable(said: Pick<Said, 'pictures' | 'files' | 'quotes' | 'pa
 	return !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.mentions.length && !said.note && !said.chats?.length;
 }
 
+/** What the AI asks and waits for the author to answer (leave, a question). */
+export type Asking = Extract<ConversationItem, { kind: 'permission' | 'question' }>;
+
+/**
+ * What the AI waits for the author to answer above the input (Docks.tsx), the first: leave asked, a question. Only
+ * while it works: stopped, nothing waits any more.
+ */
+export function waitingAsk(conversation: Conversation | null, items: ConversationItem[]): Asking | null {
+	if (conversation?.state !== 'running') return null;
+	return items.find((item): item is Asking => (item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && !item.answer)) ?? null;
+}
+
 /** When a conversation was last spoken in: the time today, else the day (and the year, another year's). */
 function when(iso: string | undefined): string {
 	const date = new Date(iso ?? '');
@@ -107,6 +120,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		pastes: [],
 		chats: [],
 		queued: [],
+		queueHeld: false,
+		nudged: 0,
 		picking: { purpose: 'switch', at: 0 },
 		asides: [],
 		aside: null,
@@ -303,7 +318,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				const before = was.conversation;
 				if (before?.id === event.session.id && (before.title !== event.session.title || before.updated !== event.session.updated)) host.changed?.(event.session.id);
 				if (before?.state === 'running' && event.session.state === 'running') runningSince ??= Date.now();
-				if (before?.state !== 'running' && event.session.state === 'running') runningSince = Date.now();
+				if (before?.state !== 'running' && event.session.state === 'running') {
+					runningSince = Date.now();
+					// A stop asked of a turn before this one (that never came to it) does not hold this one's queue.
+					stopAsked = false;
+				}
 				if (before?.state === 'running' && event.session.state !== 'running') {
 					runningSince = null;
 					host.turnOver?.();
@@ -311,9 +330,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					const answer = get().items.findLast((item) => item.kind === 'message');
 					const quiet = answer?.kind === 'message' && splitQuiet(answer.text).quiet;
 					if ((event.session.state === 'idle' || event.session.state === 'saved') && !quiet) host.attention?.({ kind: 'done', title: event.session.title || t('AI 做完了') });
-					// Its turn over: what was said meanwhile, said now.
+					// Its turn over: what was said meanwhile, said now; stopped by the author (■, Esc), it waits for them
+					// (they stopped it to have it stop, not to go on with the next thing), until 发出 or taken back.
+					const held = stopAsked;
+					stopAsked = false;
 					const [next, ...rest] = get().queued;
-					if (next && event.session.state === 'idle') {
+					if (next && held) set({ queueHeld: true });
+					else if (next && event.session.state === 'idle' && !get().queueHeld) {
 						set({ queued: rest });
 						void send(next);
 					}
@@ -323,6 +346,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		sessionSaid();
 	}
+
+	/**
+	 * The author stopped it (■, Esc; not 立刻发, which stops it to say its words): what is queued is not said by itself
+	 * once it has stopped (`queueHeld`).
+	 */
+	let stopAsked = false;
+	/**
+	 * The card the author was sent back to (Enter in the input while it waited, the words kept): said in the status line
+	 * until it is answered.
+	 */
+	let nudgedAt: string | null = null;
 
 	/** The status line, as the conversation is. */
 	/** Since when its turn has gone on (said in the status, and ticked); null when it is not at work. */
@@ -355,7 +389,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			// How long it has been at it is the clock at the end of the conversation (TurnChrome.tsx RunningClock); here
 			// only the subagents at work, counted: what is waited for.
 			const agents = items.flatMap((item) => (item.kind === 'tool' && item.subagents ? item.subagents : [])).filter((agent) => agent.status === 'running' || agent.status === 'waiting').length;
-			const said = agents ? t('{count} 个子代理在跑', { count: agents }) : '';
+			const nudged = nudgedAt ? items.find((item) => item.id === nudgedAt && ((item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && !item.answer))) : undefined;
+			if (!nudged) nudgedAt = null;
+			const said = nudged
+				? nudged.kind === 'permission'
+					? t('AI 在等你点上面的「允许」或「拒绝」；你打的字留着，回答完再发')
+					: t('AI 在等你回答上面的问题；你打的字留着，回答完再发')
+				: agents
+					? t('{count} 个子代理在跑', { count: agents })
+					: '';
 			if (get().status.text !== said) say(said);
 		}
 		else say('');
@@ -374,6 +416,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}) };
 		const shown = get().conversation;
+		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
+		// in between, it would never be read: the AI is stuck on the card).
+		const asking = waitingAsk(shown, get().items);
+		if (asking) return answerTyped(asking, said, draft);
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
@@ -383,6 +429,45 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
 		await send(said);
+	}
+
+	/**
+	 * Typed in the input and sent while a card waits: a question that takes words of one's own (ownWordsField) answered
+	 * with them; else (leave asked, a question of choices only, or pictures and files with the words) not sent: the
+	 * words kept in the input, the card shown (flashed) and the status line saying what it waits for.
+	 */
+	async function answerTyped(asking: Asking, said: Said, typed: string): Promise<void> {
+		const field = asking.kind === 'question' ? ownWordsField(asking.schema) : null;
+		const wordsOnly = !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.chats?.length;
+		if (field && wordsOnly && said.text) {
+			const answered = await answerQuestion(asking.id, { action: 'accept', content: { [field]: said.text } });
+			// Gone: out of the input (unless typed on meanwhile); else left there to be sent again.
+			if (answered && get().draft === typed) set({ draft: '' });
+			return;
+		}
+		nudgedAt = asking.id;
+		set({ nudged: get().nudged + 1 });
+		sessionSaid();
+	}
+
+	/** A question it asked, answered; whether the answer went. An answer with nothing chosen or written is not sent. */
+	function answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): Promise<boolean> {
+		const shown = get().conversation;
+		if (!shown) return Promise.resolve(false);
+		if (answer.action === 'accept') {
+			const asked = get().items.find((entry) => entry.id === item);
+			if (asked?.kind === 'question' && !formAnswer(asked.schema, answer.content)) {
+				host.toast(t('先选一个，或者自己写一句'));
+				return Promise.resolve(false);
+			}
+		}
+		return api.answerQuestion(shown.id, item, answer).then(
+			() => true,
+			(error: unknown) => {
+				host.toast(error instanceof Error ? error.message : t('没能回答'));
+				return false;
+			},
+		);
 	}
 
 	/** Back where it was typed, not said (failed, or taken back from the queue). */
@@ -686,7 +771,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		sendOrStop(): void {
 			const shown = get().conversation;
 			if (shown?.state !== 'running') return void submit();
+			stopAsked = true;
 			void api.stopConversation(shown.id).catch((error: unknown) => {
+				stopAsked = false;
 				host.toast(error instanceof Error ? error.message : t('没能停下'));
 				// Perhaps not going on any more (its server restarted): shown as it is now.
 				follow(get().conversation);
@@ -822,7 +909,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		unqueue(id: string): void {
 			const said = get().queued.find((entry) => entry.id === id);
 			if (!said) return;
-			set({ queued: get().queued.filter((entry) => entry.id !== id) });
+			const rest = get().queued.filter((entry) => entry.id !== id);
+			set({ queued: rest, ...(rest.length ? {} : { queueHeld: false }) });
 			if (!get().draft.trim()) unsay(said);
 		},
 		/** Taken back from the queue into the input to be changed (only into an empty one: what is typed there kept). */
@@ -839,7 +927,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const said = queued.find((entry) => entry.id === id);
 			if (!said || !conversation?.canSteer || conversation.state !== 'running' || !steerable(said)) return;
 			const at = queued.indexOf(said);
-			set({ queued: queued.filter((entry) => entry !== said) });
+			const rest = queued.filter((entry) => entry !== said);
+			set({ queued: rest, ...(rest.length ? {} : { queueHeld: false }) });
 			try {
 				await api.tellConversation(conversation.id, said.text, {}, { steer: true });
 			} catch (error) {
@@ -848,26 +937,37 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				say(error instanceof Error ? error.message : t('没发出去'), true);
 			}
 		},
-		/** Said now: what it is doing stopped, this first of the queue, said once it has stopped. */
+		/**
+		 * Said now: what it is doing stopped, this first of the queue, said once it has stopped (and the rest after it, turn
+		 * by turn: the queue no longer held). Stopped already: said at once.
+		 */
 		sayNow(id: string): void {
 			const { queued, conversation } = get();
 			const said = queued.find((entry) => entry.id === id);
 			if (!said || !conversation) return;
-			set({ queued: [said, ...queued.filter((entry) => entry !== said)] });
+			const rest = queued.filter((entry) => entry !== said);
+			if (conversation.state !== 'running') {
+				set({ queued: rest, queueHeld: false });
+				return void send(said);
+			}
+			// Stopped to say this: said once it has (a ■ pressed just before does not hold it).
+			stopAsked = false;
+			set({ queued: [said, ...rest], queueHeld: false });
 			void api.stopConversation(conversation.id).catch((error: unknown) => host.toast(error instanceof Error ? error.message : t('没能停下')));
 		},
-		/** A question it asked, answered. */
-		answerQuestion(item: string, answer: Parameters<ConversationApi['answerQuestion']>[2]): Promise<boolean> {
-			const shown = get().conversation;
-			if (!shown) return Promise.resolve(false);
-			return api.answerQuestion(shown.id, item, answer).then(
-				() => true,
-				(error: unknown) => {
-					host.toast(error instanceof Error ? error.message : t('没能回答'));
-					return false;
-				},
-			);
+		/** 发出, the queue held after the author stopped it: its first said now, the rest after it turn by turn. */
+		releaseQueue(): void {
+			const [first] = get().queued;
+			if (first) actions.sayNow(first.id);
+			else set({ queueHeld: false });
 		},
+		/** 全部删掉, the queue held after the author stopped it: none of it said. */
+		dropQueue(): void {
+			for (const said of get().queued) for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
+			set({ queued: [], queueHeld: false });
+		},
+		/** A question it asked, answered (an answer with nothing chosen or written is not sent). */
+		answerQuestion,
 		/** 记住这条？ answered: 记住 (`keep`) or 不用. */
 		answerMemory(item: string, keep: boolean): void {
 			const shown = get().conversation;
