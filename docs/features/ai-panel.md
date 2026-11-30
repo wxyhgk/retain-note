@@ -450,7 +450,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 左边的对话列表
-- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。每个对话前面一个小图标是它的 AI（14px、灰色，鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
+- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。每个对话前面一个小图标是它的 AI（14px、灰色，打开着的那个是它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
 - **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小、灰度在 `ai/ai-panel.css` 的 `.chat-row-agent`）
 - **测试**：`tests/e2e/chat-folders.spec.ts`
 

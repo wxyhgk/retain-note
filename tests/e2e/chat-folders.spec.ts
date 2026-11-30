@@ -507,7 +507,7 @@ test('＋ on a folder: a new conversation, in it once something is said', async 
 	expect(existsSync(join(chats(), id))).toBe(false);
 });
 
-test('each conversation’s line begins with its AI’s logo (after Vibex’s list): small, grey, the AI’s name on hover; one without a logo, its first letter', async ({ page }) => {
+test('each conversation’s line begins with its AI’s logo (after Vibex’s list): small, grey, the open one in colour, the AI’s name on hover; one without a logo, its first letter', async ({ page }) => {
 	const claude = seedChat(1, '和 Claude 说的', 1, { id: 'claude', name: 'Claude' });
 	const codex = seedChat(2, '和 Codex 说的', 2, { id: 'codex', name: 'Codex' });
 	const other = seedChat(3, '和自己加的 AI 说的', 3, { id: 'my-helper', name: 'helper' });
@@ -534,6 +534,12 @@ test('each conversation’s line begins with its AI’s logo (after Vibex’s li
 	await page.locator('#chat-filter').fill('说的');
 	await page.locator('#chat-filter').press('ArrowDown');
 	await expect(list(page).locator('.chat-row:focus .chat-row-agent')).toHaveCount(1);
+	// The one opened: its AI in its own colours; the others still grey.
+	await page.locator('#chat-filter').fill('');
+	await list(page).locator(`.chat-row[data-chat="${claude}"]`).click();
+	await expect(list(page).locator(`.chat-row[data-chat="${claude}"]`)).toHaveClass(/\bactive\b/u);
+	await expect(logo(claude)).toHaveCSS('filter', 'none');
+	await expect(logo(codex)).toHaveCSS('filter', 'grayscale(1)');
 });
 
 test('opened, the others stay where they are: a conversation clicked does not go up the list (nor once the page is loaded again)', async ({ page }) => {

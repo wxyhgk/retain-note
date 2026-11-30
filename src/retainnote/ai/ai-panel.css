@@ -1055,7 +1055,8 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
    white and grey), clearer on the line shown. */
 .agent-logo.chat-row-agent { width: 14px; height: 14px; filter: grayscale(1); opacity: 0.6; }
 .agent-logo.chat-row-agent.is-letter { border-radius: 3px; filter: none; }
-.chat-row.active .agent-logo.chat-row-agent { opacity: 0.85; }
+/* The conversation open: its AI in its own colours (the author's call), the others grey. */
+.chat-row.active .agent-logo.chat-row-agent { filter: none; opacity: 1; }
 
 /* What was pasted at length (Composer.tsx's PasteChip): its chip opens it, all of it to change; or put back as words. */
 .ai-chip-open { display: inline-flex; align-items: center; gap: inherit; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
