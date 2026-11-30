@@ -26,7 +26,8 @@ const TRY_IN = /try again in\s+(?:(\d+)\s*days?)?[\s,]*(?:(\d+)\s*hours?)?[\s,]*
 const RESET_AFTER = /reset after\s+(?:(\d+)h\s?)?(?:(\d+)m\s?)?(?:(\d+)s)?/iu;
 /** A service's quota spent, said with a 429 (not a passing rate limit: pi tries those again by itself). */
 const QUOTA_429 = /\b429\b/u;
-const QUOTA_WORDS = /quota|usage limit|limit reached|额度|用量上限/iu; // i18n-ignore: a service's words
+// 「limit reached」 not after 「rate」: DeepSeek's passing rate limit is 「429 Rate Limit Reached」, tried again in seconds.
+const QUOTA_WORDS = /quota|usage limit|(?<!rate[ _-]?)limit[ _]reached|额度|用量上限/iu; // i18n-ignore: a service's words
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 /**

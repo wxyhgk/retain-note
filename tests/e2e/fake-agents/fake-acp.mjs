@@ -281,6 +281,8 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '你好。');
 			return { stopReason: 'end_turn' };
 		}
+		// An error in the words a service says it in (报错：401 …), as pi sends them on (troubles.ts tells them apart).
+		if (said.startsWith('报错：')) throw new RequestError(-32603, said.slice('报错：'.length).trim());
 		// Fails the first time it is asked, answers the next.
 		if (said.startsWith('出错')) {
 			state.failures = (state.failures ?? 0) + 1;

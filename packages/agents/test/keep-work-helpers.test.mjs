@@ -53,6 +53,8 @@ test('a usage limit told apart from other failures, its reset read where it is s
 	assert.deepEqual(usageLimitOf('429 Too Many Requests: You exceeded your current quota', { now }), { resetAt: null });
 	// Not a usage limit: a passing rate limit, a refusal, a network error.
 	assert.equal(usageLimitOf('429 Too Many Requests: rate limited, retry', { now }), null);
+	assert.equal(usageLimitOf('429 Rate Limit Reached', { now }), null, 'DeepSeek’s, said so');
+	assert.ok(usageLimitOf('Claude AI usage limit reached|1764050400', { now }));
 	assert.equal(usageLimitOf('server_error: The model failed to generate a response.', { now }), null);
 	assert.equal(usageLimitOf('', { now }), null);
 });

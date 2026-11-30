@@ -44,7 +44,7 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 								{t('整理成笔记')}
 							</DropdownMenuItem>
 						)}
-						<DropdownMenuItem onSelect={actions.openModels} title={t('设置 › AI')}>
+						<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
 							<Settings2 aria-hidden />
 							{t('模型和账号')}
 						</DropdownMenuItem>

@@ -387,6 +387,25 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	/**
+	 * What did not go (its AI not started, the sending failed) back in the input, not lost. Something typed there
+	 * meanwhile is kept: what failed put before it, what went with each together (as Open Vetta does, the idea only).
+	 */
+	function putBack(said: Said): void {
+		const now = get();
+		const untouched = !now.draft.trim() && !now.note && now.pictures.length + now.files.length + now.quotes.length + now.pastes.length + now.chats.length === 0;
+		if (untouched) return unsay(said);
+		set({
+			draft: `${said.text}\n\n${now.draft}`,
+			pictures: [...said.pictures, ...now.pictures],
+			files: [...said.files, ...now.files],
+			quotes: [...said.quotes, ...now.quotes],
+			pastes: [...said.pastes, ...now.pastes],
+			chats: [...(said.chats ?? []), ...now.chats],
+			note: now.note ?? said.note ?? null,
+		});
+	}
+
+	/**
 	 * The conversation what is said goes to: the one shown, once it is followed (the AIs read first, the tab just opened);
 	 * one over goes on (its agent started again), unless nothing was said in it: then, and with none, one begun.
 	 */
@@ -402,7 +421,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function send(said: Said): Promise<void> {
 		const { text, mentions: named, quotes, pastes, note } = said;
 		const target = await addressee();
-		if (!target) return;
+		// Its AI not started (said in the status line, 重试 there): what was written kept for when it is.
+		if (!target) return putBack(said);
 		const widgets = said.alone ? [] : toldSince(target.id);
 		try {
 			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
@@ -420,7 +440,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			);
 			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
 		} catch (error) {
-			unsay(said);
+			putBack(said);
 			say(error instanceof Error ? error.message : t('没发出去'), true, 'send');
 		}
 	}
@@ -652,7 +672,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	const actions = {
 		say,
 		/** ⚙: 设置 › AI › 模型和账号. */
-		openModels: () => services.openModels(),
+		openModels: (card?: string) => services.openModels(card),
 		openMemory: (path?: string, line?: string) => services.openMemory(path, line),
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),

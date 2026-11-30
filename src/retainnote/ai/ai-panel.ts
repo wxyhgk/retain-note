@@ -18,7 +18,7 @@ const retainnoteServices: PanelServices = {
 	searchChats,
 	scheduledTasks,
 	importChats,
-	openModels: () => openSettings('ai-models'),
+	openModels: (card) => openSettings('ai-models', card),
 	openMemory: (path, line) => openMemory({ ...(path ? { path } : {}), ...(line ? { line } : {}) }),
 	showMenu: (items, anchor) => showContextMenu(items, anchor),
 	confirm: (message) => window.confirm(message),

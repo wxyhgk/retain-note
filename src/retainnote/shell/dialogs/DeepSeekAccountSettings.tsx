@@ -152,6 +152,7 @@ export function DeepSeekAccountSettings({ connected }: { connected?(agent: strin
 	return (
 		<AgentPanelCard
 			data-testid="deepseek-account"
+			data-settings-card="deepseek"
 			icon={<AgentLogo id="deepseek-harness" name="DeepSeek" />}
 			title={
 				<>
