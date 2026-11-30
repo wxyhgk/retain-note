@@ -4,3 +4,6 @@
 [submodule "third_party/open-vetta"]
 	path = third_party/open-vetta
 	url = https://github.com/openvetta/open-vetta.git
+[submodule "third_party/vibex"]
+	path = third_party/vibex
+	url = https://github.com/vibex-ai/vibex.git
