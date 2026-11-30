@@ -13,30 +13,39 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function taskRoutes(api, { notesRoot, tasks, miniApps, appPackages, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
-	api.get('/tasks/events', ({ request, response }) => sendEvents(request, response, (send) => {
-		send({ type: 'all', tasks: tasks.list() });
-		return tasks.subscribe((event) => {
-			// A page that reads slower than a program writes: its log is skipped (the task keeps it whole), not piled up here.
-			if (event.type === 'log' && response.writableLength > 1024 * 1024) return;
-			send(event);
+export function taskRoutes(api, { notesRoot, tasks, startupReady, tasksReady = startupReady?.tasks ?? tasks.ready ?? Promise.resolve(), appsReady = startupReady?.apps ?? Promise.resolve(), miniApps, appPackages, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
+	api.get('/tasks/events', async ({ request, response }) => {
+		await tasksReady;
+		return sendEvents(request, response, (send) => {
+			send({ type: 'all', tasks: tasks.list() });
+			return tasks.subscribe((event) => {
+				// A page that reads slower than a program writes: its log is skipped (the task keeps it whole), not piled up here.
+				if (event.type === 'log' && response.writableLength > 1024 * 1024) return;
+				send(event);
+			});
 		});
-	}), { streams: true });
-	api.get('/tasks/:id', ({ params }) => {
+	}, { streams: true });
+	api.get('/tasks/:id', async ({ params }) => {
+		await tasksReady;
 		const task = tasks.get(params.id);
 		if (!task) throw refuse(404, t('没有这个任务'));
 		return task;
 	});
-	api.post('/tasks/:id/cancel', ({ params }) => ({ cancelled: tasks.cancel(params.id) }));
+	api.post('/tasks/:id/cancel', async ({ params }) => { await tasksReady; return { cancelled: tasks.cancel(params.id) }; });
 
-	api.get('/apps', async () => ({ apps: [...await miniApps.list(), ...await appPackages.list()] }));
+	api.get('/apps', async () => {
+		await appsReady;
+		return { apps: [...await miniApps.list(), ...await appPackages.list()] };
+	});
 	// A new app, from a template (新建小程序).
 	api.post('/apps', async ({ json }) => {
+		await appsReady;
 		const { name, template } = await json();
 		return reply(201, await miniApps.create({ name, template }));
 	});
 	/** The app `id` (every app may do all it asks: they are the author's own tools). */
 	const known = async (id) => {
+		await appsReady;
 		const app = await miniApps.get(id) ?? await appPackages?.metadata(id);
 		if (!app) throw refuse(404, t('没有这个小程序'));
 		return app;
@@ -152,7 +161,7 @@ export function taskRoutes(api, { notesRoot, tasks, miniApps, appPackages, proje
 		return statusOf(params.id);
 	});
 	api.get('/apps/:id/status', async ({ params }) => statusOf(params.id, await known(params.id)));
-	api.get('/apps/:id/csv-preflight', ({ params }) => appCapabilities.preflight(params.id));
+	api.get('/apps/:id/csv-preflight', async ({ params }) => { await appsReady; return appCapabilities.preflight(params.id); });
 	// Its code as it was (before an AI changes it), kept and brought back.
 	const rootOf = async (id) => {
 		await known(id);

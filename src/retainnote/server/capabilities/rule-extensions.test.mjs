@@ -34,6 +34,28 @@ test('declarative preflight examples check exact failures and strict CSV', () =>
 	assert.throws(() => validateRulePack({ ...fixture, examples: [fixture.examples[0], { ...fixture.examples[1], expect: ['number'] }] }), { statusCode: 422 });
 });
 
+test('rule extension routes wait for startup restore before listing', async (t) => {
+	let finishRestore;
+	let restored = false;
+	const ready = new Promise((resolve) => { finishRestore = resolve; });
+	const api = new RetainNoteApi();
+	ruleExtensionRoutes(api, { list: () => ({ restored }) }, null, ready);
+	let received;
+	const requestReceived = new Promise((resolve) => { received = resolve; });
+	const http = createServer((request, response) => {
+		received();
+		void api.handle(request, response);
+	});
+	await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
+	t.after(() => http.close());
+	const response = fetch('http://127.0.0.1:' + http.address().port + '/api/retainnote/rule-extensions');
+	await requestReceived;
+	assert.equal(restored, false);
+	restored = true;
+	finishRestore();
+	assert.deepEqual(await (await response).json(), { restored: true });
+});
+
 test('[EXT-04] desktop approval hot-mounts reviewed bytes, reloads them and remembers revocation', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-rule-extension-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
