@@ -191,6 +191,20 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
    the panels and the inputs alike. */
 ::selection { background: var(--retainnote-select); }
 
+/*
+ * What is going on, on one beat: a turn in 800ms, a breath in 1200ms, for every spinner and dot of the RetainNote
+ * (.retainnote-spin, .retainnote-breathe, and Tailwind's animate-spin and animate-pulse, given these), all on the page's
+ * own clock (ui/beat.ts: each set back to its start), so that all of them turn and breathe together.
+ */
+@keyframes retainnote-spin { to { transform: rotate(360deg); } }
+@keyframes retainnote-breathe { 50% { opacity: 0.35; } }
+html:root {
+	--animate-spin: retainnote-spin 800ms linear infinite;
+	--animate-pulse: retainnote-breathe 1200ms ease-in-out infinite;
+}
+.retainnote-spin { animation: var(--animate-spin); }
+.retainnote-breathe { animation: var(--animate-pulse); }
+
 /* The system asking for less motion: nothing moves (each change at once). Not none: what waits for an animation's or a
    transition's end (animationend, transitionend) still has it, at once. Motion's own: motion-tokens.ts. */
 @media (prefers-reduced-motion: reduce) {
