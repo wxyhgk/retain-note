@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BellRing, Brain, Bug, ChartColumnBig, FileCode, FileSearch, HardDrive, PenLine, FolderTree, KeyRound, Languages, Newspaper, Palette, Plug, Puzzle, ScanSearch, ScanText, Search, SlidersHorizontal, Tablet, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -32,7 +32,7 @@ export type SettingsSection = 'locale' | 'theme' | 'editing' | 'files' | 'remote
  * once it closes (null when nothing was); saved then, it closes by itself, the work asked for going on. `models`: the AI
  * panel, told of a service saved in 模型和账号 (and asked to run a login in the terminal).
  */
-export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; memory?: MemoryFocus };
+export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; memory?: MemoryFocus; card?: string };
 
 type Entry = { id: SettingsSection; label: string; icon: LucideIcon; title: string; description: string; words: string };
 
@@ -90,8 +90,34 @@ function groups(): Array<{ name: string; entries: Entry[] }> {
  * 设置, as Notion's: the parts in a column on the left (a search above them), the one chosen on the right — 语言, 外观,
  * 打开文件, …, AI (模型和账号, 识别图片, 按意思搜, 记忆, 简报和推荐, 对话整理, 用量, 高级), 插件, 维护 (文件检查, 存储占用, 出错记录). Opened from the workspace's menu at the foot of the left column, or by what wants an AI setting.
  */
-export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, onClose }: SettingsAsk & { onClose(): void }) {
+/**
+ * The card asked for (`data-settings-card`: where an error said the fix is, 去设置), scrolled to and pointed at a
+ * moment (it may come a little after the page, read from the server); after Open Vetta's breathing section, the idea only.
+ */
+function usePointedCard(card: string | undefined): void {
+	useEffect(() => {
+		if (!card) return;
+		let tries = 0;
+		let fade: ReturnType<typeof setTimeout> | undefined;
+		const look = setInterval(() => {
+			const found = document.querySelector<HTMLElement>(`#settings-dialog [data-settings-card="${CSS.escape(card)}"]`);
+			if (!found && ++tries < 30) return;
+			clearInterval(look);
+			if (!found) return;
+			found.scrollIntoView({ block: 'center', behavior: 'smooth' });
+			found.classList.add('is-pointed');
+			fade = setTimeout(() => found.classList.remove('is-pointed'), 2400);
+		}, 100);
+		return () => {
+			clearInterval(look);
+			clearTimeout(fade);
+		};
+	}, [card]);
+}
+
+export function SettingsDialog({ section, plugins, models = null, why = '', done, memory, card, onClose }: SettingsAsk & { onClose(): void }) {
 	const [shown, setShown] = useState(section);
+	usePointedCard(shown === section ? card : undefined);
 	const [query, setQuery] = useState('');
 	const saved = useRef<AiSettingsShown | null>(null);
 	const all = groups();

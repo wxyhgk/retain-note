@@ -41,9 +41,9 @@ export function openPageAt(slug: string, text: string): void {
 	pageOpener?.(slug, text);
 }
 
-/** 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: 语言 first by default. */
-export function openSettings(section: SettingsSection = 'locale'): void {
-	openDialog('settings', { section, plugins, models });
+/** 设置 (shell/dialogs/SettingsDialog.tsx) opened at `section`: 语言 first by default; at its card `card` (`data-settings-card`), pointed at. */
+export function openSettings(section: SettingsSection = 'locale', card?: string): void {
+	openDialog('settings', { section, plugins, models, ...(card ? { card } : {}) });
 }
 
 /**

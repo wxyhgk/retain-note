@@ -396,9 +396,14 @@
 ## 出错、重试、额度
 
 ### 出错的卡片
-- **怎么用**：没做完时显示一张卡片，红字写原因，下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」（打开模型菜单）、「模型和账号」。被服务的内容审核拦下时，提供「回退到「…」之前」。
-- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：没做完时显示一张卡片。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置并指着这家 AI 的那张卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`、`SettingsFix`）、`src/retainnote/ai/panel/troubles.ts`（`troubleOf`）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`usePointedCard`）
+- **测试**：`tests/e2e/ai-troubles.spec.ts`、`tests/e2e/ai-panel.spec.ts`；`tests/ai-troubles.test.ts`
+
+### 没发出去的话不丢
+- **怎么用**：AI 没能启动（比如没填钥匙）或者发送失败时，输入框下面那行说清原因，刚才那段话回到输入框里；等的时候又打了字，两段都留着，没发出去的在前。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`putBack`）、`src/retainnote/ai/panel/Composer.tsx`（状态行）
+- **测试**：`tests/ai-panel-state.test.ts`、`tests/e2e/ai-troubles.spec.ts`
 
 ### 等待重试
 - **怎么用**：模型没回应、自动重试时显示「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。

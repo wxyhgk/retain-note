@@ -201,7 +201,7 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 			{/* The easiest first: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
 			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
-			<AgentPanelCard data-testid="models-pi" icon={<AgentLogo id="pi" name="pi" />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>
+			<AgentPanelCard data-testid="models-pi" data-settings-card="pi" icon={<AgentLogo id="pi" name="pi" />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>
 				<select className="ai-sheet-provider" aria-label={t('pi 的模型来源')} value={piProvider} onChange={(event) => choosePi(event.target.value)}>
 					{piShown?.providers.map((entry) => (
 						<option key={entry.id} value={entry.id}>
@@ -252,7 +252,7 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 			</AgentPanelCard>
 
 			{on.includes('claude') && (
-				<AgentPanelCard data-testid="models-claude" icon={<AgentLogo id="claude" name="Claude Code" />} title="Claude Code" description={t('用 Claude 账号，或者说 Anthropic 接口的服务（填 key）。')}>
+				<AgentPanelCard data-testid="models-claude" data-settings-card="claude" icon={<AgentLogo id="claude" name="Claude Code" />} title="Claude Code" description={t('用 Claude 账号，或者说 Anthropic 接口的服务（填 key）。')}>
 					<select className="ai-sheet-provider" aria-label={t('模型来源')} value={provider} onChange={(event) => choose(event.target.value)}>
 						{shown?.providers.map((entry) => (
 							<option key={entry.id} value={entry.id}>
@@ -313,7 +313,7 @@ export function ModelsSettings({ host }: { host: ModelsHost | null }) {
 				</AgentPanelCard>
 			)}
 			{on.includes('codex') && (
-				<AgentPanelCard data-testid="models-codex" icon={<AgentLogo id="codex" name="Codex" />} title="Codex" description={t('用 ChatGPT 账号登录。')}>
+				<AgentPanelCard data-testid="models-codex" data-settings-card="codex" icon={<AgentLogo id="codex" name="Codex" />} title="Codex" description={t('用 ChatGPT 账号登录。')}>
 					<Account line={codexLine} onLogin={login} onLook={look} />
 				</AgentPanelCard>
 			)}

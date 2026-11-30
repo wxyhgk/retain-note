@@ -13,6 +13,7 @@ import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Markdown, PageChip, SettingsFix } from './Items';
+import { troubleOf } from './troubles';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
@@ -272,6 +273,8 @@ const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.e
  */
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, note, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
+	/** The status line's error, in words anyone follows (troubles.ts). */
+	const trouble = status.error ? troubleOf(status.text) : null;
 	const editor = useRef<PromptEditor | null>(null);
 	/** The blocks the input takes (its insert menu), once it is made with them. */
 	const [insertables, setInsertables] = useState<SlashEntry[]>([]);
@@ -583,8 +586,15 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				void actions.addFiles(given);
 			}}
 		>
-			<p className={cn('ai-status', status.error && 'is-error')} role="status">
-				{status.text}
+			<p className={cn('ai-status', status.error && 'is-error')} role="status" title={trouble ? status.text : undefined}>
+				{/* What went wrong in words anyone follows (troubles.ts); the service's own on the pointer. */}
+				{trouble ? (
+					<>
+						<strong className="ai-status-trouble">{trouble.title}</strong> {trouble.hint}
+					</>
+				) : (
+					status.text
+				)}
 				{status.error && status.retry && (
 					<>
 						{' '}
@@ -596,7 +606,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				{status.error && (
 					<>
 						{' '}
-						<SettingsFix />
+						<SettingsFix agent={conversation?.agent.id ?? state.agent} />
 					</>
 				)}
 			</p>

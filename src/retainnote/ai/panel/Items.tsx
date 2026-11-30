@@ -30,6 +30,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 import { CopyAct } from './copy-button';
 import { AnswerDetails } from './TurnChrome';
 import { openSettings } from '../../shell/dialogs/ask';
+import { settingsCardOf, troubleOf } from './troubles';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -432,13 +433,27 @@ function Notified({ item }: { item: Extract<ConversationItem, { kind: 'notified'
 	);
 }
 
-/** The fix for what most often fails, a login or a key: where to set them, right there. */
-export function SettingsFix() {
-	const { actions } = useItems();
+/**
+ * The fix for what most often fails, a login or a key: where to set them, right there; at the card of the AI it is
+ * about (`agent`, or the conversation's), pointed at.
+ */
+export function SettingsFix({ agent }: { agent?: string }) {
+	const { actions, conversation } = useItems();
+	const card = settingsCardOf(agent ?? conversation?.agent.id);
 	return (
-		<button type="button" className="ai-status-fix" onClick={actions.openModels}>
+		<button type="button" className="ai-status-fix" onClick={() => actions.openModels(card)}>
 			{t('模型和账号')}
 		</button>
+	);
+}
+
+/** The service's own words, for whoever wants them, under what they mean (troubles.ts). */
+export function RawError({ message }: { message: string }) {
+	return (
+		<details className="ai-failed-raw">
+			<summary>{t('查看原始报错')}</summary>
+			<p className="ai-error">{message}</p>
+		</details>
 	);
 }
 
@@ -535,12 +550,24 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 			</div>
 		);
 	}
+	// Said in words anyone follows, what to do about it under; the service's own words folded (troubles.ts).
+	const trouble = troubleOf(item.message);
 	return (
-		<div className="ai-failed">
-			<p className="ai-failed-title">{tried ?? t('这一轮没做完')}</p>
-			<p className="ai-error">{item.message}</p>
+		<div className="ai-failed" data-trouble={trouble?.kind}>
+			<p className="ai-failed-title">{trouble?.title ?? tried ?? t('这一轮没做完')}</p>
+			{trouble ? (
+				<>
+					{tried && <p className="ai-failed-why">{tried}</p>}
+					<p className="ai-failed-why">{trouble.hint}</p>
+					<RawError message={item.message} />
+				</>
+			) : (
+				<p className="ai-error">{item.message}</p>
+			)}
 			{last && (
 				<div className="ai-failed-actions">
+					{/* Put right in the settings (a key, money): that first. */}
+					{trouble?.settings && <SettingsFix />}
 					<button type="button" className="ai-failed-again" onClick={actions.retry}>
 						<RotateCcw aria-hidden />
 						{t('重试')}
@@ -549,7 +576,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 						{t('换个模型重试')}
 					</button>
 					{needsCapabilityGrant && <button type="button" onClick={() => openSettings('plugins')}>{t('前往设置 › 插件 › 能力授权')}</button>}
-					<SettingsFix />
+					{!trouble?.settings && <SettingsFix />}
 				</div>
 			)}
 		</div>

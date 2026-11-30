@@ -1069,3 +1069,14 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-insert svg { width: 15px; height: 15px; }
 .ai-menu-hint { margin-left: auto; padding-left: 12px; color: rgb(var(--gray)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .ai-input .milkdown .ProseMirror :is(.science-block, [data-type="science-fence"]) { margin: 6px 0; }
+
+/* What went wrong, in plain words (troubles.ts): the service's own words folded under. */
+.ai-failed-raw { margin-top: 2px; }
+.ai-failed-raw > summary { width: max-content; color: rgb(var(--gray)); font-size: 12px; cursor: pointer; list-style: none; }
+.ai-failed-raw > summary::-webkit-details-marker { display: none; }
+.ai-failed-raw > summary::before { content: '›'; display: inline-block; margin-right: 4px; transition: transform 120ms ease; }
+.ai-failed-raw[open] > summary::before { transform: rotate(90deg); }
+.ai-failed-raw > summary:hover { color: rgb(var(--black)); }
+.ai-failed-raw .ai-error { margin-top: 4px; }
+.ai-status-trouble { font-weight: 600; }
+

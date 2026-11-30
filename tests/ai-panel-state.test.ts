@@ -515,3 +515,31 @@ test('what 整理成笔记 gives: the author’s words with what they quoted, th
 	assert.equal(pageAbout(items, []), '');
 	assert.match(organizeAsk('detailed', '对话', null), /不给 parent，放在最上层/u);
 });
+
+test('its AI not started: what was written goes back in the input, not lost; written meanwhile, both kept', async () => {
+	let fail: ((error: Error) => void) | null = null;
+	const panel = await shownPanel({ answers: { startConversation: (() => new Promise((_done, refuse) => (fail = refuse))) as never } });
+	panel.actions.newConversation();
+	fail!(new Error('No API key found for deepseek.'));
+	await settled();
+	assert.equal(panel.state().conversation, null);
+
+	// Said with none started: started now, and that fails too. Back in the input as it was.
+	panel.actions.type('解释一下熵');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, '', 'the input empties as it is sent');
+	fail!(new Error('No API key found for deepseek.'));
+	await settled();
+	assert.equal(panel.state().draft, '解释一下熵');
+	assert.equal(panel.state().status.error, true);
+
+	// Sent again, and something typed while it starts: both kept, what failed first.
+	panel.actions.submit();
+	await settled();
+	panel.actions.type('还有焓呢');
+	fail!(new Error('fetch failed'));
+	await settled();
+	assert.equal(panel.state().draft, '解释一下熵\n\n还有焓呢');
+	assert.equal(panel.named('tellConversation').length, 0);
+});
