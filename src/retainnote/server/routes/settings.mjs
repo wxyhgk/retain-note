@@ -13,7 +13,7 @@ import { refuse } from '../api.mjs';
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function settingRoutes(api, { localeSettings, appearanceSettings, projectRoot, remote }) {
+export function settingRoutes(api, { localeSettings, appearanceSettings, projectRoot, remote, onPageStarted = () => {} }) {
 	// 其他设备访问 (remote/remote-access.mjs): seen and changed on this machine only, never from a device let in by it.
 	const here = (request) => {
 		if (request.headers['x-retainnote-remote']) throw Object.assign(new Error(t('其他设备访问只能在这台 Mac 上设置')), { statusCode: 403 });
@@ -44,7 +44,9 @@ export function settingRoutes(api, { localeSettings, appearanceSettings, project
 	});
 	let started = null;
 	api.post('/started', async () => {
+		const firstStart = started === null;
 		started ??= new Date().toISOString();
+		if (firstStart) onPageStarted();
 		// A RetainNote opened from the last good version (RETAINNOTE_RESCUE) keeps nothing: its code is that version.
 		const kept = ownEnv('RESCUE') === '1' ? { commit: null, why: 'rescue' } : await keepLastGood(projectRoot);
 		return { started, kept };

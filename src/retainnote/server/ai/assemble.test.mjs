@@ -50,7 +50,7 @@ async function assembled(t) {
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
 	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
@@ -70,6 +70,7 @@ test('stopping before the initial checkpoint delay leaves no snapshot repository
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const { ai, root } = await assembled(t);
 	ai.start();
+	ai.parts.onPageStarted();
 	ai.stop();
 	t.mock.timers.tick(5000);
 	t.mock.timers.reset();
@@ -88,8 +89,11 @@ test('the initial checkpoint runs only once across repeated starts', async (t) =
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const { ai } = await assembled(t);
 	ai.start();
+	t.mock.timers.tick(10000);
+	assert.equal(calls.length, 0, 'listening alone does not start the checkpoint scan');
+	ai.parts.onPageStarted();
 	t.mock.timers.tick(5000);
-	ai.start();
+	ai.parts.onPageStarted();
 	t.mock.timers.tick(5000);
 	ai.stop();
 	t.mock.timers.reset();
