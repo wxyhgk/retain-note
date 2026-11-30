@@ -220,7 +220,7 @@
 - **测试**：`tests/e2e/word-count.spec.ts`；`plugins/word-count/test/count.test.ts`
 
 ### 识别图片（recognize）
-- **怎么用**：图片菜单里的「识别…」，选「公式 → LaTeX」「文字 → 段落」「表格 → Markdown 表格」「分子结构 → SMILES」，用「设置 › AI 模型」里的大模型读图，结果放在图下面，逐处接受或拒绝；没设 AI 时先请你去设，服务出错时说明、文章不动。
+- **怎么用**：图片菜单里的「识别…」，选「公式 → LaTeX」「文字 → 段落」「表格 → Markdown 表格」「分子结构 → SMILES」，用「设置 › AI › 识别图片」里的大模型读图，结果放在图下面，逐处接受或拒绝；没设 AI 时先请你去设，服务出错时说明、文章不动。
 - **代码**：`plugins/recognize/retainnote.ts`（`ctx.recognizers.register`）、`packages/kernel/ui.ts`（`Recognizers`）
 - **测试**：`tests/e2e/recognize.spec.ts`
 

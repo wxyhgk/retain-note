@@ -22,7 +22,7 @@
 - **测试**：`tests/e2e/editor-input.spec.ts`、`tests/e2e/syntax.spec.ts`、`packages/editor-kit/test/smart-typing.test.ts`
 
 ### 括号和引号自动配对
-- **怎么用**：打 `(`、`[`、`{`、`"` 和中文的「『（【《，自动补上另一半，光标在中间；光标所在的一对画成浅色胶囊、右上角有 ⇥，按 Tab 跳出；选中文字再打括号是把它括起来；空的一对里 ⌫ 两个一起删。公式、代码里和输入法正在拼字时不配对。可以在「设置 › 编辑」关掉。
+- **怎么用**：打 `(`、`[`、`{`、`"` 和中文的「『（【《，自动补上另一半，光标在中间；光标所在的一对画成浅色胶囊、右上角有 ⇥，按 Tab 跳出；选中文字再打括号是把它括起来；空的一对里 ⌫ 两个一起删。公式、代码里和输入法正在拼字时不配对。可以在「设置 › 通用 › 编辑」关掉。
 - **代码**：`packages/editor-kit/typing/smart-typing.ts`（`autoPairsPlugin`）、`src/retainnote/common/typing-settings.ts`、`src/retainnote/shell/dialogs/EditingSettings.tsx`
 - **测试**：`tests/e2e/editor-input.spec.ts`
 
@@ -32,7 +32,7 @@
 - **测试**：`tests/e2e/editor-input.spec.ts`、`packages/editor-kit/test/smart-typing.test.ts`
 
 ### 打字时中英文之间自动加空格
-- **怎么用**：「设置 › 编辑」打开后，汉字和英文字母、数字挨着时自动在中间加一个空格（`用B3LYP算` → `用 B3LYP 算`），⌫ 去掉刚加的空格。默认关着。
+- **怎么用**：「设置 › 通用 › 编辑」打开后，汉字和英文字母、数字挨着时自动在中间加一个空格（`用B3LYP算` → `用 B3LYP 算`），⌫ 去掉刚加的空格。默认关着。
 - **代码**：`packages/editor-kit/typing/smart-typing.ts`（`autoSpace`）、`src/retainnote/common/typing-settings.ts`
 - **测试**：`tests/e2e/editor-input.spec.ts`
 
@@ -298,7 +298,7 @@
 - **测试**：`tests/e2e/file-cards.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/office.spec.ts`
 
 ### 点文件链接打开
-- **怎么用**：单击在 RetainNote 里打开（脚本、文本能改，⌘S 存回文件；PDF、图片、表格、Office 预览），⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法打开成什么在「设置 › 打开文件」里改。⇧ 单击照旧是选字。
+- **怎么用**：单击在 RetainNote 里打开（脚本、文本能改，⌘S 存回文件；PDF、图片、表格、Office 预览），⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法打开成什么在「设置 › 通用 › 更多 › 打开文件」里改。⇧ 单击照旧是选字。
 - **代码**：`src/retainnote/editor/file-links.ts`（`openFileLinks`）、`src/retainnote/files/file-open.ts`
 - **测试**：`tests/e2e/file-editor.spec.ts`
 

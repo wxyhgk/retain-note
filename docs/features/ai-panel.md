@@ -438,7 +438,7 @@
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 
 ### 重启后接着做
-- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 模型和账号 › 通用里可以关）。
+- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 通用 › 更多里可以关）。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 
