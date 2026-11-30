@@ -274,10 +274,24 @@ export function deepseekAccount(): Promise<DeepSeekAccountShown> {
 }
 
 /** OpenCode on this machine (opencode-program.mjs): its free models, no login. */
-export type OpenCodeShown = { installed: boolean; source: 'test' | 'installer' | 'path' | null; version: string | null; site: string };
+export type OpenCodeShown = {
+	installed: boolean;
+	source: 'test' | 'retainnote' | 'installer' | 'path' | null;
+	version: string | null;
+	site: string;
+	/** RetainNote can download its own here (a platform OpenCode builds for). */
+	downloadable: boolean;
+	size: string;
+	installing: { phase: 'downloading' | 'failed'; since: number; bytes: number; total: number | null; registry: string | null; error?: string } | null;
+};
 
 export function opencodeStatus(): Promise<OpenCodeShown> {
 	return request('/api/retainnote/opencode');
+}
+
+/** RetainNote's own OpenCode downloaded (its progress in opencodeStatus().installing). */
+export function installOpenCode(): Promise<OpenCodeShown> {
+	return request('/api/retainnote/opencode/install', jsonOptions('POST', {}));
 }
 
 /** OpenCode turned on among the AI panel's AIs (免费用 OpenCode). */

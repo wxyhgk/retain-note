@@ -201,7 +201,7 @@ export function ModelsSettings({ host, begin }: { host: ModelsHost | null; begin
 			{/* Each AI a card of its own (agent-panel-layout.tsx, codeg's): its logo and name, what it is, its setting. */}
 			{/* The easiest first: a DeepSeek account, signed in in the browser (DeepSeekAccountSettings.tsx). */}
 			{/* Free, no login at all: OpenCode on this machine (OpenCodeSettings.tsx). */}
-			<OpenCodeSettings connected={host ? (agent, name, said) => host.connected(agent, name, said) : undefined} />
+			<OpenCodeSettings connected={host ? (agent, name, said) => host.connected(agent, name, said) : undefined} begin={begin === 'opencode'} />
 			<DeepSeekAccountSettings connected={host ? (agent, name) => host.connected(agent, name) : undefined} begin={begin === 'deepseek'} />
 			{/* pi: a service of its catalog and a key; its models are then those of the service. */}
 			<AgentPanelCard data-testid="models-pi" data-settings-card="pi" icon={<AgentLogo id="pi" name="pi" />} title="pi" description={t('RetainNote 自带的 AI：选一家模型，填上那家的 API key 就能用。')}>

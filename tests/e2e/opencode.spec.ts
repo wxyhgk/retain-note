@@ -48,3 +48,37 @@ test('设置 › 模型和账号: OpenCode first, found on this machine with its
 	await card.getByRole('button', { name: '在 AI 面板里用它' }).click();
 	await expect(card).toContainText('好了：AI 面板现在用 OpenCode。');
 });
+
+test('not on this machine yet: 免费用 OpenCode downloads RetainNote’s own (its progress shown), then the panel is on it', async ({ page, request }) => {
+	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	// The server as on a machine with none, downloading it (opencode-program.mjs downloads; its own tests try that):
+	// none, then two looks while it comes, then there. Once there, the stand-in is what runs.
+	let installAsked = false;
+	let looksSince = 0;
+	const base = { site: 'https://opencode.ai', downloadable: true, size: '80 MB', version: null, source: null };
+	await page.route('**/api/retainnote/opencode/install', (route) => {
+		installAsked = true;
+		return route.fulfill({ json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 0, total: null, registry: 'npmmirror' } } });
+	});
+	await page.route('**/api/retainnote/opencode', (route) => {
+		if (!installAsked) return route.fulfill({ json: { ...base, installed: false, installing: null } });
+		looksSince += 1;
+		if (looksSince <= 2) return route.fulfill({ json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 40_000_000, total: 77_000_000, registry: 'npmmirror' } } });
+		return route.fulfill({ json: { ...base, installed: true, source: 'retainnote', version: '2.0.16', installing: null } });
+	});
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await welcome(page).getByRole('radio', { name: 'pi' }).click();
+	await welcome(page).getByRole('button', { name: /^免费用 OpenCode/u }).click();
+	// Its card, pointed at, the download going on, then down and put to use: no second click.
+	const card = page.getByTestId('models-opencode');
+	await expect(card).toHaveClass(/is-pointed/u);
+	await expect(card.getByRole('status')).toHaveText('正在下载 OpenCode：40 / 77 MB （国内镜像）');
+	await expect(card.getByRole('status')).toHaveText('已装好 OpenCode 2.0.16。');
+	await expect(page.locator('.retainnote-toast')).toContainText('AI 面板现在用 OpenCode 的免费模型');
+	await page.keyboard.press('Escape');
+	await input(page).click();
+	await page.keyboard.type('环境');
+	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
+});

@@ -166,8 +166,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!on.includes(DEEPSEEK)) await agentSettings.set({ on: [...on, DEEPSEEK] }, panel.used);
 		},
 	});
-	// OpenCode on its free models, no login: the one found on this machine (opencode-program.mjs).
-	const opencode = new OpenCodeProgram();
+	// OpenCode on its free models, no login: RetainNote's own (downloaded on first use), else the one on this machine
+	// (opencode-program.mjs).
+	const opencode = new OpenCodeProgram(resolve(projectRoot, '.retainnote-cache', 'opencode'));
 	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
 	const capabilities = new CapabilityRegistry({
 		disabled: disabledCapabilities,

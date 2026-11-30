@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { opencodeStatus, useOpenCode, type OpenCodeShown } from '../../api/conversations';
+import { installOpenCode, opencodeStatus, useOpenCode, type OpenCodeShown } from '../../api/conversations';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentPanelCard } from './agent-panel-layout';
 import { errorText } from './Frame';
@@ -9,22 +9,34 @@ import { errorText } from './Frame';
 /** The words of what OpenCode is put to use with (the toast, the panel then on it). */
 export const OPENCODE_IN_USE = t('AI 面板现在用 OpenCode 的免费模型：不用登录，模型在输入框下面选');
 
+/** How often a download going on is asked about. */
+const LOOK_AGAIN = 1000;
+
+const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0);
+
 /**
- * 设置 › AI › 模型和账号 › OpenCode (server/ai/opencode-program.mjs): free models, no account, no key, with the OpenCode
- * on this machine; where to get it when there is none; what is given to a free model, said plainly.
+ * 设置 › AI › 模型和账号 › OpenCode (server/ai/opencode-program.mjs): free models, no account, no key; RetainNote's own
+ * downloaded on first use (as its installer does, from a mirror in China), or the one on this machine; what is given to
+ * a free model, said plainly. `begin`: its download begun as it opens, and the panel on it once it is down (免费用
+ * OpenCode on the AI panel's welcome: one click).
  */
-export function OpenCodeSettings({ connected }: { connected?(agent: string, name: string, said?: string): void }) {
+export function OpenCodeSettings({ connected, begin = false }: { connected?(agent: string, name: string, said?: string): void; begin?: boolean }) {
 	const [shown, setShown] = useState<OpenCodeShown | null>(null);
 	const [said, say] = useState('');
+	/** Downloaded because it was asked to be used: used once it is down. */
+	const useAfter = useRef(false);
 
-	const look = () => opencodeStatus().then(setShown, (error: unknown) => say(errorText(error, t('读不到 OpenCode 的情况'))));
-	useEffect(() => {
-		void look();
-		// Installed in a terminal meanwhile: seen on coming back to the window.
-		const back = () => document.visibilityState === 'visible' && void look();
-		window.addEventListener('focus', back);
-		return () => window.removeEventListener('focus', back);
-	}, []);
+	const look = () =>
+		opencodeStatus().then(
+			(next) => {
+				setShown(next);
+				return next;
+			},
+			(error: unknown) => {
+				say(errorText(error, t('读不到 OpenCode 的情况')));
+				return null;
+			},
+		);
 
 	async function use(): Promise<void> {
 		try {
@@ -36,26 +48,77 @@ export function OpenCodeSettings({ connected }: { connected?(agent: string, name
 		}
 	}
 
+	async function download(): Promise<void> {
+		useAfter.current = true;
+		say('');
+		try {
+			setShown(await installOpenCode());
+		} catch (error) {
+			useAfter.current = false;
+			say(errorText(error, t('没能下载 OpenCode')));
+		}
+	}
+
+	useEffect(() => {
+		void look().then((now) => {
+			if (begin && now && !now.installed && now.downloadable) void download();
+		});
+		// Installed in a terminal meanwhile: seen on coming back to the window.
+		const back = () => document.visibilityState === 'visible' && void look();
+		window.addEventListener('focus', back);
+		return () => window.removeEventListener('focus', back);
+	}, []);
+
+	// While it downloads: asked again; down (and asked to be used), put to use.
+	const downloading = shown?.installing?.phase === 'downloading';
+	useEffect(() => {
+		if (!downloading) return;
+		const timer = window.setInterval(() => void look(), LOOK_AGAIN);
+		return () => window.clearInterval(timer);
+	}, [downloading]);
+	useEffect(() => {
+		if (shown?.installed && useAfter.current) {
+			useAfter.current = false;
+			void use();
+		}
+	}, [shown?.installed]);
+
+	const installing = shown?.installing;
 	const status = !shown
-		? t('正在看这台电脑上有没有 OpenCode…')
+		? t('正在看有没有 OpenCode…')
 		: shown.installed
 			? t('已装好 OpenCode {version}。', { version: shown.version ?? '' })
-			: t('这台电脑上还没有 OpenCode。到 opencode.ai 照说明装一下（一行命令），装好回来这里就能用。');
+			: installing?.phase === 'downloading'
+				? installing.bytes
+					? installing.total
+						? t('正在下载 OpenCode：{done} / {total} MB', { done: megabytes(installing.bytes), total: megabytes(installing.total) })
+						: t('正在下载 OpenCode：已下 {done} MB', { done: megabytes(installing.bytes) })
+					: t('正在准备下载 OpenCode（约 {size}），第一次要等一会儿…', { size: shown.size })
+				: installing?.phase === 'failed'
+					? t('下载没有完成：{error}', { error: installing.error ?? '' })
+					: shown.downloadable
+						? t('还没有 OpenCode：点下面下载（约 {size}），下好就能用。', { size: shown.size })
+						: t('这台电脑上还没有 OpenCode，RetainNote 也下载不了这种系统的：到 opencode.ai 照说明装一个。');
 	return (
 		<AgentPanelCard
 			data-testid="models-opencode"
 			data-settings-card="opencode"
 			icon={<AgentLogo id="opencode" name="OpenCode" />}
 			title="OpenCode"
-			description={t('免费模型：不用登录，不用填 key，装好就能问。')}
+			description={t('免费模型：不用登录，不用填 key。RetainNote 自带，第一次用时下载。')}
 		>
 			<p className="text-xs leading-relaxed" role="status">
 				{status}
+				{installing?.phase === 'downloading' && installing.registry === 'npmmirror' && <span className="text-muted-foreground"> {t('（国内镜像）')}</span>}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				{shown?.installed ? (
-					<button type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:opacity-90" onClick={() => void use()}>
+					<button type="button" className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted" onClick={() => void use()}>
 						{t('在 AI 面板里用它')}
+					</button>
+				) : shown?.downloadable ? (
+					<button type="button" className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50" disabled={downloading} onClick={() => void download()}>
+						{downloading ? t('正在下载…') : installing?.phase === 'failed' ? t('再下载一次') : t('下载 OpenCode')}
 					</button>
 				) : (
 					<a className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted" href={shown?.site ?? 'https://opencode.ai'} target="_blank" rel="noreferrer">
