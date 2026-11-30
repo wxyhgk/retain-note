@@ -369,10 +369,15 @@ export function ModelsSettings({ host, card, begin }: { host: ModelsHost | null;
 	const here = !agents || [...entries.map((entry) => entry.key), CATALOG, GENERAL].includes(selected) ? selected : 'opencode';
 	const pane = (key: string) => cn('grid min-w-0 content-start gap-4', key !== here && 'hidden');
 
-	/** Not on yet: said above its settings, with a way to turn it on there. */
+	/**
+	 * Not on yet: said above its settings, with a way to turn it on there. Not for OpenCode and DeepSeek: what their
+	 * settings do (downloaded and used, signed in) turns them on, and a second button for it said the same thing twice.
+	 */
 	const offNotice = (entry: Entry) =>
 		entry.switchable &&
 		agents &&
+		entry.agent !== 'opencode' &&
+		entry.agent !== 'deepseek-harness' &&
 		!isOn(entry.agent) && (
 			<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
 				<span>{t('AI 面板里还没有 {name}：打开后，选 AI 的地方就有它。', { name: entry.name })}</span>

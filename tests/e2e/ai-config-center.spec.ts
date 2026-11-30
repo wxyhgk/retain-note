@@ -47,17 +47,17 @@ test('the AIs at the left, each where it stands in a word; one chosen, its setti
 	await expect(standing(center, 'codex')).not.toHaveText('');
 	// pi is always in the panel: no switch for it.
 	await expect(row(center, 'pi').getByRole('switch')).toHaveCount(0);
-	// OpenCode first, at the right: off, said so, with a way to turn it on.
+	// OpenCode first, at the right: off, its own button the one way to use it (no second 「打开」 saying the same).
 	const opencode = center.locator('[data-config-pane="opencode"]');
 	await expect(opencode).toBeVisible();
 	await expect(opencode.locator('h3')).toHaveText('OpenCode');
-	await expect(opencode).toContainText('AI 面板里还没有 OpenCode');
+	await expect(opencode).not.toContainText('AI 面板里还没有 OpenCode');
+	await expect(opencode.getByRole('button', { name: '在 AI 面板里用它' })).toBeVisible();
 	if (shots) await page.locator('#settings-dialog').screenshot({ path: join(shots, 'config-center-opencode.png') });
 
 	// On from its row: there (the stand-in), it can answer.
 	await row(center, 'opencode').getByRole('switch', { name: '在 AI 面板里用 OpenCode' }).click();
 	await expect(standing(center, 'opencode')).toHaveText('能用');
-	await expect(opencode).not.toContainText('AI 面板里还没有 OpenCode');
 	await expect(center.locator('#agents-status')).toContainText('已保存');
 	expect(saved().agents.on).toEqual(['claude', 'codex', 'opencode']);
 
@@ -69,7 +69,9 @@ test('the AIs at the left, each where it stands in a word; one chosen, its setti
 	await expect(row(center, 'deepseek-harness').locator('[data-config-key]')).toHaveAttribute('aria-current', 'true');
 	await expect(deepseek.locator('h3')).toHaveText('DeepSeek推荐');
 	await expect(center.getByTestId('deepseek-account')).toBeVisible();
-	await deepseek.getByRole('button', { name: '打开', exact: true }).click();
+	// (Signing in turns it on; here from its row's switch.)
+	await expect(deepseek.getByRole('button', { name: '打开', exact: true })).toHaveCount(0);
+	await row(center, 'deepseek-harness').getByRole('switch').click();
 	await expect(standing(center, 'deepseek-harness')).toHaveText('要登录');
 	await expect(deepseek.locator('header [data-standing]')).toHaveText('要登录');
 	await expect(row(center, 'deepseek-harness').getByRole('switch')).toBeChecked();
