@@ -4,7 +4,7 @@ import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from '@milkdown/prose/view';
 
 import { t } from '@blog/i18n/index.mjs';
-import { renderMathHtml } from '@blog/math/render.ts';
+import { macrosAt, renderMathHtml } from '@blog/math/render.ts';
 import { drawWhenNear, drawsLater, isWaiting } from '../../near-screen.ts';
 import { equationLabels, referencesKey } from '../equation-numbers.ts';
 import { applyExpand } from './edits.ts';
@@ -86,7 +86,7 @@ class InlineMathView implements NodeView {
 			this.dom.removeAttribute('title');
 			return;
 		}
-		const result = renderMathHtml(value, false, equationLabels(this.view.state));
+		const result = renderMathHtml(value, false, equationLabels(this.view.state), { macros: macrosAt(this.view.dom) });
 		// Without MathML (renderMathHtml): in a contenteditable line the caret went into it and drew through the formula.
 		this.dom.innerHTML = result.html;
 		this.dom.classList.toggle('is-error', Boolean(result.error));

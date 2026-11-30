@@ -23,8 +23,9 @@ export const inject = ['retainnote', 'blocks', 'styles'];
 export function apply(ctx: Context): void {
 	ctx.styles.add(widgetCss);
 	ctx.effect(() => {
-		setWidgetFiles((path) => {
-			const slug = ctx.retainnote.shown();
+		setWidgetFiles((path, at) => {
+			// The article the widget is in (one beside the article open has its own files).
+			const slug = (at && ctx.retainnote.shownAt?.(at)) || ctx.retainnote.shown();
 			return slug ? ctx.retainnote.fileUrl(slug, path) : path;
 		});
 		return () => setWidgetFiles(null);

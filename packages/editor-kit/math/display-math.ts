@@ -6,7 +6,7 @@ import type { Decoration, EditorView, NodeView, NodeViewConstructor } from '@mil
 import { $prose } from '@milkdown/utils';
 
 import { breakIntoLines } from '@blog/math/line-breaks.mjs';
-import { renderMathHtml } from '@blog/math/render.ts';
+import { macrosAt, renderMathHtml } from '@blog/math/render.ts';
 import { equationLabels, equationNumbers, numberedSource, referencesKey } from './equation-numbers.ts';
 import { doubleEnterExit, fenceExit, forgetPromotion, freshPromotion, rollBackPromotion } from './display-fence.ts';
 import { isFormulaBlock } from './formula-block.ts';
@@ -28,11 +28,13 @@ function paintFormula(host: HTMLElement, source: string, emptyLabel: string, vie
 		return;
 	}
 	const labels = equationLabels(view.state);
-	const result = renderMathHtml(source, true, labels);
+	// Its editor's article's macros (an editor beside the article open shows another).
+	const macros = macrosAt(view.dom);
+	const result = renderMathHtml(source, true, labels, { macros });
 	host.innerHTML = result.html;
 	// As on the blog: its lines, hidden after it, shown when it is wider than the page (fit-formulas.ts).
 	const lines = result.error ? null : breakIntoLines(source);
-	const broken = lines ? renderMathHtml(lines, true, labels) : null;
+	const broken = lines ? renderMathHtml(lines, true, labels, { macros }) : null;
 	if (broken && !broken.error) {
 		const holder = document.createElement('div');
 		holder.innerHTML = broken.html;

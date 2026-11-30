@@ -35,14 +35,17 @@ function colors(): Record<string, string> {
 	return { ink: `rgb(${token('--gray-dark')})`, muted: `rgb(${token('--gray')})`, line: `rgb(${token('--gray-light')})`, soft: token('--surface-soft'), surface: token('--surface'), danger: token('--danger') };
 }
 
-/** Where a published file of the article (`assets/opt.log`) is fetched from; null until an article is shown. */
-let fileUrl: ((path: string) => string) | null = null;
+/**
+ * Where a published file of the article (`assets/opt.log`) is fetched from, for the widget `at` (its frame: an article
+ * beside the one open has files of its own); null until an article is shown.
+ */
+let fileUrl: ((path: string, at?: Element) => string) | null = null;
 
 /** The files each frame has read, to start it over when one changes. */
 const reads = new WeakMap<HTMLIFrameElement, Set<string>>();
 
 /** Sets where the article's files are fetched from, for `note.file()` and widgets that are files. */
-export function setWidgetFiles(url: ((path: string) => string) | null): void {
+export function setWidgetFiles(url: ((path: string, at?: Element) => string) | null): void {
 	fileUrl = url;
 }
 
@@ -56,9 +59,9 @@ function tellTheme(frame: HTMLIFrameElement): void {
 }
 
 /** The text of a published file of the article. */
-async function fetchText(path: string): Promise<string> {
+async function fetchText(path: string, at?: Element): Promise<string> {
 	if (!fileUrl) throw new Error(t('还没有打开页面'));
-	const response = await fetch(fileUrl(path), { cache: 'no-store' });
+	const response = await fetch(fileUrl(path, at), { cache: 'no-store' });
 	if (!response.ok) throw new Error(t('找不到 ./{path}', { path }));
 	return response.text();
 }
@@ -73,7 +76,7 @@ async function answerFile(frame: HTMLIFrameElement, id: unknown, written: unknow
 	read.add(path);
 	reads.set(frame, read);
 	try {
-		post(frame, { type: 'file', id, text: await fetchText(path) });
+		post(frame, { type: 'file', id, text: await fetchText(path, frame) });
 	} catch (error) {
 		post(frame, { type: 'file', id, error: error instanceof Error ? error.message : String(error) });
 	}
@@ -174,7 +177,7 @@ function startOf(figure: HTMLElement, title: string): WidgetStart {
 /** Shows a widget that is a file of the article, as it is now. */
 async function loadFile(frame: HTMLIFrameElement, path: string, given: WidgetStart = { title: '', canAsk: false }): Promise<void> {
 	try {
-		frame.srcdoc = widgetDocument(await fetchText(path), colors(), given);
+		frame.srcdoc = widgetDocument(await fetchText(path, frame), colors(), given);
 	} catch (error) {
 		const message = (error instanceof Error ? error.message : String(error)).replace(/[<&]/gu, '');
 		frame.srcdoc = widgetDocument(`<p style="color: var(--muted)">${message}</p>`, colors());
