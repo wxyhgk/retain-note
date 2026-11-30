@@ -312,10 +312,10 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		history.replaceState(null, '', url);
 	}
 
-	/** AI 问答 with the conversation `id`. */
-	function openChat(id: string): void {
+	/** AI 问答 with the conversation `id` (`quiet`: from the address of a reload: a new one, unsaid, if it is gone). */
+	function openChat(id: string, quiet = false): void {
 		retainnote.showView('chat');
-		void aiPanel.open(id).then(() => aiPanel.focus());
+		void aiPanel.open(id, { quiet }).then(() => aiPanel.focus());
 	}
 
 	/** AI 问答 with a new conversation (listed and in the address once begun: `followed`). */

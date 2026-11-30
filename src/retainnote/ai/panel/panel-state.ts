@@ -167,8 +167,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 	};
 
-	function say(text: string, error = false, retry?: PanelState['status']['retry']): void {
-		set({ status: { text, error, ...(retry ? { retry } : {}) } });
+	function say(text: string, error = false, retry?: PanelState['status']['retry'], plain = false): void {
+		set({ status: { text, error, ...(retry ? { retry } : {}), ...(plain ? { plain } : {}) } });
 	}
 	// Which model, which service, how hard it thinks, the models starred (model-choice.ts).
 	const models = createModelChoice({ get, set, say, host, api, remember, remembered, sessionSaid: () => sessionSaid() });
@@ -391,7 +391,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			ticking();
 			ticking = null;
 		}
-		if (lost) return say(t('和 RetainNote 服务器断开了，正在重新连上…'), true);
+		if (lost) return say(t('和 RetainNote 服务器断开了，正在重新连上…'), true, undefined, true);
 		if (conversation?.state === 'starting' && items.length) say(t('正在接上之前的对话（启动 {name}）…', { name: conversation.agent.name }));
 		else if (conversation?.state === 'starting' || (!conversation && starting)) {
 			// Said by begin().
@@ -1152,8 +1152,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		working: (): boolean => get().conversation?.state === 'running',
 		/** The conversation shown (null: none yet). */
 		current: (): string | null => get().conversation?.id ?? null,
-		/** The conversation `id` shown, followed. */
-		open(id: string): Promise<void> {
+		/**
+		 * The conversation `id` shown, followed. Not there (deleted; or begun, never spoken in, and so gone with the
+		 * server's restart: only those spoken in are kept): a new one instead, said with a toast unless `quiet` (the
+		 * address of a reload, ?chat=…: nothing the author asked for now).
+		 */
+		open(id: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
 			asked = true;
 			if (get().conversation?.id === id) return showing;
 			if (get().opening === id && !get().conversation) return showing;
@@ -1169,11 +1173,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					if (entry) follow(entry);
 					else {
 						set({ opening: null });
-						say(t('找不到这个对话（可能已经删了）'), true);
+						if (!quiet) host.toast(t('这个对话已经不在了（可能删了），开了一个新对话'));
+						await begin();
 					}
 				} catch (error) {
 					if (get().opening === id && !get().conversation) set({ opening: null });
-					say(error instanceof Error ? error.message : t('读不到对话'), true);
+					say(error instanceof Error ? error.message : t('读不到对话'), true, undefined, true);
 				}
 			})();
 			return showing;

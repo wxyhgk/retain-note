@@ -116,7 +116,8 @@ export type PanelState = {
 	/** A conversation being begun (said by `status` meanwhile). */
 	starting: boolean;
 	/** `retry`: what 重试 does after it (said again what failed, the last thing said, the AI started again). */
-	status: { text: string; error: boolean; retry?: 'send' | 'last' | 'start' };
+	/** `plain`: not the AI's (the server away, a conversation not found): no 「模型和账号」 offered for it. */
+	status: { text: string; error: boolean; retry?: 'send' | 'last' | 'start'; plain?: boolean };
 	/** Whole in the middle (AI 问答). */
 	full: boolean;
 	/** Floating over the RetainNote (显示方式 › 悬浮). */
