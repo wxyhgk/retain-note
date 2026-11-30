@@ -1,3 +1,24 @@
 #!/bin/sh
-# RetainNote puts this command on the terminal PATH.
-exec node "$(dirname "$0")/retainnote.mjs" "$@"
+# Resolve symlinked installations so `ln -s .../bin/retainnote ...` works.
+SOURCE=$0
+while [ -L "$SOURCE" ]; do
+	BASE=$(CDPATH= cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd) || exit 1
+	TARGET=$(readlink "$SOURCE") || exit 1
+	case $TARGET in
+		/*) SOURCE=$TARGET ;;
+		*) SOURCE=$BASE/$TARGET ;;
+	esac
+done
+BASE=$(CDPATH= cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd) || exit 1
+NODE=${RETAINNOTE_NODE:-node}
+if ! command -v "$NODE" >/dev/null 2>&1; then
+	NODE=
+	for CANDIDATE in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node "$HOME"/.nvm/versions/node/*/bin/node; do
+		if [ -x "$CANDIDATE" ]; then NODE=$CANDIDATE; fi
+	done
+	if [ -z "$NODE" ]; then
+		printf '%s\n' '{"error":"找不到 Node.js，请安装 Node.js 或设置 RETAINNOTE_NODE","code":"NODE_NOT_FOUND","hint":"https://nodejs.org/"}' >&2
+		exit 127
+	fi
+fi
+exec "$NODE" "$BASE/retainnote.mjs" "$@"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -173,6 +173,9 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	assert.match(help, /create-page/u);
 	assert.match(moveHelp, /--before/u);
 	assert.match(made.slug, /^note-/u);
+	const createWithKey = () => retainnote('create-page', '--title', '可重试页面', '--body', '相同请求', '--idempotency-key', 'retry-create-page').then(JSON.parse);
+	const [firstRetry, secondRetry] = await Promise.all([createWithKey(), createWithKey()]);
+	assert.equal(firstRetry.slug, secondRetry.slug);
 	// The executable provided on the terminal PATH.
 	const named = (...args: string[]) =>
 		new Promise<string>((resolve, reject) => {
@@ -180,10 +183,26 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 		});
 	await Promise.all([
 		named('help').then((said) => assert.match(said, /^retainnote <命令>/u)),
-		named('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
-		retainnote('list-pages').then((listed) => assert.equal(JSON.parse(listed)[0].title, '新页')),
+		named('list-pages').then((listed) => assert.ok(JSON.parse(listed).some((page: { title: string }) => page.title === '新页'))),
+		named('page-tree', '--help').then((said) => assert.match(said, /页面树/u)),
+		named('--version').then((said) => assert.match(said.trim(), /^\d+\.\d+\.\d+/u)),
+		named('commands', '--json').then((said) => assert.ok(JSON.parse(said).some((entry: { name: string }) => entry.name === 'create-page'))),
+		retainnote('list-pages').then((listed) => assert.ok(JSON.parse(listed).some((page: { title: string }) => page.title === '新页'))),
+		retainnote('list-pages').then((listed) => assert.equal(JSON.parse(listed).filter((page: { title: string }) => page.title === '可重试页面').length, 1)),
+		assert.rejects(retainnote('create-page', '--title', '拒绝布尔值', '--link', 'maybe'), said(/INVALID_BOOLEAN/u)),
+		assert.rejects(retainnote('page-tree', '--unknown'), said(/UNKNOWN_FLAG/u)),
+		retainnote('tell-author', '不会真的发送').then((output) => {
+			const result = JSON.parse(output);
+			assert.equal(result.dryRun, true);
+			assert.match(result.message, /没有发送/u);
+		}),
 		assert.rejects(retainnote('move-page', '--slug', made.slug, '--parent', 'nowhere'), said(/上级页面不存在/u)),
 	]);
+	const linked = mkdtempSync(join(tmpdir(), 'retainnote-bin-link-'));
+	t.after(() => rmSync(linked, { recursive: true, force: true }));
+	const link = join(linked, 'retainnote');
+	symlinkSync(join(root, 'bin/retainnote'), link);
+	await new Promise<void>((resolve, reject) => execFile(link, ['--version'], { env: process.env, encoding: 'utf8' }, (error, stdout) => error ? reject(error) : (assert.match(stdout.trim(), /^\d+\.\d+\.\d+/u), resolve())));
 });
 
 test('[CLIENT-01] MCP uses the live registry for discovery, reads and write denials', async (t) => {
@@ -642,7 +661,7 @@ test('tell_author: what the AI tells the author, given to the RetainNote running
 
 	// On the command line: `retainnote tell "标题" --body …`, as `tell-author --title`.
 	const said = await new Promise<string>((resolve, reject) => {
-		execFile(join(root, 'bin', 'retainnote'), ['tell', '命令行告诉你', '--body', '细节'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+		execFile(join(root, 'bin', 'retainnote'), ['tell', '命令行告诉你', '--body', '细节', '--yes'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
 	});
 	assert.equal(JSON.parse(said).result, 'sent');
 	assert.deepEqual(asked.at(-1)!.body, { title: '命令行告诉你', body: '细节', urgent: false, conversation: 'chat-20261123-090000' });
