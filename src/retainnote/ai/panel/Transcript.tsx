@@ -539,6 +539,27 @@ function AskedList({ lists, onGo, onAside }: { lists: AskedLists; onGo: (tab: As
 	);
 }
 
+/** How long a conversation being opened shows nothing before it says so: most come sooner, and a word flashing is a flash. */
+const OPENING_SAID_AFTER = 400;
+
+/**
+ * A conversation of before being opened, its words on their way (`opening`): not the welcome of one nothing was said
+ * in (it flashed at each switch, 0.2–0.5 s), nor the one before (another conversation under this one's title, its
+ * buttons acting on this one): nothing, and 正在打开对话… once it takes long, small and grey.
+ */
+function Opening() {
+	const [long, setLong] = useState(false);
+	useEffect(() => {
+		const timer = window.setTimeout(() => setLong(true), OPENING_SAID_AFTER);
+		return () => window.clearTimeout(timer);
+	}, []);
+	return (
+		<div className="ai-opening" aria-busy="true" style={{ alignSelf: 'center', color: 'rgb(var(--gray))', fontSize: 13 }}>
+			{long && <Shimmer text={t('正在打开对话…')} active />}
+		</div>
+	);
+}
+
 /**
  * What was said in the AI panel's conversation (AiPanel.tsx): its items in a virtual list (each drawn by Items.tsx), a
  * stretch of work folded into a row, the rail of what the author asked, the list of questions, pictures shown large.
@@ -854,8 +875,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			{items.length === 0 ? (
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">
-						{/* A greeting, the ways to connect an AI or what to ask (Welcome.tsx, after codeg's). */}
-						<Welcome agent={state.agent} agents={state.agents} page={state.note?.article.slug ?? ''} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent} />
+						{state.opening ? (
+							// One of before on its way: not a new one's welcome meanwhile.
+							<Opening key={state.opening} />
+						) : (
+							/* A greeting, the ways to connect an AI or what to ask (Welcome.tsx, after codeg's). */
+							<Welcome agent={state.agent} agents={state.agents} page={state.note?.article.slug ?? ''} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent} />
+						)}
 					</div>
 				</div>
 			) : (

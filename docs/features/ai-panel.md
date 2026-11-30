@@ -456,6 +456,11 @@
 - **代码**：`src/retainnote/ai/panel/panel-state.ts`（`history`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
+### 换到另一个对话
+- **怎么用**：从左边的列表、「对话记录」或别处换到以前的对话，直接出来那个对话；它的内容还没读到时那里先空着（久了写一行灰的「正在打开对话…」），顶栏也不写「新对话」，不会先闪一下欢迎页。点「新对话」照旧是欢迎页。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`opening`：`follow`、`open`，读到这个对话的 `all` 才算打开）、`Transcript.tsx`（`Opening`）
+- **测试**：`tests/e2e/chat-switch.spec.ts`
+
 ### 搜索对话
 - **怎么用**：在所有对话的标题、你说的话和 AI 的回答里找，空格隔开的词都要有；每个对话下面列出找到的句子，词加粗，↑↓ 选，Enter 打开。
 - **代码**：`src/retainnote/shell/dialogs/ChatSearchDialog.tsx`、`src/retainnote/api/conversations.ts`（`searchConversations`）

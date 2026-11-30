@@ -14,7 +14,8 @@ import { type PanelActions, type PanelState } from './panel-state';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 
 function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const title = state.conversation?.title || t('新对话');
+	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
+	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
 	const button = (label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
 		<button type="button" title={hint} aria-label={label} onClick={onClick}>
 			<Icon aria-hidden />
