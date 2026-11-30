@@ -30,7 +30,7 @@ Claude 和 Codex 都用临时目录中的 fake CLI 跑同一组 cold/warm turn�
 
 ## 对 RetainNote 的映射
 
-RetainNote 已有空闲 Agent 会话回收和一条预热 spare session。面板普通对话走 `AgentSessions.prepare()`，新对话可以领取预启动会话；委派管理器目前直接调用 `sessions.start()`，因此每个子 Agent 冷启动仍会单独拉起适配器并完成 `initialize` 与 `session/new`。这意味着可以先复用现有 spare 机制减少首个子任务延迟，再评估更完整的多 session 进程复用。 [agent-sessions.mjs](../../../packages/agents/agent-sessions.mjs:169) · [delegation-manager.mjs](../../../packages/agents/delegation-manager.mjs:175) · [agent-session.mjs](../../../packages/agents/agent-session.mjs:475)
+RetainNote 已有空闲 Agent 会话回收和一条预热 spare session。面板普通对话走 `AgentSessions.prepare()`，新对话可以领取预启动会话；委派管理器调用同一个 `sessions.start()`，匹配时也能领取预热会话，未命中才会拉起适配器。可以先测命中率，再评估是否需要为即将使用的 Agent 主动预热。 [agent-sessions.mjs](../../../packages/agents/agent-sessions.mjs:169) · [delegation-manager.mjs](../../../packages/agents/delegation-manager.mjs:175) · [agent-session.mjs](../../../packages/agents/agent-session.mjs:475)
 
 Multica 的适用边界值得保留。其具体适配依赖 Claude 与 Codex 私有或 provider-specific 的常驻协议和任务 overlay，并不能推导出任意 ACP server 都支持“一个连接承载多个 session”或“同一 session 跨任务重置状态”。RetainNote 若做通用 ACP 池，应先按 Agent 声明和实测能力决定是否复用进程，分别区分单连接多 session、单连接单 session 和只能冷启动的 Agent。 [claude_process.go](https://github.com/multica-ai/multica/blob/cdd784abad7ceb1bd26be07998358fb58266fb4a/server/pkg/agent/claude_process.go#L19-L25) · [codex_process.go](https://github.com/multica-ai/multica/blob/cdd784abad7ceb1bd26be07998358fb58266fb4a/server/pkg/agent/codex_process.go#L129-L156)
 

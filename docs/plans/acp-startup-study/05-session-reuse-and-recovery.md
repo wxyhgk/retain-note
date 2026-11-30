@@ -24,7 +24,9 @@ ACP 规范称一个 Agent 可以承载多个独立 session，但没有要求客�
 
 这套做法保护了对话连续性和重启恢复，但不能消除冷启动：客户端仍然创建子进程并发送 `initialize`，再 `session/load`。它和 RetainNote 当前“对话进程睡眠后，唤醒时尝试 load/resume”的目标相近，优化点主要在恢复正确性，而不是启动延迟。[OpenHands ACP agent source](https://github.com/OpenHands/software-agent-sdk/blob/48454394015dc5599ce179831a0a3bb1bb881013/openhands-sdk/openhands/sdk/agent/acp_agent.py)
 
-## Herdr 的冷下载记录
+## 包下载与进程启动
+
+ACP Desktop 优先使用 PATH 上已经安装的 `claude-agent-acp`，找不到时通过 `npx -y` 启动。Issue #81 记录了一次未命中缓存时下载 Claude Agent SDK 用了 9.412 秒。采样时单列安装时间和首次初始化时间，并分别对已安装和未安装的 Agent 计数。[启动命令](https://github.com/Andy115951/acp-desktop/blob/0e2edee90d1582174a0a5371588e04e498b70b8d/src-tauri/src/agent_backend.rs#L166-L181) · [ACP Desktop issue #81](https://github.com/Andy115951/acp-desktop/issues/81)
 
 Herdr Mobile issue #83 记录了一次 DeepSeek Harness ACP 冷启动测试：作者报告通过 `npx @deepseek-ai/dsh@next` 首次安装约 900 MB 依赖，用时约 1–2 分钟，并指出可能超过其 keeper 的初始化期限。这是单次安装观察，issue 明确说还没有完成真实 turn 验证。它能说明包下载/安装必须和 ACP handshake 分开计时，不能证明 Herdr 已实现预下载、缓存复用或热进程池。[Herdr issue #83](https://github.com/tuan3w/herdr-mobile/issues/83)
 
@@ -46,7 +48,7 @@ RetainNote 已有两种不同的复用。
 ## 对后续方案的约束
 
 - 先分别度量 `spawn`、`initialize`、认证、`session/new/load/resume`、模型配置、首个 prompt 及首次 token。首次 `npx` 下载另列，不要把下载、ACP 初始化与模型首 token 混成一个启动数字。
-- 优先复用已有的单槽位 spare 机制给委派任务用，验证同配置的下一次新 session 能否领取预热会话，并且不会把父对话历史或 session ID 带进子对话。
+- 先测委派对单槽预热的命中率，并补充沙箱选项和文章作用域的匹配测试。每个任务只领取一次独立会话。
 - 如需多个 spare，先按 Agent/版本/命令/cwd/权限/沙箱/env 划分兼容组，再设置全局并发上限与 TTL。失败、取消、超时和配置变更都应销毁对应进程；对凭证不能用静态共享 env 的方案要单独设计。
 - 不要默认同时预热全部已启用 Agent。RetainNote 对单个活跃 adapter 的内存估算约 100–300 MB，多个预热进程会把“更快”换成持续常驻内存。
 - 进程池或多 session 共用连接必须由 fake ACP server 测试：同一进程有多个独立 session、通知按 session ID 隔离、并发 prompt 不串流、取消一个 session 不杀坏其他 session、进程死亡后各自恢复、不同 cwd/env/model/权限绝不共享池项。

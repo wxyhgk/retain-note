@@ -25,7 +25,7 @@ Octop 的入站 ACP 多专家改造目前在 PR 中，尚未合入。以下代�
 
 ## 对 RetainNote 的启发
 
-RetainNote 的 `AgentSession.open()` 对每个新 ACP session 独立 spawn 子进程、运行 `initialize` 和 `session/new`。`AgentSessions.prepare()` 已经能为普通新对话预热一个 spare session，但它属于单个完整对话，不是可供多委派任务复用的 ACP server/runtime。委派路径直接 `sessions.start()`，因此每个新子 Agent 都会走冷启动。[RetainNote ACP open](../../../packages/agents/agent-session.mjs) · [RetainNote spare session](../../../packages/agents/agent-sessions.mjs) · [委派启动路径](../../../packages/agents/delegation-manager.mjs)
+RetainNote 的 `AgentSession.open()` 对每个新 ACP session 独立 spawn 子进程、运行 `initialize` 和 `session/new`。`AgentSessions.prepare()` 已经能为普通新对话预热一个 spare session，但它属于单个完整对话，不是可供多委派任务复用的 ACP server/runtime。委派路径调用同一个 `sessions.start()`，可以领取匹配的预热会话，但没有主动预热。[RetainNote ACP open](../../../packages/agents/agent-session.mjs) · [RetainNote spare session](../../../packages/agents/agent-sessions.mjs) · [委派启动路径](../../../packages/agents/delegation-manager.mjs)
 
 Octop 这条路线适合借鉴为**分层启动**：
 
@@ -34,7 +34,7 @@ Octop 这条路线适合借鉴为**分层启动**：
 - 其他 Agent 先只呈现名称和能力，选中或首次委派时再启动。
 - `initialize`、`session/new`、Agent ready、首个 prompt 发出、首个 token 分别计时，避免把“IDE 已连上”误记成“Agent 已准备好”。
 
-要让 RetainNote 多 Agent 协作实际变快，还要做并发相同 Agent 的启动合并或有容量上限的进程/session 池。Octop PR 暴露多个专家，但其启动任务仅选中一个 boot Agent，不能直接证明多任务共享同一 ACP 进程。若上游 Agent 不支持单进程多 session，RetainNote 应至少用按 Agent + 启动配置去重的 in-flight promise，避免同一冷 Agent 被多个并行任务重复启动；不同工作区、模型、环境、权限或 MCP 配置必须进入启动指纹，防止跨会话复用错误上下文。
+要让 RetainNote 多 Agent 协作实际变快，还要做并发相同 Agent 的启动合并或有容量上限的进程/session 池。Octop PR 暴露多个专家，但其启动任务仅选中一个 boot Agent，不能直接证明多任务共享同一 ACP 进程。对同一逻辑请求可以合并进行中的启动，对彼此独立的会话可先限制冷启动并发。工作区、模型、环境、权限和 MCP 配置都应进入兼容性校验。
 
 RetainNote 也不应为了快速握手忽略首 prompt 等待状态。界面可以在 ACP 传输连上时展示“连接完成”，而委派任务状态继续为 `starting`，直到 `session/new` 完成并开始处理任务。任务取消时要取消尚未完成的启动，并确保子进程树被回收。
 

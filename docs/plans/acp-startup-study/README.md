@@ -27,11 +27,11 @@
 
 ## RetainNote 当前基线
 
-- 新建普通对话时，`AgentSessions.prepare()` 可提前启动一个匹配配置的 spare session，下一条匹配对话能直接领取。该路径不会被委派执行器使用。
+- 新建普通对话时，`AgentSessions.prepare()` 可提前启动一个匹配配置的 spare session，下一条匹配对话能直接领取。委派和普通对话共用 `start()`，所以委派也能领取匹配项。当前只有普通对话创建后会主动调用 `prepare()`。
 - 委派执行器通过 `sessions.start()` 创建子 Agent，每个子会话启动适配器并完成 ACP `initialize` 和 `session/new`。
 - 一个父对话最多同时运行 4 个委派，嵌套最多 2 层，并行启动可能形成冷启动突发。
 - 闲置会话最多保留 3 个，10 分钟后回收；这控制常驻内存，但会让后续唤醒重新支付 ACP 启动开销。
-- 因而“每次协作都冷启”的关键差距是委派会话没有接入现有 warm spare；跨会话复用 ACP 进程则需要单独验证 agent 对多 session 的支持，不能只凭 ACP 名称推断。
+- 委派没有命中这一个预热槽位时才会冷启动。现有匹配键未纳入沙箱选项，扩大预热范围前要补齐匹配条件。跨会话复用 ACP 进程需要逐版本验证。
 
 ## 上游仓库与取样范围
 
@@ -40,7 +40,7 @@
 | 仓库 | 用来研究什么 |
 |---|---|
 | Zed ACP 客户端 | `retain-note-acp-research/zed-sparse`，sparse checkout，commit `cbe7f44373367c98f35bb944001f85cc074eb208`。研究 transport、会话协议和进程所有权。 |
-| ACP 规范 | 依据官方 Markdown 规范页面。协议页面链接列在各章节。 |
+| ACP 规范 | `retain-note-acp-research/acp-spec`，检出 `docs/protocol/v1`，提交 `927e31867b31b1e3c961c7edee7e3680b90be718`。协议页面链接列在各章节。 |
 | Multica | `retain-note-acp-research/multica-sparse`，sparse checkout commit `cdd784abad7ceb1bd26be07998358fb58266fb4a`。研究 ACP 进程池、指纹、跨 turn 复用和凭证清理。 |
 | Paseo | `retain-note-acp-research/paseo`，浅克隆 commit `5d4a1b4ed705cbaee394ea17ac06f72e51d04db9`；另取 PR head `d7e1b8cbf2ddeae8aca0dcb603e4d4654001691d`。研究并发冷启动和 provider-specific timeout。 |
 | Octop | `retain-note-acp-research/octop-sparse`，sparse checkout commit `3935f8438b3d9c0e7eb5c690516e52e3d97cd1fe`；另检查仍未合入的 PR #2468 head。研究快速握手、后台加载和 expert 按需启动。 |

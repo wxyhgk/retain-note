@@ -4,7 +4,7 @@
 
 ACP 把 Agent 进程连接和对话 Session 分成两个层级。一个 Agent 进程完成一次 `initialize` 后，可以在同一连接中创建多个彼此独立的 Session。ACP 规范明确说明一个 Agent 可运行多个独立会话。这个边界给客户端留出了复用 ACP 进程的空间，但规范没有要求 Agent 必须接受并发 Session，也没有规定客户端必须做进程池。
 
-RetainNote 目前按对话启动 `AgentSession`。外部 ACP 路径会为每个 `AgentSession.open()` 启动一个子进程、建立连接、调用 `initialize`，随后创建一个 `session/new`。普通对话的 `AgentSessions.prepare()` 只预热一个完整的 spare 会话，下一条配置完全匹配的对话可以直接领取。委派执行器目前调用 `sessions.start()`，不会领取这个预热会话。因而重复派给同一 Agent 的任务仍各自承担冷启动成本。
+RetainNote 目前按对话启动 `AgentSession`。外部 ACP 路径会为每个 `AgentSession.open()` 启动一个子进程、建立连接、调用 `initialize`，随后创建一个 `session/new`。普通对话的 `AgentSessions.prepare()` 只预热一个完整的 spare 会话，下一条配置完全匹配的对话可以直接领取。委派执行器调用同一个 `sessions.start()`，有匹配的预热会话即可领取。委派本身不触发预热，多个子任务最多只有一个能领取现有槽位。
 
 ## 上游设计
 

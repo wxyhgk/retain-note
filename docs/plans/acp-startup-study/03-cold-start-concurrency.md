@@ -25,7 +25,7 @@ Paseo 的 #10811 明确把共享默认值调整和序列化发现列为非目标
 
 ## 对 RetainNote 的映射
 
-RetainNote 的 `AgentSession.open()` 为每个会话启动自己的 ACP 子进程，然后执行 `initialize` 和 `session/new`。常规新会话路径会在 `AgentSessions.start()` 等到这两步完成；现有 `prepare()` spare 只为面板下一条匹配配置的对话预热一个会话。委派管理器则调用 `sessions.start()` 启动子 Agent，因此没有领取面板 spare 的路径。相关实现可从 [`AgentSession.open()`](../../../packages/agents/agent-session.mjs#L475)、[`AgentSessions.start()` 和 `prepare()`](../../../packages/agents/agent-sessions.mjs#L169)、[`assembleAi()` 委派适配](../../../src/retainnote/server/ai/assemble.mjs#L332) 与 [`DelegationManager.#launch()`](../../../packages/agents/delegation-manager.mjs#L175) 核对。
+RetainNote 的 `AgentSession.open()` 为每个会话启动自己的 ACP 子进程，然后执行 `initialize` 和 `session/new`。常规新会话路径会在 `AgentSessions.start()` 等到这两步完成；现有 `prepare()` spare 只为面板下一条匹配配置的对话预热一个会话。委派管理器调用同一个 `sessions.start()`，也会尝试领取匹配的预热会话，但不会为下一次委派主动预热。相关实现可从 [`AgentSession.open()`](../../../packages/agents/agent-session.mjs#L475)、[`AgentSessions.start()` 和 `prepare()`](../../../packages/agents/agent-sessions.mjs#L169)、[`assembleAi()` 委派适配](../../../src/retainnote/server/ai/assemble.mjs#L332) 与 [`DelegationManager.#launch()`](../../../packages/agents/delegation-manager.mjs#L175) 核对。
 
 这意味着多 Agent 任务有可能同时为不同目标 Agent 触发冷启动。单个父对话的活动委派上限目前是 4，但系统其他路径也可能同时启动 Agent。Paseo 的观测说明，`maxChildren` 这样的任务数量限制并不等价于每个 Agent 的启动并发限制。
 
@@ -67,7 +67,7 @@ RetainNote 的 `AgentSession.open()` 为每个会话启动自己的 ACP 子进�
 
 ## 可直接转成验收标准
 
-- 同一启动指纹并发请求只产生一个冷启动任务，所有请求等同一个结果。
+- 同一逻辑会话的重复唤醒只启动一次。不同会话即使指纹相同，也要各自拥有会话，冷启动总并发应保持在设定上限内。
 - 两个不同会话拥有独立 ACP session ID、事件流和取消范围。
 - 并发度 1/2/4 都记录初始化时长与结果。增加 timeout 后，成功率变化和时长变化分别报告。
 - 预热命中避免再次执行 spawn/initialize，预热失效或配置改变会丢弃旧实例。

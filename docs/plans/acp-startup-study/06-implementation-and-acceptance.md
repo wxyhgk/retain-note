@@ -8,7 +8,7 @@
 
 委派管理器收到任务后先持久化 `queued` 记录，再进入后台 `#launch()`。它获取 Agent 启动配置后调用 `AgentSessions.start()`，等 `AgentSession.open()` 完成 `initialize` 和 `session/new`，持久化子会话 ID 后才发 prompt。[`DelegationManager.#launch()`](../../../packages/agents/delegation-manager.mjs#L165-L215) · [`AgentSessions.start()`](../../../packages/agents/agent-sessions.mjs#L169-L188) · [`AgentSession.open()`](../../../packages/agents/agent-session.mjs#L475-L549)
 
-普通对话已有 `AgentSessions.prepare()` 和单个 spare session，但委派路径没有领取 spare。现在每个被委派的新子会话通常会独立 spawn ACP adapter 并跑完整握手。[`prepare()` 与 `#takeSpare()`](../../../packages/agents/agent-sessions.mjs#L191-L218) · [普通对话的预热调用](../../../src/retainnote/server/routes/conversations.mjs#L86-L97)
+普通对话创建后会调用 `AgentSessions.prepare()`。委派调用的 `start()` 可以领取这一个预热槽位，未命中才独立启动适配器。当前匹配键遗漏 `shellSandbox`，扩大预热之前应把沙箱和文章作用域纳入兼容条件。[预热与领取](../../../packages/agents/agent-sessions.mjs#L169) · [普通对话的预热调用](../../../src/retainnote/server/routes/conversations.mjs#L88)
 
 ## 分阶段推进
 
@@ -33,7 +33,7 @@
 
 ### 阶段 1：先避免重复冷启动
 
-在同一个 RetainNote 服务实例内，对相同启动配置的**并发进程启动**做 single-flight 合并，限制总启动并发和每 Agent 并发。第一个任务负责启动，后来的任务等待同一初始化结果，再各自建立 session。只有相同启动指纹才可以合并进程，不能合并任务 prompt 或会话历史。
+保留独立会话，限制总启动并发和每 Agent 的启动并发。同一逻辑会话的重复唤醒继续走现有去重机制，能力探测可共享缓存。独立任务只有在验证适配器支持同连接多会话后才共享初始化结果。
 
 启动指纹至少覆盖 Agent identity/version、ACP command/args、Node/Python runtime、固定环境配置的摘要、认证身份摘要、工作区、模型/provider、MCP servers、shell sandbox、文件读写权限和网络策略。指纹中不存放原始 secret。工作区或权限配置不同的子 Agent 不能因为 Agent ID 相同而共用启动。
 
@@ -94,4 +94,4 @@
 
 ## 研究结论到第一期开发
 
-第一期应优先实现阶段计时、fake ACP 延迟注入测试、同配置启动 single-flight、每 Agent 启动并发上限和委派路径领取既有 warm spare。是否启用同进程多 session pool，等单个 Agent 的协议能力和隔离测试通过后再决定。超时配置按 Agent 独立，不以统一调高超时替代启动优化。
+第一期先做阶段计时和 fake ACP 基准，再加可取消的启动队列、全局及每 Agent 的启动并发上限，并验证委派领取预热会话时的沙箱和文章作用域匹配。按基准结果决定是否增加预热槽位。适配器通过多会话和隔离测试后再评估连接池。
