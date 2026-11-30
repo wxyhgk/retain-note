@@ -66,9 +66,9 @@ test('agents without trusted runtime metadata keep the normal startup behavior',
 });
 
 /** A conversation with the stand-in agent (tests/e2e/fake-agents/fake-acp.mjs), and every event it sends. */
-async function conversation(t) {
+async function conversation(t, startupTiming = null) {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
-	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, startupTiming });
 	t.after(async () => {
 		sessions.closeAll();
 		await rm(cwd, { recursive: true, force: true });
@@ -90,6 +90,24 @@ async function conversation(t) {
 		});
 	return { sessions, session, events, until };
 }
+
+test('reports opt-in ACP startup and first-response stage timings without conversation data', async (t) => {
+	const timings = [];
+	const { session, until } = await conversation(t, (event) => timings.push(event));
+	const stages = timings.map(({ stage }) => stage);
+	for (const stage of ['runtime_preflight', 'spawn_and_connect', 'initialize', 'session_new', 'session_configure', 'startup_total']) {
+		assert.ok(stages.includes(stage), `missing ${stage}`);
+	}
+	assert.ok(timings.every((event) => event.agentId === 'claude' && Number.isFinite(event.durationMs) && event.durationMs >= 0));
+	assert.ok(timings.every((event) => Object.keys(event).sort().join(',') === 'agentId,durationMs,outcome,stage,traceId'));
+	assert.equal(new Set(timings.map(({ traceId }) => traceId)).size, 1);
+
+	session.prompt('你好 private prompt text should not appear in timing events');
+	await until((current) => current.state === 'idle' && current.items.some((item) => item.kind === 'user' && item.turn?.endedAt));
+	assert.ok(timings.some(({ stage }) => stage === 'first_update'));
+	assert.ok(timings.some(({ stage }) => stage === 'first_text'));
+	assert.equal(JSON.stringify(timings).includes('private prompt text'), false);
+});
 
 test('a conversation: thinking, words, a tool call asking leave, run once allowed, its plan; the options set', async (t) => {
 	const { session, events, until } = await conversation(t);

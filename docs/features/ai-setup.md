@@ -105,6 +105,8 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/shell/dialogs/AgentCatalog.tsx`；`src/retainnote/server/ai/acp-agent-catalog.mjs`（`createAcpAgentCatalogCapability`）；`src/retainnote/server/ai/acp-agent-installer.mjs`（下载的程序核对 SHA-256，放进缓存）
 - **测试**：`tests/e2e/agent-catalog.spec.ts`；`src/retainnote/server/ai/acp-agent-catalog.test.mjs`；`src/retainnote/server/ai/acp-agent-installer.test.mjs`
 
+ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_STARTUP_TIMING=1` 启动 RetainNote，服务 stderr 会输出 `[retainnote.acp.startup]` JSON 事件，可区分运行时预检、进程启动、`initialize`、session 创建或恢复、配置、启动总时长，以及首个 ACP 更新和首段文字。事件不含 prompt、密钥或环境变量值。
+
 ### 让 AI 帮你接入别的 AI
 - **怎么用**：在桌面上的 AI 对话里让 pi 去目录里找、去接一个 AI（也可以是指定版本的 npm / uv 包）；它会在对话里请你批准，写明包名、版本、校验值、会不会把 RetainNote 的工具转给它。
 - **代码**：`src/retainnote/server/ai/acp-agent-catalog.mjs`（`connect`）；`src/retainnote/server/ai/assemble.mjs`（`approve`）；`src/retainnote/server/ai/agent-settings.mjs`（`customAgentDistribution`）
