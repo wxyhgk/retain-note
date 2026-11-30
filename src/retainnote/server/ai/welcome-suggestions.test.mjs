@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { composedIdeas, dailyMaterial, headingsOf, LABEL_CHARS, linkedPages, materialText, parseIdeas, WelcomeSuggestions } from './welcome-suggestions.mjs';
+import { composedIdeas, dailyMaterial, freeChoice, headingsOf, LABEL_CHARS, linkedPages, materialText, parseIdeas, WelcomeSuggestions } from './welcome-suggestions.mjs';
 
 const HOUR = 60 * 60_000;
 /** 2026-11-30 15:00 on this machine's clock. */
@@ -276,4 +276,48 @@ test('换一批 with few notes yet (no more lines than are shown): another line 
 	assert.notDeepEqual(next.daily.map((idea) => idea.label), first.daily.map((idea) => idea.label));
 	// The same lines, only turned: none lost, none made up.
 	assert.deepEqual([...next.daily.map((idea) => idea.label)].sort(), [...first.daily.map((idea) => idea.label)].sort());
+});
+
+test('a page open with no cheap model: its lines of the panel’s AI only when it costs nothing (OpenCode’s free models), else put together', async (t) => {
+	const agentAsked = [];
+	const { suggestions } = await made(t, {
+		key: false,
+		agent: async (agent, options, prompt) => {
+			agentAsked.push({ agent, prompt });
+			return answer(DAILY, [{ label: '讲讲收敛判据', prompt: '讲讲《HF 自洽场》的收敛判据' }, { label: '检查能量的单位', prompt: '检查《HF 自洽场》里能量的单位' }]);
+		},
+	});
+	// Claude Code: the day's lines asked of it; the page's put together, not asked (its quota not spent on each page).
+	const paid = await suggestions.make({ page: 'hf', agent: 'claude', options: { model: 'sonnet' } });
+	assert.equal(agentAsked.length, 1);
+	assert.doesNotMatch(agentAsked[0].prompt, /<open-page/u);
+	assert.ok(paid.ideas.some((idea) => idea.from === 'page'));
+	assert.ok(paid.ideas.filter((idea) => idea.from === 'page').every((idea) => idea.source === 'composed'));
+	assert.equal((await suggestions.shown({ page: 'hf', agent: 'claude' })).stale, false);
+	// OpenCode on a free model: the page's asked of it too.
+	assert.equal(freeChoice('opencode', { model: 'opencode/mimo-v2.6-flash-free' }), true);
+	assert.equal(freeChoice('opencode', { model: 'anthropic/claude-sonnet' }), false);
+	assert.equal(freeChoice('claude', null), false);
+	const free = await suggestions.make({ page: 'hf', agent: 'opencode', options: { model: 'opencode/big-pickle' } });
+	assert.equal(agentAsked.length, 2);
+	assert.match(agentAsked[1].prompt, /<open-page/u);
+	assert.ok(free.ideas.some((idea) => idea.from === 'page'));
+	assert.ok(free.ideas.filter((idea) => idea.from === 'page').every((idea) => idea.source === 'agent'));
+});
+
+test('the cheap model failing, a paid panel AI next: only the day’s lines asked of it, the page’s not', async (t) => {
+	const agentAsked = [];
+	const { suggestions } = await made(t, {
+		answers: [new Error('down')],
+		agent: async (agent, options, prompt) => {
+			agentAsked.push(prompt);
+			return answer(DAILY);
+		},
+	});
+	const madeNow = await suggestions.make({ page: 'hf', agent: 'claude', options: { model: 'sonnet' } });
+	assert.equal(agentAsked.length, 1);
+	assert.doesNotMatch(agentAsked[0], /<open-page/u);
+	assert.ok(madeNow.ideas.some((idea) => idea.from === 'daily') && madeNow.ideas.some((idea) => idea.from === 'page'));
+	assert.ok(madeNow.ideas.filter((idea) => idea.from === 'daily').every((idea) => idea.source === 'agent'));
+	assert.ok(madeNow.ideas.filter((idea) => idea.from === 'page').every((idea) => idea.source === 'composed'));
 });
