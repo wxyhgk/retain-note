@@ -266,3 +266,14 @@ test('asked for the same page twice at once: made once', async (t) => {
 	assert.equal(agentAsked, 1);
 	assert.deepEqual(one, two);
 });
+
+test('换一批 with few notes yet (no more lines than are shown): another line in front each time, not the same lines again', () => {
+	const empty = { pages: [], chats: [] };
+	const page = { slug: 'a', kind: 'post', title: '甲', headings: [] };
+	const first = composedIdeas({ daily: empty, page, round: 0 });
+	const next = composedIdeas({ daily: empty, page, round: 1 });
+	assert.notDeepEqual(next.page.map((idea) => idea.label), first.page.map((idea) => idea.label));
+	assert.notDeepEqual(next.daily.map((idea) => idea.label), first.daily.map((idea) => idea.label));
+	// The same lines, only turned: none lost, none made up.
+	assert.deepEqual([...next.daily.map((idea) => idea.label)].sort(), [...first.daily.map((idea) => idea.label)].sort());
+});

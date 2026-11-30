@@ -196,10 +196,13 @@ export function parseIdeas(text, want) {
 	return Object.keys(found).length ? found : null;
 }
 
-/** `list` begun at `round` times `size` (换一批 with no model: the next of them), at most `size`. */
+/**
+ * `list` turned for 换一批 with no model, at most `size`: by `size` when there are more than that (the next of them),
+ * else by one (few notes yet: one of them in another's place, not the same lines again, ↻ seeming to do nothing).
+ */
 const turned = (list, round, size) => {
-	if (list.length <= size) return list;
-	const at = (round * size) % list.length;
+	if (list.length < 2) return list.slice(0, size);
+	const at = (round * (list.length > size ? size : 1)) % list.length;
 	return [...list.slice(at), ...list.slice(0, at)].slice(0, size);
 };
 
