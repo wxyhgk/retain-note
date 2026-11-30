@@ -11,6 +11,7 @@ import type { ArticleLinkHost } from './article-links.ts';
 import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
+import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
 import { MARKDOWN, blocksInPlace, markdownAsHtml, pasteMarkdown, pastedTable, tableMarkdown } from '@blog/editor-kit/text-paste.ts';
 
 /**
@@ -215,5 +216,6 @@ export function smartPastePlugins(host: SmartPasteHost): MilkdownPlugin[] {
 				},
 			}),
 	);
-	return [plugin].flat();
+	// A table or code ending what is pasted (here, by the clipboard's own handling): the caret on after it.
+	return [plugin, caretPastPastedBlocksPlugin].flat();
 }

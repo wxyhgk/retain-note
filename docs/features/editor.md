@@ -133,9 +133,9 @@
 - **测试**：`tests/e2e/block-drag.spec.ts`、`tests/e2e/block-drop.spec.ts`、`tests/e2e/block-drop-more.spec.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
-- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列）；第一行按 ↑ 到标题；点最后一块下面接着写一行（不写就不改文件）；写到底部时光标下面留着空。
+- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（不写就不改文件）；写到底部时光标下面留着空。
 - **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
-- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`
+- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
@@ -372,9 +372,9 @@
 - **测试**：`tests/e2e/block-paste.spec.ts`
 
 ### 几列文字粘成表格
-- **怎么用**：从终端或表格软件复制、用 Tab 隔开的几列文字，贴进来变成表格，第一行是表头。
-- **代码**：`packages/editor-kit/text-paste.ts`、`src/retainnote/editor/smart-paste.ts`
-- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`
+- **怎么用**：从终端或表格软件复制、用 Tab 隔开的几列文字，贴进来变成表格，第一行是表头。贴进来的最后一块是表格（几列文字、网页或 Excel 的表格）或代码块时，光标在它后面的段落里（没有就补一个空段落），接着打字不会打进最后一格，再贴一张表也不会盖掉它；文章和 AI 输入框一样。往已有表格的格子里贴照旧（见「往表格里粘贴几格」）。
+- **代码**：`packages/editor-kit/text-paste.ts`、`src/retainnote/editor/smart-paste.ts`、`packages/editor-kit/blocks/caret-past-pasted.ts`（`caretPastPastedBlocks`）
+- **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`、`tests/e2e/editor-caret.spec.ts`
 
 ### 在页面之间复制块，文件跟着走
 - **怎么用**：从一页复制的块（PDF 卡片、图片、结构块的 `@file`）贴到另一页，用到的文件一起复制到那一页的 `img/`、`assets/`；那边有同名不同内容的就另起名（`paper-1.pdf`）、链接跟着改，内容一样的就用那一个。
