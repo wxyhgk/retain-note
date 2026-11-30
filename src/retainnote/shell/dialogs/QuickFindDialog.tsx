@@ -17,6 +17,8 @@ export type QuickFindHost = {
 	articles(): ArticleSummary[];
 	/** Opens an article; `text` is what was searched for, to show where it is. */
 	open(slug: string, text?: string): void;
+	/** 在旁边打开 (⌘↵): an article in the column beside the article open. */
+	openBeside?(slug: string): void;
 	/** Shows a file of the drive (资料库) that was found. */
 	openDriveFile(path: string): void;
 	/** Opens a file attached to a page (`assets/a.pdf` of it) whose words were found: the page, then the file. */
@@ -381,6 +383,14 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		else host.open(row.slug, row.text);
 	}
 
+	/** ⌘↵ on a page found: beside the article open (a page, not a file, a command or a conversation). */
+	function chooseAside(key: string): void {
+		const row = rows.find((entry) => entry.key === key);
+		if (ask.mode !== 'find' || !host.openBeside || !row?.slug || row.drivePath || row.attached || row.command || row.chat || row.settings) return;
+		onClose();
+		host.openBeside(row.slug);
+	}
+
 	return (
 		<Finder
 			id="quick-find-dialog"
@@ -405,7 +415,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 						type="button"
 						aria-pressed={meaning}
 						title={t('按意思搜（Tab）：不要求字面一样，找意思相近的段落')}
-						className="h-6 flex-none rounded-md border px-2 text-xs text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+						className="h-6 flex-none rounded-md border border-input px-2 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
 						onClick={() => {
 							toggleMeaning();
 							document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();
@@ -416,6 +426,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				)
 			}
 			onTab={ask.mode === 'find' ? toggleMeaning : undefined}
+			onChooseAside={ask.mode === 'find' && host.openBeside ? chooseAside : undefined}
 			query={query}
 			onQuery={typed}
 			rows={rows}
@@ -427,7 +438,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && host.openBeside && <><kbd>⌘↵</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
 					{meaning && meaningNote && rows.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}

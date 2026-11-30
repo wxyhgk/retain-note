@@ -35,6 +35,7 @@ html:root {
 	/* Blocks selected, and the box dragged out to select them: a light blue, as Notion's (the one colour asked for). */
 	--retainnote-select: rgba(35, 131, 226, 0.14);
 	--retainnote-select-edge: rgba(35, 131, 226, 0.45);
+	--retainnote-text-select: rgba(35, 131, 226, 0.25);
 	/* The left column's ground. */
 	--retainnote-sidebar: #f8f8f7;
 
@@ -46,11 +47,35 @@ html:root {
 	--retainnote-shadow-pop: 0 0 0 1px rgba(84, 72, 49, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 14px 28px -6px rgba(0, 0, 0, 0.1);
 	--retainnote-shadow-modal: 0 0 0 1px rgba(84, 72, 49, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.22);
 
-	--retainnote-radius-xs: 6px;
-	--retainnote-radius-sm: 8px;
-	--retainnote-radius-md: 10px;
+	/*
+	 * The scale (2026-11-30, after codeg's, Open Vetta's and Vibex's: a few corners, sizes and fills, kept to everywhere,
+	 * is most of what reads as finish). Every corner, size, line, fill and duration of the RetainNote's styles is one of
+	 * these; nothing in between (no 5px corner, no 12.5px text).
+	 * Corners: 4 inline (code, a key), 6 a row (a menu's, a list's, a chip), 8 a control (a button, an input, a small
+	 * card), 12 a card or a pop-up (a menu, a popover, a panel), 16 a dialog; a pill. Nested ones concentric.
+	 */
+	--retainnote-radius-xs: 4px;
+	--retainnote-radius-sm: 6px;
+	--retainnote-radius-md: 8px;
 	--retainnote-radius-lg: 12px;
 	--retainnote-radius-xl: 16px;
+	--retainnote-radius-pill: 999px;
+	/*
+	 * Lines: the ink at a low alpha, not a solid grey (right on any ground: the page, the sidebar, a card, a pop-up, the
+	 * dark). --retainnote-line between things; -strong where a line is the control (an input, a checkbox).
+	 * Fills, over whatever is under them: a row hovered (-hover), chosen (-selected), pressed (-pressed); a card's ground
+	 * (-card: a card is told apart by its ground, not a shadow).
+	 */
+	--retainnote-line: var(--retainnote-hairline);
+	--retainnote-line-strong: rgba(55, 53, 47, 0.16);
+	--retainnote-hover: var(--retainnote-fill);
+	--retainnote-selected: var(--retainnote-fill-2);
+	--retainnote-pressed: var(--retainnote-fill-3);
+	--retainnote-card: rgba(55, 53, 47, 0.025);
+	/* Icons (lucide's line icons): 14 in a row of text, 16 in a button; a stroke of 1.75, not lucide's 2. */
+	--retainnote-icon-sm: 14px;
+	--retainnote-icon-md: 16px;
+	--retainnote-icon-stroke: 1.75;
 
 	/*
 	 * Type: notes, small print, the interface, its body (the left column, menus, dialogs). Set for Chinese, not only
@@ -62,6 +87,9 @@ html:root {
 	--retainnote-fs-footnote: 12px;
 	--retainnote-fs-ui: 13px;
 	--retainnote-fs-body: 14px;
+	/* A card's or a section's title; a page's or a dialog's (the article's own sizes are the editor's: tokens.css). */
+	--retainnote-fs-title: 16px;
+	--retainnote-fs-heading: 20px;
 	/* Lines of text that run on (a message, a description, a note): Chinese wants more room between them than Latin. */
 	--retainnote-lh-text: 1.6;
 	/* Controls: inline, small, regular (a row of a list or a menu). */
@@ -69,9 +97,14 @@ html:root {
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
 
+	/* Motion: feedback (hover, press) at -fast, a thing shown (a menu, a popover) at -dur, opened up (a list, a section)
+	   at -slow; settling (ease-out) in, quickly (ease-in) away. Off under prefers-reduced-motion. */
 	--retainnote-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--retainnote-ease: cubic-bezier(0.2, 0, 0, 1);
+	--retainnote-ease-in: cubic-bezier(0.4, 0, 1, 1);
 	--retainnote-dur-fast: 120ms;
 	--retainnote-dur: 180ms;
+	--retainnote-dur-slow: 240ms;
 }
 
 html:root[data-theme='dark'] {
@@ -92,8 +125,11 @@ html:root[data-theme='dark'] {
 	--retainnote-fill-2: rgba(255, 255, 255, 0.085);
 	--retainnote-fill-3: rgba(255, 255, 255, 0.13);
 	--retainnote-hairline: rgba(255, 255, 255, 0.094);
+	--retainnote-line-strong: rgba(255, 255, 255, 0.16);
+	--retainnote-card: rgba(255, 255, 255, 0.03);
 	--retainnote-select: rgba(55, 148, 255, 0.24);
 	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
+	--retainnote-text-select: rgba(55, 148, 255, 0.35);
 	--retainnote-sidebar: #202020;
 
 	--retainnote-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -126,3 +162,61 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
 #ui-layer > .retainnote-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
 .retainnote-broken-part-error { max-width: 100%; overflow-wrap: anywhere; color: var(--danger); font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .retainnote-broken-part button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+
+/*
+ * Kept to everywhere (2026-11-30, the scale above at work, after codeg's, Open Vetta's and Vibex's ways; their values
+ * taken, not their code): the icons' stroke, the scrollbars, words chosen, what is going on, and no motion when the
+ * system asks for less.
+ */
+
+/* lucide's line icons at the scale's stroke (1.75, not lucide's 2): only those left at lucide's own 2 (an icon given a
+   stroke of its own keeps it), and of no weight (a part's own `stroke-width` wins: a check's 3, a file's 1.75). */
+:where(svg.lucide[stroke-width='2']) { stroke-width: var(--retainnote-icon-stroke); }
+
+/*
+ * Scrollbars: a thumb 6px across (in a 10px bar: what is under it does not move), round, faint at rest, there under the
+ * pointer in what scrolls, darker held or hovered; no track. Of more weight than retainnote-page.css's (`*`), which they
+ * take the place of; those hidden by their parts (`display: none`, `scrollbar-width: none`) stay so. Where there are no
+ * ::-webkit-scrollbar (Firefox), the standard thin ones of the same colours: not where there are, since Chromium drops
+ * the ::-webkit- ones of an element given either.
+ */
+:root *::-webkit-scrollbar { width: 10px; height: 10px; }
+:root *::-webkit-scrollbar-track, :root *::-webkit-scrollbar-corner { background: transparent; }
+:root *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-line) padding-box; }
+:root *:hover::-webkit-scrollbar-thumb { background-color: rgba(var(--gray), 0.35); }
+:root *::-webkit-scrollbar-thumb:hover, :root *::-webkit-scrollbar-thumb:active { background-color: rgba(var(--gray), 0.6); }
+@supports not selector(::-webkit-scrollbar) {
+	* { scrollbar-width: thin; scrollbar-color: var(--retainnote-line-strong) transparent; }
+}
+
+/* Words chosen: the light blue of blocks chosen in the editor (--retainnote-select), not the system's, in the page,
+   the panels and the inputs alike. */
+/* Words selected: the blue of blocks selected, stronger (at 14% words selected in a line were hard to see). */
+::selection { background: var(--retainnote-text-select); }
+
+/*
+ * What is going on, on one beat: a turn in 800ms, a breath in 1200ms, for every spinner and dot of the RetainNote
+ * (.retainnote-spin, .retainnote-breathe, and Tailwind's animate-spin and animate-pulse, given these), all on the page's
+ * own clock (ui/beat.ts: each set back to its start), so that all of them turn and breathe together.
+ */
+@keyframes retainnote-spin { to { transform: rotate(360deg); } }
+@keyframes retainnote-breathe { 50% { opacity: 0.35; } }
+html:root {
+	--animate-spin: retainnote-spin 800ms linear infinite;
+	--animate-pulse: retainnote-breathe 1200ms ease-in-out infinite;
+}
+.retainnote-spin { animation: var(--animate-spin); }
+.retainnote-breathe { animation: var(--animate-pulse); }
+
+/* The system asking for less motion: nothing moves (each change at once). Not none: what waits for an animation's or a
+   transition's end (animationend, transitionend) still has it, at once. Motion's own: motion-tokens.ts. */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
+		scroll-behavior: auto !important;
+	}
+}

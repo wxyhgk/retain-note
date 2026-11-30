@@ -17,7 +17,7 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 单独的 AI 窗口
-- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。输入框上方也有 RetainNote 里开着的那篇的标签，点一下附上，和侧栏一样。
+- **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。输入框第一行也有 RetainNote 里开着的那篇的标签，点一下附上，和侧栏一样。
 - **代码**：`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
@@ -39,7 +39,7 @@
 ## 欢迎页
 
 ### 欢迎页和建议
-- **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（没在用的是灰的，在用的那个是它自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
+- **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
 - **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有 DeepSeek key 时用便宜的模型；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
 - 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「模型和账号」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
@@ -51,6 +51,11 @@
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
 ## 输入框
+
+### 三行的输入框
+- **怎么用**：输入框是一个框里的三行。第一行：这一句要带上的东西——当前文章的标签（附上、没附上两种样子）、选中的内容、图片、文件、长粘贴、别的对话——后面是回形针（选文件附上）和插入分子的按钮；这一行的右端留给以后的「同时问几个 AI」。第二行是写字的地方（右上角展开、收起）。第三行左边是选 AI（它的 logo 和名字）、选模型、思考强度，右边是用了多少上下文的小圆圈和发送键。面板窄（默认的 340px）时 AI 只剩 logo，模型名放不下就截短，什么都不会挤出框外。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：`.ai-composer-top`、`PromptInput`、`.ai-composer-bar`；以后在第一行右端加东西放进 `rowEnd`）、`ModelMenu.tsx`（`AgentMenu`、`ModelMenu`、`EffortMenu`）、`src/retainnote/ai/ai-panel.css`（`.ai-composer-box`，窄的时候靠 `@container ai-composer-bar`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（the input in three rows）
 
 ### 像文章一样写的输入框
 - **怎么用**：输入框和文章编辑器一样认 Markdown：`$…$` 写的公式当场画出来，加粗、链接照常显示，发出去是原来写的样子。
@@ -68,12 +73,12 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### @ 别的对话
-- **怎么用**：`@` 的列表里，页面后面还有别的对话（标着「对话」）；选了以后输入框上方多一个「对话：…」标签，发出去时那个对话说过的话作为文件交给 AI。也可以把左边列表里的对话直接拖到输入框上。
+- **怎么用**：`@` 的列表里，页面后面还有别的对话（标着「对话」）；选了以后输入框第一行多一个「对话：…」标签，发出去时那个对话说过的话作为文件交给 AI。也可以把左边列表里的对话直接拖到输入框上。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`chatsDragged`、对话标签）
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 当前页面和选中内容的标签
-- **怎么用**：输入框上方的「当前文章」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签有两种样子：
+- **怎么用**：输入框第一行的「当前文章」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签有两种样子：
   - **没附上**（只是「你在看这篇」）：虚线框、字是灰的，前面一个 +。点一下附上（有选中的内容就连它一起）；它的 × 是先不显示这个标签，换一篇文章又出来。
   - **附上了**（下一句发出时会带上）：实线框、底色深一点，前面是回形针；鼠标停在标题上说「发出时会带上这篇」，点标题打开文章。× 或点回形针取消附上，回到虚线的样子。选中的内容附上了也是实线。
   - 附上的是 `state.note`（和「问这篇」是同一个）：发出去以后清掉，标签回到虚线；发不出去时连附上的一起放回来。读屏和测试看回形针按钮「附上「标题」」的 `aria-pressed`、标签的 `data-attached`。
@@ -88,13 +93,13 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 粘贴图片
-- **怎么用**：在输入框里粘贴截图或图片，它在输入框上方显示成小图，跟着这句话发给 AI；× 去掉。
+- **怎么用**：在输入框里粘贴截图或图片，它在输入框第一行显示成小图，跟着这句话发给 AI；× 去掉。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`pasted`、图片标签）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 粘贴或拖进文件
-- **怎么用**：把任何文件粘贴或拖进输入框，它变成一个带回形针的标签；发出去时文件存进这个对话的文件夹，AI 被告知在哪里，自己去读。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`filesIn`、`addFiles`）、`src/retainnote/api/conversations.ts`（`keepConversationFile`）
+- **怎么用**：把任何文件粘贴或拖进输入框，或者点第一行的回形针选文件，它变成一个带回形针的标签；发出去时文件存进这个对话的文件夹，AI 被告知在哪里，自己去读。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`filesIn`、`addFiles`、回形针 `.ai-attach`）、`src/retainnote/api/conversations.ts`（`keepConversationFile`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 长粘贴变成标签，能看能改
@@ -103,7 +108,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/input-experience.spec.ts`
 
 ### 插入分子
-- **怎么用**：输入框下面的六边形按钮，选「插入分子」里的一种（比如 SMILES），分子像文章里一样画在输入框里，发出去是它的代码块。
+- **怎么用**：输入框第一行的六边形按钮，选「插入分子」里的一种（比如 SMILES），分子像文章里一样画在输入框里，发出去是它的代码块。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`insertables`）、`prompt-editor.ts`
 - **测试**：`tests/e2e/input-experience.spec.ts`
 
@@ -133,7 +138,7 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 用了多少上下文
-- **怎么用**：输入框下面一个小圆圈和百分比，鼠标停上去看用了多少、这次对话花了多少钱；快满时圆圈变深，点一下用 `/compact` 压缩（AI 有这个命令时）。
+- **怎么用**：输入框第三行右边、发送键旁边一个小圆圈和百分比（面板太窄时只有圆圈），鼠标停上去看用了多少、这次对话花了多少钱；快满时圆圈变深，点一下用 `/compact` 压缩（AI 有这个命令时）。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Usage`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -171,8 +176,13 @@
 
 ## 模型、思考强度、权限
 
+### 选 AI
+- **怎么用**：输入框第三行最左边是现在用的 AI（logo 和名字，窄面板只有 logo），点开选别的 AI（Claude Code、Codex、pi……），接着这个对话说；AI 在做事时不能换。原来在模型菜单底部的「程序」挪到了这里。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`AgentMenu`）、`panel-state.ts`（`chooseAgent`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`
+
 ### 模型菜单
-- **怎么用**：输入框下面点模型名（或按 ⌘/），打字搜，Enter 选定；换一家 AI 或换模型都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换。
+- **怎么用**：输入框第三行、AI 右边点模型名（或按 ⌘/），打字搜，Enter 选定；换模型、换同一个 AI 的另一家服务都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换。菜单底部是「权限」（pi 还有命令沙盒的开关）；选 AI 不在这里，见「选 AI」。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`ModelMenu`）、`model-choice.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -182,7 +192,7 @@
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`
 
 ### 思考强度
-- **怎么用**：输入框下面的「思考」菜单选低、中、高；Shift+Tab 在几档之间换，换了会提示一下。
+- **怎么用**：输入框第三行、模型右边的「思考」菜单（几根竖条）选低、中、高；Shift+Tab 在几档之间换，换了会提示一下。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`EffortMenu`）、`Composer.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -446,6 +456,11 @@
 - **代码**：`src/retainnote/ai/panel/panel-state.ts`（`history`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
+### 换到另一个对话
+- **怎么用**：从左边的列表、「对话记录」或别处换到以前的对话，直接出来那个对话；它的内容还没读到时那里先空着（久了写一行灰的「正在打开对话…」），顶栏也不写「新对话」，不会先闪一下欢迎页。点「新对话」照旧是欢迎页。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`opening`：`follow`、`open`，读到这个对话的 `all` 才算打开）、`Transcript.tsx`（`Opening`）
+- **测试**：`tests/e2e/chat-switch.spec.ts`
+
 ### 搜索对话
 - **怎么用**：在所有对话的标题、你说的话和 AI 的回答里找，空格隔开的词都要有；每个对话下面列出找到的句子，词加粗，↑↓ 选，Enter 打开。
 - **代码**：`src/retainnote/shell/dialogs/ChatSearchDialog.tsx`、`src/retainnote/api/conversations.ts`（`searchConversations`）
@@ -457,7 +472,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 左边的对话列表
-- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。每个对话前面一个小图标是它的 AI（14px、灰色，打开着的那个是它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
+- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。每个对话前面一个小图标是它的 AI（14px、它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
 - **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小、灰度在 `ai/ai-panel.css` 的 `.chat-row-agent`）
 - **测试**：`tests/e2e/chat-folders.spec.ts`
 

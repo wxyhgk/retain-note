@@ -72,7 +72,7 @@ export function UsageSettings() {
 						role="radio"
 						data-range={each.id}
 						aria-checked={range === each.id}
-						className={cn('h-8 min-w-16 rounded-md border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--retainnote-fill)]', range === each.id && 'border-foreground font-medium text-foreground')}
+						className={cn('h-8 min-w-16 rounded-md border border-input px-3 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)', range === each.id && 'border-foreground font-medium text-foreground')}
 						onClick={() => setRange(each.id)}
 					>
 						{each.label}
@@ -89,16 +89,16 @@ export function UsageSettings() {
 							{ key: 'cost', label: t('花费'), value: costText(shown.total.cost), change: change(usd(shown.total), before ? usd(before) : undefined) },
 						].map((each) => (
 							<div key={each.key} data-total={each.key} className="grid gap-0.5 rounded-lg border border-border px-3 py-2.5">
-								<dt className="text-xs text-muted-foreground">{each.label}</dt>
-								<dd className="text-[18px] font-semibold text-accent-foreground tabular-nums">{each.value}</dd>
-								<dd className="min-h-4 text-xs text-muted-foreground tabular-nums" title={before ? t('和之前同样长的一段比') : undefined}>
+								<dt className="text-(length:--retainnote-fs-caption) text-muted-foreground">{each.label}</dt>
+								<dd className="text-(length:--retainnote-fs-title) font-semibold text-accent-foreground tabular-nums">{each.value}</dd>
+								<dd className="min-h-4 text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums" title={before ? t('和之前同样长的一段比') : undefined}>
 									{each.change}
 								</dd>
 							</div>
 						))}
 					</dl>
 					{shown.total.tokens > 0 && (
-						<p className="-mt-3 text-xs text-muted-foreground tabular-nums">
+						<p className="-mt-3 text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">
 							{t('输入 {input} · 输出 {output} · 缓存读 {cacheRead} · 缓存写 {cacheWrite}', { input: tokenCount(shown.total.input), output: tokenCount(shown.total.output), cacheRead: tokenCount(shown.total.cacheRead), cacheWrite: tokenCount(shown.total.cacheWrite) })}
 						</p>
 					)}
@@ -110,8 +110,8 @@ export function UsageSettings() {
 					/>
 					<UsageTable id="usage-agents" title={t('按 AI')} column="AI" rows={shown.agents.map((each) => ({ key: each.name, name: each.name, note: '', total: each }))} />
 					<section className="flex flex-col gap-2">
-						<h3 className="text-[13px] font-medium text-foreground">{t('什么时候用（每格一小时，颜色越深轮数越多）')}</h3>
-						<div id="usage-hours" className="grid grid-cols-[1.25rem_repeat(24,minmax(0,1fr))] gap-[2px] text-xs text-muted-foreground">
+						<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{t('什么时候用（每格一小时，颜色越深轮数越多）')}</h3>
+						<div id="usage-hours" className="grid grid-cols-[1.25rem_repeat(24,minmax(0,1fr))] gap-[2px] text-(length:--retainnote-fs-caption) text-muted-foreground">
 							<span />
 							{Array.from({ length: 24 }, (_, hour) => (
 								<span key={hour} className="text-center tabular-nums">
@@ -126,15 +126,15 @@ export function UsageSettings() {
 									<span
 										key={`${day}-${hour}`}
 										data-count={count}
-										className="h-3.5 rounded-[2px] text-foreground"
+										className="h-3.5 rounded-xs text-foreground"
 										title={t('周{day} {hour} 时：{count} 轮', { day: DAYS()[day], hour, count })}
-										style={{ background: count ? `color-mix(in srgb, currentColor ${Math.round(15 + (85 * count) / most)}%, transparent)` : 'var(--retainnote-fill)' }}
+										style={{ background: count ? `color-mix(in srgb, currentColor ${Math.round(15 + (85 * count) / most)}%, transparent)` : 'var(--retainnote-hover)' }}
 									/>
 								)),
 							])}
 						</div>
 					</section>
-					<p className="text-xs leading-relaxed text-muted-foreground">
+					<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
 						{t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 RetainNote 的缓存里（.retainnote-cache/ai-usage.jsonl），不进 git。')}
 					</p>
 				</>
@@ -147,11 +147,11 @@ export function UsageSettings() {
 function UsageTable({ id, title, column, rows }: { id: string; title: string; column: string; rows: Array<{ key: string; name: string; note: string; total: UsageTotal }> }) {
 	return (
 		<section className="flex flex-col gap-2">
-			<h3 className="text-[13px] font-medium text-foreground">{title}</h3>
+			<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</h3>
 			{rows.length ? (
-				<table id={id} className="w-full table-fixed border-collapse text-[13px]">
+				<table id={id} className="w-full table-fixed border-collapse text-(length:--retainnote-fs-ui)">
 					<thead>
-						<tr className="border-b border-border text-left text-xs text-muted-foreground">
+						<tr className="border-b border-border text-left text-(length:--retainnote-fs-caption) text-muted-foreground">
 							<th className="py-1.5 pr-2 font-normal">{column}</th>
 							<th className="w-14 py-1.5 pr-2 text-right font-normal">{t('轮')}</th>
 							<th className="w-24 py-1.5 pr-2 text-right font-normal">Tokens</th>
@@ -163,7 +163,7 @@ function UsageTable({ id, title, column, rows }: { id: string; title: string; co
 							<tr key={row.key} className="border-b border-border last:border-b-0" data-row={row.name}>
 								<td className="truncate py-1.5 pr-2" title={row.name}>
 									{row.name}
-									{row.note && <span className="ml-1.5 text-xs text-muted-foreground">{row.note}</span>}
+									{row.note && <span className="ml-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{row.note}</span>}
 								</td>
 								<td className="py-1.5 pr-2 text-right tabular-nums">{row.total.turns}</td>
 								<td className="py-1.5 pr-2 text-right tabular-nums" title={t('输入 {input} · 输出 {output} · 缓存读 {cacheRead} · 缓存写 {cacheWrite}', { input: tokenCount(row.total.input), output: tokenCount(row.total.output), cacheRead: tokenCount(row.total.cacheRead), cacheWrite: tokenCount(row.total.cacheWrite) })}>
@@ -175,7 +175,7 @@ function UsageTable({ id, title, column, rows }: { id: string; title: string; co
 					</tbody>
 				</table>
 			) : (
-				<p className="text-xs text-muted-foreground">{t('这段时间没有记下用量')}</p>
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这段时间没有记下用量')}</p>
 			)}
 		</section>
 	);

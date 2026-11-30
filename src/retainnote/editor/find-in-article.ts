@@ -121,12 +121,13 @@ export function findPlugins(): MilkdownPlugin[] {
 }
 
 /** The find bar, over the editor's top right: what it looks for, how many there are, the current one, what to put in. */
-export function createFindBar(host: { panel: HTMLElement; scroller: HTMLElement; view(): EditorView | null; findEverywhere(words: string): void }) {
+/** `readOnly`: an article only read (beside the one open): found in, nothing replaced; its fields without the page's ids. */
+export function createFindBar(host: { panel: HTMLElement; scroller: HTMLElement; view(): EditorView | null; findEverywhere(words: string): void; readOnly?: boolean }) {
 	const bar = document.createElement('div');
-	bar.className = 'find-bar';
+	bar.className = host.readOnly ? 'find-bar is-read-only' : 'find-bar';
 	bar.hidden = true;
 	bar.setAttribute('role', 'search');
-	const field = (id: string, placeholder: string) => Object.assign(document.createElement('input'), { id, placeholder, type: 'text', spellcheck: false });
+	const field = (id: string, placeholder: string) => Object.assign(document.createElement('input'), { ...(host.readOnly ? {} : { id }), placeholder, type: 'text', spellcheck: false });
 	const button = (label: string, title: string, run: () => void) => {
 		const element = document.createElement('button');
 		element.type = 'button';
@@ -164,7 +165,7 @@ export function createFindBar(host: { panel: HTMLElement; scroller: HTMLElement;
 		button('⋯', t('在全部页面里查找替换（⌘⇧F）'), () => host.findEverywhere(query.value)),
 		button('×', t('关闭（Esc）'), () => close()),
 	);
-	bar.append(findRow, replaceRow);
+	bar.append(findRow, ...(host.readOnly ? [] : [replaceRow]));
 	host.panel.append(bar);
 
 	const state = () => {

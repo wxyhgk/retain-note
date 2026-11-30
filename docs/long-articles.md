@@ -145,4 +145,5 @@ Mac 应用（WebKit）里，先打开另一篇文章，再从列表点这篇：
 - 分段显示的正确性：`tests/e2e/long-article-parts.spec.ts`。在页面上设 `window.RETAINNOTE_PARTS = { from, first, rest }`，就能让短文章也按很小的段打开，每种块都会落在段的边界上。
 - 切块：`tests/incremental-sync.test.ts`。它在全部文章上随机改几千次，并按各种长度分段，结果都要和整篇切的一样。
 - 测试页：「RetainNote 功能测试」下的「超长文章：500 页 OCR」，在 RetainNote 里直接打开试。
+- 在旁边打开一本书（`wiring/side-article.ts`，右栏也是同一个编辑器，书照样只放一个窗口）：`tests/e2e/long-article-webkit.spec.ts` 的「a book beside the article open」，记下打开用了多久、来回滚动时超过 100 毫秒的帧。
 - 书的窗口：`tests/book-window.test.ts`（窗口前后的原文拼回去和原文一样）、`tests/e2e/book-window.spec.ts`（滚到底再滚回来、远处的修改存在原处、目录、读到哪）。

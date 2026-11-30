@@ -22,8 +22,8 @@ import { useActions, useShell } from './shell-state';
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
 function Heading({ title, add, label, onAdd, onSearch, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; onSearch?(): void; hidden: boolean }) {
 	return (
-		<div className="flex min-h-8 items-center justify-between pt-2 pr-[11px] pl-[15px]" hidden={hidden}>
-			<h2 className="text-[12px] font-medium text-muted-foreground">{title}</h2>
+		<div className="flex min-h-8 items-center justify-between pt-2 pr-2 pl-4" hidden={hidden}>
+			<h2 className="text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{title}</h2>
 			<span className="flex items-center gap-0.5">
 				{onSearch && (
 					<Button id="search-chats" type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={t('搜索对话')} aria-label={t('搜索对话')} onClick={onSearch}>
@@ -32,7 +32,7 @@ function Heading({ title, add, label, onAdd, onSearch, hidden }: { title: string
 				)}
 				{onAdd && (
 					<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
-						<Plus aria-hidden className="size-4" />
+						<Plus aria-hidden className="size-3.5" />
 					</Button>
 				)}
 			</span>
@@ -61,7 +61,7 @@ function Favorites() {
 	return (
 		<>
 			<Heading title={t('常用')} hidden={false} />
-			<div id="favorites" className="grid flex-none gap-px px-[7px] pb-1">
+			<div id="favorites" className="grid flex-none gap-px px-2 pb-1">
 				{favorites.map((page) => (
 					<Button
 						key={page.slug}
@@ -70,7 +70,7 @@ function Favorites() {
 						data-slug={page.slug}
 						aria-pressed={page.slug === slug}
 						draggable
-						className={cn(ROW, page.slug === dragged && 'opacity-40', over === page.slug && page.slug !== dragged && 'bg-[var(--retainnote-fill-2)]')}
+						className={cn(ROW, page.slug === dragged && 'opacity-40', over === page.slug && page.slug !== dragged && 'bg-accent')}
 						title={page.title}
 						onClick={() => act.openPage(page.slug)}
 						onContextMenu={(event) => {
@@ -96,7 +96,7 @@ function Favorites() {
 							setOver(null);
 						}}
 					>
-						{page.icon ? <span className="grid size-[18px] place-items-center text-[16px] leading-none">{page.icon}</span> : <FileText aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.75} />}
+						{page.icon ? <span className="grid size-3.5 place-items-center text-(length:--retainnote-fs-body) leading-none">{page.icon}</span> : <FileText aria-hidden className="size-3.5 text-muted-foreground" strokeWidth={1.75} />}
 						<span className="min-w-0 flex-1 truncate text-left">{page.title}</span>
 					</Button>
 				))}
@@ -118,11 +118,11 @@ function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: 
 				type="button"
 				aria-selected={selected}
 				aria-label={label}
-				className={cn('relative grid size-8 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'text-[rgb(var(--black))]' : 'text-muted-foreground hover:bg-[var(--retainnote-fill)] hover:text-foreground')}
+				className={cn('relative grid size-8 place-items-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'text-accent-foreground' : 'text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground')}
 				onClick={onClick}
 			>
-				{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-lg bg-[var(--retainnote-fill-2)]" />}
-				<Icon aria-hidden className={cn('relative size-[18px]', selected && 'fill-current')} strokeWidth={1.75} />
+				{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-md bg-accent" />}
+				<Icon aria-hidden className={cn('relative size-4', selected && 'fill-current')} strokeWidth={1.75} />
 			</button>
 		</Tip>
 	);
@@ -201,12 +201,12 @@ function useSwipe(host: { current: HTMLElement | null }, chatting: boolean, go: 
 /** The foot of the column, as Notion's workspace: the blog, the trash and the settings, in a menu. */
 function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 	const act = useActions();
-	const item = 'gap-2.5 text-xs [&_svg]:size-[15px] [&_svg]:text-muted-foreground';
+	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button id="workspace-menu" type="button" variant="ghost" className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-lg px-2 has-[>svg]:px-2 text-[14px] font-normal text-foreground hover:bg-[var(--retainnote-fill)]">
-					<span className="grid size-5 flex-none place-items-center rounded-[5px] bg-primary text-[10px] font-extrabold text-primary-foreground">C</span>
+				<Button id="workspace-menu" type="button" variant="ghost" className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover)">
+					<span className="grid size-5 flex-none place-items-center rounded-xs bg-primary text-(length:--retainnote-fs-caption) leading-none font-semibold text-primary-foreground">C</span>
 					<strong className="min-w-0 truncate font-semibold">{siteTitle}</strong>
 					<ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
 				</Button>
@@ -249,7 +249,7 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 }
 
 /** What a count says at the end of a menu line. */
-const Count = ({ n }: { n: number }) => (n > 0 ? <span className="ml-auto text-xs text-muted-foreground tabular-nums">{n}</span> : null);
+const Count = ({ n }: { n: number }) => (n > 0 ? <span className="ml-auto text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{n}</span> : null);
 
 /**
  * ⊞ at the foot, as Notion's apps button: the functions that are not pinned as rows (全部页面, 资料库, 小程序, 待看
@@ -262,7 +262,7 @@ function MoreMenu() {
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
 	const pinned = pinnedKeys(layout, list.map((entry) => entry.key));
-	const item = 'gap-2.5 text-xs [&_svg]:size-[15px] [&_svg]:text-muted-foreground';
+	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
 	// 待看 opens a popover over the foot: once the menu has closed and given the keys back, not while it does.
 	const after = useRef<(() => void) | null>(null);
 	const plugins = list.filter((entry) => !pinned.includes(entry.key));
@@ -271,8 +271,8 @@ function MoreMenu() {
 			<Tip label={t('更多功能')} side="top">
 				<DropdownMenuTrigger asChild>
 					<button id="open-apps-menu" type="button" aria-label={t('更多功能')} className={ICON_BUTTON}>
-						<LayoutGrid aria-hidden className="size-[18px]" strokeWidth={1.75} />
-						{pages.length > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-[var(--retainnote-sidebar)]" />}
+						<LayoutGrid aria-hidden className="size-4" strokeWidth={1.75} />
+						{pages.length > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-(--retainnote-sidebar)" />}
 					</button>
 				</DropdownMenuTrigger>
 			</Tip>
@@ -322,7 +322,7 @@ function MoreMenu() {
 				{plugins.length > 0 && <DropdownMenuSeparator />}
 				{plugins.map((command) => (
 					<DropdownMenuItem key={command.key} data-command={command.key} className={item} onSelect={command.run}>
-						<PluginIcon icon={command.icon} className="size-[15px] text-muted-foreground" />
+						<PluginIcon icon={command.icon} className="size-3.5 text-muted-foreground" />
 						{command.label}
 					</DropdownMenuItem>
 				))}
@@ -341,7 +341,7 @@ function PinnedRows() {
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
 	const menu = (key: string) => ({ onContextMenu: (event: MouseEvent) => functionMenu(key, event) });
 	return (
-		<div id="sidebar-pinned" className="grid gap-px px-[7px] pt-1" hidden={!keys.length}>
+		<div id="sidebar-pinned" className="grid gap-px px-2 pt-1" hidden={!keys.length}>
 			{keys.map((key) => {
 				if (key === 'table')
 					return (
@@ -367,7 +367,7 @@ function PinnedRows() {
 				if (!command) return null;
 				return (
 					<Button key={key} type="button" variant="ghost" data-command={key} className={ROW} onClick={command.run} {...menu(key)}>
-						<PluginIcon icon={command.icon} className="size-[18px] text-muted-foreground" />
+						<PluginIcon icon={command.icon} className="size-3.5 text-muted-foreground" />
 						<span className="min-w-0 flex-1 truncate text-left">{command.label}</span>
 					</Button>
 				);
@@ -394,32 +394,32 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	return (
 		<>
 			{/* The top row: 消息 (common/inbox.ts) and 新建页面, at its right, as Notion's. */}
-			<div className="flex items-center justify-end gap-0.5 px-[10px] pt-2">
+			<div className="flex items-center justify-end gap-0.5 px-2 pt-2">
 				<Inbox />
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')} onClick={act.newPage}>
-						<SquarePen aria-hidden className="size-[18px]" strokeWidth={1.75} />
+						<SquarePen aria-hidden className="size-4" strokeWidth={1.75} />
 					</button>
 				</Tip>
 			</div>
 			{/* 搜索, a box as Notion's: opens ⌘K. */}
-			<div className="px-3 pt-1.5">
-				<button id="open-search" type="button" aria-label={t('搜索')} className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--retainnote-hairline)] bg-[var(--surface)] pr-1.5 pl-2.5 text-left text-[14px] text-muted-foreground outline-none transition-colors hover:bg-[var(--surface-soft)] focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
+			<div className="px-2 pt-1.5">
+				<button id="open-search" type="button" aria-label={t('搜索')} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background pr-1.5 pl-2.5 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
 					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
-					<Kbd className="h-[20px] rounded-[5px] bg-[var(--retainnote-fill)] px-1.5 text-xs text-muted-foreground">⌘K</Kbd>
+					<Kbd className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
 				</button>
 			</div>
 			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
 			{indexing && (
-				<div id="semantic-index-progress" className="flex items-center gap-2 px-[15px] pt-1.5 text-xs text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
-					<span className="h-[3px] flex-1 overflow-hidden rounded-full bg-[var(--retainnote-fill-2)]">
+				<div id="semantic-index-progress" className="flex items-center gap-2 px-4 pt-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
+					<span className="h-[3px] flex-1 overflow-hidden rounded-full bg-accent">
 						<span className="block h-full rounded-full bg-muted-foreground/50 transition-[width]" style={{ width: `${indexing.total ? Math.round((indexing.done / indexing.total) * 100) : 0}%` }} />
 					</span>
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
 			{/* 页面 / AI 问答: the two spaces. */}
-			<div className="flex gap-0.5 px-3 pt-2" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
+			<div className="flex gap-0.5 px-2 pt-2" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
 				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
 			</div>
@@ -434,14 +434,14 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				</Pane>
 				<Pane shown={chatting} from="right" hide={!chatting && settled}>
 					<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} onSearch={act.searchChats} hidden={!chatting && settled} />
-					<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-[7px] pt-px pb-8" hidden={!chatting && settled}>
+					<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-2 pt-px pb-8" hidden={!chatting && settled}>
 						<ChatList chats={chats} chosen={chat} library={chatLibrary} />
 					</nav>
 					{/* What was just done to a conversation (deleted, archived), undoable a while: under the list, never over it. */}
 					{chatting && chatUndo && (
-						<div className="chat-undo mx-[7px] mt-1 flex h-8 flex-none items-center gap-2 rounded-md bg-[var(--retainnote-fill)] pr-1 pl-2.5 text-xs text-muted-foreground" role="status">
+						<div className="chat-undo mx-2 mt-1 flex h-8 flex-none items-center gap-2 rounded-sm bg-(--retainnote-hover) pr-1 pl-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground" role="status">
 							<span className="min-w-0 flex-1 truncate">{chatUndo.text}</span>
-							<button type="button" className="chat-undo-button flex-none rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-[var(--retainnote-fill-3)]" onClick={chatUndo.undo}>
+							<button type="button" className="chat-undo-button flex-none rounded-xs px-1.5 py-0.5 font-medium text-foreground hover:bg-(--retainnote-pressed)" onClick={chatUndo.undo}>
 								{t('撤销')}
 							</button>
 						</div>
@@ -449,12 +449,12 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				</Pane>
 			</div>
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
-			<div className="px-[7px] pb-1">
+			<div className="px-2 pb-1">
 				<Item id="open-sidebar-custom" icon={SlidersHorizontal} className="text-muted-foreground" onClick={openCustom}>
 					{t('自定义侧栏')}
 				</Item>
 			</div>
-			<div className="relative flex items-center gap-1 border-t border-[var(--retainnote-hairline)] px-[7px] py-1.5">
+			<div className="relative flex items-center gap-1 border-t border-border px-2 py-1.5">
 				<WorkspaceMenu siteTitle={siteTitle} />
 				<MoreMenu />
 				{/* 待看 opened from the ⊞ menu (or ⌘K) opens over this foot; pinned, it opens at its row. */}

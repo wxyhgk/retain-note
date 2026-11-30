@@ -120,6 +120,16 @@ export type RetainNoteEditorHost = {
 	subPage: { plan(): string | null; make(slug: string, title: string, body: string, files: string[]): Promise<boolean> };
 	/** The main editor's reading plugins (书签 in the margin, 专注模式: wiring/reading.ts); none in another editor. */
 	reading?: readonly unknown[];
+	/**
+	 * An editor of an article not the one open (beside it, wiring/side-article.ts): its pictures' sizes, its own (the
+	 * page's are the article open's, figure-block.ts `usePictureSizes`).
+	 */
+	pictureSizes?(): Record<string, [number, number]> | undefined;
+	/**
+	 * Such an editor's drawing: whatever is drawn in `draw` (its blocks made, a plugin's preview) told it is its article's
+	 * (the plugins' `ctx.retainnote.shown()`), not the article open's. Every new state the editor shows goes through it.
+	 */
+	drawing?<T>(draw: () => T): T;
 } & ArticleLinkHost &
 	CitationHost;
 
@@ -328,8 +338,21 @@ const WRITTEN_AT_A_FRAME = 40;
 
 const nextFrame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 
-/** The RetainNote's editor: Crepe with the plugins' blocks, formulas, file drops and block feel. */
-export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditorHost): RetainNoteEditor {
+/** A change the editor makes itself (an article shown anew): let through in a read-only editor (`readOnlyGuard`). */
+const OWN_CHANGE = 'retainnote-own-change';
+
+/**
+ * A read-only editor keeps its text as shown: no change of the author's goes in (a block's own buttons, a table's, a
+ * code block's editor dispatch them even where nothing can be typed); what it is shown (`mount`, `apply`) does.
+ */
+const readOnlyGuard = $prose(() => new Plugin({ filterTransaction: (tr) => !tr.docChanged || tr.getMeta(OWN_CHANGE) === true }));
+
+/**
+ * The RetainNote's editor: Crepe with the plugins' blocks, formulas, file drops and block feel. `readonly`: to read only
+ * (an article beside the one open, wiring/side-article.ts): selected and copied from, not typed in; the block handle,
+ * the slash menu and the toolbar do not show where nothing can be edited (Milkdown's own checks).
+ */
+export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditorHost, { readonly = false }: { readonly?: boolean } = {}): RetainNoteEditor {
 	clickIntoCodeBlocks(root);
 	let crepe: Crepe | null = null;
 	let mounting = false;
@@ -741,14 +764,18 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					// It comes later (undefined), once the file is read. The fork passes the fence's
 					// `lines=` and `title=` (meta) too, which the npm release's type does not know.
 					renderPreview: (language: string, content: string, apply: (value: HTMLElement) => void, meta = '') => {
-						// A plugin's code block (a widget's frame) previews as its plugin says; one changed by what its
-						// preview shows keeps it (undefined: what is shown stays), not drawn again (a frame would load again).
-						if (codeBlocks.some((code) => code.keep?.(language, content, meta))) return undefined;
-						for (const code of codeBlocks) {
-							const shown = code.preview?.(language, content, meta);
-							if (shown) return shown;
-						}
-						return filePreview(language, content, apply, meta);
+						const preview = () => {
+							// A plugin's code block (a widget's frame) previews as its plugin says; one changed by what its
+							// preview shows keeps it (undefined: what is shown stays), not drawn again (a frame would load again).
+							if (codeBlocks.some((code) => code.keep?.(language, content, meta))) return undefined;
+							for (const code of codeBlocks) {
+								const shown = code.preview?.(language, content, meta);
+								if (shown) return shown;
+							}
+							return filePreview(language, content, apply, meta);
+						};
+						// Drawn by the code block's own view, after the editor's state is shown: as its article's too.
+						return host.drawing ? host.drawing(preview) : preview();
 					},
 				},
 				[CrepeFeature.Placeholder]: {
@@ -828,7 +855,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
 		crepe.editor.use(annotationPlugins);
 		crepe.editor.use(tableCellBreaks);
-		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files) }));
+		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));
 		// Where a passage quoted from RetainPDF is: its mark (retainpdf-source.ts).
@@ -892,6 +919,10 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			.use(nextPart)
 			.use(toolbarReadsSelection)
 			.use(keptSelection);
+		if (readonly) {
+			crepe.editor.use(readOnlyGuard);
+			crepe.setReadonly(true);
+		}
 		crepe.on((listener) => {
 			// Opening the body is not an edit, nor is deciding a change under review.
 			listener.updated(() => report());
@@ -904,6 +935,16 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// its formulas, that was most of opening another article. The RetainNote does it there (scroll-anchor.ts), as Chrome
 		// does by itself: told so.
 		crepe.editor.action((ctx) => Object.assign(ctx.get(editorViewCtx).dom.style, { overflowAnchor: 'auto' }));
+		// An editor of another article than the one open: each state it shows drawn as its article's (its blocks, the
+		// plugins' previews); ProseMirror's own dispatch goes through updateState too.
+		if (host.drawing) {
+			const drawing = host.drawing;
+			crepe.editor.action((ctx) => {
+				const view = ctx.get(editorViewCtx);
+				const update = view.updateState.bind(view);
+				view.updateState = (state) => drawing(() => update(state));
+			});
+		}
 		madeWith = { blocks, commands };
 	}
 
@@ -1003,13 +1044,17 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			// The blocks of the project's plugins (plugins/*/retainnote.ts): their nodes, their slash-menu entries.
 			const blocks = await pluginBlocks();
 			const commands = await pluginSlashCommands();
-			if (crepe && madeWith && sameItems(madeWith.blocks, blocks) && sameItems(madeWith.commands, commands)) {
-				keepShown(crepe);
-				const doc = readDocument(crepe, opening);
-				const kept = inParts ? null : keptFor(key, doc);
-				if (kept) showKept(crepe, kept);
-				else showDocument(crepe, doc);
-			} else await make(blocks, commands, opening);
+			const same = Boolean(crepe && madeWith && sameItems(madeWith.blocks, blocks) && sameItems(madeWith.commands, commands));
+			// An editor drawing for an article of its own (host.drawing) is made empty, the article shown after, in its
+			// drawing: made with it, its blocks were made outside it (the editor is made over a few moments).
+			if (!same) await make(blocks, commands, host.drawing ? '' : opening);
+			if (same || host.drawing) {
+				if (same) keepShown(crepe!);
+				const doc = readDocument(crepe!, opening);
+				const kept = inParts || !same ? null : keptFor(key, doc);
+				if (kept) showKept(crepe!, kept);
+				else showDocument(crepe!, doc);
+			}
 			shownKey = key ?? null;
 			shownKeepable = !inParts && !book;
 			mounted = crepe!;
@@ -1246,6 +1291,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			// A step of its own to undo, not joined to what was typed just before.
 			if (undoable) closeHistory(tr);
 			else tr.setMeta('addToHistory', false);
+			tr.setMeta(OWN_CHANGE, true);
 			stayingPut(view, () => view.dispatch(tr));
 			// Told by the caller, who gave it: not an edit to report again.
 			reported = view.state.doc;

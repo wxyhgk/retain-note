@@ -107,29 +107,29 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 	return (
 		// What it is, its name and logo, are above the card (the 模型和账号 page's): here, the program and its use.
 		<AgentPanelCard data-testid="models-opencode" data-settings-card="opencode" icon={HardDriveDownload} title={t('程序')}>
-			<p className="text-xs leading-relaxed" role="status">
+			<p className="text-(length:--retainnote-fs-caption) leading-relaxed" role="status">
 				{status}
 				{installing?.phase === 'downloading' && installing.registry === 'npmmirror' && <span className="text-muted-foreground"> {t('（国内镜像）')}</span>}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				{shown?.installed ? (
-					<button type="button" className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted" onClick={() => void use()}>
+					<button type="button" className="rounded-md border border-input px-3 py-1.5 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover)" onClick={() => void use()}>
 						{t('在 AI 面板里用它')}
 					</button>
 				) : shown?.downloadable ? (
-					<button type="button" className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50" disabled={downloading} onClick={() => void download()}>
+					<button type="button" className="rounded-md border border-input px-3 py-1.5 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover) disabled:opacity-50" disabled={downloading} onClick={() => void download()}>
 						{downloading ? t('正在下载…') : installing?.phase === 'failed' ? t('再下载一次') : t('下载 OpenCode')}
 					</button>
 				) : (
-					<a className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted" href={shown?.site ?? 'https://opencode.ai'} target="_blank" rel="noreferrer">
+					<a className="rounded-md border border-input px-3 py-1.5 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-hover)" href={shown?.site ?? 'https://opencode.ai'} target="_blank" rel="noreferrer">
 						{t('打开 opencode.ai')}
 					</a>
 				)}
 			</div>
-			<p className="text-xs leading-relaxed text-muted-foreground">
+			<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
 				{t('模型在 AI 面板输入框下面选，名字带 free 的是免费的，哪几个免费由 OpenCode 定、会变。免费模型的提供方可能会用你发过去的内容改进模型：没发表的论文、隐私内容，换用自己的 key 或账号。')}
 			</p>
-			{said && <p className="text-xs">{said}</p>}
+			{said && <p className="text-(length:--retainnote-fs-caption)">{said}</p>}
 		</AgentPanelCard>
 	);
 }

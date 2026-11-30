@@ -14,10 +14,11 @@ import type { ArticlePayload } from '../types';
 import type { RetainNote } from './retainnote';
 
 /**
- * `shown`: the article the editor shows, or is about to (the plugins' `ctx.retainnote.shown()`); `open`: a page opened in the
+ * `shown`: the article the editor shows, or is about to (the plugins' `ctx.retainnote.shown()`; one beside it while it
+ * draws); `shownAt`: the article shown where an element is (`ctx.retainnote.shownAt`); `open`: a page opened in the
  * editor (`ctx.retainnote.pages.open`).
  */
-export function startPlugins(retainnote: RetainNote, { shown, safe, askAI, open }: { shown(): ArticlePayload | null; safe: SafeMode; askAI(text: string): void; open(slug: string): Promise<void> }): void {
+export function startPlugins(retainnote: RetainNote, { shown, shownAt, safe, askAI, open }: { shown(): ArticlePayload | null; shownAt(element: Element): string | null; safe: SafeMode; askAI(text: string): void; open(slug: string): Promise<void> }): void {
 	const { shell, session, editor, sidePanel, articleList } = retainnote;
 
 	// Those turned off (插件) are left out; if the list cannot be read, all are put in.
@@ -54,6 +55,7 @@ export function startPlugins(retainnote: RetainNote, { shown, safe, askAI, open 
 			showPanel: (key) => sidePanel.show(key),
 			askAI,
 			shown: () => shown()?.slug ?? null,
+			shownAt,
 			views: {
 				get: () => shown()?.chemistryViews ?? {},
 				save: (key, entry) => {

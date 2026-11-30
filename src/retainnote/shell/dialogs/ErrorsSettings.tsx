@@ -69,7 +69,7 @@ export function ErrorsSettings() {
 	return (
 		<div id="errors-settings" className="flex flex-col gap-4">
 			<div className="flex items-center gap-2">
-				<p className="flex-1 text-xs text-muted-foreground">{errors ? t('{count} 条，最近的在前；同一个错再出现只记次数。最多留 100 条。', { count: errors.length }) : t('正在读…')}</p>
+				<p className="flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{errors ? t('{count} 条，最近的在前；同一个错再出现只记次数。最多留 100 条。', { count: errors.length }) : t('正在读…')}</p>
 				<Button type="button" variant="outline" size="xs" disabled={!errors?.length} onClick={() => void copyAll()}>
 					{t('复制全部')}
 				</Button>
@@ -82,27 +82,27 @@ export function ErrorsSettings() {
 					const opened = open === error.key;
 					return (
 						<li key={error.key} className="page-error rounded-md border border-border">
-							<button type="button" aria-expanded={opened} className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-[var(--retainnote-fill)]" onClick={() => setOpen(opened ? null : error.key)}>
+							<button type="button" aria-expanded={opened} className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-(--retainnote-hover)" onClick={() => setOpen(opened ? null : error.key)}>
 								<ChevronRight aria-hidden className={cn('mt-0.5 size-3.5 flex-none text-muted-foreground transition-transform', opened && 'rotate-90')} />
 								<span className="grid min-w-0 flex-1 gap-0.5">
-									<span className={cn('page-error-message font-mono text-xs text-foreground', !opened && 'truncate')}>{error.message}</span>
-									<span className="text-xs text-muted-foreground">
+									<span className={cn('page-error-message font-mono text-(length:--retainnote-fs-caption) text-foreground', !opened && 'truncate')}>{error.message}</span>
+									<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">
 										{[kinds[error.kind] ?? error.kind, error.where, error.count > 1 ? t('{count} 次', { count: error.count }) : '', timeAgo(Date.parse(error.last))].filter(Boolean).join(' · ')}
 									</span>
 								</span>
 							</button>
 							{opened && (
-								<div className="grid gap-1.5 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+								<div className="grid gap-1.5 border-t border-border px-3 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 									{error.page && <span>{t('页面')}：{error.page}</span>}
 									<span>{t('第一次')}：{new Date(error.first).toLocaleString()}</span>
 									{error.agent && <span className="break-all">{t('浏览器')}：{error.agent}</span>}
-									{error.stack && <pre className="m-0 max-h-56 overflow-auto rounded-md border border-border bg-[var(--retainnote-fill)] p-2 whitespace-pre-wrap break-all font-mono text-xs text-foreground">{error.stack}</pre>}
+									{error.stack && <pre className="m-0 max-h-56 overflow-auto rounded-md border border-border bg-(--retainnote-card) p-2 whitespace-pre-wrap break-all font-mono text-(length:--retainnote-fs-caption) text-foreground">{error.stack}</pre>}
 								</div>
 							)}
 						</li>
 					);
 				})}
-				{errors?.length === 0 && <li className="px-2 py-6 text-center text-[13px] text-muted-foreground">{t('没有出错记录。')}</li>}
+				{errors?.length === 0 && <li className="px-2 py-6 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{t('没有出错记录。')}</li>}
 			</ul>
 			<Status id="errors-status" {...status} />
 		</div>

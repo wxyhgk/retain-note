@@ -57,8 +57,7 @@ test('[SET-01] Pi changes live settings in both windows, with undo and the draft
 
 		await page.locator('#side-tab-ai').click();
 		const panel = page.locator('#side-ai');
-		await panel.locator('.ai-model').click();
-		await page.locator('.ai-picker-foot-item', { hasText: '程序' }).click();
+		await panel.locator('.ai-agent').click();
 		await page.getByRole('menuitemradio', { name: 'pi', exact: true }).click();
 		const input = panel.locator('.ai-input .ProseMirror');
 		await input.fill('把正文字号调到 18，再切成暗色。');

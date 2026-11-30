@@ -14,7 +14,7 @@ function Notes({ id, children }: { id: string; children: ReactNode }) {
 		</ul>
 	);
 }
-const noteLook = 'publish-check-item grid gap-2 rounded-[5px] border-l-[3px] border-l-muted-foreground bg-muted px-2.5 py-[7px] text-xs leading-[1.55] [overflow-wrap:anywhere]';
+const noteLook = 'publish-check-item grid gap-2 rounded-sm border-l-[3px] border-l-muted-foreground bg-(--retainnote-card) px-2.5 py-[7px] text-(length:--retainnote-fs-caption) leading-[1.55] [overflow-wrap:anywhere]';
 
 /** What the check before publishing found, and what the author decides (`done`: publish all the same, or not). */
 export type PublishCheckAsk = { issues: ArticleIssue[]; done(publish: boolean): void };
@@ -42,7 +42,7 @@ export function PublishCheckDialog({ issues, done, onClose }: PublishCheckAsk & 
 			<Notes id="publish-check-list">
 				{issues.map((issue, at) => (
 					<li key={at} className={cn(noteLook, `is-${issue.severity}`, 'grid-cols-[52px_minmax(0,1fr)]', issue.severity === 'error' && 'border-l-destructive')}>
-						<span className="pt-px text-xs text-muted-foreground tabular-nums">{issue.line ? t('第 {line} 行', { line: issue.line }) : t('属性')}</span>
+						<span className="pt-px text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{issue.line ? t('第 {line} 行', { line: issue.line }) : t('属性')}</span>
 						{issue.message}
 					</li>
 				))}
@@ -122,7 +122,7 @@ export function RewindDialog({ turns, files, done, onClose }: RewindAsk & { onCl
 		>
 			{files.length > 0 && (
 				<>
-					<p className="text-xs text-muted-foreground">{t('这之后 AI 改过 {count} 个文件：', { count: files.length })}</p>
+					<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这之后 AI 改过 {count} 个文件：', { count: files.length })}</p>
 					<Notes id="rewind-files">
 						{files.map((path) => (
 							<li key={path} className={noteLook}>

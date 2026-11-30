@@ -36,18 +36,22 @@
 	--color-secondary-foreground: rgb(var(--gray-dark));
 	--color-muted: var(--surface-soft);
 	--color-muted-foreground: rgb(var(--gray));
-	--color-accent: rgb(var(--gray-light));
+	/* Hovered and chosen rows (menus, lists): a fill of the ink, as everywhere else (design.css). */
+	--color-accent: var(--retainnote-selected);
 	--color-accent-foreground: rgb(var(--black));
 	--color-destructive: var(--danger);
-	--color-border: rgb(var(--gray-light));
-	--color-input: rgb(var(--gray-light));
+	/* Lines of the ink at a low alpha, not a solid grey: right on any ground (design.css's scale). */
+	--color-border: var(--retainnote-line);
+	--color-input: var(--retainnote-line-strong);
 	--color-ring: rgb(var(--gray));
 	--font-sans: var(--font-text);
 	/* design.css's corners and shadows: a control's, a pop-up's (a menu holds rows 4px in, so 12 round 8), a dialog's. */
-	--radius-sm: 6px;
-	--radius-md: 8px;
-	--radius-lg: 12px;
-	--radius-xl: 16px;
+	--radius-xs: var(--retainnote-radius-xs);
+	--radius-sm: var(--retainnote-radius-sm);
+	--radius-md: var(--retainnote-radius-md);
+	--radius-lg: var(--retainnote-radius-lg);
+	--radius-xl: var(--retainnote-radius-xl);
+	--radius-2xl: var(--retainnote-radius-xl);
 	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
 	--shadow-sm: var(--retainnote-shadow-sm);
 	--shadow-md: var(--retainnote-shadow-pop);
@@ -137,6 +141,15 @@
 
 :where([data-ui]) [hidden]:where(:not([hidden='until-found'])):not(:where([data-host], [data-host] *)) {
 	display: none !important;
+}
+
+/*
+ * Tailwind's transitions (transition-colors…) at design.css's pace, not its own 150ms: feedback, settling. Sizes of
+ * text are design.css's too, written `text-(length:--retainnote-fs-ui)` (a class Tailwind and cn() know as a size).
+ */
+:where([data-ui]) {
+	--default-transition-duration: var(--retainnote-dur-fast);
+	--default-transition-timing-function: var(--retainnote-ease);
 }
 
 /* Tailwind's utilities and the pop-ups' look: in [data-ui] (a utility's class is the shell's only; those in [data-host] too,

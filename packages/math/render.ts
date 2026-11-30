@@ -12,10 +12,27 @@ export type MathRenderResult = {
 };
 
 let macros: Record<string, string> = {};
+/** An editor's own (one beside the article open shows another article): by its element, marked `data-macros`. */
+const owned = new WeakMap<Element, Record<string, string>>();
 
-/** The macros the formulas drawn from now on use (`mergeMacros`: the site's, then the article's). */
-export function useMacros(next: Record<string, string>): void {
-	macros = next;
+/**
+ * The macros the formulas drawn from now on use (`mergeMacros`: the site's, then the article's); with `root` (an editor's
+ * element), those of the formulas drawn in it, whatever the others use (`macrosAt`): each editor its own article's.
+ */
+export function useMacros(next: Record<string, string>, root?: Element): void {
+	if (!root) {
+		macros = next;
+		return;
+	}
+	owned.set(root, next);
+	root.setAttribute('data-macros', '');
+}
+
+/** The macros of a formula drawn at `node` (in an editor): its editor's own (`useMacros` with a root), else the page's. */
+export function macrosAt(node: Node | null | undefined): Record<string, string> {
+	const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+	const root = element?.closest('[data-macros]');
+	return (root && owned.get(root)) ?? macros;
 }
 
 /** The macros formulas use now: the site's, then the article's. */
@@ -54,8 +71,9 @@ const markOptions = {
  * `\label`s are dropped and `\eqref`s shown from `labels` (`equations.mjs`). Its parts are put in place without
  * positioning where they can be (`flat-formulas.mjs`): the same look, no layer each in WebKit. Without its MathML
  * (`mathml`: with it): the editor took it out of every formula drawn (the caret went into it), after KaTeX made it.
+ * `macros`: the page's unless given (an editor's own, `macrosAt`).
  */
-export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false, mathml = false }: { marks?: boolean; mathml?: boolean } = {}): MathRenderResult {
+export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false, mathml = false, macros = currentMacros() as Record<string, string> }: { marks?: boolean; mathml?: boolean; macros?: Record<string, string> } = {}): MathRenderResult {
 	const source = prepareFormula(latex, labels);
 	const options = { ...katexOptions, ...(marks ? markOptions : {}), output: mathml ? 'htmlAndMathml' : 'html' } as const;
 	try {

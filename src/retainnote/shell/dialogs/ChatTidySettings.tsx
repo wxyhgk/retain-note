@@ -67,7 +67,7 @@ export function ChatTidySettings() {
 	return (
 		<div id="chat-tidy-settings" className="grid gap-5">
 			<section className="grid gap-1">
-				<p id="chat-tidy-model" className={cn('px-2 text-xs leading-normal text-muted-foreground', !shown.model && 'text-foreground')}>
+				<p id="chat-tidy-model" className={cn('px-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground', !shown.model && 'text-foreground')}>
 					{using}
 				</p>
 				<Row id="chat-tidy-title" title={t('自动起标题')} about={t('对话停下半小时后，起一个一眼能认出来的标题（像「HF 推导：SCF 收敛问题」）。你自己改过名字的不动；AI 起的你随时能改。')}>
@@ -77,7 +77,7 @@ export function ChatTidySettings() {
 					<Switch checked={shown.file} aria-label={t('自动归类')} onCheckedChange={(file) => change({ file })} />
 				</Row>
 				{shown.file && (
-					<label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+					<label className="flex items-center gap-2 px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 						{t('归类时')}
 						<NativeSelect id="chat-tidy-mode" size="sm" value={shown.mode} onChange={(event) => change({ mode: event.target.value as TidyShown['mode'] })}>
 							<NativeSelectOption value="move">{t('直接放')}</NativeSelectOption>
@@ -93,29 +93,29 @@ export function ChatTidySettings() {
 			<section className="grid gap-2 border-t border-border pt-5">
 				<div className="flex flex-wrap items-center gap-2 px-2">
 					<span className="grid min-w-0 flex-1 gap-0.5">
-						<strong className="text-[13px] font-semibold text-accent-foreground">{t('现在整理所有对话')}</strong>
-						<span id="chat-tidy-run-line" className={cn('text-xs leading-normal text-muted-foreground', run?.state === 'failed' && 'is-error text-destructive')}>
+						<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{t('现在整理所有对话')}</strong>
+						<span id="chat-tidy-run-line" className={cn('text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground', run?.state === 'failed' && 'is-error text-destructive')}>
 							{runLine(run)}
 						</span>
 					</span>
 					{shown.running ? (
-						<Button id="chat-tidy-stop" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => void stopTidy().then(setShown, (error: unknown) => failed(error, t('没能停下')))}>
+						<Button id="chat-tidy-stop" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-(length:--retainnote-fs-caption)" onClick={() => void stopTidy().then(setShown, (error: unknown) => failed(error, t('没能停下')))}>
 							{t('停下')}
 						</Button>
 					) : (
-						<Button id="chat-tidy-run" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={!shown.model || (!shown.title && !shown.file)} onClick={() => void runTidy().then(setShown, (error: unknown) => failed(error, t('没能开始')))}>
+						<Button id="chat-tidy-run" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-(length:--retainnote-fs-caption)" disabled={!shown.model || (!shown.title && !shown.file)} onClick={() => void runTidy().then(setShown, (error: unknown) => failed(error, t('没能开始')))}>
 							{t('现在整理')}
 						</Button>
 					)}
 				</div>
 				{shown.running && run && (
-					<div className="mx-2 h-1 overflow-hidden rounded-full bg-[var(--retainnote-fill-2)]" role="progressbar" aria-valuemin={0} aria-valuemax={run.total} aria-valuenow={run.done}>
+					<div className="mx-2 h-1 overflow-hidden rounded-full bg-accent" role="progressbar" aria-valuemin={0} aria-valuemax={run.total} aria-valuenow={run.done}>
 						<div className="h-full bg-foreground transition-[width]" style={{ width: `${run.total ? Math.round((run.done / run.total) * 100) : 0}%` }} />
 					</div>
 				)}
-				<p className="px-2 text-xs leading-normal text-muted-foreground">{t('把还没整理过的对话一个一个交给模型：起标题、归类（按上面的设置）。一个一个来，中间停一下；停下后再点会接着整理剩下的。')}</p>
+				<p className="px-2 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('把还没整理过的对话一个一个交给模型：起标题、归类（按上面的设置）。一个一个来，中间停一下；停下后再点会接着整理剩下的。')}</p>
 				{lastError && (
-					<p id="chat-tidy-error" className="is-error px-2 text-xs leading-normal text-destructive">
+					<p id="chat-tidy-error" className="is-error px-2 text-(length:--retainnote-fs-caption) leading-normal text-destructive">
 						{t('最近一次出错：{error}', { error: lastError.text })}
 					</p>
 				)}
@@ -128,10 +128,10 @@ export function ChatTidySettings() {
 /** A setting: its name and what it does on the left, its switch on the right. */
 function Row({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
 	return (
-		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-md px-2 py-2.5 hover:bg-muted">
+		<div id={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)">
 			<div className="grid min-w-0 gap-0.5">
-				<strong className="text-[13px] font-semibold text-accent-foreground">{title}</strong>
-				<span className="text-xs leading-normal text-muted-foreground">{about}</span>
+				<strong className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</strong>
+				<span className="text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{about}</span>
 			</div>
 			<span className="pt-0.5">{children}</span>
 		</div>

@@ -4,23 +4,23 @@
 	gap: 8px;
 	margin-inline: 0;
 	padding: 12px;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 8px;
-	background: var(--surface-soft);
+	border: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 8px);
+	background: var(--retainnote-card, var(--surface-soft));
 	color: rgb(var(--gray-dark));
 }
 .note-compare p, .compare-rmsd, .compare-legend { margin: 0; overflow-wrap: anywhere; }
 .note-compare button, .compare-bonds button {
 	padding: 4px 8px;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 5px;
+	border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 5px);
 	background: var(--surface);
 	color: inherit;
 	font: inherit;
 	cursor: pointer;
 }
 .note-compare button:hover, .compare-bonds button:hover, .compare-bonds button[aria-pressed='true'] {
-	background: var(--surface-hover);
+	background: var(--retainnote-hover, var(--surface-hover));
 	border-color: rgb(var(--gray));
 }
 .compare-rmsd { font-variant-numeric: tabular-nums; }
@@ -30,17 +30,17 @@
 	height: clamp(210px, 40vh, 340px);
 	margin: 8px 0 4px;
 	overflow: hidden;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 8px;
+	border: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 8px);
 	background: var(--surface);
 }
 .compare-layer { position: absolute; inset: 0; filter: grayscale(1); }
 .compare-layer:focus-within { outline: 2px solid rgb(var(--gray)); outline-offset: -2px; }
 .compare-ghost { pointer-events: none; mix-blend-mode: multiply; opacity: 0.62; }
 html[data-theme='dark'] .compare-ghost { mix-blend-mode: screen; }
-.compare-legend { color: rgb(var(--gray)); font-size: 13px; }
+.compare-legend { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui, 13px); }
 .compare-error { color: var(--danger); }
 .compare-bonds { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .compare-bonds caption { margin-bottom: 4px; text-align: left; font-weight: 600; }
-.compare-bonds th, .compare-bonds td { padding: 5px 6px; border-bottom: 1px solid rgb(var(--gray-light)); text-align: right; }
+.compare-bonds th, .compare-bonds td { padding: 5px 6px; border-bottom: 1px solid var(--retainnote-line, rgb(var(--gray-light))); text-align: right; }
 .compare-bonds th:first-child { text-align: left; }

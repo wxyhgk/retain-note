@@ -8,7 +8,8 @@ import { OpenContext, POP, useOpenState } from "@retainnote/ui/motion"
 /**
  * shadcn/ui's Tooltip (Radix): words for a button that is only an icon, shown a moment after the pointer rests on it
  * or it is focused by the keyboard, gone with Esc. Each with a provider of its own, as shadcn's is. Springing in and
- * out with motion (ui/motion.tsx).
+ * out with motion (ui/motion.tsx). Ink on the page, as Notion's and codeg's: the ink's ground and white words in the
+ * light, a raised gray with its ring in the dark (not a white one: a light patch glares there); a row's corner (6), 12px.
  */
 function TooltipProvider({
   delayDuration = 300,
@@ -62,7 +63,7 @@ function TooltipContent({
             data-slot="tooltip-content"
             sideOffset={sideOffset}
             className={cn(
-              "z-[70] w-fit max-w-64 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-2 py-1 text-xs text-balance text-background",
+              "z-[70] w-fit max-w-64 origin-(--radix-tooltip-content-transform-origin) rounded-sm bg-foreground px-2 py-1 text-(length:--retainnote-fs-caption) leading-[18px] font-medium text-balance text-background dark:bg-popover dark:text-foreground dark:shadow-(--retainnote-shadow-pop)",
               className
             )}
             {...props}

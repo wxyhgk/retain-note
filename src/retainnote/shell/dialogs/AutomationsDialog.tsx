@@ -128,33 +128,33 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 					const last = task.runs[0];
 					const model = task.options.model ? ` · ${task.options.model}` : '';
 					return (
-						<li key={task.id} className="automation grid gap-1 rounded-md px-2 py-2 hover:bg-muted/60" data-automation={task.id}>
+						<li key={task.id} className="automation grid gap-1 rounded-sm px-2 py-2 hover:bg-(--retainnote-hover)" data-automation={task.id}>
 							<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
 								<button type="button" className="grid min-w-0 gap-0.5 text-left" aria-expanded={shownRuns === task.id} title={t('运行记录')} onClick={() => setShownRuns(shownRuns === task.id ? null : task.id)}>
 									<span className="flex items-baseline gap-2">
-										<span className="automation-name truncate text-[13px] font-medium text-accent-foreground">{task.name}</span>
-										<span className="flex-none text-xs text-muted-foreground">{`${describeRule(task.rule)} · ${agentName(task.agent)}${model}`}</span>
+										<span className="automation-name truncate text-(length:--retainnote-fs-ui) font-medium text-accent-foreground">{task.name}</span>
+										<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{`${describeRule(task.rule)} · ${agentName(task.agent)}${model}`}</span>
 									</span>
-									<span className="automation-when truncate text-xs text-muted-foreground">
+									<span className="automation-when truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
 										{task.enabled ? t('下次：{time}', { time: at(task.nextRunAt) }) : t('已暂停')}
 										{last && ` · ${t('上次：{time} {status}', { time: at(last.started), status: STATUS[last.status]() })}`}
 									</span>
 								</button>
 								<span className="flex flex-none gap-1">
-									<Button type="button" variant="outline" size="sm" className="automation-run h-7 px-2 text-xs" disabled={task.running} onClick={() => void act(() => runAutomation(task.id), t('已开始：打开运行记录看它'))}>
+									<Button type="button" variant="outline" size="sm" className="automation-run h-7 px-2 text-(length:--retainnote-fs-caption)" disabled={task.running} onClick={() => void act(() => runAutomation(task.id), t('已开始：打开运行记录看它'))}>
 										{t('立即运行')}
 									</Button>
-									<Button type="button" variant="ghost" size="sm" className="automation-pause h-7 px-2 text-xs" onClick={() => void act(() => pauseAutomation(task.id, task.enabled))}>
+									<Button type="button" variant="ghost" size="sm" className="automation-pause h-7 px-2 text-(length:--retainnote-fs-caption)" onClick={() => void act(() => pauseAutomation(task.id, task.enabled))}>
 										{task.enabled ? t('暂停') : t('继续')}
 									</Button>
-									<Button type="button" variant="ghost" size="sm" className="automation-edit h-7 px-2 text-xs" onClick={() => setEditing({ id: task.id, asked: { name: task.name, prompt: task.prompt, agent: task.agent, options: task.options, rule: task.rule, reuse: task.reuse } })}>
+									<Button type="button" variant="ghost" size="sm" className="automation-edit h-7 px-2 text-(length:--retainnote-fs-caption)" onClick={() => setEditing({ id: task.id, asked: { name: task.name, prompt: task.prompt, agent: task.agent, options: task.options, rule: task.rule, reuse: task.reuse } })}>
 										{t('改')}
 									</Button>
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										className="automation-delete h-7 px-2 text-xs"
+										className="automation-delete h-7 px-2 text-(length:--retainnote-fs-caption)"
 										onClick={() => {
 											if (!window.confirm(t('删除定时任务「{name}」？\n它的运行记录也会删掉；它说过话的对话还在。', { name: task.name }))) return;
 											void act(() => deleteAutomation(task.id));
@@ -181,18 +181,18 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 
 /** A task's runs, the latest first: when, why, how it went; its conversation, opened in the AI panel. */
 function Runs({ task, open }: { task: Automation; open(id: string): void }) {
-	if (!task.runs.length) return <p className="automation-runs pl-1 text-xs text-muted-foreground">{t('还没运行过')}</p>;
+	if (!task.runs.length) return <p className="automation-runs pl-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没运行过')}</p>;
 	return (
 		<ol className="automation-runs grid gap-px border-l border-border pl-3" aria-label={t('运行记录')}>
 			{task.runs.map((run) => (
-				<li key={run.id} className="automation-run-entry grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-0.5 text-xs" data-status={run.status}>
+				<li key={run.id} className="automation-run-entry grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-0.5 text-(length:--retainnote-fs-caption)" data-status={run.status}>
 					<span className="min-w-0 truncate text-muted-foreground">
 						<span className={cn('mr-2 font-medium', run.status === 'failed' ? 'text-destructive' : 'text-foreground')}>{STATUS[run.status]()}</span>
 						{`${at(run.started)} · ${runWhy(run)}`}
 						{run.error && <span title={run.error}>{` · ${run.error}`}</span>}
 					</span>
 					{run.conversationId && (
-						<button type="button" className="automation-open-chat flex-none text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => open(run.conversationId!)}>
+						<button type="button" className="automation-open-chat flex-none text-(length:--retainnote-fs-caption) text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => open(run.conversationId!)}>
 							{t('打开对话')}
 						</button>
 					)}
@@ -202,7 +202,7 @@ function Runs({ task, open }: { task: Automation; open(id: string): void }) {
 	);
 }
 
-const fieldLook = 'grid gap-1 text-xs text-muted-foreground';
+const fieldLook = 'grid gap-1 text-(length:--retainnote-fs-caption) text-muted-foreground';
 const two = (value: number) => String(value).padStart(2, '0');
 
 /** A task's name, what the AI is told, when, which AI and model, which conversation; saved or given up. */
@@ -228,7 +228,7 @@ function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: A
 				{t('让 AI 做什么')}
 				<textarea
 					id="automation-prompt"
-					className="min-h-24 rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring"
+					className="min-h-24 rounded-md border border-input bg-transparent px-3 py-2 text-(length:--retainnote-fs-body) text-foreground outline-none focus-visible:border-ring"
 					value={asked.prompt}
 					placeholder={t('比如「看看 ChemRxiv 和 arXiv 上昨天以来关于过渡态搜索的新论文，挑出值得读的，每篇一两句话说为什么」')}
 					onChange={(event) => setAsked({ ...asked, prompt: event.target.value })}
@@ -290,7 +290,7 @@ function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: A
 								key={day}
 								type="button"
 								aria-pressed={on}
-								className={cn('automation-weekday size-8 rounded-md border text-xs', on ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:bg-muted')}
+								className={cn('automation-weekday size-8 rounded-md border text-(length:--retainnote-fs-caption)', on ? 'border-foreground bg-foreground text-background' : 'border-input text-muted-foreground hover:bg-(--retainnote-hover)')}
 								onClick={() => setRule({ ...rule, weekdays: on ? (rule.weekdays ?? []).filter((entry) => entry !== day) : [...(rule.weekdays ?? []), day] })}
 							>
 								{names[day]}
@@ -299,7 +299,7 @@ function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: A
 					})}
 				</div>
 			)}
-			{rule.unit === 'monthly' && (rule.monthDays?.[0] ?? 1) > 28 && <p className="text-xs text-muted-foreground">{t('没有这一天的月份，在那个月的最后一天运行。')}</p>}
+			{rule.unit === 'monthly' && (rule.monthDays?.[0] ?? 1) > 28 && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有这一天的月份，在那个月的最后一天运行。')}</p>}
 			<div className="grid grid-cols-2 gap-3">
 				<label className={fieldLook}>
 					{t('AI')}
@@ -323,15 +323,15 @@ function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: A
 							))}
 						</NativeSelect>
 					) : (
-						<span className="flex h-8 items-center text-xs">{asked.options.model ?? t('它默认的')}</span>
+						<span className="flex h-8 items-center text-(length:--retainnote-fs-caption)">{asked.options.model ?? t('它默认的')}</span>
 					)}
 				</label>
 			</div>
-			<label className="flex items-center gap-2 text-xs text-muted-foreground">
+			<label className="flex items-center gap-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 				<input id="automation-fresh" type="checkbox" checked={!asked.reuse} onChange={(event) => setAsked({ ...asked, reuse: !event.target.checked })} />
 				{t('每次新开一个对话（默认每次接着同一个对话说，AI 记得上次说了什么）')}
 			</label>
-			<p className="text-xs text-muted-foreground">{t('{rule}运行。AI 在你的笔记文件夹里做事，和在 AI 面板里一样；要你点头的事（运行命令这类）会等你在对话里回答。', { rule: describeRule(rule) })}</p>
+			<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('{rule}运行。AI 在你的笔记文件夹里做事，和在 AI 面板里一样；要你点头的事（运行命令这类）会等你在对话里回答。', { rule: describeRule(rule) })}</p>
 			<Status id="automation-form-status" text={error} error={Boolean(error)} />
 			<Actions>
 				<Button type="button" variant="outline" size="sm" onClick={onCancel}>

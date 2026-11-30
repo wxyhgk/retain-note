@@ -77,13 +77,15 @@ function readUnfolded(): Unfolded {
 	return was;
 }
 
-/** How far in each folder's lines are. */
-const STEP = 18;
-const ROW = 'group/row relative flex h-[29px] w-full cursor-default items-center gap-1.5 rounded-md pr-2 text-left text-[13px] text-foreground outline-none select-none hover:bg-[var(--retainnote-fill)] focus-visible:bg-[var(--retainnote-fill)] focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
+/** How far in each folder's lines are: as the page tree's and the files' (16px a level). */
+const STEP = 16;
+/** A line, as the left column's other rows (SidebarButtons.tsx ROW): 32px, 6px round, hovered and chosen alike. */
+const ROW = 'group/row relative flex h-8 w-full cursor-default items-center gap-2 rounded-sm pr-2 text-left text-(length:--retainnote-fs-body) text-foreground outline-none select-none hover:bg-(--retainnote-hover) focus-visible:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
 /** The place a drag would go: lit, and (fainter) what is in it. */
-const LIT = 'bg-[var(--retainnote-fill-2)] shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-[var(--retainnote-fill-2)]';
-const WITHIN = 'bg-[var(--retainnote-fill)]';
-const CHOSEN = 'is-chosen bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] hover:bg-[color-mix(in_srgb,var(--accent)_16%,var(--surface))]';
+const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
+const WITHIN = 'bg-(--retainnote-hover)';
+/** Chosen with others (⌘-click, ⇧-click): the strongest of the fills, as the page tree's. */
+const CHOSEN = 'is-chosen bg-(--retainnote-pressed) hover:bg-(--retainnote-pressed)';
 
 /** What a line is called (read aloud; the drag's label). */
 function nameOf(item: ShelfItem): string {
@@ -425,8 +427,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 			const count = !open || item.part === 'loose' || item.part === 'archived' ? item.count : undefined;
 			const label = nameOf(item);
 			return (
-				<div key={key} {...common} onClick={click} data-part={item.part} className={cn('chat-part group/part mt-1.5 flex h-7 flex-none items-center rounded-md pr-1 pl-2 outline-none first:mt-0 focus-visible:bg-[var(--retainnote-fill)]', lighting)}>
-					<span className="chat-part-title flex h-full min-w-0 flex-1 items-center gap-1 text-left text-xs font-medium text-muted-foreground group-hover/part:text-foreground">
+				<div key={key} {...common} onClick={click} data-part={item.part} className={cn('chat-part group/part mt-1.5 flex h-7 flex-none items-center rounded-sm pr-1 pl-2 outline-none first:mt-0 focus-visible:bg-(--retainnote-hover)', lighting)}>
+					<span className="chat-part-title flex h-full min-w-0 flex-1 items-center gap-1 text-left text-(length:--retainnote-fs-caption) font-medium text-muted-foreground group-hover/part:text-foreground">
 						<span className="truncate">{count === undefined ? label : t('{title}（{count}）', { title: label, count })}</span>
 						{/* Folded: the chevron always there, so a folded part never looks empty. */}
 						<ChevronRight aria-hidden className={cn('size-3 flex-none opacity-0 transition-transform group-hover/part:opacity-100', open && 'rotate-90', !open && 'opacity-100')} />
@@ -435,7 +437,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						<button
 							type="button"
 							tabIndex={-1}
-							className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/part:opacity-100 hover:bg-[var(--retainnote-fill-2)] hover:text-foreground focus-visible:opacity-100"
+							className="grid size-6 place-items-center rounded-xs text-muted-foreground opacity-0 group-hover/part:opacity-100 hover:bg-(--retainnote-pressed) hover:text-foreground focus-visible:opacity-100"
 							title={t('新建文件夹')}
 							aria-label={t('新建文件夹')}
 							onClick={(event) => {
@@ -453,7 +455,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		if (item.kind === 'earlier' || item.kind === 'quiet') {
 			const open = instance.isExpanded();
 			return (
-				<div key={key} {...common} onClick={click} className={cn(item.kind === 'earlier' ? 'chat-earlier' : 'chat-quiet', ROW, 'gap-1 text-[12.5px] text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 6 + depth * STEP }}>
+				<div key={key} {...common} onClick={click} className={cn(item.kind === 'earlier' ? 'chat-earlier' : 'chat-quiet', ROW, 'gap-1 text-(length:--retainnote-fs-ui) text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 6 + depth * STEP }}>
 					<ChevronRight aria-hidden className={cn('size-3.5 flex-none transition-transform', open && 'rotate-90')} />
 					<span className="truncate">{nameOf(item)}</span>
 				</div>
@@ -462,7 +464,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 
 		if (item.kind === 'empty' || item.kind === 'add-folder') {
 			return (
-				<div key={key} {...common} onClick={click} className={cn(ROW, item.kind === 'empty' ? 'chat-folder-empty h-[26px] text-xs text-muted-foreground/80 hover:bg-transparent' : 'chat-add-folder gap-2 text-[12.5px] text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 8 + depth * STEP }}>
+				<div key={key} {...common} onClick={click} className={cn(ROW, item.kind === 'empty' ? 'chat-folder-empty h-7 text-(length:--retainnote-fs-caption) text-muted-foreground/80 hover:bg-transparent' : 'chat-add-folder gap-2 text-(length:--retainnote-fs-ui) text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 8 + depth * STEP }}>
 					{item.kind === 'add-folder' && <FolderPlus aria-hidden className="size-4 flex-none" />}
 					<span className="truncate">{nameOf(item)}</span>
 				</div>
@@ -471,7 +473,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 
 		if (item.kind === 'new-folder') {
 			return (
-				<div key={key} {...common} className={cn(ROW, 'gap-1.5 bg-[var(--retainnote-fill)] pr-1.5 hover:bg-[var(--retainnote-fill)]')} style={{ paddingLeft: 6 + depth * STEP + 18 }}>
+				<div key={key} {...common} className={cn(ROW, 'gap-1.5 bg-(--retainnote-hover) pr-1.5 hover:bg-(--retainnote-hover)')} style={{ paddingLeft: 6 + depth * STEP + 18 }}>
 					<Folder aria-hidden className="size-4 flex-none text-muted-foreground" />
 					{instance.isRenaming() && <NameInput instance={instance} label={t('新文件夹的名字')} className="chat-folder-name" />}
 				</div>
@@ -504,7 +506,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 					data-folder={folder.id}
 					aria-label={node.count ? t('{name}（{count} 个对话）', { name: folder.name, count: node.count }) : folder.name}
 					title={node.path}
-					className={cn('chat-folder-row', ROW, 'gap-1', naming && 'bg-[var(--retainnote-fill)]', lighting)}
+					className={cn('chat-folder-row', ROW, 'gap-1', naming && 'bg-(--retainnote-hover)', lighting)}
 					style={{ paddingLeft: 6 + depth * STEP }}
 					onContextMenu={(event) => {
 						event.preventDefault();
@@ -526,13 +528,13 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 									if (!dot) return null;
 									return <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-foreground', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />;
 								})()}
-								{node.count > 0 && <span className="chat-folder-count text-xs text-muted-foreground tabular-nums">{node.count}</span>}
+								{node.count > 0 && <span className="chat-folder-count text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{node.count}</span>}
 							</span>
 							<span className="hidden flex-none items-center group-hover/row:flex">
 								<button
 									type="button"
 									tabIndex={-1}
-									className="grid size-5 place-items-center rounded-[5px] text-muted-foreground hover:bg-[var(--retainnote-fill-3)] hover:text-foreground"
+									className="grid size-5 place-items-center rounded-xs text-muted-foreground hover:bg-(--retainnote-pressed) hover:text-foreground"
 									title={t('在这里新建对话')}
 									aria-label={t('在「{name}」里新建对话', { name: folder.name })}
 									onClick={(event) => {
@@ -546,7 +548,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 								<button
 									type="button"
 									tabIndex={-1}
-									className="grid size-5 place-items-center rounded-[5px] text-muted-foreground hover:bg-[var(--retainnote-fill-3)] hover:text-foreground"
+									className="grid size-5 place-items-center rounded-xs text-muted-foreground hover:bg-(--retainnote-pressed) hover:text-foreground"
 									title={t('更多操作')}
 									aria-label={t('{name} 的更多操作', { name: folder.name })}
 									onClick={(event) => {
@@ -590,9 +592,9 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 				}}
 				data-chat={chat.id}
 				title={[chat.title || t('新对话'), chat.agent.name, path && when(chat.updated)].filter(Boolean).join(' · ')}
-				className={cn('chat-row flex flex-col rounded-md outline-none focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', chat.id === shown && 'active', chosen && CHOSEN, lighting)}
+				className={cn('chat-row flex flex-col rounded-sm outline-none focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', chat.id === shown && 'active', chosen && CHOSEN, lighting)}
 			>
-				<div className={cn(ROW, 'focus-visible:shadow-none', chat.id === shown && 'bg-[var(--retainnote-fill-2)] hover:bg-[var(--retainnote-fill-2)]', (chosen || lit || within) && 'bg-transparent hover:bg-transparent')} style={{ paddingLeft: 8 + depth * STEP }}>
+				<div className={cn(ROW, 'focus-visible:shadow-none', chat.id === shown && 'bg-accent hover:bg-accent', (chosen || lit || within) && 'bg-transparent hover:bg-transparent')} style={{ paddingLeft: 8 + depth * STEP }}>
 					{/* Which AI it is with (as Vibex's list shows it): small, grey as the words (ai-panel.css), its name on hover. */}
 					<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
 					{naming ? (
@@ -602,41 +604,41 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 					)}
 					{/* The conversation words from the author's phone go to (server/notify/qq-link.mjs). */}
 					{placed?.channel === 'qq' && !naming && (
-						<span className="chat-row-qq flex-none rounded-[4px] border border-border px-1 text-xs leading-4 font-medium text-muted-foreground" title={t('在手机 QQ 上和机器人说的话都发到这个对话')}>
+						<span className="chat-row-qq flex-none rounded-xs border border-border px-1 text-(length:--retainnote-fs-caption) leading-4 font-medium text-muted-foreground" title={t('在手机 QQ 上和机器人说的话都发到这个对话')}>
 							QQ
 						</span>
 					)}
 					{byAi && !naming && (
-						<span className="chat-row-ai flex-none rounded-[4px] bg-[var(--retainnote-fill-2)] px-1 text-xs leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
+						<span className="chat-row-ai flex-none rounded-xs bg-accent px-1 text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
 							{t('AI 放的')}
 						</span>
 					)}
 					{/* Words written to it, not sent (common/chat-drafts.ts). */}
 					{!naming && chat.id !== shown && hasDraft(chat.id) && (
-						<span className="chat-row-draft flex-none text-xs text-muted-foreground" title={t('写了还没发的话')}>
+						<span className="chat-row-draft flex-none text-(length:--retainnote-fs-caption) text-muted-foreground" title={t('写了还没发的话')}>
 							{t('草稿')}
 						</span>
 					)}
 					{/* Where it is (chat-status.ts: waiting for the author, at work, failed, done unseen), or where it is kept (when out
 					    of its folder: pinned, archived, found), or when. */}
 					{naming ? null : status ? (
-						<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-xs', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive')}>
+						<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption)', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive')}>
 							{status !== 'working' && <span aria-hidden className={cn('size-1.5 rounded-full bg-current', (status === 'approval' || status === 'input') && 'size-2')} />}
 							{STATUS_WORDS[status]()}
 						</span>
 					) : path ? (
-						<span className="chat-row-folder max-w-[45%] flex-none truncate text-xs text-muted-foreground">{path}</span>
+						<span className="chat-row-folder max-w-[45%] flex-none truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{path}</span>
 					) : (
-						<span className="chat-row-when flex-none text-xs text-muted-foreground tabular-nums">{when(chat.updated)}</span>
+						<span className="chat-row-when flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{when(chat.updated)}</span>
 					)}
 				</div>
 				{suggest && suggested && (
-					<div className="chat-row-suggest flex items-center gap-1.5 pr-2 pb-1 text-xs text-muted-foreground" style={{ paddingLeft: 8 + depth * STEP + 4 }} title={suggest.why}>
+					<div className="chat-row-suggest flex items-center gap-1.5 pr-2 pb-1 text-(length:--retainnote-fs-caption) text-muted-foreground" style={{ paddingLeft: 8 + depth * STEP + 4 }} title={suggest.why}>
 						<span className="min-w-0 flex-1 truncate">{t('放进 {folder}？', { folder: suggested })}</span>
-						<button type="button" tabIndex={-1} className="chat-suggest-accept flex-none rounded px-1 text-foreground hover:bg-[var(--retainnote-fill-2)]" onClick={(event) => answer(event, true)}>
+						<button type="button" tabIndex={-1} className="chat-suggest-accept flex-none rounded-xs px-1 text-foreground hover:bg-accent" onClick={(event) => answer(event, true)}>
 							{t('放进')}
 						</button>
-						<button type="button" tabIndex={-1} className="chat-suggest-dismiss flex-none rounded px-1 hover:bg-[var(--retainnote-fill-2)]" onClick={(event) => answer(event, false)}>
+						<button type="button" tabIndex={-1} className="chat-suggest-dismiss flex-none rounded-xs px-1 hover:bg-accent" onClick={(event) => answer(event, false)}>
 							{t('不用')}
 						</button>
 					</div>
@@ -655,8 +657,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 	return (
 		<div className="chat-library">
 			{/* The filter: titles, folders' names and paths; at the top as the list scrolls. */}
-			<div className="sticky top-0 z-10 -mx-[7px] mb-1 bg-[var(--retainnote-sidebar)] px-[7px] pb-1">
-				<div className="relative flex h-7 items-center rounded-md bg-[var(--retainnote-fill)] px-2 text-muted-foreground focus-within:bg-[var(--retainnote-fill-2)]">
+			<div className="sticky top-0 z-10 -mx-2 mb-1 bg-(--retainnote-sidebar) px-2 pb-1">
+				<div className="relative flex h-7 items-center rounded-md bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:bg-accent">
 					<Search aria-hidden className="size-3.5 flex-none" />
 					<input
 						id="chat-filter"
@@ -664,7 +666,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						value={query}
 						placeholder={t('搜对话或文件夹…')}
 						aria-label={t('搜对话或文件夹')}
-						className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+						className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-(length:--retainnote-fs-ui) text-foreground outline-none placeholder:text-muted-foreground"
 						onChange={(event) => setQuery(event.target.value)}
 						onKeyDown={(event) => {
 							if (event.nativeEvent.isComposing) return;
@@ -685,7 +687,7 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						}}
 					/>
 					{filtering && (
-						<button type="button" className="grid size-5 place-items-center rounded-[5px] hover:bg-[var(--retainnote-fill-3)] hover:text-foreground" aria-label={t('清除')} onClick={() => setQuery('')}>
+						<button type="button" className="grid size-5 place-items-center rounded-xs hover:bg-(--retainnote-pressed) hover:text-foreground" aria-label={t('清除')} onClick={() => setQuery('')}>
 							<X aria-hidden className="size-3.5" />
 						</button>
 					)}
@@ -705,8 +707,8 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 				>
 					{tree.getItems().map(line)}
 				</div>
-				{filtering && !found?.folders.length && !found?.chats.length && <p className="mx-2 mt-1 text-xs text-muted-foreground">{t('没有找到')}</p>}
-				{empty && <p className="chat-list-empty mx-2 mt-0.5 mb-1.5 text-xs leading-normal text-muted-foreground">{t('还没有对话。＋ 开一个，或在右边的 AI 面板里说话')}</p>}
+				{filtering && !found?.folders.length && !found?.chats.length && <p className="mx-2 mt-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到')}</p>}
+				{empty && <p className="chat-list-empty mx-2 mt-0.5 mb-1.5 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('还没有对话。＋ 开一个，或在右边的 AI 面板里说话')}</p>}
 			</div>
 			{picker && <ChatFolderPicker ids={picker.ids} at={picker.at} library={library} onClose={() => setPicker(null)} onPicked={() => setSelected([])} />}
 		</div>
@@ -732,7 +734,7 @@ function NameInput({ instance, label, className }: { instance: ItemInstance<Shel
 			{...props}
 			aria-label={label}
 			placeholder={label}
-			className={cn('h-6 min-w-0 flex-1 rounded-[5px] bg-[var(--surface)] px-1.5 text-[13px] shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.25)] outline-none placeholder:text-muted-foreground', className)}
+			className={cn('h-6 min-w-0 flex-1 rounded-xs bg-background px-1.5 text-(length:--retainnote-fs-ui) shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.25)] outline-none placeholder:text-muted-foreground', className)}
 			onFocus={(event) => event.currentTarget.select()}
 			onBlur={(event) => {
 				// The conversation the same double-click opened takes the focus a moment later (its AI panel's input): taken back.

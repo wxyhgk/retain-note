@@ -6,14 +6,14 @@
 	display: flex;
 	height: 108px;
 	overflow: hidden;
-	border: 1px solid rgb(var(--gray-light));
-	border-radius: 6px;
+	border: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	border-radius: var(--retainnote-radius-md, 6px);
 	background: var(--surface);
 	color: inherit;
 	text-decoration: none;
 }
 .note-bookmark a.note-bookmark-link:hover {
-	background: var(--surface-hover);
+	background: var(--retainnote-hover, var(--surface-hover));
 }
 .note-bookmark .note-bookmark-text {
 	display: flex;
@@ -27,7 +27,7 @@
 .note-bookmark .note-bookmark-title {
 	overflow: hidden;
 	color: rgb(var(--gray-dark));
-	font-size: 14px;
+	font-size: var(--retainnote-fs-body, 14px);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -35,7 +35,7 @@
 	display: -webkit-box;
 	overflow: hidden;
 	color: rgb(var(--gray));
-	font-size: 12px;
+	font-size: var(--retainnote-fs-caption, 12px);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }
@@ -43,7 +43,7 @@
 	margin-top: auto;
 	overflow: hidden;
 	color: rgb(var(--gray-dark));
-	font-size: 12px;
+	font-size: var(--retainnote-fs-caption, 12px);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

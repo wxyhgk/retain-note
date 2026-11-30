@@ -1,102 +1,107 @@
-/* The AI tab (ai-panel.ts): what an agent says and does, then the input. Black, white and gray; red for what failed. */
-.ai-pane { color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--retainnote-hairline); }
+/*
+ * The AI tab (ai-panel.ts): what an agent says and does, then the input. Black, white and gray; red for what failed.
+ * Every corner, size, line, fill, icon and duration here is one of design.css's scale (2026-11-30): cards told apart by
+ * their ground (--retainnote-card) or a line, never a shadow; shadows only on what pops up over the rest.
+ */
+.ai-pane { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+/* Lucide's line icons at the scale's stroke, not their own 2. */
+.ai-pane svg.lucide, .ai-menu svg.lucide, .ai-picker svg.lucide { stroke-width: var(--retainnote-icon-stroke); }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--retainnote-line); }
 .ai-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-where { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-pane .pane-actions { display: flex; gap: 2px; }
-.ai-pane .pane-actions button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-pane .pane-actions button svg { width: 15px; height: 15px; }
-.ai-pane .pane-actions button:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
+.ai-pane .pane-actions button { display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-pane .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-pane .pane-actions button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 
 .ai-log { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.ai-fork-origin { flex: none; padding: 4px 16px; font-size: 12px; }
+.ai-fork-origin { flex: none; padding: 4px 16px; font-size: var(--retainnote-fs-caption); }
 /*
  * The conversation's scroller (react-virtuoso's when it has rows). No padding of its own: its rows' layer is as wide as
  * it, and padding beside it made it wider than its box (WebKit then drew a bar under it, and its end fell 10px short);
  * the space beside the rows is the list's, above them theirs (.ai-items-start).
  */
 .ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; }
-.ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: 14px 14px 8px; }
+.ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: 16px 16px 8px; }
 .ai-empty[hidden] { display: none; }
 /*
  * Nothing said yet (panel/Welcome.tsx), after codeg's welcome (spacering-net/codeg, Apache-2.0), kept short as the
  * author chose (「极简」): a greeting, small and grey; a few lines of what to ask, one a row, centred, ↻ beside the last;
  * the AIs there are. Without an AI that can answer: the ways to connect one, as cards (an icon, what, a line of how).
  */
-.ai-welcome { display: flex; flex-direction: column; gap: 14px; }
-.ai-welcome-title { margin: 0; color: rgb(var(--gray)); font-size: 13px; font-weight: 400; line-height: 1.5; text-align: center; }
-.ai-welcome-lead { margin: 0; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; text-align: center; }
-.ai-welcome-cards { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.ai-welcome { display: flex; flex-direction: column; gap: 16px; }
+.ai-welcome-title { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 400; line-height: 1.5; text-align: center; }
+.ai-welcome-lead { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; text-align: center; }
+.ai-welcome-cards { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .ai-pane.is-full .ai-welcome-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ai-welcome-card { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 9px; row-gap: 2px; padding: 9px 11px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
-.ai-welcome-card svg { width: 16px; height: 16px; color: rgb(var(--gray)); transition: color 0.15s; }
-.ai-welcome-card:hover { border-color: rgba(var(--black), 0.2); background: var(--retainnote-fill); }
+.ai-welcome-card { display: grid; grid-template-columns: var(--retainnote-icon-md) minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-card svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-card:hover { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); }
 .ai-welcome-card:hover svg { color: rgb(var(--black)); }
-.ai-welcome-card-title { display: flex; align-items: center; gap: 6px; color: rgb(var(--black)); font-size: 13px; font-weight: 500; }
-.ai-welcome-card-hint { grid-column: 2; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-welcome-card-title { display: flex; align-items: center; gap: 8px; color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.ai-welcome-card-hint { grid-column: 2; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 /* The way to connect suggested first stands out, in black rather than a colour. */
-.ai-welcome-cards.is-connect .ai-welcome-card:first-child { border-color: rgba(var(--black), 0.35); }
-.ai-welcome-badge { padding: 0 6px; border-radius: 999px; background: rgb(var(--black)); color: var(--surface); font-size: 12px; font-weight: 500; line-height: 18px; }
+.ai-welcome-cards.is-connect .ai-welcome-card:first-child { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); }
+.ai-welcome-badge { padding: 0 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); color: var(--surface); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 20px; }
 /* The AIs there are (codeg's agent pills): the one in use named, the others by their logo. */
-.ai-welcome-agents { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: 2px; padding: 3px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); }
-.ai-welcome-agent { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 28px; justify-content: center; padding: 0 7px; border: 0; border-radius: 999px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-welcome-agent:hover { background: var(--retainnote-fill); color: rgb(var(--black)); }
-.ai-welcome-agent.is-on { padding: 0 11px 0 9px; background: var(--retainnote-fill-2); color: rgb(var(--black)); font-weight: 500; cursor: default; }
+.ai-welcome-agents { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: 2px; padding: 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-card); }
+.ai-welcome-agent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-agent:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-welcome-agent.is-on { padding: 0 12px 0 8px; background: var(--retainnote-selected); color: rgb(var(--black)); font-weight: 500; cursor: default; }
 /* The AIs not in use grey, as in the list of conversations (the author's call): the one in use in its colours; one pointed at, too. */
-.ai-welcome-agent:not(.is-on) .agent-logo { filter: grayscale(1); opacity: 0.6; transition: filter 0.15s, opacity 0.15s; }
-.ai-welcome-agent:not(.is-on):hover .agent-logo { filter: none; opacity: 1; }
 /* What to ask: cards two by two (Welcome.tsx's Ideas), ↻ 换一批 under them. */
 .ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 520px; align-self: center; }
 .ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.ai-welcome-idea-row { display: flex; min-width: 0; animation: ai-welcome-in 0.2s ease-out; }
-.ai-welcome-idea { display: -webkit-box; overflow: hidden; width: 100%; min-height: 56px; padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; line-height: 1.45; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s; }
-.ai-welcome-idea:hover { border-color: rgba(var(--black), 0.2); background: var(--retainnote-fill); color: rgb(var(--black)); }
+.ai-welcome-idea-row { display: flex; min-width: 0; animation: ai-welcome-in var(--retainnote-dur) var(--retainnote-ease-out); }
+.ai-welcome-idea { display: -webkit-box; overflow: hidden; width: 100%; min-height: 56px; padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 1.5; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-idea:hover { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-welcome-ideas[aria-busy='true'] .ai-welcome-idea { color: rgb(var(--gray)); }
-.ai-welcome-again { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-welcome-again:hover:not(:disabled) { background: var(--retainnote-fill); color: rgb(var(--black)); }
+.ai-welcome-again { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 12px; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-again:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-welcome-again:disabled { cursor: default; }
-.ai-welcome-again svg { width: 13px; height: 13px; }
+.ai-welcome-again svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-welcome-again.is-making svg { animation: ai-welcome-turn 0.9s linear infinite; }
 @keyframes ai-welcome-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ai-welcome-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-welcome-idea-row, .ai-welcome-again.is-making svg { animation: none; }
 }
-.ai-items { padding-right: 14px; padding-left: 14px; }
+.ai-items { padding-right: 16px; padding-left: 16px; }
 /* Each row lays out its own (an author's words to the right); the space between rows theirs, measured with them. */
-.ai-row { display: flex; flex-direction: column; padding-bottom: 10px; }
-.ai-items-start { height: 14px; }
+.ai-row { display: flex; flex-direction: column; padding-bottom: 12px; }
+.ai-items-start { height: 16px; }
 
 .ai-user { display: flex; justify-content: flex-end; }
-.ai-bubble { max-width: 88%; padding: 7px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-fill-2); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); overflow-wrap: anywhere; }
+.ai-bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); overflow-wrap: anywhere; }
 /* What was said, drawn from its Markdown: its lines as they were written. */
 .ai-bubble p { margin: 0; white-space: pre-wrap; }
 /* Not `> * + *`: a rule whose last part is `* + *` makes the browser style again, whenever anything anywhere is put in
    or changed, all that comes after it and all inside that (the whole of a long article, at each edit). */
-.ai-bubble > :not(:first-child) { margin-top: 6px; }
+.ai-bubble > :not(:first-child) { margin-top: 8px; }
 .ai-bubble ul, .ai-bubble ol { padding-left: 18px; }
-.ai-bubble pre { margin: 4px 0 0; padding: 6px 8px; overflow: auto; border-radius: 6px; background: rgba(var(--black), 0.05); font-size: 12px; }
-.ai-bubble code { font-family: var(--font-mono); font-size: 12px; }
+.ai-bubble pre { margin: 4px 0 0; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
+.ai-bubble code { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 
 .ai-message { font-size: var(--retainnote-fs-body); line-height: 1.7; overflow-wrap: anywhere; }
 .ai-message > :first-child, .ai-block > :first-child { margin-top: 0; }
 .ai-message > :last-child, .ai-block > :last-child { margin-bottom: 0; }
 .ai-message p, .ai-message ul, .ai-message ol, .ai-message pre, .ai-message table, .ai-message blockquote { margin: 0 0 8px; }
 .ai-message ul, .ai-message ol { padding-left: 20px; }
-.ai-message h1, .ai-message h2, .ai-message h3, .ai-message h4 { margin: 14px 0 6px; color: rgb(var(--black)); font-size: 15px; font-weight: 600; }
-.ai-message code { padding: 1px 4px; border-radius: 4px; background: var(--retainnote-fill-2); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); }
-.ai-message pre, .ai-tool-text pre { padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.5; }
+.ai-message h1, .ai-message h2, .ai-message h3, .ai-message h4 { margin: 16px 0 8px; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 600; }
+.ai-message h1, .ai-message h2 { font-size: var(--retainnote-fs-title); }
+.ai-message code { padding: 1px 4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-selected); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); }
+.ai-message pre, .ai-tool-text pre { padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 .ai-message pre code, .ai-tool-text pre code { padding: 0; background: none; }
-.ai-message blockquote { padding-left: 10px; border-left: 3px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-message blockquote { padding-left: 12px; border-left: 2px solid var(--retainnote-line-strong); color: rgb(var(--gray)); }
 .ai-message table { border-collapse: collapse; font-size: var(--retainnote-fs-ui); }
-.ai-message th, .ai-message td { padding: 3px 8px; border: 1px solid rgb(var(--gray-light)); }
+.ai-message th, .ai-message td { padding: 3px 8px; border: 1px solid var(--retainnote-line); }
 /* A table (ai-streamdown.tsx Table): scrolled across when wider than the panel; at its top right on hover, a button to
    copy it as Markdown, CSV or TSV (a menu), as a code block's copy button. */
 .ai-message .ai-table { position: relative; margin: 0 0 8px; }
 .ai-message .ai-table-scroll { overflow-x: auto; }
 .ai-message .ai-table table { margin: 0; }
-.ai-table-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
-.ai-table-copy svg { width: 14px; height: 14px; }
+.ai-table-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-table-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-table:hover .ai-table-copy, .ai-table-copy:focus-visible, .ai-table-copy[data-state='open'], .ai-table-copy.is-copied { opacity: 1; }
 .ai-table-copy:hover, .ai-table-copy[data-state='open'] { color: rgb(var(--gray-dark)); }
 .ai-table-copy.is-copied { color: rgb(var(--black)); }
@@ -112,7 +117,7 @@
 }
 .ai-message a { color: inherit; }
 /* A picture in what is said: small in the conversation (as it fits), whole when clicked. */
-.ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 6px 0; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; object-fit: contain; cursor: zoom-in; }
+.ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 8px 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); object-fit: contain; cursor: zoom-in; }
 /* Each block of what the AI said: a handle at its left on hover, to drag it into the article or click to put it there. */
 .ai-message .ai-block { position: relative; margin-bottom: 8px; }
 .ai-message .ai-block:last-of-type { margin-bottom: 0; }
@@ -120,66 +125,66 @@
 .ai-message .ai-block.is-item { margin-bottom: 2px; }
 .ai-message .ai-block.is-item.is-last-item { margin-bottom: 8px; }
 .ai-message .ai-block.is-item > ul, .ai-message .ai-block.is-item > ol { margin: 0; }
-.ai-block-handle { position: absolute; top: 1px; left: -14px; width: 13px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font-size: 10px; letter-spacing: -2px; line-height: 20px; opacity: 0; cursor: grab; }
-.ai-block-handle::before { content: '⋮⋮'; }
+.ai-block-handle { position: absolute; top: 2px; left: -16px; width: 14px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: grab; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-block-handle::before { display: block; width: 100%; height: 100%; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; }
 .ai-block:hover > .ai-block-handle, .ai-block-handle:focus-visible { opacity: 1; }
-.ai-block-handle:hover { background: rgb(var(--gray-light)); color: rgb(var(--gray-dark)); }
-.ai-block:hover { border-radius: 4px; background: var(--surface-soft); }
+.ai-block-handle:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-block:hover { border-radius: var(--retainnote-radius-xs); background: var(--retainnote-card); }
 .ai-block.is-dragged { opacity: 0.5; }
 /* Under what the AI said, always there (found without a pointer); under what the author said, as the pointer rests on it. */
-.ai-message-actions { display: flex; gap: 2px; margin-top: 2px; }
-.ai-message-actions button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-message-actions button svg { width: 14px; height: 14px; }
-.ai-message-actions button:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
-.ai-user-actions { height: 20px; margin-top: 0; opacity: 0; }
-.ai-user-actions button { width: 20px; height: 20px; }
-.ai-user-actions button svg { width: 13px; height: 13px; }
+.ai-message-actions { display: flex; gap: 2px; margin-top: 4px; }
+.ai-message-actions button { display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-message-actions button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-message-actions button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-user-actions { height: var(--retainnote-h-xs); margin-top: 0; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-user-actions button { width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); }
+.ai-user-actions button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
-.ai-math-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+.ai-math-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
 
-.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: 12px; }
-.ai-thought-text { margin-top: 4px; padding-left: 10px; border-left: 2px solid rgb(var(--gray-light)); line-height: var(--retainnote-lh-text); }
+.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-thought-text { margin-top: 4px; padding-left: 12px; border-left: 2px solid var(--retainnote-line); line-height: var(--retainnote-lh-text); }
 
-.ai-tool { border-radius: 6px; }
-.ai-tool-row { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.ai-tool { border-radius: var(--retainnote-radius-sm); }
+.ai-tool-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-tool:not(.has-detail) .ai-tool-row { cursor: default; }
-.ai-tool.has-detail .ai-tool-row:hover { background: var(--surface-soft); }
-.ai-tool-icon { flex: none; width: 18px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: center; }
+.ai-tool.has-detail .ai-tool-row:hover { background: var(--retainnote-hover); }
+.ai-tool-icon { flex: none; width: 16px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: center; }
 .ai-tool-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-tool-title.is-command { font-family: var(--font-mono); font-size: 12px; }
+.ai-tool-title.is-command { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 .ai-tool-state { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-tool-took { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-tool[data-status='in_progress'] .ai-tool-state::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-tool[data-status='in_progress'] .ai-tool-state::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-tool[data-status='failed'] .ai-tool-state { color: var(--danger); }
 /* Ran and exited other than 0 (tool-words.ts exitedOnly): information, not a failure. */
 .ai-tool.is-exited .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
 /* Folded (Radix Collapsible, ui/collapsible.tsx): what is under the head is taken out, its box kept hidden; hidden even where
    the box says how it is laid out. */
 [data-slot="collapsible-content"][hidden] { display: none; }
-.ai-tool-detail { display: none; margin: 2px 0 4px 31px; }
+.ai-tool-detail { display: none; margin: 2px 0 4px 32px; }
 .ai-tool.is-open .ai-tool-detail { display: block; }
 .ai-tool-paths, .ai-tool-exit { margin: 2px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 .ai-tool-exit { color: var(--danger); }
-.ai-tool-text { font-size: 12px; }
+.ai-tool-text { font-size: var(--retainnote-fs-caption); }
 .ai-tool-text p { margin: 0 0 6px; }
-.ai-tool-output { max-height: 280px; margin: 4px 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+.ai-tool-output { max-height: 280px; margin: 4px 0; padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.5; white-space: pre-wrap; }
 .ai-diff { margin: 4px 0; }
 
-.ai-plan { padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; }
+.ai-plan { padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 /* Subagents a tool call runs (Items.tsx Subagents): a card, a row each; what it is doing under it; opened, its steps. */
-.ai-subagents { padding: 6px 4px 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; }
-.ai-subagents-title { display: flex; align-items: baseline; gap: 8px; margin: 0 6px 4px; color: rgb(var(--gray-dark)); font-size: 12px; font-weight: 600; }
+.ai-subagents { padding: 8px 4px 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-subagents-title { display: flex; align-items: baseline; gap: 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
 .ai-subagents-count { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; }
-.ai-subagent { border-radius: 6px; }
-.ai-subagent-row { display: grid; gap: 1px; width: 100%; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.ai-subagent-line { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 20px; }
+.ai-subagent { border-radius: var(--retainnote-radius-sm); }
+.ai-subagent-row { display: grid; gap: 2px; width: 100%; padding: 4px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-subagent-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 20px; }
 .ai-subagent-time { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-subagent-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 21px; }
-.ai-subagent-row:hover { background: var(--surface-soft); }
+.ai-subagent-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 22px; }
+.ai-subagent-row:hover { background: var(--retainnote-hover); }
 .ai-subagent-mark { display: grid; flex: none; place-items: center; width: 14px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-subagent[data-status='completed'] .ai-subagent-mark { color: rgb(var(--gray-dark)); }
 .ai-subagent[data-status='failed'] .ai-subagent-mark { color: var(--danger); }
-.ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-subagent-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-task { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -188,86 +193,130 @@
 .ai-subagent-output > :first-child { margin-top: 0; }
 .ai-subagent-output > :last-child { margin-bottom: 0; }
 pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap; }
-.ai-subagent-detail { display: grid; gap: 6px; margin: 2px 6px 8px 27px; font-size: 12px; }
+.ai-subagent-detail { display: grid; gap: 8px; margin: 2px 8px 8px 30px; font-size: var(--retainnote-fs-caption); }
 .ai-subagent-given { margin: 0; color: rgb(var(--gray-dark)); white-space: pre-wrap; }
 .ai-subagent-model, .ai-subagent-more { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-subagent-steps { display: grid; gap: 1px; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .ai-subagent-steps li { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ai-subagent-steps li.is-failed .ai-subagent-step { color: var(--danger); }
 .ai-subagent-step { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
-.ai-subagent-output { padding: 6px 8px; border-radius: 6px; background: var(--surface-soft); font-size: 12px; }
+.ai-subagent-output { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
 .ai-plan-title { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
 .ai-plan ul { margin: 0; padding: 0; list-style: none; }
-.ai-plan li { display: flex; gap: 6px; padding: 1px 0; font-size: 12px; }
+.ai-plan li { display: flex; gap: 8px; padding: 1px 0; font-size: var(--retainnote-fs-caption); }
 .ai-plan li.is-completed { color: rgb(var(--gray)); }
 .ai-plan li.is-in_progress { color: rgb(var(--black)); font-weight: 600; }
 .ai-plan-mark { flex: none; width: 14px; text-align: center; }
 
-.ai-permission { padding: 10px 12px; border: 1px solid rgb(var(--gray-dark)); border-radius: 8px; }
-.ai-permission.is-answered { border-color: rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-permission { padding: 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
+.ai-permission.is-answered { border-color: var(--retainnote-line); background: transparent; color: rgb(var(--gray)); }
 .ai-permission-ask { margin: 0 0 4px; font-weight: 600; }
 .ai-permission.is-answered .ai-permission-ask { font-weight: 400; }
-.ai-permission-what { display: block; max-height: 120px; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--surface-soft); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-permission-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ai-permission-choices button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-permission-what { display: block; max-height: 120px; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-permission-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ai-permission-choices button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), border-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-permission-choices button.is-allow:first-child { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
-.ai-permission-choices button:hover:not(:disabled) { border-color: rgb(var(--gray)); }
+.ai-permission-choices button:hover:not(:disabled):not(.is-allow) { background: var(--retainnote-hover); }
 .ai-permission-choices button:disabled { opacity: 0.5; cursor: default; }
-.ai-permission-answer { margin: 6px 0 0; font-size: 12px; }
+.ai-permission-answer { margin: 8px 0 0; font-size: var(--retainnote-fs-caption); }
 
-.ai-notice { color: rgb(var(--gray)); font-size: 12px; }
-.ai-stop { color: rgb(var(--gray)); font-size: 12px; text-align: center; }
+.ai-notice { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-stop { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
 /* A scheduled task's answer with nothing new ([quiet]): one gray line, opened to what it said. */
-.ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-quiet-line:hover { color: rgb(var(--gray-dark)); }
 .ai-quiet .ai-message { margin-top: 4px; color: rgb(var(--gray-dark)); }
-.ai-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+.ai-error { margin: 0; color: var(--danger); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 /* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 模型和账号). */
-.ai-failed { padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }
-.ai-failed-title { margin: 0 0 2px; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; }
-.ai-failed-why { margin: 0 0 4px; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
-.ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.ai-failed-actions > button:not(.ai-status-fix) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-failed { padding: 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
+.ai-failed-title { margin: 0 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600; }
+.ai-failed-why { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
+.ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.ai-failed-actions > button:not(.ai-status-fix) { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-failed-actions > button.ai-failed-again { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
-.ai-failed-actions > button:hover:not(.ai-failed-again):not(.ai-status-fix) { border-color: rgb(var(--gray)); }
-.ai-failed-actions svg { width: 12px; height: 12px; }
-.ai-picker-purpose { margin: 0; padding: 8px 10px 0; color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-failed-actions > button:hover:not(.ai-failed-again):not(.ai-status-fix) { background: var(--retainnote-hover); }
+/* 模型和账号 among them: a button as the others are, not the status line's underlined words. */
+.ai-failed-actions > button.ai-status-fix { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); text-decoration: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-failed-actions > button.ai-status-fix:hover { background: var(--retainnote-hover); }
+.ai-failed-actions svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-picker-purpose { margin: 0; padding: 8px 12px 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 
-.ai-composer { flex: none; padding: 6px 10px 10px; }
-.ai-status { min-height: 0; margin: 0 2px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/*
+ * Where the author writes (Composer.tsx): over it what the status says, what waits for an answer, what is queued,
+ * quotes, the goal; then one box of three rows (2026-11-30, the author's: 「文章+附件+多 agent／输入框／agent 选择，
+ * 模型选择，思考强度选择，发送按钮」): what goes with what is said and the ways to add to it; the input; which AI, its
+ * model and how hard it thinks, and at the right how full its context is and 发送. Its lines and corners the scale's:
+ * a 12px box, controls in it 28px and 8px round (4px in from its edge, 4px apart), their icons 16px.
+ */
+.ai-composer { position: relative; flex: none; padding: 4px 12px 12px; }
+.ai-status { min-height: 0; margin: 0 4px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-status:empty { display: none; }
 .ai-status.is-error { color: var(--danger); }
+.ai-composer-box { position: relative; display: flex; flex-direction: column; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); background: var(--surface); transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-composer-box:focus-within { border-color: rgb(var(--gray)); }
+/* The first row: the chips, the paperclip and 插入 after them; at its right end, room for what is to come there (同时问
+   几个 AI, .ai-composer-top-end). */
+.ai-composer-top { display: flex; align-items: flex-start; gap: 4px; padding: 8px 8px 0; }
+.ai-composer-top-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.ai-attach, .ai-insert { display: grid; flex: none; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-attach:hover, .ai-insert:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-insert[data-state="open"] { background: var(--retainnote-selected); color: rgb(var(--black)); }
+.ai-attach svg, .ai-insert svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
+.ai-attach-file { display: none; }
 /* The input: an editor as articles' (prompt-editor.ts), in the panel's size; its words while it is empty over it. */
-.ai-input { position: relative; box-sizing: border-box; width: 100%; border: 1px solid rgb(var(--gray-light)); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); }
+.ai-input { position: relative; box-sizing: border-box; width: 100%; }
 /* Not a scroller of its own: a formula's preview pops out over it (a long one is a chip: PASTE_LINES). */
 .ai-input-editor { max-height: 40vh; overflow-y: auto; cursor: text; }
 /* Made larger for a long piece (展开输入框): most of the panel's height, scrolled in past it. */
 .ai-input.is-expanded .ai-input-editor { height: 62vh; max-height: 62vh; }
-.ai-input-expand { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity 0.15s, background-color 0.15s; }
+.ai-input-expand { position: absolute; top: 4px; right: 8px; z-index: 1; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-input:hover .ai-input-expand, .ai-input:focus-within .ai-input-expand, .ai-input.is-expanded .ai-input-expand, .ai-input-expand:focus-visible { opacity: 1; }
-.ai-input-expand:hover { background: var(--retainnote-fill); color: rgb(var(--black)); }
-.ai-input-expand svg { width: 14px; height: 14px; }
+.ai-input-expand:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-input-expand svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-input .milkdown { --crepe-base-font-size: 14px; --crepe-font-default: inherit; --crepe-color-background: transparent; background: transparent; color: inherit; font-size: var(--retainnote-fs-body); }
-.ai-input .milkdown .ProseMirror { min-height: 54px; padding: 10px 34px 6px 12px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.ai-input .milkdown .ProseMirror { min-height: 48px; padding: 8px 36px 4px 12px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
 .ai-input .milkdown .ProseMirror p { margin: 0; padding: 0; font-size: var(--retainnote-fs-body); line-height: 1.55; }
 .ai-input .milkdown .ProseMirror ul, .ai-input .milkdown .ProseMirror ol { padding-left: 4px; }
 .ai-input .milkdown .ProseMirror li p { padding: 0; }
 .ai-input .milkdown .ProseMirror pre, .ai-input .milkdown .milkdown-code-block { margin: 4px 0; }
-.ai-input-placeholder { position: absolute; top: 10px; right: 34px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.ai-composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; border: 1px solid rgb(var(--gray-light)); border-top: 0; border-radius: 0 0 12px 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-sm); }
-.ai-composer:focus-within .ai-input, .ai-composer:focus-within .ai-composer-bar { border-color: rgb(var(--gray)); }
-/* The model and how hard it thinks, as Notion's: a name and bars under the input, each a menu (ModelMenu.tsx). */
-.ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
-.ai-model { gap: 3px; max-width: 170px; padding: 0 6px 0 8px; color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-model > svg { flex: none; width: 12px; height: 12px; color: rgb(var(--gray)); }
-.ai-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-effort { justify-content: center; width: 26px; }
-.ai-model:hover, .ai-effort:hover, .ai-model[data-state='open'], .ai-effort[data-state='open'] { background: rgba(var(--black), 0.05); color: rgb(var(--gray-dark)); }
-.ai-menu .ai-menu-label { padding: 6px 8px 2px; color: rgb(var(--gray)); font-size: 12px; font-weight: 500; }
-.ai-menu .ai-menu-item { min-height: 28px; font-size: 13px; }
-.ai-usage { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: right; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ai-send { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--black)); color: var(--surface); font-size: 13px; cursor: pointer; }
-.ai-send.is-stop { font-size: 9px; }
+.ai-input-placeholder { position: absolute; top: 8px; right: 36px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/*
+ * The third row: which AI, its model, how hard it thinks (each a menu, ModelMenu.tsx), as Notion's and codeg's, quiet
+ * until pointed at; at its right how full its context is and 发送. A narrow panel (its default 340px) has no room for
+ * the AI's name: its logo alone, then the model's name cut short, the percentage gone (a container query, the row's
+ * own width).
+ */
+.ai-composer-bar { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px; container: ai-composer-bar / inline-size; }
+.ai-composer-choices { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; }
+.ai-composer-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.ai-agent, .ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-agent { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+.ai-model { flex: 0 1 auto; min-width: 0; }
+.ai-agent > svg, .ai-model > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-agent-label, .ai-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-effort { justify-content: center; width: var(--retainnote-h-sm); padding: 0; color: rgb(var(--gray)); }
+.ai-effort svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-agent:hover:not(:disabled), .ai-model:hover, .ai-effort:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-agent[data-state='open'], .ai-model[data-state='open'], .ai-effort[data-state='open'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
+.ai-agent:disabled { cursor: default; opacity: 0.55; }
+.ai-menu .ai-menu-label { padding: 8px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.ai-menu .ai-menu-item { min-height: var(--retainnote-h-sm); gap: 8px; font-size: var(--retainnote-fs-ui); }
+/* How full its context is: a small ring and a percentage; dark when nearly full (clicked, /compact). */
+.ai-usage-ring { display: inline-flex; flex: none; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 4px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; cursor: default; }
+.ai-usage-ring svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-usage-ring.is-full { color: rgb(var(--black)); cursor: pointer; }
+.ai-usage-ring.is-full:hover { background: var(--retainnote-hover); }
+.ai-send { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); color: var(--surface); cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-send:hover { opacity: 0.85; }
+.ai-send svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }
+.ai-send.is-stop svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+@container ai-composer-bar (max-width: 400px) {
+	.ai-agent { padding: 0 4px; }
+	.ai-agent-label { display: none; }
+}
+@container ai-composer-bar (max-width: 260px) {
+	.ai-agent > svg, .ai-model > svg, .ai-usage-ring > span { display: none; }
+}
 
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
@@ -278,106 +327,107 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* 模型和账号 (shell/dialogs/ModelsSettings.tsx): its form, in 设置 › AI. */
 .ai-sheet { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 16px; }
 /* The card 设置 was opened at (openSettings(section, card): an error's 模型和账号, the welcome's ways to connect), ringed a moment. */
-#settings-dialog [data-settings-card] { transition: box-shadow 0.3s; }
+#settings-dialog [data-settings-card] { transition: box-shadow var(--retainnote-dur-slow) var(--retainnote-ease); }
 #settings-dialog [data-settings-card].is-pointed { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); }
 .ai-sheet[hidden] { display: none; }
 /* 设置 › AI › 模型和账号: the same form in the settings' page, its room theirs. */
-.ai-sheet.is-in-settings { flex: none; padding: 0; overflow: visible; font-size: 13px; }
+.ai-sheet.is-in-settings { flex: none; padding: 0; overflow: visible; font-size: var(--retainnote-fs-ui); }
 .ai-sheet.is-in-settings h4:first-child { margin-top: 0; }
-.ai-sheet h4 { margin: 16px 0 6px; color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-sheet select, .ai-sheet input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; outline: none; }
+.ai-sheet h4 { margin: 16px 0 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.ai-sheet select, .ai-sheet input { box-sizing: border-box; width: 100%; height: var(--retainnote-h-md); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .ai-sheet select:focus, .ai-sheet input:focus { border-color: rgb(var(--gray)); }
 .ai-sheet-field { display: block; margin-top: 10px; }
-.ai-sheet-label { display: block; margin-bottom: 3px; color: rgb(var(--gray)); font-size: 12px; }
-.ai-sheet-link { display: inline-block; margin-top: 3px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-sheet-note { margin: 10px 0 0; color: rgb(var(--gray)); font-size: 12px; line-height: 1.5; }
+.ai-sheet-label { display: block; margin-bottom: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-sheet-link { display: inline-block; margin-top: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-sheet-note { margin: 12px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 .ai-sheet-keyed[hidden], .ai-sheet-account[hidden], .ai-sheet button[hidden] { display: none; }
-.ai-sheet-account { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.ai-sheet-account p { flex: 1 1 100%; margin: 0; font-size: 13px; }
-.ai-sheet button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-sheet-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.ai-sheet-account p { flex: 1 1 100%; margin: 0; font-size: var(--retainnote-fs-ui); }
+.ai-sheet button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
 .ai-sheet button:disabled { opacity: 0.5; cursor: default; }
-.ai-sheet-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.ai-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* 模型和账号: each AI a card (shell/dialogs/agent-panel-layout.tsx, codeg's); in a card, its fields with no frame of their own. */
-.ai-sheet-badge { padding: 0 6px; border-radius: 999px; background: rgb(var(--black)); color: var(--surface); font-size: 12px; font-weight: 500; line-height: 18px; }
+.ai-sheet-badge { padding: 0 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); color: var(--surface); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 20px; }
 .ai-sheet-links { display: flex; gap: 12px; }
 .ai-sheet [data-testid] > .ai-sheet-result:first-of-type { margin-top: 0; }
 .ai-sheet [data-testid] .ai-sheet-actions { margin-top: 4px; }
-.ai-sheet-result { min-height: 0; margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.ai-sheet-result { min-height: 0; margin: 8px 0 0; font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 .ai-sheet-result:empty { display: none; }
 .ai-sheet-result[data-tone='ok'] { color: rgb(var(--gray-dark)); }
 .ai-sheet-result[data-tone='error'] { color: var(--danger); }
 .ai-status-fix { padding: 0 4px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; cursor: pointer; }
 
-/* What goes with the next message: a compact row, like attached files, above the input. */
-.ai-composer { position: relative; }
-.ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 4px 7px; }
-.ai-context[hidden] { display: none; }
-.ai-chip { display: inline-flex; align-items: center; gap: 4px; max-width: min(100%, 360px); height: 28px; padding: 0 5px 0 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 14px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 13px; }
+/* What goes with the next message: small chips in the input's first row, as files attached are. */
+.ai-context { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.ai-chip { display: inline-flex; box-sizing: border-box; align-items: center; gap: 4px; max-width: min(100%, 360px); height: var(--retainnote-h-xs); padding: 0 2px 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-selection-chip > .ai-chip-label { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ai-selection-chip > .ai-chip-label:hover { text-decoration: underline; text-underline-offset: 2px; }
-.ai-selection-chip > .ai-chip-label:focus-visible { border-radius: 3px; outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
-.ai-chip-remove { flex: none; width: 20px; height: 20px; margin: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); font-size: 14px; line-height: 1; cursor: pointer; }
-.ai-chip-remove:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-/* The article (and the words selected in it) above the input, attached or only shown (Composer.tsx ArticleChip): only
-   shown, dashed and dim, a + to say a click attaches it; attached, a solid line, darker, a paperclip as the files given
-   have. Black and white only: the line and the shade tell the two apart. */
-.ai-article-chip:not(.is-attached), .ai-selection-chip:not(.is-attached) { border-style: dashed; border-color: rgba(var(--gray), 0.45); background: transparent; color: rgb(var(--gray)); }
-.ai-article-chip:not(.is-attached):hover { border-color: rgb(var(--gray)); color: rgb(var(--gray-dark)); }
-.ai-article-chip.is-attached, .ai-selection-chip.is-attached { border-color: rgba(var(--gray), 0.7); background: var(--surface-soft); color: rgb(var(--black)); }
+.ai-selection-chip > .ai-chip-label:focus-visible { border-radius: var(--retainnote-radius-xs); outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
+.ai-chip-remove { display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-chip-remove svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-chip-remove:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+/* The article (and the words selected in it) in the first row, attached or only shown (Composer.tsx ArticleChip): only
+   shown, dashed and dim, a + to say a click attaches it; attached, a solid line, a darker ground, a paperclip as the
+   files given have. Black and white only: the line and the shade tell the two apart. */
+.ai-article-chip:not(.is-attached), .ai-selection-chip:not(.is-attached) { border-style: dashed; border-color: var(--retainnote-line-strong); background: transparent; color: rgb(var(--gray)); }
+.ai-article-chip:not(.is-attached):hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-article-chip.is-attached, .ai-selection-chip.is-attached { border-color: var(--retainnote-line-strong); background: var(--retainnote-selected); color: rgb(var(--black)); }
 .ai-article-toggle { display: inline-flex; flex: none; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ai-article-toggle:disabled { cursor: default; }
-.ai-article-toggle:focus-visible { border-radius: 3px; outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
-.ai-article-chip.is-attached > .ai-article-toggle { width: 18px; height: 18px; justify-content: center; margin-left: -4px; border-radius: 50%; }
-.ai-article-chip.is-attached > .ai-article-toggle:hover { background: rgb(var(--gray-light)); }
-.ai-article-clip { flex: none; width: 13px; height: 13px; }
+.ai-article-toggle:focus-visible { border-radius: var(--retainnote-radius-xs); outline: 2px solid rgb(var(--gray)); outline-offset: 2px; }
+.ai-article-chip.is-attached > .ai-article-toggle { width: 20px; height: 20px; justify-content: center; margin-left: -6px; border-radius: var(--retainnote-radius-xs); }
+.ai-article-chip.is-attached > .ai-article-toggle:hover { background: var(--retainnote-hover); }
+.ai-article-clip { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-article-chip:not(.is-attached) .ai-article-toggle { flex: 0 1 auto; }
-.ai-context-attach { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-context-attach:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-.ai-context-attach svg { width: 15px; height: 15px; }
-.ai-user { flex-direction: column; align-items: flex-end; gap: 3px; }
-.ai-user-context { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 88%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-user-selection { max-width: 88%; padding: 5px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); text-align: left; }
+.ai-context-attach { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-context-attach:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-context-attach svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-user { flex-direction: column; align-items: flex-end; gap: 4px; }
+.ai-user-context { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; max-width: 88%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-user-selection { max-width: 88%; padding: 4px 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); text-align: left; }
 .ai-user-selection > span { display: block; margin-bottom: 2px; color: rgb(var(--gray)); }
 .ai-user-selection > div { max-height: 4.5em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.ai-mention-menu { position: absolute; z-index: 5; right: 10px; bottom: calc(100% - 4px); left: 10px; max-height: 260px; padding: 4px; overflow: auto; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-mention-menu { position: absolute; z-index: 5; right: 12px; bottom: calc(100% - 4px); left: 12px; max-height: 260px; padding: 4px; overflow: auto; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .ai-mention-menu[hidden] { display: none; }
-.ai-mention { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ai-mention { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--retainnote-h-md); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; }
 .ai-mention span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-mention.is-current, .ai-mention:hover { background: var(--surface-soft); }
+.ai-mention:hover { background: var(--retainnote-hover); }
+.ai-mention.is-current { background: var(--retainnote-selected); }
 .ai-mention-slug { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 .ai-mention-heading { padding: 4px 8px 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 
 /* The AI in the editor (inline-ai.ts): a box under what is asked about, like a menu. */
-.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; }
+.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: 4px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .inline-ai[hidden] { display: none; }
-.inline-ai-input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: var(--surface); color: inherit; font: inherit; outline: none; }
+.inline-ai-input { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; outline: none; }
 .inline-ai-input:focus { border-color: rgb(var(--gray)); }
-.inline-ai-status { margin: 6px 4px 2px; color: rgb(var(--gray)); font-size: 12px; }
+.inline-ai-status { margin: 8px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .inline-ai-status:empty { display: none; }
 .inline-ai-status.is-error { color: var(--danger); }
 .inline-ai-list { display: flex; flex-direction: column; margin-top: 4px; max-height: 260px; overflow: auto; }
-.inline-ai-choice { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.inline-ai-choice.is-current, .inline-ai-choice:hover { background: var(--surface-soft); }
+.inline-ai-choice { min-height: var(--retainnote-h-md); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inline-ai-choice:hover { background: var(--retainnote-hover); }
+.inline-ai-choice.is-current { background: var(--retainnote-selected); }
 
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
 .ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
 /* A stretch of work (thinking, tools, the plan): one quiet row; its detail in a dialog, to keep to what is said. */
 /* A pill to click, as codeg's 「Ran 6 commands」: what it did by its icon and words, opened with the chevron. */
-.ai-work { display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; min-height: 26px; padding: 2px 10px 2px 9px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s; }
-.ai-work:hover, .ai-work[aria-expanded="true"] { border-color: rgba(var(--black), 0.18); background: var(--retainnote-fill); color: rgb(var(--gray-dark)); }
+.ai-work { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 12px 2px 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-card); color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-work:hover, .ai-work[aria-expanded="true"] { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-work-icon { display: inline-grid; flex: none; place-items: center; width: 14px; height: 14px; }
 .ai-work-icon svg { width: 14px; height: 14px; }
-.ai-work.is-going .ai-work-icon::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid rgb(var(--gray-light)); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-work.is-going .ai-work-icon::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-work-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-work-failed { flex: none; color: var(--danger); }
-.ai-work-more { flex: none; transition: transform 0.15s ease; }
+.ai-work-more { flex: none; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 /* A stretch opened: its steps under its row, a line down their left (as the steps of a plan). */
 .ai-work-row { display: flex; flex-direction: column; min-width: 0; }
 .ai-work[aria-expanded="true"] .ai-work-more { transform: rotate(90deg); }
-.ai-work-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 4px 0 6px 14px; padding: 4px 0 4px 12px; border-left: 1px solid rgb(var(--gray-light)); }
+.ai-work-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 4px 0 8px 15px; padding: 4px 0 4px 12px; border-left: 1px solid var(--retainnote-line); }
 /*
  * An opened stretch scrolled down in: its row stays at the top of the conversation (as far as the stretch goes), 收起
  * on it, a line under it; over what scrolls under it, the panel's own colour.
@@ -386,172 +436,172 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .side-panel { --ai-log-bg: var(--surface-soft); }
 .ai-float { --ai-log-bg: var(--surface); }
 .ai-work-head { min-width: 0; }
-.ai-work-row.is-open > .ai-work-head { position: sticky; top: 0; z-index: 2; margin: 0 -14px; padding: 0 14px; background: var(--ai-log-bg, var(--surface)); }
-.ai-work-head.is-stuck { box-shadow: 0 1px 0 rgb(var(--gray-light)); }
+.ai-work-row.is-open > .ai-work-head { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px; background: var(--ai-log-bg, var(--surface)); }
+.ai-work-head.is-stuck { box-shadow: 0 1px 0 var(--retainnote-line); }
 .ai-work-head.is-stuck .ai-work { color: rgb(var(--gray-dark)); }
-.ai-work-fold { flex: none; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
+.ai-work-fold { flex: none; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
 /*
  * What is long in it, a height of its own (two-fifths of the conversation's), scrolled in: a thought, a run of tool
  * calls; the next step a little way down. At its end, the wheel goes on to the conversation.
  */
-.ai-work-tools { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
+.ai-work-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
 .ai-work-tools, .ai-work-body .ai-thought-text { scrollbar-width: thin; }
 .ai-work-body .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
 
 /* Pictures the AI looked at: on its row small, in the dialog whole. */
-.ai-work-picture { flex: none; width: 34px; height: 24px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); object-fit: cover; }
-.ai-tool-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; margin: 6px 0; border-radius: 6px; object-fit: contain; cursor: zoom-in; }
+.ai-work-picture { flex: none; width: 32px; height: 24px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
+.ai-tool-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; margin: 8px 0; border-radius: var(--retainnote-radius-md); object-fit: contain; cursor: zoom-in; }
 /* A plugin's block in what is said: at a size to read beside the words; a molecule's view not saved into any article. */
-.ai-preview { max-width: 560px; margin: 6px 0; }
+.ai-preview { max-width: 560px; margin: 8px 0; }
 /* A plugin's block still being written (ai-markdown.ts beingWritten): its place, till it is whole. */
-.ai-preview-pending { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 64px; padding: 12px; border: 1px dashed var(--retainnote-hairline, rgb(var(--gray-light))); border-radius: 8px; color: rgb(var(--gray)); font-size: 13px; }
+.ai-preview-pending { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 64px; padding: 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .ai-preview figure svg { max-height: 280px; }
 .ai-preview .chem-view-buttons .primary, .ai-preview .chem-view-controls > span { display: none; }
 
 /* The blog's articles the conversation names: links to them, as Notion's page mentions (ai-markdown.ts, PagePeek.tsx). */
-.ai-page-link { padding: 0 2px; border-radius: 4px; color: inherit; cursor: pointer; }
-.ai-page-link:hover, .ai-page-link:focus-visible { background: var(--surface-soft); outline: none; }
+.ai-page-link { padding: 0 2px; border-radius: var(--retainnote-radius-xs); color: inherit; cursor: pointer; }
+.ai-page-link:hover, .ai-page-link:focus-visible { background: var(--retainnote-hover); outline: none; }
 .ai-page-link .ai-page-title { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
-.ai-page-icon { display: inline-block; margin-right: 3px; line-height: 1; vertical-align: -0.1em; }
+.ai-page-icon { display: inline-block; margin-right: 4px; line-height: 1; vertical-align: -0.1em; }
 .ai-page-icon:empty, .page-peek-icon:empty { width: 1em; height: 1em; background: currentColor; opacity: 0.55; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ai-page-chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ai-page-context-chip { box-sizing: border-box; max-width: min(100%, 240px); }
 .ai-page-chip .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-page-chip:hover .ai-page-title, .ai-page-chip:focus-visible .ai-page-title { text-decoration: underline; text-underline-offset: 2px; }
-.page-peek { z-index: 60; width: 280px; padding: 14px 16px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; cursor: pointer; }
-.page-peek-icon { display: block; margin-bottom: 8px; font-size: 26px; line-height: 1; }
-.page-peek-path { overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.page-peek-title { color: rgb(var(--black)); font-size: 14px; font-weight: 600; }
-.page-peek-description { display: -webkit-box; margin-top: 6px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.page-peek-facts { margin-top: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.page-peek { z-index: 60; width: 280px; padding: 12px 16px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.5; cursor: pointer; }
+.page-peek-icon { display: block; margin-bottom: 8px; font-size: 24px; line-height: 1; }
+.page-peek-path { overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.page-peek-title { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 600; }
+.page-peek-description { display: -webkit-box; margin-top: 4px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.page-peek-facts { margin-top: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* Where in the notes what the AI says comes from (`[slug#L12-L18]`, ai-markdown.ts, CitePeek.tsx): a small gray chip,
    its article's short title and the lines, after ArcMD's sources (chip look after Kokonut UI's ai-citations). */
 .ai-cites { white-space: nowrap; }
-.ai-cite { display: inline-flex; align-items: baseline; gap: 4px; max-width: 16em; margin: 0 1px 0 3px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, rgb(var(--gray)) 12%, transparent); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.6; vertical-align: 0.08em; cursor: pointer; transition: background 0.12s ease; }
+.ai-cite { display: inline-flex; align-items: baseline; gap: 4px; max-width: 16em; margin: 0 1px 0 4px; padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-selected); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.6; vertical-align: 0.08em; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-cite + .ai-cite { margin-left: 2px; }
-.ai-cite:hover, .ai-cite:focus-visible { background: color-mix(in srgb, rgb(var(--gray)) 22%, transparent); color: rgb(var(--black)); outline: none; }
+.ai-cite:hover, .ai-cite:focus-visible { background: var(--retainnote-pressed); color: rgb(var(--black)); outline: none; }
 .ai-cite-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-cite-lines { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 /* One of lines not there (no such article, no such lines): the words as written, muted. */
-.ai-cite-unknown { color: rgb(var(--gray)); font-size: 12px; white-space: nowrap; }
-.cite-peek { z-index: 60; width: 340px; padding: 12px 14px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; cursor: pointer; }
+.ai-cite-unknown { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.cite-peek { z-index: 60; width: 340px; padding: 12px 16px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.55; cursor: pointer; }
 .cite-peek-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.cite-peek-title { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.cite-peek-section { flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.cite-peek-lines { position: relative; max-height: 168px; margin-top: 8px; padding-left: 10px; overflow: hidden; border-left: 2px solid rgb(var(--gray-light)); overflow-wrap: anywhere; }
-.cite-peek-lines.is-cut::after { position: absolute; right: 0; bottom: 0; left: 0; height: 28px; background: linear-gradient(transparent, var(--surface)); content: ''; pointer-events: none; }
+.cite-peek-title { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cite-peek-section { flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.cite-peek-lines { position: relative; max-height: 168px; margin-top: 8px; padding-left: 12px; overflow: hidden; border-left: 2px solid var(--retainnote-line); overflow-wrap: anywhere; }
+.cite-peek-lines.is-cut::after { position: absolute; right: 0; bottom: 0; left: 0; height: 28px; background: linear-gradient(transparent, var(--surface-raised)); content: ''; pointer-events: none; }
 .cite-peek-lines > :first-child { margin-top: 0; }
 .cite-peek-lines > :last-child { margin-bottom: 0; }
 .cite-peek-lines p, .cite-peek-lines ul, .cite-peek-lines ol { margin: 0 0 6px; }
-.cite-peek-lines h1, .cite-peek-lines h2, .cite-peek-lines h3, .cite-peek-lines h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
-.cite-peek-lines pre { margin: 0; font-size: 12px; white-space: pre-wrap; }
+.cite-peek-lines h1, .cite-peek-lines h2, .cite-peek-lines h3, .cite-peek-lines h4 { margin: 0 0 4px; font-size: var(--retainnote-fs-ui); font-weight: 600; }
+.cite-peek-lines pre { margin: 0; font-size: var(--retainnote-fs-caption); white-space: pre-wrap; }
 .cite-peek-lines .ai-math-display { margin: 4px 0; overflow-x: hidden; }
 .cite-peek-lines .katex-display { margin: 0; }
 .cite-peek-note { margin-top: 8px; color: rgb(var(--gray)); }
-.cite-peek-foot { margin-top: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.cite-peek-foot { margin-top: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* What was quoted of what the AI said: a quote, its formulas drawn; 引用 over a selection of it. */
-.ai-quote { padding: 2px 0 2px 10px; border-left: 3px solid rgb(var(--gray-light)); color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.55; }
+.ai-quote { padding: 2px 0 2px 12px; border-left: 2px solid var(--retainnote-line-strong); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.55; }
 .ai-quote p { margin: 0 0 4px; }
 .ai-quote > :last-child { margin-bottom: 0; }
-.ai-quote-row { display: flex; align-items: flex-start; gap: 4px; max-height: 120px; margin: 0 2px 6px; overflow: auto; }
+.ai-quote-row { display: flex; align-items: flex-start; gap: 4px; max-height: 120px; margin: 0 0 8px; overflow: auto; }
 .ai-quote-row .ai-quote { flex: 1; min-width: 0; }
 .ai-user-quote { max-width: 88%; margin-bottom: 2px; color: rgb(var(--gray)); }
 /* Over what is selected of an answer: 引用 and 问问. */
-.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: 2px; padding: 2px; transform: translateX(-50%); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
-.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
-.ai-selection-bar > button:hover { background: var(--surface-soft); }
+.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: 2px; padding: 2px; transform: translateX(-50%); border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-selection-bar > button:hover { background: var(--retainnote-hover); }
 .ai-selection-bar svg { width: 14px; height: 14px; }
 
 /* 问问: a card over the conversation, its questions and answers; the input at its foot. */
-.ai-aside { position: fixed; z-index: 61; display: flex; flex-direction: column; min-height: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 12px; background: var(--surface); box-shadow: var(--retainnote-shadow-modal); color: rgb(var(--gray-dark)); font-size: 13px; }
-.ai-aside-head { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 8px 6px 12px; border-bottom: 1px solid rgb(var(--gray-light)); }
-.ai-aside-title { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-aside { position: fixed; z-index: 61; display: flex; flex-direction: column; min-height: 0; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-modal); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.ai-aside-head { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--retainnote-line); }
+.ai-aside-title { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-aside-selected { color: rgb(var(--gray-dark)); }
-.ai-aside-close, .ai-aside-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); cursor: pointer; }
-.ai-aside-close:hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
-.ai-aside-close svg, .ai-aside-send svg { width: 15px; height: 15px; }
-.ai-aside-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.ai-aside-close, .ai-aside-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: none; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-aside-close:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-aside-close svg, .ai-aside-send svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-aside-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 12px; }
 .ai-aside-turn { display: flex; flex-direction: column; min-width: 0; }
-.ai-aside-question { align-self: flex-end; max-width: 88%; margin: 0 0 6px; padding: 4px 10px; border-radius: 10px; background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-aside-question { align-self: flex-end; max-width: 88%; margin: 0 0 8px; padding: 4px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-aside-answer { line-height: 1.6; overflow-wrap: anywhere; }
 .ai-aside-answer > :first-child { margin-top: 0; }
 .ai-aside-answer > :last-child { margin-bottom: 0; }
 .ai-aside-waiting { margin: 0; color: rgb(var(--gray)); }
-.ai-aside-actions { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 0 10px 6px; }
-.ai-aside-actions button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-aside-actions button:hover { border-color: rgb(var(--gray)); }
-.ai-aside-actions svg { width: 13px; height: 13px; }
-.ai-aside-input { display: flex; flex: none; align-items: flex-end; gap: 4px; margin: 0 8px 8px; padding: 4px 4px 4px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 9px; }
+.ai-aside-actions { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
+.ai-aside-actions button { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-aside-actions button:hover { background: var(--retainnote-hover); }
+.ai-aside-actions svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-aside-input { display: flex; flex: none; align-items: flex-end; gap: 4px; margin: 0 8px 8px; padding: 4px 4px 4px 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); }
 .ai-aside-input:focus-within { border-color: rgb(var(--gray)); }
-.ai-aside-input textarea { flex: 1; min-height: 24px; max-height: 120px; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.45; resize: none; outline: none; field-sizing: content; }
+.ai-aside-input textarea { flex: 1; min-height: 24px; max-height: 120px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); line-height: 1.5; resize: none; outline: none; field-sizing: content; }
 .ai-aside-send { background: rgb(var(--black)); color: var(--surface); }
 .ai-aside-send:disabled { opacity: 0.35; cursor: default; }
 
 /* Pictures given with what is said: small in the input's row, and over what was said. */
-.ai-picture-chip { height: 44px; padding: 2px 2px 2px 2px; border-radius: 8px; }
-.ai-picture-chip img { width: 40px; height: 38px; border-radius: 6px; object-fit: cover; }
-.ai-composer.is-dropping .ai-input, .ai-composer.is-dropping .ai-composer-bar { border-color: rgb(var(--gray-dark)); border-style: dashed; }
+.ai-picture-chip { height: 40px; padding: 2px; border-radius: var(--retainnote-radius-md); }
+.ai-picture-chip img { width: 36px; height: 34px; border-radius: var(--retainnote-radius-sm); object-fit: cover; }
+.ai-composer.is-dropping .ai-composer-box { border-color: rgb(var(--gray-dark)); border-style: dashed; }
 .ai-user-pictures { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 88%; }
 /* The files given with it, by name. */
 .ai-user-files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 88%; }
-.ai-user-picture { width: auto; max-width: 160px; height: 90px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; object-fit: cover; cursor: zoom-in; }
+.ai-user-picture { width: auto; max-width: 160px; height: 88px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); object-fit: cover; cursor: zoom-in; }
 
 /* Said while it worked, waiting for its turn to be over. */
-.ai-queue { display: flex; flex-direction: column; gap: 3px; margin: 0 2px 6px; }
-.ai-queued { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 13px; }
+.ai-queue { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
+.ai-queued { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .ai-queued-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-queued > button:not(.ai-chip-remove) { flex: none; padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-queued > button:not(.ai-chip-remove) { flex: none; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-command > span:first-child { font-family: var(--font-mono); }
 
 /* The conversation's goal (/goal): a quiet line over the input; paused, lighter. */
-.ai-goal { display: flex; align-items: center; gap: 6px; margin: 0 2px 6px; padding: 0 2px 0 4px; color: rgb(var(--gray)); font-size: 12px; }
-.ai-goal > svg { flex: none; width: 13px; height: 13px; }
+.ai-goal { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-goal > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-goal.is-paused .ai-goal-text { opacity: 0.7; }
-.ai-goal > button:not(.ai-chip-remove) { flex: none; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
-.ai-goal > button:not(.ai-chip-remove):hover { background: var(--surface-soft); color: rgb(var(--gray-dark)); }
+.ai-goal > button:not(.ai-chip-remove) { flex: none; height: var(--retainnote-h-xs); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-goal > button:not(.ai-chip-remove):hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 
 /* A question it asks: its choices as buttons, words of one's own; answered, in a line. */
-.ai-question { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); }
-.ai-question-ask { margin: 0; color: rgb(var(--black)); font-size: 13px; font-weight: 500; }
-.ai-question-label { margin: 0 0 4px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-question { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
+.ai-question-ask { margin: 0; color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.ai-question-label { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-question-choices { display: flex; flex-direction: column; gap: 4px; }
-.ai-question-choices button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 7px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.ai-question-choices button:hover:not(:disabled) { background: var(--surface-soft); }
+.ai-question-choices button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), border-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-question-choices button:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-question-choices button.is-chosen { border-color: rgb(var(--black)); color: rgb(var(--black)); box-shadow: inset 0 0 0 1px rgb(var(--black)); }
-.ai-question-note { color: rgb(var(--gray)); font-size: 12px; }
-.ai-question-words { width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; }
-.ai-question-actions { display: flex; gap: 6px; }
-.ai-question-actions button { padding: 3px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-question-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-question-words { width: 100%; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); }
+.ai-question-actions { display: flex; gap: 8px; }
+.ai-question-actions button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-question-actions button.is-answer { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
 .ai-question-actions button:disabled { opacity: 0.5; cursor: default; }
-.ai-question.is-answered { gap: 2px; background: transparent; }
-.ai-question-answer { margin: 0; color: rgb(var(--gray)); font-size: 12px; }
+.ai-question.is-answered { gap: 2px; border-color: var(--retainnote-line); background: transparent; }
+.ai-question-answer { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* Away from the end: ↓ back to it, a dot when something came meanwhile. */
 /* Back to the latest: at the log's right corner, not over the middle of what is being read. */
 /* At the bottom right of the conversation: back to the latest, and what was asked in it (AiPanel.tsx AskedList). */
-.ai-corner { position: absolute; right: 18px; bottom: 10px; z-index: 3; display: flex; gap: 8px; align-items: center; }
-.ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 50%; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; }
-.ai-latest svg, .ai-asked-button svg { width: 15px; height: 15px; }
-.ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); border-color: rgb(var(--gray)); }
-.ai-asked { z-index: 60; display: flex; flex-direction: column; width: min(340px, var(--radix-popover-content-available-width)); max-height: min(420px, var(--radix-popover-content-available-height)); border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.ai-corner { position: absolute; right: 20px; bottom: 12px; z-index: 3; display: flex; gap: 8px; align-items: center; }
+.ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-latest svg, .ai-asked-button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-asked-button:hover, .ai-asked-button.is-open, .ai-latest:hover { color: rgb(var(--black)); }
+.ai-asked { z-index: 60; display: flex; flex-direction: column; width: min(340px, var(--radix-popover-content-available-width)); max-height: min(420px, var(--radix-popover-content-available-height)); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .ai-asked-body, .ai-asked-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.ai-asked-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid rgb(var(--gray-light)); }
-.ai-asked-tab { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px 7px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-asked-tabs { display: flex; gap: 2px; padding: 4px 4px 0; border-bottom: 1px solid var(--retainnote-line); }
+.ai-asked-tab { display: inline-flex; gap: 4px; align-items: center; padding: 4px 8px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-asked-tab:hover { color: rgb(var(--gray-dark)); }
 .ai-asked-tab.is-on, .ai-asked-tab[data-state="active"] { border-bottom-color: rgb(var(--black)); color: rgb(var(--black)); }
 .ai-asked-count { color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 .ai-asked-rows { flex: 1; min-height: 0; margin: 0; padding: 4px; overflow: auto; list-style: none; }
-.ai-asked-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; text-align: left; cursor: pointer; }
-.ai-asked-row:hover, .ai-asked-row:focus-visible { background: rgba(var(--black), 0.05); }
+.ai-asked-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--black)); font: inherit; text-align: left; cursor: pointer; }
+.ai-asked-row:hover, .ai-asked-row:focus-visible { background: var(--retainnote-hover); }
 .ai-asked-text { overflow: hidden; font-size: var(--retainnote-fs-body); text-overflow: ellipsis; white-space: nowrap; }
 .ai-asked-detail { overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
-.ai-asked-none { margin: 0; padding: 14px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-asked-none { margin: 0; padding: 12px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
-.ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--black)); }
+.ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); }
 /* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
 /* The rail of what was said (Transcript.tsx SaidRail): marks 10px apart, centred down the side; more than fit, it
    scrolls in itself, no scrollbar, faded at an end it can scroll to (after DeepSeek Harness's turn rail). */
@@ -563,104 +613,100 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-rail-scroll.is-fade-top.is-fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
 .ai-rail-marks { position: relative; }
 .ai-rail-mark { position: absolute; right: 0; width: 14px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.ai-rail-mark::before { content: ''; position: absolute; top: 4px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: rgb(var(--gray-light)); transition: width 0.12s, background-color 0.12s; }
+.ai-rail-mark::before { content: ''; position: absolute; top: 4px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: var(--retainnote-line-strong); transition: width var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-rail-mark.is-here::before { width: 10px; background: rgb(var(--gray-dark)); }
 .ai-rail-mark:hover::before, .ai-rail-mark:focus-visible::before { width: 12px; background: rgb(var(--black)); }
 .ai-rail-mark:focus-visible { outline: none; }
-.ai-rail-tip { position: absolute; right: 18px; max-width: 260px; padding: 3px 8px; overflow: hidden; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
+.ai-rail-tip { position: absolute; right: 18px; max-width: 260px; padding: 4px 8px; overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
 	.ai-rail-mark::before { transition: none; }
 }
 .ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
 @keyframes ai-said-flash { from { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 2px transparent; } }
 
-/* How full its context is: a ring and a percentage; dark when nearly full. */
-.ai-usage-ring { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: default; }
-.ai-usage-ring.is-full { color: rgb(var(--black)); cursor: pointer; }
-.ai-usage-ring.is-full:hover { background: rgba(var(--black), 0.05); }
 
 /* What it asks leave for, to be read before it is allowed. */
-.ai-permission-detail { max-height: 280px; margin-top: 6px; overflow: auto; }
+.ai-permission-detail { max-height: 280px; margin-top: 8px; overflow: auto; }
 .ai-permission-detail .ai-diff { margin: 0; }
 
 /* 记住这条？ after a turn: quiet, gray, small; the author's words under the entry. */
-.ai-memory { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
+.ai-memory { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-memory p { margin: 0; }
-.ai-memory-text { color: rgb(var(--gray-dark)); font-size: 13px; }
+.ai-memory-text { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .ai-memory-quote { overflow-wrap: anywhere; }
-.ai-memory-actions { display: flex; gap: 6px; margin-top: 6px; }
-.ai-memory-actions button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-memory-actions button.is-keep { border-color: rgb(var(--gray-dark)); }
-.ai-memory-actions button:hover:not(:disabled) { border-color: rgb(var(--gray)); background: var(--surface-soft); }
+.ai-memory-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ai-memory-actions button { height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-memory-actions button.is-keep { border-color: currentColor; }
+.ai-memory-actions button:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-memory-actions button:disabled { opacity: 0.5; cursor: default; }
 .ai-memory.is-kept { padding: 0; border: 0; }
 /* 记下了: what a turn wrote into the AIs' memory, quiet; added lines plain, those taken out struck through. */
 /* A notice sent to the author's phone, kept in 「QQ 上的对话」 (Items.tsx Notified): the RetainNote's, gray, apart. */
-.ai-notified { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); color: rgb(var(--gray)); font-size: 12px; }
+.ai-notified { margin: 0; padding: 8px 12px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-notified p { margin: 0; }
-.ai-notified-head { display: flex; align-items: center; gap: 6px; }
-.ai-notified-head svg { flex: none; width: 13px; height: 13px; }
+.ai-notified-head { display: flex; align-items: center; gap: 8px; }
+.ai-notified-head svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-notified-kind { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-notified-head time { flex: none; font-variant-numeric: tabular-nums; }
-.ai-notified-title { margin-top: 3px !important; color: rgb(var(--gray-dark)); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.ai-notified-body { margin-top: 2px; color: rgb(var(--gray-dark)); font-size: 12px; line-height: 1.55; }
+.ai-notified-title { margin-top: 4px !important; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600; overflow-wrap: anywhere; }
+.ai-notified-body { margin-top: 2px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.55; }
 .ai-notified-body > :first-child { margin-top: 0; }
 .ai-notified-body > :last-child { margin-bottom: 0; }
 .ai-notified-body ul, .ai-notified-body ol { margin: 2px 0; padding-left: 18px; }
 .ai-notified-open { margin-top: 4px; }
 
-.ai-remembered { margin: 0; padding: 6px 10px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; color: rgb(var(--gray)); font-size: 12px; }
-.ai-remembered > summary { display: flex; gap: 6px; align-items: baseline; cursor: pointer; list-style: none; }
+.ai-remembered { margin: 0; padding: 8px 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-remembered > summary { display: flex; gap: 8px; align-items: baseline; cursor: pointer; list-style: none; }
 .ai-remembered > summary::-webkit-details-marker { display: none; }
 .ai-remembered-title { flex: none; color: rgb(var(--gray-dark)); }
 .ai-remembered-files { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-remembered p { margin: 0; }
 .ai-remembered-file { margin-top: 4px; }
 .ai-remembered-path { color: rgb(var(--gray)); }
-.ai-remembered-line { padding-left: 10px; color: rgb(var(--gray-dark)); font-size: 13px; overflow-wrap: anywhere; }
+.ai-remembered-line { padding-left: 12px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); overflow-wrap: anywhere; }
 .ai-remembered-line.is-removed { color: rgb(var(--gray)); text-decoration: line-through; }
 .ai-remembered-more { color: rgb(var(--gray)); }
 .ai-remembered.is-undone { padding: 0; border: 0; }
 
 /* Its context compacted: a line across, the summary opened from it. */
-.ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: 12px; text-align: center; }
+.ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
 .ai-compaction > summary, div.ai-compaction { display: flex; align-items: center; gap: 8px; cursor: default; list-style: none; }
 details.ai-compaction > summary { cursor: pointer; }
-.ai-compaction > summary::before, .ai-compaction > summary::after, div.ai-compaction::before, div.ai-compaction::after { content: ''; flex: 1; height: 1px; background: rgb(var(--gray-light)); }
-.ai-compaction-summary { margin-top: 6px; text-align: left; }
+.ai-compaction > summary::before, .ai-compaction > summary::after, div.ai-compaction::before, div.ai-compaction::after { content: ''; flex: 1; height: 1px; background: var(--retainnote-line); }
+.ai-compaction-summary { margin-top: 8px; text-align: left; }
 
 /* Code: a copy button as the pointer rests on it. (Formulas none: selecting in them is for quoting.) */
 .ai-code { position: relative; }
-.ai-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-code:hover .ai-copy, .ai-copy:focus-visible { opacity: 1; }
 .ai-copy:hover { color: rgb(var(--gray-dark)); }
 
 /* What was pasted at length: a chip in the input's row; folded under what was said, opened to be read. */
-.ai-paste-chip { gap: 4px; padding-left: 7px; }
-.ai-paste-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
-.ai-paste { max-width: 88%; color: rgb(var(--gray)); font-size: 12px; }
+.ai-paste-chip svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-paste { max-width: 88%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-paste > summary { cursor: pointer; text-align: right; }
-.ai-paste > pre { max-height: 240px; margin: 4px 0 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; white-space: pre; }
+.ai-paste > pre { max-height: 240px; margin: 4px 0 0; padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre; }
 
 /* An article named with @ in the input: a link to it, drawn as its mention (its page, its title). */
-.ai-input .ProseMirror a[href^="/blog/"], .ai-input .ProseMirror a[href^="/wiki/"] { padding: 0 2px 0 1.2em; border-radius: 4px; background: rgba(var(--black), 0.04) no-repeat 0.2em center / 0.9em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23908f8b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E"); color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.ai-input .ProseMirror a[href^="/blog/"], .ai-input .ProseMirror a[href^="/wiki/"] { padding: 0 2px 0 1.2em; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-hover) no-repeat 0.2em center / 0.9em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23908f8b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E"); color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
 
 /* The makers' logos (logos.ts): one colour under the input, their own in the picker. */
-.ai-logo { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; font-size: 15px; line-height: 1; }
+.ai-logo { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); font-size: var(--retainnote-icon-md); line-height: 1; }
 .ai-logo svg { display: block; width: 1em; height: 1em; }
-.ai-logo.is-none { width: 15px; height: 15px; color: rgb(var(--gray)); }
-.ai-model .ai-logo { color: rgb(var(--gray-dark)); font-size: 14px; }
+.ai-logo.is-none { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-model .ai-logo { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray-dark)); font-size: var(--retainnote-icon-sm); }
 
 /* The model picker: the search and the foot stay, the models between them scroll. */
 .ai-picker.ai-picker { display: flex; flex-direction: column; width: 300px; max-width: calc(100vw - 24px); max-height: min(460px, 70vh); padding: 0; overflow: hidden; }
-.ai-picker-search { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgb(var(--gray-light)); color: rgb(var(--gray)); }
-.ai-picker-search svg { flex: none; width: 14px; height: 14px; }
-.ai-picker-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: rgb(var(--black)); font: inherit; font-size: 13px; outline: none; }
+.ai-picker-search { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
+.ai-picker-search svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-picker-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .ai-picker-list { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
-.ai-picker-label { margin: 0; padding: 8px 8px 3px; color: rgb(var(--gray)); font-size: 12px; }
-.ai-picker-empty { margin: 0; padding: 14px 8px; color: rgb(var(--gray)); font-size: 13px; text-align: center; }
-.ai-pick, .ai-picker-keyless { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--black)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.ai-pick.is-active, .ai-picker-keyless:hover { background: var(--surface-soft); }
+.ai-picker-label { margin: 0; padding: 8px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-picker-empty { margin: 0; padding: 16px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); text-align: center; }
+.ai-pick, .ai-picker-keyless { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-md); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; }
+.ai-pick.is-active { background: var(--retainnote-selected); }
+.ai-picker-keyless:hover { background: var(--retainnote-hover); }
 .ai-pick[aria-disabled='true'] { cursor: default; opacity: 0.55; }
 .ai-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The service it is had through (cloudflare-ai-gateway): fainter, after the name, the first cut short when long. */
@@ -668,23 +714,24 @@ details.ai-compaction > summary { cursor: pointer; }
    (has-route, not :has(), which WebKit pays for at every change). */
 .ai-pick.has-route .ai-pick-name { flex: 0 1 auto; }
 .ai-pick-route { flex: 1 1 0; min-width: 3.5em; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
-.ai-pick-via { flex: none; padding: 0 5px; border-radius: 4px; background: rgba(var(--black), 0.05); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
-.ai-pick-check { flex: none; width: 14px; height: 14px; visibility: hidden; }
+.ai-pick-via { flex: none; padding: 0 4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-hover); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 20px; }
+.ai-pick-check { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); visibility: hidden; }
 .ai-pick.is-current .ai-pick-check { visibility: visible; }
-.ai-pick-star { display: grid; flex: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
-.ai-pick-star svg { width: 13px; height: 13px; }
+.ai-pick-star { display: grid; flex: none; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; }
+.ai-pick-star svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-pick.is-active .ai-pick-star, .ai-pick-star.is-starred, .ai-pick-star:focus-visible { opacity: 1; }
 .ai-pick-star.is-starred svg { fill: currentColor; }
-.ai-pick-star:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-pick-star:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-picker-keyless { margin-top: 4px; color: rgb(var(--gray)); }
-.ai-picker-keyless svg { flex: none; width: 14px; height: 14px; }
-.ai-picker-foot { display: flex; flex: none; gap: 2px; padding: 4px; border-top: 1px solid rgb(var(--gray-light)); }
-.ai-picker-foot-item { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-picker-foot-item:hover:not(:disabled), .ai-picker-foot-item[data-state='open'] { background: var(--surface-soft); }
+.ai-picker-keyless svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-picker-foot { display: flex; flex: none; gap: 2px; padding: 4px; border-top: 1px solid var(--retainnote-line); }
+.ai-picker-foot-item { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-picker-foot-item:hover:not(:disabled) { background: var(--retainnote-hover); }
+.ai-picker-foot-item[data-state='open'] { background: var(--retainnote-selected); }
 .ai-picker-foot-item:disabled { cursor: default; opacity: 0.55; }
 .ai-picker-foot-label { flex: none; color: rgb(var(--gray)); }
 .ai-picker-foot-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-picker-foot-item > svg { flex: none; width: 12px; height: 12px; margin-left: auto; color: rgb(var(--gray)); }
+.ai-picker-foot-item > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-left: auto; color: rgb(var(--gray)); }
 /* In the AI panel's input (at the panel's foot): the preview over the formula, its arrow under it. */
 .ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body { top: auto; bottom: 1.25em; }
 .ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { top: auto; bottom: -6px; border-width: 6px 6px 0; border-color: #1c1c1c transparent transparent; }
@@ -696,26 +743,26 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* What a turn changed, at its end: a quiet line (改了 3 个文件 +12 −3 ›); opened, each file with its change and 撤销. */
 .ai-changes { min-width: 0; }
-.ai-changes-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-changes-head { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-changes-head:hover { color: rgb(var(--gray-dark)); }
 .ai-changes-head .is-added { color: rgb(var(--black)); font-weight: 500; }
 .ai-changes-head .is-removed { color: rgb(var(--gray)); }
-.ai-changes-chevron { transition: transform 0.12s; }
+.ai-changes-chevron { transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-changes-head[aria-expanded='true'] .ai-changes-chevron { transform: rotate(90deg); }
-.ai-changes-body { margin: 4px 0 0; padding: 6px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); }
+.ai-changes-body { margin: 4px 0 0; padding: 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-changes-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; font-size: 12px; }
+.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: var(--retainnote-h-xs); font-size: var(--retainnote-fs-caption); }
 .ai-change-mark { color: rgb(var(--gray)); text-align: center; }
-.ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .ai-change-path:hover { text-decoration: underline; }
 .ai-change.is-undone .ai-change-path { color: rgb(var(--gray)); text-decoration: line-through; }
-.ai-change-lines, .ai-change-undone, .ai-change-note { color: rgb(var(--gray)); font-size: 12px; }
-.ai-change-note { margin: 2px 0 4px 24px; }
-.ai-change-undo, .ai-changes-undo-all { padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-change-undo:hover:not(:disabled), .ai-changes-undo-all:hover:not(:disabled) { border-color: rgb(var(--gray)); }
+.ai-change-lines, .ai-change-undone, .ai-change-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-change-note { margin: 2px 0 4px 26px; }
+.ai-change-undo, .ai-changes-undo-all { height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-change-undo:hover:not(:disabled), .ai-changes-undo-all:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-change-undo:disabled, .ai-changes-undo-all:disabled { opacity: 0.45; cursor: default; }
-.ai-changes-undo-all { margin-top: 6px; }
-.ai-change .ai-diff { margin-left: 24px; }
+.ai-changes-undo-all { margin-top: 8px; }
+.ai-change .ai-diff { margin-left: 26px; }
 /* The card moved by its bar, sized from its edges and corners, folded to its bar. */
 .ai-aside-head { cursor: grab; user-select: none; touch-action: none; }
 .ai-aside.is-moving, .ai-aside.is-moving * { user-select: none; }
@@ -738,66 +785,66 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-aside-grip[data-edge='nw'] { top: -3px; left: -3px; cursor: nwse-resize; }
 /* 问问 kept under the answer it was asked of: opened again with a click. */
 .ai-asides { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.ai-aside-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 22px; padding: 0 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 11px; background: var(--surface); color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
-.ai-aside-chip:hover { border-color: rgb(var(--gray)); color: rgb(var(--gray-dark)); }
-.ai-aside-chip svg { flex: none; width: 13px; height: 13px; }
+.ai-aside-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-aside-chip:hover { border-color: var(--retainnote-line-strong); color: rgb(var(--gray-dark)); }
+.ai-aside-chip svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-aside-chip-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-aside-chip-count { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 /* 让另一个 AI 看看, kept under the answer looked at: who looked, what it said (a few lines, 展开 for all), 接着问 in its card. */
-.ai-opinion { margin-top: 6px; padding: 6px 10px 4px; border: 1px solid rgb(var(--gray-light)); border-left-width: 3px; border-radius: 6px; background: var(--surface); font-size: 13px; }
-.ai-opinion-head { display: flex; align-items: center; gap: 6px; min-height: 20px; color: rgb(var(--gray-dark)); font-size: 12px; }
-.ai-opinion-head svg { flex: none; width: 13px; height: 13px; }
+.ai-opinion { margin-top: 8px; padding: 8px 12px 4px; border: 1px solid var(--retainnote-line); border-left-width: 2px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); font-size: var(--retainnote-fs-ui); }
+.ai-opinion-head { display: flex; align-items: center; gap: 8px; min-height: 20px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-opinion-head svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-opinion-by { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-opinion-told { flex: none; margin-left: auto; color: rgb(var(--gray)); }
 .ai-opinion-text { max-height: 7.5em; margin: 4px 0 0; overflow: hidden; color: rgb(var(--gray-dark)); line-height: 1.55; }
 .ai-opinion.is-open .ai-opinion-text { max-height: none; }
 .ai-opinion-text > :first-child { margin-top: 0; }
-.ai-opinion-foot { display: flex; gap: 10px; }
-.ai-opinion-foot button { padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-opinion-foot { display: flex; gap: 12px; }
+.ai-opinion-foot button { padding: 2px 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-opinion-foot button:hover { color: rgb(var(--black)); }
-.ai-aside-note { align-self: center; color: rgb(var(--gray)); font-size: 12px; }
+.ai-aside-note { align-self: center; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* 要点 (panel/DigestCard.tsx): what the conversation came to, above it; a line each, tagged by its kind, clicked to go there. */
-.ai-digest { flex: none; margin: 10px 14px 4px; padding: 6px 8px 6px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); font-size: 12px; }
-.ai-pane.is-full .ai-digest, .ai-pane.is-full .ai-digest-hint { box-sizing: border-box; width: min(calc(100% - 28px), 792px); margin-right: auto; margin-left: auto; }
-.ai-digest-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.ai-digest { flex: none; margin: 12px 16px 4px; padding: 8px 8px 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); font-size: var(--retainnote-fs-caption); }
+.ai-pane.is-full .ai-digest, .ai-pane.is-full .ai-digest-hint { box-sizing: border-box; width: min(calc(100% - 32px), 788px); margin-right: auto; margin-left: auto; }
+.ai-digest-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .ai-digest-title { flex: none; color: rgb(var(--black)); font-weight: 600; }
 /* Its parts a dot between them; one that wraps begins its line with none (the dot falls in the margin cut off). */
 .ai-digest-when { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ai-digest-parts { display: flex; flex-wrap: wrap; margin-left: -13px; }
 .ai-digest-parts > span { position: relative; padding-left: 13px; }
 .ai-digest-parts > span::before { position: absolute; left: 4px; content: '·'; }
-.ai-digest-update svg { width: 11px; height: 11px; }
-.ai-digest-update { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 1px 7px 1px 6px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
-.ai-digest-update:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
-.ai-digest-icon { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-digest-icon svg { width: 13px; height: 13px; }
-.ai-digest-icon:hover:not(:disabled) { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-digest-update svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-digest-update { display: inline-flex; flex: none; align-items: center; gap: 4px; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-digest-update:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-digest-icon { display: grid; flex: none; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-digest-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-digest-icon:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-digest-icon:disabled { opacity: 0.5; cursor: default; }
 .ai-digest-icon .is-spinning { animation: ai-spin 0.9s linear infinite; }
 .ai-digest-lines { margin: 2px 0 0; padding: 0; list-style: none; }
 .ai-digest.is-open .ai-digest-lines { max-height: 45vh; overflow-y: auto; overscroll-behavior: contain; }
 .ai-digest-line { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
-.ai-digest-line:not(:first-child):has(.ai-digest-tag:not(:empty)) { margin-top: 3px; }
+.ai-digest-line.is-tagged:not(:first-child) { margin-top: 4px; }
 .ai-digest-tag { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 20px; white-space: nowrap; }
-.ai-digest-go { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-left: -4px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; line-height: 20px; text-align: left; cursor: pointer; }
-.ai-digest-go:hover, .ai-digest-go:focus-visible { background: rgba(var(--black), 0.05); color: rgb(var(--black)); outline: none; }
+.ai-digest-go { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-left: -4px; padding: 0 4px; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray-dark)); font: inherit; line-height: 20px; text-align: left; cursor: pointer; }
+.ai-digest-go:hover, .ai-digest-go:focus-visible { background: var(--retainnote-hover); color: rgb(var(--black)); outline: none; }
 .ai-digest-text, .ai-digest-code, .ai-digest-fix { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-digest-text { flex: 0 1 auto; }
-.ai-digest-code { flex: 0 1 auto; padding: 0 4px; border-radius: 3px; background: var(--surface-soft); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.ai-digest-code { flex: 0 1 auto; padding: 0 4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 .ai-digest-fix { flex: 0 2 auto; color: rgb(var(--gray)); }
 .ai-digest.is-open .ai-digest-go { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
 .ai-digest.is-open :is(.ai-digest-text, .ai-digest-fix) { white-space: normal; overflow-wrap: anywhere; }
 .ai-digest.is-open .ai-digest-code { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-digest-more { display: block; margin: 2px 0 0 38px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); line-height: 18px; cursor: pointer; }
+.ai-digest-more { display: block; margin: 2px 0 0 38px; padding: 0 4px; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); line-height: 18px; cursor: pointer; }
 .ai-digest-more:hover { color: rgb(var(--black)); }
 .ai-digest-none { margin: 2px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-digest-hint { flex: none; margin: 8px 14px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
-.ai-digest-link { padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 3px; cursor: pointer; }
+.ai-digest-hint { flex: none; margin: 8px 16px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.ai-digest-link { padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 3px; cursor: pointer; }
 .ai-digest-link:hover { color: rgb(var(--black)); text-decoration-color: currentColor; }
 .ai-digest-error { display: block; margin: 2px 0 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 /* Where a line of it is from, shown a moment. */
-.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed { border-radius: 4px; animation: ai-answer-flash 1.6s ease-out; }
+.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
 @keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: 0 0 0 6px rgba(var(--black), 0.07); } to { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
@@ -829,22 +876,22 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  * A thought, folded: 思考 · what it is about, in a line (as it is written, faded at its right end rather than cut with
  * …); clicked, all of it under it as Markdown. After DeepSeek Harness's ReasoningRow.module.css.
  */
-.ai-thought-head { display: flex; align-items: center; width: 100%; max-width: 100%; min-height: 22px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ai-thought-head { display: flex; align-items: center; width: 100%; max-width: 100%; min-height: var(--retainnote-h-xs); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-thought-head:hover, .ai-thought.is-open .ai-thought-head { color: rgb(var(--gray-dark)); }
 .ai-thought-title { flex: none; }
 .ai-thought-dot { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: currentColor; }
 .ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .ai-thought-line[data-streaming] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .ai-thought-line[data-streaming] .ai-shimmer, .ai-thought-line[data-streaming] .ai-shimmer-copy { text-overflow: clip; }
-.ai-thought-more { flex: none; margin-left: 6px; transition: transform 0.15s ease; }
+.ai-thought-more { flex: none; margin-left: 4px; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-thought.is-open .ai-thought-more { transform: rotate(90deg); }
-.ai-thought-markdown { color: rgb(var(--gray-dark)); font-size: 12px; }
+.ai-thought-markdown { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-thought-markdown > :first-child { margin-top: 0; }
 .ai-thought-markdown > :last-child { margin-bottom: 0; }
-.ai-thought-markdown :is(p, ul, ol, pre, blockquote) { margin: 0 0 6px; }
+.ai-thought-markdown :is(p, ul, ol, pre, blockquote) { margin: 0 0 8px; }
 /* A model's thinking is written a line at a time: its line breaks kept, as it wrote them. */
 .ai-thought-markdown p { white-space: pre-line; }
-.ai-thought-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 8px 0 4px; font-size: 12px; font-weight: 600; }
+.ai-thought-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 8px 0 4px; font-size: var(--retainnote-fs-caption); font-weight: 600; }
 
 /*
  * A box of a height of its own faded at the edge there is more of it beyond (use-scroll-edges.ts): at its top scrolled
@@ -863,29 +910,29 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* Actions always under the latest answer; under those before, as the pointer is on it or focus in it. Without a
    pointer that hovers (touch), always. */
 @media (hover: hover) {
-	.ai-answer:not(.is-latest) > .ai-message-actions { opacity: 0; transition: opacity 80ms ease; }
+	.ai-answer:not(.is-latest) > .ai-message-actions { opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 	.ai-answer:not(.is-latest):hover > .ai-message-actions, .ai-answer:not(.is-latest) > .ai-message-actions:focus-within { opacity: 1; }
 }
 
 /* A long thing said, folded (Items.tsx UserText, after opencode): 8 lines, faded into 展开. */
 .ai-fold { display: contents; }
 .ai-fold[data-folded] .ai-bubble { max-height: var(--ai-fold-height); overflow: hidden; mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
-.ai-fold-toggle { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-fold-toggle { display: inline-flex; align-items: center; gap: 2px; height: var(--retainnote-h-xs); padding: 0 2px; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-toggle:hover { color: rgb(var(--gray-dark)); }
-.ai-fold-toggle svg { width: 13px; height: 13px; transition: transform 0.12s; }
+.ai-fold-toggle svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
 
 /* A command and what it printed: two blocks, each with its copy button beside it (ToolItems.tsx ConsoleBlocks). */
 .ai-console { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
 .ai-console-part { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
 .ai-console-part > .ai-console-text { flex: 1; min-width: 0; margin: 0; }
-.ai-console-part.is-command > .ai-console-text { max-height: 160px; padding: 6px 10px; overflow: auto; border-radius: 6px; background: var(--surface-soft); color: rgb(var(--black)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-console-text a { color: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 2px; }
+.ai-console-part.is-command > .ai-console-text { max-height: 160px; padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-console-text a { color: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 2px; }
 .ai-console-text a:hover { text-decoration-color: currentColor; }
-.ai-block-copy { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: rgb(var(--gray)); opacity: 0.6; cursor: pointer; }
-.ai-block-copy svg { width: 13px; height: 13px; }
+.ai-block-copy { flex: none; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0.6; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-block-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-console-part:hover .ai-block-copy, .ai-block-copy:focus-visible, .ai-block-copy.is-copied { opacity: 1; }
-.ai-block-copy:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-block-copy:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-block-copy.is-copied { color: rgb(var(--black)); }
 
 /* An edit's +N −M beside it (after DeepSeek Harness's tool rows): gray, darker as it is pointed at or open. */
@@ -911,45 +958,45 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-question-choices button:focus-visible, .ai-question-actions button:focus-visible, .ai-permission-choices button:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
 .ai-permission:focus-within .ai-keys-hint, .ai-question:focus-within .ai-keys-hint { display: block; }
 .ai-question-choice { display: inline-flex; align-items: center; gap: 6px; }
-.ai-question-key { display: none; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; text-align: center; }
+.ai-question-key { display: none; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; text-align: center; }
 .ai-question:focus-within .ai-question-key { display: inline-block; }
-.ai-question-tag { padding: 0 5px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 16px; }
+.ai-question-tag { padding: 0 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 16px; }
 
 /* What is queued: clicked, back in the input to be changed; 插话 beside it (Composer.tsx). */
 .ai-queued > button.ai-queued-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.ai-queued > button.ai-queued-text:hover { color: rgb(var(--gray-dark)); text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); }
+.ai-queued > button.ai-queued-text:hover { color: rgb(var(--gray-dark)); text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); }
 
 /* ---- Turns: their row, clock, details and the line where the model changed (TurnChrome.tsx; after DeepSeek Harness
    and opencode, MIT; THIRD_PARTY_NOTICES.md) ---- */
 
 /* Over a finished turn's work: 已完成 · 用时 1分3秒, folding it all. */
-.ai-turn-head { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px solid rgba(var(--black), 0.06); background: none; color: rgb(var(--gray)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: color 0.1s ease; }
+.ai-turn-head { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: var(--retainnote-h-sm); padding: 0 4px; border: 0; border-bottom: 1px solid var(--retainnote-line); background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-turn-head:disabled { cursor: default; }
 .ai-turn-head:not(:disabled):hover { color: rgb(var(--gray-dark)); }
 .ai-turn-head-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-turn-head-chevron { flex: none; width: 13px; height: 13px; transition: transform 0.1s ease; }
+.ai-turn-head-chevron { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-turn-head.is-open .ai-turn-head-chevron { transform: rotate(180deg); }
 /* Numbers of a time or a count: of even width (they do not jump as they tick). */
 .ai-turn-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* At the end, while a turn goes on: how long so far. Its height kept after, empty. */
-.ai-running-clock { height: 26px; padding: 4px 16px 0; color: rgb(var(--gray)); font-size: 12px; }
+.ai-running-clock { height: var(--retainnote-h-sm); padding: 4px 16px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-running-clock-words { max-width: 100%; }
 
 /* Where the AI or its model changed: a thin line, what it is now in it. */
 .ai-switched { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-switched::before, .ai-switched::after { content: ''; flex: 1; height: 1px; background: rgba(var(--black), 0.08); }
+.ai-switched::before, .ai-switched::after { content: ''; flex: 1; height: 1px; background: var(--retainnote-line); }
 .ai-switched-words { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Under the answer that ends a turn: who, how long, how fast; what it used. */
 .ai-message-actions { flex-wrap: wrap; align-items: center; row-gap: 2px; min-width: 0; }
 .ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 4px; }
 .ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: pre; }
-.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: 22px; padding: 0 7px; border: 1px solid rgba(var(--black), 0.08); border-radius: 11px; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-message-actions button.ai-usage-pill svg { width: 12px; height: 12px; }
-.ai-message-actions button.ai-usage-pill[data-state='open'] { color: rgb(var(--black)); background: rgba(var(--black), 0.06); }
-.ai-usage-panel { font-size: 12px; }
-.ai-usage-title { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(var(--black), 0.08); font-weight: 600; }
+.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-message-actions button.ai-usage-pill svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-message-actions button.ai-usage-pill[data-state='open'] { color: rgb(var(--black)); background: var(--retainnote-selected); }
+.ai-usage-panel { font-size: var(--retainnote-fs-caption); }
+.ai-usage-title { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--retainnote-line); font-weight: 600; }
 .ai-usage-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .ai-usage-list dt { color: rgb(var(--gray)); }
 .ai-usage-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -962,39 +1009,39 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* A change to a file (item-base.tsx Diff): its head (folder dim, name, +N −M), stuck at the top of the box it scrolls
    in while open; its lines with the old and new numbers at the left, − and + in two shades of gray. */
-.ai-diff { border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); }
-.ai-diff + .ai-diff { margin-top: 6px; }
-.ai-diff-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 8px; border: 0; border-radius: 6px; background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
-.ai-diff.is-open .ai-diff-head { border-bottom: 1px solid rgb(var(--gray-light)); border-radius: 6px 6px 0 0; }
+.ai-diff { border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--ai-log-bg, var(--surface)); }
+.ai-diff + .ai-diff { margin-top: 8px; }
+.ai-diff-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 8px; border: 0; border-radius: var(--retainnote-radius-md); background: var(--ai-log-bg, var(--surface)); color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
+.ai-diff.is-open .ai-diff-head { border-bottom: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md) var(--retainnote-radius-md) 0 0; }
 .ai-diff-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
 .ai-diff-folder { color: rgb(var(--gray)); }
 .ai-diff-file { color: rgb(var(--black)); font-weight: 600; }
 .ai-diff-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .ai-diff-head:hover .ai-diff-counts { color: rgb(var(--gray-dark)); }
-.ai-diff-more { flex: none; color: rgb(var(--gray)); transition: transform 0.12s; }
+.ai-diff-more { flex: none; color: rgb(var(--gray)); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-diff.is-open .ai-diff-more { transform: rotate(90deg); }
-.ai-diff-body { max-height: 320px; overflow: auto; padding: 2px 0; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; }
+.ai-diff-body { max-height: 320px; overflow: auto; padding: 2px 0; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.45; }
 .ai-diff-line { display: grid; grid-template-columns: auto auto 14px minmax(0, 1fr); min-width: 0; }
 .ai-diff-number { min-width: 3ch; padding: 0 4px; color: rgb(var(--gray-light)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
 .ai-diff-sign { color: rgb(var(--gray)); text-align: center; user-select: none; }
 .ai-diff-text { padding-right: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-diff-line.is-added { background: rgba(var(--black), 0.075); color: rgb(var(--black)); }
+.ai-diff-line.is-added { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .ai-diff-line.is-added .ai-diff-sign { color: rgb(var(--black)); }
-.ai-diff-line.is-removed { background: rgba(var(--black), 0.03); color: rgb(var(--gray)); }
+.ai-diff-line.is-removed { background: var(--retainnote-card); color: rgb(var(--gray)); }
 .ai-diff-skip, .ai-diff-none { margin: 0; padding: 1px 8px; color: rgb(var(--gray)); font-family: var(--font-sans, inherit); font-size: var(--retainnote-fs-caption); }
-.ai-diff-skip { background: var(--surface-soft); }
+.ai-diff-skip { background: var(--retainnote-hover); }
 
 /* Reads one after another as one (ToolItems.tsx ReadGroupRow): opened, each read under it. */
-.ai-reads-list { margin: 0 0 2px 18px; padding-left: 6px; border-left: 1px solid rgb(var(--gray-light)); }
+.ai-reads-list { margin: 0 0 2px 18px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); }
 .ai-reads-failed { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* Above the input (Docks.tsx): what it waits for the author to answer, its plan in a line. Tall ones scroll in it. */
-.ai-dock { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; margin: 0 0 6px; overflow: auto; overscroll-behavior: contain; }
-.ai-dock > .ai-permission, .ai-dock > .ai-question { flex: none; background: var(--surface); box-shadow: 0 1px 6px rgba(var(--black), 0.06); }
-.ai-permission-notes { margin: 6px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-dock { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; margin: 0 0 8px; overflow: auto; overscroll-behavior: contain; }
+.ai-dock > .ai-permission, .ai-dock > .ai-question { flex: none; }
+.ai-permission-notes { margin: 8px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 /* In the conversation while it waits: a line saying where it is. */
-.ai-asking-note { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border: 1px dashed rgb(var(--gray-light)); border-radius: 8px; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.ai-asking-note:hover { border-color: rgb(var(--gray)); }
+.ai-asking-note { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-asking-note:hover { background: var(--retainnote-hover); }
 /* Clear of the round button at the conversation's bottom right (the questions asked), which floats over its end. */
 .ai-asking-note { width: calc(100% - 40px); }
 .ai-asking-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1002,21 +1049,20 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* The plan in a line: 2/5 · the step it is at; opened, all of it above. */
 .ai-plan-pill { flex: none; }
-.ai-plan-pill-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 999px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.ai-plan-pill-row:hover, .ai-plan-pill.is-open .ai-plan-pill-row { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
+.ai-plan-pill-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-plan-pill-row:hover, .ai-plan-pill.is-open .ai-plan-pill-row { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-plan-pill-count { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .ai-plan-pill-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-plan-pill-more { flex: none; color: rgb(var(--gray)); transform: rotate(-90deg); transition: transform 0.12s; }
+.ai-plan-pill-more { flex: none; color: rgb(var(--gray)); transform: rotate(-90deg); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-plan-pill.is-open .ai-plan-pill-more { transform: rotate(90deg); }
 .ai-plan-pill-list { margin-bottom: 4px; }
-.ai-plan-pill-list .ai-plan { background: var(--surface); }
 
 /* The model tried again, counting down (RetryNotice.tsx); opened, after how long and why. */
-.ai-retry { color: rgb(var(--gray)); font-size: 12px; }
-.ai-retry-row { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.ai-retry { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-retry-row { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
 .ai-retry-row::-webkit-details-marker { display: none; }
 .ai-retry-text { font-variant-numeric: tabular-nums; }
-.ai-retry-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 4px 0 0 2px; font-size: var(--retainnote-fs-caption); }
+.ai-retry-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0 2px; font-size: var(--retainnote-fs-caption); }
 .ai-retry-detail dt { color: rgb(var(--gray)); }
 .ai-retry-detail dd { margin: 0; color: rgb(var(--gray-dark)); overflow-wrap: anywhere; }
 /* Above the input the card grows upward: the keys' hints keep their room there (shown as focus comes in, nothing moves
@@ -1028,92 +1074,86 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md), group B1: other conversations named, a plan made a page ---- */
 
 /* Another conversation named with @ (or dragged in from the list): a chip, as a file is. */
-.ai-chat-chip { gap: 4px; padding-left: 7px; }
-.ai-chat-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
+.ai-chat-chip svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
 .ai-chat-chip .ai-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* In the @ menu, a conversation: after the pages, said to be one. */
 .ai-mention-chat .ai-mention-slug { font-family: inherit; }
 
 /* 存成页面 on a plan: quiet, at the end of its title. */
-.ai-plan-save { margin-left: auto; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: rgb(var(--gray)); font: inherit; font-weight: 400; cursor: pointer; }
-.ai-plan-save:hover { background: rgba(var(--black), 0.06); color: rgb(var(--gray-dark)); }
+.ai-plan-save { margin-left: auto; padding: 0 4px; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: rgb(var(--gray)); font: inherit; font-weight: 400; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-plan-save:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 
 /* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md): ⌘F in the conversation, the picture viewer ---- */
 
 /* ⌘F's bar (FindBar.tsx), over the conversation's top right; the places found marked (the CSS Custom Highlight API,
    chat-find.ts), the current one darker. */
-.ai-find-bar { position: absolute; top: 8px; right: 14px; z-index: 6; display: flex; align-items: center; gap: 2px; width: min(340px, calc(100% - 28px)); padding: 4px; border: 1px solid var(--retainnote-hairline); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12); }
-.ai-find-input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--retainnote-hairline); border-radius: 6px; background: var(--surface); color: rgb(var(--black)); font: inherit; font-size: 13px; outline: none; }
+.ai-find-bar { position: absolute; top: 8px; right: 16px; z-index: 6; display: flex; align-items: center; gap: 2px; width: min(340px, calc(100% - 32px)); padding: 4px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.ai-find-input { flex: 1; min-width: 0; height: var(--retainnote-h-sm); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .ai-find-input:focus { border-color: rgb(var(--gray)); }
 .ai-find-input.is-none { border-color: var(--danger); }
-.ai-find-count { min-width: 40px; color: rgb(var(--gray)); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-find-button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgb(var(--gray)); cursor: pointer; }
-.ai-find-button svg { width: 15px; height: 15px; }
-.ai-find-button:hover:not(:disabled) { background: var(--retainnote-fill-2); color: rgb(var(--black)); }
+.ai-find-count { min-width: 40px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-find-button { display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: none; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-find-button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-find-button:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-find-button:disabled { opacity: 0.4; cursor: default; }
 ::highlight(ai-find) { background-color: rgba(var(--black), 0.14); }
 ::highlight(ai-find-current) { background-color: rgba(var(--black), 0.36); }
 
 /* A picture large (PictureViewer.tsx: yet-another-react-lightbox): how large it is, beside its buttons at the top right. */
-.ai-picture-zoom { align-self: center; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ai-picture-zoom { align-self: center; padding: 2px 8px; border-radius: var(--retainnote-radius-pill); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 /* ---- t3code group A: a usage limit reached, above the input (Docks.tsx LimitCard; after t3code, MIT;
    THIRD_PARTY_NOTICES.md) ---- */
-.ai-limit { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; border: 1px solid rgb(var(--gray-dark)); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 6px rgba(var(--black), 0.06); font-size: 12px; }
+.ai-limit { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); font-size: var(--retainnote-fs-caption); }
 .ai-limit-title { font-weight: 600; color: rgb(var(--black)); }
-.ai-limit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ai-limit-auto { display: inline-flex; align-items: center; gap: 5px; color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-limit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ai-limit-auto { display: inline-flex; align-items: center; gap: 4px; color: rgb(var(--gray-dark)); cursor: pointer; }
 .ai-limit-auto input { margin: 0; accent-color: rgb(var(--black)); }
-.ai-limit-actions button { padding: 3px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
-.ai-limit-actions button:hover { border-color: rgb(var(--gray)); color: rgb(var(--black)); }
-.ai-answer-files { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 6px; }
-.ai-download { display: flex; align-items: stretch; width: fit-content; max-width: 100%; min-width: 0; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--gray-dark)); }
-.ai-download-main { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 0; border-radius: 7px 0 0 7px; background: none; color: inherit; font: inherit; text-align: left; }
+.ai-limit-actions button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-limit-actions button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-answer-files { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.ai-download { display: flex; align-items: stretch; width: fit-content; max-width: 100%; min-width: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); }
+.ai-download-main { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px; border: 0; border-radius: calc(var(--retainnote-radius-md) - 1px) 0 0 calc(var(--retainnote-radius-md) - 1px); background: none; color: inherit; font: inherit; text-align: left; }
 button.ai-download-main { cursor: pointer; }
-.ai-download-action { display: grid; flex: none; place-items: center; width: 32px; border-inline-start: 1px solid rgb(var(--gray-light)); border-radius: 0 7px 7px 0; color: inherit; }
-button.ai-download-main:hover, .ai-download-action:hover { background: var(--surface-soft); color: rgb(var(--black)); }
+.ai-download-action { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); border-inline-start: 1px solid var(--retainnote-line); border-radius: 0 calc(var(--retainnote-radius-md) - 1px) calc(var(--retainnote-radius-md) - 1px) 0; color: inherit; }
+button.ai-download-main:hover, .ai-download-action:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-download :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.ai-download svg { width: 16px; height: 16px; flex: none; }
+.ai-download svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); flex: none; }
 .ai-download-info { display: grid; min-width: 0; }
 .ai-download-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-download-size { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /* An AI's logo (logos/AgentLogo.tsx, codeg's images): the dark copy only in the dark theme, hiding the light one after it. */
-.agent-logo { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; }
+.agent-logo { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .agent-logo img { display: block; width: 100%; height: 100%; }
 .agent-logo-dark { display: none !important; }
 html[data-theme='dark'] .agent-logo-dark { display: block !important; }
 html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
-.agent-logo.is-letter { border-radius: 4px; background: var(--retainnote-fill-2); color: rgb(var(--gray-dark)); font-size: 12px; font-weight: 600; line-height: 1; }
-/* Before each conversation in the chat list (shell/ChatList.tsx): as tall as its words, grey like them (the list is black,
-   white and grey), clearer on the line shown. */
-.agent-logo.chat-row-agent { width: 14px; height: 14px; filter: grayscale(1); opacity: 0.6; }
-.agent-logo.chat-row-agent.is-letter { border-radius: 3px; filter: none; }
-/* The conversation open: its AI in its own colours (the author's call), the others grey. */
-.chat-row.active .agent-logo.chat-row-agent { filter: none; opacity: 1; }
+.agent-logo.is-letter { border-radius: var(--retainnote-radius-xs); background: var(--retainnote-selected); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; line-height: 1; }
+/* Before each conversation in the chat list (shell/ChatList.tsx): as tall as its words, in its own colours (the author's
+   call, 2026-11-30: logos and pictures not made grey). */
+.agent-logo.chat-row-agent { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.agent-logo.chat-row-agent.is-letter { border-radius: var(--retainnote-radius-xs); filter: none; }
+
 
 /* What was pasted at length (Composer.tsx's PasteChip): its chip opens it, all of it to change; or put back as words. */
 .ai-chip-open { display: inline-flex; align-items: center; gap: inherit; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ai-chip-open:hover .ai-chip-label { text-decoration: underline; }
-.ai-paste-editor { z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(460px, var(--radix-popover-content-available-width)); padding: 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
-.ai-paste-text { box-sizing: border-box; width: 100%; height: min(320px, calc(var(--radix-popover-content-available-height) - 64px)); min-height: 120px; padding: 8px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); color: rgb(var(--black)); font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; outline: none; }
+.ai-paste-editor { z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(460px, var(--radix-popover-content-available-width)); padding: 12px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.ai-paste-text { box-sizing: border-box; width: 100%; height: min(320px, calc(var(--radix-popover-content-available-height) - 64px)); min-height: 120px; padding: 8px 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--black)); font: var(--retainnote-fs-caption)/1.55 var(--font-mono); resize: vertical; outline: none; }
 .ai-paste-text:focus { border-color: rgb(var(--gray)); }
-.ai-paste-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.ai-paste-count { margin-right: auto; color: rgb(var(--gray)); font-size: 12px; }
-.ai-paste-actions button { padding: 4px 12px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: 12px; cursor: pointer; }
+.ai-paste-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ai-paste-count { margin-right: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-paste-actions button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-paste-actions button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
 
-/* 插入 (Composer.tsx): a block in what is said, a molecule drawn as in an article. */
-.ai-insert { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-insert:hover, .ai-insert[data-state="open"] { background: var(--retainnote-fill); color: rgb(var(--black)); }
-.ai-insert svg { width: 15px; height: 15px; }
-.ai-menu-hint { margin-left: auto; padding-left: 12px; color: rgb(var(--gray)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.ai-input .milkdown .ProseMirror :is(.science-block, [data-type="science-fence"]) { margin: 6px 0; }
+.ai-menu-hint { margin-left: auto; padding-left: 12px; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.ai-input .milkdown .ProseMirror :is(.science-block, [data-type="science-fence"]) { margin: 8px 0; }
 
 /* What went wrong, in plain words (troubles.ts): the service's own words folded under. */
 .ai-failed-raw { margin-top: 2px; }
-.ai-failed-raw > summary { width: max-content; color: rgb(var(--gray)); font-size: 12px; cursor: pointer; list-style: none; }
+.ai-failed-raw > summary { width: max-content; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); cursor: pointer; list-style: none; }
 .ai-failed-raw > summary::-webkit-details-marker { display: none; }
-.ai-failed-raw > summary::before { content: '›'; display: inline-block; margin-right: 4px; transition: transform 120ms ease; }
+.ai-failed-raw > summary::before { content: '›'; display: inline-block; margin-right: 4px; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-failed-raw[open] > summary::before { transform: rotate(90deg); }
 .ai-failed-raw > summary:hover { color: rgb(var(--black)); }
 .ai-failed-raw .ai-error { margin-top: 4px; }
@@ -1127,7 +1167,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 /* Why a question's 回答 cannot be pressed yet (nothing chosen or written). */
 .ai-question-need { align-self: center; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 /* Stopped by the author with something queued: it waits for them (panel-state.ts queueHeld), 发出 or 全部删掉. */
-.ai-queue-held { display: flex; align-items: center; gap: 6px; padding: 0 4px 0 2px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-queue-held { display: flex; align-items: center; gap: 8px; padding: 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-queue-held-text { flex: 1; min-width: 0; }
-.ai-queue-held > button { flex: none; padding: 1px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 5px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }
-.ai-queue-held > button:hover { border-color: rgb(var(--gray)); }
+.ai-queue-held > button { flex: none; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-queue-held > button:hover { background: var(--retainnote-hover); }

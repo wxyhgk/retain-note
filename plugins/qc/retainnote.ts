@@ -15,12 +15,12 @@ const EDITOR_CSS = `
 .qc-block { margin: 6px 0; }
 .qc-block.ProseMirror-selectednode .job-card { border-color: rgb(var(--gray-dark)); }
 .qc-block .job-card { cursor: default; }
-.qc-block-empty { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed rgb(var(--gray-light)); border-radius: 6px; background: var(--surface-soft); color: rgb(var(--gray)); font-size: 14px; }
-.qc-block-empty button, .qc-settings button { flex: none; margin-left: auto; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); color: rgb(var(--gray-dark)); font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.qc-block-empty { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
+.qc-block-empty button, .qc-settings button { flex: none; margin-left: auto; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); padding: 2px 8px; cursor: pointer; }
 .qc-settings { display: grid; gap: 10px; max-width: 520px; }
 .qc-settings button { justify-self: start; margin-left: 0; }
-.qc-settings label { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: 13px; }
-.qc-settings-title { flex: 1; padding: 4px 8px; border: 1px solid rgb(var(--gray-light)); border-radius: 4px; background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; }
+.qc-settings label { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.qc-settings-title { flex: 1; padding: 4px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; }
 `;
 
 /**

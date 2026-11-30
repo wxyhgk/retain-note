@@ -80,7 +80,7 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 	return (
 		<div id="files-check" className="flex flex-col gap-6">
 			<div className="flex items-center gap-2">
-				<p className="flex-1 text-xs text-muted-foreground">{check ? t('检查了 {pages} 个页面的 {files} 个文件（img/、assets/ 里的）。', { pages: check.pages, files: check.files }) : t('正在检查…')}</p>
+				<p className="flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{check ? t('检查了 {pages} 个页面的 {files} 个文件（img/、assets/ 里的）。', { pages: check.pages, files: check.files }) : t('正在检查…')}</p>
 				<Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void load()}>
 					{t('重新检查')}
 				</Button>
@@ -88,7 +88,7 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 
 			<section id="files-unused" className="grid gap-2">
 				<div className="flex items-center gap-2">
-					<h3 className="flex-1 text-[13px] font-semibold">
+					<h3 className="flex-1 text-(length:--retainnote-fs-ui) font-semibold">
 						{t('没用到的文件')}
 						{unused.length > 0 && <span className="ml-2 font-normal text-muted-foreground">{t('{count} 个，共 {size}', { count: unused.length, size: fileSize(total) })}</span>}
 					</h3>
@@ -98,43 +98,43 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 						</Button>
 					)}
 				</div>
-				<p className="text-xs text-muted-foreground">{t('页面没有引用、名字也没在页面和它的文本文件里出现过的文件。只列出来，不会自己删。')}</p>
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('页面没有引用、名字也没在页面和它的文本文件里出现过的文件。只列出来，不会自己删。')}</p>
 				{unused.length > 0 && (
-					<label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+					<label className="flex items-center gap-2 px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 						<input type="checkbox" aria-label={t('全选')} checked={all} onChange={() => setChosen(all ? new Set() : new Set(unused.map(keyOf)))} />
 						{t('全选')}
 					</label>
 				)}
 				<ul className="grid gap-0.5">
 					{unused.map((file) => (
-						<li key={keyOf(file)} className="unused-file flex items-center gap-2 rounded-md px-2 py-1 hover:bg-[var(--retainnote-fill)]">
+						<li key={keyOf(file)} className="unused-file flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-(--retainnote-hover)">
 							<input type="checkbox" aria-label={t('选中 {path}', { path: file.path })} checked={chosen.has(keyOf(file))} onChange={() => toggle(keyOf(file))} />
 							<span className="grid min-w-0 flex-1">
-								<span className="truncate font-mono text-xs text-foreground">{file.path}</span>
-								<span className="truncate text-xs text-muted-foreground">{file.title}</span>
+								<span className="truncate font-mono text-(length:--retainnote-fs-caption) text-foreground">{file.path}</span>
+								<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{file.title}</span>
 							</span>
-							<span className="flex-none text-xs text-muted-foreground tabular-nums">{fileSize(file.size)}</span>
+							<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{fileSize(file.size)}</span>
 							<Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void trash([file])}>
 								{t('移到回收站')}
 							</Button>
 						</li>
 					))}
-					{check && !unused.length && <li className="px-2 py-3 text-center text-[13px] text-muted-foreground">{t('没有没用到的文件。')}</li>}
+					{check && !unused.length && <li className="px-2 py-3 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{t('没有没用到的文件。')}</li>}
 				</ul>
 			</section>
 
 			<section id="files-missing" className="grid gap-2">
-				<h3 className="text-[13px] font-semibold">
+				<h3 className="text-(length:--retainnote-fs-ui) font-semibold">
 					{t('找不到的文件')}
 					{(check?.missing.length ?? 0) > 0 && <span className="ml-2 font-normal text-muted-foreground">{t('{count} 处', { count: check!.missing.length })}</span>}
 				</h3>
-				<p className="text-xs text-muted-foreground">{t('页面里引用了、文件夹里却没有的图片和文件。「去看」打开那一页，停在引用它的地方。')}</p>
+				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('页面里引用了、文件夹里却没有的图片和文件。「去看」打开那一页，停在引用它的地方。')}</p>
 				<ul className="grid gap-0.5">
 					{check?.missing.map((file) => (
-						<li key={keyOf(file)} className="missing-file flex items-center gap-2 rounded-md px-2 py-1 hover:bg-[var(--retainnote-fill)]">
+						<li key={keyOf(file)} className="missing-file flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-(--retainnote-hover)">
 							<span className="grid min-w-0 flex-1">
-								<span className="truncate font-mono text-xs text-foreground">{file.path}</span>
-								<span className="truncate text-xs text-muted-foreground">
+								<span className="truncate font-mono text-(length:--retainnote-fs-caption) text-foreground">{file.path}</span>
+								<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
 									{[file.title, kinds[file.kind] ?? file.kind, file.count > 1 ? t('引用了 {count} 次', { count: file.count }) : ''].filter(Boolean).join(' · ')}
 								</span>
 							</span>
@@ -151,7 +151,7 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 							</Button>
 						</li>
 					))}
-					{check && !check.missing.length && <li className="px-2 py-3 text-center text-[13px] text-muted-foreground">{t('没有找不到的文件。')}</li>}
+					{check && !check.missing.length && <li className="px-2 py-3 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{t('没有找不到的文件。')}</li>}
 				</ul>
 			</section>
 			<Status id="files-check-status" {...status} />
