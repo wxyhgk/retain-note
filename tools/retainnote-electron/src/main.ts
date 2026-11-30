@@ -2,8 +2,9 @@ import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, screen, 
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
+import { fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -306,30 +307,33 @@ function running(repo: string): ServerLock | null {
 	return lock && processAlive(lock.pid) ? lock : null;
 }
 
-function loginEnvironment(): NodeJS.ProcessEnv {
-	const shellPath = process.env.SHELL || '/bin/zsh';
-	const marker = 'retainnote-login-env-5be34';
-	const result = spawnSync(shellPath, ['-lic', "printf '\\0" + marker + "\\0'; env -0"], { encoding: 'buffer', timeout: 15_000, stdio: ['ignore', 'pipe', 'ignore'] });
-	const bytes = result.stdout ?? Buffer.alloc(0);
-	const text = bytes.toString('utf8');
-	const at = text.lastIndexOf('\0' + marker + '\0');
-	if (at >= 0) {
-		const values = text.slice(at + marker.length + 2).split('\0');
-		const environment: NodeJS.ProcessEnv = {};
-		for (const value of values) {
-			const split = value.indexOf('=');
-			if (split > 0) environment[value.slice(0, split)] = value.slice(split + 1);
-		}
-		if (environment.PATH) return environment;
-	}
-	const path = [process.env.HOME && join(process.env.HOME, '.local/bin'), process.env.HOME && join(process.env.HOME, '.cargo/bin'), '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].filter(Boolean).join(':');
-	return { ...process.env, PATH: path };
+function cachedLoginPath(): string | null {
+	try {
+		const value = readFileSync(configPath('login-path.txt'), 'utf8').trim();
+		return value && value.length < 64_000 && !value.includes('\0') ? value : null;
+	} catch {
+		return null;
+}
 }
 
-function nodeExecutable(environment: NodeJS.ProcessEnv): string {
-	const found = (environment.PATH ?? '').split(':').map((folder) => join(folder, 'node')).find((file) => existsSync(file));
-	if (!found) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
-	return found;
+function rememberLoginPath(value: string | null): void {
+	if (!value || value.length >= 64_000 || value.includes('\0')) return;
+	try {
+		const path = configPath('login-path.txt');
+		writeFileSync(path + '.tmp', value, { mode: 0o600 });
+		renameSync(path + '.tmp', path);
+	} catch {
+		// A missing cache only makes future starts use the fast fallback again.
+	}
+}
+
+function fastEnvironment(): NodeJS.ProcessEnv {
+	return makeFastEnvironment(process.env, cachedLoginPath());
+}
+
+function refreshLoginPath(environment: NodeJS.ProcessEnv): void {
+	const shell = process.env.SHELL || '/bin/zsh';
+	void readLoginPath(shell, environment).then(rememberLoginPath);
 }
 
 function localUrl(value: string): URL {
@@ -368,33 +372,38 @@ async function startServer(repo: string): Promise<URL> {
 	const folder = join(repo, '.retainnote-cache');
 	mkdirSync(folder, { recursive: true });
 	try { renameSync(join(repo, SERVER_LOG), join(repo, PREVIOUS_LOG)); } catch {}
-	const fd = openSync(join(repo, SERVER_LOG), 'w');
-	const environment = loginEnvironment();
-	const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
+	let environment = fastEnvironment();
+	const node = resolveNodeExecutable(environment);
+	if (!node) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
+	const log = openSync(join(repo, SERVER_LOG), 'w');
+	const processChild = spawn(node, ['--import', LIFELINE, SERVE, '--desktop-review'], {
 		cwd: repo,
 		env: { ...environment, ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
-		stdio: ['pipe', fd, fd],
+		stdio: ['pipe', 'pipe', log],
 	});
-	closeSync(fd);
+	closeSync(log);
+	const stdoutLog = createWriteStream(join(repo, SERVER_LOG), { flags: 'a' });
+	processChild.stdout?.pipe(stdoutLog, { end: false });
+	processChild.once('close', () => stdoutLog.end());
 	child = processChild;
 	ownedReviewToken = REVIEW_TOKEN;
 	processChild.stdin?.write('retainnote-review ' + REVIEW_TOKEN + '\n');
-	const deadline = Date.now() + 90_000;
-	while (Date.now() < deadline) {
-		if (processChild.exitCode !== null || processChild.signalCode !== null) throw new Error('RetainNote 服务器退出了，查看 .retainnote-cache/server.log');
+	refreshLoginPath(environment);
+	let readyUrl: URL;
+	try {
+		readyUrl = await waitForReadyLine(processChild, processChild.stdout!, 90_000);
 		const lock = running(repo);
-		if (lock && lock.pid === processChild.pid) {
-			const url = localUrl(lock.url);
-			currentUrl = url;
-			await waitFor(new URL('retainnote', url), 60_000);
-			monitorServer(processChild, repo);
-			return new URL('retainnote', url);
-		}
-		await new Promise((resolve) => setTimeout(resolve, 200));
+		if (!lock || lock.pid !== processChild.pid) throw new Error('RetainNote 服务器就绪信号与本机进程记录不一致');
+		currentUrl = localUrl(lock.url);
+		if (readyUrl.origin !== currentUrl.origin) throw new Error('RetainNote 服务器就绪地址与进程记录不一致');
+	} catch (error) {
+		processChild.kill();
+		ownedReviewToken = null;
+		if (child === processChild) child = null;
+		throw new Error(`${error instanceof Error ? error.message : 'RetainNote 服务器未能启动'}。查看 .retainnote-cache/server.log`);
 	}
-	processChild.kill();
-	ownedReviewToken = null;
-	throw new Error('RetainNote 服务器未能启动。查看 .retainnote-cache/server.log');
+	monitorServer(processChild, repo);
+	return new URL('retainnote', currentUrl);
 }
 
 async function startOrReuse(): Promise<void> {
@@ -472,25 +481,34 @@ async function rescue(): Promise<void> {
 		stopOwnedServer();
 		const rescueRepo = await prepareRescue(repo, commit);
 		process.env.RETAINNOTE_RESCUE = '1';
-		const environment = loginEnvironment();
-		const processChild = spawn(nodeExecutable(environment), ['--import', LIFELINE, SERVE, '--desktop-review'], {
+		const environment = fastEnvironment();
+		const node = resolveNodeExecutable(environment);
+		if (!node) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
+		const processChild = spawn(node, ['--import', LIFELINE, SERVE, '--desktop-review'], {
 			cwd: rescueRepo,
 			env: { ...environment, ...browserBridgeEnvironment(), RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
-			stdio: ['pipe', 'ignore', 'ignore'],
+			stdio: ['pipe', 'pipe', 'ignore'],
 		});
 		child = processChild;
 		ownedReviewToken = REVIEW_TOKEN;
 		processChild.stdin?.write('retainnote-review ' + REVIEW_TOKEN + '\n');
-		const deadline = Date.now() + 90_000;
-		let lock: ServerLock | null = null;
-		while (Date.now() < deadline && processChild.exitCode === null) {
-			lock = running(rescueRepo);
-			if (lock?.pid === processChild.pid) break;
-			await new Promise((resolve) => setTimeout(resolve, 200));
+		const stdoutLog = createWriteStream(join(rescueRepo, '.retainnote-cache/server.log'), { flags: 'a' });
+		processChild.stdout?.pipe(stdoutLog, { end: false });
+		processChild.once('close', () => stdoutLog.end());
+		refreshLoginPath(environment);
+		let url: URL;
+		try {
+			const ready = await waitForReadyLine(processChild, processChild.stdout!, 90_000);
+			const lock = running(rescueRepo);
+			if (!lock || lock.pid !== processChild.pid) throw new Error('安全模式服务器没有启动');
+			url = new URL('retainnote?safe=rescue', localUrl(lock.url));
+			if (ready.origin !== url.origin) throw new Error('安全模式服务器就绪地址与进程记录不一致');
+		} catch (error) {
+			processChild.kill();
+			if (child === processChild) child = null;
+			ownedReviewToken = null;
+			throw error;
 		}
-		if (!lock || lock.pid !== processChild.pid) throw new Error('安全模式服务器没有启动');
-		const url = new URL('retainnote?safe=rescue', localUrl(lock.url));
-		await waitFor(url, 60_000);
 		currentUrl = new URL(url.origin);
 		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
 		monitorServer(processChild, rescueRepo);
