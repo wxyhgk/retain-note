@@ -85,7 +85,10 @@ export function caretPastPastedBlocks(): Plugin {
 			const after = selection.$from.after(depth);
 			const $after = state.doc.resolve(after);
 			const tr = state.tr;
-			if ($after.nodeAfter?.type.name !== 'paragraph') {
+			// A line of its own after it, as Google Docs and Notion leave one: an empty one there already taken, else one
+			// made (in a paragraph with words after it, typing went in front of them).
+			const next = $after.nodeAfter;
+			if (!(next?.type.name === 'paragraph' && next.content.size === 0)) {
 				const paragraph = state.schema.nodes.paragraph;
 				if (!paragraph || !$after.parent.canReplaceWith($after.index(), $after.index(), paragraph)) return null;
 				tr.insert(after, paragraph.create());

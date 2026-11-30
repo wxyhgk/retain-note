@@ -372,7 +372,7 @@
 - **测试**：`tests/e2e/block-paste.spec.ts`
 
 ### 几列文字粘成表格
-- **怎么用**：从终端或表格软件复制、用 Tab 隔开的几列文字，贴进来变成表格，第一行是表头。贴进来的最后一块是表格（几列文字、网页或 Excel 的表格）或代码块时，光标在它后面的段落里（没有就补一个空段落），接着打字不会打进最后一格，再贴一张表也不会盖掉它；文章和 AI 输入框一样。往已有表格的格子里贴照旧（见「往表格里粘贴几格」）。
+- **怎么用**：从终端或表格软件复制、用 Tab 隔开的几列文字，贴进来变成表格，第一行是表头。贴进来的最后一块是表格（几列文字、网页或 Excel 的表格）或代码块时，光标在它下面单独的一行里（后面紧跟着空行就用它，否则新起一行，像 Google Docs、Notion 那样；不会接到下一段前面），接着打字不会打进最后一格，再贴一张表也不会盖掉它；文章和 AI 输入框一样。往已有表格的格子里贴照旧（见「往表格里粘贴几格」）。
 - **代码**：`packages/editor-kit/text-paste.ts`、`src/retainnote/editor/smart-paste.ts`、`packages/editor-kit/blocks/caret-past-pasted.ts`（`caretPastPastedBlocks`）
 - **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`、`tests/e2e/editor-caret.spec.ts`
 

@@ -37,7 +37,9 @@ export function blocksInPlace(view: EditorView, content: Fragment): Transaction 
 	const { $from } = selection;
 	if (selection.empty && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
 		const tr = view.state.tr.replaceWith($from.before(), $from.after(), content);
-		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before()) + content.size), -1));
+		// Where what came in begins (-1: the start of the range replaced maps to the end of what replaced it, else, and
+		// the caret went past it, into the paragraph after); the caret at its end.
+		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before(), -1) + content.size), -1));
 	}
 	return view.state.tr.replaceSelection(new Slice(content, 0, 0));
 }
