@@ -33,6 +33,31 @@ const KEPT = 24 * 3600_000;
 /** What the built RetainNote's files are, by their ending. */
 export const CLIENT_TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
+/** Vite settings for the RetainNote client variant. Built JavaScript needs no dev dependency crawl. */
+export function clientOptimizeDeps(client) {
+	if (client === 'built') return { noDiscovery: true, entries: [], include: [] };
+	return {
+		entries: ['src/retainnote/**/*.tsx', '!src/retainnote/server/**', '!src/retainnote/page/**'],
+		// A stylesheet is not a dependency to bundle: Milkdown's, found in its source (milkdown-source.mjs), would be
+		// read as one, and the scan given up.
+		rolldownOptions: { plugins: [{ name: 'retainnote-stylesheets-aside', resolveId: (id) => (/\.css(?:$|\?)/u.test(id) ? { id, external: true } : null) }] },
+	};
+}
+
+/** RetainNote's normal dev server pre-transforms the editor; built client pages do not request those modules. */
+export function builtClientNoWarmup(client) {
+	return {
+		name: 'retainnote-built-client-no-warmup',
+		enforce: 'post',
+		/** @param {import('vite').ResolvedConfig} config */
+		configResolved(config) {
+			if (client !== 'built' || !config.server?.warmup) return;
+			config.server.warmup.clientFiles = [];
+			config.server.warmup.ssrFiles = [];
+		},
+	};
+}
+
 /**
  * A page as the built RetainNote's (client-build.mjs): its stylesheets and scripts the built ones, the scripts it imports
  * asked for at once, KaTeX's fonts asked for by the names the build gave them; nothing of Vite's own (no

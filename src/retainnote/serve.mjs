@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createServer, mergeConfig } from 'vite';
 
-import { builtPage, CLIENT_BASE, CLIENT_TYPES, ClientBuilds, sharedConfig, SITE } from './client-build.mjs';
+import { builtClientNoWarmup, builtPage, CLIENT_BASE, CLIENT_TYPES, clientOptimizeDeps, ClientBuilds, sharedConfig, SITE } from './client-build.mjs';
 import milkdownSource from '../plugins/milkdown-source.mjs';
 import { PAGES } from './page/page-styles.mjs';
 import { desktopReview as readDesktopReview } from './server/capabilities/desktop-review.mjs';
@@ -180,8 +180,6 @@ function retainnotePages(root, builds, client) {
 export async function startRetainNote({ root = process.cwd(), port = 4321, host = 'localhost', logLevel = 'info', site = SITE, strictPort = false, announce = false, client = 'dev', vite = {}, desktopReview } = {}) {
 	// The RetainNote built for other devices; the browser tests' built once before they start (RETAINNOTE_CLIENT_DIR).
 	const builds = new ClientBuilds({ root, ...(ownEnv('CLIENT_DIR') ? { folder: resolve(ownEnv('CLIENT_DIR')), fixed: true } : {}) });
-	// Served built here too: built now, out of the way (a process of its own, behind the author's), for the first page.
-	if (client === 'built') builds.want();
 	const server = await createServer(mergeConfig({
 		root,
 		configFile: false,
@@ -200,17 +198,15 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 			// no module of its; what the blog builds is the blog's.
 			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**'] },
 		},
-		// Its dependencies bundled as it starts, found from its components as Astro looked for them (its scripts lead to
-		// stylesheets of the editor's, which the scan cannot read); the rest as they are first asked for.
-		optimizeDeps: {
-			entries: ['src/retainnote/**/*.tsx', '!src/retainnote/server/**', '!src/retainnote/page/**'],
-			// A stylesheet is not a dependency to bundle: Milkdown's, found in its source (milkdown-source.mjs), would be
-			// read as one, and the scan given up.
-			rolldownOptions: { plugins: [{ name: 'retainnote-stylesheets-aside', resolveId: (id) => (/\.css(?:$|\?)/u.test(id) ? { id, external: true } : null) }] },
-		},
-		plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), retainnoteDev({ site, builds, desktopReview }), retainnotePages(root, builds, client), blogPreview(notesRoot(root))],
+		// Dev mode crawls the UI tree for optimized dependencies. The built client bundle has no such requests.
+		optimizeDeps: clientOptimizeDeps(client),
+		plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u }), tailwindcss(), milkdownSource({ root }), retainnoteDev({ site, builds, desktopReview }), retainnotePages(root, builds, client), blogPreview(notesRoot(root)), builtClientNoWarmup(client)],
 	}, vite));
 	await server.listen();
+	// A stale/missing secondary bundle is useful for other devices, but its recursive source stamp and build must not
+	// delay the server's listen/readiness line. Vite can serve its normal source fallback until this background build lands.
+	let closed = false;
+	const buildAfterListen = client === 'built' ? setImmediate(() => { if (!closed) builds.want(); }) : null;
 	const url = server.resolvedUrls?.local[0] ?? `http://${host}:${port}/`;
 	const told = resolve(root, SERVER_FILE);
 	const forget = () => {
@@ -229,6 +225,8 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 		server,
 		url,
 		close: async () => {
+			closed = true;
+			if (buildAfterListen) clearImmediate(buildAfterListen);
 			if (announce) forget();
 			await server.close();
 		},
