@@ -114,6 +114,8 @@ export default defineConfig({
 				RETAINNOTE_TERMINAL_AGENT_DIR: fileURLToPath(new URL('./fake-agents', import.meta.url)),
 				// DeepSeek Harness (用 DeepSeek 账号登录): its stand-in, `dsh web`'s sign-in and `dsh --profile acp` (fake-agents/dsh).
 				RETAINNOTE_DSH_PROGRAM: fileURLToPath(new URL('./fake-agents/dsh', import.meta.url)),
+				// OpenCode (免费用 OpenCode): its stand-in, never the one on this machine (fake-agents/opencode).
+				RETAINNOTE_OPENCODE_PROGRAM: fileURLToPath(new URL('./fake-agents/opencode', import.meta.url)),
 				// 接入更多 AI: a registry of the tests' own (fixtures/acp-registry.json), not the network's.
 				RETAINNOTE_ACP_REGISTRY_FILE: fileURLToPath(new URL('./fixtures/acp-registry.json', import.meta.url)),
 				// Claude Code and Codex on (设置 › AI › 高级) while the settings say nothing, Claude's stand-in the one talked to

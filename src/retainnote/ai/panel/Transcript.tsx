@@ -832,7 +832,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">
 						{/* A greeting, the ways to connect an AI or what to ask, a tip (Welcome.tsx, after codeg's). */}
-						<Welcome agent={state.agent} agents={state.agents} note={Boolean(state.note)} ask={actions.ask} choose={actions.chooseAgent} />
+						<Welcome agent={state.agent} agents={state.agents} note={Boolean(state.note)} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent} />
 					</div>
 				</div>
 			) : (

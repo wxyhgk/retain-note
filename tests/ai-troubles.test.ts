@@ -42,6 +42,7 @@ test('words of none of these: shown as they are', () => {
 test('the card that sets up each AI, for those that have one', () => {
 	assert.equal(settingsCardOf('pi'), 'pi');
 	assert.equal(settingsCardOf('deepseek-harness'), 'deepseek');
-	assert.equal(settingsCardOf('opencode'), undefined);
+	assert.equal(settingsCardOf('opencode'), 'opencode');
+	assert.equal(settingsCardOf('cline'), undefined);
 	assert.equal(settingsCardOf(null), undefined);
 });

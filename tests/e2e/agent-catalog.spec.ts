@@ -26,13 +26,13 @@ async function openAdvanced(page: Page) {
 
 test('接入更多 AI: the registry’s AIs with their logos (those with none under 其他), one connected once agreed to, then among the AIs, on', async ({ page }) => {
 	const { dialog, catalog } = await openAdvanced(page);
-	// Those it has logos for first, each with its own; what RetainNote has already (Claude) not again.
+	// Those it has logos for first, each with its own; what RetainNote has already (Claude, OpenCode) not again.
 	const rows = catalog.locator('[data-catalog-agent]');
-	await expect(rows).toHaveCount(3);
-	await expect(rows.locator('strong')).toHaveText(['OpenCode', 'Gemini CLI', 'Cline']);
-	// (Small ones Vite puts in the page as data: images: OpenCode's own, by its title.)
-	await expect(rows.first().locator('.agent-logo img').first()).toHaveAttribute('src', /OpenCode/u);
+	await expect(rows).toHaveCount(2);
+	await expect(rows.locator('strong')).toHaveText(['Gemini CLI', 'Cline']);
+	await expect(rows.first().locator('.agent-logo img').first()).toHaveAttribute('src', /^(data:|\/)/u);
 	await expect(catalog.locator('[data-catalog-agent="claude-acp"]')).toHaveCount(0);
+	await expect(catalog.locator('[data-catalog-agent="opencode"]')).toHaveCount(0);
 	// The rest, under 其他.
 	await catalog.getByRole('button', { name: '其他（1 个）' }).click();
 	await expect(catalog.locator('[data-catalog-agent="kimchi"] .agent-logo.is-letter')).toHaveText('K');
@@ -46,20 +46,20 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 		asked = dialog.message();
 		void dialog.accept();
 	});
-	await catalog.locator('[data-catalog-agent="opencode"]').getByRole('button', { name: '接入' }).click();
-	await expect(catalog.getByRole('status')).toHaveText('已接入 OpenCode：AI 面板里选 AI 的地方就有它了。');
-	expect(asked).toContain('opencode-ai@2.4.2');
-	await expect(catalog.locator('[data-catalog-agent="opencode"]')).toContainText('已接入');
+	await catalog.locator('[data-catalog-agent="cline"]').getByRole('button', { name: '接入' }).click();
+	await expect(catalog.getByRole('status')).toHaveText('已接入 Cline：AI 面板里选 AI 的地方就有它了。');
+	expect(asked).toContain('cline@1.0.0');
+	await expect(catalog.locator('[data-catalog-agent="cline"]')).toContainText('已接入');
 	// Among the AIs above, on; kept in the settings as the command the registry gives.
-	await expect(dialog.getByRole('switch', { name: '在 AI 面板里用 OpenCode' })).toBeChecked();
+	await expect(dialog.getByRole('switch', { name: '在 AI 面板里用 Cline' })).toBeChecked();
 	const saved = JSON.parse(readFileSync(settingsFile(), 'utf8')).agents;
-	expect(saved.list.find((agent: { id: string }) => agent.id === 'opencode').acp).toBe('"npx" "--yes" "opencode-ai@2.4.2" "acp"');
+	expect(saved.list.find((agent: { id: string }) => agent.id === 'cline').acp).toBe('"npx" "--yes" "cline@1.0.0" "--acp"');
 
 	// In the AI panel, its logo among the AIs to choose from.
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
-	await expect(page.locator('#side-ai .ai-welcome-agent[aria-label="OpenCode"] .agent-logo img').first()).toHaveAttribute('src', /OpenCode/u);
+	await expect(page.locator('#side-ai .ai-welcome-agent[aria-label="Cline"] .agent-logo img').first()).toHaveAttribute('src', /^(data:|\/)/u);
 });
 
 test('接入更多 AI, said no to: nothing connected', async ({ page }) => {

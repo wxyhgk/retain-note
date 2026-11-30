@@ -19,6 +19,7 @@ import { ownEnv } from '../own-names.mjs';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
+const OPENCODE_ACP = fileURLToPath(new URL('../../../../bin/retainnote-opencode-acp.mjs', import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u;
 
 function validPinnedPackage(value, kind) {
@@ -105,10 +106,16 @@ export const AGENT_PRESETS = Object.freeze([
 	// DeepSeek Harness on a DeepSeek account (bin/retainnote-deepseek-harness-acp.mjs; signed in and downloaded from
 	// 设置 › 模型和账号 when there is no DeepSeek Harness.app: deepseek-account.mjs).
 	{ id: 'deepseek-harness', name: 'DeepSeek', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
+	// OpenCode found on this machine, on its free models: no account, no key (bin/retainnote-opencode-acp.mjs,
+	// opencode-program.mjs). One added from the ACP registry before (the same id) gives way to it.
+	{ id: 'opencode', name: 'OpenCode', acp: JSON.stringify(OPENCODE_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
 ]);
 
 /** The id of DeepSeek Harness among the AIs. */
 export const DEEPSEEK = 'deepseek-harness';
+
+/** The id of OpenCode among the AIs. */
+export const OPENCODE = 'opencode';
 
 /**
  * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent

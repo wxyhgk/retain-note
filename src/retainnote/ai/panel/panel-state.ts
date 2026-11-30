@@ -125,6 +125,18 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	/** A conversation was asked for (open, newChat): none is begun or taken up by itself once the list is read. */
 	let asked = false;
 
+	/** `agent` among the panel's now (the server turned it on): the list read again, and that AI gone on with, `said`. */
+	function takeUp(agent: string, said: string): void {
+		loading = null;
+		void load().then(() => {
+			if (!get().agents.some((entry) => entry.id === agent)) return;
+			remember(AGENT_KEY, agent);
+			set({ agent });
+			void beginAfresh();
+			host.toast(said);
+		});
+	}
+
 	/** What 设置 › AI › 模型和账号 tells: a service saved for `agent`, for conversations begun with it from now on. */
 	const modelsHost: ModelsHost = {
 		runInTerminal: (command) => host.runInTerminal(command),
@@ -133,16 +145,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (get().agent === agent) beginAfresh();
 			host.toast(name ? t('AI 面板的 {agent} 改用「{name}」', { agent: agent === 'pi' ? 'pi' : 'Claude Code', name }) : t('已保存'));
 		},
-		connected(agent, name) {
-			// Its AI is among the panel's now (the server turned it on): the list read again, and that AI gone on with.
-			loading = null;
-			void load().then(() => {
-				if (!get().agents.some((entry) => entry.id === agent)) return;
-				remember(AGENT_KEY, agent);
-				set({ agent });
-				void beginAfresh();
-				host.toast(t('已登录{name}：AI 面板现在用它', { name }));
-			});
+		connected(agent, name, said) {
+			takeUp(agent, said ?? t('已登录{name}：AI 面板现在用它', { name }));
 		},
 	};
 
@@ -692,6 +696,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** `text` in the input, for the author to finish and send. */
 		ask: (text: string) => set({ draft: text, focusAsked: get().focusAsked + 1 }),
 		/** Another AI: the conversation gone on with by it (what was said kept); one not yet spoken to, begun afresh. */
+		/** An AI just made ready (免费用 OpenCode on the welcome): the list read again (it may have been off), gone on with. */
+		takeUpAgent: (agent: string, said: string) => takeUp(agent, said),
 		chooseAgent(agent: string): void {
 			remember(AGENT_KEY, agent);
 			set({ agent });

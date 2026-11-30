@@ -56,7 +56,7 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	await openAi(page);
 	await welcome(page).getByRole('radio', { name: 'pi' }).click();
 	const cards = welcome(page).locator('.ai-welcome-cards.is-connect .ai-welcome-card-title');
-	await expect(cards).toHaveText(['用 DeepSeek 账号登录推荐', '用 ChatGPT 或 Claude 账号', '我有 API key']);
+	await expect(cards).toHaveText(['免费用 OpenCode推荐', '用 DeepSeek 账号登录', '用 ChatGPT 或 Claude 账号', '我有 API key']);
 	await expect(welcome(page).locator('.ai-welcome-lead')).toHaveText('先连上一个 AI，它才能回答你。选一种：');
 	// What to ask is not offered while nothing could answer it.
 	await expect(welcome(page).locator('.ai-welcome-bar')).toHaveCount(0);

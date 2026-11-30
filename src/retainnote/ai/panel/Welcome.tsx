@@ -3,6 +3,7 @@ import {
 	BookOpenCheck,
 	Calculator,
 	FilePenLine,
+	Gift,
 	KeyRound,
 	Lightbulb,
 	ListTree,
@@ -15,7 +16,8 @@ import {
 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { deepseekAccount, piModels } from '../../api/conversations';
+import { deepseekAccount, opencodeStatus, piModels, useOpenCode } from '../../api/conversations';
+import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
 
@@ -66,6 +68,7 @@ function canAnswer(agent: string): Promise<boolean> {
 		});
 	}
 	if (agent === 'deepseek-harness') return deepseekAccount().then((account) => account.installed && account.signedIn);
+	if (agent === 'opencode') return opencodeStatus().then((shown) => shown.installed);
 	return Promise.resolve(true);
 }
 
@@ -130,7 +133,18 @@ function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; nam
 	);
 }
 
-export function Welcome({ agent, agents, note, ask, choose }: { agent: string; agents: Array<{ id: string; name: string }>; note: boolean; ask(text: string): void; choose(agent: string): void }) {
+/**
+ * 免费用 OpenCode: free models, no login. On this machine: turned on and gone on with at once; not: its card in the
+ * settings, which says where to get it.
+ */
+async function useFreeOpenCode(takeUp: (agent: string, said: string) => void): Promise<void> {
+	const shown = await opencodeStatus().catch(() => null);
+	if (!shown?.installed) return openSettings('ai-models', 'opencode');
+	await useOpenCode();
+	takeUp('opencode', OPENCODE_IN_USE);
+}
+
+export function Welcome({ agent, agents, note, ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; note: boolean; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
 	const connected = useConnected(agent);
 	const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]!);
 	const actions = note ? ON_PAGE : ANYWHERE;
@@ -143,7 +157,8 @@ export function Welcome({ agent, agents, note, ask, choose }: { agent: string; a
 				<>
 					<p className="ai-welcome-lead">{t('先连上一个 AI，它才能回答你。选一种：')}</p>
 					<div className="ai-welcome-cards is-connect">
-						<Card icon={Sparkles} title={t('用 DeepSeek 账号登录')} badge={t('推荐')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} />
+						<Card icon={Gift} title={t('免费用 OpenCode')} badge={t('推荐')} hint={t('不用登录、不用填 key，点一下就能问')} onClick={() => void useFreeOpenCode(takeUp)} />
+						<Card icon={Sparkles} title={t('用 DeepSeek 账号登录')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} />
 						<Card icon={UserRound} title={t('用 ChatGPT 或 Claude 账号')} hint={t('已经有订阅的话，用它们的账号登录')} onClick={() => openSettings('ai-advanced')} />
 						<Card icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'pi')} />
 					</div>

@@ -35,7 +35,7 @@ const KINDS: Array<[TroubleKind, RegExp]> = [
 
 const SAID: Record<TroubleKind, Omit<Trouble, 'kind'>> = {
 	'no-balance': { title: t('账户没钱了'), hint: t('到这家 AI 服务的网站充值；或者在「模型和账号」里换一家。'), settings: true },
-	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「模型和账号」里填上。不知道什么是 key 的话，用 DeepSeek 账号登录最省事。'), settings: true },
+	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「模型和账号」里填上。不想弄 key 的话，换成免费的 OpenCode，不用登录。'), settings: true },
 	'bad-key': { title: t('钥匙不对，或者没有权限'), hint: t('多半是复制时少了几个字，或者这把 key 已经删掉了。到「模型和账号」重新粘贴一遍；用账号登录的，重新登录一次。'), settings: true },
 	'no-model': { title: t('这个模型用不了'), hint: t('名字可能写错了，或者这家已经不提供它。在输入框下面换一个模型。'), settings: false },
 	rate: { title: t('请求太频繁了'), hint: t('稍等一会儿再点「重试」就好。'), settings: false },
@@ -53,5 +53,5 @@ export function troubleOf(message: string): Trouble | null {
 export function settingsCardOf(agent: string | null | undefined): string | undefined {
 	if (!agent) return undefined;
 	if (agent === 'deepseek-harness') return 'deepseek';
-	return ['pi', 'claude', 'codex'].includes(agent) ? agent : undefined;
+	return ['pi', 'claude', 'codex', 'opencode'].includes(agent) ? agent : undefined;
 }

@@ -2,7 +2,7 @@ import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { PiModels } from './panel-models.mjs';
 import { NO_PUSH_HELPER } from './retainnote-agents.mjs';
-import { DEEPSEEK, profileOf } from './agent-settings.mjs';
+import { DEEPSEEK, OPENCODE, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
 
 /** Runtime predicates retained for callers; configured agents use explicit profiles. */
@@ -15,7 +15,7 @@ export const isPi = (agent) => profileOf(agent).service === 'pi';
  * started in (the notes, the drive, no pushing).
  * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'panelModels' | 'deepseekAccount' | 'drive' | 'programEnv'>} retainnote
  */
-export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, drive, programEnv }) {
+export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, opencode = null, drive, programEnv }) {
 	/** The AIs of the conversations kept: those of 设置 › AI › 高级 on for an author who has not said (agent-settings.mjs). */
 	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
 	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
@@ -31,6 +31,11 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 			if (!status.installed) throw Object.assign(new Error(t('还没有下载 DeepSeek：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
 			if (!status.signedIn) throw Object.assign(new Error(t('还没有登录 DeepSeek 账号：在 设置 › 模型和账号 里点「用 DeepSeek 账号登录」')), { statusCode: 409 });
 			return { env: deepseekAccount.acpEnv(), models: { id: ACCOUNT_PROVIDER, name: t('DeepSeek 账号'), provider: ACCOUNT_PROVIDER } };
+		}
+		// OpenCode (opencode-program.mjs): the one found here, on its own setup and free models.
+		if (agent.id === OPENCODE && opencode) {
+			if (!opencode.find()) throw Object.assign(new Error(t('这台电脑上还没有 OpenCode：到 opencode.ai 按说明装一个（一行命令），装好回来就能用，不用登录')), { statusCode: 409 });
+			return { env: opencode.acpEnv(), models: null };
 		}
 		return { env: {}, models: null };
 	};

@@ -7,7 +7,7 @@ import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { accountsLoggedIn } from '../ai/panel-models.mjs';
 import { isClaude, isPi } from '../ai/panel-conversations.mjs';
-import { AGENT_PRESETS } from '../ai/agent-settings.mjs';
+import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
@@ -36,7 +36,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
@@ -341,6 +341,14 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	api.post('/deepseek-account/sign-in', async ({ json }) => deepseekAccount.signIn(await json().catch(() => ({}))));
 	api.post('/deepseek-account/cancel', () => deepseekAccount.cancelSignIn());
 	api.post('/deepseek-account/sign-out', async ({ json }) => deepseekAccount.signOut(await json().catch(() => ({}))));
+	// OpenCode on its free models (opencode-program.mjs): whether it is on this machine; turned on among the panel's AIs
+	// (免费用 OpenCode, for those whose 高级 was saved before it was there).
+	api.get('/opencode', () => opencode.status());
+	api.post('/opencode/use', async () => {
+		const { on } = await agentSettings.config(panel.used);
+		if (!on.includes(OPENCODE)) await agentSettings.set({ on: [...on, OPENCODE] }, panel.used);
+		return opencode.status();
+	});
 
 	// The AI in the editor (@blog/agents/inline-ai.mjs): a session of the AI chosen made ready; one thing asked; stopped.
 	const inline = new InlineAi({
