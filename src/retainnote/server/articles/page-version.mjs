@@ -26,6 +26,15 @@ export async function pageVersion(blogRoot, slug) {
 	return (await pageVersions(blogRoot, [slug]))[slug];
 }
 
+/** The version needed for the server-rendered first page, leaving other article folders for on-demand checks. */
+export async function initialPageVersion(blogRoot, slugs, options) {
+	const first = slugs[0] ?? null;
+	return {
+		first,
+		versions: first ? await pageVersions(blogRoot, [first], options) : {},
+	};
+}
+
 /** The page's snapshot marks for many articles, sharing the sidebar-index scan between them. */
 export async function pageVersions(blogRoot, slugs, { listNames = names, markFile = mark } = {}) {
 	const indexHash = createHash('sha256');

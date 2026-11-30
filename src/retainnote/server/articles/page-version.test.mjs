@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { pageVersion, pageVersions } from './page-version.mjs';
+import { initialPageVersion, pageVersion, pageVersions } from './page-version.mjs';
 
 test('the mark changes with the open article’s files and with any article’s index.md, and only then', async (t) => {
 	const blog = mkdtempSync(join(tmpdir(), 'page-version-'));
@@ -78,4 +78,40 @@ test('batch marks share one index listing and one mark per article index', async
 	writeFileSync(join(blog, 'article-17', 'index.md'), '# Changed title');
 	const changed = await pageVersions(blog, Array.from({ length: 40 }, (_, index) => `article-${index}`));
 	assert.notEqual(changed['article-0'], versions['article-0']);
+});
+
+test('the initial page mark scans only the first article folder', async (t) => {
+	const blog = mkdtempSync(join(tmpdir(), 'page-version-initial-'));
+	t.after(() => rmSync(blog, { recursive: true, force: true }));
+	for (let index = 0; index < 30; index += 1) {
+		const folder = join(blog, `article-${index}`);
+		mkdirSync(join(folder, 'assets'), { recursive: true });
+		writeFileSync(join(folder, 'index.md'), `# Article ${index}`);
+		writeFileSync(join(folder, 'assets', 'large-output.log'), 'output');
+	}
+	const listedFolders = [];
+	const markedFiles = [];
+	const listNames = async (folder) => {
+		listedFolders.push(folder);
+		return readdirSync(folder);
+	};
+	const markFile = async (file) => {
+		markedFiles.push(file);
+		const info = lstatSync(file);
+		return `${info.isDirectory() ? 'd' : info.isSymbolicLink() ? 'l' : 'f'}${info.size}:${info.mtimeMs}`;
+	};
+
+	const initial = await initialPageVersion(blog, ['article-0', ...Array.from({ length: 29 }, (_, index) => `article-${index + 1}`)], { listNames, markFile });
+
+	assert.equal(initial.first, 'article-0');
+	assert.deepEqual(Object.keys(initial.versions), ['article-0']);
+	assert.equal(listedFolders.filter((folder) => folder === blog).length, 1, 'the sidebar index is read once');
+	assert.ok(listedFolders.includes(join(blog, 'article-0')));
+	assert.ok(!listedFolders.includes(join(blog, 'article-1')));
+	assert.ok(markedFiles.includes(join(blog, 'article-1', 'index.md')), 'other page titles still contribute to the sidebar mark');
+	assert.ok(!markedFiles.includes(join(blog, 'article-1', 'assets', 'large-output.log')));
+	assert.ok(markedFiles.includes(join(blog, 'article-0', 'assets', 'large-output.log')));
+
+	const empty = await initialPageVersion(blog, [], { listNames, markFile });
+	assert.deepEqual(empty, { first: null, versions: {} });
 });
