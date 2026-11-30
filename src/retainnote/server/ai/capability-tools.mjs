@@ -1,20 +1,9 @@
 import { t } from '@blog/i18n/index.mjs';
-
-const RESULT_LIMIT = 60_000;
+import { toolResult } from './tool-result-policy.mjs';
 const LIST = 'list_capabilities';
 const INVOKE = 'invoke_capability';
 const READ = 'read_control';
 const WRITE = 'write_control';
-
-function toolResult(value) {
-	const image = value?.image;
-	if (image?.mediaType === 'image/png' && typeof image.data === 'string') {
-		const { image: _image, ...metadata } = value;
-		return { content: [{ type: 'text', text: JSON.stringify(metadata) }, { type: 'image', mimeType: image.mediaType, data: image.data }], details: undefined };
-	}
-	const text = JSON.stringify(value ?? null, null, 2);
-	return { content: [{ type: 'text', text: text.length <= RESULT_LIMIT ? text : `${text.slice(0, RESULT_LIMIT)}\n…` }], details: undefined };
-}
 
 /** Pi's entry points into the registry. The host supplies the session and approval callback. */
 export function capabilityTools(registry, { context, readOnly, requestApproval }) {
