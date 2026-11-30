@@ -313,7 +313,14 @@ async function exerciseRail(page: Page, title: string): Promise<void> {
 	})).toBe(true);
 	// Its words as the pointer rests on one, not cut off by the scrolling.
 	await pane(page).locator('.ai-rail-mark.is-here').hover();
-	await expect(pane(page).locator('.ai-rail-tip')).toBeVisible();
+	const tip = pane(page).locator('.ai-rail-tip');
+	await expect(tip).toBeVisible();
+	// The marks scrolled under the pointer resting there (the rail does so by itself too, keeping where one is in sight as
+	// the conversation settles, at times just after the pointer came): the words of the mark under it now, not none.
+	await scroller.evaluate((node) => (node.scrollTop -= 30));
+	const under = () => scroller.evaluate((node) => node.querySelector<HTMLElement>('.ai-rail-mark:hover')?.dataset.text ?? '');
+	await expect.poll(under).not.toBe('');
+	await expect(tip).toHaveText(await under());
 	// The keys, from the input: to what was said before.
 	await input(page).click();
 	const here = await pane(page).locator('.ai-rail-mark.is-here').getAttribute('aria-label');

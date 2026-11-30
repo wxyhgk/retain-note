@@ -327,14 +327,15 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first; closed, the conversation is where it was', async ({ page }) => {
+test('⚙ 模型和账号 is 设置 › AI › 模型和账号, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai-models"]')).toHaveAttribute('aria-current', 'page');
 	// Each AI a row, the easiest first: OpenCode (free, no login), the DeepSeek account, pi (a key), the subscriptions'.
 	await expect(sheet.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
-	// The first shown at the right, the others not.
-	await expect(sheet.getByTestId('models-opencode')).toBeVisible();
+	// From the panel: the AI it is on chosen at the right (Claude Code here, the tests'), the others not.
+	await expect(sheet.getByTestId('models-claude')).toBeVisible();
+	await expect(sheet.getByTestId('models-opencode')).toBeHidden();
 	await expect(sheet.getByTestId('models-pi')).toBeHidden();
 	await expect(pane(page).locator('.ai-input')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -744,27 +745,35 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 
 test('going on, a stretch says what it is thinking (its latest whole paragraph, a heading) and what a call does, a light passing over the words; the thought folded to its heading; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
-	// Each length the answer is shown at, as it comes.
+	// Each length the answer is shown at, as it comes; each thing the row going on says, and whether a light passes over
+	// it. Watched as they come, not looked for: each is said for about 0.7 s (the fake AI's pauses), less than the gaps
+	// between expect's later tries (1 s), which went past one now and then.
 	await page.evaluate(() => {
 		const lengths = new Set<number>();
-		(window as unknown as { answerLengths: Set<number> }).answerLengths = lengths;
+		const said: { words: string; light: boolean }[] = [];
+		Object.assign(window, { answerLengths: lengths, workSaid: said });
 		new MutationObserver(() => {
 			const last = [...document.querySelectorAll('.ai-message')].at(-1);
 			if (last) lengths.add(last.textContent!.length);
+			const going = document.querySelector('#side-ai .ai-work.is-going');
+			const words = going?.querySelector('.ai-work-text .ai-shimmer-words')?.textContent;
+			if (!going || !words) return;
+			const light = Boolean(going.querySelector('.ai-shimmer-light'));
+			if (said.at(-1)?.words === words) said.at(-1)!.light ||= light;
+			else said.push({ words, light });
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
 	});
 	await tell(page, '慢慢想');
-	const words = pane(page).locator('.ai-work.is-going .ai-work-text .ai-shimmer-words');
-	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked.
-	await expect(words).toHaveText('正在思考 · 先看看配置文件里有什么');
-	await expect(pane(page).locator('.ai-work.is-going .ai-shimmer-light')).toHaveCount(1);
-	await expect(words).toHaveText('正在思考 · 再看测试为什么挂了');
-	await expect(words).toHaveText('正在读 config.json');
 	const answer = '这是很长的一段回答，一次来了很多字。'.repeat(40);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
-	// Shown in slices, not in one jump.
+	// The first line written to its end: said; then a heading after it; then a file read, by what it was asked; a light over each.
+	const said = await page.evaluate(() => (window as unknown as { workSaid: { words: string; light: boolean }[] }).workSaid);
+	const steps = ['正在思考 · 先看看配置文件里有什么', '正在思考 · 再看测试为什么挂了', '正在读 config.json'];
+	expect(said.filter(({ words }) => steps.includes(words))).toEqual(steps.map((words) => ({ words, light: true })));
+	// Shown in slices, not in one jump: its 720 characters in two (paced-text.ts) while the turn goes on, the rest at once
+	// once it is over (the fake AI's 0.4 s after it), which with the page busy can come before the second slice.
 	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
-	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(2);
+	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
 	// Done: named by what it did, no light over it; opened, the thought folded to its heading, clicked, all of it.
 	const work = pane(page).locator('.ai-work');
 	await expect(work).toHaveText('读了 1 个文件›');
