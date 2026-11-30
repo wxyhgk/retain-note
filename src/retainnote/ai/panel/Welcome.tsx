@@ -134,12 +134,12 @@ function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; nam
 }
 
 /**
- * 免费用 OpenCode: free models, no login. On this machine: turned on and gone on with at once; not: its card in the
- * settings, which says where to get it.
+ * 免费用 OpenCode: free models, no login. There already: turned on and gone on with at once; not yet: its card in the
+ * settings, its download begun (gone on with once it is down).
  */
 async function useFreeOpenCode(takeUp: (agent: string, said: string) => void): Promise<void> {
 	const shown = await opencodeStatus().catch(() => null);
-	if (!shown?.installed) return openSettings('ai-models', 'opencode');
+	if (!shown?.installed) return openSettings('ai-models', 'opencode', true);
 	await useOpenCode();
 	takeUp('opencode', OPENCODE_IN_USE);
 }

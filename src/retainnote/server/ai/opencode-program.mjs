@@ -1,22 +1,36 @@
-import { execFile } from 'node:child_process';
-import { accessSync, constants, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { accessSync, constants, createWriteStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { arch as machineArch, homedir, platform as machinePlatform } from 'node:os';
 import { delimiter, join } from 'node:path';
 
+import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
+import { REGISTRIES } from './deepseek-account.mjs';
 
 /**
  * OpenCode (opencode.ai) as one of the AI panel's AIs: free models of its own (OpenCode Zen's free tier), no account,
  * no key; tried here with no login at all (`opencode acp`, its config in an empty folder): seven free models offered,
  * one chosen, answered. What the free models are given may be used by their makers to improve them (OpenCode says so).
  *
- * The OpenCode found on this machine is used: the one its installer puts in ~/.opencode/bin, or one on the PATH. npm's
- * `opencode-ai` is an older line (1.x) than the installer's (2.x) and was not tried, so nothing is downloaded yet.
+ * RetainNote comes with it: on first use its own OpenCode is downloaded, as OpenCode's own installer does it
+ * (opencode.ai/v2/install): the program of this machine's platform, the npm package `@opencode/cli-<platform>` (its
+ * tarball, checked against the registry's sha512; not `npm install`), from npmmirror in China or npm's own, whichever
+ * answers first; only its program kept (.retainnote-cache/opencode/bin). Its version is the one tried here; one the
+ * author installed is used when RetainNote's own is not there yet.
  */
 export const OPENCODE_SITE = 'https://opencode.ai';
+/** The version RetainNote comes with: the one tried with no login (its free models, `opencode acp`). */
+export const OPENCODE_VERSION = '2.0.16';
+/** About what is downloaded (the darwin-arm64 tarball is 77 MB). */
+export const OPENCODE_SIZE = '80 MB';
+const SCOPE = '@opencode';
 
 /** Run OpenCode's ACP: the launcher (bin/retainnote-opencode-acp.mjs) is given the program found, as JSON. */
 export const OPENCODE_COMMAND_ENV = 'RETAINNOTE_OPENCODE_COMMAND';
+
+const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 
 const executable = (path) => {
 	try {
@@ -27,28 +41,108 @@ const executable = (path) => {
 	}
 };
 
+/**
+ * The platform OpenCode's packages are named by (opencode.ai/v2/install's `target`): `darwin-arm64`, `linux-x64-musl`…;
+ * x64 with no AVX2 takes the `-baseline` build. Null: one it has no build for.
+ * @param {{ platform?: string, arch?: string, avx2?: boolean, musl?: boolean }} [machine]
+ */
+export function opencodeTarget({ platform = machinePlatform(), arch = machineArch(), avx2 = hasAvx2(platform, arch), musl = isMusl(platform) } = {}) {
+	const os = { darwin: 'darwin', linux: 'linux', win32: 'windows' }[platform];
+	const cpu = { arm64: 'arm64', x64: 'x64' }[arch];
+	if (!os || !cpu || (os === 'windows' && cpu !== 'x64')) return null;
+	return `${os}-${cpu}${cpu === 'x64' && !avx2 ? '-baseline' : ''}${musl ? '-musl' : ''}`;
+}
+
+function hasAvx2(platform, arch) {
+	if (arch !== 'x64') return true;
+	try {
+		if (platform === 'linux') return /\bavx2\b/u.test(readFileSync('/proc/cpuinfo', 'utf8'));
+		if (platform === 'darwin') return execFileSyncQuiet('sysctl', ['-n', 'hw.optional.avx2_0']).trim() === '1';
+	} catch {
+		// Not known: the build that runs everywhere.
+	}
+	return platform === 'win32';
+}
+
+function isMusl(platform) {
+	if (platform !== 'linux') return false;
+	if (existsSync('/etc/alpine-release')) return true;
+	try {
+		return /musl/iu.test(execFileSyncQuiet('ldd', ['--version']));
+	} catch (error) {
+		return /musl/iu.test(String(error?.stderr ?? error?.stdout ?? ''));
+	}
+}
+
+/** What a short question to the system says (sysctl, ldd), asked once when a download is asked for. */
+function execFileSyncQuiet(file, args) {
+	return String(execFileSync(file, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 }));
+}
+
+/**
+ * Where OpenCode's package for `target` comes from: of the registries asked at once, the first to have this version,
+ * with its tarball and sha512; null when none answers.
+ * @param {string} target
+ * @param {{ registries?: Array<{ id: string, url: string }>, version?: string, fetchImpl?: typeof fetch, timeout?: number }} [options]
+ */
+export function opencodePackage(target, { registries = REGISTRIES, version = OPENCODE_VERSION, fetchImpl = fetch, timeout = 8000 } = {}) {
+	const name = `${SCOPE}/cli-${target}`;
+	return Promise.any(registries.map(async (registry) => {
+		const response = await fetchImpl(`${registry.url.replace(/\/+$/u, '')}/${name.replace('/', '%2f')}/${version}`, { signal: AbortSignal.timeout(timeout) });
+		if (!response.ok) throw new Error(String(response.status));
+		const found = await response.json();
+		const integrity = String(found?.dist?.integrity ?? '');
+		if (!found?.dist?.tarball || !integrity.startsWith('sha512-')) throw new Error('no tarball');
+		return { registry: registry.id, name, tarball: String(found.dist.tarball), integrity };
+	})).catch(() => null);
+}
+
 export class OpenCodeProgram {
 	/**
-	 * @param {{ env?: NodeJS.ProcessEnv, home?: string, run?: typeof execFile }} [options] `RETAINNOTE_OPENCODE_PROGRAM`:
-	 *   the tests' stand-in (set and empty: none found, as on a machine without OpenCode)
+	 * @param {string | null} folder where RetainNote keeps its own OpenCode (.retainnote-cache/opencode); null: none kept
+	 * @param {{ env?: NodeJS.ProcessEnv, home?: string, run?: typeof execFile, fetchImpl?: typeof fetch, target?: string | null, registries?: Array<{ id: string, url: string }> }} [options]
+	 *   `RETAINNOTE_OPENCODE_PROGRAM`: the tests' stand-in (set and empty: none found, as on a machine without OpenCode)
 	 */
-	constructor({ env = process.env, home = homedir(), run = execFile } = {}) {
+	constructor(folder = null, { env = process.env, home = homedir(), run = execFile, fetchImpl = fetch, target, registries = REGISTRIES } = {}) {
+		this.folder = folder;
 		this.env = env;
 		this.home = home;
 		this.run = run;
+		this.fetchImpl = fetchImpl;
+		this.target = target === undefined ? null : target;
+		this.targetGiven = target !== undefined;
+		this.registries = registries;
 		/** @type {Map<string, string | null>} the version of each program asked, once */
 		this.versions = new Map();
+		/** @type {{ phase: 'downloading' | 'failed', since: number, bytes: number, total: number | null, registry: string | null, error?: string } | null} */
+		this.installing = null;
+	}
+
+	/** RetainNote's own OpenCode, once downloaded. */
+	get own() {
+		return this.folder ? join(this.folder, 'bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode') : null;
+	}
+
+	/** This machine's platform, as OpenCode's packages are named (asked once). */
+	platform() {
+		if (!this.targetGiven) {
+			this.target = opencodeTarget();
+			this.targetGiven = true;
+		}
+		return this.target;
 	}
 
 	/**
-	 * Where OpenCode is: the tests' stand-in; its installer's (~/.opencode/bin/opencode); the PATH's. Null: not here.
-	 * @returns {{ source: 'test' | 'installer' | 'path', program: string } | null}
+	 * Where OpenCode is: the tests' stand-in; RetainNote's own (the version tried); its installer's (~/.opencode/bin);
+	 * the PATH's. Null: not here.
+	 * @returns {{ source: 'test' | 'retainnote' | 'installer' | 'path', program: string } | null}
 	 */
 	find() {
 		if ('RETAINNOTE_OPENCODE_PROGRAM' in this.env) {
 			const standIn = ownEnv('OPENCODE_PROGRAM', this.env);
 			return standIn ? { source: 'test', program: standIn } : null;
 		}
+		if (this.own && executable(this.own)) return { source: 'retainnote', program: this.own };
 		const installed = join(this.home, '.opencode', 'bin', 'opencode');
 		if (executable(installed)) return { source: 'installer', program: installed };
 		for (const folder of String(this.env.PATH ?? '').split(delimiter)) {
@@ -69,10 +163,19 @@ export class OpenCodeProgram {
 		});
 	}
 
-	/** What 设置 › 模型和账号 and the AI panel show: whether OpenCode is here, which, its version. */
+	/** What 设置 › 模型和账号 and the AI panel show: whether OpenCode is here, which, its version; a download going on. */
 	async status() {
 		const found = this.find();
-		return { installed: Boolean(found), source: found?.source ?? null, version: found ? await this.version(found.program) : null, site: OPENCODE_SITE };
+		return {
+			installed: Boolean(found),
+			source: found?.source ?? null,
+			version: found ? await this.version(found.program) : null,
+			site: OPENCODE_SITE,
+			/** Whether RetainNote can download its own here (a platform OpenCode builds for, somewhere to keep it). */
+			downloadable: Boolean(this.folder && this.platform()),
+			size: OPENCODE_SIZE,
+			installing: this.installing,
+		};
 	}
 
 	/** What the panel's OpenCode is started with: the program found (the launcher runs it with `acp`). */
@@ -80,4 +183,70 @@ export class OpenCodeProgram {
 		const found = this.find();
 		return found ? { [OPENCODE_COMMAND_ENV]: JSON.stringify([found.program]) } : {};
 	}
+
+	/**
+	 * Downloads RetainNote's own OpenCode, once; resolves at once, its progress in `status().installing`, the program
+	 * there (bin/) once it is through and checked.
+	 */
+	async install() {
+		if (this.installing?.phase === 'downloading' || this.find()) return this.status();
+		const target = this.platform();
+		if (!this.folder || !target) throw fail(t('这台电脑的系统 RetainNote 下载不了 OpenCode：到 opencode.ai 照说明装一个'), 409);
+		const since = Date.now();
+		this.installing = { phase: 'downloading', since, bytes: 0, total: null, registry: null };
+		void this.#download(target, since).catch((error) => {
+			if (this.installing?.since === since) this.installing = { phase: 'failed', since, bytes: 0, total: null, registry: this.installing.registry, error: String(error?.message ?? error).slice(0, 400) || t('下载没有完成') };
+		});
+		return this.status();
+	}
+
+	async #download(target, since) {
+		const found = await opencodePackage(target, { registries: this.registries, fetchImpl: this.fetchImpl });
+		if (!found) throw new Error(t('连不上下载 OpenCode 的地方（npm 和国内镜像都没有回应）'));
+		this.installing = { ...this.installing, registry: found.registry };
+		const folder = /** @type {string} */ (this.folder);
+		await mkdir(folder, { recursive: true });
+		const work = await mkdtemp(join(folder, 'download-'));
+		try {
+			const archive = join(work, 'package.tgz');
+			const response = await this.fetchImpl(found.tarball);
+			if (!response.ok || !response.body) throw new Error(t('下载 OpenCode 出错（{status}）', { status: response.status }));
+			const total = Number(response.headers.get('content-length')) || null;
+			this.installing = { ...this.installing, total };
+			// Written as it comes, its sha512 taken on the way, how much there is told.
+			const hash = createHash('sha512');
+			const out = createWriteStream(archive);
+			let bytes = 0;
+			for await (const chunk of response.body) {
+				hash.update(chunk);
+				bytes += chunk.length;
+				if (!out.write(chunk)) await new Promise((resolve) => out.once('drain', resolve));
+				if (this.installing?.since === since) this.installing = { ...this.installing, bytes };
+			}
+			await new Promise((resolve, reject) => out.end((error) => (error ? reject(error) : resolve(undefined))));
+			if (`sha512-${hash.digest('base64')}` !== found.integrity) throw new Error(t('下载的 OpenCode 和公布的校验码对不上，没有用它'));
+			await untar(archive, work);
+			const binary = join(work, 'package', 'bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode');
+			if (!existsSync(binary)) throw new Error(t('下载的 OpenCode 里没有程序'));
+			await chmod(binary, 0o755);
+			await mkdir(join(folder, 'bin'), { recursive: true });
+			await rename(binary, /** @type {string} */ (this.own));
+			if (this.installing?.since === since) this.installing = null;
+		} finally {
+			await rm(work, { recursive: true, force: true });
+		}
+	}
+}
+
+/** `archive` (a .tgz) unpacked into `into`, by the system's tar. */
+function untar(archive, into) {
+	return new Promise((resolve, reject) => {
+		const child = spawn('tar', ['-xzf', archive, '-C', into], { stdio: ['ignore', 'ignore', 'pipe'] });
+		let said = '';
+		child.stderr.setEncoding('utf8').on('data', (chunk) => {
+			said = `${said}${chunk}`.slice(-400);
+		});
+		child.on('error', reject);
+		child.on('close', (code) => (code === 0 ? resolve(undefined) : reject(new Error(said.trim() || t('解压 OpenCode 没有成功')))));
+	});
 }

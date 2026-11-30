@@ -34,7 +34,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		}
 		// OpenCode (opencode-program.mjs): the one found here, on its own setup and free models.
 		if (agent.id === OPENCODE && opencode) {
-			if (!opencode.find()) throw Object.assign(new Error(t('这台电脑上还没有 OpenCode：到 opencode.ai 按说明装一个（一行命令），装好回来就能用，不用登录')), { statusCode: 409 });
+			if (!opencode.find()) throw Object.assign(new Error(t('还没有下载 OpenCode：在 设置 › 模型和账号 里点「下载 OpenCode」，下好就能用，不用登录')), { statusCode: 409 });
 			return { env: opencode.acpEnv(), models: null };
 		}
 		return { env: {}, models: null };

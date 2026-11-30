@@ -344,6 +344,8 @@ export function conversationRoutes(api, { blogRoot, conversations, chatLibrary, 
 	// OpenCode on its free models (opencode-program.mjs): whether it is on this machine; turned on among the panel's AIs
 	// (免费用 OpenCode, for those whose 高级 was saved before it was there).
 	api.get('/opencode', () => opencode.status());
+	// RetainNote's own OpenCode downloaded (its progress in the status).
+	api.post('/opencode/install', () => opencode.install());
 	api.post('/opencode/use', async () => {
 		const { on } = await agentSettings.config(panel.used);
 		if (!on.includes(OPENCODE)) await agentSettings.set({ on: [...on, OPENCODE] }, panel.used);
