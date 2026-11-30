@@ -73,6 +73,9 @@ function safeEntry(entry) {
 	}
 	for (const [platform, value] of Object.entries(entry.distribution.binary ?? {})) {
 		if (!/^(?:darwin|linux|windows)-(?:aarch64|x86_64)$/u.test(platform)) continue;
+		// A catalog binary is code that RetainNote will execute locally. Do not
+		// expose it for approval unless its archive identity can be verified.
+		if (typeof value?.sha256 !== 'string' || !/^[a-f0-9]{64}$/iu.test(value.sha256)) continue;
 		const item = binaryDistribution({ archive: value?.archive, command: value?.cmd, sha256: value?.sha256, args: value?.args });
 		if (item) (distributions.binary ??= {})[platform] = item;
 	}
