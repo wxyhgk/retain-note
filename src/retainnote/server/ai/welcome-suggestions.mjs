@@ -264,6 +264,18 @@ export function together(pageIdeas, dailyIdeas) {
 	return [...pageIdeas.slice(0, PAGE_SHOWN), ...dailyIdeas].filter((idea) => !seen.has(idea.label) && seen.add(idea.label)).slice(0, SHOWN_MOST);
 }
 
+/**
+ * Whether asking `agent` costs nothing: OpenCode on one of its free models (named …free, Big Pickle; none chosen: its
+ * default, a free one). Others (Claude Code, Codex, DeepSeek's account, pi's keys) spend the author's quota or money.
+ * @param {string} agent
+ * @param {Record<string, string> | null} options the panel's options for it (its `model`), when known
+ */
+export function freeChoice(agent, options) {
+	if (agent !== 'opencode') return false;
+	const model = typeof options?.model === 'string' ? options.model : '';
+	return !model || /free/iu.test(model) || model === 'opencode/big-pickle';
+}
+
 export class WelcomeSuggestions {
 	/** What is being made, by the page it is for (the day's alone: ''). */
 	#making = new Map();
@@ -312,14 +324,18 @@ export class WelcomeSuggestions {
 	}
 
 	/** The models there are to ask, in order: the cheap one (not of this machine on a test server: none), the panel's AI. */
-	async #askers(agent) {
+	async #askers(agent, options = null) {
 		const settings = await readSettings(this.settingsFile).catch(() => ({}));
 		const cheap = cheapModel(settings);
 		const own = settings.welcomeSuggestions && typeof settings.welcomeSuggestions === 'object' ? settings.welcomeSuggestions : {};
 		const agentOn = typeof own.agent === 'boolean' ? own.agent : this.agentByDefault;
+		const asked = agentOn && this.askAgent && typeof agent === 'string' && agent ? agent : null;
 		return {
 			cheap: cheap && !(this.localOnly && !onThisMachine(cheap.baseUrl)) ? cheap : null,
-			agent: agentOn && this.askAgent && typeof agent === 'string' && agent ? agent : null,
+			agent: asked,
+			// The page's lines are asked for at every page whose headings changed: of the panel's AI only when it costs
+			// nothing (the author's call: Claude Code's or Codex's quota not spent on them), else put together.
+			pageAgent: asked && freeChoice(asked, options) ? asked : null,
 		};
 	}
 
@@ -371,7 +387,7 @@ export class WelcomeSuggestions {
 		const [material, kept, askers] = await Promise.all([this.material(slug), this.#kept(), this.#askers(agent)]);
 		const { page } = material;
 		const due = this.#due(kept, page);
-		const stale = Boolean(askers.cheap || askers.agent) && (due.daily || due.page);
+		const stale = (Boolean(askers.cheap || askers.agent) && due.daily) || (Boolean(askers.cheap || askers.pageAgent) && due.page);
 		return { ideas: this.#ideas(material, kept, this.#fresh(kept, page)), stale };
 	}
 
@@ -407,25 +423,29 @@ export class WelcomeSuggestions {
 	}
 
 	async #make({ slug, agent, options, force }) {
-		const [material, kept, askers] = await Promise.all([this.material(slug), this.#kept(), this.#askers(agent)]);
+		const [material, kept, askers] = await Promise.all([this.material(slug), this.#kept(), this.#askers(agent, options)]);
 		const { daily, page } = material;
 		const fresh = this.#fresh(kept, page);
 		const due = this.#due(kept, page);
-		const want = { daily: force || due.daily, page: Boolean(page && (force || due.page)) };
+		// The page's lines of a model only when one that costs nothing makes them (#askers' pageAgent); else put together.
+		const pageByModel = Boolean(askers.cheap || askers.pageAgent);
+		const want = { daily: force || due.daily, page: Boolean(page && pageByModel && (force || due.page)) };
 		if (force) await this.#change((state) => void (state.round = (state.round ?? 0) + 1));
-		if ((want.daily || want.page) && (askers.cheap || askers.agent)) {
+		if ((want.daily || want.page) && (askers.cheap || (askers.agent && (want.daily || askers.pageAgent)))) {
 			const before = force ? this.#ideas(material, kept, fresh).map((idea) => idea.label) : [];
-			const content = materialText({ today: dayOf(this.now()), daily, page, want, before });
+			const contentFor = (asked) => materialText({ today: dayOf(this.now()), daily, page, want: asked, before });
+			// The panel's AI, the cheap model failing: the page's lines of it only when it costs nothing (pageAgent).
+			const agentWant = { daily: want.daily, page: want.page && Boolean(askers.pageAgent) };
 			const tries = [
-				askers.cheap && { source: /** @type {Source} */ ('cheap'), ask: () => askModel(askers.cheap, { system: SYSTEM, content, maxTokens: 800, timeout: CHEAP_TIMEOUT, fetch: this.fetch }) },
-				askers.agent && { source: /** @type {Source} */ ('agent'), ask: () => this.askAgent(askers.agent, options, `${SYSTEM}\n\n${content}\n\n${AGENT_TAIL}`, AGENT_TIMEOUT) },
+				askers.cheap && { source: /** @type {Source} */ ('cheap'), want, ask: () => askModel(askers.cheap, { system: SYSTEM, content: contentFor(want), maxTokens: 800, timeout: CHEAP_TIMEOUT, fetch: this.fetch }) },
+				askers.agent && (agentWant.daily || agentWant.page) && { source: /** @type {Source} */ ('agent'), want: agentWant, ask: () => this.askAgent(askers.agent, options, `${SYSTEM}\n\n${contentFor(agentWant)}\n\n${AGENT_TAIL}`, AGENT_TIMEOUT) },
 			].filter(Boolean);
 			let found = null;
 			let source = /** @type {Source} */ ('composed');
 			let error = '';
 			for (const each of tries) {
 				try {
-					found = parseIdeas(await each.ask(), want);
+					found = parseIdeas(await each.ask(), each.want);
 					if (found) {
 						source = each.source;
 						break;
