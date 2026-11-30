@@ -38,6 +38,7 @@ const CONTEXT_ROLES = new Set([
 	'table', 'row', 'cell', 'columnheader', 'StaticText',
 ]);
 const MAX_TYPE_LENGTH = 4000;
+export const CDP_COMMAND_TIMEOUT_MS = 8000;
 
 function valueOf(value: AxValue | undefined): string {
 	return typeof value?.value === 'string' ? value.value.trim() : '';
@@ -69,9 +70,12 @@ export class BrowserCdp {
 	#onMessage: CdpEventListener;
 	#ready: Promise<void>;
 	#ownsAttachment = false;
+	#commandTimeoutMs: number;
 
-	constructor(contents: CdpWebContents) {
+	constructor(contents: CdpWebContents, { commandTimeoutMs = CDP_COMMAND_TIMEOUT_MS }: { commandTimeoutMs?: number } = {}) {
 		this.#debugger = contents.debugger;
+		if (!Number.isFinite(commandTimeoutMs) || commandTimeoutMs <= 0) throw new RangeError('CDP command timeout must be positive');
+		this.#commandTimeoutMs = commandTimeoutMs;
 		if (this.#debugger.isAttached()) throw new Error('Browser debugging is already attached');
 		this.#debugger.attach('1.3');
 		this.#ownsAttachment = true;
@@ -94,7 +98,13 @@ export class BrowserCdp {
 	}
 
 	#command(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-		return this.#debugger.sendCommand(method, params);
+		let timer: ReturnType<typeof setTimeout>;
+		const response = Promise.resolve().then(() => this.#debugger.sendCommand(method, params));
+		const deadline = new Promise<never>((_resolve, reject) => {
+			timer = setTimeout(() => reject(new Error(`Browser CDP command timed out after ${this.#commandTimeoutMs} ms: ${method}`)), this.#commandTimeoutMs);
+			timer.unref?.();
+		});
+		return Promise.race([response, deadline]).finally(() => clearTimeout(timer));
 	}
 
 	#serialize<T>(work: () => Promise<T>): Promise<T> {

@@ -7,6 +7,7 @@ import { BrowserCdp, type CdpDebugger } from './browser-cdp.ts';
 class FakeDebugger extends EventEmitter implements CdpDebugger {
 	attached = false;
 	commands: Array<{ method: string; params: Record<string, unknown> }> = [];
+	hangingMethods = new Set<string>();
 
 	isAttached() { return this.attached; }
 	attach() { this.attached = true; }
@@ -14,6 +15,7 @@ class FakeDebugger extends EventEmitter implements CdpDebugger {
 
 	async sendCommand(method: string, params: Record<string, unknown> = {}) {
 		this.commands.push({ method, params });
+		if (this.hangingMethods.has(method)) return new Promise<Record<string, unknown>>(() => {});
 		if (method === 'Accessibility.getFullAXTree') {
 			return { nodes: [
 				{ nodeId: 'root', role: { value: 'RootWebArea' }, name: { value: 'Page' } },
@@ -40,6 +42,20 @@ test('scrolls the target into view before measuring and clicking it', async () =
 		assert.ok(methods.indexOf('DOM.scrollIntoViewIfNeeded') < methods.indexOf('DOM.getBoxModel'));
 		assert.ok(methods.indexOf('DOM.getBoxModel') < methods.indexOf('Input.dispatchMouseEvent'));
 		assert.deepEqual(debuggerPort.commands.find(({ method }) => method === 'DOM.scrollIntoViewIfNeeded')?.params, { backendNodeId: 7 });
+	} finally {
+		browser.dispose();
+	}
+});
+
+test('a CDP command deadline rejects a wedged command and lets later actions proceed', async () => {
+	const debuggerPort = new FakeDebugger();
+	debuggerPort.hangingMethods.add('Accessibility.getFullAXTree');
+	const browser = new BrowserCdp({ debugger: debuggerPort }, { commandTimeoutMs: 5 });
+	try {
+		await assert.rejects(browser.snapshot(), /CDP command timed out after 5 ms: Accessibility\.getFullAXTree/u);
+		debuggerPort.hangingMethods.delete('Accessibility.getFullAXTree');
+		const snapshot = await browser.snapshot();
+		assert.equal(snapshot.refs, 1);
 	} finally {
 		browser.dispose();
 	}
