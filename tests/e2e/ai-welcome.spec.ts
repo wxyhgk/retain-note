@@ -64,10 +64,30 @@ test('an AI that can answer: a greeting and a few lines from the notes’ titles
 	await expect(pane(page).locator('.ai-model')).toHaveAttribute('title', /（Codex 运行）$/u);
 });
 
-test('made by the panel’s AI (turned on for the test, a stand-in): its lines in place of those put together, kept for the next time; ↻ asks it again', async ({ page }) => {
+test('made by the panel’s AI (turned on for the test, a stand-in): its lines in place of those put together, kept for the next time; ↻ asks it again; the page’s only of a free one (OpenCode)', async ({ page, request }) => {
 	writeFileSync(settingsFile(), JSON.stringify({ welcomeSuggestions: { agent: true } }));
 	await openAi(page);
-	// Shown at once (put together), the stand-in's put in their place once it has answered: the page's first.
+	// Claude Code (it costs): the day's lines of it; the page's put together (not asked at each page).
+	const paid = ['总结《RetainNote…》', '检查《RetainNote…》', '假 AI：理一理最近', '假 AI：接着聊'];
+	await expect(ideas(page)).toHaveText(paid, { timeout: 30_000 });
+	await expect(ideas(page).nth(0)).toHaveAttribute('data-source', 'composed');
+	await expect(ideas(page).nth(2)).toHaveAttribute('data-source', 'agent');
+	// Kept: opened again, there at once.
+	await page.reload();
+	await page.locator('#side-tab-ai').click();
+	await expect(ideas(page)).toHaveText(paid);
+	await expect(ideas(page).nth(2)).toHaveAttribute('data-source', 'agent');
+	// ↻: asked again (spinning meanwhile), its lines again.
+	const again = welcome(page).getByRole('button', { name: '换一批' });
+	await again.click();
+	await expect(again).toBeEnabled({ timeout: 30_000 });
+	await expect(ideas(page).nth(2)).toHaveText('假 AI：理一理最近');
+
+	// OpenCode on its free model: the page's lines of it too.
+	expect((await request.post('/api/retainnote/opencode/use', { data: {} })).ok()).toBe(true);
+	await page.reload();
+	await page.locator('#side-tab-ai').click();
+	await welcome(page).getByRole('radio', { name: 'OpenCode' }).click();
 	const made = ['假 AI：讲这页', '假 AI：挑错', '假 AI：理一理最近', '假 AI：接着聊'];
 	await expect(ideas(page)).toHaveText(made, { timeout: 30_000 });
 	for (const idea of await ideas(page).all()) await expect(idea).toHaveAttribute('data-source', 'agent');
@@ -75,16 +95,6 @@ test('made by the panel’s AI (turned on for the test, a stand-in): its lines i
 	await expect(input(page)).toHaveText('讲讲RetainNote 测试夹具的思路');
 	await expect(input(page).locator('a[href="/blog/retainnote-fixture/"]')).toHaveCount(1);
 	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-agent.png') });
-	// Kept: opened again, there at once.
-	await page.reload();
-	await page.locator('#side-tab-ai').click();
-	await expect(ideas(page)).toHaveText(made);
-	await expect(ideas(page).first()).toHaveAttribute('data-source', 'agent');
-	// ↻: asked again (spinning meanwhile), its lines again.
-	const again = welcome(page).getByRole('button', { name: '换一批' });
-	await again.click();
-	await expect(again).toBeEnabled({ timeout: 30_000 });
-	await expect(ideas(page)).toHaveText(made);
 });
 
 test('an AI that cannot answer yet (pi with no key for its service): the ways to connect one first, each opening its setting (DeepSeek’s sign-in begun at once)', async ({ page, request, context }) => {
