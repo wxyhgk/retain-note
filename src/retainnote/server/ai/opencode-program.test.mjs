@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { OPENCODE_VERSION, OpenCodeProgram, opencodeTarget } from './opencode-program.mjs';
+import { OPENCODE_VERSION, OpenCodeProgram, opencodePackage, opencodeTarget } from './opencode-program.mjs';
 
 // Which OpenCode the AI panel's is, and RetainNote's own downloaded (opencode-program.mjs): never the network here.
 
@@ -28,6 +28,51 @@ test('the platform OpenCode builds for: arm64 as it is, x64 with no AVX2 the bas
 	assert.equal(opencodeTarget({ platform: 'win32', arch: 'x64', avx2: true, musl: false }), 'windows-x64');
 	assert.equal(opencodeTarget({ platform: 'win32', arch: 'arm64', avx2: true, musl: false }), null);
 	assert.equal(opencodeTarget({ platform: 'freebsd', arch: 'x64', avx2: true, musl: false }), null);
+});
+
+test('the domestic registry is preferred, and npm is used if the mirror misses the pinned version', async () => {
+	const registries = [
+		{ id: 'npmmirror', url: 'https://registry.npmmirror.com' },
+		{ id: 'npmjs', url: 'https://registry.npmjs.org' },
+	];
+	const requested = [];
+	const fetchImpl = async (url) => {
+		requested.push(String(url));
+		return new Response(JSON.stringify({ dist: { tarball: `https://tarballs.test/${requested.length}`, integrity: 'sha512-verified' } }), { status: 200 });
+	};
+
+	const mirror = await opencodePackage('darwin-arm64', { registries, fetchImpl });
+	assert.equal(mirror?.registry, 'npmmirror');
+	assert.deepEqual(requested, [`https://registry.npmmirror.com/@opencode%2fcli-darwin-arm64/${OPENCODE_VERSION}`]);
+
+	requested.length = 0;
+	const fallback = await opencodePackage('darwin-arm64', {
+		registries,
+		fetchImpl: async (url) => {
+			requested.push(String(url));
+			if (requested.length === 1) return new Response('{}', { status: 404 });
+			return new Response(JSON.stringify({ dist: { tarball: 'https://tarballs.test/npm', integrity: 'sha512-verified' } }), { status: 200 });
+		},
+	});
+	assert.equal(fallback?.registry, 'npmjs');
+	assert.deepEqual(requested, registries.map(({ url }) => `${url}/@opencode%2fcli-darwin-arm64/${OPENCODE_VERSION}`));
+});
+
+test('npm remains available when the domestic registry request fails', async () => {
+	const requested = [];
+	const found = await opencodePackage('darwin-arm64', {
+		registries: [
+			{ id: 'npmmirror', url: 'https://registry.npmmirror.com' },
+			{ id: 'npmjs', url: 'https://registry.npmjs.org' },
+		],
+		fetchImpl: async (url) => {
+			requested.push(String(url));
+			if (requested.length === 1) throw new Error('registry unavailable');
+			return new Response(JSON.stringify({ dist: { tarball: 'https://tarballs.test/npm', integrity: 'sha512-verified' } }), { status: 200 });
+		},
+	});
+	assert.equal(found?.registry, 'npmjs');
+	assert.equal(requested.length, 2);
 });
 
 test('RetainNote’s own first, then its installer’s (~/.opencode/bin), then the PATH’s; its version asked once; told to the launcher', async (t) => {
@@ -106,6 +151,39 @@ test('downloaded: the version tried, for this platform, from the mirror; checked
 	const { readdir } = await import('node:fs/promises');
 	await until(async () => (await readdir(own)).length === 1);
 	assert.deepEqual(await readdir(own), ['bin']);
+});
+
+test('a failed domestic tarball download falls back to the verified npm package', async (t) => {
+	const root = await folder(t);
+	const own = join(root, 'own');
+	const { fetchImpl: packageFetch, asked } = await registry(root);
+	const fetchImpl = async (url, options) => {
+		const address = String(url);
+		if (address.startsWith('https://registry.npmmirror.test/')) {
+			const response = await packageFetch(address, options);
+			const metadata = await response.json();
+			metadata.dist.tarball = 'https://mirror.test/unavailable.tgz';
+			return new Response(JSON.stringify(metadata), { status: 200 });
+		}
+		if (address === 'https://mirror.test/unavailable.tgz') return new Response('', { status: 503 });
+		return packageFetch(address, options);
+	};
+	const opencode = new OpenCodeProgram(own, {
+		env: { PATH: '' },
+		home: join(root, 'home'),
+		fetchImpl,
+		run: said('2.0.16'),
+		target: 'darwin-arm64',
+		registries: [
+			{ id: 'npmmirror', url: 'https://registry.npmmirror.test' },
+			{ id: 'npmjs', url: 'https://registry.npmjs.org' },
+		],
+	});
+
+	await opencode.install();
+	await until(async () => (await opencode.status()).installed);
+	assert.deepEqual([opencode.find()?.source, (await opencode.status()).installed], ['retainnote', true]);
+	assert.ok(asked.some((url) => url.startsWith('https://registry.npmjs.org/')));
 });
 
 test('a download whose sha512 is not the one published: not used, said', async (t) => {
