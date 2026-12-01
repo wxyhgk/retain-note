@@ -308,7 +308,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 
 ### 独立运行「帮我留意」
 
-- **怎么用**：配置希望持续关注的主题，让系统定时运行独立进程。发现相关资料和可尝试的下一步时发到 QQ 私聊。[配置与部署](../interest-worker.md)
+- **怎么用**：配置希望持续关注的主题，运行独立进程。发现值得看的新资料时，连同可尝试的下一步发到 QQ 私聊。[配置与部署](../interest-worker.md)
 - **代码**：`bin/retainnote-interest-worker.mjs`、`src/retainnote/server/notify/interest-worker.mjs`
 - **测试**：`src/retainnote/server/notify/interest-worker.test.mjs`
 

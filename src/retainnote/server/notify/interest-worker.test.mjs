@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { qqInterestSender, runInterestWorker, watchSettings } from './interest-worker.mjs';
+import { monitorInterests, qqInterestSender, runInterestWorker, watchSettings } from './interest-worker.mjs';
 import { QQError } from './qq-bot.mjs';
 
 const noon = new Date(2026, 11, 1, 12).getTime();
@@ -68,6 +68,45 @@ test('quiet hours persist pending delivery and an explicit QQ rejection can be r
 	assert.equal((await run({ now: attempted + 3_600_000 })).status, 'sent');
 	assert.equal((await state()).notice.status, 'sent');
 	assert.equal(messages.length, 1);
+});
+
+test('discovery pushes fresh hits on the same day and backs off without new candidates', async (t) => {
+	const { run, config, messages } = await fixture(t);
+	const minute = 60_000;
+	const discovery = { ...config, mode: 'discovery', at: '21:00' };
+	const first = await run({ config: discovery });
+	assert.equal(first.status, 'sent');
+	assert.equal(first.nextAt, noon + 30 * minute);
+	const waiting = await run({ config: discovery, now: noon + minute });
+	assert.equal(waiting.status, 'not-due');
+	assert.equal(waiting.nextAt, first.nextAt);
+	const empty = await run({ config: discovery, now: first.nextAt, fetch: async () => assert.fail('known sources should not wake the model') });
+	assert.equal(empty.status, 'nothing-new');
+	assert.equal(empty.nextAt, noon + 90 * minute);
+	const fresh = await run({
+		config: discovery, now: empty.nextAt,
+		search: async () => ({ results: [{ title: 'Water and barriers', url: 'https://example.com/new' }] }),
+	});
+	assert.equal(fresh.status, 'sent');
+	assert.equal(fresh.nextAt, noon + 120 * minute);
+	assert.equal(messages.length, 2);
+	assert.match(messages[1], /example\.com\/new/u);
+});
+
+test('monitoring wakes when the watched configuration is edited while waiting', { timeout: 5000 }, async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'interest-monitor-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'watch.json');
+	await writeFile(path, 'first');
+	const controller = new AbortController();
+	t.after(() => controller.abort());
+	const observed = [];
+	await monitorInterests(path, async () => ({ text: await readFile(path, 'utf8'), nextAt: null }), ({ text }) => {
+		observed.push(text);
+		if (text === 'first') setImmediate(() => void writeFile(path, 'second'));
+		if (text === 'second') controller.abort();
+	}, { signal: controller.signal });
+	assert.deepEqual(observed, ['first', 'second']);
 });
 
 test('a concurrent tick cannot send and an ambiguous acknowledgement is never resent automatically', async (t) => {

@@ -1,6 +1,6 @@
 # 「帮我留意」后台任务
 
-后台任务通过 QQ 私聊发送发现。每条消息带公开来源链接、相关原因和可尝试的下一步。每天最多生成一条消息，最多收两条发现。没有合适的结果时安静结束。
+后台任务通过 QQ 私聊发送发现。每条消息最多收两条发现，附公开来源链接、相关原因和可尝试的下一步。没有合适的结果时保持安静。
 
 ## 配置与预览
 
@@ -42,7 +42,15 @@ node bin/retainnote-interest-worker.mjs --config ~/.config/retainnote/watch.json
 
 ## 独立运行
 
-将下面的命令交给 macOS launchd、cron 或常在线机器上的调度器，每十分钟执行一次即可。调度器需要同样的环境变量和绝对路径。关注配置与密钥由部署者配置，配置文件可以在各次运行之间编辑。
+把持续关注进程交给 macOS launchd 或常在线机器上的服务管理器。启动环境需要同样的变量和绝对路径。
+
+```sh
+node bin/retainnote-interest-worker.mjs --config ~/.config/retainnote/watch.json --watch
+```
+
+后台启动或更改关注主题时会检查，发现新线索就筛选，有值得看的结果便发给你。arXiv 和普通网页搜索由后台主动查询。检查间隔随新候选的出现退避或重置，通常是 30 分钟到 2 小时。已见过的候选会去重。配置里的 `at` 只适用于每天一次的运行方式，`quiet` 在两种方式下都生效。
+
+每天一次的用法仍可交给定时器。启动环境需要同样的变量和绝对路径。
 
 ```sh
 node bin/retainnote-interest-worker.mjs --config ~/.config/retainnote/watch.json

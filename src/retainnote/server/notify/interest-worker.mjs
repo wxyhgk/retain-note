@@ -1,5 +1,6 @@
 import { mkdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { watch } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -13,6 +14,8 @@ import { cut, dayOf, timeOf } from './scheduled-run.mjs';
 
 const DAY = 86_400_000;
 const RETRY_AFTER = 3_600_000;
+const CHECK_MIN = 30 * 60_000;
+const CHECK_MAX = 2 * RETRY_AFTER;
 const PICK = [
 	'根据用户明确设置的关注方向，从公开搜索结果中挑选最多两条可以立即阅读或尝试的发现。', // i18n-ignore
 	'每条说明为什么相关，以及基于标题和摘要可以尝试的下一步。假设要明确写作建议，不能当作已验证结论。', // i18n-ignore
@@ -24,11 +27,12 @@ const line = (value) => typeof value === 'string' ? value.replace(/\s+/gu, ' ').
 
 export function watchSettings(input) {
 	const at = timeOf(input?.at ?? '09:00');
+	const onDiscovery = input?.mode === 'discovery';
 	const quietParts = typeof input?.quiet === 'string' ? input.quiet.split('-') : [];
 	const quiet = quietParts.length === 2 && quietParts.every(timeOf) ? quietWindow(input.quiet) : null;
 	const sources = { arxiv: input?.sources?.arxiv !== false, web: input?.sources?.web === true };
 	const topics = Array.isArray(input?.topics) ? input.topics : [];
-	if (!at || (input?.quiet && !quiet) || (!sources.arxiv && !sources.web) || topics.length === 0 || topics.length > 3) {
+	if ((!onDiscovery && !at) || (input?.quiet && !quiet) || (!sources.arxiv && !sources.web) || topics.length === 0 || topics.length > 3) {
 		throw new Error(t('关注配置需要 1 到 3 个主题、有效的时间和至少一个来源'));
 	}
 	const names = new Set();
@@ -44,7 +48,7 @@ export function watchSettings(input) {
 		names.add(name);
 		return { name, query, until };
 	});
-	return { topics: watches, at, quiet, sources };
+	return { topics: watches, at, quiet, sources, onDiscovery };
 }
 
 /** Match versioned arXiv links from either source and ignore fragments elsewhere. */
@@ -183,6 +187,7 @@ export async function runInterestWorker({
 	const today = dayOf(now);
 	const topics = settings.topics.filter(({ until }) => !until || until >= today);
 	const services = { model, now, fetch, search, sleep };
+	const when = (result, nextAt) => settings.onDiscovery ? { ...result, nextAt } : result;
 	if (preview) {
 		const { picks, failures } = await discover(settings, topics, new Set(), services);
 		return { status: 'preview', failures, message: picks.length ? messageOf(picks) : null };
@@ -193,7 +198,7 @@ export async function runInterestWorker({
 		try {
 			lock.exec('BEGIN IMMEDIATE');
 		} catch (error) {
-			if (error.errcode === 5 || error.errcode === 6) return { status: 'busy' };
+			if (error.errcode === 5 || error.errcode === 6) return when({ status: 'busy' }, now + 60_000);
 			throw error;
 		}
 		const file = join(directory, 'state.json');
@@ -202,26 +207,78 @@ export async function runInterestWorker({
 		state.recipient = recipient;
 		const save = () => atomicWriteText(file, JSON.stringify(state) + '\n');
 		const delivery = await deliver(state, save, send, settings.quiet, now);
-		if (delivery) return { status: delivery, error: state.notice.error };
-		if (!topics.length) return { status: 'no-active-topics' };
-		const due = new Date(now);
-		due.setHours(settings.at.hour, settings.at.minute, 0, 0);
-		if (now < due.getTime() || state.checked === today || (state.retryAt ?? 0) > now) return { status: 'not-due' };
+		const noticeDue = () => Math.max(inQuiet(settings.quiet, now) ?? 0, state.notice?.retryAt ?? 0);
+		if (delivery) return when({ status: delivery, error: state.notice.error }, delivery === 'pending' ? noticeDue() : now);
+		if (!topics.length) return when({ status: 'no-active-topics' }, null);
+		const scope = JSON.stringify([topics, settings.sources]);
+		const previous = state.discovery?.scope === scope ? state.discovery : null;
+		if (settings.onDiscovery) {
+			if (previous?.nextAt > now) return when({ status: 'not-due' }, previous.nextAt);
+		} else {
+			const due = new Date(now);
+			due.setHours(settings.at.hour, settings.at.minute, 0, 0);
+			if (now < due.getTime() || state.checked === today || (state.retryAt ?? 0) > now) return { status: 'not-due' };
+		}
 
 		const { candidates, picks, failures } = await discover(settings, topics, new Set(state.seen), services);
 		const previousUnconfirmed = state.notice?.status === 'unconfirmed';
 		state.seen = [...new Set([...state.seen, ...candidates.map(({ id }) => id)])].slice(-4000);
 		// Recheck failed sources later. Successfully checked candidates are already recorded.
-		if (picks.length || !failures) state.checked = today;
-		state.retryAt = failures && !picks.length ? now + RETRY_AFTER : null;
+		if (settings.onDiscovery) {
+			const interval = candidates.length ? CHECK_MIN : Math.min(CHECK_MAX, 2 * (previous?.interval ?? CHECK_MIN / 2));
+			state.discovery = { scope, interval, nextAt: now + (failures ? RETRY_AFTER : interval) };
+		} else {
+			if (picks.length || !failures) state.checked = today;
+			state.retryAt = failures && !picks.length ? now + RETRY_AFTER : null;
+		}
 		if (picks.length) {
 			if (previousUnconfirmed) state.lastUnconfirmed = state.notice.createdAt;
 			state.notice = { status: 'pending', message: messageOf(picks), createdAt: now };
 		}
 		await save();
-		return { status: picks.length ? await deliver(state, save, send, settings.quiet, now) : failures ? 'search-failed' : 'nothing-new',
-			failures, error: state.notice?.error ?? null };
+		const status = picks.length ? await deliver(state, save, send, settings.quiet, now) : failures ? 'search-failed' : 'nothing-new';
+		return when({ status, failures, error: state.notice?.error ?? null }, status === 'pending' ? noticeDue() : state.discovery?.nextAt);
 	} finally {
 		lock.close();
+	}
+}
+
+/** Recheck on configuration edits or when the upstream source is due to be queried again. */
+export async function monitorInterests(path, tick, report, { signal } = {}) {
+	let changed = false;
+	let wake = null;
+	const watcher = watch(dirname(path), (_kind, name) => {
+		if (name && name !== basename(path)) return;
+		changed = true;
+		wake?.();
+	});
+	const stop = () => wake?.();
+	signal?.addEventListener('abort', stop, { once: true });
+	try {
+		while (!signal?.aborted) {
+			changed = false;
+			let nextAt;
+			try {
+				const result = await tick();
+				nextAt = result.nextAt;
+				report(result);
+			} catch {
+				report({ status: 'error' });
+				nextAt = Date.now() + CHECK_MIN;
+			}
+			if (signal?.aborted) break;
+			if (changed) continue;
+			let timer;
+			await new Promise((resolve) => {
+				wake = resolve;
+				if (nextAt !== null) timer = setTimeout(resolve, Math.max(1000, (nextAt ?? Date.now() + CHECK_MIN) - Date.now()));
+			}).finally(() => {
+				wake = null;
+				clearTimeout(timer);
+			});
+		}
+	} finally {
+		signal?.removeEventListener('abort', stop);
+		watcher.close();
 	}
 }
