@@ -408,6 +408,28 @@ test('a service saved in 设置 for the AI chosen: a conversation begun afresh w
 	assert.equal(panel.state().conversation?.id, 'new');
 });
 
+test('a new ACP model recommendation is applied when there is no saved model choice', async () => {
+	const option = {
+		id: 'model', name: 'Model', type: 'select' as const, category: 'model', currentValue: 'gpt-5.4',
+		options: [
+			{ value: 'gpt-5.4', name: 'GPT-5.4' },
+			{ value: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' },
+		],
+		_meta: { jetbrains: { air: { recommendedValue: 'gpt-6.2-sol' } } },
+	};
+	const applied: string[] = [];
+	const panel = await shownPanel({ answers: {
+		listConversations: (async () => ({ agents: [{ id: 'pi', name: 'pi', kind: 'pi' as const }, { id: 'codex', name: 'Codex', kind: 'other' as const }], default: 'codex', conversations: [] })) as never,
+		startConversation: (async () => conversation('idle', { id: 'new', agent: { id: 'codex', name: 'Codex' }, configOptions: [option] })) as never,
+		setConversationOption: (async (id: string, optionId: string, value: string) => {
+			applied.push(`${id}:${optionId}:${value}`);
+			return conversation('idle', { id, agent: { id: 'codex', name: 'Codex' }, configOptions: [{ ...option, currentValue: value }] });
+		}) as never,
+	} });
+	await settled();
+	assert.deepEqual(applied, ['new:model:gpt-6.2-sol']);
+});
+
 test('复制 under an answer: the whole of its turn, its pieces between the steps too; not the turns around it', () => {
 	const items = [
 		{ kind: 'user', id: 'u1', text: '先算' },
@@ -687,23 +709,89 @@ test('同时问几个 AI: what is said goes to the conversation’s AI and, only
 	} } as unknown as Partial<ConversationApi> });
 	shown = panel;
 	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code' });
-	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus' });
+	// A starred model of an AI chosen besides it (its row: the AI, whatever model is chosen for it).
+	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus', starred: true });
 	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
 	panel.actions.toggleAlso({ agent: 'opencode', name: 'OpenCode' });
 	assert.equal(panel.state().alsoAsk.length, 3);
 	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
 	assert.deepEqual(panel.state().alsoAsk.map((pick) => pick.agent), ['claude', 'claude']);
+	// The model of an AI's row changed: the same pick, not another.
+	panel.actions.alsoModel({ agent: 'claude', name: 'Claude Code', model: 'sonnet', modelName: 'Sonnet' });
+	panel.actions.alsoModel({ agent: 'claude', name: 'Claude Code' });
+	assert.equal(panel.state().alsoAsk.length, 2);
 	panel.actions.type('哪个基组够用？');
 	panel.actions.submit();
 	await settled();
 	assert.equal(panel.named('tellConversation')[0]?.[2], '哪个基组够用？');
 	// Delegated as the author's, only reading, after the conversation's own has it (their card at the end of its turn).
 	assert.deepEqual(delegated, [['c1', [{ id: 'claude' }, { id: 'claude', model: 'opus', modelName: 'Opus' }], '哪个基组够用？', { readOnly: true }, 1]]);
-	// For that message only.
+	// For that message only; kept as 上次.
 	assert.deepEqual(panel.state().alsoAsk, []);
+	assert.deepEqual(panel.state().alsoLast.map((pick) => pick.model ?? ''), ['', 'opus']);
 	panel.actions.type('再问一句');
 	panel.actions.submit();
 	await settled();
 	assert.equal(delegated.length, 1);
 	assert.equal(panel.named('tellConversation').length, 2);
+});
+
+test('a conversation opened from the list: shown at once, the list of all not read again; one seen lately drawn at once as it was', async () => {
+	const summaries: string[] = [];
+	const panel = await shownPanel({ items: [said('u1', '你好')], answers: { conversationSummary: async (id: string) => (summaries.push(id), conversation('idle', { id })) } as unknown as Partial<ConversationApi> });
+	const listed = panel.named('listConversations').length;
+	void panel.panel.open('c2', { entry: conversation('idle', { id: 'c2', title: '乙' }) });
+	// At once: its title, nothing of the one left, its words on their way (not the welcome of a new one).
+	assert.equal(panel.state().conversation?.title, '乙');
+	assert.equal(panel.state().opening, 'c2');
+	assert.deepEqual(panel.state().items, []);
+	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1', 'c2']);
+	panel.tell({ type: 'all', session: conversation('idle', { id: 'c2', title: '乙' }), items: [said('u2', '乙的问题')] });
+	assert.equal(panel.state().opening, null);
+	// Back to the one before: what was said in it drawn at once, as it was; its stream puts it right after.
+	void panel.panel.open('c1');
+	assert.equal(panel.state().conversation?.id, 'c1');
+	assert.deepEqual(panel.state().items, [said('u1', '你好')]);
+	assert.equal(panel.state().opening, 'c1');
+	panel.tell({ type: 'all', session: conversation(), items: [said('u1', '你好'), answered('m1', '在')] });
+	assert.deepEqual(panel.state().items, [said('u1', '你好'), answered('m1', '在')]);
+	await settled();
+	// Not in the list (only seen lately): asked of the server whether it is still there, one conversation, not all.
+	assert.deepEqual(summaries, ['c1']);
+	assert.equal(panel.named('listConversations').length, listed);
+});
+
+test('a conversation opened by its id alone: that one asked of the server, not the list of all; one gone, a new one said', async () => {
+	const panel = await shownPanel({
+		answers: {
+			conversationSummary: async (id: string) => {
+				if (id === 'c3') return conversation('idle', { id: 'c3', title: '丙' });
+				throw Object.assign(new Error('没有这个对话'), { status: 404 });
+			},
+		} as unknown as Partial<ConversationApi>,
+	});
+	const listed = panel.named('listConversations').length;
+	await panel.panel.open('c3');
+	assert.equal(panel.state().conversation?.title, '丙');
+	assert.equal(panel.named('listConversations').length, listed);
+	await panel.panel.open('gone');
+	await settled();
+	assert.deepEqual(panel.toasts, ['这个对话已经不在了（可能删了），开了一个新对话']);
+	assert.equal(panel.state().conversation?.id, 'new');
+});
+
+test('a conversation read ahead (the pointer resting on it): drawn at once when it is opened; its stream closed once all is here', async () => {
+	const panel = await shownPanel({ items: [said('u1', '你好')] });
+	panel.panel.prefetch('c4');
+	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1', 'c4']);
+	panel.tell({ type: 'all', session: conversation('idle', { id: 'c4', title: '丁' }), items: [said('u4', '丁的问题')] });
+	// Still the one shown; the other kept.
+	assert.equal(panel.state().conversation?.id, 'c1');
+	assert.deepEqual(panel.state().items, [said('u1', '你好')]);
+	void panel.panel.open('c4', { entry: conversation('idle', { id: 'c4', title: '丁' }) });
+	assert.deepEqual(panel.state().items, [said('u4', '丁的问题')]);
+	// Read ahead again, or the one shown: nothing asked.
+	panel.panel.prefetch('c4');
+	panel.panel.prefetch('c1');
+	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1', 'c4', 'c4']);
 });

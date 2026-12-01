@@ -3,7 +3,7 @@ import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
-import type { Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
@@ -15,6 +15,7 @@ import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 import { settingsCardOf } from './troubles.ts';
+import { latestTries } from './team.ts';
 import { conversationDigest, makeConversationDigest } from '../../api/digest.ts';
 import type { Layout } from '../../common/layout-menu.ts';
 
@@ -56,8 +57,38 @@ async function fitted(file: Blob): Promise<Blob> {
 	}
 }
 
+/** A conversation as it was last seen in the panel: what it was, what was said in it, its 问问 and 子 AI. */
+type Seen = { conversation: Conversation; items: ConversationItem[]; asides: AsideRecord[]; delegations: Delegation[] };
+/** How many conversations seen lately are kept, to be drawn at once when opened again (a long one is a few MB). */
+const RECENT = 8;
+
 const CONVERSATION_KEY = 'retainnote.ai.conversation';
 const SHELL_SANDBOX_KEY = 'retainnote.ai.pi-shell-sandbox';
+/** The AIs asked too last time (同时问's 上次), on this computer. */
+const ALSO_LAST_KEY = 'retainnote.ai.also-last';
+
+/** 同时问's 上次, as kept (what does not read as picks, none). */
+export function readAlsoLast(storage: ChoiceStorage): AlsoPick[] {
+	try {
+		const kept = JSON.parse(storage.get(ALSO_LAST_KEY) ?? '[]') as unknown;
+		return Array.isArray(kept) ? kept.filter((pick): pick is AlsoPick => typeof pick?.agent === 'string' && typeof pick?.name === 'string').slice(0, 3) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** The models each AI has, as its latest conversation's model option lists them (none known: not listed). */
+export function modelsByAgent(conversations: Conversation[]): Record<string, Array<{ value: string; name: string }>> {
+	const found: Record<string, Array<{ value: string; name: string }>> = {};
+	const latest = [...conversations].sort((one, other) => String(other.updated).localeCompare(String(one.updated)));
+	for (const conversation of latest) {
+		if (found[conversation.agent.id]) continue;
+		const model = conversation.configOptions?.find((option) => option.category === 'model' && option.type === 'select');
+		const choices = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
+		if (choices.length) found[conversation.agent.id] = choices;
+	}
+	return found;
+}
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
@@ -132,6 +163,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		delegations: [],
 		comparing: null,
 		alsoAsk: [],
+		alsoLast: readAlsoLast(services.storage),
+		agentModels: {},
+		delegationSteps: {},
+		retrying: [],
 	});
 	const get = store.get;
 	const set = store.set;
@@ -146,6 +181,42 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	let showing: Promise<void> = Promise.resolve();
 	/** A conversation was asked for (open, newChat): none is begun or taken up by itself once the list is read. */
 	let asked = false;
+
+	/**
+	 * The conversations lately shown, or looked at ahead (`prefetch`: the pointer on one in the list), as they were last
+	 * seen, the latest last; RECENT of them at most. One of them opened again is drawn at once from here, its stream
+	 * (its `all`, a moment later) putting right what changed since.
+	 */
+	const recent = new Map<string, Seen>();
+	function keepSeen(id: string, seen: Seen): void {
+		recent.delete(id);
+		recent.set(id, seen);
+		for (const old of recent.keys()) {
+			if (recent.size <= RECENT) break;
+			recent.delete(old);
+		}
+	}
+	/** The conversation shown, as it is now, kept with those seen lately (once what was said in it is here). */
+	function keepShown(): void {
+		const { conversation, items, opening, asides, delegations } = get();
+		if (conversation && opening === null && items.length) keepSeen(conversation.id, { conversation, items, asides, delegations });
+	}
+	/** The one looked at ahead now (its stream, closed once all of it is here). */
+	let ahead: { id: string; stop: () => void } | null = null;
+	/**
+	 * The conversation `id`, as the list has it, as it was seen lately, or as the server says it (null: there is none,
+	 * deleted): not the whole list read to find one.
+	 */
+	async function findConversation(id: string): Promise<Conversation | null> {
+		const known = host.listed?.(id) ?? recent.get(id)?.conversation;
+		if (known) return known;
+		try {
+			return await api.conversationSummary(id);
+		} catch (error) {
+			if ((error as { status?: number }).status === 404) return null;
+			throw error;
+		}
+	}
 
 	/** `agent` among the panel's now (the server turned it on): the list read again, and that AI gone on with, `said`. */
 	function takeUp(agent: string, said: string): void {
@@ -193,6 +264,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const known = await api.listConversations();
 			const chosen = remembered(AGENT_KEY);
 			const agents = known.agents;
+			set({ agentModels: modelsByAgent(known.conversations) });
 			set({ agents, agent: agents.some((agent) => agent.id === chosen) ? chosen! : agents.some((agent) => agent.id === known.default) ? known.default : (agents[0]?.id ?? '') });
 			if (!agents.length) {
 				say(t('没有能在面板里用的 AI'));
@@ -264,7 +336,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		let now = made;
 		for (const option of made.configOptions) {
-			const value = chosen[option.id];
+			const air = (option._meta?.jetbrains as { air?: { recommendedValue?: unknown } } | undefined)?.air;
+			const recommended = typeof air?.recommendedValue === 'string' ? air.recommendedValue : undefined;
+			const value = chosen[option.id] ?? recommended;
 			if (typeof value !== 'string' || value === option.currentValue || !SHOWN_OPTIONS.includes(option.category ?? option.id)) continue;
 			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 			if (!choices.some((choice) => choice.value === value)) continue;
@@ -276,11 +350,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	/**
 	 * Shows `next` (or nothing yet), following it. Until what was said in it is here (its first `all`), it is being
 	 * opened (`opening`): not shown as one nothing was said in (the welcome); `fresh`: one just begun, nothing said in it.
+	 * One seen lately is drawn at once as it was (`recent`), its `all` putting it right; the one left, kept so.
 	 */
 	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [], comparing: null });
+		keepShown();
+		if (next && ahead?.id === next.id) ahead.stop();
+		const seen = next && !fresh ? recent.get(next.id) : undefined;
+		set({ conversation: next, items: seen?.items ?? [], opening: next && !fresh ? next.id : null, asides: seen?.asides ?? [], aside: null, jumpToItem: null, delegations: seen?.delegations ?? [], comparing: null, delegationSteps: {}, retrying: [] });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -308,6 +386,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// Its 子 AI (their card): kept apart from what was said.
 		if (event.type === 'delegations' || event.type === 'delegation') {
 			set({ delegations: event.type === 'delegations' ? event.delegations : withDelegation(get().delegations, event.delegation) });
+			return;
+		}
+		// What one of them is doing (its latest step, the files it changed).
+		if (event.type === 'delegation-step') {
+			const { type: _type, id, ...step } = event;
+			set({ delegationSteps: { ...get().delegationSteps, [id]: step } });
 			return;
 		}
 		if (event.type !== 'append') flushPieces();
@@ -437,6 +521,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
 		const also = get().alsoAsk;
+		if (also.length) {
+			remember(ALSO_LAST_KEY, JSON.stringify(also));
+			set({ alsoLast: also });
+		}
 		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
@@ -627,9 +715,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const origin = shown?.forkOrigin;
 		if (!origin) return;
 		try {
-			const { conversations } = await api.listConversations();
+			const source = await findConversation(origin.conversationId);
 			if (get().conversation?.id !== shown.id) return;
-			const source = conversations.find((entry) => entry.id === origin.conversationId);
 			if (source) follow(source, origin.itemId);
 			else host.toast(t('找不到原对话（可能已经删了）'));
 		} catch (error) {
@@ -638,8 +725,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	/** What a turn changed put back (`paths`, or all of it); those changed again since, asked about first. */
-	async function undoChanges(item: string, paths: string[] | null): Promise<void> {
-		const shown = get().conversation;
+	async function undoChanges(item: string, paths: string[] | null, of?: string): Promise<void> {
+		const shown = of ? { id: of } : get().conversation;
 		if (!shown) return;
 		try {
 			let done = await api.undoConversationChanges(shown.id, item, paths);
@@ -654,15 +741,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 	}
 
+	/** The conversation `id` shown (found by 搜索对话, a task's run, imported); not there now: said, unless `quiet`. */
+	function showFound(id: string, { quiet = false }: { quiet?: boolean } = {}): void {
+		if (get().conversation?.id === id) return;
+		void findConversation(id).then(
+			(found) => {
+				if (found) follow(found);
+				else if (!quiet) host.toast(t('没有这个对话了'));
+			},
+			(error: unknown) => host.toast(error instanceof Error ? error.message : t('读不到对话')),
+		);
+	}
+
 	/** 搜索对话: the one chosen shown. */
 	function search(): void {
-		services.searchChats((id) => {
-			void api.listConversations().then((known) => {
-				const found = known.conversations.find((entry) => entry.id === id);
-				if (found) follow(found);
-				else host.toast(t('没有这个对话了'));
-			});
-		});
+		services.searchChats(showFound);
 	}
 
 	/**
@@ -675,13 +768,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const model = conversation?.agent.id === agent ? conversation.configOptions.find((option) => option.category === 'model' && option.type === 'select') : undefined;
 		const models = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
 		services.scheduledTasks({
-			open: (id) => {
-				void api.listConversations().then((known) => {
-					const found = known.conversations.find((entry) => entry.id === id);
-					if (found) follow(found);
-					else host.toast(t('没有这个对话了'));
-				});
-			},
+			open: showFound,
 			chosen: { agent, options: { ...(chosen.agent === agent ? chosen.options : {}), ...(model ? { model: String(model.currentValue) } : {}) } },
 			agents: agents.map(({ id, name }) => ({ id, name })),
 			models,
@@ -692,11 +779,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function importOthers(): void {
 		services.importChats((ids, failed) => {
 			const said = failed.length ? t('，{count} 个没能导入：{why}', { count: failed.length, why: failed[0] }) : '';
-			void api.listConversations().then((known) => {
-				const first = known.conversations.find((entry) => entry.id === ids[0]);
-				if (first) follow(first);
-				host.toast(t('导入了 {count} 个对话', { count: ids.length }) + said);
-			});
+			if (ids[0]) showFound(ids[0], { quiet: true });
+			host.toast(t('导入了 {count} 个对话', { count: ids.length }) + said);
 		});
 	}
 
@@ -889,12 +973,33 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		/** 同时问几个 AI: `pick` asked too with what is said next, or not (no more than ALSO_MAX). */
 		toggleAlso(pick: AlsoPick): void {
-			const key = (each: AlsoPick) => `${each.agent}:${each.model ?? ''}`;
+			// An AI's row: the AI, whatever model was chosen for it; a starred model: that model.
+			const same = (each: AlsoPick) => each.agent === pick.agent && Boolean(each.starred) === Boolean(pick.starred) && (!pick.starred || each.model === pick.model);
 			const now = get().alsoAsk;
-			if (now.some((each) => key(each) === key(pick))) set({ alsoAsk: now.filter((each) => key(each) !== key(pick)) });
+			if (now.some(same)) set({ alsoAsk: now.filter((each) => !same(each)) });
 			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
 		},
 		clearAlso: () => set({ alsoAsk: [] }),
+		/**
+		 * The model `pick.agent` is asked with (none: its own): chosen in its row's menu, it asked too (if there is room);
+		 * one of the AI's chosen already, the model changed.
+		 */
+		alsoModel(pick: AlsoPick): void {
+			const now = get().alsoAsk;
+			const at = now.findIndex((each) => each.agent === pick.agent && !each.starred);
+			if (at >= 0) set({ alsoAsk: now.map((each, index) => (index === at ? pick : each)) });
+			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
+		},
+		/** 上次: the AIs asked too last time, asked again (those still there). */
+		alsoAgain(): void {
+			const { alsoLast, agents, conversation } = get();
+			const own = conversation?.agent.id ?? get().agent;
+			set({ alsoAsk: alsoLast.filter((pick) => agents.some((agent) => agent.id === pick.agent) && (pick.agent !== own || pick.model)).slice(0, 3) });
+		},
+		/** The models of each AI read again (同时问's menu opened). */
+		alsoModels(): void {
+			void api.listConversations().then((known) => set({ agentModels: modelsByAgent(known.conversations), agents: known.agents }), () => {});
+		},
 		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
 		compareTeam: (turn: string) => set({ comparing: turn }),
 		closeCompare: () => set({ comparing: null }),
@@ -923,9 +1028,64 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const shown = get().conversation;
 			if (!shown) return;
 			try {
-				set({ delegations: withDelegation(get().delegations, await api.cancelDelegation(shown.id, id)) });
+				// Its answer first, then the list as it is by then (several stopped at once, 全部停止: none undone by another).
+				const stopped = await api.cancelDelegation(shown.id, id);
+				set({ delegations: withDelegation(get().delegations, stopped) });
 			} catch (error) {
 				host.toast(error instanceof Error ? error.message : t('没能停下它'));
+			}
+		},
+		/**
+		 * 重试: a 子 AI that failed (or did not start, was stopped) given the same task again, with the same AI and model,
+		 * in the same turn (the server's retry: its new task says `retryOf`, the card shows it in the old one's place).
+		 */
+		async retryDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			if (!shown || get().retrying.includes(id)) return;
+			set({ retrying: [...get().retrying, id] });
+			try {
+				const again = await api.retryDelegation(shown.id, id);
+				set({ delegations: withDelegation(get().delegations, again) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能重试'));
+			} finally {
+				set({ retrying: get().retrying.filter((entry) => entry !== id) });
+			}
+		},
+		/** 全部停止: every 子 AI of the turn `turn` still at work (or waiting) stopped. */
+		stopTeam(turn: string): void {
+			for (const record of get().delegations) if (record.parentItemId === turn && (record.status === 'queued' || record.status === 'running' || record.status === 'blocked')) void actions.stopDelegation(record.id);
+		},
+		/**
+		 * 用这个接着聊 (并排比较): what one AI answered quoted in what is said next in this conversation, the comparison
+		 * shut, the input given the keys: gone on with here, the others' answers left.
+		 */
+		goOnWith(who: string, text: string): void {
+			if (!text.trim()) return;
+			set({ comparing: null, quotes: [...get().quotes, `${t('{who} 的回答：', { who })}\n\n${text.trim()}`], focusAsked: get().focusAsked + 1 });
+		},
+		/**
+		 * 再问一次 (并排比较): asked again of the same AIs. The author's 同时问: what was said then said again, to the main
+		 * AI and to them (with the same models); an AI's tasks: each delegated again.
+		 */
+		askAgain(turn: string): void {
+			const shown = get().conversation;
+			if (!shown) return;
+			if (shown.state === 'running' || shown.state === 'starting') return host.toast(t('它还在做事：等它做完再问'));
+			const records = get().delegations.filter((record) => record.parentItemId === turn);
+			const latest = latestTries(records).map((entry) => entry.record);
+			const asked = get().items.find((item) => item.id === turn);
+			set({ comparing: null });
+			if (asked?.kind === 'user' && latest.every((record) => record.origin === 'author')) {
+				const also: AlsoPick[] = latest.map((record) => ({ agent: record.agentId, name: record.agentName || record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }));
+				void send({ id: crypto.randomUUID(), text: asked.text, mentions: mentionsIn(asked.text, host.articles()), pictures: [], files: [], quotes: asked.quotes ?? [], pastes: [], ...(also.length ? { also } : {}) });
+				return;
+			}
+			for (const record of latest) {
+				void api.delegateTo(shown.id, [{ id: record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }], record.task, { readOnly: record.readOnly ?? true }).then(
+					({ delegations }) => set({ delegations: delegations.reduce(withDelegation, get().delegations) }),
+					(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能再问一次')),
+				);
 			}
 		},
 		/** A paid AI an AI delegated to, let go ahead (同意). */
@@ -933,17 +1093,19 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const shown = get().conversation;
 			if (!shown) return;
 			try {
-				set({ delegations: withDelegation(get().delegations, await api.approveDelegation(shown.id, id)) });
+				const approved = await api.approveDelegation(shown.id, id);
+				set({ delegations: withDelegation(get().delegations, approved) });
 			} catch (error) {
 				host.toast(error instanceof Error ? error.message : t('没能同意'));
 			}
 		},
 		/** What a turn changed put back: some files, or all (null). */
-		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
-		/** A file a turn changed, before and after. */
-		changeOf: (item: string, path: string) => {
-			const shown = get().conversation;
-			return shown ? api.conversationChange(shown.id, item, path) : Promise.reject(new Error(t('没有对话')));
+		/** `of`: another conversation's (a 子 AI's, on its card), not the one shown. */
+		undoChanges: (item: string, paths: string[] | null, of?: string) => void undoChanges(item, paths, of),
+		/** A file a turn changed, before and after (`of`: another conversation's). */
+		changeOf: (item: string, path: string, of?: string) => {
+			const shown = of ?? get().conversation?.id;
+			return shown ? api.conversationChange(shown, item, path) : Promise.reject(new Error(t('没有对话')));
 		},
 		/** 搜索对话. */
 		search,
@@ -1196,7 +1358,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),
 							hint: entry.state === 'running' ? t('{agent} · {when} · 进行中', { agent: entry.agent.name, when: when(entry.updated) }) : `${entry.agent.name} · ${when(entry.updated)}`,
-							action: () => follow(entry),
+							action: () => void panel.open(entry.id, { entry }),
 						}))
 					: [{ label: t('还没有别的对话'), action: () => {} }];
 				// The one shown, gone (its folder of chats/ too), after asking.
@@ -1206,7 +1368,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 						action: () => {
 							if (!services.confirm(t('删除对话「{title}」？\n它在 chats/ 里的记录也会删掉，不能恢复。', { title: shown.title || t('新对话') }))) return;
 							void api.deleteConversation(shown.id).then(
-								() => void begin(),
+								() => {
+									void begin();
+									recent.delete(shown.id);
+								},
 								(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能删除')),
 							);
 						},
@@ -1273,24 +1438,47 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		 * server's restart: only those spoken in are kept): a new one instead, said with a toast unless `quiet` (the
 		 * address of a reload, ?chat=…: nothing the author asked for now).
 		 */
-		open(id: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
+		open(id: string, { quiet = false, entry }: { quiet?: boolean; entry?: Conversation } = {}): Promise<void> {
 			asked = true;
 			if (get().conversation?.id === id) return showing;
 			if (get().opening === id && !get().conversation) return showing;
+			/** Not there (deleted, or never kept): a new one, said unless `quiet`. */
+			const gone = async () => {
+				if (!quiet) host.toast(t('这个对话已经不在了（可能删了），开了一个新对话'));
+				await load();
+				await begin();
+			};
+			// Known here (the list's, or seen lately): shown at once, not the server asked first. One only seen lately
+			// (not in the list, which would know it was deleted) asked after, as it is shown.
+			const listed = entry ?? host.listed?.(id) ?? null;
+			const known = listed ?? recent.get(id)?.conversation ?? null;
+			if (known) {
+				follow(known);
+				void load();
+				showing = listed
+					? Promise.resolve()
+					: api.conversationSummary(id).then(
+							() => {},
+							async (error: unknown) => {
+								if ((error as { status?: number }).status !== 404 || get().conversation?.id !== id) return;
+								recent.delete(id);
+								await gone();
+							},
+						);
+				return showing;
+			}
 			follow(null);
 			// Its id known, its words on their way: not a new conversation meanwhile (no welcome, no 新对话 above).
 			set({ opening: id });
 			showing = (async () => {
 				try {
-					await load();
-					const entry = (await api.listConversations()).conversations.find((candidate) => candidate.id === id);
+					const found = await findConversation(id);
 					// Another asked for meanwhile (opened, begun): that one.
 					if (get().opening !== id || get().conversation) return;
-					if (entry) follow(entry);
+					if (found) follow(found);
 					else {
 						set({ opening: null });
-						if (!quiet) host.toast(t('这个对话已经不在了（可能删了），开了一个新对话'));
-						await begin();
+						await gone();
 					}
 				} catch (error) {
 					if (get().opening === id && !get().conversation) set({ opening: null });
@@ -1298,6 +1486,29 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				}
 			})();
 			return showing;
+		},
+		/**
+		 * The conversation `id` read ahead (the pointer rests on it in the list): its stream followed till all of it is
+		 * here, kept with those seen lately, so that it is drawn at once when it is opened. One at a time.
+		 */
+		prefetch(id: string): void {
+			if (get().conversation?.id === id || get().opening === id || recent.has(id) || ahead?.id === id) return;
+			ahead?.stop();
+			let stop: (() => void) | null = null;
+			const done = () => {
+				stop?.();
+				stop = null;
+				if (ahead?.id === id) ahead = null;
+			};
+			ahead = { id, stop: done };
+			stop = api.followConversation(id, (event) => {
+				// Not there, or the server not reached: nothing kept.
+				if (event.type === 'lost') return done();
+				if (event.type !== 'all') return;
+				// Opened meanwhile: that stream's.
+				if (get().conversation?.id !== id) keepSeen(id, { conversation: event.session, items: [...event.items], asides: event.asides ?? [], delegations: [] });
+				done();
+			});
 		},
 		/** A new conversation, with the AI chosen and its options (listed at once when whole); its id, once begun. */
 		async newChat(): Promise<string | null> {

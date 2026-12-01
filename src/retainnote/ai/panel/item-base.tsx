@@ -7,6 +7,7 @@ import type { Conversation, ConversationItem, Delegation } from '@blog/agent-pro
 import { AnswerMarkdown } from '../ai-streamdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
+import type { DelegationStep, PanelState } from './panel-types';
 import { fileDiff } from './tool-output';
 import { fileRoots, shownPath } from './file-view-state';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
@@ -26,6 +27,11 @@ export const ItemsContext = createContext<{ conversation: Conversation | null; i
  */
 export const PanelContext = createContext<{ conversation: Conversation | null; actions: PanelActions; delegations: Delegation[] } | null>(null);
 export const useItems = () => useContext(PanelContext)!;
+/**
+ * What the 子 AI cards read besides (TeamCard.tsx, TeamCompare.tsx): what each is doing, which are being tried again, the AIs (how each is paid for). Apart from PanelContext: it changes as they work.
+ */
+export const TeamContext = createContext<{ steps: Record<string, DelegationStep>; retrying: string[]; agents: PanelState['agents'] }>({ steps: {}, retrying: [], agents: [] });
+export const useTeam = () => useContext(TeamContext);
 
 /**
  * A path as the author reads it: within the conversation's folder (where its AI works), else from the notes'

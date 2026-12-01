@@ -23,7 +23,8 @@ test('reloaded on a conversation not there: a new one, no error, the address fol
 
 test('the server away: said plainly, no 「设置 › AI」 for it', async ({ page }) => {
 	await openRetainNote(page);
-	await page.route('**/api/retainnote/conversations', (route) => route.abort());
+	// The list, and the conversation asked for by its id: neither reached.
+	await page.route(/\/api\/retainnote\/conversations(\/[^/]+\/summary)?(\?.*)?$/u, (route) => route.abort());
 	await page.goto(page.url().replace(/\?.*$/, '') + '?chat=chat-19990101-000000-gone');
 	await expect(page.locator('.ai-status.is-error')).toBeVisible({ timeout: 30_000 });
 	await expect(page.locator('.ai-status .ai-status-fix')).toHaveCount(0);

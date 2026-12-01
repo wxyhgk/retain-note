@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
@@ -41,6 +44,16 @@ async function delegate(request: APIRequestContext, id: string, agents: Array<{ 
 	return ((await response.json()) as { delegations: Array<{ id: string }> }).delegations;
 }
 
+/** Tasks written into the store as the server would have them (a state the stand-ins cannot reach: a 子 AI that did not start). */
+function fabricate(parent: string, turn: string, records: Array<Record<string, unknown>>): void {
+	const file = `${process.env.RETAINNOTE_BLOG_DIR}-chats/delegations.json`;
+	const state = JSON.parse(readFileSync(file, 'utf8'));
+	const at = new Date().toISOString();
+	for (const [index, extra] of records.entries()) state.records.push({ id: `made-${index}-${parent}`, parentConversationId: parent, childConversationId: null, agentId: 'claude', agentName: 'Claude', task: '看看甲方案，花点钱', contextRefs: [], depth: 1, status: 'failed', createdAt: at, updatedAt: at, startedAt: null, endedAt: at, idempotencyKey: `made-${index}-${parent}`, result: '', error: '', revision: 1, origin: 'author', parentItemId: turn, readOnly: true, ...extra });
+	writeFileSync(file, JSON.stringify(state, null, '\t'));
+}
+const turnOf = (parent: string): string => JSON.parse(readFileSync(`${process.env.RETAINNOTE_BLOG_DIR}-chats/delegations.json`, 'utf8')).records.find((record: { parentConversationId: string }) => record.parentConversationId === parent).parentItemId;
+
 let before = new Set<string>();
 const listed = async (request: APIRequestContext): Promise<string[]> => ((await (await request.get('/api/retainnote/conversations')).json()) as { conversations: Array<{ id: string }> }).conversations.map((chat) => chat.id);
 
@@ -63,12 +76,13 @@ test('the 子 AI card follows each task as it goes: at work, done with what it u
 	const slow = teamRow(page, 'Claude');
 	const paid = teamRow(page, 'pi');
 	await expect(slow).toHaveAttribute('data-status', 'running');
-	await expect(slow.locator('.ai-team-status')).toHaveText('运行中');
+	// At work: its latest step, as the timeline says it (from its own conversation).
+	await expect(slow.locator('.ai-team-step')).toContainText('运行 sleep 100');
 	await expect(slow.locator('.ai-team-time')).toContainText('秒');
 	await expect(paid).toHaveAttribute('data-status', 'completed');
 	await expect(paid.locator('.ai-team-status')).toHaveText('完成');
 	await expect(paid.locator('.ai-team-facts')).toHaveText('1.5K tokens · $0.420');
-	await expect(card(page).locator('.ai-team-count')).toHaveText('1/2 完成');
+	await expect(card(page).locator('.ai-team-count')).toHaveText('1 个在跑 · 1 个完成');
 	await expect(card(page).locator('.ai-team-spent')).toHaveText('1.5K tokens · $0.420');
 	// What the turn's 子 AI used besides, with what the turn used.
 	await expect(view(page).locator('.ai-answer-team-spent')).toHaveText('子 AI 另花 1.5K tokens · $0.420');
@@ -83,7 +97,7 @@ test('the 子 AI card follows each task as it goes: at work, done with what it u
 	// Stopped: cancelled, and with all over, a line in the conversation, to their card.
 	await slow.locator('.ai-team-stop').click();
 	await expect(slow).toHaveAttribute('data-status', 'cancelled');
-	await expect(slow.locator('.ai-team-status')).toHaveText('已取消');
+	await expect(slow.locator('.ai-team-status')).toHaveText('已停');
 	await expect(slow.locator('.ai-team-stop')).toHaveCount(0);
 	await expect(card(page)).toHaveAttribute('data-state', 'over');
 	const notice = view(page).locator('.ai-notice.is-team');
@@ -102,7 +116,7 @@ test('one waiting for the author is amber on the card, 去批准 opens its conve
 	await delegate(request, parent, [{ id: 'claude' }], '跑一下 echo，看看输出', false);
 	const asking = teamRow(page, 'Claude');
 	await expect(asking).toHaveAttribute('data-status', 'blocked');
-	await expect(asking.locator('.ai-team-status')).toHaveText('等你处理');
+	await expect(asking.getByRole('button', { name: '去批准' })).toBeVisible();
 	await expect(card(page)).toHaveAttribute('data-state', 'waiting');
 
 	// In the list: not on its own, under its parent, folded.
@@ -112,7 +126,7 @@ test('one waiting for the author is amber on the card, 去批准 opens its conve
 	await expect(list(page).locator('.chat-team-row')).toHaveCount(0);
 
 	// 去批准: its conversation, where it asks; the way back above it; unfolded under its parent now.
-	await asking.getByRole('button', { name: '等你处理 · 去批准' }).click();
+	await asking.getByRole('button', { name: '去批准' }).click();
 	await expect.poll(() => shown(page)).not.toBe(parent);
 	const child = shown(page)!;
 	await expect(view(page).locator('.ai-delegated-from')).toContainText('委派自');
@@ -225,6 +239,159 @@ test('同时问几个 AI: ＋AI chooses others (their logos stacked), what is sa
 	await expect(view(page).locator('.ai-compare-column')).toHaveCount(2);
 	await expect(view(page).locator('.ai-compare-column').nth(0)).toHaveAttribute('data-status', 'main');
 	expect(shown(page)).toBe(parent);
+});
+
+test('at work, a 子 AI says the step it is at; done, the files it changed (listed, looked at); 全部停止 stops those still at work', async ({ page, request }) => {
+	const name = `team-${randomUUID().slice(0, 8)}.md`;
+	const written = join(process.env.RETAINNOTE_BLOG_DIR as string, name);
+	try {
+		await openChats(page);
+		const parent = await begin(page, '整段 先说一句');
+		await delegate(request, parent, [{ id: 'claude' }], '子任务慢慢算 优化一下结构');
+		await delegate(request, parent, [{ id: 'pi' }], `子任务写文件 ${name}：甲方案更好`, false);
+		const working = teamRow(page, 'Claude');
+		const writer = teamRow(page, 'pi');
+		// Its latest step, the timeline's icon and words: the command it runs (its arguments as it gave them).
+		await expect(working.locator('.ai-team-step')).toContainText('运行 xtb input.xyz --opt --gfn 2');
+		await expect(working.locator('.ai-team-step svg')).toHaveCount(1);
+		// Done: what it changed, on its line; opened, the files, each looked at.
+		await expect(writer).toHaveAttribute('data-status', 'completed');
+		const changed = writer.locator('.ai-team-changed');
+		await expect(changed).toContainText('改了 1 个文件');
+		await expect(changed).toContainText('+2');
+		await changed.click();
+		await expect(writer.locator('.ai-team-changes .ai-change-path')).toHaveText(name);
+		await writer.locator('.ai-team-changes .ai-change-path').click();
+		await expect(writer.locator('.ai-team-changes .ai-diff-line').first()).toContainText('甲方案更好');
+		// 全部停止: only while some are at work.
+		const stopAll = card(page).getByRole('button', { name: '全部停止' });
+		await expect(card(page).locator('.ai-team-count')).toHaveText('1 个在跑 · 1 个完成');
+		await stopAll.click();
+		await expect(working).toHaveAttribute('data-status', 'cancelled');
+		await expect(stopAll).toHaveCount(0);
+		await expect(card(page).locator('.ai-team-count')).toHaveText('1 个完成 · 1 个已停');
+	} finally {
+		if (existsSync(written)) rmSync(written);
+	}
+});
+
+test('a 子 AI that failed says what went wrong and what to do, the service\'s words folded; 重试 tries it again; one that did not start has 重试 where its conversation would be', async ({ page, request }) => {
+	await openChats(page);
+	const parent = await begin(page, '整段 先说一句');
+	await delegate(request, parent, [{ id: 'pi' }], '子任务报错：Request timed out.');
+	const timedOut = teamRow(page, 'pi');
+	await expect(timedOut).toHaveAttribute('data-status', 'failed');
+	// Its model timed out: amber (it passes), a word on the line, what to do under it; not a line of red words.
+	await expect(timedOut).toHaveAttribute('data-trouble', 'timeout');
+	await expect(timedOut.locator('.ai-team-status')).toHaveText('超时');
+	await expect(timedOut.locator('.ai-team-trouble-icon')).toHaveAttribute('data-tone', 'wait');
+	await expect(timedOut.locator('.ai-team-trouble-title')).toHaveText('模型那边超时了');
+	await expect(timedOut.locator('.ai-team-raw')).toHaveCount(0);
+	await timedOut.getByRole('button', { name: '原话' }).click();
+	await expect(timedOut.locator('.ai-team-raw')).toContainText('Request timed out.');
+	await expect(card(page).locator('.ai-team-count')).toHaveText('1 个失败');
+	await expect(card(page).getByRole('button', { name: '全部重试' })).toBeVisible();
+
+	// One that never started (no conversation of its own), one whose key is missing: written as the server keeps them.
+	fabricate(parent, turnOf(parent), [
+		{ agentId: 'claude', agentName: 'Claude', error: 'The operation was aborted due to timeout' },
+		{ agentId: 'pi', agentName: 'pi', task: '查一下文献', error: 'No API key found for provider deepseek', endedAt: new Date(Date.now() - 1000).toISOString() },
+	]);
+	await page.reload();
+	await expect(card(page).locator('.ai-team-row')).toHaveCount(3);
+	const notStarted = card(page).locator('.ai-team-row[data-trouble="no-start"]');
+	await expect(notStarted.locator('.ai-team-trouble-title')).toHaveText('没能启动 Claude');
+	await expect(notStarted.locator('.ai-team-status')).toHaveText('没启动');
+	await expect(notStarted.getByRole('button', { name: '打开 Claude 的对话' })).toHaveCount(0);
+	await expect(notStarted.getByRole('button', { name: '重试 Claude' })).toBeVisible();
+	const noKey = card(page).locator('.ai-team-row[data-trouble="no-key"]');
+	await expect(noKey.locator('.ai-team-trouble-icon')).toHaveAttribute('data-tone', 'bad');
+	await expect(noKey.getByRole('button', { name: '去设置' })).toBeVisible();
+	await expect(card(page).locator('.ai-team-count')).toHaveText('3 个失败');
+
+	// 重试: the same task, AI and model again; the row its latest try.
+	await notStarted.getByRole('button', { name: '重试 Claude' }).click();
+	const again = teamRow(page, 'Claude');
+	await expect(again.locator('.ai-team-tries')).toHaveText('第 2 次');
+	await expect(again).toHaveAttribute('data-status', 'completed');
+	await expect(card(page).locator('.ai-team-row')).toHaveCount(3);
+	await expect(card(page).locator('.ai-team-count')).toHaveText('1 个完成 · 2 个失败');
+	await expect(card(page).getByRole('button', { name: '重试失败的' })).toBeVisible();
+
+	// Side by side: the failed one says what went wrong, and can be tried again there.
+	await card(page).getByRole('button', { name: '并排比较' }).click();
+	const failedColumn = view(page).locator('.ai-compare-column[data-status="failed"]').first();
+	await expect(failedColumn.locator('.ai-team-trouble-title')).toHaveText('模型那边超时了');
+	await expect(failedColumn.getByRole('button', { name: '重试' })).toBeVisible();
+});
+
+test('并排比较: 接着聊 quotes that answer in the input to go on here; 再问一次 asks the same AIs again', async ({ page }) => {
+	await openChats(page);
+	await begin(page, '环境 先说一句');
+	const also = view(page).locator('.ai-composer-top-end .ai-also');
+	await also.click();
+	await page.locator('.ai-also-menu').getByRole('menuitemcheckbox', { name: /^pi/u }).click();
+	await page.keyboard.press('Escape');
+	await input(page).fill('比较甲乙方案，花点钱');
+	await input(page).press('Enter');
+	await expect(card(page)).toHaveAttribute('data-all-done', '');
+	await card(page).getByRole('button', { name: '并排比较' }).click();
+	const compare = view(page).locator('.ai-compare');
+	await compare.locator('.ai-compare-column').nth(1).getByRole('button', { name: '接着聊' }).click();
+	await expect(compare).toHaveCount(0);
+	await expect(view(page).locator('.ai-quote')).toContainText('pi 的回答');
+	await expect(view(page).locator('.ai-quote')).toContainText('甲方案');
+	await view(page).getByRole('button', { name: '不引用这段' }).click();
+
+	await card(page).getByRole('button', { name: '并排比较' }).click();
+	await compare.getByRole('button', { name: '再问一次' }).click();
+	await expect(view(page).locator('.ai-user')).toHaveCount(3);
+	await expect(view(page).locator('.ai-user').last()).toContainText('比较甲乙方案，花点钱');
+	await expect(view(page).locator('.ai-team')).toHaveCount(2);
+	await expect(view(page).locator('.ai-team').last().locator('.ai-team-row')).toHaveCount(1);
+	await expect(view(page).locator('.ai-team').last()).toHaveAttribute('data-all-done', '');
+});
+
+test('＋AI: how each AI is paid for; each with the model it is asked with (those it was seen to have); 上次 at the top asks them again', async ({ page }) => {
+	await openChats(page);
+	await begin(page, '环境 先说一句');
+	const also = view(page).locator('.ai-composer-top-end .ai-also');
+	const menu = page.locator('.ai-also-menu');
+	await also.click();
+	await expect(menu.locator('.ai-also-row[data-agent="pi"] .ai-also-billing')).toHaveText('按量');
+	await expect(menu.locator('.ai-also-row[data-agent="codex"] .ai-also-billing')).toHaveText('账号');
+	await expect(menu.locator('.ai-also-last')).toHaveCount(0);
+	await menu.getByRole('menuitemcheckbox', { name: /^pi/u }).click();
+	await page.keyboard.press('Escape');
+	await input(page).fill('环境 第一次');
+	await input(page).press('Enter');
+	await expect(card(page)).toHaveAttribute('data-all-done', '');
+
+	// Again: 上次 on top; pi's models known now (its conversation of before), one chosen at its right.
+	await also.click();
+	await expect(menu.locator('.ai-also-last')).toHaveText('上次：pi');
+	const model = menu.locator('.ai-also-row[data-agent="pi"] .ai-also-model');
+	await expect(model).toHaveText('默认');
+	await model.click();
+	await page.locator('.ai-also-models').getByRole('menuitemradio', { name: /V4 Pro/iu }).click();
+	await expect(menu.getByRole('menuitemcheckbox', { name: /^pi/u })).toHaveAttribute('aria-checked', 'true');
+	await expect(model).toContainText(/V4 Pro/iu);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await input(page).fill('环境 第二次');
+	await input(page).press('Enter');
+	const second = view(page).locator('.ai-team').last();
+	await expect(second).toHaveAttribute('data-all-done', '');
+	await expect(second.locator('.ai-team-name')).toContainText(/pi · .*V4 Pro/iu);
+	await second.locator('.ai-team-main').click();
+	await expect(second.locator('.ai-team-result')).toContainText('deepseek/deepseek-v4-pro');
+
+	// 上次: one click, the AIs (and models) of last time chosen again.
+	await also.click();
+	await expect(menu.locator('.ai-also-last')).toContainText('上次：pi · ');
+	await menu.locator('.ai-also-last').click();
+	await expect(menu.getByRole('menuitemcheckbox', { name: /^pi/u })).toHaveAttribute('aria-checked', 'true');
+	await expect(menu.locator('.ai-also-last')).toHaveCount(0);
 });
 
 test('any AI delegates, not only pi: the Claude stand-in hands a task to the pi stand-in by its RetainNote MCP, the card shows it, the result comes back', async ({ page }) => {

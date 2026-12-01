@@ -16,9 +16,11 @@ const CHANGE_MARKS: Record<string, string> = { added: t('新'), changed: t('改'
  * put back as it was before the turn (撤销), or all of them. A picture or a large file changed is not kept as it was:
  * it cannot be put back (one made can: taken away).
  */
-export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'changes' }> }) {
+export function Changes({ item, of, working: busy, bare = false }: { item: Extract<ConversationItem, { kind: 'changes' }>; of?: string; working?: boolean; bare?: boolean }) {
+	// `of`: another conversation's (a 子 AI's, on its card: TeamCard.tsx), `working` whether it is at work; `bare`, under
+	// a head of its own already: the files only, open.
 	const { actions, conversation } = useItems();
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(bare);
 	const [looked, setLooked] = useState<string | null>(null);
 	const [texts, setTexts] = useState<{ path: string; before: string | null; after: string | null } | null>(null);
 	const undone = new Set(item.undone ?? []);
@@ -26,17 +28,17 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 	const left = item.files.filter(undoable);
 	const added = item.files.reduce((sum, file) => sum + (file.added ?? 0), 0);
 	const removed = item.files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
-	const working = conversation?.state === 'running';
+	const working = busy ?? conversation?.state === 'running';
 	const look = (path: string) => {
 		if (looked === path) return setLooked(null);
 		setLooked(path);
 		setTexts(null);
-		actions.changeOf(item.id, path).then(setTexts, () => setTexts({ path, before: null, after: null }));
+		actions.changeOf(item.id, path, of).then(setTexts, () => setTexts({ path, before: null, after: null }));
 	};
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className="ai-changes">
-				<CollapsibleTrigger asChild>
+			<div className={`ai-changes${bare ? ' is-bare' : ''}`}>
+				{!bare && <CollapsibleTrigger asChild>
 					<button type="button" className="ai-changes-head">
 						<span aria-hidden>✎</span>
 						<span>{t('改了 {count} 个文件', { count: item.files.length })}</span>
@@ -47,7 +49,7 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 							›
 						</span>
 					</button>
-				</CollapsibleTrigger>
+				</CollapsibleTrigger>}
 				<CollapsibleContent className="ai-changes-body">
 					<ul>
 						{item.files.map((file) => (
@@ -72,7 +74,7 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 											className="ai-change-undo"
 											disabled={working || !undoable(file)}
 											title={undoable(file) ? t('放回这一轮之前的样子') : t('图片、视频、大文件没有留底，放不回去')}
-											onClick={() => actions.undoChanges(item.id, [file.path])}
+											onClick={() => actions.undoChanges(item.id, [file.path], of)}
 										>
 											{t('撤销')}
 										</button>
@@ -93,7 +95,7 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 						))}
 					</ul>
 					{left.length > 1 && (
-						<button type="button" className="ai-changes-undo-all" disabled={working} onClick={() => actions.undoChanges(item.id, null)}>
+						<button type="button" className="ai-changes-undo-all" disabled={working} onClick={() => actions.undoChanges(item.id, null, of)}>
 							{t('全部撤销')}
 						</button>
 					)}

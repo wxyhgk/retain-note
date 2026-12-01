@@ -64,8 +64,13 @@ export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 const conversationApi = (id: string, action = '') => `/api/retainnote/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 /** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
-export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>; default: string; conversations: Conversation[] }> {
+export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations');
+}
+
+/** One conversation as the list says it (an error, 404, if there is none): one opened by its id alone, the list not read. */
+export function conversationSummary(id: string): Promise<Conversation> {
+	return request(conversationApi(id, 'summary'));
 }
 
 /** Those in memory only, as they are now (at work, waiting for the author): asked again and again by the chat list. */
@@ -208,6 +213,14 @@ export function cancelDelegation(id: string, task: string): Promise<Delegation> 
 }
 
 /** A paid AI an AI delegated to: the author's yes (同意). */
+/**
+ * A 子 AI that failed (or was stopped, cut off) tried again: the same task, AI and model delegated anew, in the same
+ * turn (the new task says `retryOf`, the old one `retriedBy`).
+ */
+export function retryDelegation(id: string, task: string): Promise<Delegation> {
+	return request<Delegation>(conversationApi(id, `delegations/${encodeURIComponent(task)}/retry`), jsonOptions('POST', {}));
+}
+
 export function approveDelegation(id: string, task: string): Promise<Delegation> {
 	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/approve`), jsonOptions('POST', {}));
 }

@@ -6,6 +6,7 @@ import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, Pict
 import { t } from '@blog/i18n/index.mjs';
 import { useStore, type Store } from '../../common/store';
 import { ItemsContext, PanelContext } from './Items';
+import { TeamContext } from './item-base';
 import { CitePeek } from './CitePeek';
 import { Composer } from './Composer';
 import { Transcript } from './Transcript';
@@ -131,6 +132,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	const state = useStore(store);
 	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
 	const panel = useMemo(() => ({ conversation: state.conversation, actions, delegations: state.delegations }), [state.conversation, state.delegations]);
+	// What the 子 AI are doing, apart (it changes as they work: only their card drawn again).
+	const team = useMemo(() => ({ steps: state.delegationSteps, retrying: state.retrying, agents: state.agents }), [state.delegationSteps, state.retrying, state.agents]);
 	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in
 	// turn, Esc stops it while it works, ⌥1–⌥5 how folded its answers are read. Menus and dialogs are put outside it (portals): their keys are theirs.
 	useEffect(() => {
@@ -154,6 +157,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
+			<TeamContext value={team}>
 				<PagePeek root={pane} pages={actions.articles} open={actions.openArticle} />
 				<CitePeek open={actions.openLines} />
 				{bar ? (
@@ -168,6 +172,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				<Composer state={state} actions={actions} />
 				{/* A file the conversation names, clicked: over it, or beside it where there is room (FileView.tsx). */}
 				<FileView pane={pane} store={store} />
+			</TeamContext>
 			</PanelContext>
 		</ItemsContext>
 	);

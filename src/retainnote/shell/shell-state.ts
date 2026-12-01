@@ -67,6 +67,8 @@ export type ShellActions = {
 	clipWeb(): void;
 	newChat(): void;
 	openChat(id: string): void;
+	/** The conversation `id` read ahead (the pointer rests on it in the list), to be shown at once when it is opened. */
+	prefetchChat(id: string): void;
 	/** 搜索对话: the conversations found by their words, the one chosen shown. */
 	searchChats(): void;
 	/** A conversation named anew (typed in place in the list: double-click, F2, its menu), deleted (asked first). */
@@ -153,6 +155,7 @@ export const ActionsContext = createContext<ShellActions>({
 	clipWeb: nothing,
 	newChat: nothing,
 	openChat: nothing,
+	prefetchChat: nothing,
 	searchChats: nothing,
 	renameChat: nothing,
 	deleteChat: nothing,
