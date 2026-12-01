@@ -3,7 +3,9 @@
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
-// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost;
+// told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
+// (get_delegation_status) and says what came back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -130,10 +132,61 @@ const options = () => [
 const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const recordSession = (method, { cwd, mcpServers }) => {
+	state.mcpServers = mcpServers ?? [];
 	if (process.env.FAKE_ACP_SESSION_LOG) {
 		appendFileSync(process.env.FAKE_ACP_SESSION_LOG, JSON.stringify({ method, cwd, mcpServers }) + '\n');
 	}
 };
+
+/**
+ * The RetainNote MCP it was given (session/new's mcpServers), started as an agent starts it: `task` delegated to
+ * `agentId`, waited for (a paid AI waits for the author's yes), what it said back.
+ */
+async function delegateByMcp(agentId, task) {
+	const server = (state.mcpServers ?? []).find((entry) => entry.name === 'retainnote');
+	if (!server) throw new Error('没有 RetainNote MCP');
+	const child = spawn(server.command, server.args, { env: { ...process.env, ...Object.fromEntries((server.env ?? []).map(({ name, value }) => [name, value])) }, stdio: ['pipe', 'pipe', 'inherit'] });
+	const waiting = new Map();
+	let buffer = '';
+	child.stdout.on('data', (chunk) => {
+		buffer += chunk;
+		for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+			const line = buffer.slice(0, at);
+			buffer = buffer.slice(at + 1);
+			if (!line.trim()) continue;
+			const message = JSON.parse(line);
+			waiting.get(message.id)?.(message);
+			waiting.delete(message.id);
+		}
+	});
+	let next = 0;
+	const ask = (method, params = {}) => new Promise((resolve) => {
+		next += 1;
+		waiting.set(next, resolve);
+		child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: next, method, params })}\n`);
+	});
+	const call = async (name, args) => {
+		const { result, error } = await ask('tools/call', { name, arguments: args });
+		if (error) throw new Error(error.message);
+		if (result.isError) throw new Error(result.structuredContent?.error?.message ?? result.content?.[0]?.text ?? 'error');
+		return result;
+	};
+	try {
+		await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
+		const { result } = await ask('tools/list');
+		if (!result.tools.some((tool) => tool.name === 'delegate_to_agent')) throw new Error('没有 delegate_to_agent 工具');
+		const started = await call('delegate_to_agent', { agentId, task, idempotencyKey: `fake-${process.pid}-${state.turns}` });
+		const taskId = started.structuredContent?.taskId;
+		for (let round = 0; round < 20 && !state.cancelled; round += 1) {
+			const status = await call('get_delegation_status', { taskIds: [taskId], waitMs: 5000 });
+			const [record] = status.structuredContent.tasks;
+			if (['completed', 'failed', 'cancelled', 'interrupted'].includes(record.status)) return record.status === 'completed' ? `子 AI 说：${record.result}` : `子 AI ${record.status}：${record.error ?? ''}`;
+		}
+		throw new Error('等太久了');
+	} finally {
+		child.kill();
+	}
+}
 
 const app = agent({ name: 'fake' })
 	.onRequest('initialize', async () => {
@@ -191,6 +244,23 @@ const app = agent({ name: 'fake' })
 		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
 		if (said.includes('退出')) process.exit(3);
+		// 「派给 pi：…」: by the RetainNote MCP (as Claude Code would), the task delegated, waited for, what it said told.
+		const handOff = /派给 ([a-z0-9._-]+)：([^\n]+)/u.exec(said);
+		if (handOff) {
+			const [, agentId, task] = handOff;
+			await update({ sessionUpdate: 'tool_call', toolCallId: `delegate-${state.turns}`, title: 'mcp__retainnote__delegate_to_agent', kind: 'other', status: 'in_progress', rawInput: { agentId, task } });
+			let told = '';
+			try {
+				const result = await delegateByMcp(agentId, task);
+				told = result;
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: `delegate-${state.turns}`, status: 'completed' });
+			} catch (error) {
+				told = `委派失败：${error.message}`;
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: `delegate-${state.turns}`, status: 'failed' });
+			}
+			await words('agent_message_chunk', told);
+			return { stopReason: 'end_turn' };
+		}
 		// 整理成笔记: the note made where it works (blog/), under the page it was told (as create_page would), the
 		// conversation it was given counted.
 		if (said.includes('整理成一篇笔记')) {

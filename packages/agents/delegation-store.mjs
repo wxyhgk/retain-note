@@ -11,6 +11,8 @@ import { atomicWriteText } from './atomic-write.mjs';
 const STORE_VERSION = 2;
 const MAX_RECORD_BYTES = 512 * 1024;
 const STATUSES = new Set(['queued', 'running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']);
+/** Why a task failed: its child never started, its model's service went wrong, stopped, past a limit, something else. */
+const ERROR_KINDS = new Set(['start', 'model', 'cancelled', 'limit', 'other']);
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 const transitions = {
 	queued: new Set(['queued', 'running', 'failed', 'cancelled', 'interrupted']),
@@ -26,7 +28,9 @@ const transitions = {
  * @typedef {{ id: string, parentConversationId: string, idempotencyKey: string, status: keyof typeof transitions, createdAt: string,
  *   updatedAt: string, startedAt: string | null, endedAt: string | null, childConversationId: string | null, revision: number,
  *   [field: string]: any }} DelegationRecord
- * @typedef {{ version: number, records: DelegationRecord[], events: object[], nextEventId: number }} DelegationState
+ * @typedef {{ id: number, taskId: string, parentConversationId: string, revision: number, action: 'created' | 'status_changed' | 'child_attached',
+ *   fromStatus: string | null, toStatus: string, createdAt: string }} DelegationEvent
+ * @typedef {{ version: number, records: DelegationRecord[], events: DelegationEvent[], nextEventId: number }} DelegationState
  */
 
 /** A lock shared by store instances in this process, keyed by the resolved file path. */
@@ -206,7 +210,7 @@ export class DelegationStore {
 			idempotencyKeys.add(key);
 		}
 		for (const event of state.events) validateEvent(event);
-		const eventIds = new Set(state.events.map((event) => event.id));
+		const eventIds = new Set(state.events.map((/** @type {DelegationEvent} */ event) => event.id));
 		if (eventIds.size !== state.events.length || (state.events.length && state.nextEventId <= Math.max(...eventIds))) {
 			throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
 		}
@@ -220,7 +224,7 @@ export class DelegationStore {
 	}
 }
 
-/** @param {DelegationState} state @param {DelegationRecord} record @param {string} action @param {string | null} fromStatus @param {string} toStatus */
+/** @param {DelegationState} state @param {DelegationRecord} record @param {DelegationEvent['action']} action @param {string | null} fromStatus @param {string} toStatus */
 function appendEvent(state, record, action, fromStatus, toStatus) {
 	state.events.push({
 		id: state.nextEventId++,
@@ -279,6 +283,11 @@ function validateRecord(record) {
 	if (!STATUSES.has(record.status)) throw fail('Delegation status is invalid');
 	if (record.origin !== undefined && record.origin !== 'agent' && record.origin !== 'author') throw fail('Delegation origin is invalid');
 	if (record.approval !== undefined && record.approval !== 'waiting' && record.approval !== 'approved') throw fail('Delegation approval is invalid');
+	if (record.errorKind !== undefined && record.errorKind !== null && !ERROR_KINDS.has(record.errorKind)) throw fail('Delegation errorKind is invalid');
+	if (record.phase !== undefined && record.phase !== null && record.phase !== 'starting') throw fail('Delegation phase is invalid');
+	for (const field of ['retryOf', 'retriedBy', 'parentAgentId']) {
+		if (record[field] !== undefined && record[field] !== null && (typeof record[field] !== 'string' || !record[field].trim() || record[field].length > 256)) throw fail(`Delegation ${field} is invalid`);
+	}
 	if (record.sent !== undefined && (typeof record.sent !== 'string' || record.sent.length > 64_000)) throw fail('Delegation sent is invalid');
 	for (const field of ['createdAt', 'updatedAt']) if (!isDate(record[field])) throw fail(`Delegation field ${field} is invalid`);
 	for (const field of ['startedAt', 'endedAt']) if (record[field] !== null && !isDate(record[field])) throw fail(`Delegation field ${field} is invalid`);
@@ -310,7 +319,7 @@ function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
 	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'depth'];
 	for (const field of forbidden) if (field in patch) throw fail(`Delegation field ${field} cannot be updated`, 409, 'delegation_field_immutable');
-	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent']);
+	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent', 'errorKind', 'phase', 'retriedBy']);
 	for (const field of Object.keys(patch)) if (!allowed.has(field)) throw fail(`Delegation field ${field} cannot be updated`);
 	if (patch.status !== undefined && !STATUSES.has(patch.status)) throw fail('Delegation status is invalid');
 }
