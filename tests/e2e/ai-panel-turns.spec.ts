@@ -30,31 +30,28 @@ async function tell(page: Page, text: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('a turn: its clock while it goes; finished, its row (✓ 已完成 · how long · how many steps), folded to its answer till opened; its answer’s details and what it used; kept after a reload', async ({ page }) => {
+test('a turn: its clock while it goes; done, its capsule (执行过程 · how many steps · how long, codeg’s) over its steps, open while it is the latest, folded once something more is said; its answer’s details and what it used; kept after a reload', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '干点活 久一点');
-	// Going on: how long so far, at the end, ticking; its steps shown as they come.
+	// Going on: how long so far, at the end, ticking; 进行中 on its capsule; its steps shown as they come.
 	const clock = pane(page).locator('.ai-running-clock');
 	await expect(clock).toContainText(/正在做 · [12]秒/u);
-	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
+	const reply = pane(page).locator('.activity-reply').first();
+	await expect(reply).toHaveClass(/is-live/u);
+	await expect(reply.locator('.activity-capsule-label')).toHaveText('进行中');
 	await expect(clock).toContainText(/正在做 · [23]秒/u);
 	const answer = pane(page).locator('.ai-answer', { hasText: '读完了' });
 	await expect(answer).toBeVisible();
-	// Over: the clock gone (its place kept, empty).
+	// Over: the clock gone (its place kept, empty); the turn still open (it does not fold itself as it ends).
 	await expect(clock).toHaveText('');
-	const head = pane(page).locator('.ai-turn-head');
-	await expect(head).toHaveText(/^已完成 · 3秒 · 2 步$/u);
-	await expect(head).toHaveAttribute('data-ended', 'done');
-	// Done: folded to its answer at once (Open Vetta's AgentMessageFold), opened from its row.
-	await expect(head).toHaveAttribute('aria-expanded', 'false');
-	await expect(pane(page).locator('.ai-steps')).toHaveCount(0);
-	await head.click();
-	await expect(head).toHaveAttribute('aria-expanded', 'true');
-	await expect(pane(page).locator('.ai-steps')).toHaveCount(1);
-	// The two reads one after another, as one: 读了 2 个文件, their names beside it.
-	const reads = pane(page).locator('.ai-steps .ai-step-group[data-kind="read"]');
-	await expect(reads.locator('> .ai-tool-row .ai-tool-title')).toHaveText('读了 2 个文件');
-	await expect(reads.locator('> .ai-tool-row .ai-tool-sub')).toHaveText('a.md、b.md');
+	const label = reply.locator('.activity-capsule-label');
+	await expect(label).toHaveText('执行过程');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(reply.locator('.activity-capsule-time')).toHaveText(' · 3 秒');
+	await expect(label).toHaveAttribute('aria-expanded', 'true');
+	// The two reads one after another, one row: 查看 2 个文件.
+	const reads = reply.locator('.activity-item[data-kind="explore"]');
+	await expect(reads.locator('> .activity-head .activity-label')).toHaveText('查看2 个文件');
 	// Under its answer: who answered, how long (with steps: no rate), what it used.
 	await expect(answer.locator('.ai-answer-meta')).toHaveText('Claude · Small · 3秒');
 	const pill = answer.locator('.ai-usage-pill');
@@ -71,17 +68,21 @@ test('a turn: its clock while it goes; finished, its row (✓ 已完成 · how l
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
 
-	// Something more said: the turn before kept as the author left it (open), its answer there; folded by its row.
+	// Something more said: the turn before folded to its capsule and its answer (codeg's rounds); opened by its capsule.
 	await tell(page, '用量');
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' })).toBeVisible();
-	await expect(head).toHaveAttribute('aria-expanded', 'true');
+	await expect(label).toHaveAttribute('aria-expanded', 'false');
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
 	await expect(answer).toBeVisible();
-	// A turn that only answered: no row over it; how fast it wrote said.
-	await expect(pane(page).locator('.ai-turn-head')).toHaveCount(1);
+	// A turn that only answered: no capsule; how fast it wrote said.
+	await expect(pane(page).locator('.activity-capsule')).toHaveCount(1);
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' }).locator('.ai-answer-meta')).toHaveText(/^Claude · Small · \d+秒 · \d+(\.\d)? tok\/s$/u);
-	await head.click();
-	await expect(head).toHaveAttribute('aria-expanded', 'false');
-	await expect(pane(page).locator('.ai-steps')).toHaveCount(0);
+	// The whole capsule opens it (not only its words).
+	await reply.locator('.activity-capsule-summary').click();
+	await expect(label).toHaveAttribute('aria-expanded', 'true');
+	await expect(reply.locator('.activity-timeline')).toHaveCount(1);
+	await label.click();
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
 	await expect(answer).toBeVisible();
 
 	// Another model: a line saying so, before what was said with it.
@@ -92,35 +93,33 @@ test('a turn: its clock while it goes; finished, its row (✓ 已完成 · how l
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
 	await expect(pane(page).locator('.ai-row:has(.ai-switched) + .ai-row')).toContainText('你好');
 
-	// Kept: after a reload, as it was (done: folded).
+	// Kept: after a reload, as it was (not the latest: folded).
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
-	await expect(pane(page).locator('.ai-turn-head')).toHaveText(/^已完成 · 3秒 · 2 步$/u);
-	await expect(pane(page).locator('.ai-turn-head')).toHaveAttribute('aria-expanded', 'false');
+	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(pane(page).locator('.activity-capsule-time')).toHaveText(' · 3 秒');
+	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
 	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('消耗 12.4K');
 });
 
-test('a turn stopped: its row says so (gray), open, its work and the step cut off shown; folded by its row as any', async ({ page }) => {
+test('a turn stopped on a step: nothing after its steps, so not folded (only its capsule would be left), the step cut off shown', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
 	const send = pane(page).locator('.ai-send');
-	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
+	await expect(pane(page).locator('.activity-reply.is-live')).toBeVisible();
 	await send.click();
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
-	const head = pane(page).locator('.ai-turn-head');
+	const reply = pane(page).locator('.activity-reply');
 	// (The fake AI says its command failed as it is stopped.)
-	await expect(head).toHaveText(/^已停止 · \d+秒 · 1 步1 步失败$/u);
-	await expect(head).toHaveAttribute('data-ended', 'stopped');
-	await expect(head).toHaveAttribute('aria-expanded', 'true');
-	const step = pane(page).locator('.ai-steps .ai-tool');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次失败');
+	await expect(reply.locator('button.activity-capsule-label')).toHaveCount(0);
+	const step = reply.locator('.activity-timeline > .activity-item[data-tool]');
 	await expect(step).toHaveCount(1);
 	await tell(page, '你好');
 	await expect(pane(page).locator('.ai-answer').last()).toBeVisible();
-	// Not folded with something said after it either; folded from its row.
+	// Not folded with something said after it either.
 	await expect(step).toHaveCount(1);
-	await head.click();
-	await expect(step).toHaveCount(0);
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 });
 

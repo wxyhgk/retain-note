@@ -315,6 +315,32 @@ const app = agent({ name: 'fake' })
 		}
 		// A turn of every kind of step (the steps' rows, icons and figures): a thought, reads in a row, a command that took
 		// a while and printed, an edit, a search, a page looked up, a command that only exited 1, another thought, the answer.
+		// A page looked up and refused twice, said between the steps, then a command (the timeline of a turn: thoughts,
+		// a tool, pages failed with their errors, words between them, a command with its description). 慢: the command
+		// going on till it is stopped.
+		if (said.startsWith('抓取')) {
+			const think = (id, text) => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text }, messageId: `fetch-${id}-${state.turns}` });
+			const printed = (text) => [{ type: 'content', content: { type: 'text', text } }];
+			const page = 'https://linux.do/t/topic/3102523/6';
+			await think('a', `用户想让我看看一个链接：${page}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-tool-${state.turns}`, title: 'ToolSearch: select:web_fetch', kind: 'other', status: 'completed', rawInput: { query: 'select:web_fetch' }, content: printed('web_fetch') });
+			await think('b', '让我抓取这个页面。linux.do 是一个论坛，帖子内容可能比较长。让我用 web_fetch 来获取');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-a-${state.turns}`, title: `Fetch ${page}`, kind: 'fetch', status: 'failed', rawInput: { url: page }, content: printed(`Error during fetch for ${page}: Request failed with status code 403`) });
+			await think('c', '我遇到了 403 错误，linux.do 可能是 Discourse 论坛，通常支持 .json 后缀或 /print 路径，让我试试这些办法看看能不能拿到内容。');
+			await words('agent_message_chunk', '403 被反爬了。Discourse 论坛有 JSON API，试试换个路径。');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-b-${state.turns}`, title: `Fetch ${page}.json`, kind: 'fetch', status: 'failed', rawInput: { url: `${page}.json` }, content: printed(`Error during fetch for ${page}.json: Request failed with status code 403`) });
+			await think('d', '.json 后缀也是 403。linux.do 可能用了 Cloudflare 之类的反爬机制。让我试试用 node-fetch 或者 curl 带上浏览器的 User-Agent。');
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'JSON 也被 403 了，可能是 Cloudflare 反爬。我用 curl 带浏览器 UA 试试。' }, messageId: `fetch-m2-${state.turns}` });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-curl-${state.turns}`, title: 'curl', kind: 'execute', status: 'in_progress', rawInput: { command: `curl -sL -A 'Mozilla/5.0' ${page}.json | head -c 2000`, description: 'Fetch linux.do topic JSON with browser user agent' } });
+			if (said.includes('慢')) {
+				while (!state.cancelled) await pause(20);
+				return { stopReason: 'cancelled' };
+			}
+			await pause(300);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `fetch-curl-${state.turns}`, status: 'completed', content: printed('{"post_stream":{"posts":[{"cooked":"<p>帖子正文</p>"}]}}') });
+			await words('agent_message_chunk', '拿到了：这一帖讲的是帖子正文。');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('全套')) {
 			const cwd = process.cwd();
 			const printed = (text) => [{ type: 'content', content: { type: 'text', text } }];

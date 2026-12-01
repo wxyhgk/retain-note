@@ -142,69 +142,20 @@
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
 .ai-math-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
 
-/*
- * The AI's work, a row a step (Items.tsx Thought, ToolItems.tsx Tool, GroupRow; after codeg's activity rows and Open
- * Vetta's tool rows, Apache-2.0; THIRD_PARTY_NOTICES.md): the icon of what kind of step it is (gray), a few words of what
- * it did on, then, small and gray at the end, what tells how it went. Color only where it says something: +N in green
- * and −M in red, 失败 in red, 等待 in amber; the icon red when the step failed. Opened: what it did, under its words, a
- * line down their left.
- */
-.ai-steps { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ai-thought { display: flex; flex-direction: column; min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
-.ai-thought-text { margin: 2px 0 6px 11px; padding-left: 16px; border-left: 1px solid var(--retainnote-line); line-height: var(--retainnote-lh-text); }
-
-.ai-tool { min-width: 0; border-radius: var(--retainnote-radius-sm); }
-.ai-tool-row, .ai-thought-head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: var(--retainnote-h-xs); padding: 2px 6px 2px 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-tool-row[aria-disabled='true'] { cursor: default; }
-.ai-tool-row:not([aria-disabled='true']):hover, .ai-thought-head:hover { background: var(--retainnote-hover); }
-.ai-tool-icon, .ai-thought-icon { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
-.ai-tool-icon svg, .ai-thought-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.ai-tool-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-tool-title.is-command { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
-.ai-tool-title .ai-shimmer { display: inline-block; max-width: 100%; vertical-align: bottom; }
-/* A group's words are short (读了 5 个文件): kept whole, what they were on cut instead. */
-.ai-step-group > .ai-tool-row .ai-tool-title { flex: none; }
-/* Beside its words, quieter: where a search looked, the files of a group. */
-.ai-tool-sub { flex: 0 1000 auto; min-width: 24px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
-/* The chevron after the words: as the row is pointed at, or open (codeg's RowChevron); its room kept, nothing moves. */
-.ai-tool-more, .ai-thought-more { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
-@media (hover: hover) {
-	.ai-tool-more, .ai-thought-more { opacity: 0; }
-	.ai-tool-row:hover .ai-tool-more, .ai-tool-row:focus-visible .ai-tool-more, .ai-thought-head:hover .ai-thought-more, .ai-thought-head:focus-visible .ai-thought-more { opacity: 1; }
-}
-.ai-tool.is-open > .ai-tool-row .ai-tool-more, .ai-thought.is-open .ai-thought-more { opacity: 1; transform: rotate(90deg); }
-/* At the end: +N −M, how long, how it went. */
-.ai-tool-end { display: inline-flex; flex: none; align-items: center; gap: 8px; margin-left: auto; padding-left: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-tool-state:empty { display: none; }
-.ai-tool-state { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-tool-took { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-tool-thumb { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
+/* A kind of step's icon in a row of words (a subagent's steps, a leave answered). */
+.ai-tool-icon { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-tool-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 /* Going on: its icon in the ink, a turning mark at its end. */
-.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-icon { color: rgb(var(--gray-dark)); }
-.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state:empty { display: inline-block; }
-.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state::after { display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; vertical-align: -1px; animation: ai-spin 0.8s linear infinite; content: ''; }
 /* Waiting for the author's leave: amber. Failed: red, its icon too. Would not be allowed, cut off, only exited: gray. */
-.ai-tool[data-status='pending'] > .ai-tool-row .ai-tool-state { color: var(--warning); }
-.ai-tool[data-status='failed'] > .ai-tool-row .ai-tool-state { color: var(--danger); }
-.ai-tool[data-state='failed'] > .ai-tool-row .ai-tool-icon { color: var(--danger); }
-.ai-tool[data-state='refused'] > .ai-tool-row .ai-tool-state, .ai-tool[data-status='interrupted'] > .ai-tool-row .ai-tool-state { color: rgb(var(--gray)); }
-.ai-tool[data-status='interrupted'] > .ai-tool-row .ai-tool-title { color: rgb(var(--gray)); }
 /* Ran and exited other than 0 (tool-words.ts exitedOnly): information, not a failure. */
-.ai-tool.is-exited > .ai-tool-row .ai-tool-state { color: rgb(var(--gray)); font-family: var(--font-mono); }
 /* Folded (Radix Collapsible, ui/collapsible.tsx): what is under the head is taken out, its box kept hidden; hidden even where
    the box says how it is laid out. */
 [data-slot="collapsible-content"][hidden] { display: none; }
-.ai-tool-detail { display: none; min-width: 0; margin: 2px 0 6px 11px; padding-left: 16px; border-left: 1px solid var(--retainnote-line); }
-.ai-tool.is-open .ai-tool-detail { display: block; }
-.ai-tool-paths, .ai-tool-exit { margin: 2px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
-.ai-tool-exit { color: var(--danger); }
 .ai-tool-text { font-size: var(--retainnote-fs-caption); }
 .ai-tool-text p { margin: 0 0 6px; }
-.ai-tool-output { max-height: 280px; margin: 4px 0; padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.5; white-space: pre-wrap; }
 .ai-diff { margin: 4px 0; }
 
 .ai-plan { padding: 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
-.ai-steps .ai-plan { margin: 2px 0; }
 /* Subagents a tool call runs (Items.tsx Subagents): a card, a row each; what it is doing under it; opened, its steps. */
 .ai-subagents { padding: 8px 4px 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-subagents-title { display: flex; align-items: center; gap: 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
@@ -373,7 +324,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-	.ai-tool[data-status='in_progress'] > .ai-tool-row .ai-tool-state::after, .ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
 	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 
@@ -473,44 +424,11 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
 .ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
-/* A stretch of work (thinking, tools, the plan): one quiet row; its detail in a dialog, to keep to what is said. */
-/* A pill to click, as codeg's 「Ran 6 commands」: what it did by its icon and words, opened with the chevron. */
-.ai-work { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: var(--retainnote-h-sm); padding: 2px 12px 2px 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-card); color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-work:hover, .ai-work[aria-expanded="true"] { border-color: var(--retainnote-line-strong); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-work-icon { display: inline-grid; flex: none; place-items: center; width: 14px; height: 14px; }
-.ai-work-icon svg { width: 14px; height: 14px; }
-.ai-work.is-going .ai-work-icon::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
-.ai-work-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-work-failed { flex: none; color: var(--danger); }
-.ai-work-more { flex: none; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
-/* A stretch opened: its steps under its row, a line down their left (as the steps of a plan). */
-.ai-work-row { display: flex; flex-direction: column; min-width: 0; }
-.ai-work[aria-expanded="true"] .ai-work-more { transform: rotate(90deg); }
-.ai-work-body { margin: 4px 0 8px; }
-/*
- * An opened stretch scrolled down in: its row stays at the top of the conversation (as far as the stretch goes), 收起
- * on it, a line under it; over what scrolls under it, the panel's own colour.
- */
 /* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
 .side-panel { --ai-log-bg: var(--surface-soft); }
 .ai-float { --ai-log-bg: var(--surface); }
-.ai-work-head { min-width: 0; }
-.ai-work-row.is-open > .ai-work-head { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px; background: var(--ai-log-bg, var(--surface)); }
-.ai-work-head.is-stuck { box-shadow: 0 1px 0 var(--retainnote-line); }
-.ai-work-head.is-stuck .ai-work { color: rgb(var(--gray-dark)); }
-.ai-work-fold { flex: none; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
-/*
- * What is long in it, a height of its own (two-fifths of the conversation's), scrolled in: a thought, a run of tool
- * calls; the next step a little way down. At its end, the wheel goes on to the conversation.
- */
-.ai-work-tools { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-/* Going on: a long run in a box of its own height, at its end as steps come; done and opened, all of it in the page. */
-.ai-steps.is-going .ai-work-tools { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
-.ai-work-tools, .ai-steps .ai-thought-text { scrollbar-width: thin; }
-.ai-steps .ai-thought-text { max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; }
 
 /* Pictures the AI looked at: on its row small, in the dialog whole. */
-.ai-work-picture { flex: none; width: 32px; height: 24px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
 .ai-tool-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; margin: 8px 0; border-radius: var(--retainnote-radius-md); object-fit: contain; cursor: zoom-in; }
 /* A plugin's block in what is said: at a size to read beside the words; a molecule's view not saved into any article. */
 .ai-preview { max-width: 560px; margin: 8px 0; }
@@ -905,10 +823,10 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-digest-link:hover { color: rgb(var(--black)); text-decoration-color: currentColor; }
 .ai-digest-error { display: block; margin: 2px 0 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 /* Where a line of it is from, shown a moment. */
-.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
+.ai-answer.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
 @keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: 0 0 0 6px rgba(var(--black), 0.07); } to { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) {
-	.ai-answer.is-flashed, .ai-row > .ai-work-row.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
+	.ai-answer.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
 }
 
 /*
@@ -937,10 +855,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  * A thought, folded: 思考 · what it is about, in a line (as it is written, faded at its right end rather than cut with
  * …); clicked, all of it under it as Markdown. After DeepSeek Harness's ReasoningRow.module.css.
  */
-.ai-thought-title { flex: 0 1 auto; min-width: 0; color: rgb(var(--gray-dark)); }
-.ai-thought.is-going .ai-thought-icon { color: rgb(var(--gray-dark)); }
 /* Before how long it thought was kept: what it was about, quieter, beside 思考. */
-.ai-thought-line { flex: 0 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 /*
  * A thought being written: a window of three lines under its row, its latest ones, faded at the top and bottom
  * (ThinkingWindow.tsx, after Open Vetta's LiveThinkingView: its height, its fade, its entrance by grid rows).
@@ -965,9 +880,6 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  * A box of a height of its own faded at the edge there is more of it beyond (use-scroll-edges.ts): at its top scrolled
  * down in, at its bottom while there is more below. After DeepSeek Harness's ChatGroupSeat.module.css.
  */
-.ai-work-tools[data-more-above], .ai-thought-text[data-more-above] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
-.ai-work-tools[data-more-below], .ai-thought-text[data-more-below] { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
-.ai-work-tools[data-more-above][data-more-below], .ai-thought-text[data-more-above][data-more-below] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
 
 /* ---- Ported details, group B (opencode and DeepSeek Harness, MIT; THIRD_PARTY_NOTICES.md) ---- */
 
@@ -991,23 +903,9 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-fold-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
 
 /* A command and what it printed: two blocks, each with its copy button beside it (ToolItems.tsx ConsoleBlocks). */
-.ai-console { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
-.ai-console-part { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
-.ai-console-part > .ai-console-text { flex: 1; min-width: 0; margin: 0; }
-.ai-console-part.is-command > .ai-console-text { max-height: 160px; padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-console-text a { color: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 2px; }
-.ai-console-text a:hover { text-decoration-color: currentColor; }
-.ai-block-copy { flex: none; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0.6; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-block-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.ai-console-part:hover .ai-block-copy, .ai-block-copy:focus-visible, .ai-block-copy.is-copied { opacity: 1; }
-.ai-block-copy:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-block-copy.is-copied { color: rgb(var(--black)); }
 
 /* An edit's +N −M beside it (after DeepSeek Harness's tool rows): gray, darker as it is pointed at or open. */
-.ai-tool-counts { flex: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 /* +N in green, −M in red (codeg's DiffFigure). */
-.ai-tool-counts .is-added { color: var(--success); }
-.ai-tool-counts .is-removed { color: var(--danger); }
 
 /* What the plan's latest update changed (ToolItems.tsx Plan). */
 .ai-plan-title { display: flex; align-items: baseline; gap: 8px; }
@@ -1043,28 +941,12 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  * Over a finished turn's work, all of it in a line: ✓ 已完成 · 1分3秒 · 8 步 › (after Open Vetta's AgentMessageFold and
  * codeg's ActivityHeader, Apache-2.0): as wide as what it says; done in green, failed in red, stopped in gray.
  */
-.ai-turn-head { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; height: var(--retainnote-h-sm); margin-left: -4px; padding: 0 8px 0 6px; border: 0; border-radius: var(--retainnote-radius-md); background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-turn-head:disabled { color: rgb(var(--gray)); cursor: default; opacity: 1; }
-.ai-turn-head:not(:disabled):hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-turn-head-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--success); }
-.ai-turn-head[data-ended='stopped'] .ai-turn-head-icon { color: rgb(var(--gray)); }
-.ai-turn-head[data-ended='failed'] .ai-turn-head-icon { color: var(--danger); }
-.ai-turn-head-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-turn-head-failed { flex: none; color: var(--danger); font-size: var(--retainnote-fs-caption); }
-.ai-turn-head-picture { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
-.ai-turn-head-chevron { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-turn-head.is-open .ai-turn-head-chevron { transform: rotate(90deg); }
 /* Numbers of a time or a count: of even width (they do not jump as they tick). */
 .ai-turn-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* At the end, while a turn goes on: how long so far. Its height kept after, empty. */
-.ai-running-clock { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: var(--retainnote-h-sm); padding: 4px 16px 0 20px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-running-clock { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: var(--retainnote-h-sm); padding: 4px 16px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-running-clock-words { min-width: 0; max-width: 100%; }
-/* A turning mark beside it (codeg's TurningRing): a light ring, a quarter of it in the ink. */
-.ai-running-clock-mark { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; }
-@media (prefers-reduced-motion: reduce) {
-	.ai-running-clock-mark { animation: none; }
-}
 
 /* Where the AI or its model changed: a thin line, what it is now in it. */
 .ai-switched { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
@@ -1083,9 +965,6 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-usage-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .ai-usage-list dt { color: rgb(var(--gray)); }
 .ai-usage-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) {
-	.ai-turn-head, .ai-turn-head-chevron { transition: none; }
-}
 
 /* ---- Batch 2, group D: diffs, the dock of what is asked, the plan's pill, reads as one, a retry counting down
    (after opencode and DeepSeek Harness, MIT; THIRD_PARTY_NOTICES.md) ---- */
@@ -1114,9 +993,6 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-diff-skip, .ai-diff-none { margin: 0; padding: 1px 8px; color: rgb(var(--gray)); font-family: var(--font-sans, inherit); font-size: var(--retainnote-fs-caption); }
 .ai-diff-skip { background: var(--retainnote-hover); }
 
-/* Reads one after another as one (ToolItems.tsx ReadGroupRow): opened, each read under it. */
-/* Steps of a kind one after another as one (ToolItems.tsx GroupRow): opened, each of them under it. */
-.ai-reads-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 2px 0 4px 11px; padding-left: 8px; border-left: 1px solid var(--retainnote-line); }
 
 /* Above the input (Docks.tsx): what it waits for the author to answer, its plan in a line. Tall ones scroll in it. */
 .ai-dock { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; margin: 0 0 8px; overflow: auto; overscroll-behavior: contain; }
@@ -1255,3 +1131,192 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-queue-held-text { flex: 1; min-width: 0; }
 .ai-queue-held > button { flex: none; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-queue-held > button:hover { background: var(--retainnote-hover); }
+
+/* ===== A reply's timeline (activity/: 执行过程, its steps on a rail), after codeg's components/message/activity and
+   its app/globals.css 「Activity timeline」 (Apache-2.0; THIRD_PARTY_NOTICES.md): its geometry, rail, rings, figures and
+   panels, in RetainNote's tokens.
+   Left rail: a 32px column with a 1px line down it and a 20px status ring per row. The line is drawn as segments
+   between the rings (each row's ::before runs from under its ring to above the next row's), so nothing paints a ground
+   under the rings. A row's first line is 24px high with 2px above it: its ring's middle (and the line's) 14px down.
+   A row of words between the steps carries a 6px dot on the line instead of a ring. ===== */
+:root {
+	--activity-rail: rgba(var(--black), 0.12);
+	--activity-ring: rgba(var(--black), 0.45);
+	--activity-ring-done: rgba(var(--black), 0.22);
+	--activity-ring-live: rgb(var(--black));
+	--activity-accent: rgb(var(--black));
+	--activity-secondary: rgb(var(--gray));
+	--activity-muted-strong: color-mix(in oklab, rgb(var(--gray)) 75%, rgb(var(--gray-dark)));
+	--activity-surface: var(--retainnote-fill);
+	--activity-capsule: var(--retainnote-selected);
+	--activity-capsule-hover: var(--retainnote-pressed);
+	--activity-danger-surface: color-mix(in oklab, var(--danger) 8%, var(--surface));
+	--activity-gap: 8px;
+}
+.activity-reply { display: flex; flex-direction: column; min-width: 0; }
+.activity-timeline { position: relative; margin: 0; padding: 0; list-style: none; }
+.activity-timeline:empty { display: none; }
+.activity-item { position: relative; padding-inline-start: 32px; text-align: start; list-style: none; }
+.activity-item:not(:first-child) { margin-top: var(--activity-gap); }
+.activity-item::before { content: ''; position: absolute; left: 9.5px; top: 26px; bottom: calc(-1 * (var(--activity-gap) + 2px)); width: 1px; background: var(--activity-rail); }
+.activity-item[data-marker='dot']::before { top: 18px; }
+.activity-item:last-child::before { bottom: 4px; }
+.activity-item[data-marker='dot']:last-child::before { bottom: 7px; }
+.activity-item:last-child:not([data-body])::before { content: none; }
+.activity-item[data-marker='dot']:not(:first-child)::after,
+.activity-timeline[data-headed] > .activity-item[data-marker='dot']:first-child::after { content: ''; position: absolute; left: 9.5px; top: 2px; height: 8px; width: 1px; background: var(--activity-rail); }
+/* Under its capsule: the list starts a row's gap (and 4px) below it, the rail running up to it. */
+.activity-timeline[data-headed] { padding-top: calc(var(--activity-gap) + 4px); }
+.activity-timeline[data-headed]::before { content: ''; position: absolute; left: 9.5px; top: 0; height: calc(var(--activity-gap) + 6px); width: 1px; background: var(--activity-rail); }
+/* An opened group's members: indented into the words' column, a dashed rail of their own, smaller markers. */
+.activity-children { position: relative; margin: 2px 0 0; padding: 0; list-style: none; }
+.activity-child { position: relative; padding-inline-start: 28px; text-align: start; list-style: none; }
+.activity-child:not(:first-child) { margin-top: var(--activity-gap); }
+.activity-child[data-after='dot']:not(:first-child) { margin-top: calc(var(--activity-gap) + 5px); }
+.activity-child::before { content: ''; position: absolute; left: 7.5px; border-left: 1px dashed var(--activity-rail); }
+.activity-child[data-marker='ring']::before { top: 24px; bottom: calc(-1 * (var(--activity-gap) + 4px)); }
+.activity-child[data-marker='dot']::before { top: 19px; bottom: calc(-1 * (var(--activity-gap) + 9px)); }
+.activity-child[data-marker='ring']:last-child::before { bottom: 5px; }
+.activity-child[data-marker='dot']:last-child::before { bottom: 10px; }
+.activity-child:last-child:not([data-body])::before { content: none; }
+.activity-item.is-working, .activity-child.is-working { height: 28px; }
+
+/* Where a row's marker sits on the rail. */
+.activity-marker { position: absolute; display: flex; align-items: center; justify-content: center; }
+.activity-marker.is-main-ring { left: 0; top: 4px; width: 20px; height: 20px; }
+.activity-marker.is-main-dot { left: 7px; top: 11px; width: 6px; height: 6px; }
+.activity-marker.is-child-ring { left: 0; top: 6px; width: 16px; height: 16px; }
+.activity-marker.is-child-dot { left: 5px; top: 11px; width: 6px; height: 6px; }
+
+/* The ring: its kind's glyph in it; a finished step's faint, a failure red, a step waiting on the author amber, one going
+   on an arc turning over a light track, one not begun a dashed ring turning slowly. */
+.rail-icon { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.rail-icon.is-sm { width: 16px; height: 16px; }
+.rail-ring { position: absolute; inset: 0; border: 0.5px solid var(--activity-ring); border-radius: 50%; transition: border-color 0.5s; }
+.rail-icon[data-status='succeeded'] > .rail-ring { border-color: var(--activity-ring-done); }
+.rail-icon[data-status='cancelled'] > .rail-ring { border-style: dashed; border-color: var(--activity-ring-done); }
+.rail-icon[data-status='pending'] > .rail-ring { border-style: dashed; animation: ai-spin 2.4s linear infinite; }
+.rail-icon[data-status='awaiting'] > .rail-ring { border-color: var(--warning); }
+.rail-icon:is([data-status='failed'], [data-status='rejected']) > .rail-ring { border-color: var(--danger); }
+.rail-arc { position: absolute; inset: 0; border: 1.25px solid transparent; border-top-color: var(--activity-ring-live); border-radius: 50%; animation: ai-spin 1.5s linear infinite; }
+.rail-glyph { position: absolute; inset: 0; width: 100%; height: 100%; color: rgb(var(--gray)); stroke-width: var(--retainnote-icon-stroke); }
+.rail-icon[data-status='running'] > .rail-glyph { color: rgba(var(--gray-dark), 0.8); }
+.rail-icon[data-status='cancelled'] > .rail-glyph { color: rgba(var(--gray), 0.7); }
+.rail-icon[data-status='awaiting'] > .rail-glyph { color: var(--warning); }
+.rail-icon:is([data-status='failed'], [data-status='rejected']) > .rail-glyph { color: var(--danger); }
+.rail-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--gray), 0.5); }
+.rail-dot.is-failed { background: var(--danger); }
+.rail-dot.is-live { background: rgba(var(--gray-dark), 0.6); animation: activity-pulse 2s ease-in-out infinite; }
+@keyframes activity-pulse { 50% { opacity: 0.5; } }
+.turning-ring { position: absolute; left: 2px; display: block; }
+.turning-ring.is-main { top: 4px; width: 16px; height: 16px; }
+.turning-ring.is-child { top: 6px; width: 12px; height: 12px; }
+.turning-ring-track { position: absolute; inset: 0; border: 0.5px solid var(--activity-ring); border-radius: 50%; }
+.turning-ring-arc { position: absolute; inset: 0; border: 1.25px solid transparent; border-top-color: var(--activity-ring-live); border-radius: 50%; animation: ai-spin 1s linear infinite; }
+
+/* A row's header: its words at the start, its figure at the end; 14px on a 24px line (a group's members 13px). */
+.activity-head { display: flex; align-items: flex-start; width: 100%; min-width: 0; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-body); line-height: 24px; text-align: start; }
+.activity-head.is-child { font-size: var(--retainnote-fs-ui); }
+.activity-row-toggle { border-radius: var(--retainnote-radius-xs); cursor: pointer; }
+.activity-row-toggle:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
+.activity-head-words { display: flex; flex: 0 1 auto; align-items: flex-start; gap: 4px; min-width: 0; }
+.activity-head-label { min-width: 0; }
+.activity-label { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
+.activity-verb { flex: none; color: var(--activity-secondary); font-weight: 500; white-space: nowrap; }
+.activity-words { min-width: 0; overflow: hidden; color: var(--activity-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.activity-words.is-fixed { flex: none; }
+.activity-target { min-width: 0; overflow: hidden; color: var(--activity-secondary); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; white-space: nowrap; }
+.activity-name { flex: none; min-width: 0; max-width: 100%; overflow: hidden; color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.activity-name.is-danger { color: var(--danger); }
+.activity-path { display: flex; min-width: 0; align-items: baseline; color: var(--activity-secondary); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); white-space: nowrap; }
+.activity-path-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.activity-path-name { flex: none; }
+.activity-chevron { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: 5px; color: rgb(var(--gray)); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), transform var(--retainnote-dur-fast) var(--retainnote-ease); }
+@media (hover: hover) {
+	.activity-chevron:not(.is-always):not(.is-open) { opacity: 0; }
+	.activity-row-toggle:hover .activity-chevron, .activity-row-toggle:focus-visible .activity-chevron { opacity: 1; }
+	/* Pointed at: its gray words darken (codeg's activity-row-toggle). */
+	.activity-row-toggle:hover :is(.activity-verb, .activity-words, .activity-target, .activity-path, .activity-figure) { color: rgb(var(--gray-dark)); }
+}
+.activity-chevron.is-open { transform: rotate(90deg); }
+/* The end column: what tells how it went, a faint dashed line running up to it from the words. */
+.activity-figure { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; padding-inline-start: 12px; color: var(--activity-secondary); font-size: var(--retainnote-fs-caption); line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity-figure::before { content: ''; flex: 1 1 0; min-width: 0; border-top: 1px dashed var(--activity-rail); }
+.activity-figure:empty::before { display: none; }
+.activity-tone-danger { color: var(--danger); }
+.activity-tone-warning { color: var(--warning); }
+.activity-tone-success { color: var(--success); }
+.activity-reduced-only { display: none; }
+@media (prefers-reduced-motion: reduce) { .activity-reduced-only { display: inline; } }
+.activity-diff-figure { display: inline-flex; gap: 6px; font-family: var(--font-mono); }
+.activity-approval { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.activity-approval svg { width: 12px; height: 12px; color: var(--warning); }
+.activity-approval[data-decision='rejected'] svg { color: rgb(var(--gray)); }
+.activity-thumb { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); object-fit: cover; }
+/* A running step's words: muted, a light sweeping across them in the ink. */
+.activity-shimmer { background-image: linear-gradient(90deg, rgb(var(--gray)) 0%, rgb(var(--gray)) 40%, var(--activity-accent) 50%, rgb(var(--gray)) 60%, rgb(var(--gray)) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer 1.6s linear infinite; }
+@keyframes activity-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* A row's panel, and what goes in it. */
+.activity-detail { margin: 4px 0 6px; min-width: 0; }
+.activity-stack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.activity-hosted { min-width: 0; }
+.activity-hosted.is-inset { padding-top: 2px; }
+.activity-note { min-width: 0; padding: 2px 0; }
+.activity-note .ai-answer { margin: 0; }
+.activity-thought-body { max-width: 65ch; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; color: rgb(var(--gray)); scrollbar-width: thin; }
+.activity-thought-body .ai-thought-markdown { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: var(--retainnote-lh-text); }
+.activity-live-tail { margin: 2px 0 0; overflow: hidden; color: rgba(var(--gray), 0.7); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: pre-wrap; word-break: break-all; }
+.activity-item .ai-thinking { margin-left: 0; padding-left: 0; border-left: 0; }
+.activity-box { overflow: hidden; border-radius: var(--retainnote-radius-lg); background: var(--activity-surface); }
+.activity-box[data-tone='danger'] { background: var(--activity-danger-surface); }
+.activity-box-head { display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 16px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.activity-box-body { max-height: 288px; overflow: auto; scrollbar-width: thin; }
+.activity-box-body[data-overflow='end'] { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.activity-box-body[data-overflow='start'] { mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
+.activity-box-body[data-overflow='both'] { mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.activity-box-foot { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 16px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.activity-box[data-tone='danger'] :is(.activity-box-head, .activity-box-foot) { border-color: color-mix(in oklab, var(--danger) 15%, transparent); }
+.activity-box-foot-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-box-actions { display: flex; flex: none; align-items: center; gap: 12px; margin-left: auto; }
+.activity-box-label { margin: 0; padding: 10px 16px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.activity-copy { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: inherit; font: inherit; cursor: pointer; }
+.activity-copy:hover { color: rgb(var(--black)); }
+.activity-copy svg { width: 12px; height: 12px; }
+/* (The page's pre is a dark block of code: not these.) */
+.activity-result, .activity-command, .activity-output, .activity-live-tail { border-radius: 0; background: none; overflow-x: visible; }
+.activity-result, .activity-command, .activity-output { margin: 0; padding: 12px 16px; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.625; white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-result.is-danger { color: rgb(var(--black)); }
+.activity-command { border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--black)); }
+.activity-prompt { color: rgb(var(--gray)); user-select: none; }
+.activity-output a { color: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 2px; }
+.activity-no-output { margin: 0; padding: 12px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+
+/* The foot: a row like a step's, which folds the list away (its words darken with its ring as it is pointed at). */
+.activity-foot { position: static; display: flex; align-items: baseline; gap: 8px; width: fit-content; max-width: calc(100% + 32px); min-width: 0; margin-inline-start: -32px; padding: 2px 0 2px 32px; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: var(--activity-secondary); font: inherit; font-size: var(--retainnote-fs-body); line-height: 24px; text-align: start; cursor: pointer; }
+.activity-foot.is-child { max-width: calc(100% + 28px); margin-inline-start: -28px; padding-inline-start: 28px; font-size: var(--retainnote-fs-ui); }
+.activity-foot:hover, .activity-foot:focus-visible { color: rgb(var(--black)); outline: none; }
+.activity-foot:hover .rail-glyph { color: rgb(var(--black)); }
+.activity-foot-verb { flex: none; font-weight: 500; }
+.activity-foot-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The turn's capsule (codeg's ActivityHeader): as wide as what it says, filled as what the author said is. */
+.activity-capsule { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-width: 0; height: 32px; padding: 0 16px; border-radius: var(--retainnote-radius-pill); background: var(--activity-capsule); font-size: var(--retainnote-fs-caption); user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.activity-capsule.is-toggle { cursor: pointer; }
+.activity-capsule.is-toggle:hover { background: var(--activity-capsule-hover); }
+.activity-capsule-words { display: flex; align-items: center; min-width: 0; }
+.activity-capsule-lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.activity-capsule-label:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
+.activity-capsule-summary { min-width: 0; overflow: hidden; color: var(--activity-muted-strong); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.activity-capsule-failed { padding: 0; border: 0; background: none; color: var(--danger); font: inherit; cursor: pointer; text-underline-offset: 2px; }
+button.activity-capsule-failed:hover { text-decoration: underline; }
+.activity-capsule-time { flex: none; color: var(--activity-muted-strong); font-variant-numeric: tabular-nums; white-space: pre; }
+.activity-capsule-time.is-alone { margin-left: 8px; }
+.activity-capsule-chevron { margin-top: 0; }
+.activity-capsule-picture { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
+.activity-item.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
+@media (prefers-reduced-motion: reduce) {
+	.rail-arc, .turning-ring-arc, .rail-icon > .rail-ring, .rail-dot.is-live, .activity-item.is-flashed { animation: none; }
+	.activity-shimmer { animation: none; background: none; color: rgb(var(--gray)); }
+}

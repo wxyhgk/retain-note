@@ -76,7 +76,7 @@ test('while the AI is at work, a widget it changes is drawn again at once; the a
 	await expect(pane.locator('.ai-effort')).toBeVisible();
 	await pane.locator('.ai-input .ProseMirror').fill('慢慢来');
 	await pane.locator('.ai-input .ProseMirror').press('Enter');
-	await expect(pane.locator('.ai-steps.is-going .ai-tool[data-status="in_progress"]')).toContainText('sleep 100');
+	await expect(pane.locator('.activity-reply.is-live .activity-item[data-status="running"]')).toContainText('sleep 100');
 	// It rewrites the widget: drawn again now, not once it is done (the author switching away and back).
 	writeFixtureFile('assets/plot.html', '<p id="out">第二版</p>');
 	await expect(widget.locator('#out')).toHaveText('第二版');
