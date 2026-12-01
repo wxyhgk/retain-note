@@ -106,8 +106,18 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await say(page, '接着说');
 	await expect(side.locator('.ai-message').last()).toHaveText('结论是这样的。');
-	// 显示方式 › 侧栏: back in the side, as it was; the article in the middle.
-	await side.getByRole('button', { name: '显示方式' }).click();
+	// One bar, the window's, as ChatGPT's and Claude's: the conversation's title in it and the panel's actions; the
+	// panel's own bar not drawn under it.
+	const bar = page.locator('.retainnote-bar');
+	await expect(view(page).locator('.ai-toolbar')).toHaveCount(0);
+	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveText('几块 侧边');
+	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveAttribute('title', '几块 侧边');
+	await expect(bar.getByText('AI 问答', { exact: true })).toHaveCount(0);
+	for (const name of ['对话记录', '新对话', '更多']) await expect(bar.locator('#chat-bar-actions').getByRole('button', { name, exact: true })).toBeVisible();
+	await expect(bar.getByRole('button', { name: '显示方式' })).toHaveCount(0);
+	// ··· › 显示方式 › 侧栏: back in the side, as it was; the article in the middle.
+	await bar.getByRole('button', { name: '更多' }).click();
+	await page.getByRole('menuitem', { name: '显示方式' }).hover();
 	await expect(page.getByRole('menuitem', { name: /^全屏/u })).toContainText('✓');
 	await page.getByRole('menuitem', { name: /^侧栏/u }).click();
 	await expect(view(page)).toBeHidden();
@@ -115,6 +125,10 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(page.locator('#side-tab-ai')).toHaveAttribute('aria-selected', 'true');
 	await expect(side.locator('.ai-message').last()).toHaveText('结论是这样的。');
 	await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
+	// In the side: its own bar again (the window's has the article's).
+	await expect(side.locator('.ai-toolbar .ai-title')).toHaveText('几块 侧边');
+	await expect(page.locator('#chat-bar-title')).toBeHidden();
+	await expect(page.locator('#chat-bar-actions')).toBeHidden();
 });
 
 test('a conversation is renamed from its menu (its page’s title too); the newest listed first, kept so once reloaded', async ({ page }) => {

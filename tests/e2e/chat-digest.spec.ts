@@ -121,3 +121,22 @@ test('要点: nothing for a short conversation; 现在整理 makes it; its lines
 		await model.close();
 	}
 });
+
+test('要点 without a cheap model: nothing over the talk; ··· › 整理要点 says so and opens 设置 › 自动帮你做 › 便宜的模型', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await say(page, '算一下水分子的结构', /B3LYP\/6-31G\*/u);
+	await say(page, '算一下频率', /SCF=XQC/u);
+	// Worth one, none can be made: no line at the top of the conversation (it was there, over the steps).
+	await page.waitForTimeout(500);
+	await expect(pane(page).locator('.ai-digest-hint, .ai-digest')).toHaveCount(0);
+
+	await pane(page).getByRole('button', { name: '更多' }).click();
+	await page.getByRole('menuitem', { name: '整理要点' }).click();
+	const toast = page.locator('.retainnote-toast', { hasText: '还没有便宜的模型' });
+	await expect(toast).toContainText('还没有便宜的模型，整理不了要点：在「设置 › 自动帮你做 › 便宜的模型」里选一个');
+	await toast.getByRole('button', { name: '去选' }).click();
+	await expect(page.locator('#settings-dialog [data-settings-card="cheap-model"]')).toBeVisible();
+	await expect(page.locator('#settings-dialog [data-settings-card="cheap-model"]')).toHaveClass(/is-pointed/u);
+});

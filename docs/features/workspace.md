@@ -65,7 +65,7 @@
 - **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
 
 ### 顶栏：上级路径和编辑时间
-- **怎么用**：顶栏显示「上级 › 本篇」，点上级跳过去，点 › 列出那一级下面所有页面；旁边写着「编辑于…」，鼠标停上去看具体时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。
+- **怎么用**：顶栏显示「上级 › 本篇」，点上级跳过去，点 › 列出那一级下面所有页面；旁边写着「编辑于…」，鼠标停上去看具体时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
 - **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/top-bar.ts`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 

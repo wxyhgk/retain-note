@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 
-import { Ellipsis, History, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
+import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { useStore, type Store } from '../../common/store';
@@ -14,51 +15,109 @@ import { setFoldLevel } from './answer-fold-state';
 import { FoldMenu } from './AnswerFold';
 import type { FoldLevel } from '../answer-fold';
 import { type PanelActions, type PanelState } from './panel-state';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { layoutItems } from '../../common/layout-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 
-function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
+/** The conversation's title (the whole of it on hover), and the AI it is with. */
+function Title({ state }: { state: PanelState }) {
 	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
 	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
+	return (
+		<>
+			<span className="ai-title" title={title}>
+				{title}
+			</span>
+			<span className="ai-where">{state.conversation?.service ?? ''}</span>
+		</>
+	);
+}
+
+/**
+ * As Notion's AI: where it is shown, its conversations, a new one; the rest under ···. Whole in the middle (`whole`):
+ * where it is shown under ··· (显示方式 ›), the bar being the window's.
+ */
+function Actions({ state, actions, whole = false }: { state: PanelState; actions: PanelActions; whole?: boolean }) {
 	const button = (label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
 		<button type="button" title={hint} aria-label={label} onClick={onClick}>
 			<Icon aria-hidden />
 		</button>
 	);
+	const said = state.items.some((item) => item.kind === 'user');
+	return (
+		<div className="pane-actions">
+			{!whole && button(t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏'))}
+			{button(t('对话记录'), History, (event) => actions.history(event.currentTarget))}
+			{button(t('新对话'), SquarePen, actions.newConversation)}
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<button type="button" title={t('更多')} aria-label={t('更多')}>
+						<Ellipsis aria-hidden />
+					</button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44">
+					{said && (
+						<DropdownMenuItem onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
+							<NotebookPen aria-hidden />
+							{t('整理成笔记')}
+						</DropdownMenuItem>
+					)}
+					{said && (
+						<DropdownMenuItem onSelect={actions.digest} title={t('便宜的模型把结论、数字、命令理成几行，放在对话顶上')}>
+							<ListChecks aria-hidden />
+							{t('整理要点')}
+						</DropdownMenuItem>
+					)}
+					{/* How folded its answers are read (回答折叠, AnswerFold.tsx; ⌥1–⌥5 too). */}
+					<FoldMenu />
+					{whole && (
+						<DropdownMenuSub>
+							<DropdownMenuSubTrigger>
+								<Maximize2 aria-hidden />
+								{t('显示方式')}
+							</DropdownMenuSubTrigger>
+							<DropdownMenuSubContent className="ai-toolbar-menu min-w-36">
+								{layoutItems('full', actions.place).map((item, at) =>
+									item === 'separator' ? (
+										<DropdownMenuSeparator key={at} />
+									) : (
+										<DropdownMenuItem key={item.label} onSelect={item.action}>
+											{item.icon && typeof item.icon !== 'string' && <item.icon aria-hidden />}
+											{item.label}
+											{item.hint && <span className="ml-auto text-muted-foreground">{item.hint}</span>}
+										</DropdownMenuItem>
+									),
+								)}
+							</DropdownMenuSubContent>
+						</DropdownMenuSub>
+					)}
+					<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
+						<Settings2 aria-hidden />
+						{t('设置 › AI')}
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+		</div>
+	);
+}
+
+/** The panel's bar: its title, then what it does. */
+function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	return (
 		<header className="pane-toolbar ai-toolbar">
-			<span className="ai-title" title={title}>
-				{title}
-			</span>
-			<span className="ai-where">{state.conversation?.service ?? ''}</span>
-			{/* As Notion AI's: where it is shown, its conversations, a new one; the rest under ···. */}
-			<div className="pane-actions">
-				{button(t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏'))}
-				{button(t('对话记录'), History, (event) => actions.history(event.currentTarget))}
-				{button(t('新对话'), SquarePen, actions.newConversation)}
-				<DropdownMenu>
-					<DropdownMenuTrigger asChild>
-						<button type="button" title={t('更多')} aria-label={t('更多')}>
-							<Ellipsis aria-hidden />
-						</button>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44">
-						{state.items.some((item) => item.kind === 'user') && (
-							<DropdownMenuItem onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
-								<NotebookPen aria-hidden />
-								{t('整理成笔记')}
-							</DropdownMenuItem>
-						)}
-						{/* How folded its answers are read (回答折叠, AnswerFold.tsx; ⌥1–⌥5 too). */}
-						<FoldMenu />
-						<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
-							<Settings2 aria-hidden />
-							{t('设置 › AI')}
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-			</div>
+			<Title state={state} />
+			<Actions state={state} actions={actions} />
 		</header>
 	);
+}
+
+/**
+ * Whole in the middle (AI 问答): the places in the window's bar for the panel's title and actions (shell/TopBar.tsx),
+ * so that there is one bar, not the window's and the panel's under it, both half empty. None (its own window): null.
+ */
+function windowBar(pane: HTMLElement): { title: HTMLElement; actions: HTMLElement } | null {
+	const title = pane.ownerDocument.getElementById('chat-bar-title');
+	const actions = pane.ownerDocument.getElementById('chat-bar-actions');
+	return title && actions ? { title, actions } : null;
 }
 
 /**
@@ -90,12 +149,20 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	}, [pane]);
 	// Typed or pasted with nothing to take it, the panel looked at last: into the input (type-to-input.ts).
 	useEffect(() => typeToInput(pane, (text, pasted) => actions.typeAtEnd(text, pasted)), [pane]);
+	const bar = state.full ? windowBar(pane) : null;
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
 				<PagePeek root={pane} pages={actions.articles} open={actions.openArticle} />
 				<CitePeek open={actions.openLines} />
-				<Toolbar state={state} actions={actions} />
+				{bar ? (
+					<>
+						{createPortal(<Title state={state} />, bar.title)}
+						{createPortal(<Actions state={state} actions={actions} whole />, bar.actions)}
+					</>
+				) : (
+					<Toolbar state={state} actions={actions} />
+				)}
 				<Transcript state={state} actions={actions} />
 				<Composer state={state} actions={actions} />
 			</PanelContext>

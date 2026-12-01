@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useId, useMemo, useRef } from 'react';
+import { memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, Hourglass, Info, MessageCircleQuestion, ShieldCheck, ShieldQuestion, ShieldX } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -45,6 +45,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const render = useMemo<ActivityRender>(() => ({ live, recoveredKeys: summary.recoveredKeys, relative }), [live, summary.recoveredKeys, relative]);
 	const open = head ? head.open : true;
 	const headerRef = useRef<HTMLDivElement>(null);
+	const barRef = useRef<HTMLDivElement>(null);
 	const turnRef = useRef<HTMLDivElement>(null);
 	const bodyId = useId();
 	const turn = head?.turn ?? null;
@@ -68,28 +69,38 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const foldBack = useCallback(
 		(control: HTMLButtonElement) => {
 			const focused = control.ownerDocument.activeElement === control;
-			headerRef.current?.scrollIntoView({ block: 'nearest' });
+			// Held at the top (sticky), the capsule is in view where it is held, not where it is in the turn: the turn's
+			// top brought there when it is above it.
+			const turn = turnRef.current;
+			const scroller = turn?.closest('.ai-transcript');
+			if (turn && scroller && turn.getBoundingClientRect().top < scroller.getBoundingClientRect().top) turn.scrollIntoView({ block: 'start' });
+			else headerRef.current?.scrollIntoView({ block: 'nearest' });
 			onToggle(false);
 			if (focused) headerRef.current?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
 		},
 		[onToggle],
 	);
+	const stuck = useStuck(barRef, open && Boolean(head));
 	const what = [summary.steps > 0 ? t('{count} 步', { count: summary.steps }) : null, elapsed].filter(Boolean).join(SEPARATOR) || t('执行过程');
 	return (
 		<ActivityRenderContext.Provider value={render}>
-			<div ref={turnRef} className={cn('activity-reply', live && 'is-live')} data-open={open || undefined}>
+			<div ref={turnRef} className={cn('activity-reply', live && 'is-live')} data-open={open || undefined} data-stuck={stuck || undefined}>
 				{head ? (
-					<ActivityHeader
-						ref={headerRef}
-						turnId={head.id}
-						summary={summary}
-						completed={!live}
-						hasSteps={steps.length > 0}
-						elapsed={elapsed}
-						pictures={pictures}
-						onJumpToFailure={failureKey ? jumpToFailure : undefined}
-						toggle={head.foldable ? { open, onToggle: () => onToggle(!open), controls: bodyId } : undefined}
-					/>
+					// Its bar: what stays at the top while the steps are scrolled through (open), the width of the conversation
+					// covered round the capsule then, so that the steps passing under it do not show beside it.
+					<div ref={barRef} className="activity-capsule-bar">
+						<ActivityHeader
+							ref={headerRef}
+							turnId={head.id}
+							summary={summary}
+							completed={!live}
+							hasSteps={steps.length > 0}
+							elapsed={elapsed}
+							pictures={pictures}
+							onJumpToFailure={failureKey ? jumpToFailure : undefined}
+							toggle={head.foldable ? { open, onToggle: () => onToggle(!open), controls: bodyId } : undefined}
+						/>
+					</div>
 				) : null}
 				{open ? (
 					<ol id={bodyId} className="activity-timeline" data-headed={head ? '' : undefined} aria-label={t('执行过程')}>
@@ -103,6 +114,30 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 		</ActivityRenderContext.Provider>
 	);
 });
+
+/**
+ * Whether the capsule of an open turn is held at the top of the conversation (sticky: its steps scrolled under it), as
+ * the scroller sees it: then, and only then, its bar is drawn as wide as the conversation (ai-panel.css).
+ */
+function useStuck(capsuleBar: { current: HTMLElement | null }, on: boolean): boolean {
+	const [stuck, setStuck] = useState(false);
+	useEffect(() => {
+		const bar = capsuleBar.current;
+		const scroller = bar?.closest('.ai-transcript');
+		if (!on || !bar || !scroller || typeof IntersectionObserver === 'undefined') return setStuck(false);
+		// Held 8px from the top (ai-panel.css): no longer all below a line 9px from it, and above it.
+		const seen = new IntersectionObserver(
+			([entry]) => {
+				const top = entry?.rootBounds?.top;
+				setStuck(Boolean(entry && top !== undefined && entry.intersectionRatio < 1 && entry.boundingClientRect.top < top));
+			},
+			{ root: scroller, rootMargin: '-9px 0px 0px 0px', threshold: 1 },
+		);
+		seen.observe(bar);
+		return () => seen.disconnect();
+	}, [capsuleBar, on]);
+	return on && stuck;
+}
 
 function ActivityItemView({ row, last, live }: { row: ActivityItem; last: boolean; live: boolean }) {
 	if (row.type === 'group') {

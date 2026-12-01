@@ -7,13 +7,13 @@
 ## 打开和摆放
 
 ### 显示方式：侧栏、悬浮、全屏、新窗口
-- **怎么用**：面板右上角「显示方式」按钮，选侧栏（右边的 AI 页签）、悬浮（浮在 RetainNote 上面，拖顶栏移动、拖边和角改大小，下次还在那里）、全屏（就是「AI 问答」），或新窗口（AI 变成单独的窗口，关掉后回到 RetainNote 里）。
+- **怎么用**：面板右上角「显示方式」按钮（「AI 问答」整页时在「···」里），选侧栏（右边的 AI 页签）、悬浮（浮在 RetainNote 上面，拖顶栏移动、拖边和角改大小，下次还在那里）、全屏（就是「AI 问答」），或新窗口（AI 变成单独的窗口，关掉后回到 RetainNote 里）。
 - **代码**：`src/retainnote/common/layout-menu.ts`（`layoutItems`）、`src/retainnote/ai/ai-float.ts`（`aiFloatingBox`）、`src/retainnote/wiring/ai-chat.ts`、`src/retainnote/windows/window-main.ts`
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### AI 问答（整页）
-- **怎么用**：左边栏上方在「页面」和「AI 问答」之间切换：AI 面板本身挪到中间、放宽，左边列出所有对话；切回「页面」，面板回到右边。地址里带着 `?chat=…`，刷新后还是这个对话。
-- **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）
+- **怎么用**：左边栏上方在「页面」和「AI 问答」之间切换：AI 面板本身挪到中间、放宽，左边列出所有对话；切回「页面」，面板回到右边。地址里带着 `?chat=…`，刷新后还是这个对话。整页时顶上只有一行（像 ChatGPT、Claude 网页版）：窗口那一行的标题位置写对话标题（鼠标停上去看全名），右边是「对话记录」「新对话」「···」，再右是右栏开关；面板自己那行不画。「显示方式」在「··· › 显示方式」里（侧栏、悬浮、全屏 ✓、新窗口）。
+- **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`、`place`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）；一行头：`src/retainnote/shell/TopBar.tsx`（`#chat-bar-title`、`#chat-bar-actions` 两个空位）、`src/retainnote/ai/panel/AiPanel.tsx`（`windowBar`：整页时把标题和按钮用 portal 放进这两个空位）
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 单独的 AI 窗口
@@ -22,9 +22,9 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 顶栏
-- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「设置 › AI」）。
-- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「整理要点」「设置 › AI」）。「AI 问答」整页时这一行并进窗口的那一行（见上面），「显示方式」挪进「···」。
+- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 新对话，空的不留
 - **怎么用**：点「新对话」开一个新的；一句话都没说的对话不进列表，也不存下来，不会留下一堆空的「新对话」。
@@ -214,9 +214,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 每一轮的执行过程（照 codeg）
-- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起。
-- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`）
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
+- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到胶囊下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
+- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看胶囊是不是钉住了，`.activity-capsule-bar`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`）
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
 - **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
@@ -270,8 +270,8 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 要点
-- **怎么用**：说过一阵的对话，顶上有一张「要点」卡片：结论、关键数字、用过的命令、踩过的坑、还没解决的；点一条跳到说它的地方，能「更新要点」「复制」。
-- **代码**：`src/retainnote/ai/panel/DigestCard.tsx`、`src/retainnote/api/digest.ts`
+- **怎么用**：说过一阵的对话，顶上有一张「要点」卡片：结论、关键数字、用过的命令、踩过的坑、还没解决的；点一条跳到说它的地方，能「更新要点」「复制」。要点由便宜的模型整理（「设置 › 自动帮你做 › 便宜的模型」）；还没整理时顶上一行「对话停下半小时后会自动整理要点 · 现在整理」。没有便宜的模型时顶上什么都不写；「··· › 整理要点」会说还没有便宜的模型，「去选」直接打开那张卡片。
+- **代码**：`src/retainnote/ai/panel/DigestCard.tsx`、`src/retainnote/api/digest.ts`、`src/retainnote/ai/panel/panel-state.ts`（`digestNow`）
 - **测试**：`tests/e2e/chat-digest.spec.ts`
 
 ## AI 做事的过程

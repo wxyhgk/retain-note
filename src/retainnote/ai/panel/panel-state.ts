@@ -15,6 +15,8 @@ import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 import { settingsCardOf } from './troubles.ts';
+import { conversationDigest, makeConversationDigest } from '../../api/digest.ts';
+import type { Layout } from '../../common/layout-menu.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
 export { levelName, sameChoice } from './model-choice.ts';
@@ -706,6 +708,24 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	/**
+	 * 整理要点 (···): the 要点 made now by the cheap model, shown at the top of the conversation (DigestCard.tsx hears of
+	 * it). No cheap model chosen: said so, with the way to it (设置 › 自动帮你做 › 便宜的模型), not a line over the talk.
+	 */
+	async function digestNow(): Promise<void> {
+		const shown = get().conversation;
+		if (!shown || !get().items.some((item) => item.kind === 'user')) return host.toast(t('这段对话还没有内容可以整理'));
+		try {
+			const now = await conversationDigest(shown.id);
+			if (!now.canMake && now.why === 'off') return host.toast(t('整理要点已关掉'));
+			if (!now.canMake) return host.toast(t('还没有便宜的模型，整理不了要点：在「设置 › 自动帮你做 › 便宜的模型」里选一个'), services.openCheapModel ? { label: t('去选'), run: () => services.openCheapModel?.() } : undefined);
+			// Being made, then made: the card at the top says so (the server tells it).
+			await makeConversationDigest(shown.id);
+		} catch (error) {
+			host.toast(error instanceof Error ? error.message : t('没能整理要点'));
+		}
+	}
+
+	/**
 	 * 整理成笔记: asked how and where (the page the conversation is about first), a new conversation of the AI chosen is
 	 * asked to make a note of this one, by create_page, as the notes are written; it is shown (the author sees it work,
 	 * answers what it asks). Once its turn is over, the page it made is offered to be opened.
@@ -843,6 +863,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		goal: (action: 'pause' | 'resume' | 'clear') => void goal({ action }),
 		/** 整理成笔记: this conversation made a note, by the AI in a new conversation. */
 		organize: () => void organize(),
+		/** 整理要点: the 要点 made now (digestNow). */
+		digest: () => void digestNow(),
 		/** 问问: its card opened (a new one, or one kept, again); closed. */
 		openAside: (ask: AsideAsk) => set({ aside: ask }),
 		closeAside: () => set({ aside: null }),
@@ -1069,6 +1091,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** 显示方式: in the side, floating, or whole (as Notion's AI chat). */
 		layout(anchor: HTMLElement): void {
 			host.layout?.(anchor, { full: get().full, whole: () => actions.toggleWhole() });
+		},
+		/** 显示方式's `layout` chosen in a menu of the panel's own (AI 问答's ···). */
+		place(layout: Layout): void {
+			host.place?.(layout, { full: get().full, whole: () => actions.toggleWhole() });
 		},
 		/** 对话记录: the other conversations, to go on with; the one shown, to delete. */
 		history(anchor: HTMLElement): void {
