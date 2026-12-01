@@ -5,9 +5,10 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
  * calls, plan, the words it said between them, what it asked) one row, a reply, as codeg draws one (its
  * CompletedTurnContent and message-list-view, Apache-2.0; THIRD_PARTY_NOTICES.md): a capsule saying what it did
  * (执行过程 12 步 · 1 次失败 · 1 分钟 4 秒) over a timeline of its steps; its answer, the words after its last step, under
- * it. The turn going on (and once done, till something more is said) shows its steps; the others are folded to the
- * capsule and the answer, each opened again by its capsule (codeg's rounds: Transcript.tsx says which is open). A turn with nothing after its steps (stopped on a tool call) cannot be folded: there
- * would be nothing left but the capsule. Where the AI or its model changed from the turn before, a line saying so.
+ * it. The turn going on shows its steps; done, or stopped, it is folded to the capsule and the answer (or what it
+ * ended with: 已停止, the files it changed), each opened again by its capsule (Transcript.tsx says which is open). A
+ * turn stopped on a step folds too (the author's call, 2026-12-01: codeg would not, only its capsule being left).
+ * Where the AI or its model changed from the turn before, a line saying so.
  */
 
 /** Items that are work toward an answer (thinking, tools, the plan). */
@@ -86,8 +87,7 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 	const span = own.slice(0, spanEnd);
 	const after = own.slice(spanEnd);
 	const between = span.some((item) => item.kind === 'user' && item.steer);
-	const answered = after.some((item) => item.kind === 'message' && item.text.trim());
-	const foldable = Boolean(begun) && !between && (live || answered);
+	const foldable = Boolean(begun) && !between;
 	const isOpen = !foldable || open(begun!.user.id, begun!.latest, live);
 	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen } : null;
 	if (!isOpen) {

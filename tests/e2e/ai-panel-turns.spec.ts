@@ -109,7 +109,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('消耗 12.4K');
 });
 
-test('a turn stopped on a step: nothing after its steps, so not folded (only its capsule would be left), the step cut off shown', async ({ page }) => {
+test('a turn stopped on a step: folded as it stops (the author’s call: not left open, as codeg leaves it), 已停止 still shown; its capsule opens it, the step cut off there', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
 	const send = pane(page).locator('.ai-send');
@@ -119,13 +119,17 @@ test('a turn stopped on a step: nothing after its steps, so not folded (only its
 	const reply = pane(page).locator('.activity-reply');
 	// (The fake AI says its command failed as it is stopped.)
 	await expect(reply.locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次失败');
-	await expect(reply.locator('button.activity-capsule-label')).toHaveCount(0);
+	const capsule = reply.locator('button.activity-capsule-label');
+	await expect(capsule).toHaveAttribute('aria-expanded', 'false');
 	const step = reply.locator('.activity-timeline > .activity-item[data-tool]');
+	await expect(step).toHaveCount(0);
+	await capsule.click();
+	await expect(capsule).toHaveAttribute('aria-expanded', 'true');
 	await expect(step).toHaveCount(1);
 	await tell(page, '你好');
 	await expect(pane(page).locator('.ai-answer').last()).toBeVisible();
-	// Not folded with something said after it either.
-	await expect(step).toHaveCount(1);
+	// Something said after it: folded again, 已停止 still there.
+	await expect(step).toHaveCount(0);
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 });
 
