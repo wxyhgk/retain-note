@@ -25,6 +25,11 @@ class MemoryStore {
 		return [...this.rows.values()].filter((row) => !parentId || row.parentConversationId === parentId).map((row) => structuredClone(row));
 	}
 
+	async listEvents(id, parentId, options) {
+		if (!this.rows.has(id) || this.rows.get(id).parentConversationId !== parentId) return [];
+		return [{ id, parentId, options }];
+	}
+
 	async update(id, parentId, patch) {
 		const row = this.rows.get(id);
 		if (!row || row.parentConversationId !== parentId) throw Object.assign(new Error('not found'), { statusCode: 404 });
@@ -216,6 +221,20 @@ test('status and cancellation are scoped to the parent and cancel only the selec
 	assert.equal(sessions.children.get('child-1').cancelCalls, 1);
 	assert.equal(sessions.children.get('child-2').cancelCalls, 0);
 	assert.equal((await manager.get(second.id, 'parent-1')).status, 'running');
+});
+
+test('delegation event reads are scoped to the parent and preserve pagination options', async () => {
+	const { manager, store } = setup();
+	await store.create({
+		id: 'task-1', parentConversationId: 'parent-1', childConversationId: null, agentId: 'codex', task: 'Inspect a bounded task event history',
+		idempotencyKey: 'events', contextRefs: [], depth: 1, status: 'queued', revision: 1,
+		createdAt: '2026-11-30T12:00:00.000Z', updatedAt: '2026-11-30T12:00:00.000Z', startedAt: null, endedAt: null,
+	});
+	await assert.rejects(manager.listEvents('', 'parent-1'), /缺少委派任务/u);
+	assert.deepEqual(await manager.listEvents('task-1', 'parent-1', { beforeId: 7, limit: 20 }), [
+		{ id: 'task-1', parentId: 'parent-1', options: { beforeId: 7, limit: 20 } },
+	]);
+	assert.deepEqual(await manager.listEvents('task-1', 'other-parent'), []);
 });
 
 test('cancellation racing child startup prevents the child prompt from being sent', async () => {

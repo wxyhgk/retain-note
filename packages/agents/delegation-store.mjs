@@ -4,7 +4,11 @@ import { dirname, resolve } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
 
-const STORE_VERSION = 1;
+// The append-only lifecycle journal follows TogoSpace's event-history pattern
+// (alexazhou/TogoSpace, 94f48af9caaf124f889281de39f15aeee97b858e). This module
+// is an original JavaScript implementation for RetainNote's file-backed store.
+
+const STORE_VERSION = 2;
 const MAX_RECORD_BYTES = 512 * 1024;
 const STATUSES = new Set(['queued', 'running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']);
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
@@ -22,7 +26,7 @@ const transitions = {
  * @typedef {{ id: string, parentConversationId: string, idempotencyKey: string, status: keyof typeof transitions, createdAt: string,
  *   updatedAt: string, startedAt: string | null, endedAt: string | null, childConversationId: string | null, revision: number,
  *   [field: string]: any }} DelegationRecord
- * @typedef {{ version: number, records: DelegationRecord[] }} DelegationState
+ * @typedef {{ version: number, records: DelegationRecord[], events: object[], nextEventId: number }} DelegationState
  */
 
 /** A lock shared by store instances in this process, keyed by the resolved file path. */
@@ -59,8 +63,31 @@ export class DelegationStore {
 			}
 			if (state.records.some((entry) => entry.id === record.id)) throw fail('Delegation id already exists', 409, 'delegation_id_conflict');
 			state.records.push(record);
+			appendEvent(state, record, 'created', null, record.status);
 			await this.#write(state);
 			return copy(record);
+		});
+	}
+
+	/**
+	 * Lists immutable lifecycle events newest-first. `beforeId` is a stable cursor, so new events do not shift pages.
+	 * Supplying a parent id scopes both task and event lookup.
+	 * @param {string} id
+	 * @param {string} [parentConversationId]
+	 * @param {{ beforeId?: number, limit?: number }} [options]
+	 */
+	listEvents(id, parentConversationId, { beforeId, limit = 50 } = {}) {
+		return this.#locked(async () => {
+			const state = await this.#read();
+			const record = state.records.find((entry) => entry.id === id
+				&& (parentConversationId === undefined || entry.parentConversationId === parentConversationId));
+			if (!record) return [];
+			const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 50;
+			return state.events
+				.filter((event) => event.taskId === id && (beforeId === undefined || event.id < beforeId))
+				.sort((left, right) => right.id - left.id)
+				.slice(0, boundedLimit)
+				.map(copy);
 		});
 	}
 
@@ -121,6 +148,10 @@ export class DelegationStore {
 			if (next.status === 'running') next.endedAt = null;
 			validateRecord(next);
 			state.records[index] = next;
+			if (next.status !== current.status) appendEvent(state, next, 'status_changed', current.status, next.status);
+			if (current.childConversationId === null && next.childConversationId !== null) {
+				appendEvent(state, next, 'child_attached', next.status, next.status);
+			}
 			await this.#write(state);
 			return copy(next);
 		});
@@ -146,7 +177,9 @@ export class DelegationStore {
 		try {
 			text = await readFile(this.file, 'utf8');
 		} catch (error) {
-			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') return { version: STORE_VERSION, records: [] };
+			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') {
+				return { version: STORE_VERSION, records: [], events: [], nextEventId: 1 };
+			}
 			throw error;
 		}
 		let state;
@@ -155,8 +188,12 @@ export class DelegationStore {
 		} catch (cause) {
 			throw fail('Delegation store contains invalid JSON and was left untouched', 500, 'delegation_store_corrupt');
 		}
-		if (!state || state.version !== STORE_VERSION || !Array.isArray(state.records)) {
+		if (!state || ![1, STORE_VERSION].includes(state.version) || !Array.isArray(state.records)) {
 			throw fail('Delegation store has an unsupported format and was left untouched', 500, 'delegation_store_version');
+		}
+		if (state.version === 1) state = { version: STORE_VERSION, records: state.records, events: [], nextEventId: 1 };
+		if (!Array.isArray(state.events) || !Number.isInteger(state.nextEventId) || state.nextEventId < 1) {
+			throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
 		}
 		const ids = new Set();
 		const idempotencyKeys = new Set();
@@ -168,13 +205,44 @@ export class DelegationStore {
 			if (idempotencyKeys.has(key)) throw fail('Delegation store contains duplicate idempotency keys and was left untouched', 500, 'delegation_store_corrupt');
 			idempotencyKeys.add(key);
 		}
+		for (const event of state.events) validateEvent(event);
+		const eventIds = new Set(state.events.map((event) => event.id));
+		if (eventIds.size !== state.events.length || (state.events.length && state.nextEventId <= Math.max(...eventIds))) {
+			throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
+		}
 		return state;
 	}
 
 	/** @param {DelegationState} state */
 	async #write(state) {
 		await mkdir(dirname(this.file), { recursive: true });
-		await atomicWriteText(this.file, `${JSON.stringify({ version: STORE_VERSION, records: state.records }, null, '\t')}\n`);
+		await atomicWriteText(this.file, `${JSON.stringify({ version: STORE_VERSION, records: state.records, events: state.events, nextEventId: state.nextEventId }, null, '\t')}\n`);
+	}
+}
+
+/** @param {DelegationState} state @param {DelegationRecord} record @param {string} action @param {string | null} fromStatus @param {string} toStatus */
+function appendEvent(state, record, action, fromStatus, toStatus) {
+	state.events.push({
+		id: state.nextEventId++,
+		taskId: record.id,
+		parentConversationId: record.parentConversationId,
+		revision: record.revision,
+		action,
+		fromStatus,
+		toStatus,
+		createdAt: record.updatedAt,
+	});
+}
+
+/** @param {any} event */
+function validateEvent(event) {
+	if (!event || !Number.isInteger(event.id) || event.id < 1 || !Number.isInteger(event.revision) || event.revision < 1
+		|| typeof event.taskId !== 'string' || typeof event.parentConversationId !== 'string'
+		|| !['created', 'status_changed', 'child_attached'].includes(event.action)
+		|| !isDate(event.createdAt)
+		|| (event.fromStatus !== null && !STATUSES.has(event.fromStatus))
+		|| !STATUSES.has(event.toStatus)) {
+		throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
 	}
 }
 
