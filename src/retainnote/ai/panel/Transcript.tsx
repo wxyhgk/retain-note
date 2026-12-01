@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, Brain, FilePen, ListChecks, MessagesSquare, MessageCircleQuestion, Search, SquareTerminal, TextQuote, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDown, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -16,21 +16,15 @@ import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
-import { Attachment, Item, itemProps, ItemsContext, picturesOf, relativeTo, type ToolItem } from './Items';
+import { Attachment, Item, itemProps, picturesOf } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { Welcome } from './Welcome';
 import { showCopied } from './copy-button';
-import { exitedOnly } from './tool-words';
-import { useFollowEnd } from './follow-end';
-import { stepGroups } from './step-groups';
 import { Shimmer } from './Shimmer';
-import { useScrollEdges } from './use-scroll-edges';
-import { ToolSteps } from './ToolItems';
-import { useStableTitle } from './use-stable-title';
-import { doneLabel, goingLabel } from './work-label';
-import { laidOut, rowKey, turnOf, turnsEnded, WORK_KINDS, type Row } from './turn-layout';
-import { RunningClock, SwitchRow, TurnHeadRow } from './TurnChrome';
+import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded, type Row } from './turn-layout';
+import { RunningClock, SwitchRow } from './TurnChrome';
+import { ReplyView } from './activity/ActivityTimeline';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
@@ -39,27 +33,7 @@ import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
 import { copyPayload } from './selection-copy';
 import { type PanelActions, type PanelState } from './panel-state';
 
-/**
- * Whether a stretch of work is going on: nothing after it but more of the same stretch (react-virtuoso draws a row a
- * moment with the rows before a step came, and the step is after it then: going all the same, not drawn as stopped for
- * that moment).
- */
-function stretchGoing(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): boolean {
-	const last = run.at(-1)!;
-	return conversation?.state === 'running' && items.slice(items.indexOf(last) + 1).every((item) => WORK_KINDS.has(item.kind) && !(item.kind === 'tool' && item.subagents));
-}
-
-/**
- * What a stretch did (改了 index.md · 读了 3 个文件: work-label.ts), or what it is doing now; how many of its steps
- * failed (a command that ran and only exited other than 0 not among them: grep finding nothing is no failure).
- */
-function workSummary(run: ConversationItem[], conversation: Conversation | null, items: ConversationItem[]): { text: string; going: boolean; failed: number } {
-	const tools = run.filter((item): item is ToolItem => item.kind === 'tool');
-	const failed = tools.filter((tool) => tool.status === 'failed' && !exitedOnly(tool)).length;
-	const going = stretchGoing(run, conversation, items);
-	const relative = (path: string) => relativeTo(conversation, path);
-	return { text: going ? goingLabel(run.at(-1)!, relative) : doneLabel(run, relative), going, failed };
-}
+const NO_PICTURES: string[] = [];
 
 /** The pictures a turn's steps looked at (a plot the agent drew, read), the first few: on its row, small. */
 function turnPictures(items: ConversationItem[], begun: string): string[] {
@@ -174,155 +148,6 @@ function useWidgets(node: React.RefObject<HTMLElement | null>, actions: PanelAct
 			root.removeEventListener(WIDGET_ASK, asked);
 		};
 	}, [conversation]);
-}
-
-/** A run of tool calls, in a box of its own height; at its end as steps come while it is going. */
-function ToolRun({ tools, going }: { tools: ToolItem[]; going: boolean }) {
-	const { items } = useContext(ItemsContext)!;
-	const box = useRef<HTMLDivElement>(null);
-	useFollowEnd(box, going);
-	useScrollEdges(box);
-	return (
-		<div ref={box} className="ai-work-tools" role="group" aria-label={t('{count} 步操作', { count: tools.length })}>
-			<ToolSteps tools={tools} render={(item) => <Item {...itemProps(item, items)} />} />
-		</div>
-	);
-}
-
-/**
- * What a stretch of work is shown by, as codeg's rows are by what they did (its kind, for the tests too): in the order
- * its words name what it did (work-label.ts): a change first, then commands, other steps, reading, a plan, thinking.
- */
-const WORK_ICONS: Array<[string, LucideIcon, (kinds: Set<string>) => boolean]> = [
-	['edit', FilePen, (kinds) => ['edit', 'delete', 'move'].some((kind) => kinds.has(kind))],
-	['execute', SquareTerminal, (kinds) => kinds.has('execute')],
-	['other', Wrench, (kinds) => [...kinds].some((kind) => !['read', 'search', 'fetch', 'think', 'plan', 'switch_mode'].includes(kind))],
-	['read', Search, (kinds) => ['read', 'search', 'fetch'].some((kind) => kinds.has(kind))],
-	['plan', ListChecks, (kinds) => kinds.has('plan')],
-];
-function workIcon(run: ConversationItem[]): [string, LucideIcon] {
-	const kinds = new Set(run.flatMap((item) => (item.kind === 'tool' ? [item.toolKind || 'other'] : item.kind === 'plan' ? ['plan'] : [])));
-	const found = WORK_ICONS.find(([, , has]) => has(kinds));
-	return found ? [found[0], found[1]] : ['think', Brain];
-}
-
-/**
- * A stretch's steps, each a row (its icon, a few words, how it went at the end): a thought, a plan, runs of tool calls
- * (each run a box of a height of its own, at its end while it goes on).
- */
-function StepList({ run, going }: { run: ConversationItem[]; going: boolean }) {
-	const { items } = useContext(ItemsContext)!;
-	return (
-		<>
-			{stepGroups(run).map((group, at, all) =>
-				'tools' in group ? (
-					<ToolRun key={group.tools[0]!.id} tools={group.tools} going={going && at === all.length - 1} />
-				) : (
-					<Item key={group.item.id} {...itemProps(group.item, items)} />
-				),
-			)}
-		</>
-	);
-}
-
-/**
- * A stretch of work of a turn kept (going on, or opened from its row over it): its steps as they are, a row each, as
- * codeg's activity timeline and Vibex's steps show them; no line of its own to open first.
- */
-function Steps({ run }: { run: ConversationItem[] }) {
-	const { conversation, items } = useContext(ItemsContext)!;
-	const going = stretchGoing(run, conversation, items);
-	return (
-		<div className={cn('ai-steps', going && 'is-going')} role="group" aria-label={t('过程')}>
-			<StepList run={run} going={going} />
-		</div>
-	);
-}
-
-/**
- * A stretch of work said before turns were kept (no row over its turn to fold it with), as one quiet row: what it did, the pictures it looked at small; clicked, its steps under it, where
- * it is (as ChatGPT's and Claude's apps, and AI Elements' Tool, open them), not in a dialog over the page. Opened and
- * scrolled down in, its row stays at the top (stuck there, 收起 on it); closed from there, the conversation is left at
- * the row, not wherever what came after it falls.
- */
-function WorkRow({ run, open, onToggle }: { run: ConversationItem[]; open: boolean; onToggle(): void }) {
-	const { conversation, items } = useContext(ItemsContext)!;
-	const summary = workSummary(run, conversation, items);
-	const { going, failed } = summary;
-	const [kind, Icon] = workIcon(run);
-	// Going on, each title a moment at least (tool calls quick one after another: not a flicker of them).
-	const text = useStableTitle(summary.text, going);
-	const pictures = [...new Set(run.flatMap((item) => (item.kind === 'tool' ? picturesOf(item) : [])))].slice(0, 4);
-	const row = useRef<HTMLDivElement>(null);
-	/** Bring the row back into view if it was closed while scrolled into it. */
-	const closedFromBelow = useRef(false);
-	const [stuck, setStuck] = useState(false);
-	const scroller = () => row.current?.closest<HTMLElement>('.ai-transcript') ?? null;
-	useEffect(() => {
-		const list = scroller();
-		if (!open || !list) return setStuck(false);
-		let frame = 0;
-		const check = () => {
-			frame = 0;
-			const top = list.getBoundingClientRect().top;
-			const box = row.current!.getBoundingClientRect();
-			setStuck(box.top < top - 1 && box.bottom > top + 40);
-		};
-		const later = () => {
-			frame ||= requestAnimationFrame(check);
-		};
-		check();
-		list.addEventListener('scroll', later, { passive: true });
-		return () => {
-			list.removeEventListener('scroll', later);
-			cancelAnimationFrame(frame);
-		};
-	}, [open]);
-	useLayoutEffect(() => {
-		const list = scroller();
-		const element = row.current;
-		if (open || !closedFromBelow.current || !list || !element) return;
-		closedFromBelow.current = false;
-		const placeAtTop = () => {
-			const offset = element.getBoundingClientRect().top - list.getBoundingClientRect().top;
-			list.scrollTop += offset - 8;
-		};
-		placeAtTop();
-		// The virtual list may adjust the row position after measuring its new height.
-		const frame = requestAnimationFrame(placeAtTop);
-		return () => cancelAnimationFrame(frame);
-	}, [open]);
-	function toggle(): void {
-		const list = scroller();
-		if (open && list && row.current) {
-			const past = list.getBoundingClientRect().top - row.current.getBoundingClientRect().top;
-			// A little of what came before it shown too.
-			closedFromBelow.current = past > 0;
-		}
-		onToggle();
-	}
-	return (
-		<div ref={row} className={cn('ai-work-row', open && 'is-open')}>
-			<div className={cn('ai-work-head', stuck && 'is-stuck')}>
-				<button type="button" className={cn('ai-work', going && 'is-going')} data-kind={kind} title={open ? t('收起过程') : t('展开过程')} aria-expanded={open} onClick={toggle}>
-					<span className="ai-work-icon">{!going && <Icon aria-hidden />}</span>
-					<Shimmer className="ai-work-text" text={text} active={going} />
-					{failed > 0 && <span className="ai-work-failed">{t('{count} 步失败', { count: failed })}</span>}
-					{!open &&
-						pictures.map((path) => (
-							<img key={path} className="ai-work-picture" src={pictureUrl(path)} alt="" />
-						))}
-					<span className="ai-work-more">›</span>
-					{stuck && <span className="ai-work-fold">{t('收起')}</span>}
-				</button>
-			</div>
-			{open && (
-				<div className="ai-work-body ai-steps" role="group" aria-label={t('过程')}>
-					<StepList run={run} going={going} />
-				</div>
-			)}
-		</div>
-	);
 }
 
 /** Within this of its end, the conversation is at its end (kept there as it grows). */
@@ -607,7 +432,7 @@ function Opening() {
 
 /**
  * What was said in the AI panel's conversation (AiPanel.tsx): its items in a virtual list (each drawn by Items.tsx), a
- * stretch of work folded into a row, the rail of what the author asked, the list of questions, pictures shown large.
+ * turn's work a reply (its capsule over a timeline of its steps, activity/), the rail of what the author asked, the list of questions, pictures shown large.
  */
 export function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, items } = state;
@@ -617,9 +442,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	/** Away from the end by more than a screen: ↓ to it; `fresh`, something came meanwhile. */
 	const [far, setFar] = useState<{ at: number } | null>(null);
 	const fresh = far !== null && items.length > far.at;
-	/** The stretches of work opened (by their first step). */
-	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-	/** Finished turns the author folded or opened (by what began each); the others: done ones folded, the rest open. */
+	/**
+	 * Turns the author folded or opened (by what began each); the others folded, but the one that went on while it was
+	 * looked at (`armed`, below). Each thing said anew folds all above it again, whatever was opened (codeg's fold epoch).
+	 */
 	const [turnsOpen, setTurnsOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
 	const [gallery, setGallery] = useState<Gallery | null>(null);
 	/** ⌘F's bar open (FindBar.tsx). */
@@ -629,7 +455,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
-	const rows = useMemo(() => laidOut(items, (id, otherwise) => turnsOpen.get(id) ?? otherwise), [items, turnsOpen]);
+	/**
+	 * The turn that went on while the conversation was looked at (codeg's armed round): open, and kept open once done
+	 * (it does not fold itself up as it ends) till something more is said. Turns of a conversation opened again: folded.
+	 */
+	const [armed, setArmed] = useState<string | null>(null);
+	const latestBegun = useMemo(() => items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null, [items]);
+	const rows = useMemo(() => laidOut(items, (id) => turnsOpen.get(id) ?? id === armed), [items, turnsOpen, armed]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
@@ -644,6 +476,14 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		return by;
 	}, [state.asides]);
 	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
+	const begun = useMemo(() => items.filter((item) => item.kind === 'user' && !item.steer).length, [items]);
+	// (Something said anew in this conversation, not another conversation opened: that has a fold of its own, below.)
+	const begunBefore = useRef({ id: conversation?.id, begun });
+	useLayoutEffect(() => {
+		const before = begunBefore.current;
+		if (before.id === conversation?.id && begun > before.begun) setTurnsOpen((now) => (now.size ? new Map() : now));
+		begunBefore.current = { id: conversation?.id, begun };
+	}, [begun, conversation?.id]);
 	/** What the author said, each by the row it is: the rail's marks (RAIL_LEAST of them or more). */
 	const marks = useMemo(
 		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
@@ -802,10 +642,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		if (id) goToItem(id);
 	}, [rows]);
 	function goToItem(id: string): void {
-		const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || row.attachments?.some((file) => file.id === id) : 'work' in row && row.work.some((item) => item.id === id)));
-		if (index < 0) {
+		const { index, folded } = rowOfItem(rows, id);
+		if (index < 0 || folded) {
 			// Of a turn folded: the turn opened, then gone to (once it is laid out again, below).
-			const turn = turnOf(items, id);
+			const turn = folded ?? turnOf(items, id);
 			if (turn && turnsOpen.get(turn) !== true) {
 				goingTo.current = id;
 				setTurnsOpen((now) => new Map(now).set(turn, true));
@@ -814,7 +654,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		}
 		const row = rows[index]!;
 		const item = 'item' in row && row.item.id === id ? row.item : null;
-		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
+		const inReply = 'reply' in row ? row.reply.items.find((entry) => entry.id === id) : undefined;
+		goTo(index, item?.kind === 'user' ? `.ai-user[data-said="${CSS.escape(id)}"]` : item?.kind === 'message' || inReply?.kind === 'message' ? `.ai-answer[data-item="${CSS.escape(id)}"]` : inReply ? `.ai-row[data-index="${index}"] [data-step-key="${CSS.escape(id)}"]` : `.ai-row[data-index="${index}"] > *`);
 	}
 	useEffect(() => {
 		if (scroller && root.current?.contains(scroller) && state.jumpToItem) goToItem(state.jumpToItem);
@@ -883,20 +724,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	// Another conversation shown (one of before, opened): none open, at its end (the list made anew for it, below).
 	useLayoutEffect(() => {
 		setFar(null);
-		setOpened(new Set());
 		setTurnsOpen(new Map());
+		setArmed(null);
 		setFinding(false);
 	}, [conversation?.id]);
-
-	/** A stretch opened or closed. */
-	function toggle(id: string): void {
-		setOpened((now) => {
-			const next = new Set(now);
-			if (now.has(id)) next.delete(id);
-			else next.add(id);
-			return next;
-		});
-	}
+	useLayoutEffect(() => {
+		if (conversation?.state === 'running' && latestBegun) setArmed(latestBegun);
+	}, [conversation?.state, latestBegun]);
 
 	return (
 		<div
@@ -956,10 +790,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					components={ROW_PARTS}
 					context={clock}
 					itemContent={(_, row) =>
-						'work' in row ? (
-							row.loose ? <WorkRow run={row.work} open={opened.has(row.work[0]!.id)} onToggle={() => toggle(row.work[0]!.id)} /> : <Steps run={row.work} />
-						) : 'head' in row ? (
-							<TurnHeadRow head={row.head} pictures={turnPictures(items, row.head.id)} onToggle={() => setTurnsOpen((now) => new Map(now).set(row.head.id, !row.head.open))} />
+						'reply' in row ? (
+							<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
 						) : 'switched' in row ? (
 							<SwitchRow line={row.switched} />
 						) : (
@@ -1038,8 +870,6 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						rows,
 						topRow: () => topRow.current,
 						leaveEnd: () => sticking.current?.leave(),
-						workOpen: (id) => opened.has(id) || rows.some((row) => 'work' in row && row.work[0]!.id === id && !row.loose),
-						openWork: (id) => setOpened((now) => new Set(now).add(id)),
 						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),
 					}}
 					onClose={() => setFinding(false)}

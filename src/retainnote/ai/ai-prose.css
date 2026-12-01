@@ -17,18 +17,18 @@
  * `h2 + *`), by the block's class (`is-heading`, `is-rule`), not :has(). Sizes from design.css's scale where it has them.
  */
 .ai-message {
-	--ai-prose-size: var(--retainnote-fs-body);
+	--ai-prose-size: var(--retainnote-fs-ui);
 	--ai-prose-leading: 1.7142857;
 	--ai-prose-gap: 1.1428571em;
 	--ai-prose-item: 0.2857143em;
 	--ai-prose-indent: 1.5714286em;
-	--ai-prose-h1: 20px;
-	--ai-prose-h2: 18px;
-	--ai-prose-h3: 16px;
-	--ai-prose-h4: var(--retainnote-fs-body);
-	--ai-prose-code: 12px;
+	--ai-prose-h1: var(--retainnote-fs-title);
+	--ai-prose-h2: 15px;
+	--ai-prose-h3: var(--retainnote-fs-body);
+	--ai-prose-h4: var(--retainnote-fs-ui);
+	--ai-prose-code: var(--retainnote-fs-caption);
 	--ai-prose-code-leading: 1.6666667;
-	--ai-prose-table: var(--retainnote-fs-ui);
+	--ai-prose-table: var(--retainnote-fs-caption);
 	/* The code's card: a little off the ground it is on (the panel's, the page's), solid, as its bar stays over the code. */
 	--ai-code-bg: color-mix(in srgb, rgb(var(--black)) 4%, var(--ai-log-bg, var(--surface)));
 	color: rgb(var(--gray-dark));
@@ -38,18 +38,18 @@
 }
 /* AI 问答, the conversation the page's width: Typography's base `prose`, ChatGPT's 16px. */
 .ai-pane.is-full .ai-message {
-	--ai-prose-size: var(--retainnote-fs-title);
+	--ai-prose-size: var(--retainnote-fs-body);
 	--ai-prose-leading: 1.75;
 	--ai-prose-gap: 1.25em;
 	--ai-prose-item: 0.5em;
 	--ai-prose-indent: 1.625em;
-	--ai-prose-h1: 24px;
-	--ai-prose-h2: 20px;
-	--ai-prose-h3: 18px;
-	--ai-prose-h4: var(--retainnote-fs-title);
-	--ai-prose-code: var(--retainnote-fs-body);
+	--ai-prose-h1: var(--retainnote-fs-heading);
+	--ai-prose-h2: var(--retainnote-fs-title);
+	--ai-prose-h3: 15px;
+	--ai-prose-h4: var(--retainnote-fs-body);
+	--ai-prose-code: var(--retainnote-fs-ui);
 	--ai-prose-code-leading: 1.7142857;
-	--ai-prose-table: var(--retainnote-fs-body);
+	--ai-prose-table: var(--retainnote-fs-ui);
 }
 
 /*

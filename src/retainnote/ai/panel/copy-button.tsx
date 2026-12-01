@@ -54,28 +54,6 @@ export function CopyAct({ label = t('复制'), copy }: { label?: string; copy: (
 }
 
 /**
- * The copy button beside a block of what a tool printed (or the command it ran): beside the block, not in it, so
- * selecting the block's text never takes the button's too (opencode's ConsoleCopy).
- */
-export function BlockCopy({ label, copy }: { label: string; copy: () => Promise<boolean> }) {
-	const { copied, onCopy } = useCopied(copy);
-	const said = copied ? t('已复制') : label;
-	return (
-		<button
-			type="button"
-			className={`ai-block-copy${copied ? ' is-copied' : ''}`}
-			aria-label={said}
-			title={said}
-			// The selection in the block kept as it is clicked.
-			onMouseDown={(event) => event.preventDefault()}
-			onClick={onCopy}
-		>
-			{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-		</button>
-	);
-}
-
-/**
  * A code block's copy button in drawn Markdown (ai-markdown.ts's `.ai-copy`, not React's): its icon a check and its
  * name 已复制 a moment once copied, as the others; its words beside the icon (an answer's code's bar), 已复制 too.
  */

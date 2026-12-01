@@ -1,114 +1,118 @@
 import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
 
-import { exitedOnly } from './tool-words.ts';
-
 /**
- * How a conversation is laid out in rows (Transcript.tsx): what is said as it is, each stretch of work (the items
- * between what is said) one row; over each finished turn's work, a row saying how it went, how long it took and how
- * many steps, which folds the turn to its answer (its work and what it said between the steps; after Open Vetta's
- * AgentMessageFold and codeg's CompletedTurnContent, both Apache-2.0: THIRD_PARTY_NOTICES.md); where the AI or its
- * model changed from the turn before, a line saying so. A turn done is folded till it is opened; one stopped or failed
- * is open till it is folded (what was cut off is what one wants to see). After DeepSeek Harness's conversation-nodes
- * README (MIT): a turn going on is not folded, nor one the author said something in between in after its work began;
- * a turn with no work has no such row.
+ * How a conversation is laid out in rows (Transcript.tsx): what is said as it is; a turn's work (its thoughts, tool
+ * calls, plan, the words it said between them, what it asked) one row, a reply, as codeg draws one (its
+ * CompletedTurnContent and message-list-view, Apache-2.0; THIRD_PARTY_NOTICES.md): a capsule saying what it did
+ * (执行过程 12 步 · 1 次失败 · 1 分钟 4 秒) over a timeline of its steps; its answer, the words after its last step, under
+ * it. The turn going on (and once done, till something more is said) shows its steps; the others are folded to the
+ * capsule and the answer, each opened again by its capsule (codeg's rounds: Transcript.tsx says which is open). A turn with nothing after its steps (stopped on a tool call) cannot be folded: there
+ * would be nothing left but the capsule. Where the AI or its model changed from the turn before, a line saying so.
  */
 
-/** Items that are work toward an answer (thinking, tools, the plan): a stretch of them is one row, opened where it is. */
+/** Items that are work toward an answer (thinking, tools, the plan). */
 export const WORK_KINDS = new Set(['thought', 'tool', 'plan']);
+/** Items drawn on a reply's timeline: its work, the words between its steps, what it asked, what was said of it. */
+const RAIL_KINDS = new Set(['message', 'thought', 'tool', 'plan', 'permission', 'question', 'notice', 'compaction']);
 
 type UserItem = Extract<ConversationItem, { kind: 'user' }>;
 type Attachment = Extract<ConversationItem, { kind: 'attachment' }>;
 
 /**
- * The row over a finished turn's work: what began it, its record, whether it can be folded, whether it is open; how
- * many steps it took (tool calls), how many of them failed.
+ * The capsule over a turn's steps: what began it, its record (none for a turn of before 2026-11-25), whether it is
+ * going on, whether it can be folded and is open.
  */
-export type TurnHead = { id: string; turn: TurnRecord; foldable: boolean; open: boolean; steps: number; failed: number };
+export type ReplyHead = { id: string; turn: TurnRecord | null; live: boolean; foldable: boolean; open: boolean };
+/** A reply's steps (its timeline): under a capsule, or, after something said in between, going on from the one above. */
+export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[] };
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
 type ItemRow = { item: ConversationItem; attachments?: Attachment[] };
-/**
- * A stretch of work: its steps shown as they are (a turn kept, going on or opened), or `loose`, folded into a line of
- * its own (said before turns were kept, 2026-11-25: no turn to fold it with).
- */
-export type WorkRow = { work: ConversationItem[]; loose?: true };
-export type Row = WorkRow | ItemRow | { head: TurnHead } | { switched: SwitchLine };
+export type Row = ItemRow | { reply: Reply } | { switched: SwitchLine };
 
-export const rowKey = (row: Row): string => ('work' in row ? row.work[0]!.id : 'item' in row ? row.item.id : 'head' in row ? `head:${row.head.id}` : `switched:${row.switched.id}`);
+export const rowKey = (row: Row): string => ('reply' in row ? `reply:${row.reply.key}` : 'item' in row ? row.item.id : `switched:${row.switched.id}`);
 
-/** Whether an item is of a turn's work: its steps, and subagents at work (each a row of its own). */
+/** Whether an item is of a turn's work. */
 const isWork = (item: ConversationItem) => WORK_KINDS.has(item.kind);
 
 /** What begins a turn: what the author said, not in between (插话). */
 const begins = (item: ConversationItem): item is UserItem => item.kind === 'user' && !item.steer;
 
 /**
- * The steps of these items that failed: tool calls that did, not one that ran and only exited other than 0, nor one the
- * author would not allow (its leave asked, answered no).
- */
-function failedSteps(own: ConversationItem[]): number {
-	const refused = new Set(own.flatMap((entry) => (entry.kind === 'permission' && entry.toolCallId && entry.options.find((option) => option.optionId === entry.chosen)?.kind.startsWith('reject') ? [entry.toolCallId] : [])));
-	return own.filter((item) => item.kind === 'tool' && item.status === 'failed' && !exitedOnly(item) && !refused.has(item.id)).length;
-}
-
-/**
- * The rows: `open(id, otherwise)` says whether the finished turn begun by `id` shows its work, as the author left it,
- * `otherwise` when they have not (done: folded; stopped or failed: open). Folded, a turn shows what it began with and
- * its answer: its work, what it said between the steps and the leave it asked for them are not laid out.
+ * The rows: `open(id, otherwise)` says whether the turn begun by `id` shows its steps, as the author left it,
+ * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds).
  */
 export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
 	const rows: Row[] = [];
-	// Where the next turn begins, after each item (one pass from the end: a long conversation laid out at each step).
-	const nextBegun = new Array<number>(items.length);
-	for (let at = items.length - 1, next = items.length; at >= 0; at -= 1) {
-		nextBegun[at] = next;
-		if (begins(items[at]!)) next = at;
-	}
+	const lastBegun = items.findLast(begins);
 	let before: TurnRecord | null = null;
-	/** Whether the turn's work is shown, and to where in it what is not work is hidden with it (folded). */
-	let shown = true;
-	let hiddenTo = -1;
-	/** Whether the turn the stretches are of is kept (said since 2026-11-25): its stretches shown as they are. */
-	let kept = false;
-	for (let at = 0; at < items.length; at += 1) {
-		const item = items[at]!;
-		if (begins(item)) {
-			const turn = item.turn;
-			// Another AI, or another model of it, than the turn before.
-			if (turn?.agent && before?.agent && (turn.agent.id !== before.agent.id || (turn.model?.value ?? '') !== (before.model?.value ?? ''))) {
-				rows.push({ switched: { id: item.id, agent: turn.agent.name, model: turn.model?.name ?? '' } });
-			}
-			if (turn) before = turn;
-			rows.push({ item });
-			shown = true;
-			hiddenTo = -1;
-			kept = Boolean(turn);
-			if (!turn?.endedAt) continue;
-			// Its items, to the next thing the author says to begin another.
-			const own = items.slice(at + 1, nextBegun[at]);
-			const first = own.findIndex(isWork);
-			if (first < 0) continue;
-			// Something said in between after its work began: its stretches shown as they are, not folded at once.
-			const between = own.slice(first).some((entry) => entry.kind === 'user' && entry.steer);
-			const foldable = !between;
-			const isOpen = !foldable || open(item.id, turn.ended === 'stopped' || turn.ended === 'failed');
-			rows.push({ head: { id: item.id, turn, foldable, open: isOpen, steps: own.filter((entry) => entry.kind === 'tool').length, failed: failedSteps(own) } });
-			shown = isOpen;
-			// Folded: what it said before its last step (between the steps) with them; its answer after them stays.
-			hiddenTo = shown ? -1 : at + 1 + own.findLastIndex(isWork);
-			continue;
+	let at = 0;
+	// Said before any turn (a conversation gone on from another): its work as a timeline of its own, open.
+	const first = items.findIndex(begins);
+	layTurn(rows, items.slice(0, first < 0 ? items.length : first), null, open);
+	at = first < 0 ? items.length : first;
+	while (at < items.length) {
+		const item = items[at] as UserItem;
+		let next = at + 1;
+		while (next < items.length && !begins(items[next]!)) next += 1;
+		const turn = item.turn;
+		// Another AI, or another model of it, than the turn before.
+		if (turn?.agent && before?.agent && (turn.agent.id !== before.agent.id || (turn.model?.value ?? '') !== (before.model?.value ?? ''))) {
+			rows.push({ switched: { id: item.id, agent: turn.agent.name, model: turn.model?.name ?? '' } });
 		}
-		// Folded: its steps (not subagents: what they found is what was waited for), the leave it asked for them
-		// (answered), what it said before its last step.
-		if (!shown && ((isWork(item) && !(item.kind === 'tool' && item.subagents)) || (item.kind === 'permission' && Boolean(item.chosen)) || (item.kind === 'message' && at < hiddenTo))) continue;
-		const last = rows.at(-1);
-		// Subagents at work: in the conversation, not folded in with the steps.
-		if (!isWork(item) || (item.kind === 'tool' && item.subagents)) rows.push({ item });
-		else if (last && 'work' in last) last.work.push(item);
-		else rows.push(kept ? { work: [item] } : { work: [item], loose: true });
+		if (turn) before = turn;
+		rows.push({ item });
+		layTurn(rows, items.slice(at + 1, next), { user: item, latest: item === lastBegun }, open);
+		at = next;
 	}
 	return placeAttachments(rows);
+}
+
+/** A turn's own items laid out: its steps (and what is said among them) a reply's timeline, its answer after. */
+function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean) => boolean): void {
+	const lastWork = own.findLastIndex(isWork);
+	if (lastWork < 0) {
+		for (const item of own) rows.push({ item });
+		return;
+	}
+	const turn = begun?.user.turn ?? null;
+	const live = Boolean(turn && !turn.endedAt);
+	// Going on, all of it is on the timeline (its words after a step may be its answer or one more step: not known
+	// yet); done, its words after its last step are its answer, under the timeline.
+	// (The leave asked for a step, and a question, after its last step: of the timeline still, said on its row.)
+	const lastAsked = own.findLastIndex((item) => item.kind === 'permission' || item.kind === 'question');
+	const spanEnd = live ? own.length : Math.max(lastWork, lastAsked) + 1;
+	const span = own.slice(0, spanEnd);
+	const after = own.slice(spanEnd);
+	const between = span.some((item) => item.kind === 'user' && item.steer);
+	const answered = after.some((item) => item.kind === 'message' && item.text.trim());
+	const foldable = Boolean(begun) && !between && (live || answered);
+	const isOpen = !foldable || open(begun!.user.id, begun!.latest);
+	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen } : null;
+	if (!isOpen) {
+		// Folded: the capsule (its steps kept with it, to count and to find), what is not of the timeline after it.
+		rows.push({ reply: { key: head!.id, head, items: span.filter((item) => RAIL_KINDS.has(item.kind)) } });
+		for (const item of span) if (!RAIL_KINDS.has(item.kind)) rows.push({ item });
+	} else {
+		let segment: Reply | null = null;
+		let headed = false;
+		for (const item of span) {
+			if (RAIL_KINDS.has(item.kind)) {
+				if (!segment) {
+					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [] };
+					headed = true;
+					rows.push({ reply: segment });
+				}
+				segment.items.push(item);
+			} else {
+				// Something said in between, a file: the timeline goes on under it.
+				segment = null;
+				rows.push({ item });
+			}
+		}
+	}
+	for (const item of after) rows.push({ item });
 }
 
 /** Keep live output visible. Once a turn ends, put its files beneath its last answer, when it has one. */
@@ -169,4 +173,15 @@ export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnR
 	}
 	close();
 	return ended;
+}
+
+/**
+ * The row an item is drawn in: its own, or the reply whose timeline it is on; `folded`, that reply is folded (the turn
+ * that began it, to be opened first). -1: in none (said before turns were laid out so).
+ */
+export function rowOfItem(rows: Row[], id: string): { index: number; folded: string | null } {
+	const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || Boolean(row.attachments?.some((file) => file.id === id)) : 'reply' in row && row.reply.items.some((item) => item.id === id)));
+	const row = rows[index];
+	const folded = row && 'reply' in row && row.reply.head && !row.reply.head.open ? row.reply.head.id : null;
+	return { index, folded };
 }

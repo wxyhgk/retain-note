@@ -95,7 +95,7 @@ test('perf: a long conversation opened, scrolled, switched, found in; typing whi
 	note('scroll-wheel', await stopFrames(page));
 
 	// A turn's work opened and scrolled within (the sticky row, the capped boxes).
-	const head = pane(page).locator('.ai-turn-head').last();
+	const head = pane(page).locator('.activity-capsule-label').last();
 	if (await head.count()) {
 		await startFrames(page);
 		const began = Date.now();

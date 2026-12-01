@@ -209,14 +209,14 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 思考
-- **怎么用**：AI 正在思考时，一行「正在思考」（光扫过），下面一个三行高的小窗滚动显示最新的几行、上下渐隐；想完收成一行「思考了 12 秒」，点开看全文。2026-11-30 以前的对话没记下想了多久，写「思考 · 它在想什么」。
-- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Thought`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）、`live-title.ts`；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
-### 每一轮的标题行
-- **怎么用**：每一轮做完，整轮的过程收成一行「✓ 已完成 · 1分3秒 · 8 步」（绿勾；「已停止」灰、「失败」红；有步骤失败时后面红字「1 步失败」；看过图的，后面带小图），只露出答案，点它展开看每一步（中间说的话也回来）、再点收起。做完的一轮默认收着；停下、出错的一轮默认开着（看得到断在哪）。子代理的卡片不收。还在做时每一步边做边出现，最后一行是转圈的「正在做 · 12秒」。
-- **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`；照 Open Vetta 的 AgentMessageFold、codeg 的 ActivityHeader）、`turn-layout.ts`
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`
+### 每一轮的执行过程（照 codeg）
+- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮开着（做完也不自己收起），你再说一句话，上面的都收成胶囊、只露出回答；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。
+- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（说话时收起以前的）、`TurnChrome.tsx`（`RunningClock`）
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
 - **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
@@ -270,40 +270,40 @@
 
 ## AI 做事的过程
 
-### 每一步一行
-- **怎么用**：AI 干活的每一步一行：前面是表示类型的图标（思考、读、改文件、新建文件、运行、搜索、网页、计划、子代理……），后面是很短的说明（文件名、命令本身用等宽字、搜的词），右边小灰字是用时、改动的 +N −M（绿/红）或者没顺利做完时的一个词；正在做的那一步右边转圈、字上有光扫过、用时一秒一秒往上数。一轮里的步骤直接列出来，不用先点开；一长串步骤正在做时放在一个固定高度的框里跟到最新。2026-11-25 以前（没记下一轮的）对话，两次回答之间的过程还是收成一行灰字，比如「改了 index.md · 运行了 2 个命令 · 读了 8 个文件」，点开看每一步。
-- **代码**：`src/retainnote/ai/panel/step-visuals.ts`（图标和说明，照 codeg 的 step-visuals、Open Vetta 的 parse-tool）、`Transcript.tsx`（`Steps`、`WorkRow`）、`step-groups.ts`、`work-label.ts`、`Shimmer.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`；`tests/ai-step-visuals.test.ts`
+### 每一步一行（照 codeg）
+- **怎么用**：每一步一行，左边是竖线上的圆环，里面是表示类型的图标（灯泡思考、文件读取、放大镜搜索、地球抓取网页、>_ 命令、笔改文件、扳手其他工具、清单计划、机器人子代理）；后面是灰字的动作和它对着什么：「读取 src/a.ts」「抓取 linux.do/t/…」（等宽）、「命令 跑一下测试」（AI 自己的说明，没有就是命令本身）、「编辑 src/panel.ts」；其他工具是粗一点的等宽名字加参数。右边一条虚线拉到小字：+3 −1（绿红）、跑久了的用时、「已批准一次」、没顺利做完的一个词（红「失败」、红「命令不存在」、灰「无匹配」「已中断」、黄「等你处理」）。圆环：做完淡灰、在做一段弧在转、失败红圈、等你黄圈。AI 在步骤之间说的话也在时间线上，竖线上一个小灰点，正文颜色。
+- **代码**：`src/retainnote/ai/panel/activity/`（`rows.tsx`、`activity-row.tsx`、`rail-icon.tsx`、`step-visuals.tsx`、`model.ts`）、`ai-panel.css` 的 `.activity-*`
+- **测试**：`tests/e2e/ai-panel.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 点开一步看细节
-- **怎么用**：点一步（鼠标移上去才出现 ›）看它的细节：命令和输出（各有复制按钮，网址能点），改文件看加了和删了的行，读的图。顺利做完的不写字；等你允许的写黄色「等待」，失败的图标和「失败」是红的，你拒绝的写灰色「已拒绝」，停下时没做完的写灰色「已中断」，退出码不是 0 但不算失败的（grep 没找到）写成灰色「退出码 1」「没找到」。你回答过的「要不要允许」也是一行。
-- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`tool-output.ts`、`tool-words.ts`
+- **怎么用**：点一行（鼠标移上去才出现 ›）在它下面展开一个圆角框：命令先写 `$ 命令`（命令短的直接是输出），再是输出（网址能点），底下「N 行」和「复制命令」「复制输出」；改文件看加了和删了的行；其他工具看参数和结果；读的图。失败的步骤自己展开，框是浅红的，里面是错误原文（后来重做成功的不自己展开）；等你允许过的那一步也一直开着。正在运行的命令折着时下面露出最后三行，跑过 10 秒右边一个走着的钟。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`、`activity/detail-box.tsx`、`activity/disclosure-store.ts`（开着关着记在外面，滚走再回来不变）、`tool-output.ts`、`tool-words.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
-### 连着的同类步骤并成一行
-- **怎么用**：连着读的几个文件并成一行「读了 5 个文件」，后面灰字是文件名；连着的搜索「搜索了 3 次」、查网页「查了 2 个网页」也这样，点开是每一次。
-- **代码**：`src/retainnote/ai/panel/read-groups.ts`（`kindGroups`）、`ToolItems.tsx`（`GroupRow`）
-- **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
+### 连着的同类步骤并成一行（照 codeg）
+- **怎么用**：连着的读取、搜索、抓取并成一行「查看 4 个文件，1 次搜索」，连着的命令并成「运行了 3 条命令 · 全部通过」（有失败的写红字「N 条失败」）；点开是每一步，挂在一条虚线上，最后「收起」。正在做的那一组折着时，下面露出正在做的那一步。
+- **代码**：`src/retainnote/ai/panel/activity/model.ts`（`groupActivitySteps`）、`activity/rows.tsx`（`ExploreGroupRow`、`CommandGroupRow`）
+- **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 计划
-- **怎么用**：AI 列的计划做一项勾一项（做完绿勾、正在做实心圈），标题旁写着做了几项「1/3」，更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
-- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
+- **怎么用**：AI 列的计划在时间线上是一行「更新了计划 · 正在做的那一项 … 1/3」，点开看全部（正在定的时候自己开着）：做一项勾一项（做完绿勾、正在做实心圈），更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`PlanRow`）、`ToolItems.tsx`（`Plan`）、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/chat-list-status.spec.ts`
 
 ### 子代理
-- **怎么用**：AI 派出去的子代理单独一张卡片（一轮收起时也留着），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。（只有 RetainNote 里跑的 pi 有。）
+- **怎么用**：AI 派出去的子代理是时间线上的一张卡片（竖线上一个机器人圆环），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。（只有 RetainNote 里跑的 pi 有。）
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
 - **测试**：`tests/e2e/ai-subagents.spec.ts`
 
 ### 没做完的步骤标「已中断」
-- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）标成灰色的「已中断」，不会一直转圈；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
-- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
+- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）右边写灰色的「已中断」，圆环变成虚线、不再转；胶囊上写「N 次中断」；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
+- **代码**：`src/retainnote/ai/panel/activity/model.ts`（`toolStatus`）、`activity/step-visuals.tsx`
 - **测试**：`tests/e2e/ai-subagents.spec.ts`
 
 ## AI 问你的
 
 ### 要不要允许
-- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话里那里留一行「在输入框上方等你回答」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
+- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话的时间线上那一步圆环变黄、写「等你处理」，下面留一行「在输入框上方等你回答」。回答过后那一步右边写「已批准一次」「总是允许」或「已拒绝」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
@@ -364,7 +364,7 @@
 ## 回答里的内容
 
 ### 回答的排版（照 ChatGPT）
-- **怎么用**：回答像 ChatGPT 网页版那样排：侧栏里 14px、行高 1.71，「AI 问答」整页 16px、行高 1.75；段落、列表项之间有固定的空，标题 600 粗、上面空得多下面空得少，列表的序号和圆点是灰的，嵌套列表缩进；行内代码淡底小圆角；链接带下划线。代码块是一张圆角卡片：顶上一条写着语言（没写是「代码」）、右边「复制」（复制好了变「已复制」），往下滚时这条停在顶上；代码按语言上色（浅色、深色各一套，和博客的一样），长的一行横着滚。表格是一张圆角卡片：表头淡底加粗、行之间细线，短的格子不折行、长的折成一段，比面板宽就在卡片里横着滚（右上角照旧能复制成 Markdown、CSV、TSV）。引用左边一条竖线、灰字；分割线一条细线。
+- **怎么用**：回答像 ChatGPT 网页版那样排：侧栏里 13px、行高 1.71，「AI 问答」整页 14px、行高 1.75（作者要比 ChatGPT 小一号）；段落、列表项之间有固定的空，标题 600 粗、上面空得多下面空得少，列表的序号和圆点是灰的，嵌套列表缩进；行内代码淡底小圆角；链接带下划线。代码块是一张圆角卡片：顶上一条写着语言（没写是「代码」）、右边「复制」（复制好了变「已复制」），往下滚时这条停在顶上；代码按语言上色（浅色、深色各一套，和博客的一样），长的一行横着滚。表格是一张圆角卡片：表头淡底加粗、行之间细线，短的格子不折行、长的折成一段，比面板宽就在卡片里横着滚（右上角照旧能复制成 Markdown、CSV、TSV）。引用左边一条竖线、灰字；分割线一条细线。
 - **代码**：`src/retainnote/ai/ai-prose.css`（数值照 Tailwind Typography 的 `prose-sm` / `prose`，代码块和表格的卡片照 codeg）、`src/retainnote/ai/ai-streamdown.tsx`（`Code`、`rehypeAnswer` 标出长格子、`splitBlocks` 标出标题和分割线的块）、`src/retainnote/ai/code-highlight.ts`（按语言上色，用编辑器的 CodeMirror 语言）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（an answer laid out to be read，假 AI 的「排版样张」）
 
