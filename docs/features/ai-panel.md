@@ -346,18 +346,23 @@
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
-### 回答按块拖进文章
-- **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」，拖到文章里就放在那里，点一下放在光标处。
-- **代码**：`src/retainnote/ai/ai-markdown.ts`、`src/retainnote/ai/panel/item-base.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+### 回答按块拖进文章、复制
+- **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」：拖到文章里就放在那里；点一下这一块被选中（淡蓝底，和文章里选中的块一样），下面弹出菜单「复制」「插入到页面」（放在光标处）。选中时按 ⌘C 也复制这一块。复制的是它的 Markdown，带着 RetainNote 自己的剪贴板格式：贴进文章还是原来的块（代码带语言、公式是公式）。
+- **代码**：`src/retainnote/ai/ai-streamdown.tsx`（`AnswerBlock`）、`src/retainnote/ai/panel/selection-copy.ts`（`copyAs`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+
+### 复制回答里的公式
+- **怎么用**：鼠标移到回答里的公式上（独立的、行内的都行），公式右上方出一个小复制按钮；点了复制它的 TeX：纯文本是 `$…$`、`$$…$$`，贴进 Word 是能编辑的公式，贴回文章是公式（贴进公式块的源码里只有 TeX）。按钮变成勾、写「已复制」一会儿，不弹提示。
+- **代码**：`src/retainnote/ai/panel/FormulaCopy.tsx`、`src/retainnote/ai/panel/selection-copy.ts`（`formulaCopy`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`
 
 ### 复制选中的一段回答
-- **怎么用**：在回答里选中一段按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑；只选表格里几格，贴进 Excel 是一张表。
-- **代码**：`src/retainnote/ai/panel/selection-copy.ts`
-- **测试**：`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：在回答里选中一段，点上面工具条最前面的「复制」或按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑，贴进文章还原成块；只选表格里几格，贴进 Excel 是一张表。三击选一段（选区会跑到这一段后面）、从你问的话一直选到回答里，也一样（你问的话是原样的字）。「复制」点了变「已复制」一会儿。
+- **代码**：`src/retainnote/ai/panel/selection-copy.ts`（`saidPart`、`copyPayload`）、`src/retainnote/ai/panel/Transcript.tsx`（`SelectionCopy`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 引用回答里的一段
-- **怎么用**：在回答里选中几个字，上面出「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
+- **怎么用**：在回答里选中几个字，上面出「复制」「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`offerQuote`）、`Composer.tsx`（引用）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 

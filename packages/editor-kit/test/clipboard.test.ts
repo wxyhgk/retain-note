@@ -76,4 +76,6 @@ test('one block of code or one formula copied is its code, its TeX (pasted into 
 	assert.equal(codeOfCopied({ from: null, markdown: '$$\n\\frac{p}{q}\n$$\n' }), '\\frac{p}{q}');
 	assert.equal(codeOfCopied({ from: null, markdown: '```smiles\nCCO\n```\n\n后面一段' }), null);
 	assert.equal(codeOfCopied({ from: null, markdown: '## 标题' }), null);
+	// A formula in a line, copied (an AI's answer's button): its TeX too.
+	assert.equal(codeOfCopied({ from: null, markdown: '$a+b$' }), 'a+b');
 });

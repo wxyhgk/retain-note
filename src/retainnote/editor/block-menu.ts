@@ -1,5 +1,6 @@
 import { blockMenuAPI } from '@milkdown/crepe/feature/block-edit';
 import { editorViewCtx } from '@milkdown/kit/core';
+import { showCopied } from '../ai/panel/copy-button';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { keymap } from '@milkdown/prose/keymap';
 import { TextSelection } from '@milkdown/prose/state';
@@ -258,6 +259,9 @@ export function buildToolbarTurn(builder: ToolbarBuilder): void {
 const ASK_ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>';
 
+const COPY_ICON =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path style="fill: none" d="M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><path style="fill: none" d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+
 const CLEAR_ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/></svg>';
 /** The marks 清除格式 takes off: how the words are set, not where they link to. */
@@ -278,6 +282,31 @@ export function buildToolbarClear(builder: ToolbarBuilder): void {
 				if (type) tr.removeMark(from, to, type);
 			}
 			if (tr.docChanged) view.dispatch(tr);
+		},
+	});
+}
+
+/**
+ * 复制 in the toolbar over selected text: copied as ⌘C copies it (its Markdown, HTML with formulas as MathML, the
+ * RetainNote's own kind: clipboard/serializer.ts, paste-files.ts), the button a check and 已复制 a moment, no toast.
+ */
+export function buildToolbarCopy(builder: ToolbarBuilder): void {
+	builder.getGroup('function').addItem('copy', {
+		icon: COPY_ICON,
+		label: t('复制'),
+		active: () => false,
+		onRun: (ctx) => {
+			const view = ctx.get(editorViewCtx);
+			if (view.state.selection.empty) return;
+			view.focus();
+			let copied = false;
+			try {
+				copied = document.execCommand('copy');
+			} catch {
+				copied = false;
+			}
+			const button = document.querySelector<HTMLElement>('.milkdown-toolbar [data-toolbar-item="copy"]');
+			if (copied && button) showCopied(button);
 		},
 	});
 }

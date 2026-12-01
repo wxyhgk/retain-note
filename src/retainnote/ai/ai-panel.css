@@ -107,6 +107,17 @@
 .ai-block-handle::before { display: block; width: 100%; height: 100%; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; }
 .ai-block:hover > .ai-block-handle, .ai-block-handle:focus-visible { opacity: 1; }
 .ai-block-handle:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-block-handle[aria-expanded='true'], .ai-block.is-picked > .ai-block-handle { opacity: 1; }
+/* Where the handle's menu opens: under the handle (the handle is dragged, not the menu's trigger). */
+.ai-block-anchor { position: absolute; top: 22px; left: -16px; width: 1px; height: 1px; pointer-events: none; }
+/* A block picked by its handle: selected whole, shown as the article's blocks selected are (blocks.css, .pm-block-range). */
+.ai-block.is-picked::after { position: absolute; inset: 0 -4px; z-index: 0; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select); content: ''; pointer-events: none; }
+.ai-block.is-picked::selection, .ai-block.is-picked *::selection { background: transparent; }
+/* A formula's copy button, over the formula pointed at (FormulaCopy.tsx). */
+.ai-math-copy { position: fixed; z-index: 60; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-math-copy:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-math-copy.is-copied { color: rgb(var(--black)); }
+.ai-math-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-block:hover { border-radius: var(--retainnote-radius-xs); background: var(--retainnote-card); }
 .ai-block.is-dragged { opacity: 0.5; }
 /* Under what the AI said, always there (found without a pointer); under what the author said, as the pointer rests on it. */
@@ -467,7 +478,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-user-quote { max-width: 88%; margin-bottom: 2px; color: rgb(var(--gray)); }
 /* Over what is selected of an answer: 引用 and 问问. */
 .ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: 2px; padding: 2px; transform: translateX(-50%); border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
-.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-selection-bar > button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; height: var(--retainnote-h-sm); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-selection-bar > button:hover { background: var(--retainnote-hover); }
 .ai-selection-bar svg { width: 14px; height: 14px; }
 

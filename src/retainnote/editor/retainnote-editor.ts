@@ -27,7 +27,7 @@ import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 import 'katex/contrib/mhchem';
 import { linkPath } from '../files/article-files';
-import { blockFeelPlugins, buildBlockMenu, buildToolbarAsk, buildToolbarClear, buildToolbarTurn } from './block-menu';
+import { blockFeelPlugins, buildBlockMenu, buildToolbarAsk, buildToolbarClear, buildToolbarCopy, buildToolbarTurn } from './block-menu';
 import { filesNamed } from '@blog/document/files-named.ts';
 import { headingSection } from './split-section';
 import type { FileClick } from '../files/file-open';
@@ -798,6 +798,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 						buildToolbarTurn(builder);
 						buildToolbarMarks(builder);
 						buildToolbarAnnotate(builder);
+						buildToolbarCopy(builder);
 						buildToolbarClear(builder);
 						buildToolbarAsk(builder, () => host.askAI());
 					},

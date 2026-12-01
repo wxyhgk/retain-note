@@ -799,12 +799,14 @@ test('what the AI says is blocks: each dragged into the article, or clicked in w
 	await blocks.nth(1).hover();
 	await blocks.nth(1).locator('.ai-block-handle').dragTo(editor(page).locator('p', { hasText: '结尾段落' }));
 	await expect(formulas).toHaveCount(before + 1);
-	// The list's second item clicked in, where the caret is: on a new line after that paragraph.
+	// The list's second item put in from its handle's menu, where the caret is: on a new line after that paragraph.
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
 	await blocks.nth(3).hover();
 	await blocks.nth(3).locator('.ai-block-handle').click();
+	// Its handle's menu: 插入到页面.
+	await page.getByRole('menuitem', { name: '插入到页面' }).click();
 	await expect(editor(page).locator('li', { hasText: '要点二' })).toHaveCount(1);
 	await expect(editor(page).locator('li', { hasText: '要点一' })).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+s');
@@ -1150,6 +1152,7 @@ test('the plugins’ blocks in an answer are drawn as in the editor, and put in 
 	await page.keyboard.press('Enter');
 	await picture.hover();
 	await picture.locator('.ai-block-handle').click();
+	await page.getByRole('menuitem', { name: '插入到页面' }).click();
 	const shown = editor(page).locator('img[alt="势能曲线"]');
 	await expect.poll(() => shown.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth).catch(() => 0)).toBeGreaterThan(0);
 	expect(fixtureHas('img/plot.png')).toBe(true);
