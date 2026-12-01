@@ -58,7 +58,7 @@ function decodeNoteCursor(cursor, query) {
 		if (value.version !== 1 || value.query !== queryHash || !Number.isInteger(value.offset) || value.offset < 0 || value.offset >= 10_000) throw new Error();
 		return value.offset;
 	} catch {
-		throw Object.assign(new RetainNoteOpsError('搜索游标无效或不属于当前 query'), { statusCode: 400, code: 'INVALID_CURSOR' });
+		throw Object.assign(new RetainNoteOpsError(t('搜索游标无效或不属于当前 query')), { statusCode: 400, code: 'INVALID_CURSOR' });
 	}
 }
 
@@ -158,9 +158,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	};
 	const noteUriOf = (slug, source) => `note://${noteIdOf(source) ?? slug}`;
 	const slugOfNoteUri = async (uri) => {
-		if (typeof uri !== 'string' || !uri.startsWith('note://') || uri.length > 200) throw new RetainNoteOpsError('笔记 URI 无效');
+		if (typeof uri !== 'string' || !uri.startsWith('note://') || uri.length > 200) throw new RetainNoteOpsError(t('笔记 URI 无效'));
 		const id = uri.slice('note://'.length);
-		if (!id || id.includes('/') || id.includes('?') || id.includes('#')) throw new RetainNoteOpsError('笔记 URI 无效');
+		if (!id || id.includes('/') || id.includes('?') || id.includes('#')) throw new RetainNoteOpsError(t('笔记 URI 无效'));
 		const all = await pages();
 		const bySlug = all.find((page) => page.slug === id);
 		if (bySlug) return id;
@@ -168,7 +168,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const { source } = await articles.read(page.slug);
 			if (noteIdOf(source) === id) return page.slug;
 		}
-		throw Object.assign(new RetainNoteOpsError('找不到这篇笔记'), { statusCode: 404, code: 'NOT_FOUND' });
+		throw Object.assign(new RetainNoteOpsError(t('找不到这篇笔记')), { statusCode: 404, code: 'NOT_FOUND' });
 	};
 	const noteRecord = async (slug) => {
 		const page = await articles.read(slug);
@@ -299,7 +299,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** Search results with stable URIs for pages made through the notes MCP API. */
 		async searchNotes({ query, limit = 30, cursor }) {
 			if (typeof query !== 'string' || !query.trim() || query.length > 2000) {
-				throw Object.assign(new RetainNoteOpsError('搜索 query 必须是 1 到 2000 个字符'), { statusCode: 400, code: 'INVALID_QUERY' });
+				throw Object.assign(new RetainNoteOpsError(t('搜索 query 必须是 1 到 2000 个字符')), { statusCode: 400, code: 'INVALID_QUERY' });
 			}
 			const offset = cursor ? decodeNoteCursor(cursor, query) : 0;
 			const pageSize = Math.max(1, Math.min(Number.isInteger(limit) ? limit : 30, 100));
@@ -328,14 +328,14 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		async createNote({ title, body = '', parent, description, tags, id, requestDigest }) {
 			const stableId = id ?? randomUUID();
-			if (typeof stableId !== 'string' || !NOTE_ID.test(stableId)) throw new RetainNoteOpsError('笔记 ID 无效');
+			if (typeof stableId !== 'string' || !NOTE_ID.test(stableId)) throw new RetainNoteOpsError(t('笔记 ID 无效'));
 			const parentSlug = parent ? await slugOfNoteUri(parent) : '';
 			for (const page of await pages()) {
 				const source = (await articles.read(page.slug)).source;
 				if (noteIdOf(source) !== stableId) continue;
 				const savedDigest = parseArticleSource(source).frontmatter?.retainnoteCreateDigest;
 				if (requestDigest && savedDigest !== requestDigest) {
-					throw Object.assign(new RetainNoteOpsError('幂等键已用于创建另一篇笔记'), { statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+					throw Object.assign(new RetainNoteOpsError(t('幂等键已用于创建另一篇笔记')), { statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
 				}
 				return noteRecord(page.slug);
 			}
