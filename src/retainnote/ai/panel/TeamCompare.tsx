@@ -9,7 +9,7 @@ import { AgentLogo } from '../logos/AgentLogo';
 import { ItemsContext, Markdown, useItems, useTeam } from './item-base';
 import { lasted } from './tool-words';
 import { costText, shortTokens } from './turn-words';
-import { delegationTokens, TroubleMark, TroubleSaid } from './TeamCard';
+import { delegationTokens, OutputFolder, TroubleMark, TroubleSaid } from './TeamCard';
 import { delegationTrouble, latestTries } from './team';
 
 /**
@@ -133,6 +133,7 @@ export function TeamCompare({ turn }: { turn: string }) {
 									<span>{t('接着聊')}</span>
 								</button>
 							)}
+							{column.record && <OutputFolder record={column.record} name={column.name} className="ai-compare-open ai-compare-output" />}
 							{column.child && (
 								<button type="button" className="ai-compare-open" title={t('打开它的对话')} aria-label={t('打开 {name} 的对话', { name: column.name })} onClick={() => actions.openConversation(column.child!)}>
 									<MessageSquare aria-hidden />

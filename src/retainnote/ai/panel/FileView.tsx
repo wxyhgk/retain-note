@@ -9,6 +9,7 @@ import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { useStore, type Store } from '../../common/store';
 import { chatFileRawUrl, chatFileRoots, readChatFile, revealChatFile, type ChatFile } from '../../api/chat-files';
+import { RetainNoteApiError } from '../../api/http';
 import { useFileLines } from '../code-highlight';
 import { Diff, Markdown, useItems } from './item-base';
 import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest } from './file-view-state';
@@ -36,6 +37,9 @@ const SIDE_BY_SIDE = 760;
 const LINES_SHOWN = 20_000;
 
 type Mode = 'diff' | 'file' | 'drawn';
+
+/** Where a 子 AI writes (delegation-tools.mjs): ai/delegations/<id>/. */
+const DELEGATION_FOLDER = /(?:^|\/)ai\/delegations\/[^/]+\/?$/u;
 
 /** The roots, asked once (paths said from the notes). */
 let asked = false;
@@ -85,6 +89,7 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			const diff = tool?.kind === 'tool' ? diffOf(tool, written.path, conversation.cwd) : null;
 			if (diff) request.diff = diff;
 			if (target.dataset.fileChanges) request.changes = target.dataset.fileChanges;
+			if (target.dataset.fileChangesOf) request.changesOf = target.dataset.fileChangesOf;
 			openFileView(request, { push: Boolean(target.closest('.ai-file-view')) });
 		};
 		const click = (event: MouseEvent) => {
@@ -191,10 +196,15 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 				// A page's Markdown drawn as the page is (its words), unless lines were asked for.
 				if (!canDiff && found.kind === 'text' && /\.(?:md|markdown)$/iu.test(found.path) && !request.lines && found.page?.path === 'index.md') setMode('drawn');
 			},
-			(error: unknown) => live && setFailed(error instanceof Error ? error.message : String(error)),
+			(error: unknown) => {
+				if (!live) return;
+				// A 子 AI's folder (ai/delegations/<id>/) not there: it wrote nothing.
+				const missing = error instanceof RetainNoteApiError && error.code === 'missing';
+				setFailed(missing && DELEGATION_FOLDER.test(request.path) ? t('还没写任何文件') : error instanceof Error ? error.message : String(error));
+			},
 		);
 		if (request.changes)
-			actions.changeOf(request.changes, request.path).then(
+			actions.changeOf(request.changes, request.path, request.changesOf ?? undefined).then(
 				(change) => {
 					if (!live) return;
 					setChangeRead(true);

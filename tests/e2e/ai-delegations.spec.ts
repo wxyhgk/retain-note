@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
@@ -413,4 +413,43 @@ test('any AI delegates, not only pi: the Claude stand-in hands a task to the pi 
 	await expect(view(page).locator('.ai-message').last()).toContainText('子 AI 说：结论：');
 	await expect(view(page).locator('.ai-message').last()).toContainText('甲方案');
 	await expect(view(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+});
+
+test('a 子 AI that may write, done: its output folder (ai/delegations/<id>/) opened in the file view; none written yet, said so; its change looked at beside', async ({ page, request }) => {
+	const name = `out-${randomUUID().slice(0, 8)}.md`;
+	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
+	try {
+		await openChats(page);
+		const parent = await begin(page, '整段 先说一句');
+		await delegate(request, parent, [{ id: 'pi' }], `子任务写文件 ${name}：乙方案更好`, false);
+		await delegate(request, parent, [{ id: 'claude' }], '子任务 只读看看', true);
+		const writer = teamRow(page, 'pi');
+		await expect(writer).toHaveAttribute('data-status', 'completed');
+		// One that only reads has no folder of its own.
+		await expect(teamRow(page, 'Claude').locator('.ai-team-output')).toHaveCount(0);
+		const folder = writer.getByRole('button', { name: '打开 pi 的输出文件夹' });
+		const id = (await writer.getAttribute('data-delegation'))!;
+		await expect(folder).toHaveAttribute('title', `打开它的输出文件夹（ai/delegations/${id}/）`);
+		await folder.click();
+		const fileView = page.locator('.ai-file-view');
+		await expect(fileView.locator('.ai-file-note')).toHaveText('还没写任何文件');
+		await page.keyboard.press('Escape');
+		// Written there: listed, and a file of it opened.
+		mkdirSync(join(blog, 'ai', 'delegations', id), { recursive: true });
+		writeFileSync(join(blog, 'ai', 'delegations', id, 'report.md'), '# 报告\n\n乙方案更好。\n');
+		await folder.click();
+		await expect(fileView.locator('.ai-file-entry-name')).toHaveText(['report.md']);
+		await fileView.locator('.ai-file-entry').click();
+		await expect(fileView.locator('.ai-file-code')).toContainText('乙方案更好');
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await expect(fileView).toHaveCount(0);
+		// What it changed (its own conversation's turn), looked at beside.
+		await writer.locator('.ai-team-changed').click();
+		await writer.getByRole('button', { name: `查看 ${name}` }).click();
+		await expect(fileView.locator('.ai-diff-line.is-added').first()).toContainText('乙方案更好');
+	} finally {
+		rmSync(join(blog, name), { force: true });
+		rmSync(join(blog, 'ai'), { recursive: true, force: true });
+	}
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { Ban, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Columns3, Gauge, KeyRound, LogIn, MessageSquare, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Sparkles, Square, Timer, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { Ban, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Columns3, Folder, Gauge, KeyRound, LogIn, MessageSquare, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Sparkles, Square, Timer, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -255,6 +255,20 @@ export function TroubleSaid({ record, trouble, retrying }: { record: Delegation;
 	);
 }
 
+/**
+ * Where a 子 AI that may write wrote (ai/delegations/<id>/, from where the AIs work: delegation-tools.mjs): its folder
+ * looked at in the file view (FileView.tsx) once it is done or failed; none for one that only reads.
+ */
+export function OutputFolder({ record, name, className }: { record: Delegation; name: string; className: string }) {
+	if (record.readOnly || !['completed', 'failed', 'cancelled', 'interrupted'].includes(record.status)) return null;
+	const folder = `ai/delegations/${record.id}/`;
+	return (
+		<button type="button" className={className} title={t('打开它的输出文件夹（{folder}）', { folder })} aria-label={t('打开 {name} 的输出文件夹', { name })} data-file-path={folder}>
+			<Folder aria-hidden />
+		</button>
+	);
+}
+
 function TeamRow({ record, tries, now }: { record: Delegation; tries: number; now: number }) {
 	const { actions, conversation } = useItems();
 	const { steps, retrying: retryingIds, agents } = useTeam();
@@ -343,6 +357,7 @@ function TeamRow({ record, tries, now }: { record: Delegation; tries: number; no
 						</span>
 					)}
 					<span className="ai-team-acts">
+						<OutputFolder record={record} name={name} className="ai-team-open ai-team-output" />
 						{child ? (
 							<button type="button" className="ai-team-open" title={t('打开它的对话')} aria-label={t('打开 {name} 的对话', { name })} onClick={() => actions.openConversation(child)}>
 								<MessageSquare aria-hidden />

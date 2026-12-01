@@ -21,6 +21,8 @@ export type FileRequest = {
 	diff?: { before: string; after: string; line?: number } | null;
 	/** A turn's change of it (改了 N 个文件): its texts before and after the turn, asked when shown. */
 	changes?: string | null;
+	/** The conversation that turn is of, when not this one (a 子 AI's, on its card). */
+	changesOf?: string | null;
 };
 
 /** The file shown on top; those under it, gone back to with ←. */

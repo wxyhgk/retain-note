@@ -63,7 +63,7 @@ export function Changes({ item, of, working: busy, bare = false }: { item: Extra
 									</button>
 									<span className="ai-change-lines">{file.added !== undefined ? `+${file.added} −${file.removed ?? 0}` : ''}</span>
 									{/* Looked at beside the conversation: its change and the whole file (FileView.tsx). */}
-									<button type="button" className="ai-change-look" title={t('查看文件')} aria-label={t('查看 {path}', { path: file.path })} data-file-path={file.path} data-file-changes={item.id}>
+									<button type="button" className="ai-change-look" title={t('查看文件')} aria-label={t('查看 {path}', { path: file.path })} data-file-path={file.path} data-file-changes={item.id} data-file-changes-of={of}>
 										<FileSearch aria-hidden />
 									</button>
 									{undone.has(file.path) ? (
