@@ -143,6 +143,20 @@ export async function copyGeneratedFile(source, target, item) {
 	if (opened) await storeGeneratedFile(target, item, opened);
 }
 
+/** Store a verified portable copy under the original published-file id in a newly imported conversation. */
+export async function storeClonedGeneratedFile(page, item, bytes) {
+	if (!Buffer.isBuffer(bytes) || bytes.length !== item.size) throw fileError(400, t('对话文件大小不一致'));
+	const parent = await chatDirectory(page, ['files'], true);
+	const folder = join(parent, item.id);
+	await mkdir(folder, { mode: 0o700 });
+	try {
+		await writeFile(join(folder, plainFileName(item.name)), bytes, { flag: 'wx', mode: 0o600 });
+	} catch (error) {
+		await rm(folder, { recursive: true, force: true });
+		throw error;
+	}
+}
+
 /** A picture the author gives with what they say, kept in its folder (ai/pictures/): its path, to send it by. */
 export function keepPicture(page, bytes, mimeType) {
 	const extension = Object.entries(PICTURE_TYPES).find(([, type]) => type === mimeType)?.[0];

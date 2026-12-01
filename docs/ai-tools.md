@@ -53,6 +53,7 @@ retainnote <命令> [--参数 值 …]
 - 值写 `-`：从标准输入读；写 `@路径`：读那个文件。长正文这样传。
 - `create-page --idempotency-key <key>`：安全重试同一条创建请求，重复请求返回原结果；重试时必须保持其他参数相同。
 - `tell-author` 默认只输出预览，不会发送消息或 QQ 通知。确认发送时显式添加 `--yes`。
+- `export-conversation --id <ID> --output <文件>`：把对话导出为便携会话包；目标文件已存在时拒绝覆盖。`import-conversation --input <文件>`：在另一台 RetainNote 导入并创建新对话。两条命令只连接本机 HTTP Loopback 服务，可用 `--url` 或 `RETAINNOTE_URL` 指定地址；文件和导入请求上限为 4 MiB。
 - 标签这类列表：用逗号分开，或者把参数写几次。
 - 成功时结果（JSON）打在标准输出，退出码 0；出错时 `{"error":"…","code":"…","hint":"…"}` 打在标准错误。未知命令退出码 2，其他错误退出码 1。
 

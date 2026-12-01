@@ -121,6 +121,12 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	// One conversation as the list says it (404 if there is none): what the panel opens by its id alone, without the
 	// whole list read (every conversation of chats/, hundreds of KB) to find it.
 	api.get('/conversations/:id/summary', async ({ params }) => (await conversations.find(params.id)).summary());
+	api.get('/conversations/:id/clone-bundle', async ({ params }) => ({ bundle: await conversations.exportClone(params.id) }));
+	api.post('/conversations/import-bundle', async ({ json }) => {
+		const { bundle } = await json();
+		if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) throw refuse(400, t('对话包格式不正确'));
+		return reply(201, { conversation: await conversations.importClone(bundle, { cwd: blogRoot }) });
+	});
 	// 设置 › AI: the AIs besides pi, each on or off; 重启后接着做.
 	api.get('/agents', () => agentSettings.shown(used));
 	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));

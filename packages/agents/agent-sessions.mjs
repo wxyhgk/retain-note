@@ -7,6 +7,7 @@ import { delimiter } from 'node:path';
 import { commandWords, loginShell } from '@blog/process/tasks.mjs';
 import { AgentSession, ASLEEP, spokenTo } from './agent-session.mjs';
 import { copyGeneratedFile } from './attachments.mjs';
+import { exportConversationClone, importConversationClone } from './conversation-clone.mjs';
 import { leftRunning, listProcesses, shownCommand } from './background-work.mjs';
 import { dueToGoOn } from './usage-limits.mjs';
 import { passageOf, titleFrom } from './item-text.mjs';
@@ -646,6 +647,20 @@ export class AgentSessions {
 		for (const entry of items) if (entry.kind === 'attachment') await copyGeneratedFile(source.page, this.store.page(record.id), entry);
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
+		return (await this.find(record.id)).summary();
+	}
+
+	/** Export a saved conversation without machine-local runtime state. */
+	async exportClone(id) {
+		if (!this.store) throw Object.assign(new Error(t('对话没有地方存')), { statusCode: 500 });
+		const session = await this.find(id);
+		return exportConversationClone(session.record(), session.page ?? this.store.page(id));
+	}
+
+	/** Import a portable conversation as a new, unopened session on this machine. */
+	async importClone(bundle, { cwd }) {
+		if (!this.store) throw Object.assign(new Error(t('对话没有地方存')), { statusCode: 500 });
+		const record = await importConversationClone(bundle, { store: this.store, cwd });
 		return (await this.find(record.id)).summary();
 	}
 

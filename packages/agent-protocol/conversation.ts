@@ -132,6 +132,7 @@ export type ConversationRecord = {
 	id: string;
 	agent: { id: string; name: string };
 	acpSessionId: string | null;
+	handoffPending?: true;
 	cwd: string;
 	slug: string | null;
 	title: string;
