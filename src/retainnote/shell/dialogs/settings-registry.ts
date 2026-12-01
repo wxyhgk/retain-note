@@ -11,6 +11,7 @@ import {
 	Brain,
 	Bug,
 	ChartColumnBig,
+	Coins,
 	FileSearch,
 	FileSymlink,
 	HardDrive,
@@ -129,6 +130,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'ai-usage', page: 'ai', label: t('用量'), icon: ChartColumnBig, words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
 		{ id: 'catalog', page: 'ai', label: t('接入更多 AI'), icon: Plus, words: t('acp agent registry 目录 接入 更多 gemini cline kimi grok cursor') },
 
+		{ id: 'cheap-model', page: 'auto', label: t('便宜的模型'), icon: Coins, words: t('cheap model 便宜 模型 后台 小活 自动 deepseek harness opencode 免费 测试 openai anthropic') },
 		{ id: 'ai-memory', page: 'auto', label: t('记忆'), icon: Brain, words: t('memory 记忆 记住 偏好 整理 归档 撤销 改动 待确认 夜里 preferences') },
 		{ id: 'ai-chats', page: 'auto', label: t('对话整理'), icon: MessagesSquare, words: t('chat folder 对话 整理 归类 文件夹 标题 起名 归档 自动 archive tidy') },
 		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), icon: Newspaper, words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
