@@ -6,7 +6,8 @@ import test from 'node:test';
 
 import { Notifier } from './notifier.mjs';
 import { QQBot } from './qq-bot.mjs';
-import { QQLink, untoldNotices } from './qq-link.mjs';
+import { QQLink } from './qq-link.mjs';
+import { NoticeInbox } from './notice-inbox.mjs';
 import { answerOf, commandOf, cut, noticeText, waitingOf } from './qq-messages.mjs';
 import { qqStandIn } from './qq-stand-in.mjs';
 
@@ -91,7 +92,8 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 	const qq = await qqStandIn(standIn);
 	const settingsFile = join(root, 'settings.json');
 	await writeFile(settingsFile, JSON.stringify({ qqBot: { tokenBase: qq.base, apiBase: qq.base, portalBase: qq.base, appId: qq.appId, secret: qq.secret, ...saved } }));
-	const notifier = new Notifier({ settingsFile, now: () => Date.now() });
+	const inbox = new NoticeInbox();
+	const notifier = new Notifier({ settingsFile, inbox, now: () => Date.now() });
 	const sessions = new Map();
 	let made = 0;
 	const conversations = {
@@ -137,7 +139,7 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 		await qq.close();
 		await rm(root, { recursive: true, force: true });
 	});
-	return { qq, link, notifier, sessions, conversations, placed, settingsFile, settings: async () => JSON.parse(await readFile(settingsFile, 'utf8')).qqBot };
+	return { qq, link, notifier, inbox, sessions, conversations, placed, settingsFile, settings: async () => JSON.parse(await readFile(settingsFile, 'utf8')).qqBot };
 }
 
 test('the bot: a token asked once and again before it ends; identified, heartbeats acked, a message heard', async (t) => {
@@ -319,7 +321,7 @@ test('words from QQ go to 「QQ 上的对话」; the answer comes back once, wit
 	// A passive reply to what the author wrote.
 	assert.equal(qq.state.sent[0].msg_id, 'message-1');
 	// The same turn told over by the RetainNote too (another notice of it): not sent again.
-	assert.equal(await notifier.send({ kind: 'ai-done', key: sent[0].key, conversation: conversation.id, title: '做完了', force: true }), 'again');
+	assert.equal(await notifier.send({ kind: 'ai-done', key: sent[0].key, conversation: conversation.id, title: '做完了', force: true }), 'nowhere');
 
 	// Said again: the same conversation goes on.
 	qq.say('owner', '再算 2+2');
@@ -380,8 +382,8 @@ async function another(conversations, sessions, options = {}) {
 	return other;
 }
 
-test('one conversation for QQ: words go to 「QQ 上的对话」 even after a notice of another; each notice sent put in it, told its AI once', async (t) => {
-	const { qq, link, notifier, sessions, conversations, placed, settings } = await ready(t);
+test('ordinary notices stay in the RetainNote inbox while direct QQ conversations still work', async (t) => {
+	const { qq, notifier, inbox, sessions, conversations, placed, settings } = await ready(t);
 	qq.say('owner', '你好');
 	await until(() => qq.state.sent.length === 1, 'the answer');
 	const mine = [...sessions.values()][0];
@@ -390,45 +392,33 @@ test('one conversation for QQ: words go to 「QQ 上的对话」 even after a no
 	// Pinned in the sidebar, marked QQ.
 	assert.deepEqual(placed[mine.id], { channel: 'qq', pinned: true });
 
-	// Notices of other things: sent, and put in 「QQ 上的对话」 as the RetainNote's (not of its own turns).
 	const other = await another(conversations, sessions, { title: '算能垒' });
-	assert.equal(await notifier.send({ kind: 'job', title: '计算完成：opt', body: '能量 -76.4', key: 'job:1:a', page: 'hf' }), 'sent');
-	assert.equal(await notifier.send({ kind: 'ai-done', title: 'AI 回答完了：算能垒', body: '能垒 12.3', key: `ai-done:${other.id}:u`, conversation: other.id }), 'sent');
-	await until(() => qq.state.sent.length === 3, 'the notices');
-	const put = mine.items.filter((item) => item.kind === 'notified');
-	assert.deepEqual(put.map((item) => [item.notice, item.title, item.body, item.page, item.conversation]), [['job', '计算完成：opt', '能量 -76.4', 'hf', null], ['ai-done', 'AI 回答完了：算能垒', '能垒 12.3', null, other.id]]);
-	// Of its own: not put in it again.
-	assert.equal(mine.items.filter((item) => item.kind === 'notified' && item.conversation === mine.id).length, 0);
+	const kinds = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
+	for (const kind of kinds) {
+		assert.equal(await notifier.send({ kind, title: kind, key: `ordinary:${kind}`, conversation: other.id, urgent: true }), 'nowhere');
+	}
+	const notices = (await inbox.list()).items.filter(({ key }) => key?.startsWith('ordinary:'));
+	assert.deepEqual(new Set(notices.map(({ kind }) => kind)), new Set(kinds));
+	assert.equal(qq.state.sent.length, 1);
+	assert.equal(mine.items.some((item) => item.kind === 'notified'), false);
 
-	// Told its AI with what is said next, once.
-	assert.deepEqual(untoldNotices(mine).notices.map((notice) => [notice.kind, notice.title, notice.conversation]), [['job', '计算完成：opt', null], ['ai-done', 'AI 回答完了：算能垒', other.id]]);
-	assert.deepEqual(untoldNotices(mine), {});
-	assert.equal(mine.items.filter((item) => item.kind === 'notified').every((item) => item.told), true);
-
-	// What the author says next goes to 「QQ 上的对话」, not to the conversation last told of.
 	qq.say('owner', '这个结果怎么样');
-	await until(() => qq.state.sent.length === 4, 'the second answer');
+	await until(() => qq.state.sent.length === 2, 'the second answer');
 	assert.deepEqual(mine.told, ['你好', '这个结果怎么样']);
 	assert.deepEqual(other.told, []);
 	assert.equal(sessions.size, 2);
 });
 
-test('an answer to what another conversation waits on still goes to it; anything else to 「QQ 上的对话」', async (t) => {
+test('approval in a conversation started in RetainNote stays in RetainNote', async (t) => {
 	const { qq, notifier, sessions, conversations } = await ready(t);
 	const other = await another(conversations, sessions, { title: '清理' });
 	other.state = 'running';
 	other.items.push({ kind: 'user', id: 'u', text: '清理一下' }, { kind: 'permission', id: 'leave', title: '运行 rm -rf build', options: [{ optionId: 'yes', name: '允许', kind: 'allow_once' }, { optionId: 'no', name: '拒绝', kind: 'reject_once' }], chosen: null });
-	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', urgent: true }), 'sent');
-	await until(() => qq.state.sent.length === 1, 'the notice');
-	qq.say('owner', '2');
-	await until(() => qq.state.sent.length === 2, 'answered');
-	assert.match(qq.state.sent[1].text, /已拒绝/u);
-	assert.equal(other.items[1].chosen, 'no');
-	// Words that are no answer: to 「QQ 上的对话」.
-	other.ask = null;
-	other.items[1].chosen = null;
+	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', urgent: true }), 'nowhere');
+	assert.equal(qq.state.sent.length, 0);
 	qq.say('owner', '先别急，跟我说说');
 	await until(() => sessions.size === 2 && [...sessions.values()].some((each) => each.title === 'QQ 上的对话' && each.told.length === 1), 'said in QQ’s');
+	assert.equal(other.items[1].chosen, null);
 	assert.deepEqual(other.told, []);
 });
 

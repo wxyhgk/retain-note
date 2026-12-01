@@ -42,7 +42,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {boolean} [recorded] in the inbox already (one held for 免打扰, sent when they end)
  */
 
-/** @typedef {{ name: string, ready(): boolean, send(notice: Notice): Promise<void> }} Channel */
+/** @typedef {{ name: string, ready(): boolean, accepts?(notice: Notice): boolean, send(notice: Notice): Promise<void> }} Channel */
 
 export const KINDS = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
 /**
@@ -175,7 +175,7 @@ export class Notifier {
 			let until = null;
 			if (!asked && !settings.always && !(await this.away())) outcome = 'here';
 			else {
-				channels = [...this.#channels.values()].filter((channel) => channel.ready());
+				channels = [...this.#channels.values()].filter((channel) => channel.ready() && (channel.accepts?.(notice) ?? true));
 				until = notice.urgent || asked ? null : inQuiet(quietWindow(settings.quiet), this.now());
 				if (!channels.length) outcome = 'nowhere';
 				else if (notice.key && (await this.#sent()).includes(notice.key)) outcome = 'again';

@@ -82,7 +82,7 @@ function saidOf(result) {
 		case 'held':
 			return t('已放进 RetainNote 的「消息」；现在是作者的免打扰时间，QQ 等免打扰结束再发（真急的事用 urgent）。');
 		case 'nowhere':
-			return t('已放进 RetainNote 的「消息」；QQ 没有连上，没发到手机。');
+			return t('已告诉作者：放进了 RetainNote 的「消息」。');
 		case 'off':
 			return t('作者在设置里关掉了「AI 发来的消息」，这条没有发出去。');
 		default:

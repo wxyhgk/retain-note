@@ -11,7 +11,7 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  * The RetainNote and its author on QQ (设置 › 连接 › QQ 和主动消息): the author's bot (qq-bot.mjs) kept connected while it
  * is on; made by scanning a code with phone QQ (qq-login.mjs: who scanned is its owner), or its AppID and AppSecret
  * typed; the author bound as its owner otherwise by a code from the settings sent from QQ (「绑定 123456」); the Notifier's channel
- * `qq` (a notice, made short for a phone); and what the owner writes to it:
+ * `qq` for replies, prompts from QQ turns, and requested connection tests; and what the owner writes to it:
  *
  * - an answer to what the AI waits on in the conversation last told of, or in QQ's own (a permission: 1 允许 / 2
  *   拒绝; a question): to that conversation;
@@ -21,10 +21,8 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  *   (「排上了」) and said once it is free; when its turn is over, the answer sent back (a notice `ai-done` with the key
  *   `ai-done:<conversation>:<user item>`, as the notices of each turn over have, so it goes once).
  *
- * Each notice sent to QQ about something else (a calculation, another conversation, a scheduled task, an AI's
- * message) is put in 「QQ 上的对话」 too (an item `notified`, shown there as the RetainNote's, not as the author's words),
- * and told its AI with what is said next (`untoldNotices`, AgentSessions' `beforeTurn`), so that 「这个结果怎么样」 is
- * understood; it reads the conversation a notice is about with read_conversation.
+ * The independent interest worker sends its findings directly through QQBot.
+ * Saved notices from earlier QQ conversations are still available through `untoldNotices`.
  *
  * Anyone else writing to the bot is told at most now and then that it serves its owner only. The AppSecret stays in
  * the settings file: never shown, never logged.
@@ -208,6 +206,9 @@ export class QQLink {
 		return {
 			name: 'qq',
 			ready: () => Boolean(this.#bot && this.#bot.state === 'connected' && this.owner),
+			accepts: (notice) => notice.kind === 'test'
+				|| (notice.kind === 'ai-done' && notice.force === true && this.#asked.has(notice.key))
+				|| (notice.kind === 'ai-waiting' && this.asking.has(notice.conversation)),
 			send: async (notice) => {
 				if (notice.conversation) this.#about = { id: notice.conversation, at: this.now() };
 				const session = notice.conversation ? await this.conversations.find(notice.conversation).catch(() => null) : null;
