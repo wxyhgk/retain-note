@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
+import { launchHeadless } from '../system/headless-browser.mjs';
 // The widget's own page and bridge, as the editor and the blog run it (the widget plugin's too).
 import { publicArticlePath, WIDGET_LANGUAGE, WIDGET_MESSAGE, widgetDocument, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
@@ -107,24 +108,19 @@ async function doStep(page, frame, step) {
 	}, step.value);
 }
 
-/** A browser to run them in: Playwright's Chromium, else the Chrome of this machine. */
-async function launchBrowser() {
-	let chromium;
-	try {
-		({ chromium } = await import('playwright-core'));
-	} catch {
-		throw new WidgetCheckError(t('检查交互模块要用 Playwright：在 RetainNote 的文件夹里运行 npm install'));
-	}
-	try {
-		return await chromium.launch();
-	} catch {
-		try {
-			return await chromium.launch({ channel: 'chrome' });
-		} catch {
-			throw new WidgetCheckError(t('找不到能用的浏览器：装 Chrome，或者在 RetainNote 的文件夹里运行 npx playwright install chromium'));
-		}
-	}
+/** A browser to run them in: Playwright's Chromium (or the nearest in its cache), else the Chrome of this machine. */
+function launchBrowser() {
+	return launchHeadless((why) => new WidgetCheckError(why === 'playwright'
+		? t('检查交互模块要用 Playwright：在 RetainNote 的文件夹里运行 npm install')
+		: t('找不到能用的浏览器：装 Chrome，或者在 RetainNote 的文件夹里运行 npx playwright install chromium')));
 }
+
+/**
+ * Where the page around a widget is served from (to the browser only, by a route: nothing is asked of the network).
+ * A page of an address, as the editor's is, not about:blank: Chrome stopped dead (has_site_) on a sandboxed srcdoc
+ * frame in a page set with setContent.
+ */
+const HOST_URL = 'http://widget-check.invalid/';
 
 /** The page around a widget in the browser: its frame, and the page's half of the bridge (its files, its height, its errors). */
 function hostPage(document) {
@@ -221,7 +217,9 @@ export async function checkWidgets(folder, source, { only = null, steps = null, 
 			});
 			await page.exposeFunction('__readFile', readPublished);
 			try {
-				await page.setContent(hostPage(widgetDocument(html, COLORS, { canAsk: false })), { waitUntil: 'load', timeout: LOAD_WAIT });
+				const host = hostPage(widgetDocument(html, COLORS, { canAsk: false }));
+				await page.route(HOST_URL, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: host }));
+				await page.goto(HOST_URL, { waitUntil: 'load', timeout: LOAD_WAIT });
 				const frame = page.frameLocator('#widget');
 				await frame.locator('body').waitFor({ state: 'attached', timeout: LOAD_WAIT });
 				await page.waitForTimeout(settle);
