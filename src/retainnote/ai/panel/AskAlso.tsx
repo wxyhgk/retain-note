@@ -29,6 +29,7 @@ export const pickName = (pick: AlsoPick) => (pick.modelName ? `${pick.name} · $
  */
 export function AskAlso({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	const { conversation, agents, favorites, alsoAsk, alsoLast, agentModels } = state;
+	if (conversation?.groupChat) return null;
 	const own = conversation?.agent.id ?? state.agent;
 	const others = agents.filter((agent) => agent.id !== own);
 	const ownStarred = favorites.filter((choice) => choice.agent === own);

@@ -184,7 +184,8 @@ export function turnMarkdown(items) {
 			blocks.push(`${fence}ask\n${said}\n${fence}`);
 			for (const path of item.pictures ?? []) blocks.push(`![](ai/pictures/${basename(path)})`);
 		} else if (item.kind === 'message' && item.text.trim()) {
-			blocks.push(item.text.trim());
+			const speaker = typeof item.speaker?.name === 'string' ? `**${item.speaker.name.replace(/[\\\\*_`[\]<>]/gu, '\\$&')}**\n\n` : '';
+			blocks.push(`${speaker}${item.text.trim()}`);
 		}
 	}
 	return blocks.join('\n\n');

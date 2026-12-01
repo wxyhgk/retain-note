@@ -173,9 +173,9 @@ export class AgentSessions {
 	 * `models`: the service it was started for (panel-models.mjs), whose models are shown: Claude Code's tiers by the
 	 * names of the models they stand for (`main`, `fast`), or pi's models of one service (`provider`), the first of
 	 * them chosen if another was.
-	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean, listed?: boolean, signal?: AbortSignal }} options
+	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean, listed?: boolean, mcpServers?: boolean, signal?: AbortSignal }} options
 	 */
-	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true, signal }) {
+	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true, mcpServers = false, signal }) {
 		signal?.throwIfAborted();
 		// The one made ready for these, if it is.
 		const spare = listed ? await this.#takeSpare(agent, spareKey(agent, cwd, env, models, slug, shellSandbox), signal) : null;
@@ -194,6 +194,7 @@ export class AgentSessions {
 		} else {
 			this.#unlisted.add(session);
 			session.onClose = () => this.#unlisted.delete(session);
+			if (mcpServers) session.mcpServers = this.mcpServersOf?.(session, agent) ?? [];
 		}
 		const stop = signal && addAbortListener(signal, () => session.close());
 		try {
@@ -204,6 +205,24 @@ export class AgentSessions {
 			stop?.[Symbol.dispose]();
 		}
 		if (listed) await this.#tidy();
+		return session;
+	}
+
+	/** Creates a persistent conversation host for a shared room without starting an ACP process for the host itself. */
+	async startGroupHost({ agent, cwd, slug = null, members, maxRounds }) {
+		if (!this.store) throw new Error('Group conversations need a persistent chat store');
+		const folder = await realpath(cwd);
+		const session = new AgentSession({ agent, cwd: folder, slug, id: this.store.newId(), tell: this.tell });
+		session.groupChat = {
+			members: members.map(({ id, name }) => ({ id, name })),
+			maxRounds,
+			round: 0,
+			currentAgentId: null,
+			roomState: 'waiting',
+		};
+		session.retitle(t('群聊 · {members}', { members: members.map(({ name }) => name).join('、') }), 'ai', { tell: false });
+		session.setExternalState('idle');
+		this.#list(session);
 		return session;
 	}
 

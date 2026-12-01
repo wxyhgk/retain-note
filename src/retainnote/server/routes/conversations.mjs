@@ -39,7 +39,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, delegations = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
@@ -143,6 +143,16 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		conversations.prepare(begun);
 		return reply(201, session.summary());
 	});
+	api.post('/group-chats', async ({ json }) => {
+		if (!groupChats) throw refuse(503, t('群聊暂不可用'));
+		const { agents: members, maxRounds } = await json();
+		const enabled = await agentSettings.config(used);
+		if (!Array.isArray(members) || members.some((id) => !enabled.listed.some((agent) => agent.id === id))) {
+			throw refuse(403, t('群聊只能使用已在 AI 面板启用的 Agent'));
+		}
+		const session = await groupChats.create(members, maxRounds);
+		return reply(201, session.summary());
+	});
 	// Gone on with by another service (Claude Code's, pi's) or another agent: its agent started again for it, what
 	// was said kept (told to another agent where it is).
 	api.post('/conversations/:id/switch', async ({ params, json }) => {
@@ -235,6 +245,16 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	}, { streams: true });
 	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
 		const { text, context, steer, queue, pictures, files, quotes, pastes, chats } = await json();
+		const existing = await conversations.find(params.id);
+		if (existing.groupChat) {
+			if (!groupChats) throw refuse(503, t('群聊暂不可用'));
+			if (context || steer || queue || pictures?.length || files?.length || quotes?.length || pastes?.length || chats?.length) {
+				throw refuse(400, t('群聊目前只接受纯文字消息'));
+			}
+			const { running } = await groupChats.say(params.id, text);
+			void running.catch(() => {});
+			return reply(202, { id: params.id });
+		}
 		const session = await awake(params.id);
 		// Said while it works (to one that takes it): taken as soon as it can be.
 		const desktop = !request.headers['x-retainnote-remote'];
@@ -305,7 +325,12 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		return (await conversations.find(params.id)).undo(params.item, Array.isArray(paths) ? paths.filter((path) => typeof path === 'string') : null, { force: force === true });
 	});
 	api.post('/conversations/:id/cancel', ({ params }) => {
-		conversations.get(params.id).cancel();
+		const session = conversations.get(params.id);
+		if (session.groupChat) {
+			groupChats?.cancel(params.id);
+			return { id: params.id, cancelled: true };
+		}
+		session.cancel();
 		return { id: params.id };
 	});
 	api.post('/conversations/:id/permissions/:permission', async ({ params, request, json }) => {
@@ -414,6 +439,7 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.put('/conversations/order', async ({ json }) => conversations.reorder((await json()).ids));
 	// A conversation gone: its folder of chats/ too.
 	api.post('/conversations/:id/delete', async ({ params }) => {
+		groupChats?.close(params.id);
 		await conversations.remove(params.id);
 		// Its place among the folders, and its 要点, forgotten with it.
 		await chatLibrary?.forget(params.id).catch(() => {});
@@ -521,6 +547,7 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.post('/conversations/import', async ({ json }) => kept().import((await json()).sessions));
 
 	api.post('/conversations/:id/close', ({ params }) => {
+		groupChats?.close(params.id);
 		conversations.close(params.id);
 		return { id: params.id };
 	});

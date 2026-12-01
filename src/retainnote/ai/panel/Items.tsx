@@ -268,7 +268,7 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 	// What the 子 AI given work in this turn used besides (子 AI 另花 …), said with what it used.
 	const team = begun ? delegations.filter((record) => record.parentItemId === begun) : [];
 	const teamSpent = team.length ? spentWords(team) : '';
-	const streaming = last && conversation?.state === 'running';
+	const streaming = last && conversation?.state === 'running' && !item.speaker;
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
 	const paced = usePacedText(item.text, streaming, item.id);
 	// The latest answer come whole just now (an AI that sends it only once written, DeepSeek): let out from its start,
@@ -283,6 +283,7 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 	return (
 		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
 		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}`} data-item={item.id}>
+			{item.speaker && <div className="ai-group-speaker">{item.speaker.name}</div>}
 			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
 			{rail ? <Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
 			{whole && !rail && (

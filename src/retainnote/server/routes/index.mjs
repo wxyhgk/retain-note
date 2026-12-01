@@ -77,6 +77,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../../../../packages/agents/delegation-manager.mjs').DelegationManager} [delegations] cross-Agent delegated tasks
  * @property {import('../ai/delegation-access.mjs').DelegationAccess} [delegationAccess] which conversation an AI's RetainNote MCP is of, for its delegation tools
  * @property {(session: any, options?: { readOnly?: boolean }) => Promise<any[]>} [delegationToolsFor] a conversation's delegation tools (delegation-tools.mjs)
+ * @property {import('../../../../packages/agents/group-chat-manager.mjs').GroupChatManager} [groupChats] shared multi-Agent rooms
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the RetainNote tells the author of itself, where they are
