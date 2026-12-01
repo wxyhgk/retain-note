@@ -306,6 +306,12 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`src/retainnote/shell/dialogs/MemorySwitches.tsx`；`src/retainnote/shell/dialogs/MemorySettings.tsx`（记忆窗口）；`src/retainnote/shell/dialogs/BriefSettings.tsx`；`src/retainnote/shell/dialogs/ChatTidySettings.tsx`；`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`AutoPage`）；`src/retainnote/shell/dialogs/CheapModelSettings.tsx`
 - **测试**：`tests/e2e/memory.spec.ts`；`tests/e2e/brief.spec.ts`；`tests/e2e/chat-tidy.spec.ts`；`tests/e2e/settings.spec.ts`；`tests/e2e/cheap-model.spec.ts`
 
+### 独立运行「帮我留意」
+
+- **怎么用**：配置希望持续关注的主题，让系统定时运行独立进程。发现相关资料和可尝试的下一步时发到 QQ 私聊。[配置与部署](../interest-worker.md)
+- **代码**：`bin/retainnote-interest-worker.mjs`、`src/retainnote/server/notify/interest-worker.mjs`
+- **测试**：`src/retainnote/server/notify/interest-worker.test.mjs`
+
 ## 半成品
 
 - **OpenCode Provider 状态**：服务器能读 OpenCode 已连的服务（`src/retainnote/server/ai/opencode-credentials.mjs`、`/opencode/providers`，测试 `src/retainnote/server/ai/opencode-credentials.test.mjs`），但界面里还没有地方显示它。

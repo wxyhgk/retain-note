@@ -135,7 +135,7 @@ export class QQBot {
 	}
 
 	/** A request to QQ's API: the first base that answers, kept. */
-	async request(method, path, body, { signal, file = false } = {}) {
+	async request(method, path, body, { signal, file = false, redirect = file ? 'error' : undefined } = {}) {
 		const bases = this.#api ? [this.#api] : this.apiBases;
 		let failed = null;
 		for (const base of bases) {
@@ -147,7 +147,7 @@ export class QQBot {
 					method,
 					headers: { Authorization: `QQBot ${await this.token()}`, 'X-Union-Appid': this.appId, ...(body ? { 'Content-Type': 'application/json' } : {}) },
 					...(body ? { body: JSON.stringify(body) } : {}),
-					...(file ? { redirect: 'error' } : {}),
+					...(redirect ? { redirect } : {}),
 					signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
 				});
 			} catch (error) {
