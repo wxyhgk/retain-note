@@ -22,6 +22,7 @@ import { DigestCard } from './DigestCard';
 import { Welcome } from './Welcome';
 import { showCopied } from './copy-button';
 import { exitedOnly } from './tool-words';
+import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { useFollowEnd } from './follow-end';
 import { stepGroups } from './step-groups';
 import { Shimmer } from './Shimmer';
@@ -97,6 +98,9 @@ function copied(event: ClipboardEvent, root: HTMLElement | null): void {
 	event.preventDefault();
 	event.clipboardData.setData('text/plain', payload.text);
 	event.clipboardData.setData('text/html', payload.html);
+	// And as the RetainNote's own (clipboard/copied.ts): pasted in an article or the input, its Markdown, blocks and all
+	// (a code block's language, a molecule), not the HTML drawn of it.
+	writeCopied(event.clipboardData, { from: null, markdown: payload.text });
 }
 
 /** A code block's copy button clicked (ai-markdown.ts): its code copied, the button a check a moment (no toast). */

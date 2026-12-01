@@ -1,6 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, removeArticle, resetFixture, savedMarkdown, saveStatus, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // Blocks copied and pasted from one place to another (docs/features/editor.md 复制和粘贴): what each copy puts on the
 // clipboard, and what a paste becomes where it lands (a table's cell, a heading, the middle of a line), as the matrix of
@@ -255,4 +257,93 @@ test('cells from a sheet pasted into the AI’s input: a table, not also the pic
 	await expect(input.locator('table')).toHaveCount(1);
 	await page.waitForTimeout(500);
 	await expect(page.locator('#side-ai .ai-picture-chip')).toHaveCount(0);
+});
+
+test.describe('the RetainNote’s own kind on the clipboard', () => {
+	const OTHER = 'clip-other';
+	const other = () => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'index.md'), 'utf8');
+	test.afterEach(() => removeArticle(OTHER));
+
+	test('blocks copied carry it, in the HTML too: pasted in another page from the HTML alone (as WebKit may leave it), their files come along', async ({ page }) => {
+		writeFixtureFile('assets/paper.pdf', `%PDF-1.4\n${'x'.repeat(2000)}`);
+		writeFixtureFile('assets/water.xyz', '3\nwater\nO 0 0 0\nH 0 0.757 0.586\nH 0 -0.757 0.586\n');
+		appendToFixture('\n前一段。\n\n[论文](./assets/paper.pdf)\n\n```xyz\n@file ./assets/water.xyz\n```\n\n后一段。\n');
+		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+		await openRetainNote(page);
+		await editor(page).getByText('前一段。', { exact: true }).click();
+		await page.keyboard.press('End');
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
+		const data = await copied(page);
+		expect(Object.keys(data)).toContain('application/x-retainnote-blocks+json');
+		expect(data['text/html']).toContain('data-retainnote-blocks=');
+		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
+		await expect(page.locator('#breadcrumb-title')).toHaveText('另一页');
+		await editor(page).getByText('另一页的正文。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, { 'text/html': data['text/html']!, 'text/plain': data['text/plain']! });
+		await expect(editor(page).locator('.science-block')).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+s');
+		await expect.poll(other).toContain('[论文](./assets/paper.pdf)\n\n```xyz\n@file ./assets/water.xyz\n```');
+		expect(existsSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'assets', 'paper.pdf'))).toBe(true);
+		expect(existsSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'assets', 'water.xyz'))).toBe(true);
+	});
+});
+
+test.describe('an AI’s answer copied', () => {
+	const pane = (page: Page) => page.locator('#side-ai');
+	const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+
+	/** Asked (the stand-in AI answers as fake-acp.mjs says), the whole answer selected and copied. */
+	async function copyAnswer(page: Page, ask: string, ends: string, shows?: string): Promise<Record<string, string>> {
+		await page.locator('#side-tab-ai').click();
+		await input(page).fill(ask);
+		await input(page).press('Enter');
+		await expect(pane(page).locator('.ai-answer').last()).toContainText(ends);
+		if (shows) await expect(pane(page).locator('.ai-answer').last().locator(shows).first()).toBeVisible();
+		await page.evaluate(() => {
+			const message = [...document.querySelectorAll('#side-ai .ai-answer')].at(-1)!.querySelector('.ai-message')!;
+			const range = document.createRange();
+			range.selectNodeContents(message);
+			getSelection()!.removeAllRanges();
+			getSelection()!.addRange(range);
+		});
+		return copied(page);
+	}
+
+	test('pasted in the middle of a line: its code a code block in its language, its formula a formula', async ({ page }) => {
+		appendToFixture('\n目标段落左边右边。\n');
+		await openRetainNote(page);
+		const data = await copyAnswer(page, '代码', 'E');
+		await caretBetween(page, '目标段落左边', '右边。');
+		await pasteHere(page, data);
+		expect(await save(page)).toContain('目标段落左边\n\n```python\nprint(1)\n```\n\n行内 $a+b$ 和\n\n$$\nE = mc^2\n$$\n\n右边。\n');
+	});
+
+	test('pasted into the AI’s input: its code in its language', async ({ page }) => {
+		await openRetainNote(page);
+		const data = await copyAnswer(page, '代码', 'E');
+		await pane(page).getByRole('button', { name: '新对话' }).click();
+		await input(page).click();
+		await page.evaluate((data) => {
+			const clipboard = new DataTransfer();
+			for (const [type, value] of Object.entries(data)) clipboard.setData(type, value);
+			document.querySelector('#side-ai .ai-input .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+		}, data);
+		const told = page.waitForRequest((request) => request.url().endsWith('/prompt') && request.method() === 'POST');
+		await pane(page).getByRole('button', { name: '发送' }).click();
+		expect((JSON.parse((await told).postData() ?? '{}') as { text: string }).text).toContain('```python\nprint(1)\n```');
+	});
+
+	test('a picture it shows from this machine, pasted in the article, is put in the page’s img/', async ({ page }) => {
+		appendToFixture('\n目标结尾。\n');
+		await openRetainNote(page);
+		const data = await copyAnswer(page, '画图', '图画好了', 'img');
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		await expect.poll(() => fixtureHas('img/plot.png')).toBe(true);
+		expect(await save(page)).toContain('![势能曲线](./img/plot.png)');
+	});
 });

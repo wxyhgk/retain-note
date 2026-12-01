@@ -13,7 +13,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
-import { pasteShapedText } from '@blog/editor-kit/text-paste.ts';
+import { pasteMarkdown, pasteShapedText, type Parse } from '@blog/editor-kit/text-paste.ts';
+import { readCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
 import { pasteFitPlugins } from '@blog/editor-kit/clipboard/fit.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
@@ -62,6 +63,17 @@ export type PromptEditor = {
  * its fence (```smiles) to the AI. Not the article's own (a database, a calculation, an app's frame): an article's.
  */
 const INPUT_BLOCKS = new Set(['block-chemistry']);
+
+/**
+ * What the RetainNote copied (an article's blocks, an AI's answer: clipboard/copied.ts) pasted as its Markdown, read as
+ * the input reads what is written: a code block keeps its language, a molecule is a molecule.
+ */
+function pasteCopied(parse: Parse, view: EditorView, event: ClipboardEvent): boolean {
+	const copied = event.clipboardData ? readCopied(event.clipboardData) : null;
+	if (!copied || view.state.selection.$from.parent.type.spec.code || !pasteMarkdown(parse, view, copied.markdown)) return false;
+	event.preventDefault();
+	return true;
+}
 
 /** Whether the blocks the input takes are there now (their plugins started, not turned off). */
 export const inputBlocksThere = (): boolean => blocksNow().some((block) => INPUT_BLOCKS.has(block.name));
@@ -165,7 +177,7 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 			},
 			// The panel's first (pictures, words at length as a chip); then columns as a table, Markdown a chat app copied as
 			// Markdown, as in articles (text-paste.ts).
-			handlePaste: (view, event) => host.paste(event) || pasteShapedText(ctx.get(parserCtx), view, event),
+			handlePaste: (view, event) => host.paste(event) || pasteCopied(ctx.get(parserCtx), view, event) || pasteShapedText(ctx.get(parserCtx), view, event),
 			// Formulas pasted (from an article, a page drawn with KaTeX or MathJax, Wikipedia): formulas, as in articles.
 			transformPastedHTML: (html) => wordListsAsLists(formulasAsText(html)),
 			handleDrop: (_view, event) => host.drop(event as DragEvent),
