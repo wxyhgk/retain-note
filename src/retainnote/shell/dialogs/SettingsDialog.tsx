@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bug, FileSearch, HardDrive, KeyRound, Search } from 'lucide-react';
+import { Bug, FileSearch, HardDrive, Search } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import type { AiSettingsShown } from '../../api/client';
-import { tidyShown, type TidyShown } from '../../api/chat-tidy';
 import { openMemory } from './ask';
 import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
+import { CheapModelSettings } from './CheapModelSettings';
 import { ModelsSettings, type ModelsHost } from './ModelsSettings';
 import { FileOpenSettings, IN_RETAINNOTE } from './FileOpenSettings';
 import { ALWAYS_TYPED, EditingSettings } from './EditingSettings';
@@ -23,7 +23,7 @@ import { LocaleSettings } from './LocaleSettings';
 import { NotionSettings } from './NotionSettings';
 import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
-import { Fold, Hint, PointedCard, SettingsCard, SettingsTabs, StateIcon, usePointed, type Pointed } from './settings-parts';
+import { Fold, Hint, PointedCard, SettingsCard, SettingsTabs, usePointed, type Pointed } from './settings-parts';
 import { cardIcon, findCards, PAGE_ICONS, pageInfo, PAGES, placeOf, type SettingsCardEntry, type SettingsPage, type SettingsSection } from './settings-registry';
 
 export type { SettingsSection } from './settings-registry';
@@ -210,6 +210,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 								<div id="settings-ai-models">
 									<ModelsSettings
 										host={models}
+										onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })}
 										card={first.page === 'ai' ? first.card : undefined}
 										begin={first.page === 'ai' && begin ? first.card : undefined}
 										vision={{
@@ -292,47 +293,15 @@ function GeneralPage() {
 }
 
 /**
- * What all of 自动帮你做 needs (server/ai/cheap-model.mjs): DeepSeek's cheap model, by a DeepSeek API key saved for
- * Claude Code's DeepSeek or for pi's (a DeepSeek account signed in for the AI panel is not a key). Which one it uses, or
- * that there is none, with the way to give it.
+ * 自动帮你做: 便宜的模型 first (which it is, chosen there: what all the rest asks); 记忆's switches and 管理记忆…, 对话整理,
+ * 每天简报, 论文推荐.
  */
-function CheapModelNote({ onKey }: { onKey(): void }) {
-	const [shown, setShown] = useState<TidyShown | null>(null);
-	useEffect(() => {
-		tidyShown().then(setShown, () => {});
-	}, []);
-	if (!shown) return <p className="min-h-9" />;
-	const local = shown.why === 'not-local';
-	return (
-		<div id="settings-cheap-model" data-ready={shown.model ? 'true' : 'false'} className={cn('flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-1.5 text-(length:--retainnote-fs-caption) leading-normal', shown.model ? 'border-border bg-(--retainnote-card) text-muted-foreground' : 'border-dashed border-border text-foreground')}>
-			<StateIcon tone={shown.model ? 'ok' : local ? 'off' : 'todo'} />
-			<span className="min-w-0 flex-1 truncate">
-				{shown.model ? t('便宜的模型：{service} · {model}', { service: shown.model.service, model: shown.model.model }) : local ? t('测试服务器只问本机的模型') : t('还没有便宜的模型')}
-			</span>
-			<Hint
-				text={
-					shown.model
-						? t('下面这些都用 {service} 的 {model}（便宜的模型），来自你给 Claude Code 或 pi 填的 DeepSeek key。', { service: shown.model.service, model: shown.model.model })
-						: local
-							? t('测试服务器只问本机的模型，不会去问真的服务。')
-							: t('下面这些要先有便宜的模型：在「AI」里给 Claude Code 或 pi 填上 DeepSeek 的 API key（只登录 DeepSeek 账号不算）。没有就都不做。')
-				}
-			/>
-			{!shown.model && !local && (
-				<Button id="settings-cheap-model-go" type="button" variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-(length:--retainnote-fs-caption)" onClick={onKey}>
-					<KeyRound aria-hidden className="size-(--retainnote-icon-sm)" />
-					{t('去填 key')}
-				</Button>
-			)}
-		</div>
-	);
-}
-
-/** 自动帮你做: what the cheap model is (or that there is none); 记忆's switches and 管理记忆…, 对话整理, 每天简报, 论文推荐. */
 function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): void }) {
 	return (
 		<div className="grid gap-8">
-			<CheapModelNote onKey={onKey} />
+			<SettingsCard id="cheap-model" icon={cardIcon('cheap-model')} title={t('便宜的模型')} about={t('下面这些后台小活（记忆、对话整理、要点、简报、论文推荐、AI 面板欢迎页的建议）都问它。没有就都不做。')}>
+				<CheapModelSettings onKey={onKey} />
+			</SettingsCard>
 			<SettingsCard id="ai-memory" icon={cardIcon('ai-memory')} title={t('记忆')} about={t('AI 跨对话记住的东西：你的偏好、项目做到哪、试出来的经验。只在这台电脑上。')}>
 				<MemorySwitches onManage={onManageMemory} />
 			</SettingsCard>

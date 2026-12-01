@@ -5,8 +5,7 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { DEPTH_MAX } from './chat-library.mjs';
-import { askModel, cheapModel } from './cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { askCheap, cheapReady, cheapShown, cheapWhy, noCheapSaid } from './cheap-model.mjs';
 
 /**
  * 对话整理: the AI panel's conversations kept in order by a cheap model, so the author need not.
@@ -23,9 +22,9 @@ import { onThisMachine } from '../on-this-machine.mjs';
  *   each asked with what is read of it capped; stopped and begun again, it goes on where it was (each conversation done
  *   is marked: titled by the AI, `tidied`).
  *
- * Asked only of DeepSeek's fast model when a DeepSeek key is set (cheap-model.mjs cheapModel: never another
- * service, never Kimi); none: nothing is done, and 设置 › AI › 对话整理 says why. The browser tests' server asks only a
- * stand-in on this machine (`localOnly`). Settings in `chatTidy` of the RetainNote's settings; how it went (the last run,
+ * Asked only of the cheap model the author chose (cheap-model.mjs: 自动 is DeepSeek's fast one with a DeepSeek key);
+ * none: nothing is done, and 设置 › 自动帮你做 › 对话整理 says why. The browser tests' server asks only a stand-in on
+ * this machine (`localOnly`). Settings in `chatTidy` of the RetainNote's settings; how it went (the last run,
  * the last error, today's new folders, the last day it archived) beside the conversations (chats/chat-filing.json).
  */
 
@@ -223,13 +222,11 @@ export class ChatFiling {
 		}).catch(() => {});
 	}
 
-	/** The model asked (cheapModel's), and why none: no key, or not one of this machine (the browser tests'). */
+	/** The cheap model asked (cheapReady's), and why none: none chosen or no key, or not one of this machine (the browser tests'). */
 	async #model() {
 		const settings = await readSettings(this.settingsFile);
-		const model = cheapModel(settings);
-		if (!model) return { settings, model: null, why: 'no-key' };
-		if (this.localOnly && !onThisMachine(model.baseUrl)) return { settings, model: null, why: 'not-local' };
-		return { settings, model, why: null };
+		const ready = cheapReady(settings, { localOnly: this.localOnly });
+		return { settings, model: ready.ready ? ready : null, why: cheapWhy(ready) };
 	}
 
 	/** What 设置 › AI › 对话整理 shows. */
@@ -238,7 +235,7 @@ export class ChatFiling {
 		const kept = await this.#kept();
 		return {
 			...settingsOf(settings),
-			model: model ? { service: model.name, model: model.model } : null,
+			model: cheapShown(model),
 			why,
 			running: Boolean(this.#run),
 			run: this.#run ?? kept.lastRun ?? null,
@@ -319,7 +316,7 @@ export class ChatFiling {
 		const canMake = options.mode === 'ask' || madeToday < NEW_PER_DAY;
 		const content = await this.#content(found, { wanted, folders, chats, canMake, list });
 		done.asked = true;
-		const answer = answerOf(await askModel(model, { system: SYSTEM, content, maxTokens: 400, timeout: ASK_TIMEOUT, fetch: this.fetch }));
+		const answer = answerOf(await askCheap(settings, { system: SYSTEM, content, maxTokens: 400, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch }));
 		if (!answer) return done;
 
 		if (wanted.title) {
@@ -392,7 +389,7 @@ export class ChatFiling {
 	async begin() {
 		if (this.#run) return this.shown();
 		const { model, why } = await this.#model();
-		if (!model) throw Object.assign(new Error(why === 'not-local' ? t('测试服务器只问本机的模型') : t('要先在「设置 › AI」里填 DeepSeek 的 key')), { statusCode: 409 });
+		if (!model) throw Object.assign(new Error(why === 'not-local' ? t('测试服务器只问本机的模型') : noCheapSaid()), { statusCode: 409 });
 		const run = { state: 'running', started: this.now(), ended: null, total: 0, done: 0, titled: 0, filed: 0, suggested: 0, made: 0, failed: 0, error: '' };
 		this.#run = run;
 		this.#stopping = false;

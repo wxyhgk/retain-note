@@ -187,14 +187,14 @@ test('the parts’ old names still land on their cards: page shown, fold opened,
 	await expect(pointedAt(page, 'pi')).toHaveClass(/is-pointed/u);
 });
 
-test('自动帮你做 says what it needs: DeepSeek’s cheap model, by a key for Claude Code or pi; 去填 key goes there', async ({ page }) => {
+test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, by a key for Claude Code or pi); 去填 key goes there', async ({ page }) => {
 	await openRetainNote(page);
 	const auto = await openSettings(page, 'auto');
-	const note = auto.locator('#settings-cheap-model');
+	const note = auto.locator('#cheap-model-line');
 	await expect(note).toHaveAttribute('data-ready', 'false');
 	await expect(note).toContainText('还没有便宜的模型');
-	// How to get one, in its ⓘ.
-	await note.locator('[data-hint]').hover();
+	// How to get one, in the ⓘ of 用哪个.
+	await auto.locator('#cheap-model-use-row [data-hint]').hover();
 	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('DeepSeek 的 API key');
 	await page.mouse.move(0, 0);
 	await note.locator('#settings-cheap-model-go').click();
