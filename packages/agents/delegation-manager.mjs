@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 const DEFAULT_MAX_CHILDREN = 4;
 const DEFAULT_MAX_DEPTH = 2;
+const MAX_STARTING = 2;
+const MAX_STARTING_PER_AGENT = 1;
+const STARTUP_TIMEOUT = 60_000;
 const TASK_MAX = 12_000;
 const CONTEXT_REFS_MAX = 8;
 const CONTEXT_TEXT_MAX = 24_000;
@@ -19,6 +22,7 @@ const fail = (message, statusCode = 400) => Object.assign(new Error(message), { 
  * resolved context references, not the parent's transcript.
  */
 export class DelegationManager {
+	#queued = new Map();
 	#launches = new Map();
 	#children = new Map();
 	#cancelled = new Set();
@@ -36,11 +40,12 @@ export class DelegationManager {
 	 *   wakeSession?: (id: string) => Promise<import('./agent-session.mjs').AgentSession>,
 	 *   maxChildren?: number,
 	 *   maxDepth?: number,
+	 *   startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null,
 	 *   now?: () => string,
 	 *   makeId?: () => string,
 	 * }} options
 	 */
-	constructor({ sessions, store, startAgent, resolveContextRefs, wakeSession, maxChildren = DEFAULT_MAX_CHILDREN, maxDepth = DEFAULT_MAX_DEPTH, now = () => new Date().toISOString(), makeId = randomUUID }) {
+	constructor({ sessions, store, startAgent, resolveContextRefs, wakeSession, maxChildren = DEFAULT_MAX_CHILDREN, maxDepth = DEFAULT_MAX_DEPTH, startupTiming = null, now = () => new Date().toISOString(), makeId = randomUUID }) {
 		if (!sessions || !store || typeof startAgent !== 'function') throw new TypeError('DelegationManager needs sessions, store and startAgent');
 		if (!Number.isInteger(maxChildren) || maxChildren < 1 || !Number.isInteger(maxDepth) || maxDepth < 1) throw new TypeError('Delegation limits must be positive integers');
 		this.sessions = sessions;
@@ -50,6 +55,7 @@ export class DelegationManager {
 		this.wakeSession = wakeSession;
 		this.maxChildren = maxChildren;
 		this.maxDepth = maxDepth;
+		this.startupTiming = startupTiming;
 		this.now = now;
 		this.makeId = makeId;
 	}
@@ -74,10 +80,10 @@ export class DelegationManager {
 			const existing = records.find((record) => record.idempotencyKey === idempotencyKey);
 			if (existing) {
 				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, contextRefs: refs });
-				if (this.#launches.has(existing.id)) return existing;
-			if (existing.status === 'queued' && !existing.childConversationId) {
-				return this.#markInterrupted(existing, '服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。');
-			}
+				if (this.#launches.has(existing.id) || this.#queued.has(existing.id)) return existing;
+				if (existing.status === 'queued' && !existing.childConversationId) {
+					return this.#markInterrupted(existing, '服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。');
+				}
 				if (ACTIVE.has(existing.status) && existing.childConversationId) void this.#reattach(existing);
 				return existing;
 			}
@@ -110,19 +116,9 @@ export class DelegationManager {
 			});
 			// The store may return an existing record after a concurrent/idempotent
 			// create. Never relaunch it unless this manager created the task above.
-			if (record.id !== requestedId) return record;
-			const launch = this.#launch(record, parentSession, agent);
-			this.#launches.set(record.id, launch);
-			void launch.then(
-				() => {
-					this.#launches.delete(record.id);
-					this.#cancelled.delete(record.id);
-				},
-				() => {
-					this.#launches.delete(record.id);
-					this.#cancelled.delete(record.id);
-				},
-			);
+			if (record.id !== requestedId || this.#closed) return record;
+			this.#queued.set(record.id, { record, parentSession, agent, queuedAt: performance.now() });
+			this.#startQueued();
 			return record;
 		});
 	}
@@ -143,6 +139,12 @@ export class DelegationManager {
 			if (!ACTIVE.has(record.status)) return record;
 			this.#cancelled.add(id);
 			const updated = await this.store.update(id, parentConversationId, { status: 'cancelled', endedAt: this.now(), error: '' });
+			const waiting = this.#queued.get(id);
+			if (waiting) {
+				this.#queued.delete(id);
+				this.#reportQueueWait(waiting, 'cancelled');
+			}
+			this.#launches.get(id)?.abort.abort();
 			const child = this.#children.get(id)?.session;
 			if (child?.state === 'running') child.cancel();
 			else if (child?.state === 'idle') child.close();
@@ -164,21 +166,57 @@ export class DelegationManager {
 		}
 	}
 
-	/** Stops in-memory observers without cancelling children that are durable tasks. */
+	/** Drops in-memory launch work and observers, leaving durable records for recovery. */
 	close() {
 		this.#closed = true;
+		this.#queued.clear();
+		for (const { abort } of this.#launches.values()) abort.abort();
 		for (const child of this.#children.values()) child.unsubscribe();
 		this.#children.clear();
 	}
 
-	async #launch(record, parentSession, agent) {
+	#startQueued() {
+		if (this.#closed) return;
+		for (const [id, waiting] of this.#queued) {
+			if (this.#launches.size >= MAX_STARTING) break;
+			if (this.#cancelled.has(id)) continue;
+			const starting = [...this.#launches.values()].filter(({ agentId }) => agentId === waiting.agent.id).length;
+			if (starting >= MAX_STARTING_PER_AGENT) continue;
+			this.#queued.delete(id);
+			const abort = new AbortController();
+			this.#launches.set(id, { agentId: waiting.agent.id, abort });
+			this.#reportQueueWait(waiting, 'started');
+			const finished = () => {
+				this.#launches.delete(id);
+				this.#cancelled.delete(id);
+				this.#startQueued();
+			};
+			void this.#launch(waiting.record, waiting.parentSession, waiting.agent, abort.signal).then(finished, finished);
+		}
+	}
+
+	#reportQueueWait({ record, queuedAt }, outcome) {
+		try {
+			this.startupTiming?.({
+				traceId: record.id,
+				agentId: record.agentId,
+				stage: 'queue_wait',
+				durationMs: performance.now() - queuedAt,
+				outcome,
+			});
+		} catch {
+			// Timing is advisory.
+		}
+	}
+
+	async #launch(record, parentSession, agent, signal) {
 		const parentId = record.parentConversationId;
 		let child = null;
 		try {
 			const context = await this.#context(record.contextRefs ?? [], parentSession);
-			if (this.#cancelled.has(record.id)) return;
+			if (this.#closed || this.#cancelled.has(record.id)) return;
 			const launch = await this.startAgent(agent, { shellSandbox: Boolean(parentSession.shellSandbox) });
-			if (this.#cancelled.has(record.id)) return;
+			if (this.#closed || this.#cancelled.has(record.id)) return;
 			if (!launch?.agent || launch.agent.id !== record.agentId) throw fail('Agent 启动配置与委派目标不匹配', 409);
 			if (parentSession.shellSandbox && !launch.shellSandbox) throw fail('目标 Agent 无法继承当前对话的命令沙箱，已拒绝委派', 403);
 			child = await this.sessions.start({
@@ -187,8 +225,9 @@ export class DelegationManager {
 				slug: parentSession.slug ?? null,
 				shellSandbox: Boolean(launch.shellSandbox),
 				listed: true,
+				signal: AbortSignal.any([signal, AbortSignal.timeout(STARTUP_TIMEOUT)]),
 			});
-			if (this.#cancelled.has(record.id)) {
+			if (this.#closed || this.#cancelled.has(record.id)) {
 				if (child.state === 'running') child.cancel();
 				else child.close();
 				return;
@@ -196,11 +235,11 @@ export class DelegationManager {
 			const at = this.now();
 			const attached = await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);
-				if (!current || !ACTIVE.has(current.status) || this.#cancelled.has(record.id)) return false;
+				if (!current || !ACTIVE.has(current.status) || this.#closed || this.#cancelled.has(record.id)) return false;
 				await this.store.update(record.id, parentId, { childConversationId: child.id, status: 'running', startedAt: at });
 				return true;
 			});
-			if (!attached) {
+			if (!attached || this.#closed || this.#cancelled.has(record.id)) {
 				if (child.state === 'running') child.cancel();
 				else child.close();
 				return;
@@ -209,7 +248,7 @@ export class DelegationManager {
 			child.prompt(delegatedPrompt(record.task, context));
 			void this.#observe(record.id, parentId, child).catch(() => {});
 		} catch (error) {
-			if (this.#cancelled.has(record.id)) return;
+			if (this.#closed || this.#cancelled.has(record.id)) return;
 			if (child && child.state === 'idle') child.close();
 			await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);

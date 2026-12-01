@@ -136,6 +136,7 @@ const app = agent({ name: 'fake' })
 	.onRequest('initialize', async () => {
 		// Each adapter started, told (the tests count them).
 		if (process.env.FAKE_ACP_LOG) (await import('node:fs')).appendFileSync(process.env.FAKE_ACP_LOG, `${process.pid}\n`);
+		if (process.env.FAKE_ACP_INITIALIZE_DELAY_MS) await pause(Number(process.env.FAKE_ACP_INITIALIZE_DELAY_MS));
 		// As Claude Code: words taken while it works (ACP's steering extension); as pi-acp, not.
 		return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true, promptCapabilities: { image: true } }, authMethods: [], ...(asPi ? {} : { _meta: { steering: { supported: true } } }) };
 	})
