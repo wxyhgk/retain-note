@@ -389,7 +389,7 @@
 - **测试**：`tests/e2e/locale.spec.ts`
 
 ### QQ 和主动消息
-- **怎么用**：设置 › 连接 › QQ 和主动消息：绑一个 QQ 机器人（填 AppID 或扫码），你不在电脑前时计算跑完、AI 做完或在等你会发到 QQ，在 QQ 里也能回它。是否「不在」看 RetainNote 窗口有没有在用。什么事发（七类）、离开多久算离开、免打扰在「更多」里，手动填 AppID 和 AppSecret 也收着。
+- **怎么用**：在「设置 › 连接 › QQ 和主动消息」扫码或填 AppID 绑定机器人。在 QQ 主动发问会收到回复。计算、普通 AI 对话和定时任务的提醒在 RetainNote 消息里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
 - **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`
 - **测试**：`tests/e2e/reach.spec.ts`
 

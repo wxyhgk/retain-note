@@ -155,7 +155,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await expect(page.locator('#inbox [data-unread]')).toHaveCount(0);
 });
 
-test('an AI tells the author (`retainnote tell` from its conversation): 消息, and QQ while away; QQ’s words in one conversation, pinned, marked, the notice in it', async ({ page }) => {
+test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still works', async ({ page }) => {
 	// Its own words: the server's inbox is kept from test to test.
 	const done = `频率算完了 ${Date.now().toString(36)}`;
 	// The bot made and bound already.
@@ -164,7 +164,7 @@ test('an AI tells the author (`retainnote tell` from its conversation): 消息, 
 	await openRetainNote(page);
 	await post(page, 'qq', { on: true }, 'PUT');
 	await expect.poll(async () => (await get(page, 'qq')).state).toBe('connected');
-	// Away from the Mac (or as good as: sent there too).
+	// Force the general delivery checks to run even while the browser is active.
 	await post(page, 'notify', { always: true }, 'PUT');
 	await post(page, 'notices/read', {});
 
@@ -178,18 +178,15 @@ test('an AI tells the author (`retainnote tell` from its conversation): 消息, 
 	const other = await conversation(page, `告诉作者：${done}｜没有虚频，ZPE 0.021`);
 	expect(other).not.toBe(qqId);
 	await expect(view(page).locator('.ai-message').last()).toContainText('告诉了：已告诉作者');
-	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n---\n')).toContain(done);
-	const onQQ = qq.state.sent.find((each) => each.text.includes(done))!;
-	expect(onQQ).toMatchObject({ openid: 'the-author' });
-	expect(onQQ.text).toContain('没有虚频，ZPE 0.021');
-	// In 消息, said to have gone to QQ.
 	await expect(page.locator('#inbox-unread')).toBeVisible();
 	await page.locator('#open-inbox').click();
 	const row = page.locator('#inbox .inbox-item[data-kind="ai-message"]').filter({ hasText: done });
-	await expect(row).toContainText('已发到 QQ');
+	await expect(row).toBeVisible();
+	await expect(row).not.toContainText('已发到 QQ');
+	expect(qq.state.sent.some((each) => each.text.includes(done))).toBe(false);
 	await page.keyboard.press('Escape');
 
-	// 「QQ 上的对话」 in the sidebar: pinned, marked QQ; in it, the notice sent, as the RetainNote's.
+	// The QQ conversation is still pinned and marked.
 	const qqRow = page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`);
 	await expect(qqRow.locator('.chat-row-title')).toHaveText('QQ 上的对话');
 	await expect(qqRow.locator('.chat-row-qq')).toHaveText('QQ');
@@ -197,12 +194,12 @@ test('an AI tells the author (`retainnote tell` from its conversation): 消息, 
 	await qqRow.click();
 	await expect(view(page).locator('.ai-user .ai-bubble').first()).toHaveText('几块');
 	const notified = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
-	await expect(notified).toContainText('发到 QQ 的通知 · AI 的消息');
-	await expect(notified).toContainText('没有虚频，ZPE 0.021');
+	await expect(notified).toHaveCount(0);
 
-	// What the author says next on QQ goes on in it, its AI told of the notice; the answer sent back.
-	qq.say('the-author', '这个结果怎么样');
-	await expect(view(page).locator('.ai-user .ai-bubble').last()).toHaveText('这个结果怎么样');
-	await expect(view(page).locator('.ai-message').last()).toContainText(`你说的是刚才那条「${done}」`);
-	await expect.poll(() => qq.state.sent.at(-1)?.text ?? '').toContain(`你说的是刚才那条「${done}」`);
+	// The next QQ message still reaches the same conversation and gets a reply.
+	const sent = qq.state.sent.length;
+	qq.say('the-author', '几块');
+	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveCount(2);
+	await expect.poll(() => qq.state.sent.length).toBe(sent + 1);
+	expect(qq.state.sent.at(-1)?.text).toContain('能量和质量的关系');
 });
