@@ -9,8 +9,7 @@ import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
 import { changeBudget, entriesChanged, entriesIn, noNewWords, preferencesAllow } from './memory-guards.mjs';
-import { askModel, cheapModel } from './cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { askCheap, cheapReady, cheapShown, noCheapSaid } from './cheap-model.mjs';
 
 /**
  * 整理记忆 ("dreaming", after Anthropic's "Components of agent memory"): once a day, while the author sleeps, a cheap
@@ -31,8 +30,8 @@ import { onThisMachine } from '../on-this-machine.mjs';
  * (the AIs would read them as memory), with the last run and how it went.
  *
  * When: every day at `at` (03:00), or at the first chance after (the Mac asleep then, the RetainNote closed); by hand too
- * (现在整理). Asked only of DeepSeek's fast model when a DeepSeek key is set (cheap-model.mjs cheapModel: never
- * another service, never Kimi), and not at all when no conversation was had nor note changed since. On unless turned
+ * (现在整理). Asked only of the cheap model the author chose (cheap-model.mjs: 自动 is DeepSeek's fast one with a
+ * DeepSeek key), and not at all when no conversation was had nor note changed since. On unless turned
  * off (设置 › AI › 记忆, `memoryDream.on`), as 记住这条？ is: it costs next to nothing and changes nothing without the author.
  */
 
@@ -309,8 +308,8 @@ export class MemoryDream {
 	async #saved() {
 		const settings = await readSettings(this.settingsFile);
 		const own = settings.memoryDream && typeof settings.memoryDream === 'object' ? settings.memoryDream : {};
-		const model = cheapModel(settings);
-		return { on: own.on !== false, model: model && !(this.localOnly && !onThisMachine(model.baseUrl)) ? model : null };
+		const ready = cheapReady(settings, { localOnly: this.localOnly });
+		return { on: own.on !== false, model: ready.ready ? { ...ready, settings } : null };
 	}
 
 	/** @returns {Promise<DreamState>} */
@@ -344,7 +343,7 @@ export class MemoryDream {
 	/** What the 记忆 window shows: on or not, the model, a run going on, the last run, the proposals waiting (the oldest first). */
 	async shown() {
 		const [{ on, model }, state] = await Promise.all([this.#saved(), this.#read()]);
-		return { on, model: model ? { service: model.name, model: model.model } : null, running: Boolean(this.#running), lastRun: state.lastRun, proposals: state.proposals };
+		return { on, model: cheapShown(model), running: Boolean(this.#running), lastRun: state.lastRun, proposals: state.proposals };
 	}
 
 	/** Turned on or off. */
@@ -404,7 +403,7 @@ export class MemoryDream {
 
 	async #modelOrRefuse() {
 		const { model } = await this.#saved();
-		if (!model) throw Object.assign(new Error(t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理记忆')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(noCheapSaid(t('才能整理记忆'))), { statusCode: 400 });
 		return model;
 	}
 
@@ -439,7 +438,7 @@ export class MemoryDream {
 				run.status = 'nothing-new';
 			} else {
 				const files = await this.memory.snapshot();
-				const answer = await askModel(model, { system: SYSTEM, content: this.#content(files, chats, notes, started), maxTokens: 4000, timeout: ASK_TIMEOUT, fetch: this.fetch });
+				const answer = await askCheap(model.settings, { system: SYSTEM, content: this.#content(files, chats, notes, started), maxTokens: 4000, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch });
 				const known = new Set([...waiting.map(keyOf), ...rejected]);
 				const texts = new Map([...notes].map(([source, note]) => [source, note.text]));
 				found = validProposals(proposalsOf(answer), { files, chats, notes: texts, known });

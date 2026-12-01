@@ -7,8 +7,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { cut, dayOf } from '../notify/scheduled-run.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
-import { askModel, cheapModel } from './cheap-model.mjs';
+import { askCheap, cheapReady } from './cheap-model.mjs';
 
 /**
  * What the AI panel's welcome offers to ask (panel/Welcome.tsx): a few lines made for the author from their own notes,
@@ -17,7 +16,7 @@ import { askModel, cheapModel } from './cheap-model.mjs';
  * - A batch a day, from the titles of the pages changed last and of the last conversations; and, with a page open, a
  *   few about it, from its title and headings (made again only when those change). Only titles go: never what the
  *   pages or conversations say. Kept beside the conversations (chats/welcome-suggestions.json, out of git).
- * - Made by, in order: the cheap model (cheap-model.mjs: DeepSeek's fast one, when the author has its key); else the
+ * - Made by, in order: the cheap model the author chose (cheap-model.mjs: 自动 is DeepSeek's fast one, with its key); else the
  *   AI chosen in the panel, asked once in a session of its own that only reads (InlineAi.once, as the editor's AI);
  *   none, or none could (an error, an answer not the JSON asked for): put together from the titles here (`composed`),
  *   so there is always something. The browser tests' server asks a model only of this machine, and the panel's AI only
@@ -326,12 +325,12 @@ export class WelcomeSuggestions {
 	/** The models there are to ask, in order: the cheap one (not of this machine on a test server: none), the panel's AI. */
 	async #askers(agent, options = null) {
 		const settings = await readSettings(this.settingsFile).catch(() => ({}));
-		const cheap = cheapModel(settings);
+		const cheap = cheapReady(settings, { localOnly: this.localOnly });
 		const own = settings.welcomeSuggestions && typeof settings.welcomeSuggestions === 'object' ? settings.welcomeSuggestions : {};
 		const agentOn = typeof own.agent === 'boolean' ? own.agent : this.agentByDefault;
 		const asked = agentOn && this.askAgent && typeof agent === 'string' && agent ? agent : null;
 		return {
-			cheap: cheap && !(this.localOnly && !onThisMachine(cheap.baseUrl)) ? cheap : null,
+			cheap: cheap.ready ? { ...cheap, settings } : null,
 			agent: asked,
 			// The page's lines are asked for at every page whose headings changed: of the panel's AI only when it costs
 			// nothing (the author's call: Claude Code's or Codex's quota not spent on them), else put together.
@@ -437,7 +436,8 @@ export class WelcomeSuggestions {
 			// The panel's AI, the cheap model failing: the page's lines of it only when it costs nothing (pageAgent).
 			const agentWant = { daily: want.daily, page: want.page && Boolean(askers.pageAgent) };
 			const tries = [
-				askers.cheap && { source: /** @type {Source} */ ('cheap'), want, ask: () => askModel(askers.cheap, { system: SYSTEM, content: contentFor(want), maxTokens: 800, timeout: CHEAP_TIMEOUT, fetch: this.fetch }) },
+				// The cheap model one of the panel's AIs: as long to answer as the panel's AI is given.
+				askers.cheap && { source: /** @type {Source} */ ('cheap'), want, ask: () => askCheap(askers.cheap.settings, { system: SYSTEM, content: contentFor(want), maxTokens: 800, timeout: askers.cheap.via === 'agent' ? AGENT_TIMEOUT : CHEAP_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch }) },
 				askers.agent && (agentWant.daily || agentWant.page) && { source: /** @type {Source} */ ('agent'), want: agentWant, ask: () => this.askAgent(askers.agent, options, `${SYSTEM}\n\n${contentFor(agentWant)}\n\n${AGENT_TAIL}`, AGENT_TIMEOUT) },
 			].filter(Boolean);
 			let found = null;

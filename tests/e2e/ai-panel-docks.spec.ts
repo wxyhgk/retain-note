@@ -29,7 +29,9 @@ test('a change in hunks: each file its own, a line around each change, the lines
 	await openAi(page);
 	await tell(page, '改长文件');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('改好了两个文件。');
-	const edit = pane(page).locator('.activity-item[data-kind="edit"]').last();
+	// Done, folded to its capsule; opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
+	const edit =pane(page).locator('.activity-item[data-kind="edit"]').last();
 	// Its row: 编辑了 2 个文件, +N in green and −M in red (codeg's).
 	await expect(edit.locator('.activity-label')).toHaveText('编辑了 2 个文件');
 	await expect(edit.locator('.activity-diff-figure')).toHaveText('+4−2');
@@ -80,7 +82,8 @@ test('leave asked waits above the input (a line where it was asked), answered th
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(/运行完了/u);
 	await expect(dock(page).locator('.ai-permission')).toHaveCount(0);
 	await expect(note).toHaveCount(0);
-	// Done: what it asked, answered, said on its step's row (codeg's approval chip).
+	// Done (folded to its capsule; opened from it): what it asked, answered, said on its step's row (codeg's approval chip).
+	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-kind="execute"] .activity-approval')).toHaveText('已批准一次');
 	// The plan done in this turn: said so till another is said; then gone.
 	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
@@ -104,7 +107,9 @@ test('reads and searches one after another as one row (codeg’s 查看): what t
 	await openAi(page);
 	await tell(page, '读很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('读完了。');
-	const reads = pane(page).locator('.activity-item[data-kind="explore"]');
+	// Done, folded to its capsule; opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
+	const reads =pane(page).locator('.activity-item[data-kind="explore"]');
 	await expect(reads).toHaveCount(1);
 	// a.ts read twice: counted once; four files and a search.
 	await expect(reads.locator('> .activity-head .activity-label')).toHaveText('查看4 个文件，1 次搜索');

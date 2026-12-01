@@ -8,8 +8,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { holds, plain } from './memory-compare.mjs';
 import { withoutCitations } from '@blog/document/note-citations.ts';
-import { askModel, cheapModel } from './cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { askCheap, cheapReady, cheapShown } from './cheap-model.mjs';
 
 /**
  * 记住这条？: after a turn of the AI panel, a cheap model asked whether the author said a preference meant to last
@@ -18,11 +17,11 @@ import { onThisMachine } from '../on-this-machine.mjs';
  * first) or not (不用: taken out, and that one not offered again). Nothing is written unless the author says so.
  *
  * Asked only when it is worth it (@blog/agents/memory-gate.mjs: not small talk, not too short, not again too soon), of
- * DeepSeek's fast model when a DeepSeek key is set (for Claude Code or for pi, 设置 › AI): never another
- * service, never Kimi. No such key: it says nothing. Turned off in 设置 › AI › 记忆 (`memorySuggest.on`).
+ * the cheap model the author chose (cheap-model.mjs: 自动 is DeepSeek's fast one when a DeepSeek key is set for Claude
+ * Code or for pi). None: it says nothing. Turned off in 设置 › 自动帮你做 › 记忆 (`memorySuggest.on`).
  *
- * On unless turned off: nothing reaches the file without the author's 记住, it is asked only of a DeepSeek key the
- * author gave the RetainNote for its AIs, and seldom (one turn in a few minutes at most, small talk never), so it costs
+ * On unless turned off: nothing reaches the file without the author's 记住, it is asked only of the cheap model the
+ * author has for such jobs, and seldom (one turn in a few minutes at most, small talk never), so it costs
  * next to nothing; off by default, a feature that only shows itself when it has something to say would never be found.
  */
 
@@ -111,8 +110,7 @@ export class MemorySuggest {
 	/** What the page shows: whether it is on, and the model it asks (null: none, so it says nothing). */
 	async shown() {
 		const { settings, on } = await this.#saved();
-		const model = cheapModel(settings);
-		return { on, model: model ? { service: model.name, model: model.model } : null };
+		return { on, model: cheapShown(cheapReady(settings, { localOnly: this.localOnly })) };
 	}
 
 	/** Turned on or off. */
@@ -152,10 +150,9 @@ export class MemorySuggest {
 		this.#busy = true;
 		try {
 			const { settings, on, declined } = await this.#saved();
-			const model = on ? cheapModel(settings) : null;
-			if (!model || (this.localOnly && !onThisMachine(model.baseUrl))) return [];
+			if (!on || !cheapReady(settings, { localOnly: this.localOnly }).ready) return [];
 			this.#last.set(session.id, { key: asked.id, at: now });
-			const found = candidatesOf(await this.#ask(model, said, answer.slice(0, ANSWER_MAX)));
+			const found = candidatesOf(await this.#ask(settings, said, answer.slice(0, ANSWER_MAX)));
 			// Gone back from meanwhile (回退): nothing to put after it.
 			if (!found.length || !session.item(asked.id)) return [];
 			const kept = plain(await readFile(this.preferencesFile, 'utf8').catch(() => ''));
@@ -185,10 +182,10 @@ export class MemorySuggest {
 		}
 	}
 
-	/** The model asked (askModel): its words. */
-	#ask(model, said, answer) {
+	/** The cheap model asked (askCheap): its words. */
+	#ask(settings, said, answer) {
 		const content = `<author>\n${said}\n</author>\n\n<assistant>\n${answer}\n</assistant>`;
-		return askModel(model, { system: SYSTEM, content, maxTokens: 1500, timeout: ASK_TIMEOUT, fetch: this.fetch });
+		return askCheap(settings, { system: SYSTEM, content, maxTokens: 1500, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch });
 	}
 
 	/**

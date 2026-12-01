@@ -40,7 +40,7 @@
 
 ### 欢迎页和建议
 - **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
-- **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有 DeepSeek key 时用便宜的模型；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
+- **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有便宜的模型时用它（「设置 › 自动帮你做 › 便宜的模型」选的，默认是有 DeepSeek key 时 DeepSeek 的快模型；选了面板里的 AI 时给它的时间和问面板的 AI 一样长）；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
 - 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「设置 › AI」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
 - **测试**：`tests/e2e/ai-welcome.spec.ts`；`src/retainnote/server/ai/welcome-suggestions.test.mjs`；`packages/agents/test/inline-ai.test.mjs`
@@ -214,9 +214,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 每一轮的执行过程（照 codeg）
-- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮开着（做完也不自己收起），你再说一句话，上面的都收成胶囊、只露出回答；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。
-- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（说话时收起以前的）、`TurnChrome.tsx`（`RunningClock`）
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
+- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起。
+- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`）
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
 - **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
@@ -352,18 +352,23 @@
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
-### 回答按块拖进文章
-- **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」，拖到文章里就放在那里，点一下放在光标处。
-- **代码**：`src/retainnote/ai/ai-markdown.ts`、`src/retainnote/ai/panel/item-base.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+### 回答按块拖进文章、复制
+- **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」：拖到文章里就放在那里；点一下这一块被选中（淡蓝底，和文章里选中的块一样），下面弹出菜单「复制」「插入到页面」（放在光标处）。选中时按 ⌘C 也复制这一块。复制的是它的 Markdown，带着 RetainNote 自己的剪贴板格式：贴进文章还是原来的块（代码带语言、公式是公式）。
+- **代码**：`src/retainnote/ai/ai-streamdown.tsx`（`AnswerBlock`）、`src/retainnote/ai/panel/selection-copy.ts`（`copyAs`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+
+### 复制回答里的公式
+- **怎么用**：鼠标移到回答里的公式上（独立的、行内的都行），公式右上方出一个小复制按钮；点了复制它的 TeX：纯文本是 `$…$`、`$$…$$`，贴进 Word 是能编辑的公式，贴回文章是公式（贴进公式块的源码里只有 TeX）。按钮变成勾、写「已复制」一会儿，不弹提示。
+- **代码**：`src/retainnote/ai/panel/FormulaCopy.tsx`、`src/retainnote/ai/panel/selection-copy.ts`（`formulaCopy`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`
 
 ### 复制选中的一段回答
-- **怎么用**：在回答里选中一段按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑；只选表格里几格，贴进 Excel 是一张表。
-- **代码**：`src/retainnote/ai/panel/selection-copy.ts`
-- **测试**：`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+- **怎么用**：在回答里选中一段，点上面工具条最前面的「复制」或按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑，贴进文章还原成块；只选表格里几格，贴进 Excel 是一张表。三击选一段（选区会跑到这一段后面）、从你问的话一直选到回答里，也一样（你问的话是原样的字）。「复制」点了变「已复制」一会儿。
+- **代码**：`src/retainnote/ai/panel/selection-copy.ts`（`saidPart`、`copyPayload`）、`src/retainnote/ai/panel/Transcript.tsx`（`SelectionCopy`）
+- **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 引用回答里的一段
-- **怎么用**：在回答里选中几个字，上面出「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
+- **怎么用**：在回答里选中几个字，上面出「复制」「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`offerQuote`）、`Composer.tsx`（引用）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 

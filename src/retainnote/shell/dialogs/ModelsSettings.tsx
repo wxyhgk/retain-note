@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
+import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -11,6 +11,7 @@ import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
 import { AiSettings } from './AiSettings';
+import { CheapModelLine } from './CheapModelSettings';
 import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
@@ -63,7 +64,7 @@ function builtIns(): Entry[] {
  * The card asked for (`openSettings('ai', card)`, or found by 设置's search) as what it chooses in the list: an AI's id is
  * taken for its card too; 新对话默认用 and 重启后接着做 are 通用's.
  */
-const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' ? GENERAL : card || '');
+const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card || '');
 
 /** A standing as a small icon: green when it can answer, amber when something is to be done first, turning while busy. */
 function Dot({ tone }: { tone: Standing['tone'] }) {
@@ -227,7 +228,7 @@ function ClaudeCodeSettings({ shown, onShown, line, accountSaid, readFailed, onL
  * DeepSeek's sign-in). Every AI's settings stay mounted, the others hidden: a download or a sign-in going on is followed
  * (and its AI taken up once done) whichever is shown. Keys go to this machine's settings only; the page never gets them.
  */
-export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void } }) {
+export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void }; onCheap?(): void }) {
 	const [selected, select] = useState(() => keyOf(card) || 'opencode');
 	const [query, setQuery] = useState('');
 	/**
@@ -574,6 +575,16 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 										))}
 									</NativeSelect>
 								}
+							/>
+						)}
+						{onCheap && seen.has(GENERAL) && (
+							<AgentPanelCard
+								id="agents-cheap-model"
+								data-settings-card="agents-cheap-model"
+								icon={Coins}
+								title={t('便宜的模型')}
+								description={t('RetainNote 自己的后台小活（记忆、对话整理、要点、简报、论文推荐）问的模型。在「自动帮你做」里选：自动、指定服务和模型，或者 AI 面板里的一个 AI。')}
+								control={<CheapModelLine onGo={onCheap} />}
 							/>
 						)}
 						{agents && (

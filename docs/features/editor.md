@@ -54,9 +54,9 @@
 ## 选中文字的工具条和行内样式
 
 ### 选中文字的工具条
-- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、上标、下标、按键、行内代码、公式、链接、手绘标注、清除格式。用鼠标拖着选时等松手才出来。
-- **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarClear`、`buildToolbarAsk`）
-- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`
+- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、上标、下标、按键、行内代码、公式、链接、手绘标注、复制（和 ⌘C 一样，点了变「已复制」一会儿）、清除格式。用鼠标拖着选时等松手才出来。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarCopy`、`buildToolbarClear`、`buildToolbarAsk`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
 
 ### 下划线、高亮、上标、下标、按键
 - **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。

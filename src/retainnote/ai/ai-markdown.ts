@@ -342,7 +342,8 @@ export function markdownOfSelection(range: Range, root: Element): string {
 	const last = whole(within.endContainer);
 	if (last) within.setEndAfter(last);
 	const parts: string[] = [];
-	for (const block of root.querySelectorAll<HTMLElement>('.ai-block')) {
+	// The answers' blocks, and the author's words between them (a selection from the question on into the answer).
+	for (const block of root.querySelectorAll<HTMLElement>('.ai-block, .ai-user .ai-bubble')) {
 		if (!within.intersectsNode(block)) continue;
 		const all = document.createRange();
 		all.selectNodeContents(block);

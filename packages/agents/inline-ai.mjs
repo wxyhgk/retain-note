@@ -13,6 +13,9 @@ export const READ_ONLY_ENV = 'RETAINNOTE_READ_ONLY';
 /** The adapters' modes in which they change nothing without asking: Claude Code's, Codex's. */
 const READ_ONLY_MODES = ['plan', 'read-only'];
 
+/** How long a session made ready for once (its `keepWarm`) is kept unused: as long as AgentSessions keeps its spares. */
+const SPARE_TTL = 90_000;
+
 /** Lines of the article around what is asked about, given to the AI for what comes before and after. */
 const AROUND = 60;
 
@@ -21,6 +24,8 @@ export class InlineAi {
 	#ready = new Map();
 	/** @type {Map<string, any>} what is being asked, by the page's id for it */
 	#asking = new Map();
+	/** @type {Map<string, { made: Promise<any>, timer: ReturnType<typeof setTimeout> }>} sessions that only read made ready for once, by AI and place */
+	#spares = new Map();
 
 	/**
 	 * @param {{ sessions: import('./agent-sessions.mjs').AgentSessions, cwd: string, start: (agentId: string) => Promise<{ agent: any, env: Record<string, string>, models: any }>, tell?: import('./telling.mjs').Tell }} options
@@ -103,9 +108,9 @@ export class InlineAi {
 	 * something or runs a command), in its read-only mode where it has one (Claude Code's plan, Codex's read-only); what
 	 * else it asks leave for, the taker refuses.
 	 */
-	async #readOnly(agentId, options) {
+	async #readOnly(agentId, options, cwd = this.cwd) {
 		const { agent, env, models } = await this.start(agentId);
-		const session = await this.sessions.start({ agent, cwd: this.cwd, env: { ...env, [READ_ONLY_ENV]: '1' }, models, listed: false });
+		const session = await this.sessions.start({ agent, cwd, env: { ...env, [READ_ONLY_ENV]: '1' }, models, listed: false });
 		const mode = session.configOptions.find((option) => option.category === 'mode' && option.type === 'select');
 		const only = (mode?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry])).find((choice) => READ_ONLY_MODES.includes(choice.value));
 		await configured(session, { ...options, ...(only ? { [mode.id]: only.value } : {}) });
@@ -115,14 +120,24 @@ export class InlineAi {
 	/**
 	 * `prompt` asked once of `agentId`, in a session begun for it that only reads (take's `readOnly`), closed after:
 	 * resolves with what it said (its messages; its thinking left out). For the host's own small asks of the AI the
-	 * author chose (the AI panel's suggestions when there is no cheap model). What it asks leave for is refused; an
-	 * error, a stop, nothing said, or no answer within `timeout`: rejects.
+	 * author chose (the AI panel's suggestions when there is no cheap model; the cheap model when it is one of the
+	 * panel's AIs). What it asks leave for is refused; an error, a stop, nothing said, or no answer within `timeout`:
+	 * rejects. `model`: the model chosen of its models (its option of category model), if it has that one; `cwd`: where
+	 * it is begun (else where the editor's AI is: the notes); `keepWarm`: another made ready after it, for the next
+	 * asked of the same AI in the same place within SPARE_TTL (an agent takes seconds to start), taken if there is one.
 	 * @param {string} agentId
 	 * @param {string} prompt
-	 * @param {{ options?: Record<string, string>, timeout?: number }} [how]
+	 * @param {{ options?: Record<string, string>, timeout?: number, model?: string, cwd?: string, keepWarm?: boolean }} [how]
 	 */
-	async once(agentId, prompt, { options = {}, timeout = 120_000 } = {}) {
-		const session = await this.take(agentId, options, { readOnly: true });
+	async once(agentId, prompt, { options = {}, timeout = 120_000, model = '', cwd = this.cwd, keepWarm = false } = {}) {
+		const spare = keepWarm ? await this.#takeSpare(agentId, cwd) : null;
+		const session = spare ?? (await this.#readOnly(agentId, options, cwd));
+		// Its read-only mode kept: no mode of the options taken.
+		if (spare) await configured(spare, Object.fromEntries(Object.entries(options).filter(([id]) => spare.configOptions.find((entry) => entry.id === id)?.category !== 'mode')));
+		if (model) {
+			const option = session.configOptions.find((entry) => entry.category === 'model' && entry.type === 'select');
+			if (option) await configured(session, { [option.id]: model });
+		}
 		let stop = () => {};
 		let timer;
 		try {
@@ -150,7 +165,53 @@ export class InlineAi {
 			clearTimeout(timer);
 			stop();
 			session.close();
+			if (keepWarm) void this.#keepSpare(agentId, cwd).catch(() => {});
 		}
+	}
+
+	/**
+	 * The models of `agentId` (its option of category model: each value and name; which is chosen), as a session of it
+	 * begun to only read in `cwd` says: the one made ready for once's `keepWarm`, made ready now if there is none (and
+	 * left ready).
+	 * @returns {Promise<{ current: string, models: Array<{ value: string, name: string }> }>}
+	 */
+	async models(agentId, { cwd = this.cwd } = {}) {
+		const session = await this.#keepSpare(agentId, cwd);
+		const option = session.configOptions.find((entry) => entry.category === 'model' && entry.type === 'select');
+		const choices = (option?.options ?? []).flatMap((entry) => (Array.isArray(entry.options) ? entry.options : [entry]));
+		return { current: typeof option?.currentValue === 'string' ? option.currentValue : '', models: choices.filter((choice) => typeof choice?.value === 'string').map((choice) => ({ value: choice.value, name: typeof choice.name === 'string' && choice.name ? choice.name : choice.value })) };
+	}
+
+	/** A session that only reads, of `agentId` in `cwd`, made ready (once's `keepWarm`), let go if unused for SPARE_TTL. */
+	#keepSpare(agentId, cwd) {
+		const key = `${agentId}\n${cwd}`;
+		const kept = this.#spares.get(key);
+		if (kept) return kept.made;
+		const made = this.#readOnly(agentId, {}, cwd);
+		const spare = { made, timer: setTimeout(() => this.#dropSpare(key, spare), SPARE_TTL) };
+		spare.timer.unref?.();
+		this.#spares.set(key, spare);
+		made.catch(() => this.#dropSpare(key, spare));
+		return made;
+	}
+
+	/** The session made ready for `agentId` in `cwd`, taken (null: none, or it failed or is not idle). */
+	async #takeSpare(agentId, cwd) {
+		const key = `${agentId}\n${cwd}`;
+		const spare = this.#spares.get(key);
+		if (!spare) return null;
+		this.#spares.delete(key);
+		clearTimeout(spare.timer);
+		const session = await spare.made.catch(() => null);
+		if (session?.state === 'idle') return session;
+		session?.close();
+		return null;
+	}
+
+	#dropSpare(key, spare) {
+		if (this.#spares.get(key) === spare) this.#spares.delete(key);
+		clearTimeout(spare.timer);
+		void spare.made.then((session) => session.close(), () => {});
 	}
 
 	/** Stops what is asked under `id`. */

@@ -7,6 +7,7 @@ import { articleRoutes } from './articles.mjs';
 import { automationRoutes } from './automations.mjs';
 import { bookmarkRoutes } from './bookmarks.mjs';
 import { chatTidyRoutes } from './chat-tidy.mjs';
+import { cheapModelRoutes } from './cheap-model.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { digestRoutes } from './digest.mjs';
 import { answerFoldRoutes } from './answer-folds.mjs';
@@ -122,6 +123,7 @@ export function retainnoteApi(retainnote) {
 	appPackageRoutes(api, retainnote);
 	const { inline } = conversationRoutes(api, retainnote);
 	welcomeRoutes(api, retainnote, inline);
+	cheapModelRoutes(api, retainnote, inline);
 	memoryRoutes(api, retainnote);
 	libraryRoutes(api, retainnote);
 	chatTidyRoutes(api, retainnote);
