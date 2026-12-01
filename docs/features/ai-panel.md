@@ -508,7 +508,7 @@
 - **测试**：`tests/e2e/chat-folders.spec.ts`
 
 ### AI 自动起标题和归类
-- **怎么用**：对话停下一阵后，便宜的模型给它起一个好认的标题、放进合适的文件夹（标着「AI 放的」，右键「撤销 AI 的归类」）；选「先问我」时，建议的文件夹显示在对话下面，「放进」或「不用」。
+- **怎么用**：新对话收到第一条有效回答后，AI 会根据提问、关联文章和回答起一个短标题。手动修改过的标题会保留。对话停下一阵后再整理文件夹。选「先问我」时，可在对话下接受或忽略归类建议。
 - **代码**：`src/retainnote/api/chat-tidy.ts`、`src/retainnote/shell/ChatList.tsx`
 - **测试**：`tests/e2e/chat-tidy.spec.ts`、`tests/e2e/chat-folders.spec.ts`
 

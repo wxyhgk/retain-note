@@ -9,6 +9,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { ChatFiling, cleanTitle, placeOf } from './chat-filing.mjs';
 import { ChatLibrary } from './chat-library.mjs';
+import { useCheapAgent } from './cheap-model.mjs';
 
 const DAY = 24 * 60 * 60_000;
 const NOW = Date.parse('2026-11-22T12:00:00Z');
@@ -78,6 +79,71 @@ async function setUp(t, { model = null, records = [], settings = {}, key = true,
 }
 
 const titleOf = async (conversations, id) => (await conversations.list()).find((entry) => entry.id === id);
+
+test('an answered turn gets an AI title immediately and leaves the folder unchanged', async (t) => {
+	const model = await fakeModel(t, () => ({ title: 'SCF 收敛排查', newFolder: { name: 'HF' } }));
+	const id = 'chat-20261120-100000';
+	const { conversations, filing, library, store } = await setUp(t, {
+		model, records: [record(id, { asks: ['为什么算不出来？'], answer: 'SCF 振荡，可以试试 DIIS。' })],
+	});
+	const session = await conversations.find(id);
+	const turn = [{ ...session.items[0], context: { article: 'Hartree–Fock 推导' } }, ...session.items.slice(1)];
+	const [first, second] = await Promise.all([filing.titleAfterTurn(session, turn), filing.titleAfterTurn(session, turn)]);
+	assert.deepEqual(first, { id, title: 'SCF 收敛排查' });
+	assert.equal(second, null);
+	assert.equal(model.asked.length, 1);
+	assert.match(model.asked[0].content, /Hartree–Fock 推导/u);
+	assert.match(model.asked[0].content, /SCF 振荡/u);
+	assert.equal((await titleOf(conversations, id)).titledBy, 'ai');
+	assert.equal((await store.read(id)).title, 'SCF 收敛排查');
+	assert.equal((await library.shown()).folders.length, 0);
+});
+
+test('when automatic selection has no API, the Agent that answered can name the conversation', async (t) => {
+	const id = 'chat-20261120-100000';
+	const { conversations, filing } = await setUp(t, { key: false, localOnly: false, records: [record(id)] });
+	const asks = [];
+	t.after(useCheapAgent(async (agent, request) => {
+		asks.push([agent, request.model, request.prompt]);
+		return '{"title":"笔记内容审阅"}';
+	}));
+	const session = await conversations.find(id);
+	const turn = [{ ...session.items[0], turn: { agent: { id: 'deepseek-harness' }, model: { value: 'flash' } } }, ...session.items.slice(1)];
+	assert.deepEqual(await filing.titleAfterTurn(session, turn), { id, title: '笔记内容审阅' });
+	assert.deepEqual(asks.map(([agent, model]) => [agent, model]), [['deepseek-harness', 'flash']]);
+	assert.match(asks[0][2], /看看这篇文章/u);
+});
+
+test('a manual rename during title generation wins and turning automatic titles off skips the model', async (t) => {
+	let modelCalled;
+	const called = new Promise((resolve) => { modelCalled = resolve; });
+	let provideTitle;
+	const pending = new Promise((resolve) => { provideTitle = resolve; });
+	let calls = 0;
+	const unset = useCheapAgent(async () => {
+		calls += 1;
+		modelCalled();
+		return pending;
+	});
+	t.after(() => { provideTitle('{}'); unset(); });
+	const id = 'chat-20261120-100000';
+	const another = 'chat-20261120-110000';
+	const { conversations, filing } = await setUp(t, {
+		key: false, settings: { cheapModel: { use: 'agent', agent: 'pi' } }, records: [record(id), record(another)],
+	});
+	const session = await conversations.find(id);
+	const naming = filing.titleAfterTurn(session, session.items);
+	await called;
+	await conversations.rename(id, '我的标题');
+	provideTitle('{"title":"模型标题"}');
+	assert.equal(await naming, null);
+	assert.equal((await titleOf(conversations, id)).title, '我的标题');
+
+	await filing.set({ title: false });
+	const other = await conversations.find(another);
+	assert.equal(await filing.titleAfterTurn(other, other.items), null);
+	assert.equal(calls, 1);
+});
 
 test('a settled conversation titled (the article a strong hint) and filed into the folder that fits', async (t) => {
 	let hf = null;

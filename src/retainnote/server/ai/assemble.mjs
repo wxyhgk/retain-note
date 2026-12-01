@@ -292,7 +292,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				],
 			}];
 		},
-		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
+		afterTurn: (session, turn) => {
+			void memorySuggest.afterTurn(session, turn);
+			if (!automating.has(session.id) && !fromQQ.has(session.id)) void chatFiling.titleAfterTurn(session, turn);
+		},
 		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
 		beforeTurn: async (session) => {
 			turnBegan.set(session.id, Date.now());
