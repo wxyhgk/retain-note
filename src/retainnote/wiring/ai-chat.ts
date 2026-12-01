@@ -5,7 +5,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel } from '../ai/ai-panel';
 import { keepText, keptText } from '../common/kept';
-import { layoutMenu } from '../common/layout-menu';
+import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { systemNotice } from '../common/system-notice';
 import { watchChatLibrary } from '../common/disk-events';
@@ -94,14 +94,10 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		openWhole: () => retainnote.showView('chat'),
 		closeWhole: () => retainnote.showEditor(),
 		// 显示方式, as Notion's: in the side, floating over the RetainNote, or whole (全屏, AI 问答).
-		layout(anchor, { full, whole }) {
-			layoutMenu(anchor, full ? 'full' : mode, (layout) => {
-				if (layout === 'full') {
-					if (!full) whole();
-				} else if (layout === 'window') void popOut();
-				else setMode(layout);
-			});
+		layout(anchor, now) {
+			layoutMenu(anchor, now.full ? 'full' : mode, (layout) => place(layout, now));
 		},
+		place: (layout, now) => place(layout, now),
 		followed(id) {
 			chatList.select(id);
 			void chatList.refresh();
@@ -235,6 +231,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			if (aiPane.parentElement !== aiPaneHome.parent) aiPaneHome.parent.insertBefore(aiPane, aiPaneHome.next);
 			retainnote.sidePanel.lend('ai', false);
 		}
+	}
+
+	/** 显示方式's `layout` chosen: whole in the middle, a window of its own, or in the side or floating. */
+	function place(layout: Layout, { full, whole }: { full: boolean; whole(): void }): void {
+		if (layout === 'full') {
+			if (!full) whole();
+		} else if (layout === 'window') void popOut();
+		else setMode(layout);
 	}
 
 	function setMode(next: Mode): void {

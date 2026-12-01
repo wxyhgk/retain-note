@@ -197,8 +197,8 @@ export function cheapShown(ready) {
 /** What a job asked for by hand says when there is no cheap model (`then`: what it would have done, 「才能整理要点」). */
 export function noCheapSaid(then = '') {
 	return then
-		? t('还没有便宜的模型：在「设置 › 自动帮你做」里选一个（或者在「设置 › AI」里填 DeepSeek 的 key），{then}', { then })
-		: t('还没有便宜的模型：在「设置 › 自动帮你做」里选一个（或者在「设置 › AI」里填 DeepSeek 的 key）');
+		? t('还没有便宜的模型：在「设置 › 自动帮你做 › 便宜的模型」里选一个，{then}', { then })
+		: t('还没有便宜的模型：在「设置 › 自动帮你做 › 便宜的模型」里选一个');
 }
 
 /** Why there is no cheap model, as the settings pages of the jobs say it: `not-local` (the browser tests'), else `no-key`. */

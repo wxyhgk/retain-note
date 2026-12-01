@@ -1,6 +1,7 @@
 import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
+import type { Layout } from '../../common/layout-menu.ts';
 import type { ArticleSummary } from '../../types.ts';
 import type { AutomationsAsk } from '../../shell/dialogs/AutomationsDialog.tsx';
 import type { OrganizeStyle } from './conversation-words.ts';
@@ -35,6 +36,8 @@ export type AiPanelHost = {
 	closeWhole?(): void;
 	/** 显示方式 (侧栏, 悬浮, 全屏) under `anchor`: whether it is whole now, and how to make it so. */
 	layout?(anchor: HTMLElement, now: { full: boolean; whole(): void }): void;
+	/** 显示方式's `layout` chosen from elsewhere than its button (AI 问答's ··· › 显示方式). */
+	place?(layout: Layout, now: { full: boolean; whole(): void }): void;
 	/** Another conversation shown (chosen, begun): the one AI 问答 lists as shown. */
 	followed?(id: string): void;
 	/** The conversation shown was given a title, or spoken in (listed anew). */
@@ -78,6 +81,8 @@ export type PanelServices = {
 	importChats(done: (ids: string[], failed: string[]) => void): void;
 	/** 设置 › AI; that AI chosen in its list, at the card that sets it up (`data-settings-card`: pi, claude, codex, deepseek, opencode), pointed at. */
 	openModels(card?: string): void;
+	/** 设置 › 自动帮你做 › 便宜的模型 (what makes 要点), pointed at. */
+	openCheapModel?(): void;
 	/** 设置 › AI › 记忆 (shell/dialogs/ask.ts openMemory): the AIs' memory, at the file `path` and its entry `line`. */
 	openMemory(path?: string, line?: string): void;
 	/** A menu under `anchor` (common/context-menu.ts). */

@@ -14,7 +14,7 @@ import { watchDigests } from '../../common/disk-events';
  * conclusions, numbers and parameters, commands, what went wrong and how it was put right, what is still open. A line
  * each, tagged by its kind; clicked, the conversation where it was said. Four lines till 展开; 更新要点 once it was
  * spoken to since, 复制 as Markdown. None yet: a quiet line saying it comes by itself (现在整理), for a conversation
- * with something in it; nothing for a short one.
+ * with something in it; nothing for a short one, nor when there is no cheap model to make it.
  */
 
 /** The lines shown before 展开. */
@@ -108,8 +108,8 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 	if (!shown) return null;
 	if (!digest) {
 		if (making) return <p className="ai-digest-hint">{t('正在整理要点…')}</p>;
-		if (!shown.worth || answering || shown.why === 'off') return null;
-		if (!shown.canMake) return <p className="ai-digest-hint">{t('整理要点要先在「设置 › AI」里填 DeepSeek 的 key')}</p>;
+		// No cheap model to make it: nothing over the talk (··· › 整理要点 says where to choose one).
+		if (!shown.worth || answering || !shown.canMake) return null;
 		return (
 			<p className="ai-digest-hint">
 				{t('对话停下半小时后会自动整理要点')}

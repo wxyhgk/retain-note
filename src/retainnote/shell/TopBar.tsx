@@ -81,7 +81,9 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 						</strong>
 					</span>
 				)}
-				{!article && <strong className="truncate font-semibold">{viewName(view)}</strong>}
+				{!article && view !== 'chat' && <strong className="truncate font-semibold">{viewName(view)}</strong>}
+				{/* AI 问答: the conversation's title, put here by the AI panel (ai/panel/AiPanel.tsx): one bar, not two. */}
+				<span id="chat-bar-title" className="chat-bar-title" data-host data-empty={viewName('chat')} hidden={view !== 'chat'} />
 			</div>
 			<div className="flex flex-none items-center gap-2">
 				<span id="edited-at" className="text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
@@ -109,6 +111,8 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} hidden={!article} onClick={(event) => act.pageMenu(event.currentTarget)}>
 					<Ellipsis aria-hidden />
 				</IconButton>
+				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
+				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat'} />
 				<IconButton id="toggle-side-panel" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={t('文件与终端')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
