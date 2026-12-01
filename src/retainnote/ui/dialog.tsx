@@ -85,7 +85,7 @@ function DialogContent({
               {showCloseButton && (
                 <DialogPrimitive.Close
                   data-slot="dialog-close"
-                  className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) ease-(--retainnote-ease) hover:bg-(--retainnote-hover) hover:text-foreground active:bg-(--retainnote-pressed) focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)"
+                  className="absolute top-4 right-4 z-10 grid size-7 bg-background place-items-center rounded-md text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) ease-(--retainnote-ease) hover:bg-(--retainnote-hover) hover:text-foreground active:bg-(--retainnote-pressed) focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)"
                 >
                   <XIcon />
                   <span className="sr-only">{t('关闭')}</span>
