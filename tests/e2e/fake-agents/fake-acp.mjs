@@ -35,6 +35,83 @@ const OPENCODE_MORE = [
 	{ value: 'cloudflare-ai-gateway/mistral-large-3', name: 'cloudflare-ai-gateway/Mistral Large 3 Instruct 2512 Preview' },
 	{ value: 'openrouter/meta-llama/llama-4-maverick', name: 'openrouter/Llama 4 Maverick' },
 ];
+// 排版样张: an answer with one of each thing an answer is drawn with (what the AI says).
+const PROSE_SAMPLE = [
+	'# 排版样张：一级标题',
+	'',
+	'这是一段**中英文混排**的正文：Streamdown renders *Markdown* as it streams，里面有 `inline code`、[一个链接](https://example.com/)、~~删除线~~ 和 *斜体的中文*。能量写在行内：$E = mc^2$，单位 kcal/mol。',
+	'',
+	'第二段紧跟着第一段，看段落之间的距离。A second paragraph in English, long enough to wrap onto a few lines in a narrow panel so that the line height can be judged.',
+	'',
+	'## 二级标题：列表',
+	'',
+	'1. 准备输入文件 `water.xyz`',
+	'2. 运行几何优化，看收敛：',
+	'   - 能量变化小于 $10^{-6}$ Hartree',
+	'   - 梯度的 **RMS** 足够小',
+	'3. 看结果，写进笔记',
+	'',
+	'- 无序列表的第一项',
+	'- 第二项，比较长的一项：密度泛函理论用电子密度代替多电子波函数，把能量写成密度的泛函。',
+	'  1. 嵌套的有序一',
+	'  2. 嵌套的有序二',
+	'- 第三项',
+	'',
+	'### 三级标题：代码',
+	'',
+	'```python',
+	'def rest_energy(mass: float, c: float = 299_792_458.0) -> float:',
+	'    """Return the rest energy in joules."""',
+	'    return mass * c ** 2  # 质能方程',
+	'',
+	'print(f"{rest_energy(1e-3):.3e} J")',
+	'```',
+	'',
+	'```bash',
+	'xtb water.xyz --opt tight --gfn 2 --chrg 0 --uhf 0 --alpb water --namespace a-very-long-namespace-that-runs-past-the-edge-of-the-panel',
+	'```',
+	'',
+	'```ts',
+	'const constants: Record<string, number> = { e: 2.718281828, pi: 3.14159 };',
+	'export const named = (key: string) => constants[key] ?? Number.NaN;',
+	'```',
+	'',
+	'```',
+	'没有写语言的代码块',
+	'```',
+	'',
+	'#### 四级标题：表格',
+	'',
+	'| 方法 | 基组 | 能量 (Hartree) | 用时 | 备注 |',
+	'|---|---|---:|---:|---|',
+	'| B3LYP | 6-31G(d) | -76.408 | 12 s | 常用的杂化泛函 |',
+	'| ωB97X-D | def2-TZVP | -76.437 | 48 s | 带色散校正，适合非共价相互作用 |',
+	'| CCSD(T) | cc-pVTZ | -76.332 | 15 min | 金标准，但很贵：计算量随体系增大按七次方增长，只适合小分子 |',
+	'',
+	'| 条件 | 值 |',
+	'|---|---|',
+	'| 温度 | 298.15 K |',
+	'| 压力 | 1 atm |',
+	'',
+	'> 引用：好的排版让人愿意读下去。',
+	'> Typography is what language looks like.',
+	'',
+	'---',
+	'',
+	'块公式：',
+	'',
+	'$$',
+	'\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}',
+	'$$',
+	'',
+	'阿司匹林的结构：',
+	'',
+	'```smiles',
+	'CC(=O)Oc1ccccc1C(=O)O',
+	'```',
+	'',
+	'最后一段，收尾。**结论**：排版好了，读起来就顺。',
+].join('\n');
 const MODELS = asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
 	: asOpenCode
@@ -457,6 +534,13 @@ const app = agent({ name: 'fake' })
 		// An answer of several blocks, to put in the article (dragged, or clicked).
 		if (said.startsWith('几块')) {
 			await words('agent_message_chunk', '能量和质量的关系：\n\n$$\nE = mc^2\n$$\n\n- 要点一\n- 要点二');
+			return { stopReason: 'end_turn' };
+		}
+		// An answer of every kind of thing an answer may have, to look at how it is laid out (排版样张): headings, words
+		// bold, slanted, linked, lists in lists, code in a line and in blocks (one with a long line), a wide table and a
+		// narrow one, a quote, a rule, formulas, a molecule; Chinese and English mixed.
+		if (said.startsWith('排版样张')) {
+			await words('agent_message_chunk', PROSE_SAMPLE);
 			return { stopReason: 'end_turn' };
 		}
 		// The plugins' blocks in what it says: molecules (2D, 3D), an energy diagram, a widget, a bookmark.

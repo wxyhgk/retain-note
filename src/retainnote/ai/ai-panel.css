@@ -82,24 +82,11 @@
 .ai-bubble pre { margin: 4px 0 0; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
 .ai-bubble code { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 
-.ai-message { font-size: var(--retainnote-fs-body); line-height: 1.7; overflow-wrap: anywhere; }
-.ai-message > :first-child, .ai-block > :first-child { margin-top: 0; }
-.ai-message > :last-child, .ai-block > :last-child { margin-bottom: 0; }
-.ai-message p, .ai-message ul, .ai-message ol, .ai-message pre, .ai-message table, .ai-message blockquote { margin: 0 0 8px; }
-.ai-message ul, .ai-message ol { padding-left: 20px; }
-.ai-message h1, .ai-message h2, .ai-message h3, .ai-message h4 { margin: 16px 0 8px; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 600; }
-.ai-message h1, .ai-message h2 { font-size: var(--retainnote-fs-title); }
-.ai-message code { padding: 1px 4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-selected); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); }
-.ai-message pre, .ai-tool-text pre { padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
-.ai-message pre code, .ai-tool-text pre code { padding: 0; background: none; }
-.ai-message blockquote { padding-left: 12px; border-left: 2px solid var(--retainnote-line-strong); color: rgb(var(--gray)); }
-.ai-message table { border-collapse: collapse; font-size: var(--retainnote-fs-ui); }
-.ai-message th, .ai-message td { padding: 3px 8px; border: 1px solid var(--retainnote-line); }
-/* A table (ai-streamdown.tsx Table): scrolled across when wider than the panel; at its top right on hover, a button to
-   copy it as Markdown, CSV or TSV (a menu), as a code block's copy button. */
-.ai-message .ai-table { position: relative; margin: 0 0 8px; }
-.ai-message .ai-table-scroll { overflow-x: auto; }
-.ai-message .ai-table table { margin: 0; }
+/* What the AI says, laid out to be read (`.ai-message`): ai-prose.css. */
+.ai-tool-text pre { padding: 8px 12px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
+.ai-tool-text pre code { padding: 0; background: none; }
+/* A table's copy button (ai-streamdown.tsx Table): at its top right on hover, to copy it as Markdown, CSV or TSV (a
+   menu), as a code block's copy button. */
 .ai-table-copy { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-table-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-table:hover .ai-table-copy, .ai-table-copy:focus-visible, .ai-table-copy[data-state='open'], .ai-table-copy.is-copied { opacity: 1; }
@@ -115,16 +102,7 @@
 @media (prefers-reduced-motion: reduce) {
 	[data-sd-animate], [data-sd-animate-marker]::marker, [data-host][data-streaming] *::after { animation: none !important; }
 }
-.ai-message a { color: inherit; }
-/* A picture in what is said: small in the conversation (as it fits), whole when clicked. */
-.ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 8px 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); object-fit: contain; cursor: zoom-in; }
-/* Each block of what the AI said: a handle at its left on hover, to drag it into the article or click to put it there. */
-.ai-message .ai-block { position: relative; margin-bottom: 8px; }
-.ai-message .ai-block:last-of-type { margin-bottom: 0; }
-/* A list's items, a block each: one list still to look at. */
-.ai-message .ai-block.is-item { margin-bottom: 2px; }
-.ai-message .ai-block.is-item.is-last-item { margin-bottom: 8px; }
-.ai-message .ai-block.is-item > ul, .ai-message .ai-block.is-item > ol { margin: 0; }
+/* Each block of what the AI said (its room: ai-prose.css): a handle at its left on hover, to drag it into the article or click to put it there. */
 .ai-block-handle { position: absolute; top: 2px; left: -16px; width: 14px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: grab; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-block-handle::before { display: block; width: 100%; height: 100%; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / 6px 10px no-repeat; }
 .ai-block:hover > .ai-block-handle, .ai-block-handle:focus-visible { opacity: 1; }

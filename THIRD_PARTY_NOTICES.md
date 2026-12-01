@@ -333,6 +333,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Tailwind CSS Typography
+
+<https://github.com/tailwindlabs/tailwindcss-typography>（`@tailwindcss/typography`），MIT License。`src/retainnote/ai/ai-prose.css`（AI 回答的排版）的字号、行高和各种间距照它的 `prose-sm`（侧栏）和 `prose`（「AI 问答」整页）的默认值：段落之间、列表的缩进和项之间、标题上下的空、行内代码的大小、表格格子的内边距；颜色、字重、圆角用 RetainNote 自己的。没有用这个包本身。
+
+```
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## codeg
 
 <https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 是搬过来改的（文件开头写着改了哪里），各家 AI 的图标是原样搬来的；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
@@ -347,6 +375,7 @@ SOFTWARE.
 | `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`、`GroupRow`，`ai-panel.css` 的 `.ai-tool*`、`.ai-steps`（一步一行：图标、几个字、右边的小灰字；› 鼠标移上去才出现，位置一直留着） | `src/components/message/activity/activity-row.tsx`（`ActivityRow`、`RowChevron`、`RowFigure`；只借样子和做法） |
 | `src/retainnote/ai/panel/read-groups.ts` 的 `kindGroups`（连着的读、搜索、查网页并成一行） | `src/components/message/activity/rows/explore-rows.tsx`（只借做法） |
 | `src/retainnote/ai/panel/TurnChrome.tsx` 的 `TurnHeadRow`（一轮数几步、几步失败）、`RunningClock` 前的转圈 `.ai-running-clock-mark` | `src/components/message/activity/activity-header.tsx`（`ActivityHeader`）、`activity/rail-icon.tsx`（`TurningRing`；只借样子和做法） |
+| `src/retainnote/ai/ai-prose.css` 的 `.ai-code.is-headed`、`.ai-code-head`，`ai-streamdown.tsx` 的 `Code`（回答里的代码块是一张卡片：顶上一条，左边语言、右边复制，代码贴在下面）；`.ai-table-scroll`（表格是一张圆角卡片，表头淡底、行之间细线）；行内代码折行时每段各自带圆角（`box-decoration-break: clone`） | `src/app/globals.css` 的 Streamdown 部分（`[data-streamdown="code-block"]`、`code-block-header`、`table-wrapper`、`inline-code`；只借样子和做法） |
 
 ```
                                  Apache License
