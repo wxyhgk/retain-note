@@ -238,7 +238,7 @@ export class RemoteAccess {
 			const encoding = compressionFor(request, answer);
 			if (!encoding) {
 				response.writeHead(answer.statusCode ?? 502, headers);
-				answer.pipe(response);
+				pipeline(answer, response, () => {});
 				return;
 			}
 			const length = Number(headers['content-length']);
@@ -252,8 +252,12 @@ export class RemoteAccess {
 			pipeline(answer, squeeze, response, () => {});
 		});
 		upstream.on('error', () => {
+			if (response.destroyed) return;
 			if (!response.headersSent) send(response, 502, { error: t('连不上 RetainNote') });
 			else response.destroy();
+		});
+		response.once('close', () => {
+			if (!response.writableFinished) upstream.destroy();
 		});
 		request.pipe(upstream);
 	}

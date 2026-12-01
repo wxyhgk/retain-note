@@ -87,6 +87,7 @@ export class AgentSessions {
 	/** #tidy going on (it asks for the processes), and whether it is to be done again once it is over. */
 	#tidyBusy = false;
 	#tidyAgain = false;
+	#listListeners = new Set();
 	/**
 	 * The host's: a conversation to speak to, its agent started again if it is asleep (panel-conversations.mjs
 	 * `awake`), for what is gone on with on its own (after a restart, a usage limit reset). None: not gone on with.
@@ -305,7 +306,12 @@ export class AgentSessions {
 		session.turnOver = () => this.turnOver?.(session);
 		session.queuedPromptStarted = (desktop) => this.queuedPromptStarted?.(session, desktop);
 		session.prepareQueuedPrompt = () => this.prepareQueuedPrompt?.(session);
+		let visible = spokenTo(session) || session.madePage;
 		session.subscribe((event) => {
+			if (!visible && event.type === 'item' && event.item.kind === 'user' && spokenTo(session)) {
+				visible = true;
+				this.#listChanged();
+			}
 			if (event.type !== 'all') this.changed?.(session, event);
 			this.#limitChanged(session, event);
 		});
@@ -535,6 +541,17 @@ export class AgentSessions {
 		return [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).map((session) => session.summary());
 	}
 
+	/** Notify clients when they need to reload the conversation list. */
+	subscribeList(listener) {
+		this.#listListeners.add(listener);
+		listener();
+		return () => this.#listListeners.delete(listener);
+	}
+
+	#listChanged() {
+		if (!this.#closed) for (const listener of this.#listListeners) listener();
+	}
+
 	/**
 	 * Those going on, then those kept in chats/ (the latest first); none begun and not spoken to that is over. Once the
 	 * author has dragged them (`order.json`), in that order, those new since (not in it) first.
@@ -593,6 +610,7 @@ export class AgentSessions {
 			});
 		}
 		await this.store?.retitle(id, name);
+		this.#listChanged();
 		return { id, title: name };
 	}
 
@@ -600,6 +618,7 @@ export class AgentSessions {
 	async reorder(ids) {
 		if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw Object.assign(new Error(t('顺序不对')), { statusCode: 400 });
 		await this.store?.setOrder(ids);
+		this.#listChanged();
 		return { ids };
 	}
 
@@ -647,6 +666,7 @@ export class AgentSessions {
 		for (const entry of items) if (entry.kind === 'attachment') await copyGeneratedFile(source.page, this.store.page(record.id), entry);
 		await this.store.save(record);
 		await this.store.rewrite(record, items);
+		this.#listChanged();
 		return (await this.find(record.id)).summary();
 	}
 
@@ -661,6 +681,7 @@ export class AgentSessions {
 	async importClone(bundle, { cwd }) {
 		if (!this.store) throw Object.assign(new Error(t('对话没有地方存')), { statusCode: 500 });
 		const record = await importConversationClone(bundle, { store: this.store, cwd });
+		this.#listChanged();
 		return (await this.find(record.id)).summary();
 	}
 
@@ -700,6 +721,7 @@ export class AgentSessions {
 			this.#sessions.delete(id);
 		}
 		await this.store?.remove(id);
+		this.#listChanged();
 	}
 
 	closeAll() {
@@ -734,6 +756,7 @@ export class AgentSessions {
 		await this.store.append(session.record(), []);
 		await this.store.save(session.record());
 		session.madePage = true;
+		this.#listChanged();
 	}
 
 	/** Writes a conversation's current record immediately, for API operations that must not acknowledge before persistence. */

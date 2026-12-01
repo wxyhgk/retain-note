@@ -451,6 +451,7 @@
 
 ### 别的电脑和 iPad 用这台 Mac 上的 RetainNote
 - **怎么用**：Mac 上设置 › 连接 › 其他设备访问，打开开关，下面列出局域网和 Tailscale 的地址；「配对一台设备」出二维码和配对码（几分钟内有效，只能用一次）。别的电脑浏览器打开地址、核对证书指纹、输配对码；iPad 用 RetainNote 的 App 扫码。配对过的设备列在下面，可以「移除」；开关、配对、移除只能在 Mac 上做。
+- **对话同步接口**：各设备打开同一个对话 ID，`GET /api/retainnote/conversations/:id/events` 在每次连接时先发一份完整快照，再推后续消息。页面共用的 `GET /api/retainnote/events` 在连接时及对话新增、改名、删除或重排时发 `conversation-list`，前端收到后可重新读取对话列表。主机保存和运行会话，配对设备需要连到这台主机。
 - **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
 - **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
 
