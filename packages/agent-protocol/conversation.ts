@@ -12,6 +12,7 @@ export type ConversationOption = {
 	type: 'select' | 'boolean';
 	currentValue: string | boolean;
 	options?: Array<{ value: string; name: string; description?: string | null } | { group: string; name: string; options: Array<{ value: string; name: string; description?: string | null }> }>;
+	_meta?: Record<string, unknown>;
 };
 
 /** A conversation of the AI panel (@blog/agents/agent-sessions.mjs). */

@@ -53,6 +53,8 @@ const STDERR_KEPT = 4000;
 export const ASLEEP = new Set(['saved', 'closed', 'failed']);
 /** How long one told to stop may take to, before it is stopped by force (AgentSession #forceStop). */
 const STOP_WAIT = 10_000;
+const CODEX_AGENT = 'codex';
+const AIR_RECOMMENDED_CONFIG_VALUE = 'recommendedValue';
 const PROMPT_QUEUE_LIMIT = 20;
 const PROMPT_QUEUE_BYTES = 1024 * 1024;
 const PROMPT_QUEUE_TOTAL_BYTES = 4 * 1024 * 1024;
@@ -567,7 +569,7 @@ export class AgentSession {
 				// Questions it asks (Claude Code's AskUserQuestion) as forms in the conversation; notices, and its context
 				// compacted, as lines of their own.
 				const initializeBegan = beginStartupStage('initialize');
-				const begun = await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { notices: {}, compaction: {} } } });
+				const begun = await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: clientCapabilities(this.agent.id) });
 				this.#reportStartupTiming('initialize', initializeBegan, 'ok');
 				this.#steering = begun._meta?.steering?.supported === true;
 				this.#seesPictures = begun.agentCapabilities?.promptCapabilities?.image === true;
@@ -1526,3 +1528,13 @@ function withoutContext(title, said, tell = plainTell) {
 }
 
 export { spokenTo };
+
+/** Codex ACP exposes its release's recommended model through this AIR metadata capability. */
+export function clientCapabilities(agentId) {
+	const capabilities = { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { notices: {}, compaction: {} } };
+	if (agentId !== CODEX_AGENT) return capabilities;
+	return {
+		...capabilities,
+		_meta: { jetbrains: { air: { version: 1, capabilities: [AIR_RECOMMENDED_CONFIG_VALUE] } } },
+	};
+}

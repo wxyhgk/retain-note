@@ -408,6 +408,28 @@ test('a service saved in 设置 for the AI chosen: a conversation begun afresh w
 	assert.equal(panel.state().conversation?.id, 'new');
 });
 
+test('a new ACP model recommendation is applied when there is no saved model choice', async () => {
+	const option = {
+		id: 'model', name: 'Model', type: 'select' as const, category: 'model', currentValue: 'gpt-5.4',
+		options: [
+			{ value: 'gpt-5.4', name: 'GPT-5.4' },
+			{ value: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' },
+		],
+		_meta: { jetbrains: { air: { recommendedValue: 'gpt-6.2-sol' } } },
+	};
+	const applied: string[] = [];
+	const panel = await shownPanel({ answers: {
+		listConversations: (async () => ({ agents: [{ id: 'pi', name: 'pi', kind: 'pi' as const }, { id: 'codex', name: 'Codex', kind: 'other' as const }], default: 'codex', conversations: [] })) as never,
+		startConversation: (async () => conversation('idle', { id: 'new', agent: { id: 'codex', name: 'Codex' }, configOptions: [option] })) as never,
+		setConversationOption: (async (id: string, optionId: string, value: string) => {
+			applied.push(`${id}:${optionId}:${value}`);
+			return conversation('idle', { id, agent: { id: 'codex', name: 'Codex' }, configOptions: [{ ...option, currentValue: value }] });
+		}) as never,
+	} });
+	await settled();
+	assert.deepEqual(applied, ['new:model:gpt-6.2-sol']);
+});
+
 test('复制 under an answer: the whole of its turn, its pieces between the steps too; not the turns around it', () => {
 	const items = [
 		{ kind: 'user', id: 'u1', text: '先算' },
