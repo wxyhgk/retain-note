@@ -264,7 +264,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		let now = made;
 		for (const option of made.configOptions) {
-			const value = chosen[option.id];
+			const air = (option._meta?.jetbrains as { air?: { recommendedValue?: unknown } } | undefined)?.air;
+			const recommended = typeof air?.recommendedValue === 'string' ? air.recommendedValue : undefined;
+			const value = chosen[option.id] ?? recommended;
 			if (typeof value !== 'string' || value === option.currentValue || !SHOWN_OPTIONS.includes(option.category ?? option.id)) continue;
 			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 			if (!choices.some((choice) => choice.value === value)) continue;
