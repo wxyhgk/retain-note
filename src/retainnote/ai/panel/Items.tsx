@@ -24,6 +24,7 @@ import { SHOWN, tallEnoughToFold } from './fold';
 import { useArrivedReveal, usePacedText } from './paced-text';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
+import { FoldedAnswer } from './AnswerFold';
 import { AnswerDetails } from './TurnChrome';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
@@ -262,7 +263,8 @@ function Message({ item, last, latest, asides, turn, worked, rail = false }: { i
 	return (
 		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
 		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}`} data-item={item.id}>
-			<Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} />
+			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
+			{rail ? <Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
 			{whole && !rail && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
