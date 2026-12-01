@@ -579,7 +579,7 @@ test('a note and its selection are sent only when attached; switching notes pres
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(answer).toContainText('《RetainNote 测试夹具》，文件 retainnote-fixture/index.md；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
+		await expect(answer).toContainText('《RetainNote 测试夹具》，文件 retainnote-fixture/index.md（slug: retainnote-fixture，文件路径相对于笔记的 blog/ 目录）；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
 		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
 		// The whole paragraph selected: no words of it said apart.
