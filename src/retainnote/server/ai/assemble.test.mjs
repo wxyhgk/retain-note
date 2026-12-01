@@ -89,7 +89,7 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegations', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegations', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
 	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);

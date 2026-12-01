@@ -44,12 +44,13 @@ export function Act({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
 /**
  * Markdown as the panel draws it (ai-streamdown.tsx: Streamdown with our Markdown, formulas, code, the plugins'
  * blocks); `blocks`, each top block with a handle at its left to drag it into the article (or click, to put it where
- * the caret is). In an element out of reach of the shell's reset (data-host).
+ * the caret is); `originals`, a fold's (回答折叠): what each of its blocks stands for as written. In an element out of
+ * reach of the shell's reset (data-host).
  */
-export function Markdown({ text, blocks = false, className, streaming = false }: { text: string; blocks?: boolean; className: string; streaming?: boolean }) {
+export function Markdown({ text, blocks = false, className, streaming = false, originals }: { text: string; blocks?: boolean; className: string; streaming?: boolean; originals?: { folded: string; original: string }[] }) {
 	const { actions } = useItems();
 	const copy = useMemo(() => (words: string) => actions.copy(words, null), [actions]);
-	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} copy={copy} />;
+	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} copy={copy} originals={originals} />;
 }
 
 /** An article told with what was said, as a link to it (PagePeek opens it); as words, one no longer there. */

@@ -228,6 +228,12 @@
 - **代码**：`src/retainnote/ai/panel/fold.ts`、`Items.tsx`（`UserText`）
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`
 
+### 回答折叠（照 TextFold）
+- **怎么用**：AI 面板右上角 ⋯ 菜单里「回答折叠」（右边写着现在的层级）选一个层级，所有够长的回答都按它显示：全文 / 关键句（每段一两句原话）/ 简述（每段的要点句）/ 要点（每段一句、截在标点处，代码、表格、公式各折成一行）/ 一句话（整条回答一句话，加「主题：……」）。在面板里按 ⌥1–⌥5 也能换。层级记在本机，默认全文。回答下面一行小字「简述 · 220 / 515 字 · AI 折得更准 · 展开全文」，「展开全文」只展开这一条，「收回到简述」再折回；换层级时都折回去。开头的「好的！下面是……：」、结尾的「希望对你有帮助」这类客套话在全文以下不显示。正在写的回答不折（写完才折），短的、折了几乎不变短的不折。复制按钮、插入到页面拿的是全文；折着时拖块的把手、把手菜单的「复制」「插入到页面」拿的是这一块的原文（不带「…」）；选中一部分复制的是看到的那部分。
+- **规则和模型**：先一律按规则折，看到的都是 AI 的原话（照 TextFold 的 `fold.ts` 和 `ladder.py` 的 `local`：中文挑「最像结论的一句」、按标点在字数预算内截、主题去掉开头的虚词和序数）。点某条回答下面的「AI 折得更准」，才把这一条送给便宜的模型（「设置 › 自动帮你做」里选的）问一次（照 `ladder.py` 的 `prompt_for`）：关键句是模型挑的原句，简述、要点、一句话是模型写的，那行小字标「AI 概括」；问不成按规则折，按钮变「再让 AI 折」。结果存在对话的 `chats/<对话>/ai/answer-folds.json`，以后打开直接用、不再问。没有便宜的模型时点它打开「设置 › 自动帮你做」的「便宜的模型」卡；设置里 `answerFold.model: false` 时不显示这个按钮。
+- **代码**：`src/retainnote/ai/answer-fold.ts`（规则）、`answer-fold-model.ts`（问模型的提示词、读回答）、`panel/AnswerFold.tsx`、`panel/answer-fold-state.ts`、`server/ai/answer-folds.mjs`、`server/routes/answer-folds.mjs`
+- **测试**：`tests/answer-fold.test.ts`、`tests/answer-fold-model.test.ts`、`src/retainnote/server/ai/answer-folds.test.mjs`、`tests/e2e/ai-answer-fold.spec.ts`
+
 ### 只想了没说
 - **怎么用**：一轮结束 AI 只想了、什么都没说时，对话里说一声，「接着说」让它把想出来的结论说出来。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`

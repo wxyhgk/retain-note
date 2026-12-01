@@ -1316,3 +1316,35 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
 	.rail-arc, .turning-ring-arc, .rail-icon > .rail-ring, .rail-dot.is-live, .activity-item.is-flashed { animation: none; }
 	.activity-shimmer { animation: none; background: none; color: rgb(var(--gray)); }
 }
+
+/* ===== 回答折叠 (after TextFold, Apache-2.0; AnswerFold.tsx): under a folded answer, a line saying its level, how much
+   of it is shown, AI 概括 when a model wrote it (else AI 折得更准), and 展开全文; in the panel's ⋯ menu, the level picked. The level and
+   AI 概括 in a quiet blue (the author's: not all gray), the rest gray; nothing under 12px. ===== */
+:root { --ai-fold-accent: rgb(35, 112, 196); --ai-fold-accent-soft: rgba(35, 131, 226, 0.1); }
+html[data-theme='dark'] { --ai-fold-accent: rgb(110, 168, 236); --ai-fold-accent-soft: rgba(110, 168, 236, 0.14); }
+.ai-fold-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; line-height: 20px; }
+.ai-fold-line > * + *::before { margin-right: 6px; color: rgba(var(--gray), 0.6); content: '·'; }
+.ai-fold-level { color: var(--ai-fold-accent); font-weight: 500; }
+.ai-fold-line[data-fold-line="opened"] .ai-fold-level { color: rgb(var(--gray)); }
+.ai-fold-tag { padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
+.ai-fold-line > .ai-fold-tag::before { content: none; }
+.ai-fold-wait { animation: ai-fold-wait 1.4s var(--retainnote-ease) infinite; }
+@keyframes ai-fold-wait { 50% { opacity: 0.45; } }
+.ai-unfold { padding: 0 4px; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-fold-line > .ai-unfold::before { margin-right: 6px; margin-left: -4px; }
+.ai-unfold:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+/* AI 折得更准: a model asked to fold this one (its sparkle in the blue). */
+.ai-fold-better { display: inline-flex; align-items: center; gap: 3px; }
+.ai-fold-better svg { width: 12px; height: 12px; color: var(--ai-fold-accent); stroke-width: var(--retainnote-icon-stroke); }
+/* 回答折叠 in the panel's ⋯ menu: the level read at, gray at its right (blue once folded). */
+.ai-fold-menu-now { margin-left: auto; padding-left: 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-fold-levels { min-width: 232px; }
+.ai-fold-levels .ai-menu-item { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.ai-fold-levels .ai-menu-item > svg:first-child { margin-top: 2px; }
+.ai-fold-choice { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ai-fold-choice-name { font-weight: 500; }
+.ai-fold-choice-hint { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-fold-levels .ai-menu-hint, .ai-fold-current { margin-top: 2px; }
+.ai-fold-current { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-left: auto; padding-left: 0; color: var(--ai-fold-accent); flex: none; }
+.ai-fold-menu-now.is-folded { color: var(--ai-fold-accent); font-weight: 500; }
+.ai-fold-menu-now + svg { margin-left: 4px !important; }

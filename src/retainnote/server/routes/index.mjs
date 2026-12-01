@@ -10,6 +10,7 @@ import { chatTidyRoutes } from './chat-tidy.mjs';
 import { cheapModelRoutes } from './cheap-model.mjs';
 import { conversationRoutes } from './conversations.mjs';
 import { digestRoutes } from './digest.mjs';
+import { answerFoldRoutes } from './answer-folds.mjs';
 import { driveRoutes } from './drive.mjs';
 import { libraryRoutes } from './library.mjs';
 import { memoryRoutes } from './memory.mjs';
@@ -90,6 +91,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../ai/chat-library.mjs').ChatLibrary} chatLibrary 对话的整理: folders of the conversations, each placed (chats/library.json)
  * @property {import('../ai/chat-filing.mjs').ChatFiling} chatFiling 对话整理: conversations titled and filed by a cheap model, old ones archived
  * @property {import('../ai/chat-digest.mjs').ChatDigest} chatDigest 要点: what each conversation came to, made once it settles (kept in chats/library.json)
+ * @property {import('../ai/answer-folds.mjs').AnswerFolds} answerFolds 回答折叠 by the cheap model, asked as an answer is read folded (kept in chats/<id>/ai/answer-folds.json)
  * @property {import('../ai/chat-settled.mjs').ChatSettled} settled told when a conversation has settled (its title, folder, 要点 tidied then)
  * @property {import('../ai/agent-memory.mjs').AgentMemory} memory 记忆: the folder the AIs remember in across conversations
  * @property {import('../ai/memory-dream.mjs').MemoryDream} memoryDream 整理记忆: the memory gone over each night, changes proposed to the author
@@ -126,6 +128,7 @@ export function retainnoteApi(retainnote) {
 	libraryRoutes(api, retainnote);
 	chatTidyRoutes(api, retainnote);
 	digestRoutes(api, retainnote);
+	answerFoldRoutes(api, retainnote);
 	notifyRoutes(api, retainnote);
 	qqRoutes(api, retainnote);
 	reachRoutes(api, retainnote);
