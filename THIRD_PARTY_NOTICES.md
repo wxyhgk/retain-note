@@ -598,3 +598,39 @@ Copyright 2026 Vetta
 
 This product includes software developed at Vetta (https://www.openvetta.com).
 ```
+
+## TextFold
+
+<https://github.com/chenxiachan/textfold>（2026-11-29 的 main，`a6fc690`），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>，全文见上面 codeg 一节末尾）。AI 面板的「回答折叠」照它做：把一条回答按层级折短，看到的永远是 AI 的原话（规则折）或标明「AI 概括」（模型折）。每个文件开头写着出处。
+
+| RetainNote 里的文件 | TextFold 里的来源 |
+|---|---|
+| `src/retainnote/ai/answer-fold.ts`（切块、断句、`worthFolding`、五个层级；中文的「最像结论的一句」、按标点在字数预算内截要点、主题、目录行和脚注、开头的虚词和序数） | `plugins/textfold/hooks/fold.ts`（搬过来改的：切块换成我们自己的 Markdown 解析）、`textfold/ladder.py`（`local`、`_claim_sentence`、`cjk_takeaway`、`cjk_topic_span`、`is_apparatus`、`head_words`、`BUDGET`、`CJK_BUDGET`，用 TypeScript 重写） |
+| `tests/answer-fold.test.ts` | `plugins/textfold/tests/fold.test.ts`（层级换成我们的）、`tests/test_cjk.py` |
+
+TextFold 的 NOTICE：
+
+```
+TextFold (formerly PaperFold)
+Copyright 2026 Xia Chen
+
+This product includes software developed by Xia Chen
+(https://github.com/chenxiachan/textfold), licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+It includes the fonts Inter and Source Serif 4 (SIL Open Font License 1.1, in web/vendor/fonts), KaTeX
+(MIT License, in web/vendor/katex), Mermaid (MIT License, in web/vendor/mermaid) and PDF.js (Apache License 2.0,
+in web/vendor/pdfjs; its decoders in web/vendor/pdfjs/wasm, each with its licenses there: JBIG2 from PDFium, BSD;
+OpenJPEG, BSD 2-Clause; qcms, MIT), kept with TextFold so that its pages ask no other server for anything.
+
+Its browser extension includes Defuddle (MIT License, with temml and mathml-to-latex, MIT License; changed as
+tools/defuddle/build.mjs says, in extension/vendor/defuddle) and Readability (Apache License 2.0, in
+extension/vendor/readability).
+
+
+Papers and their licenses
+
+The license covers TextFold's source code only. Papers read with TextFold, and the levels, links,
+translations and pages made from them, remain under the licenses their authors chose. Whoever stores,
+shares or publishes that content is responsible for respecting those licenses.
+```
