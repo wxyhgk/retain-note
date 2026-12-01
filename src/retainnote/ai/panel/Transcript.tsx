@@ -443,8 +443,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const [far, setFar] = useState<{ at: number } | null>(null);
 	const fresh = far !== null && items.length > far.at;
 	/**
-	 * Turns the author folded or opened (by what began each); the others: the latest open, those before folded. Each
-	 * thing said anew folds all above it again, whatever was opened (codeg's fold epoch).
+	 * Turns the author folded or opened (by what began each); the others folded, but the one that went on while it was
+	 * looked at (`armed`, below). Each thing said anew folds all above it again, whatever was opened (codeg's fold epoch).
 	 */
 	const [turnsOpen, setTurnsOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
 	const [gallery, setGallery] = useState<Gallery | null>(null);
@@ -455,7 +455,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
-	const rows = useMemo(() => laidOut(items, (id, otherwise) => turnsOpen.get(id) ?? otherwise), [items, turnsOpen]);
+	/**
+	 * The turn that went on while the conversation was looked at (codeg's armed round): open, and kept open once done
+	 * (it does not fold itself up as it ends) till something more is said. Turns of a conversation opened again: folded.
+	 */
+	const [armed, setArmed] = useState<string | null>(null);
+	const latestBegun = useMemo(() => items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null, [items]);
+	const rows = useMemo(() => laidOut(items, (id) => turnsOpen.get(id) ?? id === armed), [items, turnsOpen, armed]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
@@ -471,11 +477,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	}, [state.asides]);
 	const said = useMemo(() => items.filter((item) => item.kind === 'user').length, [items]);
 	const begun = useMemo(() => items.filter((item) => item.kind === 'user' && !item.steer).length, [items]);
-	const begunBefore = useRef(begun);
+	// (Something said anew in this conversation, not another conversation opened: that has a fold of its own, below.)
+	const begunBefore = useRef({ id: conversation?.id, begun });
 	useLayoutEffect(() => {
-		if (begun > begunBefore.current) setTurnsOpen(new Map());
-		begunBefore.current = begun;
-	}, [begun]);
+		const before = begunBefore.current;
+		if (before.id === conversation?.id && begun > before.begun) setTurnsOpen((now) => (now.size ? new Map() : now));
+		begunBefore.current = { id: conversation?.id, begun };
+	}, [begun, conversation?.id]);
 	/** What the author said, each by the row it is: the rail's marks (RAIL_LEAST of them or more). */
 	const marks = useMemo(
 		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
@@ -717,8 +725,12 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	useLayoutEffect(() => {
 		setFar(null);
 		setTurnsOpen(new Map());
+		setArmed(null);
 		setFinding(false);
 	}, [conversation?.id]);
+	useLayoutEffect(() => {
+		if (conversation?.state === 'running' && latestBegun) setArmed(latestBegun);
+	}, [conversation?.state, latestBegun]);
 
 	return (
 		<div

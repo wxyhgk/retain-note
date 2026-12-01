@@ -66,8 +66,9 @@ test('导入其他 AI 的对话: listed by project with their AI, model, count; 
 	// Shown in the panel as it was: what was asked, the step it took (its tool), the answers.
 	await expect(pane(page).locator('.ai-title')).toHaveText('QR login revamp');
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('帮我实现二维码扫描登录,并解释 useEffect() 的清理逻辑');
-	// Its step on a timeline under a capsule (a turn of no record kept: no time said), open as the latest.
+	// Its step on a timeline under a capsule (a turn of no record kept: no time said), folded (opened from the list).
 	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('1 步');
+	await pane(page).locator('.activity-capsule-label').click();
 	const step = pane(page).locator('.activity-item[data-tool]');
 	await expect(step).toHaveCount(1);
 	// The file read, within the conversation's folder.
@@ -88,6 +89,7 @@ test('导入其他 AI 的对话: listed by project with their AI, model, count; 
 	await expect(dialog(page).locator('#import-chats-apply')).toHaveText('导入 1 个');
 	await dialog(page).locator('#import-chats-apply').click();
 	await expect(pane(page).locator('.ai-title')).toHaveText('Pi 查一下二维码组件的 useEffect() 清理');
+	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-tool] .activity-label')).toContainText('rg useEffect src/');
 
 	// Each once among the conversations.

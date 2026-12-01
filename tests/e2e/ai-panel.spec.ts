@@ -934,7 +934,7 @@ test('a long turn: all its steps on its timeline, searches one after another one
 	expect(Math.abs(box.client - Math.max(160, height * 0.4))).toBeLessThan(2);
 });
 
-test('a conversation of before turns were kept: each turn’s steps under a capsule all the same (no time said), the latest open, those before folded; folded from its foot, the capsule brought back into view', async ({ page }) => {
+test('a conversation of before turns were kept, opened again: each turn’s steps under a capsule all the same (no time said), folded (nothing went on while it was looked at: codeg’s rounds); folded from its foot, the capsule brought back into view', async ({ page }) => {
 	richConversation('chat-20261101-090000', '旧的长过程', 8, { kept: false, steps: 40 });
 	await openAi(page);
 	await pane(page).getByRole('button', { name: '对话记录' }).click();

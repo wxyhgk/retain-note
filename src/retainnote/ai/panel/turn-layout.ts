@@ -5,8 +5,8 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
  * calls, plan, the words it said between them, what it asked) one row, a reply, as codeg draws one (its
  * CompletedTurnContent and message-list-view, Apache-2.0; THIRD_PARTY_NOTICES.md): a capsule saying what it did
  * (执行过程 12 步 · 1 次失败 · 1 分钟 4 秒) over a timeline of its steps; its answer, the words after its last step, under
- * it. The turn going on and the latest one show their steps; those before are folded to the capsule and the answer,
- * each opened again by its capsule. A turn with nothing after its steps (stopped on a tool call) cannot be folded: there
+ * it. The turn going on (and once done, till something more is said) shows its steps; the others are folded to the
+ * capsule and the answer, each opened again by its capsule (codeg's rounds: Transcript.tsx says which is open). A turn with nothing after its steps (stopped on a tool call) cannot be folded: there
  * would be nothing left but the capsule. Where the AI or its model changed from the turn before, a line saying so.
  */
 
