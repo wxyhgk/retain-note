@@ -323,5 +323,8 @@ test('with a cheap model: asked only when AI 折得更准 is clicked; what it wr
 		expect(model.asked).toHaveLength(1);
 	} finally {
 		await model.close();
+		// Its key taken away again: the tests after it on this server (ai-panel.spec.ts's model menu) see no DeepSeek service.
+		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '' }).catch(() => false);
+		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => false);
 	}
 });
