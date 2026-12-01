@@ -460,12 +460,13 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
 	/**
-	 * The turn that went on while the conversation was looked at (codeg's armed round): open, and kept open once done
-	 * (it does not fold itself up as it ends) till something more is said. Turns of a conversation opened again: folded.
+	 * The turn that went on while the conversation was looked at (codeg's armed round): open while it goes on, folded
+	 * to its capsule and answer as it ends (the author's call, 2026-12-01: not left open till something more is said, as
+	 * codeg's is); opened again from its capsule. Turns of a conversation opened again: folded.
 	 */
 	const [armed, setArmed] = useState<string | null>(null);
 	const latestBegun = useMemo(() => items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null, [items]);
-	const rows = useMemo(() => laidOut(items, (id) => turnsOpen.get(id) ?? id === armed), [items, turnsOpen, armed]);
+	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? (live && id === armed)), [items, turnsOpen, armed]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */

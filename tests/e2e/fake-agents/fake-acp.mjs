@@ -330,6 +330,17 @@ const app = agent({ name: 'fake' })
 		}
 		// Thinking in paragraphs, slowly (what the stretch's row says as it goes: the latest whole paragraph's first line,
 		// a heading), a file read going on (by what it was asked), then the answer in one large piece (shown in slices).
+		// A thought, over, then the answer written slowly (nothing between): the thought folds as the answer begins.
+		if (said.startsWith('想完再答')) {
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '**先想清楚**\n这道题要先算能量，再比较。' }, messageId: `fold-thought-${state.turns}` });
+			await pause(300);
+			for (let at = 1; at <= 30; at += 1) {
+				if (state.cancelled) return { stopReason: 'cancelled' };
+				await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `第 ${at} 句回答。` }, messageId: `fold-answer-${state.turns}` });
+				await pause(100);
+			}
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('慢慢想')) {
 			const think = (text) => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text }, messageId: `slow-thought-${state.turns}` });
 			await think('先看看配置文件里有什么');

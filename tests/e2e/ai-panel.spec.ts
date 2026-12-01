@@ -172,13 +172,17 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	const last = pane(page).locator('.ai-message').last();
 	await expect(last.locator('strong')).toHaveText('hi');
 	await expect(last.locator('.katex')).toHaveCount(1);
-	// Done: the latest turn, its steps shown under its capsule (codeg's): what it did, how many steps, how long; each
-	// step a row on a rail (not a dialog over the page), what it said between them on it too; its answer after.
+	// Done: the turn folded to its capsule (codeg's) at once, its answer after (the author's call: not left open till
+	// something more is said): what it did, how many steps, how long. Opened from the capsule: each step a row on a rail
+	// (not a dialog over the page), what it said between them on it too.
 	const reply = pane(page).locator('.activity-reply').first();
 	const capsule = reply.locator('.activity-capsule');
 	await expect(capsule.locator('.activity-capsule-label')).toHaveText('执行过程');
 	await expect(capsule.locator('.activity-capsule-summary')).toHaveText('2 步');
 	await expect(capsule.locator('.activity-capsule-time')).toHaveText(/^ · \d+ 秒$/u);
+	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
+	await capsule.locator('.activity-capsule-label').click();
 	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'true');
 	const steps = reply.locator('.activity-timeline');
 	await expect(steps.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 small）。我来运行命令。');
@@ -229,9 +233,11 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await pane(page).locator('.ai-permission').last().getByRole('button', { name: '拒绝' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
 	// Not allowed: the author's choice, not a failure (the author's call, not codeg's way): not counted, its row says
-	// 已拒绝 in gray, its ring not red.
+	// 已拒绝 in gray, its ring not red. (Done, folded; opened from its capsule.)
 	const second = pane(page).locator('.activity-reply').last();
 	await expect(second.locator('.activity-capsule-summary')).toHaveText('1 步');
+	await expect(second.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await second.locator('.activity-capsule-label').click();
 	await expect(second.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 large）。我来运行命令。');
 	const refused = second.locator('.activity-item[data-kind="execute"]');
 	await expect(refused).toHaveAttribute('data-status', 'rejected');
@@ -252,6 +258,9 @@ test('a turn’s timeline, as codeg draws it: thoughts by what they are about, a
 	const reply = pane(page).locator('.activity-reply');
 	await expect(reply.locator('.activity-capsule-label')).toHaveText('执行过程');
 	await expect(reply.locator('.activity-capsule-summary')).toHaveText('4 步 · 2 次失败');
+	// Done, folded to its capsule; opened from it.
+	await expect(reply.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await reply.locator('.activity-capsule-label').click();
 	const rows = reply.locator('.activity-timeline > .activity-item');
 	await expect(rows).toHaveCount(11);
 	await expect(rows.nth(0)).toHaveAttribute('data-kind', 'thought');
@@ -845,6 +854,8 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
 	// Its capsule counts the steps and only the one that failed.
 	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步 · 1 次失败');
+	// Done, folded to its capsule; opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
 	// The two commands one row (codeg's): 运行了 2 条命令, 1 条失败; opened, each.
 	const group = pane(page).locator('.activity-item[data-kind="commands"]');
 	await expect(group.locator('> .activity-head .activity-label, > .activity-head .activity-verb').first()).toHaveText('运行了 2 条命令');
@@ -902,8 +913,11 @@ test('going on, a thought’s latest lines in a window under its row and the ste
 	// once it is over (the fake AI's 0.4 s after it), which with the page busy can come before the second slice.
 	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
-	// Done: nothing turning, no light over anything; the thought by its heading; clicked, all of it.
+	// Done: nothing turning, no light over anything; folded to its capsule, opened from it: the thought by its heading;
+	// clicked, all of it.
 	await expect(pane(page).locator('.activity-shimmer, .rail-arc')).toHaveCount(0);
+	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-kind="read"] .activity-label')).toHaveText('读取config.json');
 	const head = pane(page).locator('.ai-thought > .activity-head');
 	await expect(head).toHaveText('思考再看测试为什么挂了');
@@ -917,6 +931,8 @@ test('a long turn: all its steps on its timeline, searches one after another one
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
 	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('22 步');
+	// Done, folded to its capsule; opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
 	const body = pane(page).locator('.activity-timeline');
 	// 14 reads and commands by turns, each its row; 8 searches as one, opened to each, ending on its foot.
 	await expect(body.locator('> .activity-item[data-tool]')).toHaveCount(14);
@@ -1042,16 +1058,16 @@ test('a picture the AI looked at is on its step’s row small (folded, on its ca
 	const sent = pane(page).locator('.ai-message img');
 	await expect(sent).toHaveCount(1);
 	await expect.poll(() => loaded(sent)).toBeGreaterThan(0);
-	// The latest turn open: the step's picture small on its row; folded, on the capsule.
+	// Done, folded: the picture on the capsule; opened from it, small on the step's row.
 	const step = pane(page).locator('.activity-item[data-kind="read"]');
-	await expect(step.locator('.activity-thumb')).toHaveCount(1);
 	const label = pane(page).locator('.activity-capsule-label');
-	await label.click();
+	await expect(label).toHaveAttribute('aria-expanded', 'false');
 	const thumbnail = pane(page).locator('.activity-capsule .activity-capsule-picture');
 	await expect(thumbnail).toHaveCount(1);
 	await expect.poll(() => loaded(thumbnail)).toBeGreaterThan(0);
 	await label.click();
 	await expect(thumbnail).toHaveCount(0);
+	await expect(step.locator('.activity-thumb')).toHaveCount(1);
 	// Opened: whole.
 	await step.locator('> .activity-head').click();
 	await expect(step.locator('.activity-thumb')).toHaveCount(0);

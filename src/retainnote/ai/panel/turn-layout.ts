@@ -40,10 +40,10 @@ const isWork = (item: ConversationItem) => WORK_KINDS.has(item.kind);
 const begins = (item: ConversationItem): item is UserItem => item.kind === 'user' && !item.steer;
 
 /**
- * The rows: `open(id, otherwise)` says whether the turn begun by `id` shows its steps, as the author left it,
- * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds).
+ * The rows: `open(id, otherwise, live)` says whether the turn begun by `id` shows its steps, as the author left it,
+ * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds); `live`, it goes on still.
  */
-export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
+export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
 	const rows: Row[] = [];
 	const lastBegun = items.findLast(begins);
 	let before: TurnRecord | null = null;
@@ -70,7 +70,7 @@ export function laidOut(items: ConversationItem[], open: (id: string, otherwise:
 }
 
 /** A turn's own items laid out: its steps (and what is said among them) a reply's timeline, its answer after. */
-function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean) => boolean): void {
+function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean, live: boolean) => boolean): void {
 	const lastWork = own.findLastIndex(isWork);
 	if (lastWork < 0) {
 		for (const item of own) rows.push({ item });
@@ -88,7 +88,7 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 	const between = span.some((item) => item.kind === 'user' && item.steer);
 	const answered = after.some((item) => item.kind === 'message' && item.text.trim());
 	const foldable = Boolean(begun) && !between && (live || answered);
-	const isOpen = !foldable || open(begun!.user.id, begun!.latest);
+	const isOpen = !foldable || open(begun!.user.id, begun!.latest, live);
 	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen } : null;
 	if (!isOpen) {
 		// Folded: the capsule (its steps kept with it, to count and to find), what is not of the timeline after it.

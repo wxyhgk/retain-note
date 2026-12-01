@@ -51,7 +51,8 @@ test('a leave asked, answered by keys with focus in its card: Enter allows, Esc 
 	await expect(asked.locator('.ai-keys-hint')).toHaveText('回车允许 · Esc 拒绝');
 	await page.keyboard.press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
-	// Answered: said on its step's row.
+	// Answered: said on its step's row (the turn done, folded; opened from its capsule).
+	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-kind="execute"] .activity-approval')).toHaveText('已批准一次');
 
 	await tell(page, '再跑一下');
@@ -62,7 +63,9 @@ test('a leave asked, answered by keys with focus in its card: Enter allows, Esc 
 	// Esc was the card's: the turn not stopped, it said so.
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
 	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
-	await expect(pane(page).locator('.activity-reply').last().locator('.activity-item[data-kind="execute"] .activity-figure')).toHaveText('已拒绝');
+	const second = pane(page).locator('.activity-reply').last();
+	await second.locator('.activity-capsule-label').click();
+	await expect(second.locator('.activity-item[data-kind="execute"] .activity-figure')).toHaveText('已拒绝');
 });
 
 test('a question answered by keys: a number picks, ⌘↩ answers; ↓ and Enter take one; Esc skips; (推荐) a tag', async ({ page }) => {
@@ -171,6 +174,8 @@ test('a command’s panel: what it printed, its lines counted, copied; an edit�
 	await tell(page, '跑一下');
 	await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
+	// Done, folded to its capsule; opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
 	const steps = pane(page).locator('.activity-timeline');
 	const run = steps.locator('.activity-item[data-kind="execute"]');
 	// Allowed: folded again (open only while it waited on the author); opened, what it printed, a copy button for it and
@@ -211,8 +216,11 @@ test.describe('copies said by a check', () => {
 		await tell(page, '跑一下');
 		await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 		await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
-		const run = pane(page).locator('.activity-reply').last().locator('.activity-item[data-kind="execute"]');
-		// Allowed: folded again; opened, its output and the copy buttons.
+		const reply = pane(page).locator('.activity-reply').last();
+		const run = reply.locator('.activity-item[data-kind="execute"]');
+		// Done, the turn folded to its capsule; opened from it. Allowed: the step folded again; opened, its output and the
+		// copy buttons.
+		await reply.locator('.activity-capsule-label').click();
 		await run.locator('> .activity-head').click();
 		await run.getByRole('button', { name: '复制输出' }).click();
 		await expect.poll(clipboard).toBe('hi');

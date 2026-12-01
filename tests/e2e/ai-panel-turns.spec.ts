@@ -6,7 +6,7 @@ import { openRetainNote, resetFixture } from './retainnote.ts';
 /**
  * The AI panel's turns (after DeepSeek Harness and opencode, both MIT; THIRD_PARTY_NOTICES.md): while one goes on, how
  * long so far at the end; finished, a row over its work saying how it went and how long it took, folding all of it
- * (the last turn open till something more is said); under its answer, who answered, how long, what it used (the cache
+ * (folded as the turn ends, only its answer shown; opened from the row); under its answer, who answered, how long, what it used (the cache
  * hit, each kind of token, the cost); a line where the model changed; all kept after a reload.
  */
 
@@ -30,7 +30,7 @@ async function tell(page: Page, text: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('a turn: its clock while it goes; done, its capsule (执行过程 · how many steps · how long, codeg’s) over its steps, open while it is the latest, folded once something more is said; its answer’s details and what it used; kept after a reload', async ({ page }) => {
+test('a turn: its clock while it goes; done, its capsule (执行过程 · how many steps · how long, codeg’s) over its steps, folded as it ends (its answer left), opened from the capsule; its answer’s details and what it used; kept after a reload', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '干点活 久一点');
 	// Going on: how long so far, at the end, ticking; 进行中 on its capsule; its steps shown as they come.
@@ -42,12 +42,17 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await expect(clock).toContainText(/正在做 · [23]秒/u);
 	const answer = pane(page).locator('.ai-answer', { hasText: '读完了' });
 	await expect(answer).toBeVisible();
-	// Over: the clock gone (its place kept, empty); the turn still open (it does not fold itself as it ends).
+	// Over: the clock gone (its place kept, empty); the turn folded to its capsule at once, its answer left (the author's
+	// call: not left open till something more is said, as codeg's is); opened from the capsule.
 	await expect(clock).toHaveText('');
 	const label = reply.locator('.activity-capsule-label');
 	await expect(label).toHaveText('执行过程');
 	await expect(reply.locator('.activity-capsule-summary')).toHaveText('2 步');
 	await expect(reply.locator('.activity-capsule-time')).toHaveText(' · 3 秒');
+	await expect(label).toHaveAttribute('aria-expanded', 'false');
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
+	await expect(answer).toBeVisible();
+	await label.click();
 	await expect(label).toHaveAttribute('aria-expanded', 'true');
 	// The two reads one after another, one row: 查看 2 个文件.
 	const reads = reply.locator('.activity-item[data-kind="explore"]');
@@ -68,7 +73,8 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
 
-	// Something more said: the turn before folded to its capsule and its answer (codeg's rounds); opened by its capsule.
+	// Something more said: the turn before, opened, folded again to its capsule and its answer (codeg's rounds); opened
+	// by its capsule.
 	await tell(page, '用量');
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' })).toBeVisible();
 	await expect(label).toHaveAttribute('aria-expanded', 'false');
