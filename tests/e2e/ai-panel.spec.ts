@@ -976,11 +976,14 @@ test('a conversation of before turns were kept, opened again: each turn’s step
 	await label.click();
 	// Its 40 steps and the edit of the first turn.
 	await expect(reply.locator('.activity-timeline > .activity-item[data-tool]')).toHaveCount(41);
-	// Scrolled down to its foot, the capsule far above: folded from there, the capsule in view again, the steps gone.
+	// Scrolled down to its foot: the capsule kept at the top all the same (sticky, ai-capsule-sticky.spec.ts); folded from
+	// the foot, the capsule in view, the steps gone.
 	const foot = reply.locator('.activity-foot');
 	await foot.scrollIntoViewIfNeeded();
 	const top = async (locator: typeof foot) => locator.evaluate((element) => element.getBoundingClientRect().top);
-	expect((await top(reply.locator('.activity-capsule'))) - (await top(scroller))).toBeLessThan(0);
+	const above = (await top(reply.locator('.activity-capsule'))) - (await top(scroller));
+	expect(above).toBeGreaterThanOrEqual(0);
+	expect(above).toBeLessThan(24);
 	await foot.click();
 	await expect(label).toHaveAttribute('aria-expanded', 'false');
 	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
