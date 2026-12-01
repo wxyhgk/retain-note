@@ -100,9 +100,11 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		place: (layout, now) => place(layout, now),
 		followed(id) {
 			chatList.select(id);
-			void chatList.refresh();
+			// One from the list (opened from there): it is listed; others (another's 另开, one begun) read anew.
+			if (!chatList.entry(id)) void chatList.refresh();
 			if (shell.dataset.view === 'chat') showChatAddress(id);
 		},
+		listed: (id) => chatList.entry(id),
 		changed: () => void chatList.refresh(),
 		// What it changed in the article open, held while it worked: looked over now, all at once.
 		turnOver: () => lookOverHeld(),
@@ -359,7 +361,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const shown = on ? aiPanel.current() : null;
 		chatList.select(shown);
 		showChatAddress(shown);
-		if (on) void chatList.refresh();
+		// Read anew as AI 问答 is come to; not at each conversation opened in it (the list read whole, every one of chats/).
+		if (on && !there) void chatList.refresh();
 	}
 
 	/** AI 问答 with the conversation spoken in last; a new one when there is none. */
@@ -392,6 +395,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		selectionChanged,
 		chatList,
 		openChat,
+		/** The conversation `id` read ahead, to be shown at once if it is opened (the pointer resting on it in the list). */
+		prefetchChat: (id: string) => aiPanel.prefetch(id),
 		openLatestChat,
 		newChat,
 		newChatIn,
