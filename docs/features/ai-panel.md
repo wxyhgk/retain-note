@@ -204,9 +204,9 @@
 ## 对话怎么显示
 
 ### 回答边来边显示
-- **怎么用**：AI 的回答一边生成一边显示，最后有个小点、新字淡入；模型一次送来一大段（或整段才送来）时也一小段一小段放出来，不一下子跳出整屏。
+- **怎么用**：AI 的回答一边生成一边显示，最后有个小点、新字淡入；模型一次送来一大段（或整段才送来）时也一小段一小段放出来，不一下子跳出整屏。打开以前的对话（哪怕几秒前才结束）时，最后一段回答一下子全显示，不再放一遍（放的时候对话停在离底部差几十像素的地方）。
 - **代码**：`src/retainnote/ai/panel/paced-text.ts`、`Items.tsx`（`Message`）、`src/retainnote/ai/ai-streamdown.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`（打开长对话）
 
 ### 思考
 - **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。
@@ -516,7 +516,7 @@
 - **测试**：`tests/e2e/chat-folders.spec.ts`
 
 ### AI 自动起标题和归类
-- **怎么用**：对话停下一阵后，便宜的模型给它起一个好认的标题、放进合适的文件夹（标着「AI 放的」，右键「撤销 AI 的归类」）；选「先问我」时，建议的文件夹显示在对话下面，「放进」或「不用」。
+- **怎么用**：新对话收到第一条有效回答后，AI 会根据提问、关联文章和回答起一个短标题。手动修改过的标题会保留。对话停下一阵后再整理文件夹。选「先问我」时，可在对话下接受或忽略归类建议。
 - **代码**：`src/retainnote/api/chat-tidy.ts`、`src/retainnote/shell/ChatList.tsx`
 - **测试**：`tests/e2e/chat-tidy.spec.ts`、`tests/e2e/chat-folders.spec.ts`
 

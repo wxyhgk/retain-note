@@ -1,6 +1,8 @@
 import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import { t } from '@blog/i18n/index.mjs';
+
 const queues = new Map();
 const FIELDS = ['time', 'operation', 'outcome', 'resultCode', 'requestId', 'uri', 'slug', 'idempotencyKeyDigest'];
 
@@ -76,7 +78,7 @@ async function withFileLock(path, task) {
 			await new Promise((resolvePromise) => setTimeout(resolvePromise, 25));
 		}
 	}
-	throw Object.assign(new Error('MCP 审计锁等待超时'), { code: 'MCP_AUDIT_LOCK_TIMEOUT' });
+	throw Object.assign(new Error(t('MCP 审计锁等待超时')), { code: 'MCP_AUDIT_LOCK_TIMEOUT' });
 }
 
 /** Append-only operation audit. Its field allowlist prevents note text from entering the log. */

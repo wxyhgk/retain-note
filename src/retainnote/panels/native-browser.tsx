@@ -248,9 +248,11 @@ export function registerNativeBrowser(register: (panel: RetainNotePanel) => void
 		(open ?? register)(panel);
 		return;
 	}
-	const send = (action: TauriAction) => bridge.invoke('sidebar_browser', { action }) as Promise<TauriBrowserState>;
+	const { invoke } = bridge;
+	if (!invoke) return;
+	const send = (action: TauriAction) => invoke('sidebar_browser', { action }) as Promise<TauriBrowserState>;
 	const shareSelection = async () => {
-		const text = await bridge.invoke('sidebar_browser_selection') as string;
+		const text = await invoke('sidebar_browser_selection') as string;
 		if (!text.trim()) return false;
 		attach(text);
 		return true;

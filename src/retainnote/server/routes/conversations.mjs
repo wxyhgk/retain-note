@@ -98,6 +98,15 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		if (!record) throw refuse(404, t('没有这个委派任务'));
 		return record;
 	});
+	api.get('/conversations/:id/delegations/:taskId/events', async ({ params, query }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		const beforeId = query.has('beforeId') ? parsePositiveQueryInteger(query.get('beforeId'), 'beforeId') : undefined;
+		const limit = query.has('limit') ? parsePositiveQueryInteger(query.get('limit'), 'limit') : 50;
+		if (limit > 200) throw refuse(400, t('事件条数上限是 200'));
+		if (!await delegations.get(params.taskId, params.id)) throw refuse(404, t('没有这个委派任务'));
+		const events = await delegations.listEvents(params.taskId, params.id, { beforeId, limit });
+		return { events };
+	});
 	api.post('/conversations/:id/delegations/:taskId/cancel', async ({ params, request }) => {
 		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上取消委派任务'));
@@ -511,6 +520,13 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	});
 	// The editor's AI's sessions, for the routes that ask the panel's AI once (welcome.mjs).
 	return { inline };
+}
+
+function parsePositiveQueryInteger(raw, name) {
+	if (typeof raw !== 'string' || !/^[1-9]\d{0,14}$/u.test(raw)) throw refuse(400, t('{name} 必须是正整数', { name }));
+	const value = Number(raw);
+	if (!Number.isSafeInteger(value)) throw refuse(400, t('{name} 超出范围', { name }));
+	return value;
 }
 
 /** OpenCode account metadata routes, kept independently testable from conversation setup. */

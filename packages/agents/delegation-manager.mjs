@@ -96,22 +96,22 @@ export class DelegationManager {
 	 */
 	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null }) {
 		const parentConversationId = parentSession?.id;
-		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail('缺少父对话');
-		if (!agent || typeof agent.id !== 'string' || !agent.id) throw fail('目标 Agent 无效');
+		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail(t('缺少父对话'));
+		if (!agent || typeof agent.id !== 'string' || !agent.id) throw fail(t('目标 Agent 无效'));
 		const cleanTask = typeof task === 'string' ? task.trim() : '';
-		if (!cleanTask || cleanTask.length > TASK_MAX) throw fail(`任务必须是 1 到 ${TASK_MAX} 个字符`);
-		if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim() || idempotencyKey.length > 180) throw fail('缺少有效的幂等键');
+		if (!cleanTask || cleanTask.length > TASK_MAX) throw fail(t('任务必须是 1 到 {max} 个字符', { max: TASK_MAX }));
+		if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim() || idempotencyKey.length > 180) throw fail(t('缺少有效的幂等键'));
 		const refs = validateContextRefs(contextRefs);
 
 		return this.#withParentLock(parentConversationId, async () => {
-			if (this.#closed) throw fail('委派服务正在停止', 503);
+			if (this.#closed) throw fail(t('委派服务正在停止'), 503);
 			const records = await this.store.list(parentConversationId);
 			const existing = records.find((record) => record.idempotencyKey === idempotencyKey);
 			if (existing) {
 				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, contextRefs: refs });
 				if (this.#launches.has(existing.id) || this.#queued.has(existing.id) || this.#awaiting.has(existing.id)) return existing;
 				if (existing.status === 'queued' && !existing.childConversationId) {
-					return this.#markInterrupted(existing, '服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。');
+					return this.#markInterrupted(existing, t('服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。'));
 				}
 				if (ACTIVE.has(existing.status) && existing.childConversationId) void this.#reattach(existing);
 				return existing;
@@ -120,9 +120,9 @@ export class DelegationManager {
 			const all = await this.store.list();
 			const parentTask = all.find((record) => record.childConversationId === parentConversationId);
 			const depth = (Number(parentTask?.depth) || 0) + 1;
-			if (depth > this.maxDepth) throw fail(`委派最多嵌套 ${this.maxDepth} 层`, 409);
+			if (depth > this.maxDepth) throw fail(t('委派最多嵌套 {depth} 层', { depth: this.maxDepth }), 409);
 			const activeChildren = records.filter((record) => ACTIVE.has(record.status)).length;
-			if (activeChildren >= this.maxChildren) throw fail(`一个对话最多同时运行 ${this.maxChildren} 个委派任务`, 429);
+			if (activeChildren >= this.maxChildren) throw fail(t('一个对话最多同时运行 {count} 个委派任务', { count: this.maxChildren }), 429);
 			if (all.filter((record) => ACTIVE.has(record.status)).length >= this.maxActive) throw fail(t('所有对话加起来最多同时运行 {count} 个子 AI，等前面的做完再来', { count: this.maxActive }), 429);
 			// A paid AI an AI delegated to: the author asked first (the author's own 同时问 is their yes already).
 			const askFirst = origin === 'agent' && typeof this.askFirst === 'function' && (await this.askFirst(agent));
@@ -174,7 +174,7 @@ export class DelegationManager {
 	}
 
 	async list(parentConversationId) {
-		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail('缺少父对话');
+		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail(t('缺少父对话'));
 		return this.store.list(parentConversationId);
 	}
 
@@ -229,10 +229,17 @@ export class DelegationManager {
 		return records;
 	}
 
+	async listEvents(id, parentConversationId, options) {
+		if (typeof id !== 'string' || !id || typeof parentConversationId !== 'string' || !parentConversationId) {
+			throw fail(t('缺少委派任务或父对话'));
+		}
+		return this.store.listEvents(id, parentConversationId, options);
+	}
+
 	async cancel(id, parentConversationId) {
 		return this.#withTaskLock(id, async () => {
 			const record = await this.store.get(id, parentConversationId);
-			if (!record) throw fail('没有这个委派任务', 404);
+			if (!record) throw fail(t('没有这个委派任务'), 404);
 			if (!ACTIVE.has(record.status)) return record;
 			this.#cancelled.add(id);
 			this.#awaiting.delete(id);
@@ -258,7 +265,7 @@ export class DelegationManager {
 		for (const record of records) {
 			if (!ACTIVE.has(record.status)) continue;
 			if (!record.childConversationId) {
-				await this.#markInterrupted(record, '服务在子 Agent 创建前中断；任务没有自动重新执行。');
+				await this.#markInterrupted(record, t('服务在子 Agent 创建前中断；任务没有自动重新执行。'));
 				continue;
 			}
 			await this.#reattach(record);
@@ -317,8 +324,8 @@ export class DelegationManager {
 			if (this.#closed || this.#cancelled.has(record.id)) return;
 			const launch = await this.startAgent(agent, { shellSandbox: Boolean(parentSession.shellSandbox) });
 			if (this.#closed || this.#cancelled.has(record.id)) return;
-			if (!launch?.agent || launch.agent.id !== record.agentId) throw fail('Agent 启动配置与委派目标不匹配', 409);
-			if (parentSession.shellSandbox && !launch.shellSandbox) throw fail('目标 Agent 无法继承当前对话的命令沙箱，已拒绝委派', 403);
+			if (!launch?.agent || launch.agent.id !== record.agentId) throw fail(t('Agent 启动配置与委派目标不匹配'), 409);
+			if (parentSession.shellSandbox && !launch.shellSandbox) throw fail(t('目标 Agent 无法继承当前对话的命令沙箱，已拒绝委派'), 403);
 			child = await this.sessions.start({
 				...launch,
 				...(record.readOnly ? { env: { ...(launch.env ?? {}), [READ_ONLY_ENV]: '1' } } : {}),
@@ -372,10 +379,10 @@ export class DelegationManager {
 
 	async #context(refs, parentSession) {
 		if (!refs.length) return '';
-		if (typeof this.resolveContextRefs !== 'function') throw fail('当前没有可用的委派上下文解析器', 403);
+		if (typeof this.resolveContextRefs !== 'function') throw fail(t('当前没有可用的委派上下文解析器'), 403);
 		const resolved = await this.resolveContextRefs(refs, parentSession);
 		const text = Array.isArray(resolved) ? resolved.filter((item) => typeof item === 'string').join('\n\n') : resolved;
-		if (typeof text !== 'string') throw fail('委派上下文格式无效');
+		if (typeof text !== 'string') throw fail(t('委派上下文格式无效'));
 		return limitText(text, CONTEXT_TEXT_MAX);
 	}
 
@@ -519,20 +526,20 @@ export class DelegationManager {
 	async #reattach(record) {
 		if (this.#children.has(record.id)) return;
 		if (typeof this.wakeSession !== 'function') {
-			await this.#markInterrupted(record, '重启后无法安全唤醒原子 Agent 会话；任务没有重新执行。');
+			await this.#markInterrupted(record, t('重启后无法安全唤醒原子 Agent 会话；任务没有重新执行。'));
 			return;
 		}
 		try {
 			const child = await this.wakeSession(record.childConversationId);
 			const lastAsked = child.items.findLast((item) => item.kind === 'user' && !item.steer);
 			if (child.state === 'idle' && !lastAsked?.turn?.endedAt) {
-				await this.#markInterrupted(record, '子 Agent 会话没有保存完整的委派结果；任务没有重新执行。');
+				await this.#markInterrupted(record, t('子 Agent 会话没有保存完整的委派结果；任务没有重新执行。'));
 				return;
 			}
 			this.#watch(record.id, record.parentConversationId, child);
 			await this.#observe(record.id, record.parentConversationId, child);
 		} catch (error) {
-			await this.#markInterrupted(record, limitText(error?.message ?? '原子 Agent 会话无法恢复；任务没有重新执行。', ERROR_MAX));
+			await this.#markInterrupted(record, limitText(error?.message ?? t('原子 Agent 会话无法恢复；任务没有重新执行。'), ERROR_MAX));
 		}
 	}
 
@@ -571,12 +578,12 @@ export class DelegationManager {
 }
 
 function validateContextRefs(value) {
-	if (!Array.isArray(value) || value.length > CONTEXT_REFS_MAX || value.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 512)) throw fail(`上下文引用最多 ${CONTEXT_REFS_MAX} 项，每项不能超过 512 个字符`);
+	if (!Array.isArray(value) || value.length > CONTEXT_REFS_MAX || value.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 512)) throw fail(t('上下文引用最多 {count} 项，每项不能超过 512 个字符', { count: CONTEXT_REFS_MAX }));
 	return value.map((ref) => ref.trim());
 }
 
 function assertSameRequest(record, { agentId, task, contextRefs }) {
-	if (record.agentId !== agentId || record.task !== task || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail('幂等键已经用于不同的委派请求', 409);
+	if (record.agentId !== agentId || record.task !== task || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail(t('幂等键已经用于不同的委派请求'), 409);
 }
 
 /**

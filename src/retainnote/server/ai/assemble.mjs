@@ -53,7 +53,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
 		if (!match) throw Object.assign(new Error(t('不支持这个委派上下文引用')), { statusCode: 400 });
 		const item = byId.get(match[1]);
 		if (!item || !['user', 'message', 'thought'].includes(item.kind)) throw Object.assign(new Error(t('委派上下文引用不存在或不可共享')), { statusCode: 404 });
-		return `${item.kind === 'user' ? '作者' : 'Agent'}：${item.text}`;
+		return `${item.kind === 'user' ? '作者' : 'Agent'}：${item.text}`; // i18n-ignore: for the AI
 	});
 }
 
@@ -201,7 +201,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		approve: ({ id, access, context, args }) => {
 			if (id === 'acp-agents.connect') {
 				const mcp = acpCatalogProfile(args.id).supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
-				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : '（ACP 目录未公布 SHA-256）';
+				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : t('（ACP 目录未公布 SHA-256）');
 				const artifact = args.distribution === 'binary'
 					? `${args.platform}: ${args.archive} ${checksum}`
 					: `${args.distribution}: ${args.package}`;
@@ -293,7 +293,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				],
 			}];
 		},
-		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
+		afterTurn: (session, turn) => {
+			void memorySuggest.afterTurn(session, turn);
+			if (!automating.has(session.id) && !fromQQ.has(session.id)) void chatFiling.titleAfterTurn(session, turn);
+		},
 		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
 		beforeTurn: async (session) => {
 			turnBegan.set(session.id, Date.now());

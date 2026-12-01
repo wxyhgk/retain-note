@@ -245,6 +245,20 @@ const justNow = (conversation: { state?: string; updated?: string } | null | und
 	Boolean(conversation) && (conversation!.state === 'running' || Date.now() - Date.parse(conversation!.updated ?? '') < JUST_NOW);
 
 /**
+ * The conversation shown and what was in it as it was opened (noted by Transcript.tsx as it draws it): an answer of
+ * those is of before, drawn whole at once, however lately the conversation changed. Let out from its start (a
+ * conversation opened seconds after it ended), it grew for a second or more after the list was put at its end, the
+ * list a frame or more behind it at each step: opened short of its end.
+ */
+let opened: { id: string; items: ReadonlySet<string> } | null = null;
+export function noteOpened(id: string | undefined, items: readonly ConversationItem[]): void {
+	// Its items come after it (none at first: panel-state's open).
+	if (!id || !items.length || opened?.id === id) return;
+	opened = { id, items: new Set(items.map((item) => item.id)) };
+}
+const ofBefore = (conversation: { id: string } | null | undefined, item: string): boolean => opened !== null && opened.id === conversation?.id && opened.items.has(item);
+
+/**
  * What the AI said. `rail`: words it said between its steps, on its turn's timeline (activity/rows.tsx NoteRow): the
  * words only, its actions under its answer.
  */
@@ -257,8 +271,9 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
 	const paced = usePacedText(item.text, streaming, item.id);
 	// The latest answer come whole just now (an AI that sends it only once written, DeepSeek): let out from its start,
-	// as if streamed (paced-text.ts). Decided as it is first drawn: one opened again later is shown at once.
-	const [arrived] = useState(() => latest === true && justNow(conversation));
+	// as if streamed (paced-text.ts). Decided as it is first drawn: one opened again later, or there as its conversation
+	// was opened, is shown at once.
+	const [arrived] = useState(() => latest === true && justNow(conversation) && !ofBefore(conversation, item.id));
 	const { shown, revealing } = useArrivedReveal(paced, arrived, item.id);
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;

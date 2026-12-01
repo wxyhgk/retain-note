@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,6 +86,41 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 		{ method: 'session/load', cwd, mcpServers },
 		{ method: 'session/new', cwd, mcpServers: [] },
 	]);
+});
+
+test('a completed ACP turn publishes an AI title to conversation subscribers', { timeout: 15_000 }, async (t) => {
+	const { ai, root } = await assembled(t);
+	t.after(() => ai.stop());
+	const model = createServer(async (request, response) => {
+		const chunks = [];
+		for await (const chunk of request) chunks.push(chunk);
+		const { system } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+		const title = system.includes('起一个能一眼认出的简短标题') ? { title: '能量与质量的关系' } : {};
+		response.setHeader('content-type', 'application/json');
+		response.end(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(title) }] }));
+	});
+	await new Promise((resolve) => model.listen(0, '127.0.0.1', resolve));
+	t.after(() => new Promise((resolve) => {
+		model.close(resolve);
+		model.closeAllConnections();
+	}));
+	await writeFile(join(root, '.retainnote-settings.json'), JSON.stringify({
+		panelModels: { services: { deepseek: { apiKey: 'fixture-key', baseUrl: `http://127.0.0.1:${model.address().port}` } } },
+	}));
+
+	const adapter = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+	const session = await ai.parts.conversations.start({
+		agent: { id: 'claude', name: 'Claude', acp: JSON.stringify(adapter) },
+		cwd: join(root, 'blog'),
+		env: { PATH: process.env.PATH },
+	});
+	const title = Promise.withResolvers();
+	const unsubscribe = session.subscribe((event) => {
+		if (event.type === 'session' && event.session.titledBy === 'ai') title.resolve(event.session.title);
+	});
+	t.after(unsubscribe);
+	session.prompt('几块');
+	assert.equal(await title.promise, '能量与质量的关系');
 });
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {

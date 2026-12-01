@@ -32,6 +32,20 @@ test('the terminal runs a shell in the repository', async ({ page }) => {
 	await expect(screen(page)).toContainText(`retainnote-42 in ${folder}`);
 });
 
+test('Chinese typed and printed shows as itself, a character split between two writes too', async ({ page }) => {
+	// The test server, like one launchd starts, may have no LANG: the shell is given a UTF-8 locale all the same.
+	await run(page, 'echo "字符集=$(locale charmap)"');
+	await expect(screen(page)).toContainText('字符集=UTF-8');
+	// What is typed, as the line editor shows it back (in the C locale each byte of 中 was a <0084> of its own).
+	await run(page, 'echo 终端里的中文，标点。');
+	const shown = async () => (await screen(page).innerText()).replace(/\s+/gu, '');
+	await expect.poll(shown).toContain('echo终端里的中文，标点。终端里的中文，标点。');
+	// 中 is E4 B8 AD, 文 E6 96 87: the first written without its last byte, the rest a moment later.
+	await run(page, "printf '分开：\\344\\270'; sleep 0.3; printf '\\255\\346\\226\\207完\\n'");
+	await expect.poll(shown).toContain('分开：中文完');
+	await expect(screen(page)).not.toContainText('�');
+});
+
 test('in the article’s folder, what the shell writes shows up in the file panel', async ({ page }) => {
 	page.once('dialog', (dialog) => void dialog.accept());
 	await page.getByRole('radio', { name: '当前页面' }).click();

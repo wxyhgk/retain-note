@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../server/files/atomic-write.mjs';
 
 const VERSION = 1;
@@ -88,7 +89,7 @@ async function takeFileLock(path) {
 			await new Promise((resolvePromise) => setTimeout(resolvePromise, 25));
 		}
 	}
-	throw failure('IDEMPOTENCY_LOCK_TIMEOUT', '写入请求正在处理中，请重试', 503);
+	throw failure('IDEMPOTENCY_LOCK_TIMEOUT', t('写入请求正在处理中，请重试'), 503);
 }
 
 /** Persistent idempotency results for writes made through the local stdio MCP server. */
@@ -100,7 +101,7 @@ export class IdempotencyLedger {
 
 	async run(key, operation, input, action) {
 		if (typeof key !== 'string' || !/^[A-Za-z0-9._~:-]{1,200}$/u.test(key)) {
-			throw failure('IDEMPOTENCY_KEY_REQUIRED', '必须提供 1 到 200 个字符的 idempotencyKey', 400);
+			throw failure('IDEMPOTENCY_KEY_REQUIRED', t('必须提供 1 到 200 个字符的 idempotencyKey'), 400);
 		}
 		const digest = idempotencyDigest(operation, input);
 		return withLocalLock(`${this.file}\0${key}`, async () => {
@@ -110,7 +111,7 @@ export class IdempotencyLedger {
 				const ledger = await this.#read();
 				const existing = ledger.records[key];
 				if (existing) {
-					if (existing.digest !== digest) throw failure('IDEMPOTENCY_KEY_REUSED', '同一个 idempotencyKey 不能用于不同请求', 409);
+					if (existing.digest !== digest) throw failure('IDEMPOTENCY_KEY_REUSED', t('同一个 idempotencyKey 不能用于不同请求'), 409);
 					return existing.result;
 				}
 				const result = await action({ digest });
@@ -132,12 +133,12 @@ export class IdempotencyLedger {
 		try {
 			const value = JSON.parse(await readFile(this.file, 'utf8'));
 			if (value.version !== VERSION || !value.records || typeof value.records !== 'object' || Array.isArray(value.records)) {
-				throw failure('IDEMPOTENCY_LEDGER_INVALID', '幂等结果文件格式无效，已拒绝写入', 500);
+				throw failure('IDEMPOTENCY_LEDGER_INVALID', t('幂等结果文件格式无效，已拒绝写入'), 500);
 			}
 			return value;
 		} catch (error) {
 			if (error?.code === 'ENOENT') return { version: VERSION, records: {} };
-			if (error instanceof SyntaxError) throw failure('IDEMPOTENCY_LEDGER_INVALID', '幂等结果文件无法解析，已拒绝写入', 500);
+			if (error instanceof SyntaxError) throw failure('IDEMPOTENCY_LEDGER_INVALID', t('幂等结果文件无法解析，已拒绝写入'), 500);
 			throw error;
 		}
 	}

@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { launchHeadless } from '../system/headless-browser.mjs';
 import { isBlockedHost, WebError } from './web-fetch.mjs';
 
 /**
@@ -14,23 +15,11 @@ import { isBlockedHost, WebError } from './web-fetch.mjs';
 const ALL = 35_000;
 const WORDS = 200;
 
-/** A browser to show it in: Playwright's Chromium, else this machine's Chrome. */
-export async function launchWebBrowser() {
-	let chromium;
-	try {
-		({ chromium } = await import('playwright-core'));
-	} catch {
-		throw new WebError(t('没有 Playwright（在 RetainNote 的文件夹里运行 npm install）'));
-	}
-	try {
-		return await chromium.launch();
-	} catch {
-		try {
-			return await chromium.launch({ channel: 'chrome' });
-		} catch {
-			throw new WebError(t('找不到能用的浏览器：装 Chrome，或者在 RetainNote 的文件夹里运行 npx playwright install chromium'));
-		}
-	}
+/** A browser to show it in: Playwright's Chromium (or the nearest in its cache), else this machine's Chrome. */
+export function launchWebBrowser() {
+	return launchHeadless((why) => new WebError(why === 'playwright'
+		? t('没有 Playwright（在 RetainNote 的文件夹里运行 npm install）')
+		: t('找不到能用的浏览器：装 Chrome，或者在 RetainNote 的文件夹里运行 npx playwright install chromium')));
 }
 
 /**

@@ -16,7 +16,7 @@ import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
-import { Attachment, Item, itemProps, picturesOf } from './Items';
+import { Attachment, Item, itemProps, noteOpened, picturesOf } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
 import { DigestCard } from './DigestCard';
 import { Welcome } from './Welcome';
@@ -504,6 +504,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? (live && id === armed), teams), [items, turnsOpen, armed, teams]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
+	// What was in it as it was opened: its latest answer of those drawn whole, not let out as if just come (Items.tsx).
+	noteOpened(conversation?.id, items);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
 	const ended = useMemo(() => turnsEnded(items), [items]);
 	/** While a turn goes on: when it began (the clock at the end). */

@@ -31,6 +31,7 @@
 
 - `dev.command`：启动它的开发服务器。`{port}` 换成 RetainNote 挑的空闲端口，`{base}` 换成 `/retainnote-apps/<名字>/`。
 - `dev.backend`：可选，它自己的后端，另起一个进程。
+- 停：小程序停掉或 RetainNote 关掉时，开发服务器和后端（连同它们起的进程）先收到 SIGTERM，5 秒后还在就 SIGKILL。RetainNote 被直接杀掉（来不及收尾）时，React 模板的开发服务器（`{retainnoteReactDev}`）发现父进程没了也自己退出；自己写的命令要自己处理这种情况。
 - `dev.cwd`：在哪个文件夹里运行，默认是应用自己的文件夹。项目在仓库外面（structura 有自己的仓库）时，写在**不提交的** `app.local.json` 里：
 
   ```json

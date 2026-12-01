@@ -140,8 +140,8 @@ test('a long page read in parts, by its outline, or a section; pages listed by w
 	await assert.rejects(readPage(ops, { slug: long.slug, heading: '没有这节' }), /没有标题「没有这节」/u);
 
 	// Listed by where they are, and whether drafts.
-	assert.deepEqual((await ops.listPages({ parent: long.slug })).map((page: { slug: string }) => page.slug), [short.slug]);
-	assert.deepEqual((await ops.listPages({ parent: '' })).map((page: { slug: string }) => page.slug), [long.slug]);
+	assert.deepEqual((await ops.listPages({ parent: long.slug })).map((page) => page.slug), [short.slug]);
+	assert.deepEqual((await ops.listPages({ parent: '' })).map((page) => page.slug), [long.slug]);
 	assert.equal((await ops.listPages({ draft: false })).length, 0);
 
 	// A check that found nothing says it passed.

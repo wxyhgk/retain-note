@@ -4,7 +4,11 @@ import { dirname, resolve } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
 
-const STORE_VERSION = 1;
+// The append-only lifecycle journal follows TogoSpace's event-history pattern
+// (alexazhou/TogoSpace, 94f48af9caaf124f889281de39f15aeee97b858e). This module
+// is an original JavaScript implementation for RetainNote's file-backed store.
+
+const STORE_VERSION = 2;
 const MAX_RECORD_BYTES = 512 * 1024;
 const STATUSES = new Set(['queued', 'running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']);
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
@@ -18,9 +22,18 @@ const transitions = {
 	cancelled: new Set(['cancelled']),
 };
 
+/**
+ * @typedef {{ id: string, parentConversationId: string, idempotencyKey: string, status: keyof typeof transitions, createdAt: string,
+ *   updatedAt: string, startedAt: string | null, endedAt: string | null, childConversationId: string | null, revision: number,
+ *   [field: string]: any }} DelegationRecord
+ * @typedef {{ version: number, records: DelegationRecord[], events: object[], nextEventId: number }} DelegationState
+ */
+
 /** A lock shared by store instances in this process, keyed by the resolved file path. */
+/** @type {Map<string, Promise<unknown>>} */
 const writes = new Map();
 
+/** @param {string} message @param {number} [statusCode] @param {string} [code] */
 const fail = (message, statusCode = 400, code = 'delegation_record_invalid') => Object.assign(new Error(message), { statusCode, code });
 
 /**
@@ -50,12 +63,39 @@ export class DelegationStore {
 			}
 			if (state.records.some((entry) => entry.id === record.id)) throw fail('Delegation id already exists', 409, 'delegation_id_conflict');
 			state.records.push(record);
+			appendEvent(state, record, 'created', null, record.status);
 			await this.#write(state);
 			return copy(record);
 		});
 	}
 
-	/** Returns a record; supplying a parent id scopes the lookup and returns null for other parents. */
+	/**
+	 * Lists immutable lifecycle events newest-first. `beforeId` is a stable cursor, so new events do not shift pages.
+	 * Supplying a parent id scopes both task and event lookup.
+	 * @param {string} id
+	 * @param {string} [parentConversationId]
+	 * @param {{ beforeId?: number, limit?: number }} [options]
+	 */
+	listEvents(id, parentConversationId, { beforeId, limit = 50 } = {}) {
+		return this.#locked(async () => {
+			const state = await this.#read();
+			const record = state.records.find((entry) => entry.id === id
+				&& (parentConversationId === undefined || entry.parentConversationId === parentConversationId));
+			if (!record) return [];
+			const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 50;
+			return state.events
+				.filter((event) => event.taskId === id && (beforeId === undefined || event.id < beforeId))
+				.sort((left, right) => right.id - left.id)
+				.slice(0, boundedLimit)
+				.map(copy);
+		});
+	}
+
+	/**
+	 * Returns a record; supplying a parent id scopes the lookup and returns null for other parents.
+	 * @param {string} id
+	 * @param {string} [parentConversationId]
+	 */
 	get(id, parentConversationId) {
 		return this.#locked(async () => {
 			const record = (await this.#read()).records.find((entry) => entry.id === id
@@ -64,7 +104,10 @@ export class DelegationStore {
 		});
 	}
 
-	/** Lists all records for internal recovery, or only one parent's records for user-facing access. */
+	/**
+	 * Lists all records for internal recovery, or only one parent's records for user-facing access.
+	 * @param {string} [parentConversationId]
+	 */
 	list(parentConversationId) {
 		return this.#locked(async () => (await this.#read()).records
 			.filter((entry) => parentConversationId === undefined || entry.parentConversationId === parentConversationId)
@@ -77,7 +120,7 @@ export class DelegationStore {
 	 * rewritten after creation. Every successful update advances the revision.
 	 * @param {string} id
 	 * @param {string} parentConversationId
-	 * @param {Record<string, unknown>} patch
+	 * @param {Record<string, any>} patch
 	 */
 	update(id, parentConversationId, patch) {
 		return this.#locked(async () => {
@@ -105,11 +148,20 @@ export class DelegationStore {
 			if (next.status === 'running') next.endedAt = null;
 			validateRecord(next);
 			state.records[index] = next;
+			if (next.status !== current.status) appendEvent(state, next, 'status_changed', current.status, next.status);
+			if (current.childConversationId === null && next.childConversationId !== null) {
+				appendEvent(state, next, 'child_attached', next.status, next.status);
+			}
 			await this.#write(state);
 			return copy(next);
 		});
 	}
 
+	/**
+	 * @template T
+	 * @param {() => Promise<T>} operation
+	 * @returns {Promise<T>}
+	 */
 	#locked(operation) {
 		const previous = writes.get(this.file) ?? Promise.resolve();
 		const current = previous.catch(() => {}).then(operation);
@@ -119,12 +171,15 @@ export class DelegationStore {
 		});
 	}
 
+	/** @returns {Promise<DelegationState>} */
 	async #read() {
 		let text;
 		try {
 			text = await readFile(this.file, 'utf8');
 		} catch (error) {
-			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') return { version: STORE_VERSION, records: [] };
+			if (/** @type {NodeJS.ErrnoException} */ (error)?.code === 'ENOENT') {
+				return { version: STORE_VERSION, records: [], events: [], nextEventId: 1 };
+			}
 			throw error;
 		}
 		let state;
@@ -133,8 +188,12 @@ export class DelegationStore {
 		} catch (cause) {
 			throw fail('Delegation store contains invalid JSON and was left untouched', 500, 'delegation_store_corrupt');
 		}
-		if (!state || state.version !== STORE_VERSION || !Array.isArray(state.records)) {
+		if (!state || ![1, STORE_VERSION].includes(state.version) || !Array.isArray(state.records)) {
 			throw fail('Delegation store has an unsupported format and was left untouched', 500, 'delegation_store_version');
+		}
+		if (state.version === 1) state = { version: STORE_VERSION, records: state.records, events: [], nextEventId: 1 };
+		if (!Array.isArray(state.events) || !Number.isInteger(state.nextEventId) || state.nextEventId < 1) {
+			throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
 		}
 		const ids = new Set();
 		const idempotencyKeys = new Set();
@@ -146,20 +205,56 @@ export class DelegationStore {
 			if (idempotencyKeys.has(key)) throw fail('Delegation store contains duplicate idempotency keys and was left untouched', 500, 'delegation_store_corrupt');
 			idempotencyKeys.add(key);
 		}
+		for (const event of state.events) validateEvent(event);
+		const eventIds = new Set(state.events.map((event) => event.id));
+		if (eventIds.size !== state.events.length || (state.events.length && state.nextEventId <= Math.max(...eventIds))) {
+			throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
+		}
 		return state;
 	}
 
+	/** @param {DelegationState} state */
 	async #write(state) {
 		await mkdir(dirname(this.file), { recursive: true });
-		await atomicWriteText(this.file, `${JSON.stringify({ version: STORE_VERSION, records: state.records }, null, '\t')}\n`);
+		await atomicWriteText(this.file, `${JSON.stringify({ version: STORE_VERSION, records: state.records, events: state.events, nextEventId: state.nextEventId }, null, '\t')}\n`);
 	}
 }
 
+/** @param {DelegationState} state @param {DelegationRecord} record @param {string} action @param {string | null} fromStatus @param {string} toStatus */
+function appendEvent(state, record, action, fromStatus, toStatus) {
+	state.events.push({
+		id: state.nextEventId++,
+		taskId: record.id,
+		parentConversationId: record.parentConversationId,
+		revision: record.revision,
+		action,
+		fromStatus,
+		toStatus,
+		createdAt: record.updatedAt,
+	});
+}
+
+/** @param {any} event */
+function validateEvent(event) {
+	if (!event || !Number.isInteger(event.id) || event.id < 1 || !Number.isInteger(event.revision) || event.revision < 1
+		|| typeof event.taskId !== 'string' || typeof event.parentConversationId !== 'string'
+		|| !['created', 'status_changed', 'child_attached'].includes(event.action)
+		|| !isDate(event.createdAt)
+		|| (event.fromStatus !== null && !STATUSES.has(event.fromStatus))
+		|| !STATUSES.has(event.toStatus)) {
+		throw fail('Delegation store event journal is invalid and was left untouched', 500, 'delegation_store_corrupt');
+	}
+}
+
+/**
+ * @param {Record<string, any>} input
+ * @returns {DelegationRecord}
+ */
 function normalizeRecord(input) {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) throw fail('Delegation must be an object');
 	const now = new Date().toISOString();
 	const record = {
-		...copy(input),
+		.../** @type {DelegationRecord} */ (copy(input)),
 		childConversationId: input.childConversationId ?? null,
 		status: input.status ?? 'queued',
 		createdAt: input.createdAt ?? now,
@@ -175,6 +270,7 @@ function normalizeRecord(input) {
 	return record;
 }
 
+/** @param {any} record */
 function validateRecord(record) {
 	if (!record || typeof record !== 'object' || Array.isArray(record)) throw fail('Delegation record must be an object');
 	for (const field of ['id', 'parentConversationId', 'agentId', 'task', 'idempotencyKey']) {
@@ -209,6 +305,7 @@ function validateRecord(record) {
 	if (Buffer.byteLength(serialized) > MAX_RECORD_BYTES) throw fail('Delegation record is too large');
 }
 
+/** @param {any} patch */
 function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
 	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'depth'];
@@ -218,15 +315,22 @@ function validatePatch(patch) {
 	if (patch.status !== undefined && !STATUSES.has(patch.status)) throw fail('Delegation status is invalid');
 }
 
+/** @param {Record<string, unknown>} left @param {Record<string, unknown>} right */
 function sameRequest(left, right) {
 	const fields = ['parentConversationId', 'agentId', 'task', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint'];
 	return fields.every((field) => JSON.stringify(left[field] ?? null) === JSON.stringify(right[field] ?? null));
 }
 
+/** @param {unknown} value */
 function isDate(value) {
 	return typeof value === 'string' && value.length <= 64 && Number.isFinite(Date.parse(value));
 }
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
 function copy(value) {
 	return JSON.parse(JSON.stringify(value));
 }

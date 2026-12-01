@@ -30,8 +30,9 @@ export type ElectronDesktop = {
 };
 
 type TauriInternals = {
-	invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
+	invoke?(command: string, args?: Record<string, unknown>): Promise<unknown>;
 };
+type TauriInvoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 declare global {
 	interface Window {
@@ -43,7 +44,9 @@ declare global {
 
 export type DesktopBridge =
 	| { platform: 'electron'; electron: ElectronDesktop; reviewToken: string | null }
-	| { platform: 'tauri'; invoke: TauriInternals['invoke']; reviewToken: string | null };
+	// invoke null: RetainNote.app's page without Tauri's commands (an older app; a test's stand-in). It is still the
+	// app's (notices, closing its window go by retainnote-action://); only what needs a command (the browser pane) is not there.
+	| { platform: 'tauri'; invoke: TauriInvoke | null; reviewToken: string | null };
 
 /** Platform detection stays here so RetainNote UI code does not depend on shell-specific globals. */
 export function desktopBridge(): DesktopBridge | null {
@@ -51,7 +54,8 @@ export function desktopBridge(): DesktopBridge | null {
 		return { platform: 'electron', electron: window.retainNoteDesktop, reviewToken: window.retainNoteDesktop.reviewToken };
 	}
 	const tauri = window.__TAURI_INTERNALS__;
-	if (tauri) return { platform: 'tauri', invoke: tauri.invoke.bind(tauri), reviewToken: window.retainNoteReviewToken ?? null };
+	// invoke looked for, not assumed: `undefined.bind` here stopped the whole page from starting.
+	if (tauri) return { platform: 'tauri', invoke: typeof tauri.invoke === 'function' ? tauri.invoke.bind(tauri) : null, reviewToken: window.retainNoteReviewToken ?? null };
 	return null;
 }
 
