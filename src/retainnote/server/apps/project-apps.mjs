@@ -214,11 +214,16 @@ export class ProjectApps {
 		if (app) this.#end(id, app, 'stopped', null);
 	}
 
-	/** Stops them all: the server is closing. */
+	/**
+	 * Stops them all: the server is closing. Resolves once every program has ended (killed after its grace if it had
+	 * to be), or a second after that at most.
+	 */
 	closeAll() {
 		this.#closed = true;
+		const ending = [...this.#apps.values()].flatMap((app) => app.children.map((program) => program.ended));
 		for (const id of [...this.#apps.keys()]) this.stop(id);
 		this.#listeners.clear();
+		return Promise.race([Promise.all(ending), delay(this.grace + 1000, undefined, { ref: false })]).then(() => {});
 	}
 
 	/**
@@ -248,15 +253,24 @@ export class ProjectApps {
 		// Asked to end, then killed if it has not after its grace: bash (macOS's /bin/sh) loses a SIGTERM that comes
 		// between starting the program and running it (tasks.mjs), and one that will not end (a SIGTERM caught) would
 		// run on, its port taken, its output still open to the server (a test's process never ended).
-		const program = { stop() {
-			signal('SIGTERM');
-			if (closed || killer) return;
-			killer = setTimeout(() => signal('SIGKILL'), grace);
-			killer.unref();
-		} };
+		let over = () => {};
+		const program = {
+			ended: new Promise((resolve) => (over = resolve)),
+			stop() {
+				signal('SIGTERM');
+				if (closed || killer) return;
+				killer = setTimeout(() => signal('SIGKILL'), grace);
+				killer.unref();
+			},
+		};
 		app.children.push(program);
+		// Never what keeps the server's process up: one left running (what should have stopped it did not run) would
+		// keep it, and its output open, for ever (a run of the tests that never ended). It is ended with the process
+		// (endWithServer: stopped as it exits, killed after its grace); react-dev.mjs also ends when its parent is gone.
+		child.unref();
 		child.once('close', () => {
 			closed = true;
+			over();
 			clearTimeout(killer);
 			// What it started and left behind.
 			signal('SIGTERM');
@@ -264,6 +278,7 @@ export class ProjectApps {
 			app.children = app.children.filter((entry) => entry !== program);
 		});
 		for (const stream of [child.stdout, child.stderr]) {
+			stream.unref?.();
 			stream.setEncoding('utf8');
 			stream.on('data', (text) => this.#write(app, text));
 		}

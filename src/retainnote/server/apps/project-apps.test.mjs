@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
@@ -26,12 +27,24 @@ createServer((request, response) => {
 // the server's tests that never ends (each program's output is open to this process till it ends).
 const LIMIT = { timeout: 30_000 };
 
+/**
+ * A folder for a test, and its ProjectApps: stopped first (and waited for), the folder removed after, a failure to
+ * remove it (a dev server still writing there) not stopping what comes after. After hooks run in the order they are
+ * added, and one that throws skips the rest: the folder's removal first, and failing, once left the React app's
+ * react-dev.mjs running and the test's process (the whole run) waiting on it for good.
+ */
+function cleanUp(t, folder, apps) {
+	t.after(async () => {
+		await apps.closeAll();
+		await rm(folder, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
+	});
+}
+
 async function project(t, options = {}) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-project-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
-	await writeFile(join(folder, 'server.mjs'), SERVER);
 	const apps = new ProjectApps({ shell: '/bin/sh', patience: 15_000, ...options });
-	t.after(() => apps.closeAll());
+	cleanUp(t, folder, apps);
+	await writeFile(join(folder, 'server.mjs'), SERVER);
 	return { apps, dev: { cwd: folder, command: [process.execPath, 'server.mjs', '{port}', '{base}'], backend: null } };
 }
 
@@ -82,6 +95,10 @@ test('two managed applications use separate backend ports and stop independently
 			.listen(Number(process.env.PORT), process.env.RETAINNOTE_APP_HOST);
 	`);
 	const managed = { ...dev, backend: { command: [process.execPath, 'backend.mjs'], health: '/health' } };
+	// Their health is waited for on timers that never hold the process up (in the RetainNote its server does), nor do
+	// the programs: this test's process held while it waits.
+	const held = setInterval(() => {}, 1000);
+	t.after(() => clearInterval(held));
 	const available = (id) => new Promise((resolve, reject) => {
 		const stop = apps.subscribe((changed) => {
 			if (changed !== id) return;
@@ -166,10 +183,9 @@ test('its pages through the RetainNote: as it answers, a page with `retainnote` 
 
 test('a React template app starts in a notes folder outside the code checkout', { timeout: 60_000 }, async (t) => {
 	const notes = await mkdtemp(join(tmpdir(), 'retainnote-app-notes-'));
-	t.after(() => rm(notes, { recursive: true, force: true }));
 	const miniApps = new MiniApps(join(notes, 'apps'));
 	const projects = new ProjectApps({ shell: '/bin/sh', patience: 15_000 });
-	t.after(() => projects.closeAll());
+	cleanUp(t, notes, projects);
 
 	const app = await miniApps.create({ name: 'Separate Notes', template: 'react' });
 	const port = await projects.start(app.id, await miniApps.dev(app.id));
@@ -181,4 +197,87 @@ test('a React template app starts in a notes folder outside the code checkout', 
 	const source = await get(port, `${base}src/App.tsx`);
 	assert.match(source, /Separate Notes/u);
 	assert.doesNotMatch(source, /Failed to resolve import/u);
+});
+
+// The RetainNote's process as a program of its own (a script of ProjectApps), to see what is left when it goes.
+const PROJECT_APPS = new URL('./project-apps.mjs', import.meta.url).href;
+const MINI_APPS = new URL('./mini-apps.mjs', import.meta.url).href;
+
+/** Runs `script` (an ES module) in a node of its own; resolves with what it printed first (a JSON line) and the process. */
+function runScript(t, folder, script) {
+	const child = spawn(process.execPath, ['--input-type=module', '-e', script], { cwd: folder, stdio: ['ignore', 'pipe', 'inherit'] });
+	t.after(() => child.kill('SIGKILL'));
+	const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve(signal ?? code)));
+	const told = new Promise((resolve, reject) => {
+		let out = '';
+		child.stdout.setEncoding('utf8');
+		child.stdout.on('data', (text) => {
+			out += text;
+			if (out.includes('\n')) resolve(JSON.parse(out.split('\n')[0]));
+		});
+		child.once('exit', () => reject(new Error(`ended before it said anything: ${out}`)));
+	});
+	return { child, exited, told };
+}
+
+/** Within `ms`: what `promise` came to, or `fallback`. */
+const within = (promise, ms, fallback) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms).unref())]);
+
+/** Until `port` no longer answers (true), or `ms` gone (false). */
+async function goneFrom(port, ms) {
+	const deadline = Date.now() + ms;
+	while (Date.now() < deadline) {
+		try {
+			await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1000) });
+		} catch {
+			return true;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	}
+	return false;
+}
+
+/** What listens on `port`, killed (a test's leftover). */
+function killListener(port) {
+	try {
+		for (const pid of execFileSync('lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).split(/\s+/u).filter(Boolean)) process.kill(Number(pid), 'SIGKILL');
+	} catch {
+		// None, or no lsof.
+	}
+}
+
+test('a development server never stopped does not keep the RetainNote’s process from ending; it ends with it', LIMIT, async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-project-'));
+	await writeFile(join(folder, 'server.mjs'), SERVER);
+	const { exited, told } = runScript(t, folder, `
+		import { ProjectApps } from ${JSON.stringify(PROJECT_APPS)};
+		const apps = new ProjectApps({ shell: '/bin/sh', patience: 15_000 });
+		const port = await apps.start('demo', { cwd: process.cwd(), command: [process.execPath, 'server.mjs', '{port}', '{base}'], backend: null });
+		console.log(JSON.stringify({ port }));
+		// Not stopped: as when what should have stopped it did not run.
+	`);
+	const { port } = await told;
+	t.after(() => killListener(port));
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}));
+	assert.notEqual(await within(exited, 5000, 'still running'), 'still running', 'the process ends though its development server was never stopped');
+	assert.equal(await goneFrom(port, 8000), true, 'and the development server with it');
+});
+
+test('a React app’s development server ends when the RetainNote’s process is killed outright', { timeout: 60_000 }, async (t) => {
+	const notes = await mkdtemp(join(tmpdir(), 'retainnote-app-notes-'));
+	const { child, told } = runScript(t, notes, `
+		import { MiniApps } from ${JSON.stringify(MINI_APPS)};
+		import { ProjectApps } from ${JSON.stringify(PROJECT_APPS)};
+		const miniApps = new MiniApps(process.cwd() + '/apps');
+		const apps = new ProjectApps({ shell: '/bin/sh', patience: 30_000 });
+		const app = await miniApps.create({ name: 'Left Behind', template: 'react' });
+		const port = await apps.start(app.id, await miniApps.dev(app.id));
+		console.log(JSON.stringify({ port }));
+	`);
+	const { port } = await told;
+	t.after(() => killListener(port));
+	t.after(() => rm(notes, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}));
+	// No exit hook runs: a SIGKILL, a crash.
+	child.kill('SIGKILL');
+	assert.equal(await goneFrom(port, 10_000), true, 'react-dev.mjs ends without the process that started it');
 });

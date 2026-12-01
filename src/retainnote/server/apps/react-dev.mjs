@@ -38,3 +38,15 @@ const server = await createServer({
 });
 await server.listen();
 server.printUrls();
+
+// Ended with the RetainNote that started it, however that went (killed outright, no exit of its own run): its parent
+// gone, it is another's child (launchd's). A server left so ran for days, its port taken.
+const parent = process.ppid;
+const watch = setInterval(() => {
+	if (process.ppid === parent) return;
+	clearInterval(watch);
+	const exit = () => process.exit(0);
+	setTimeout(exit, 2000).unref();
+	server.close().then(exit, exit);
+}, 1000);
+watch.unref();
