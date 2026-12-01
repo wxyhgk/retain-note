@@ -1,0 +1,55 @@
+# 「帮我留意」后台任务
+
+后台任务通过 QQ 私聊发送发现。每条消息带公开来源链接、相关原因和可尝试的下一步。每天最多生成一条消息，最多收两条发现。没有合适的结果时安静结束。
+
+## 配置与预览
+
+需要 Node.js 22.13 或更新版本。将关注配置放在代码仓库之外，例如 `~/.config/retainnote/watch.json`。
+
+```json
+{
+  "at": "09:00",
+  "quiet": "22:00-08:00",
+  "topics": [
+    {
+      "name": "显式溶剂与反应能垒",
+      "query": "\"explicit solvent\" reaction barrier",
+      "until": "2026-12-15"
+    }
+  ],
+  "sources": { "arxiv": true, "web": true }
+}
+```
+
+允许配置一到三个主题。`until` 可省略，日期当天仍会搜索。时间按运行机器的时区解释。搜索服务收到 `query`，筛选模型收到主题名以及候选的标题和摘要。
+
+在启动环境里设置以下变量。预览只需要前三项。
+
+| 变量 | 值 |
+|---|---|
+| `RETAINNOTE_INTEREST_MODEL_URL` | OpenAI 兼容 API 的 HTTPS 基础地址，如 `https://api.deepseek.com` |
+| `RETAINNOTE_INTEREST_MODEL_KEY` | 模型 API key |
+| `RETAINNOTE_INTEREST_MODEL` | 服务提供的模型 ID |
+| `RETAINNOTE_INTEREST_QQ_APP_ID` | 已绑定的 QQ 机器人 AppID |
+| `RETAINNOTE_INTEREST_QQ_SECRET` | 该机器人的 AppSecret |
+| `RETAINNOTE_INTEREST_QQ_OWNER` | 与该机器人绑定的用户 openid，对应 RetainNote 本机设置中的 `qqBot.owner` |
+
+从仓库根目录预览一轮。预览会请求搜索及模型，结果只输出到终端。
+
+```sh
+node bin/retainnote-interest-worker.mjs --config ~/.config/retainnote/watch.json --preview
+```
+
+## 独立运行
+
+将下面的命令交给 macOS launchd、cron 或常在线机器上的调度器，每十分钟执行一次即可。调度器需要同样的环境变量和绝对路径。关注配置与密钥由部署者配置，配置文件可以在各次运行之间编辑。
+
+```sh
+node bin/retainnote-interest-worker.mjs --config ~/.config/retainnote/watch.json
+```
+
+进程每次检查到期任务和待发消息，处理后退出。首次运行若早于 `at`，会等到当天计划时间。RetainNote 网页可以关闭。运行机器关机期间不会搜索或发消息。若内置论文推荐已经订阅了相同主题，可暂停那项订阅，避免两个任务都推荐同一来源。
+
+状态保存在配置文件旁的 `<配置文件名>.state/`。同一个配置允许一个任务处理投递，状态目录应放在运行机器的本地文件系统。QQ 确认发送后记为 `sent`，明确拒绝后间隔一小时重试，结果不明则记为 `unconfirmed` 并保留记录供核对。免打扰期间发现先留在待发队列。更换机器人或收件人时，为新绑定使用单独的配置和状态目录。
+
+首次验收请确认绑定机器人在没有可回复消息时也能主动私聊你。若 QQ 明确拒绝，在手机 QQ 的机器人会话设置里检查「允许主动发送」。目前提供单向 QQ 投递，关注点的管理使用配置文件。
