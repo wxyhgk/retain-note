@@ -676,3 +676,34 @@ test('设置 › AI opened from the panel with no AI named: the one the panel is
 	panel.actions.openModels('deepseek');
 	assert.deepEqual(panel.named('openModels').at(-1), ['openModels', 'deepseek']);
 });
+
+test('同时问几个 AI: what is said goes to the conversation’s AI and, only reading, to the 1–3 chosen; chosen for one message', async () => {
+	const delegated: unknown[][] = [];
+	let shown: Awaited<ReturnType<typeof shownPanel>> | null = null;
+	const panel = await shownPanel({ answers: { delegateTo: async (...args: unknown[]) => {
+		// How many things had been said to the conversation's own AI by then.
+		delegated.push([...args, shown?.named('tellConversation').length]);
+		return { delegations: [] };
+	} } as unknown as Partial<ConversationApi> });
+	shown = panel;
+	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code' });
+	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus' });
+	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
+	panel.actions.toggleAlso({ agent: 'opencode', name: 'OpenCode' });
+	assert.equal(panel.state().alsoAsk.length, 3);
+	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
+	assert.deepEqual(panel.state().alsoAsk.map((pick) => pick.agent), ['claude', 'claude']);
+	panel.actions.type('哪个基组够用？');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation')[0]?.[2], '哪个基组够用？');
+	// Delegated as the author's, only reading, after the conversation's own has it (their card at the end of its turn).
+	assert.deepEqual(delegated, [['c1', [{ id: 'claude' }, { id: 'claude', model: 'opus', modelName: 'Opus' }], '哪个基组够用？', { readOnly: true }, 1]]);
+	// For that message only.
+	assert.deepEqual(panel.state().alsoAsk, []);
+	panel.actions.type('再问一句');
+	panel.actions.submit();
+	await settled();
+	assert.equal(delegated.length, 1);
+	assert.equal(panel.named('tellConversation').length, 2);
+});

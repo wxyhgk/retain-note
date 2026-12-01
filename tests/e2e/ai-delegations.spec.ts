@@ -186,3 +186,43 @@ test('in the narrow panel, 并排比较 is one at a time by tabs', async ({ page
 	await compare.getByRole('button', { name: '关上比较' }).click();
 	await expect(compare).toHaveCount(0);
 });
+
+test('同时问几个 AI: ＋AI chooses others (their logos stacked), what is said goes to the main AI and to them, only reading; side by side after', async ({ page }) => {
+	await openChats(page);
+	// (Said first: what the others are given as context. The stand-in AI answers 「环境」 at once.)
+	const parent = await begin(page, '环境 先说一句');
+	const also = view(page).locator('.ai-composer-top-end .ai-also');
+	await expect(also).toHaveAttribute('aria-label', '同时问几个 AI');
+	await also.click();
+	const menu = page.locator('.ai-also-menu');
+	await expect(menu.getByText('同时问（只读，最多 3 个）')).toBeVisible();
+	// The conversation's own AI is not among them.
+	await expect(menu.getByRole('menuitemcheckbox', { name: /Claude/u })).toHaveCount(0);
+	await menu.getByRole('menuitemcheckbox', { name: /^pi/u }).click();
+	await expect(menu.getByRole('menuitemcheckbox', { name: /^pi/u })).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('Escape');
+	await expect(also).toHaveClass(/is-on/u);
+	await expect(also.locator('.ai-also-face')).toHaveCount(1);
+	await expect(also).toHaveAttribute('aria-label', '也问：pi');
+
+	await input(page).fill('比较甲乙方案，花点钱');
+	await input(page).press('Enter');
+	// Chosen for that message only.
+	await expect(also).not.toHaveClass(/is-on/u);
+	const row = teamRow(page, 'pi');
+	await expect(row).toHaveAttribute('data-status', 'completed');
+	await expect(card(page).locator('.ai-team-title')).toHaveText('也问了 1 个 AI');
+	await expect(row.locator('.ai-team-facts')).toHaveText('1.5K tokens · $0.420');
+	await row.locator('.ai-team-main').click();
+	await expect(row.locator('.ai-team-note')).toContainText('只读');
+	await row.locator('.ai-team-sent summary').click();
+	await expect(row.locator('.ai-team-sent pre')).toContainText('比较甲乙方案，花点钱');
+	// With what was said before it here, as context.
+	await expect(row.locator('.ai-team-sent pre')).toContainText('环境 先说一句');
+	// The main AI answered it too: side by side, its answer first.
+	await expect(view(page).locator('.ai-message').last()).toContainText('甲方案');
+	await card(page).getByRole('button', { name: '并排比较' }).click();
+	await expect(view(page).locator('.ai-compare-column')).toHaveCount(2);
+	await expect(view(page).locator('.ai-compare-column').nth(0)).toHaveAttribute('data-status', 'main');
+	expect(shown(page)).toBe(parent);
+});

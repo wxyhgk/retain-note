@@ -304,6 +304,11 @@
 - **代码**：`src/retainnote/ai/panel/ToolItems.tsx`（pi 的子代理）；`src/retainnote/ai/panel/TeamCard.tsx`（子 AI 卡片）、`TeamCompare.tsx`（并排比较）、`panel-state.ts`（`summarizeTeam`）、`turn-layout.ts`（`team` 行）、`panel-state.ts`（`followDelegations`、`stopDelegation`、`approveDelegation`、`showTeam`）、`Transcript.tsx`（「委派自 …」）；`src/retainnote/shell/ChatList.tsx`（`nestDelegated`、`TeamUnder`）；`packages/agents/delegation-manager.mjs`（每次变化发事件、把用量写回任务、token 上限、按量计费的先问）；`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/delegations/events`）
 - **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-delegations.spec.ts`；`packages/agents/test/delegation-manager.test.mjs`；`tests/ai-turns.test.ts`
 
+### 同时问几个 AI
+- **怎么用**：输入框第一行最右边「＋AI」，菜单里列出别的 AI（用它们自己的默认模型）和收藏的模型，勾 1–3 个；勾了之后按钮变成它们叠在一起的 logo。下一句话照常发给这个对话的 AI，同时以作者的身份交给勾的那几个，它们一律只读（不改文件、不跑会改东西的命令、要权限一律拒绝），各自带上这一句之前的几条对话作为上下文；只对这一句有效，发出去就清掉（AI 在做事时排队的那句，等它发出去时一起问）。它们在这一轮末尾一张「也问了 N 个 AI」卡片里，都答完后「并排比较」第一栏是主 AI 的回答，「让主 AI 汇总」同上。不用另外再问作者同意（作者自己点的）。
+- **代码**：`src/retainnote/ai/panel/AskAlso.tsx`、`Composer.tsx`（`.ai-composer-top-end`）、`panel-state.ts`（`toggleAlso`、`send` 里的 `delegateTo`）；`src/retainnote/server/routes/conversations.mjs`（`POST /conversations/:id/delegations`）
+- **测试**：`tests/ai-panel-state.test.ts`；`tests/e2e/ai-delegations.spec.ts`
+
 ### 没做完的步骤标「已中断」
 - **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）右边写灰色的「已中断」，圆环变成虚线、不再转；胶囊上写「N 次中断」；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
 - **代码**：`src/retainnote/ai/panel/activity/model.ts`（`toolStatus`）、`activity/step-visuals.tsx`

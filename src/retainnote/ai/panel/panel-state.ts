@@ -10,7 +10,7 @@ import { keepText, keptText, forget } from '../../common/kept.ts';
 import { createStore, type Store } from '../../common/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
-import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
+import type { AiPanelHost, AlsoPick, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
@@ -20,7 +20,7 @@ import type { Layout } from '../../common/layout-menu.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
 export { levelName, sameChoice } from './model-choice.ts';
-export type { AiPanelHost, ArticleRef, Attachment, ChoiceStorage, MenuService, ModelChoice, PageInfo, PanelServices, PanelState, Picture, Said } from './panel-types.ts';
+export type { AiPanelHost, AlsoPick, ArticleRef, Attachment, ChoiceStorage, MenuService, ModelChoice, PageInfo, PanelServices, PanelState, Picture, Said } from './panel-types.ts';
 
 // This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the RetainNote's shell
 // (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
@@ -131,6 +131,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		aside: null,
 		delegations: [],
 		comparing: null,
+		alsoAsk: [],
 	});
 	const get = store.get;
 	const set = store.set;
@@ -435,7 +436,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: '' });
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
-		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}) };
+		const also = get().alsoAsk;
+		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
 		// in between, it would never be read: the AI is stuck on the card).
@@ -444,11 +446,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
+			// Words in between go to it alone (the others asked too: with what is said once it is done).
 			if (!queue && shown.canSteer && steerable(said)) await steer(shown.id, text);
-			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
+			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
 			return;
 		}
-		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
+		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
 		await send(said);
 	}
 
@@ -549,6 +552,20 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				{ pictures, files, quotes, pastes, ...(said.chats?.length ? { chats: said.chats.map((chat) => chat.id) } : {}) },
 			);
 			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
+			// 同时问几个 AI: the same words to them too, as the author's (only reading; their card at the end of this turn).
+			if (said.also?.length) {
+				const task = [...quotes, text, ...pastes].filter((part) => part.trim()).join('\n\n');
+				try {
+					const { delegations } = await api.delegateTo(target.id, said.also.map((pick) => ({ id: pick.agent, ...(pick.model ? { model: pick.model, modelName: pick.modelName ?? pick.model } : {}) })), task, { readOnly: true });
+					if (get().conversation?.id === target.id) {
+						let now = get().delegations;
+						for (const delegation of delegations) now = withDelegation(now, delegation);
+						set({ delegations: now });
+					}
+				} catch (error) {
+					host.toast(error instanceof Error ? error.message : t('没能让别的 AI 一起回答'));
+				}
+			}
 		} catch (error) {
 			putBack(said);
 			say(error instanceof Error ? error.message : t('没发出去'), true, 'send');
@@ -864,6 +881,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const from = get().conversation?.delegatedFrom;
 			if (from) void panel.open(from.conversationId);
 		},
+		/** 同时问几个 AI: `pick` asked too with what is said next, or not (no more than ALSO_MAX). */
+		toggleAlso(pick: AlsoPick): void {
+			const key = (each: AlsoPick) => `${each.agent}:${each.model ?? ''}`;
+			const now = get().alsoAsk;
+			if (now.some((each) => key(each) === key(pick))) set({ alsoAsk: now.filter((each) => key(each) !== key(pick)) });
+			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
+		},
+		clearAlso: () => set({ alsoAsk: [] }),
 		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
 		compareTeam: (turn: string) => set({ comparing: turn }),
 		closeCompare: () => set({ comparing: null }),

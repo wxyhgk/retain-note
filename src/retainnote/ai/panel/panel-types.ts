@@ -172,6 +172,8 @@ export type PanelState = {
 	delegations: Delegation[];
 	/** 并排比较 open (TeamCompare.tsx): of the 子 AI of the turn begun by this (what the author said); null: shut. */
 	comparing: string | null;
+	/** 同时问几个 AI (AskAlso.tsx): the other AIs what is said next goes to too (1 to 3; none: only the conversation's own). */
+	alsoAsk: AlsoPick[];
 };
 
 export type Picture = { id: string; blob: Blob; url: string };
@@ -182,7 +184,9 @@ export type Attachment = { id: string; file: File };
  */
 /** Another conversation named with @ in what is said. */
 export type ChatRef = { id: string; title: string };
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; also?: AlsoPick[] };
+/** Another AI asked too (同时问几个 AI): which, its name; the model chosen for it (none: its own). */
+export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the
