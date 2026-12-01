@@ -296,7 +296,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return articles.search(query, { limit });
 		},
 
-		/** Search results with stable URIs for pages made through the notes MCP API. */
+		/**
+		 * Search results with stable URIs for pages made through the notes MCP API.
+		 * @param {{ query: string, limit?: number, cursor?: string }} args
+		 */
 		async searchNotes({ query, limit = 30, cursor }) {
 			if (typeof query !== 'string' || !query.trim() || query.length > 2000) {
 				throw Object.assign(new RetainNoteOpsError(t('搜索 query 必须是 1 到 2000 个字符')), { statusCode: 400, code: 'INVALID_QUERY' });
@@ -326,6 +329,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			}));
 		},
 
+		/** @param {{ title: string, body?: string, parent?: string, description?: string, tags?: string[], id?: string, requestDigest?: string }} args */
 		async createNote({ title, body = '', parent, description, tags, id, requestDigest }) {
 			const stableId = id ?? randomUUID();
 			if (typeof stableId !== 'string' || !NOTE_ID.test(stableId)) throw new RetainNoteOpsError(t('笔记 ID 无效'));

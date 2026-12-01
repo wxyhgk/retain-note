@@ -107,7 +107,7 @@ test('bridge validates actions and never accepts a raw CDP method', async () => 
 	const closed = new Set<(tab: { id: string }) => void>();
 	const tabs: BrowserTabsPort = {
 		list: () => listed,
-		select: (tabId) => tabId === id,
+		select: () => undefined,
 		navigate: async () => undefined,
 		active: () => ({ id, webContents }),
 		on: (_event, listener) => { closed.add(listener); },
