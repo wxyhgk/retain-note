@@ -1,7 +1,7 @@
 import { cloneElement, createContext, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { Element as HastElement, ElementContent, Root as HastRoot, RootContent } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
-import { Check, Copy } from 'lucide-react';
+import { ArrowDownToLine, Check, Copy } from 'lucide-react';
 import { Block, defaultRemarkPlugins, defaultUrlTransform, Streamdown, tableDataToCSV, tableDataToMarkdown, tableDataToTSV, useIsCodeFenceIncomplete, type AnimateOptions, type BlockProps } from 'streamdown';
 import 'streamdown/styles.css';
 import type { Pluggable, PluggableList } from 'unified';
@@ -13,6 +13,7 @@ import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
 import { CHIP_TITLE_MOST, cellText, decoded, indexOf, pageAt, pictureUrl, refWords, tableRows, type PageIndex, type PageRef } from './ai-markdown';
 import { useCopied } from './panel/copy-button';
+import { copyAs, htmlOfSelection } from './panel/selection-copy';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
@@ -447,19 +448,60 @@ const COMPONENTS = {
 	'ai-cite': CiteChip,
 } as never;
 
-/** A block of an answer: its handle (drag it into the article, or click: where the caret is), then it. */
+/** The whole of a block (from before its handle to its end), as the browser selects it. */
+function wholeOf(block: HTMLElement): Range {
+	const range = document.createRange();
+	range.selectNodeContents(block);
+	return range;
+}
+
+/** Whether `range` is the whole of `block`. */
+const isWhole = (range: Range, block: HTMLElement) => {
+	const whole = wholeOf(block);
+	return range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0 && range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0 && range.intersectsNode(block);
+};
+
+/**
+ * A block of an answer: its handle, then it. The handle dragged: the block into the article. Clicked: the block picked
+ * (selected whole, shown as the article's blocks selected are; ⌘C copies it) and its menu: 复制 (its Markdown, and the
+ * RetainNote's own kind: pasted in an article it is the block again), 插入到页面 (where the article's caret is).
+ */
 function AnswerBlock(props: BlockProps) {
 	const context = useContext(BlocksContext)!;
 	const meta = context.metas.current[props.index];
+	const holder = useRef<HTMLDivElement>(null);
+	const [menu, setMenu] = useState(false);
+	const [picked, setPicked] = useState(false);
+	// Picked while the selection is it whole: let go of once it is anything else.
+	useEffect(() => {
+		if (!picked) return;
+		const changed = () => {
+			const block = holder.current;
+			const selection = document.getSelection();
+			if (!block || !selection || selection.isCollapsed || !selection.rangeCount || !isWhole(selection.getRangeAt(0), block)) setPicked(false);
+		};
+		document.addEventListener('selectionchange', changed);
+		return () => document.removeEventListener('selectionchange', changed);
+	}, [picked]);
 	if (!meta) return <Block {...props} />;
+	const pick = () => {
+		const block = holder.current;
+		const selection = document.getSelection();
+		if (!block || !selection) return;
+		selection.removeAllRanges();
+		selection.addRange(wholeOf(block));
+		setPicked(true);
+	};
 	return (
-		<div className={meta.className} data-markdown={meta.source}>
+		<div ref={holder} className={`${meta.className}${picked ? ' is-picked' : ''}`} data-markdown={meta.source}>
 			<button
 				type="button"
 				className="ai-block-handle"
 				draggable
-				title={t('拖到页面里；点一下插入到光标处')}
-				aria-label={t('插入这一块到页面')}
+				title={t('点开：复制、插入到页面；拖到页面里')}
+				aria-label={t('这一块的菜单')}
+				aria-haspopup="menu"
+				aria-expanded={menu}
 				onDragStart={(event) => {
 					const block = event.currentTarget.parentElement!;
 					event.dataTransfer.setData(RETAINNOTE_MARKDOWN_DRAG_TYPE, meta.source);
@@ -469,8 +511,34 @@ function AnswerBlock(props: BlockProps) {
 					block.classList.add('is-dragged');
 				}}
 				onDragEnd={(event) => event.currentTarget.parentElement!.classList.remove('is-dragged')}
-				onClick={() => context.insert(meta.source)}
+				// The block picked is not words selected: no bar of 复制, 引用, 问问 over it (Transcript.tsx), its menu instead.
+				onMouseUp={(event) => event.stopPropagation()}
+				onClick={() => {
+					pick();
+					setMenu(true);
+				}}
 			/>
+			{/* Where the menu opens (the handle itself is dragged, not a menu's trigger). */}
+			<DropdownMenu open={menu} onOpenChange={setMenu} modal={false}>
+				<DropdownMenuTrigger asChild>
+					<span className="ai-block-anchor" aria-hidden />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="ai-block-menu" onCloseAutoFocus={(event) => event.preventDefault()}>
+					<DropdownMenuItem
+						onSelect={() => {
+							const block = holder.current;
+							if (block) copyAs(meta.source.trim(), htmlOfSelection(wholeOf(block)));
+						}}
+					>
+						<Copy aria-hidden />
+						{t('复制')}
+					</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => context.insert(meta.source)}>
+						<ArrowDownToLine aria-hidden />
+						{t('插入到页面')}
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
 			<Block {...props} />
 		</div>
 	);

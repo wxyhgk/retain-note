@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
+import { ArrowDown, Check, Copy, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -31,7 +31,9 @@ import { stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PictureViewer } from './PictureViewer';
 import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
-import { copyPayload } from './selection-copy';
+import { copyAs, copyPayload, saidPart } from './selection-copy';
+import { useCopied } from './copy-button';
+import { FormulaCopy } from './FormulaCopy';
 import { type PanelActions, type PanelState } from './panel-state';
 
 const NO_PICTURES: string[] = [];
@@ -57,16 +59,15 @@ function pictureClicked(event: MouseEvent, show: (gallery: Gallery) => void): vo
 
 /**
  * Part of what the AI said selected and copied: as Markdown (its formulas as $TeX$, a table as a table), and as HTML
- * with its formulas MathML (selection-copy.ts); a selection not all in its answers copied as the browser copies it.
+ * with its formulas MathML (selection-copy.ts); the author's words in it as they are. One with none of an answer in it
+ * is copied as the browser copies it.
  */
 function copied(event: ClipboardEvent, root: HTMLElement | null): void {
 	const selection = document.getSelection();
 	if (!root || !selection || selection.isCollapsed || !selection.rangeCount || !event.clipboardData) return;
-	const range = selection.getRangeAt(0);
-	const answer = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.ai-message');
-	const from = answer(range.startContainer);
-	const to = answer(range.endContainer);
-	if (!from || !to || !root.contains(from) || !root.contains(to)) return;
+	// Its part that is of what was said: a paragraph triple-clicked runs on past it, a selection may begin in the question.
+	const range = saidPart(selection.getRangeAt(0), root);
+	if (!range) return;
 	const payload = copyPayload(range, root);
 	if (!payload) return;
 	event.preventDefault();
@@ -75,6 +76,27 @@ function copied(event: ClipboardEvent, root: HTMLElement | null): void {
 	// And as the RetainNote's own (clipboard/copied.ts): pasted in an article or the input, its Markdown, blocks and all
 	// (a code block's language, a molecule), not the HTML drawn of it.
 	writeCopied(event.clipboardData, { from: null, markdown: payload.text });
+}
+
+/**
+ * The selection bar's 复制: what is selected copied as ⌘C copies it (Markdown, HTML with formulas as MathML, the
+ * RetainNote's own kind), the button a check and 已复制 a moment, no toast.
+ */
+function SelectionCopy({ root }: { root: React.RefObject<HTMLElement | null> }) {
+	const { copied, onCopy } = useCopied(async () => {
+		const selection = document.getSelection();
+		const node = root.current;
+		if (!node || !selection || selection.isCollapsed || !selection.rangeCount) return false;
+		const range = saidPart(selection.getRangeAt(0), node);
+		const payload = range ? copyPayload(range, node) : null;
+		return payload ? copyAs(payload.text, payload.html) : false;
+	});
+	return (
+		<button type="button" className={`ai-selection-copy${copied ? ' is-copied' : ''}`} aria-label={copied ? t('已复制') : t('复制')} onClick={onCopy}>
+			{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+			{copied ? t('已复制') : t('复制')}
+		</button>
+	);
 }
 
 /** A code block's copy button clicked (ai-markdown.ts): its code copied, the button a check a moment (no toast). */
@@ -459,6 +481,15 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 * the conversation (the card of asking aside: item, the answer it is in, when it is all in one).
 	 */
 	const [quoting, setQuoting] = useState<{ top: number; left: number; bottom: number; start: number; markdown: string; item: string | null } | null>(null);
+	const bar = useRef<HTMLDivElement>(null);
+	// The bar over the words selected kept inside the conversation (a narrow panel, words selected near its edge).
+	useLayoutEffect(() => {
+		const shown = bar.current;
+		const box = root.current?.getBoundingClientRect();
+		if (!shown || !box || !quoting) return;
+		const half = shown.offsetWidth / 2;
+		shown.style.left = `${Math.min(Math.max(quoting.left, box.left + half + 4), box.right - half - 4)}px`;
+	}, [quoting]);
 	/**
 	 * The turn that went on while the conversation was looked at (codeg's armed round): open, and kept open once done
 	 * (it does not fold itself up as it ends) till something more is said. Turns of a conversation opened again: folded.
@@ -880,14 +911,18 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 				/>
 			)}
 			{gallery && <PictureViewer gallery={gallery} onClose={() => setGallery(null)} />}
+			{/* A formula of an answer pointed at: its copy button. */}
+			<FormulaCopy root={root} />
 			{quoting &&
 				createPortal(
 					<div
 						className="ai-selection-bar"
+						ref={bar}
 						style={{ top: Math.max(8, quoting.top - 38), left: quoting.left }}
 						// The selection kept as it is clicked.
 						onMouseDown={(event) => event.preventDefault()}
 					>
+						<SelectionCopy root={root} />
 						<button
 							type="button"
 							className="ai-quote-button"

@@ -142,7 +142,8 @@ test('a part of an answer copied: Markdown as it was written (a numbered list nu
 		getSelection()!.addRange(range);
 	});
 	expect(cells.text).toBe('| 方法 | 能量 $E$ |\n| --- | --- |\n| B3LYP | $-76.4$ |\n| PBE0 | $-76.3$ |');
-	expect(cells.html).toBe('<meta charset="utf-8"><table><tr><th>方法</th><th>能量 $E$</th></tr><tr><td>B3LYP</td><td>$-76.4$</td></tr><tr><td>PBE0</td><td>$-76.3$</td></tr></table>');
+	// (In an attribute round it: the RetainNote's own kind of it, clipboard/copied.ts.)
+	expect(cells.html).toContain('<meta charset="utf-8"><table><tr><th>方法</th><th>能量 $E$</th></tr><tr><td>B3LYP</td><td>$-76.4$</td></tr><tr><td>PBE0</td><td>$-76.3$</td></tr></table>');
 	// Words in a paragraph: those words.
 	const words = await copy(() => {
 		const answer = [...document.querySelectorAll('#side-ai .ai-message')].at(-1)!;
