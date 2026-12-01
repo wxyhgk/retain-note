@@ -228,9 +228,9 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/retainnote-ops.test.ts`
 
 ### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
-- **怎么用**：在 AI 面板里用 Claude Code、Codex（和已知支持的接入 AI）时，它们自动拿到 RetainNote 的控制 MCP（`control_list` 等，只读），写东西用 `retainnote` 命令。
-- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_CONTROLS_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
-- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/capabilities/registry.test.mjs`
+- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取和只读控制树工具。写笔记用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
+- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
+- **测试**：`src/retainnote/server/ai/assemble.test.mjs`；`tests/retainnote-ops.test.ts`
 
 ### pi 直接用 RetainNote 的操作
 - **怎么用**：pi 不用跑命令，页面操作就是它自己的工具，还能用 `show_picture` 把图片放进对话、用 RetainNote 的能力（读设置、查后台任务进度等）。它也知道你正打开哪篇、选中了哪几行。
@@ -301,5 +301,4 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **OpenCode Provider 状态**：服务器能读 OpenCode 已连的服务（`src/retainnote/server/ai/opencode-credentials.mjs`、`/opencode/providers`，测试 `src/retainnote/server/ai/opencode-credentials.test.mjs`），但界面里还没有地方显示它。
 - **限时授权**：「能力授权与审计」里能给能力限时授权、撤销（`CapabilityRegistry.grant`），但现在没有哪项能力要这种授权，列表是「暂无支持限时授权的能力」。
 - **自定义 ACP 包**：指定版本的 npm / uv 包只能让 AI 去登记（要你批准），「接入更多 AI」里没有手填的入口。
-- **项目的 `.mcp.json`**：`docs/ai-tools.md` 说项目根目录登记了 `retainnote` MCP 服务，但仓库里没有这个文件；外面的 Claude Code 要自己登记 `bin/retainnote-mcp.mjs`。
 - **AI 改设置的浏览器测试**：`tests/e2e/ai-capability-settings.spec.ts` 默认跳过，要单独的 pi 测试环境（`E2E_RUNTIME_CONTROLS=1`）才跑。

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
@@ -9,7 +10,7 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { assembleAi } from './assemble.mjs';
-import { AgentSettings } from './agent-settings.mjs';
+import { AGENT_PRESETS, AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -24,7 +25,7 @@ async function exists(path) {
 }
 
 /** The AI put together in a folder of its own, as a browser test's server has it (`testing`). */
-async function assembled(t) {
+async function assembled(t, programEnv = () => ({})) {
 	const root = await mkdtemp(join(tmpdir(), 'assemble-ai-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const blogRoot = join(root, 'blog');
@@ -41,12 +42,50 @@ async function assembled(t) {
 		localeSettings: new LocaleSettings(settingsFile),
 		embeddingSettings: new EmbeddingSettings(settingsFile),
 		drive: /** @type {any} */ ({ root: async () => null }),
-		programEnv: () => ({}),
+		programEnv: () => programEnv(root),
 		articleTitle: async () => null,
 		warn: (message) => warned.push(message),
 	});
 	return { ai, root, warned };
 }
+
+test('ACP starts and restores compatible panel sessions with the RetainNote MCP configuration', async (t) => {
+	const url = 'http://127.0.0.1:4400';
+	const { ai, root } = await assembled(t, (notes) => ({ RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes }));
+	t.after(() => ai.stop());
+	const { conversations } = ai.parts;
+	const blog = join(root, 'blog');
+	const log = join(root, 'acp-sessions.jsonl');
+	const adapter = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+	const claude = AGENT_PRESETS.find(({ id }) => id === 'claude');
+	const agent = { ...claude, acp: JSON.stringify(adapter) };
+	const env = { PATH: process.env.PATH, FAKE_ACP_SESSION_LOG: log };
+	const options = { agent, cwd: blog, env };
+	conversations.prepare(options);
+	const session = await conversations.start(options);
+	assert.equal(session.state, 'idle');
+	session.sleep();
+	assert.equal(await conversations.wake(session, { agent, env }), session);
+	assert.equal(session.state, 'idle');
+	const other = await conversations.start({ ...options, agent: { id: 'custom', name: 'Custom', acp: agent.acp } });
+	assert.equal(other.state, 'idle');
+
+	const cwd = await realpath(blog);
+	const mcpServers = [{
+		name: 'retainnote', command: process.execPath, args: [join(root, 'bin/retainnote-mcp.mjs')],
+		env: [
+			{ name: 'RETAINNOTE_URL', value: url },
+			{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
+			{ name: 'RETAINNOTE_BLOG_DIR', value: blog },
+			{ name: 'RETAINNOTE_NOTES_DIR', value: root },
+		],
+	}];
+	assert.deepEqual((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)), [
+		{ method: 'session/new', cwd, mcpServers },
+		{ method: 'session/load', cwd, mcpServers },
+		{ method: 'session/new', cwd, mcpServers: [] },
+	]);
+});
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);

@@ -49,6 +49,11 @@ const options = () => [
 ];
 const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const recordSession = (method, { cwd, mcpServers }) => {
+	if (process.env.FAKE_ACP_SESSION_LOG) {
+		appendFileSync(process.env.FAKE_ACP_SESSION_LOG, JSON.stringify({ method, cwd, mcpServers }) + '\n');
+	}
+};
 
 const app = agent({ name: 'fake' })
 	.onRequest('initialize', async () => {
@@ -57,7 +62,8 @@ const app = agent({ name: 'fake' })
 		// As Claude Code: words taken while it works (ACP's steering extension); as pi-acp, not.
 		return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true, promptCapabilities: { image: true } }, authMethods: [], ...(asPi ? {} : { _meta: { steering: { supported: true } } }) };
 	})
-	.onRequest('session/new', ({ client }) => {
+	.onRequest('session/new', ({ params, client }) => {
+		recordSession('session/new', params);
 		const sessionId = `fake-session-${process.pid}`;
 		// Its commands, once the session is there.
 		setTimeout(() => void client.notify('session/update', { sessionId, update: { sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'compact', description: '压缩上下文' }, { name: 'review', description: '审一遍', input: { hint: '要审的内容' } }] } }), 50);
@@ -71,6 +77,7 @@ const app = agent({ name: 'fake' })
 	// A session gone on with (after the RetainNote restarted): what was said in it told again first, as adapters do; one
 	// whose id says 「gone」 is not there any more.
 	.onRequest('session/load', async ({ params, client }) => {
+		recordSession('session/load', params);
 		if (params.sessionId.includes('gone')) throw new Error('Session not found');
 		state.loaded = params.sessionId;
 		await client.notify('session/update', { sessionId: params.sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '（重放的历史）' } } });

@@ -57,10 +57,12 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	if (standing && memory) lines.push(...memoryLines(memory));
 	if (standing && handoff) lines.push(handoff);
 	else if (standing && history) lines.push(`这是接着之前的对话说的，但你那边接不上之前的会话了：之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
-	if (standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${briefOf(article)}`); // i18n-ignore: for the AI
 	// pi has the article in its system prompt too, but told there once: after a long run a model lost it (10-30), so a
 	// line of it goes with each thing said.
-	if (message && !standing && article) lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}`); // i18n-ignore: for the AI
+	if (article) {
+		const location = article.slug ? `（slug: ${article.slug}，文件路径相对于笔记的 blog/ 目录）` : ''; // i18n-ignore: for the AI
+		lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${location}${standing ? briefOf(article) : ''}`); // i18n-ignore: for the AI
+	}
 	if (message && article && selection) {
 		const fence = '`'.repeat(Math.max(3, ...[...selection.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
 		lines.push(`这句话选中的是《${article.title}》（${article.path}）的${promptLineRange(selection)}：`, `${fence}markdown`, selection.text, fence); // i18n-ignore: for the AI

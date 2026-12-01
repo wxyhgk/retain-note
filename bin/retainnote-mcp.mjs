@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // RetainNote's operations as an MCP server (stdio): each one a tool, with what it takes as its input
 // schema (src/retainnote/ops/operations.mjs). Messages are JSON-RPC 2.0, one per line; stdout carries them
-// alone, anything else goes to stderr. Registered for Claude Code in the project's .mcp.json.
+// alone, anything else goes to stderr.
 import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -27,6 +27,7 @@ const controls = [
 }));
 const controlsOnly = ownEnv('MCP_CONTROLS_ONLY') === '1';
 const notesOnly = ownEnv('MCP_NOTES_ONLY') === '1';
+const panelReadOnly = ownEnv('MCP_PANEL_READ_ONLY') === '1';
 const noteOutput = {
 	type: 'object',
 	properties: {
@@ -104,7 +105,11 @@ const notesTools = [
 		run: (ops, args) => ledgerFor(ops).run(args.idempotencyKey, 'notes.update', args, () => ops.updateNote(args)),
 	},
 ];
-const tools = controlsOnly ? controls : notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
+const panelNoteOperations = new Set(['list_pages', 'page_tree', 'search_pages', 'read_page']);
+const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
+	: controlsOnly ? controls
+		: notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
+const hasResources = !controlsOnly && !panelReadOnly;
 let ops;
 let idempotency;
 let audit;
@@ -166,9 +171,9 @@ async function handle(message) {
 			const asked = params?.protocolVersion;
 			return reply(id, {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
-				capabilities: { tools: {}, ...(!controlsOnly ? { resources: { subscribe: false, listChanged: false } } : {}) },
+				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: INSTRUCTIONS,
+				instructions: panelReadOnly ? 'Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls.' : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
@@ -181,7 +186,7 @@ async function handle(message) {
 				...(operation.output ? { outputSchema: operation.output } : {}),
 			})) });
 		case 'resources/list': {
-			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			if (!hasResources) return fail(id, -32601, '当前 MCP 连接没有开放笔记资源');
 			const { cursor } = params ?? {};
 			const offset = cursor ? decodeCollectionCursor(cursor) : 0;
 			const notes = await (await operations()).listNotes();
@@ -190,10 +195,10 @@ async function handle(message) {
 			return reply(id, { resources: listed, ...(offset + selected.length < notes.length ? { nextCursor: encodeCollectionCursor(offset + selected.length) } : {}) });
 		}
 		case 'resources/templates/list':
-			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			if (!hasResources) return fail(id, -32601, '当前 MCP 连接没有开放笔记资源');
 			return reply(id, { resourceTemplates: [{ uriTemplate: 'note://{id}', name: 'RetainNote note', mimeType: 'text/markdown', description: 'A note addressed by its stable URI.' }] });
 		case 'resources/read': {
-			if (controlsOnly) return fail(id, -32601, '当前 MCP 连接只开放控制树');
+			if (!hasResources) return fail(id, -32601, '当前 MCP 连接没有开放笔记资源');
 			const note = await (await operations()).getNote({ uri: params?.uri });
 			return reply(id, { contents: [{ uri: note.uri, mimeType: 'text/markdown', text: note.body }] });
 		}
