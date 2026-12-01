@@ -363,6 +363,11 @@
 
 ## 回答里的内容
 
+### 回答的排版（照 ChatGPT）
+- **怎么用**：回答像 ChatGPT 网页版那样排：侧栏里 14px、行高 1.71，「AI 问答」整页 16px、行高 1.75；段落、列表项之间有固定的空，标题 600 粗、上面空得多下面空得少，列表的序号和圆点是灰的，嵌套列表缩进；行内代码淡底小圆角；链接带下划线。代码块是一张圆角卡片：顶上一条写着语言（没写是「代码」）、右边「复制」（复制好了变「已复制」），往下滚时这条停在顶上；代码按语言上色（浅色、深色各一套，和博客的一样），长的一行横着滚。表格是一张圆角卡片：表头淡底加粗、行之间细线，短的格子不折行、长的折成一段，比面板宽就在卡片里横着滚（右上角照旧能复制成 Markdown、CSV、TSV）。引用左边一条竖线、灰字；分割线一条细线。
+- **代码**：`src/retainnote/ai/ai-prose.css`（数值照 Tailwind Typography 的 `prose-sm` / `prose`，代码块和表格的卡片照 codeg）、`src/retainnote/ai/ai-streamdown.tsx`（`Code`、`rehypeAnswer` 标出长格子、`splitBlocks` 标出标题和分割线的块）、`src/retainnote/ai/code-highlight.ts`（按语言上色，用编辑器的 CodeMirror 语言）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（an answer laid out to be read，假 AI 的「排版样张」）
+
 ### 页面链接和悬停卡片
 - **怎么用**：回答和你的话里提到的页面是链接，鼠标停上去出一张卡片（标题、上级页面），点一下打开那一页。
 - **代码**：`src/retainnote/ai/panel/PagePeek.tsx`、`Items.tsx`（`PageChip`）

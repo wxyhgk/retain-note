@@ -475,9 +475,10 @@ export class AgentSession {
 	 * cannot be, the agent then told where what was said is); `inProcess`: how pi is served in this process, if it is.
 	 * @param {string[]} argv
 	 * @param {Record<string, string>} env
-	 * @param {{ again?: boolean, inProcess?: InProcess | null, runtimeRequirements?: { nodeRequired?: string, uvRequired?: string }, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} [options]
+	 * @param {{ again?: boolean, inProcess?: InProcess | null, signal?: AbortSignal, runtimeRequirements?: { nodeRequired?: string, uvRequired?: string }, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} [options]
 	 */
-	async open(argv, env, { again = false, inProcess = null, runtimeRequirements = this.#runtimeRequirements, startupTiming = null } = {}) {
+	async open(argv, env, { again = false, inProcess = null, signal, runtimeRequirements = this.#runtimeRequirements, startupTiming = null } = {}) {
+		signal?.throwIfAborted();
 		if (!argv.length) throw Object.assign(new Error(t('{name} 没有 ACP 命令', { name: this.agent.name })), { statusCode: 400 });
 		const startupBegan = performance.now();
 		let currentStartupStage = 'transport_setup';
@@ -514,6 +515,10 @@ export class AgentSession {
 			// The project's pi-acp: pi in this process instead, no process started.
 			const began = beginStartupStage('in_process_connect');
 			const pi = await inProcess(env, { shellSandbox: this.shellSandbox });
+			if (signal?.aborted) {
+				pi.stop();
+				signal.throwIfAborted();
+			}
 			this.#child = null;
 			this.#here = pi.stop;
 			exited = new Promise(() => {});
@@ -521,7 +526,9 @@ export class AgentSession {
 			this.#reportStartupTiming('in_process_connect', began, 'ok');
 		} else {
 			const preflightBegan = beginStartupStage('runtime_preflight');
-			for (const issue of await preflightAgent(argv, env, runtimeRequirements, { cwd: this.cwd })) {
+			const issues = await preflightAgent(argv, env, runtimeRequirements, { cwd: this.cwd });
+			signal?.throwIfAborted();
+			for (const issue of issues) {
 				const description = issue.kind === 'agent-missing'
 					? t('当前 PATH 中找不到 {command}；RetainNote 仍会尝试启动，请检查 Agent 是否已安装。', { command: issue.command })
 					: issue.kind === 'runtime-missing'
@@ -589,6 +596,7 @@ export class AgentSession {
 			sessionUpdates.pending = [];
 			const configureBegan = beginStartupStage('session_configure');
 			await this.#chooseAgain(agent, chosen);
+			signal?.throwIfAborted();
 			this.#reportStartupTiming('session_configure', configureBegan, 'ok');
 			this.#setState('idle');
 			this.#reportStartupTiming('startup_total', startupBegan, 'ready');
@@ -596,6 +604,7 @@ export class AgentSession {
 		} catch (error) {
 			this.#reportStartupTiming(currentStartupStage, currentStageBegan, 'failed');
 			this.#reportStartupTiming('startup_total', startupBegan, 'failed');
+			signal?.throwIfAborted();
 			this.error = this.#why(error);
 			this.close();
 			this.#setState('failed');

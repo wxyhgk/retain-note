@@ -55,16 +55,17 @@ export function CopyAct({ label = t('复制'), copy }: { label?: string; copy: (
 
 /**
  * A code block's copy button in drawn Markdown (ai-markdown.ts's `.ai-copy`, not React's): its icon a check and its
- * name 已复制 a moment once copied, as the others.
+ * name 已复制 a moment once copied, as the others; its words beside the icon (an answer's code's bar), 已复制 too.
  */
 export function showCopied(button: HTMLElement): void {
 	const label = button.getAttribute('aria-label') ?? '';
 	const icon = button.innerHTML;
 	if (button.classList.contains('is-copied')) return;
+	const worded = button.querySelector('.ai-copy-words') !== null;
 	button.classList.add('is-copied');
 	button.setAttribute('aria-label', t('已复制'));
 	button.title = t('已复制');
-	button.innerHTML = CHECK_ICON;
+	button.innerHTML = worded ? `${CHECK_ICON}<span class="ai-copy-words">${t('已复制')}</span>` : CHECK_ICON;
 	setTimeout(() => {
 		button.classList.remove('is-copied');
 		button.setAttribute('aria-label', label);

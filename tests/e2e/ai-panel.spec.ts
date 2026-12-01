@@ -1055,6 +1055,53 @@ test('a picture the AI looked at is on its step’s row small (folded, on its ca
 	await expect.poll(() => loaded(step.locator('.ai-tool-picture'))).toBeGreaterThan(0);
 });
 
+test('an answer laid out to be read (排版样张, ai-prose.css): headings, lists in lists, code in cards with a bar and colours, tables scrolled across in the narrow panel, a quote, a rule, formulas, a molecule', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '排版样张');
+	const answer = pane(page).locator('.ai-message').last();
+	await expect(answer).toContainText('排版好了');
+	for (const tag of ['h1', 'h2', 'h3', 'h4', 'strong', 'em', 'del', 'blockquote', 'hr']) await expect(answer.locator(tag).first()).toBeVisible();
+	await expect(answer.locator('a[href="https://example.com/"]')).toHaveText('一个链接');
+	await expect(answer.locator(':not(pre) > code', { hasText: 'inline code' })).toBeVisible();
+	// The top lists an item a block; a list in an item.
+	await expect(answer.locator('.ai-block.is-item')).toHaveCount(6);
+	await expect(answer.locator('li > ul > li')).toHaveCount(2);
+	await expect(answer.locator('li > ol > li')).toHaveCount(2);
+	// What follows a heading comes close under it: the headings' blocks marked.
+	await expect(answer.locator('.ai-block.is-heading')).toHaveCount(4);
+	await expect(answer.locator('.ai-block.is-rule')).toHaveCount(1);
+	// Code: a card each, a bar with its language (代码 for none) and 复制, the code in its language's colours.
+	const code = answer.locator('.ai-code.is-headed');
+	await expect(code.locator('.ai-code-language')).toHaveText(['python', 'bash', 'ts', '代码']);
+	await expect(code.locator('.ai-code-head .ai-copy')).toHaveCount(4);
+	await expect(code.first().locator('.ai-copy')).toHaveAccessibleName('复制代码');
+	await expect(code.first().locator('.tok-keyword').first()).toHaveText('def');
+	await expect(code.nth(2).locator('.tok-keyword').first()).toHaveText('const');
+	// Formulas, a molecule.
+	await expect(answer.locator('.ai-math')).toHaveCount(2);
+	await expect(answer.locator('.ai-math-display')).toHaveCount(1);
+	await expect(answer.locator('.ai-preview svg').first()).toBeVisible();
+	// In the narrow panel (340px): the wide table and the long line scrolled across in themselves, the answer as wide as
+	// the panel; the narrow table not.
+	const wider = (locator: ReturnType<typeof answer.locator>) => locator.evaluate((node) => node.scrollWidth - node.clientWidth);
+	const tables = answer.locator('.ai-table-scroll');
+	await expect(tables).toHaveCount(2);
+	expect(await wider(tables.first())).toBeGreaterThan(0);
+	expect(await wider(tables.nth(1))).toBe(0);
+	expect(await wider(code.nth(1).locator('pre'))).toBeGreaterThan(0);
+	expect(await wider(answer)).toBe(0);
+	// A table's long cell wrapped, the short ones on a line.
+	await expect(tables.first().locator('td.is-long')).toHaveCount(1);
+	expect(await tables.first().locator('td.is-long').evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('normal');
+	expect(await tables.first().locator('td').first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
+	// The panel at 14px; AI 问答 (the whole page) at 16px, as ChatGPT's.
+	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const whole = page.locator('#chat-view .ai-message').last();
+	await expect(whole).toContainText('排版好了');
+	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('16px');
+});
+
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '组件');

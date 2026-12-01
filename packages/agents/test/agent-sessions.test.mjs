@@ -586,6 +586,116 @@ test('one made ready is taken by the next begun with the same (no adapter starte
 	assert.equal(first.items.some((item) => item.kind === 'error'), false, 'put to sleep is not a failure');
 });
 
+test('two Harnesses can prewarm independently with exact sandbox and article scope', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-spares-')));
+	const sessions = new AgentSessions({ binFolder: cwd, processes: async () => [] });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const log = join(cwd, 'starts.log');
+	const count = async () => (await readFile(log, 'utf8')).trim().split('\n').length;
+	const env = { PATH: process.env.PATH, FAKE_ACP_LOG: log };
+	const first = { agent, cwd, env, shellSandbox: true, slug: 'method' };
+	const second = { agent: { ...agent, id: 'alternate' }, cwd, env };
+	sessions.prepare(first);
+	sessions.prepare(second);
+	const alternate = await sessions.start(second);
+	const scoped = await sessions.start({ ...first, shellSandbox: false, slug: 'results' });
+	const original = await sessions.start(first);
+	assert.equal(await count(), 3, 'two prewarmed adapters and one scope mismatch');
+	assert.equal(original.shellSandbox, true);
+	assert.equal(original.slug, 'method');
+	assert.equal(scoped.shellSandbox, false);
+	assert.equal(scoped.slug, 'results');
+	assert.equal(alternate.agent.id, 'alternate');
+	const fourth = await sessions.start(first);
+	assert.equal([original, scoped].filter((session) => session.state === 'saved').length, 1, 'a duplicate is evicted before the other Harness');
+	assert.equal(alternate.state, 'idle');
+	assert.equal(fourth.state, 'idle');
+});
+
+test('a spare that expires before initialization cannot start an adapter', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-spare-expiry-')));
+	const sessions = new AgentSessions({ binFolder: cwd });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const log = join(cwd, 'starts.log');
+	const options = { agent, cwd, env: { PATH: process.env.PATH, FAKE_ACP_LOG: log } };
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	sessions.prepare(options);
+	t.mock.timers.tick(90_000);
+	t.mock.timers.reset();
+	const session = await sessions.start(options);
+	assert.equal(session.state, 'idle');
+	assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 1);
+});
+
+async function waitForProcessExit(pid) {
+	for (let waited = 0; waited < 3000; waited += 25) {
+		try {
+			process.kill(pid, 0);
+		} catch (error) {
+			if (error.code === 'ESRCH') return;
+			throw error;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+	assert.fail('the ACP process should have exited');
+}
+
+test('spare RSS over budget is reclaimed and the next request can cold start', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-spare-budget-')));
+	const log = join(cwd, 'starts.log');
+	const sessions = new AgentSessions({
+		binFolder: cwd,
+		processes: async () => {
+			const pid = Number((await readFile(log, 'utf8')).trim());
+			return [{ pid, ppid: process.pid, pgid: pid, command: 'node', rssKiB: 600 * 1024 }];
+		},
+	});
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const options = { agent, cwd, env: { PATH: process.env.PATH, FAKE_ACP_LOG: log } };
+	sessions.prepare(options);
+	let pid = 0;
+	for (let waited = 0; waited < 5000 && !pid; waited += 25) {
+		pid = Number((await readFile(log, 'utf8').catch(() => '')).trim());
+		if (!pid) await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+	assert.ok(pid);
+	await waitForProcessExit(pid);
+	assert.equal((await sessions.start(options)).state, 'idle');
+	assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 2);
+});
+
+test('a startup cancelled during ACP initialize closes the adapter promptly', async (t) => {
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-start-abort-')));
+	const sessions = new AgentSessions({ binFolder: cwd });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const log = join(cwd, 'starts.log');
+	const abort = new AbortController();
+	const ready = sessions.start({ agent, cwd, env: { PATH: process.env.PATH, FAKE_ACP_LOG: log, FAKE_ACP_INITIALIZE_DELAY_MS: '10000' }, signal: abort.signal });
+	const rejected = assert.rejects(ready, { name: 'AbortError' });
+	let pid = 0;
+	for (let waited = 0; waited < 5000 && !pid; waited += 25) {
+		pid = Number((await readFile(log, 'utf8').catch(() => '')).trim());
+		if (!pid) await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+	assert.ok(pid, 'the adapter received initialize');
+	abort.abort();
+	await rejected;
+	assert.deepEqual(sessions.live(), []);
+	await waitForProcessExit(pid);
+});
+
 test('sleep force-stops an ACP process group when a descendant ignores SIGTERM', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-child-cleanup-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));

@@ -327,6 +327,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Tailwind CSS Typography
+
+<https://github.com/tailwindlabs/tailwindcss-typography>（`@tailwindcss/typography`），MIT License。`src/retainnote/ai/ai-prose.css`（AI 回答的排版）的字号、行高和各种间距照它的 `prose-sm`（侧栏）和 `prose`（「AI 问答」整页）的默认值：段落之间、列表的缩进和项之间、标题上下的空、行内代码的大小、表格格子的内边距；颜色、字重、圆角用 RetainNote 自己的。没有用这个包本身。
+
+```
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## codeg
 
 <https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 和 AI 面板的执行过程时间线（`src/retainnote/ai/panel/activity/`）是搬过来改的（文件开头写着出处），各家 AI 的图标是原样搬来的；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
@@ -342,6 +370,7 @@ SOFTWARE.
 | `src/retainnote/ai/panel/activity/rows.tsx`（思考、步骤之间说的话、读取/搜索/抓取和它们的「查看」组、命令和「运行了 N 条命令」组、改文件、其他工具、计划、挂在时间线上的卡片） | `src/components/message/activity/rows/thought-row.tsx`、`hosted-row.tsx`（`HostedRow`、`NoteRow`）、`explore-rows.tsx`、`command-rows.tsx`、`edit-row.tsx`、`generic-row.tsx`、`plan-row.tsx`（搬过来改的） |
 | `src/retainnote/ai/ai-panel.css` 的 `.activity-*`、`.rail-*`、`.turning-ring*`（时间线的竖线、圆环、间距、虚线、详情框、胶囊） | `src/app/globals.css` 的「Activity timeline」一节和它的颜色变量（照着改成 RetainNote 的变量） |
 | 时间线上的字（执行过程、进行中、{count} 步、{count} 次失败，已恢复、{count} 次中断、思考、查看、读取、抓取、命令、运行了 {count} 条命令、全部通过、编辑、新建、更新了计划、收起、已批准一次、等你处理、无匹配、命令不存在……） | `src/i18n/messages/zh-CN.json` 的 `Folder.chat.activity` |
+| `src/retainnote/ai/ai-prose.css` 的 `.ai-code.is-headed`、`.ai-code-head`，`ai-streamdown.tsx` 的 `Code`（回答里的代码块是一张卡片：顶上一条，左边语言、右边复制，代码贴在下面）；`.ai-table-scroll`（表格是一张圆角卡片，表头淡底、行之间细线）；行内代码折行时每段各自带圆角（`box-decoration-break: clone`） | `src/app/globals.css` 的 Streamdown 部分（`[data-streamdown="code-block"]`、`code-block-header`、`table-wrapper`、`inline-code`；只借样子和做法） |
 
 ```
                                  Apache License

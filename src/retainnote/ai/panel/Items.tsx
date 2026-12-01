@@ -455,18 +455,22 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
 export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
-	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
+	const at = item.kind === 'error' || item.kind === 'notice' ? items.findIndex((entry) => entry.id === item.id) : -1;
 	const before = item.kind === 'error' ? items[at - 1] : undefined;
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
 	// What a turn changed (of the notes, of the memory), listed after it, is not what it ended with (its error's buttons,
 	// 继续 after a stop, stay).
+	// By id, not by the object: an item changed (a thought, an answer coming bit by bit) is a new object each time, and
+	// drawn from a list a moment older it was not `===` the latest's end, `last` flipping off and on with each bit: the
+	// thought's window (ThinkingWindow) taken away and drawn again, blinking, at each.
 	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered' && entry.kind !== 'notified');
-	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
+	const isEnd = end !== undefined && end.id === item.id;
+	const goBack = item.kind === 'error' && item.refused && isEnd ? refusedSince(at, items) : undefined;
 	// The latest answer: its actions shown always (the others', on hover).
-	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message') === item;
+	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message')?.id === item.id;
 	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
 	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
-	return { item, last: end === item, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**

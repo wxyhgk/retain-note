@@ -366,7 +366,7 @@ function markdownOf(node: Node): string {
 	if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
 	if (!(node instanceof Element) && !(node instanceof DocumentFragment)) return '';
 	if (node instanceof Element) {
-		if (node.matches('.ai-block-handle, button')) return '';
+		if (node.matches('.ai-block-handle, button, .ai-code-head')) return '';
 		if (node.matches('.ai-math')) return `$${node.getAttribute('data-tex') ?? ''}$`;
 		if (node.matches('.ai-math-display')) return `\n\n$$\n${node.getAttribute('data-tex') ?? ''}\n$$\n\n`;
 		if (node.matches('.ai-preview')) return `\n\n${node.getAttribute('data-source') ?? ''}\n\n`;
