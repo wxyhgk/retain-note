@@ -6,7 +6,7 @@ import { updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { askModel } from '../ai/cheap-model.mjs';
+import { askCheap, cheapShown } from '../ai/cheap-model.mjs';
 import { cut, dayOf, ScheduledRun, timeOf } from './scheduled-run.mjs';
 
 /**
@@ -236,7 +236,7 @@ export class DailyBrief extends ScheduledRun {
 		const settings = await this.settingsNow();
 		const model = this.modelOf(settings);
 		const { lastRun = null } = await this.state();
-		return { ...briefSettingsOf(settings), model: model ? { service: model.name, model: model.model } : null, running: this.running, lastRun, latest: await this.latest() };
+		return { ...briefSettingsOf(settings), model: cheapShown(model), running: this.running, lastRun, latest: await this.latest() };
 	}
 
 	/** The settings changed: `on`, `at` (HH:MM), `whenNothing` ('skip' | 'line'). */
@@ -306,7 +306,7 @@ export class DailyBrief extends ScheduledRun {
 			}
 			brief = t('昨天没有新的对话和计算，今天也没有到期或在等你的事。');
 		} else {
-			brief = cut(await askModel(model, { system: SYSTEM, content, maxTokens: 1200, timeout: ASK_TIMEOUT, fetch: this.fetch }), BRIEF_CHARS);
+			brief = cut(await askCheap(model.settings, { system: SYSTEM, content, maxTokens: 1200, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch }), BRIEF_CHARS);
 			if (!brief) throw new Error(t('模型没有回答'));
 		}
 		await mkdir(this.folder, { recursive: true });

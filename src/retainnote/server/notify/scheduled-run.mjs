@@ -4,14 +4,13 @@ import { dirname } from 'node:path';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { cheapModel } from '../ai/cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
 
 /**
  * What 每天简报 (daily-brief.mjs) and 论文推荐 (interest-finder.mjs) share: run once a day (or a week) at a time
  * the author set, or at the first chance after it (the Mac asleep then, the RetainNote closed) — once, however many were
- * missed; a run that failed tried again an hour on; by hand too. Asked only of the cheap model the author already has
- * (cheap-model.mjs cheapModel: DeepSeek's fast one, never Kimi); none, nothing done. The last run and what each
+ * missed; a run that failed tried again an hour on; by hand too. Asked only of the cheap model the author chose
+ * (cheap-model.mjs askCheap; 自动: DeepSeek's fast one with a DeepSeek key); none, nothing done. The last run and what each
  * keeps between runs in a JSON beside the conversations (chats/: the author's, out of git), as memory-dream.mjs does.
  */
 
@@ -57,7 +56,8 @@ export const cut = (text, most) => {
 
 /**
  * @typedef {{ started: number, ended: number | null, trigger: 'schedule' | 'manual', status: string, error: string, [more: string]: unknown }} Run
- * @typedef {{ on: boolean, model: ReturnType<typeof cheapModel>, at: { hour: number, minute: number }, every?: 'day' | 'week', weekday?: number }} Plan
+ * @typedef {(import('../ai/cheap-model.mjs').CheapReady & { settings: Record<string, any> }) | null} Model the cheap model, with the settings it is asked by (askCheap)
+ * @typedef {{ on: boolean, model: Model, at: { hour: number, minute: number }, every?: 'day' | 'week', weekday?: number }} Plan
  */
 
 /**
@@ -89,10 +89,14 @@ export class ScheduledRun {
 		return readSettings(this.settingsFile).catch(() => ({}));
 	}
 
-	/** The cheap model of `settings` (none, or one not of this machine on a test server: null). */
+	/**
+	 * The cheap model of `settings` (cheapReady's), with them (asked by askCheap); none, or one not of this machine on a
+	 * test server: null.
+	 * @returns {Model}
+	 */
 	modelOf(settings) {
-		const model = cheapModel(settings);
-		return model && !(this.localOnly && !onThisMachine(model.baseUrl)) ? model : null;
+		const ready = cheapReady(settings, { localOnly: this.localOnly });
+		return ready.ready ? { ...ready, settings } : null;
 	}
 
 	/** Whether it is on, the model, when. @returns {Promise<Plan>} */
@@ -185,7 +189,7 @@ export class ScheduledRun {
 
 	async #modelOrRefuse() {
 		const { model } = await this.plan();
-		if (!model) throw Object.assign(new Error(t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行）')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(noCheapSaid()), { statusCode: 400 });
 		return model;
 	}
 

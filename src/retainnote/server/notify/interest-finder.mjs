@@ -5,7 +5,7 @@ import { updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { askModel } from '../ai/cheap-model.mjs';
+import { askCheap, cheapShown } from '../ai/cheap-model.mjs';
 import { plain } from '../ai/memory-compare.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
 import { webSearch } from '../web/web-search.mjs';
@@ -274,7 +274,7 @@ export class InterestFinder extends ScheduledRun {
 		const { lastRun = null, topics = [] } = await this.state();
 		const own = finderSettingsOf(settings);
 		const removed = new Set(own.removed.map(plain));
-		return { ...own, made: topics.filter((topic) => !removed.has(plain(topic.name))), model: model ? { service: model.name, model: model.model } : null, running: this.running, lastRun, latest: await this.latest() };
+		return { ...own, made: topics.filter((topic) => !removed.has(plain(topic.name))), model: cheapShown(model), running: this.running, lastRun, latest: await this.latest() };
 	}
 
 	/**
@@ -395,7 +395,7 @@ export class InterestFinder extends ScheduledRun {
 		}
 		const memoryText = [cut(index, MEMORY_CHARS), ...[...files.keys()].filter((path) => path !== 'MEMORY.md' && path !== 'preferences.md').map((path) => `- ${path}`)].join('\n');
 		const content = [`<memory>\n${memoryText}\n</memory>`, `<notes>\n${notes.map((note) => `- ${note.title}${note.tags.length ? `（${note.tags.join('、')}）` : ''}`).join('\n')}\n</notes>`, `<own>\n${own.topics.map((topic) => `- ${topic}`).join('\n')}\n</own>`].join('\n\n');
-		const { made, own: ownTopics } = topicsOf(await askModel(model, { system: TOPICS, content, maxTokens: 800, timeout: ASK_TIMEOUT, fetch: this.fetch }), { own: own.topics, removed: own.removed });
+		const { made, own: ownTopics } = topicsOf(await askCheap(model.settings, { system: TOPICS, content, maxTokens: 800, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch }), { own: own.topics, removed: own.removed });
 		await this.change((state) => void (state.topics = made));
 		const topics = [...ownTopics, ...made].slice(0, TOPICS_SEARCHED);
 		run.topics = topics.length;
@@ -444,7 +444,7 @@ export class InterestFinder extends ScheduledRun {
 			`<interests>\n${topics.map((topic) => `- ${topic.name}（${topic.query}）`).join('\n')}\n</interests>`,
 			...candidates.map((candidate, index) => `<candidate n="${index + 1}">\n${candidate.title}\n${cut(candidate.abstract, ABSTRACT_CHARS)}\n</candidate>`),
 		].join('\n\n');
-		const picks = picksOf(await askModel(model, { system: PICK, content: asked, maxTokens: 1500, timeout: ASK_TIMEOUT, fetch: this.fetch }), candidates, topics);
+		const picks = picksOf(await askCheap(model.settings, { system: PICK, content: asked, maxTokens: 1500, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch }), candidates, topics);
 		// Those given to the model are not given again, picked or not.
 		await this.change((state) => void (state.seen = [...(Array.isArray(state.seen) ? state.seen : []), ...candidates.map((candidate) => candidate.id)].slice(-SEEN_MOST)));
 		run.picked = picks.length;

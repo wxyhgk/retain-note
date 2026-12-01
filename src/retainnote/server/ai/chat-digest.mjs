@@ -1,8 +1,7 @@
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { askModel, cheapModel } from './cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { askCheap, cheapReady, noCheapSaid } from './cheap-model.mjs';
 import { withoutCitations } from '@blog/document/note-citations.ts';
 
 /**
@@ -10,7 +9,7 @@ import { withoutCitations } from '@blog/document/note-citations.ts';
  * numbers and parameters that matter (energies, basis sets, convergence settings…), the commands and code used, what
  * went wrong and how it was put right, what is still open. Shown in a card at the top of the conversation.
  *
- * Made by the cheap model (cheap-model.mjs cheapModel: DeepSeek's fast one, never Kimi; no key, none made) once a
+ * Made by the cheap model the author chose (cheap-model.mjs askCheap; none, none made) once a
  * conversation has settled (chat-settled.mjs: its last turn over half an hour), again only if it grew since; or at
  * once, asked (现在整理, 更新要点). Only for conversations with something in them: two turns or more that are not one
  * line asked and one answered, nor a scheduled task's run that found nothing ([quiet]).
@@ -396,13 +395,16 @@ export class ChatDigest {
 		}
 	}
 
-	/** The model asked, if any: none without a DeepSeek key, turned off (`chatDigest.on`), or not of this machine in tests. */
+	/**
+	 * The cheap model asked (cheapReady's), with the settings it is asked by, if any: none chosen (or no key), turned off
+	 * (`chatDigest.on`), or not of this machine in tests.
+	 */
 	async #model() {
 		const settings = await readSettings(this.settingsFile);
 		if (settings.chatDigest && typeof settings.chatDigest === 'object' && settings.chatDigest.on === false) return { model: null, why: 'off' };
-		const model = cheapModel(settings);
-		if (!model || (this.localOnly && !onThisMachine(model.baseUrl))) return { model: null, why: 'no-key' };
-		return { model, why: '' };
+		const ready = cheapReady(settings, { localOnly: this.localOnly });
+		if (!ready.ready) return { model: null, why: 'no-key' };
+		return { model: { ...ready, settings }, why: '' };
 	}
 
 	/**
@@ -452,7 +454,7 @@ export class ChatDigest {
 		if (session.state === 'running' || session.state === 'starting') throw Object.assign(new Error(t('它还在回答，等它答完再整理')), { statusCode: 409 });
 		if (turnsWorth(session.items ?? []) < LEAST_TURNS) throw Object.assign(new Error(t('这段对话太短，没什么可整理的')), { statusCode: 400 });
 		const { model, why } = await this.#model();
-		if (!model) throw Object.assign(new Error(why === 'off' ? t('整理要点已关掉') : t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理要点')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(why === 'off' ? t('整理要点已关掉') : noCheapSaid(t('才能整理要点'))), { statusCode: 400 });
 		return this.#claim(session, model, 'manual');
 	}
 
@@ -473,9 +475,9 @@ export class ChatDigest {
 		const upTo = items.at(-1)?.id ?? null;
 		const title = session.summary?.().title ?? '';
 		const { text, refs, turns } = transcriptOf(items, { title, max: this.max });
-		const answer = await askModel(model, { system: SYSTEM, content: text, maxTokens: MAX_TOKENS, timeout: ASK_TIMEOUT, fetch: this.fetch });
+		const answer = await askCheap(model.settings, { system: SYSTEM, content: text, maxTokens: MAX_TOKENS, timeout: ASK_TIMEOUT, localOnly: this.localOnly, fetch: this.fetch });
 		const lists = validDigest(answerOf(answer), refs);
-		const digest = { at: this.now(), upTo, turns, model: model.model, trigger, size: { input: SYSTEM.length + text.length, output: String(answer ?? '').length }, ...lists };
+		const digest = { at: this.now(), upTo, turns, model: model.model || model.name, trigger, size: { input: SYSTEM.length + text.length, output: String(answer ?? '').length }, ...lists };
 		// Deleted meanwhile: not kept for it.
 		const still = await this.conversations.find(session.id).catch(() => null);
 		if (!still) return digest;
