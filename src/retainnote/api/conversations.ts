@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, ConversationOption, Delegation, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
 import { follow } from './events.ts';
 import { jsonOptions, request } from './http.ts';
 
@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
  * models, the AI in the editor, 问问. What a conversation is made of is @blog/agent-protocol's, shared with the server.
  */
-export type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, RememberedFile, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
+export type { AsideRecord, ChangedFile, Conversation, Delegation, DelegationEvent, DelegationUsage, DelegatedFrom, ConversationEvent, ConversationItem, ConversationOption, FormField, FormSchema, FoundConversation, ImportableSession, RememberedFile, Subagent, ToolContent } from '@blog/agent-protocol/conversation.ts';
 
 /**
  * The AIs besides pi (server/ai/agent-settings.mjs), as 设置 › AI lists them: each whether it is in the AI
@@ -195,6 +195,21 @@ export function importSessions(sessions: Array<Pick<ImportableSession, 'source' 
 
 export async function stopConversation(id: string): Promise<void> {
 	await request(conversationApi(id, 'cancel'), jsonOptions('POST', {}));
+}
+
+/** 同时问几个 AI: what was said given to `agents` too (each with the model chosen for it), only reading. */
+export function delegateTo(id: string, agents: Array<{ id: string; model?: string; modelName?: string }>, task: string, { readOnly = true }: { readOnly?: boolean } = {}): Promise<{ delegations: Delegation[] }> {
+	return request(conversationApi(id, 'delegations'), jsonOptions('POST', { agents, task, readOnly }));
+}
+
+/** A 子 AI stopped (停止). */
+export function cancelDelegation(id: string, task: string): Promise<Delegation> {
+	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/cancel`), jsonOptions('POST', {}));
+}
+
+/** A paid AI an AI delegated to: the author's yes (同意). */
+export function approveDelegation(id: string, task: string): Promise<Delegation> {
+	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/approve`), jsonOptions('POST', {}));
 }
 
 /** The author's answer to leave the agent asked: one of its options, or `null` for no. */

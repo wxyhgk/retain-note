@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { dragAndDropFeature, hotkeysCoreFeature, renamingFeature, selectionFeature, syncDataLoaderFeature, type ItemInstance } from '@headless-tree/core';
 import { useTree } from '@headless-tree/react';
-import { Archive, ArchiveRestore, ChevronRight, Ellipsis, Folder, FolderInput, FolderOpen, FolderPlus, PencilLine, Pin, PinOff, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronRight, CornerDownRight, Ellipsis, Folder, FolderInput, FolderOpen, FolderPlus, PencilLine, Pin, PinOff, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -75,6 +75,26 @@ function readUnfolded(): Unfolded {
 		else if ((PARTS as string[]).includes(part) && !folded !== startsOpen(partKey(part as PartId))) was[partKey(part as PartId)] = !folded;
 	}
 	return was;
+}
+
+/**
+ * The 子 AI's conversations (tasks delegated from another: `delegatedFrom`) are not listed on their own: each under the
+ * conversation it was delegated from, folded (the author's: 2026-12-01), as codeg's sidebar nests a child session
+ * under its parent (Apache-2.0). Unfolded ones kept by the parent's id.
+ */
+const TEAMS_KEY = 'retainnote.chats.teams';
+
+/** The conversations listed, and those under another (their parent's id → them), the parent listed. */
+export function nestDelegated(chats: Conversation[]): { roots: Conversation[]; under: Map<string, Conversation[]> } {
+	const ids = new Set(chats.map((chat) => chat.id));
+	const under = new Map<string, Conversation[]>();
+	const roots: Conversation[] = [];
+	for (const chat of chats) {
+		const parent = chat.delegatedFrom?.conversationId;
+		if (parent && parent !== chat.id && ids.has(parent)) under.set(parent, [...(under.get(parent) ?? []), chat]);
+		else roots.push(chat);
+	}
+	return { roots, under };
 }
 
 /** How far in each folder's lines are: as the page tree's and the files' (16px a level). */
@@ -160,7 +180,19 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 	};
 	void marks;
 	const now = useMemo(() => Date.now(), [chats, library]);
-	const shelf = useMemo(() => shelve(chats ?? [], library, now), [chats, library, now]);
+	// The 子 AI's conversations under the one each was delegated from (found by the filter as any other).
+	const nested = useMemo(() => nestDelegated(chats ?? []), [chats]);
+	const [teamsOpen, setTeamsOpen] = useState<Record<string, boolean>>(() => kept<Record<string, boolean>>(TEAMS_KEY, {}, isFlags));
+	const shownParent = (chats ?? []).find((chat) => chat.id === shown)?.delegatedFrom?.conversationId ?? null;
+	const teamOpen = (id: string) => teamsOpen[id] ?? id === shownParent;
+	function toggleTeam(id: string): void {
+		setTeamsOpen((was) => {
+			const next = { ...was, [id]: !teamOpen(id) };
+			keep(TEAMS_KEY, next);
+			return next;
+		});
+	}
+	const shelf = useMemo(() => shelve(nested.roots, library, now), [nested, library, now]);
 	const filtering = query.trim().length > 0;
 	const found = useMemo(() => (filtering ? filterShelf(chats ?? [], library, query) : null), [chats, library, query, filtering]);
 	const data = useMemo(() => (found ? foundTree(found) : shelfTree(shelf, { now, naming, dragging })), [found, shelf, now, naming, dragging]);
@@ -632,6 +664,10 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						<span className="chat-row-when flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{when(chat.updated)}</span>
 					)}
 				</div>
+				{/* Its 子 AI (conversations delegated from it): folded under it, a line to unfold them. */}
+				{!filtering && nested.under.has(chat.id) && (
+					<TeamUnder parent={chat} chats={nested.under.get(chat.id)!} open={teamOpen(chat.id)} indent={8 + depth * STEP} shown={shown} statusOf={statusOf} onToggle={() => toggleTeam(chat.id)} onOpen={(id) => act.openChat(id)} />
+				)}
 				{suggest && suggested && (
 					<div className="chat-row-suggest flex items-center gap-1.5 pr-2 pb-1 text-(length:--retainnote-fs-caption) text-muted-foreground" style={{ paddingLeft: 8 + depth * STEP + 4 }} title={suggest.why}>
 						<span className="min-w-0 flex-1 truncate">{t('放进 {folder}？', { folder: suggested })}</span>
@@ -711,6 +747,59 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 				{empty && <p className="chat-list-empty mx-2 mt-0.5 mb-1.5 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('还没有对话。＋ 开一个，或在右边的 AI 面板里说话')}</p>}
 			</div>
 			{picker && <ChatFolderPicker ids={picker.ids} at={picker.at} library={library} onClose={() => setPicker(null)} onPicked={() => setSelected([])} />}
+		</div>
+	);
+}
+
+/**
+ * The 子 AI's conversations under the one they were delegated from: a line (how many, the most urgent of where they
+ * are), unfolded a line each (its AI, its title, where it is), opened by a click.
+ */
+function TeamUnder({ parent, chats, open, indent, shown, statusOf, onToggle, onOpen }: { parent: Conversation; chats: Conversation[]; open: boolean; indent: number; shown: string | null; statusOf: (chat: Conversation) => ChatStatus; onToggle(): void; onOpen(id: string): void }) {
+	const dot = folderDot(chats.map(statusOf));
+	const stop = (event: MouseEvent | KeyboardEvent) => event.stopPropagation();
+	return (
+		<div className="chat-team flex flex-col" data-team={parent.id} onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
+			<button
+				type="button"
+				tabIndex={-1}
+				className="chat-team-toggle flex h-6 items-center gap-1 rounded-sm pr-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground"
+				style={{ paddingLeft: indent + 6 }}
+				aria-expanded={open}
+				onClick={onToggle}
+			>
+				<ChevronRight aria-hidden className={cn('size-3 flex-none transition-transform', open && 'rotate-90')} />
+				<span className="truncate">{t('{count} 个子 AI', { count: chats.length })}</span>
+				{dot && <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-(--warning)', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
+			</button>
+			{open &&
+				chats.map((chat) => {
+					const status = statusOf(chat);
+					return (
+						<button
+							key={chat.id}
+							type="button"
+							tabIndex={-1}
+							data-chat={chat.id}
+							title={[chat.title || t('新对话'), chat.agent.name].join(' · ')}
+							className={cn('chat-team-row flex h-7 items-center gap-2 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground hover:bg-(--retainnote-hover)', chat.id === shown && 'active bg-accent hover:bg-accent')}
+							style={{ paddingLeft: indent + 6 }}
+							onClick={() => onOpen(chat.id)}
+						>
+							<CornerDownRight aria-hidden className="size-3 flex-none text-muted-foreground" />
+							<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
+							<span className="min-w-0 flex-1 truncate">{chat.title || t('新对话')}</span>
+							{status ? (
+								<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption)', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive', (status === 'approval' || status === 'input') && 'text-(--warning)')}>
+									{status !== 'working' && <span aria-hidden className={cn('size-1.5 rounded-full bg-current', (status === 'approval' || status === 'input') && 'size-2')} />}
+									{STATUS_WORDS[status]()}
+								</span>
+							) : (
+								<span className="chat-row-when flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{when(chat.updated)}</span>
+							)}
+						</button>
+					);
+				})}
 		</div>
 	);
 }

@@ -14,7 +14,7 @@ const read = (id: string): ConversationItem => ({ kind: 'tool', id, title: id, t
 const artifact = (id: string): ConversationItem => ({ kind: 'attachment', id, name: id, size: 12 });
 /** reply:<head>:<open|folded|fixed|-><items> */
 const shape = (rows: ReturnType<typeof laidOut>) =>
-	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : `switched:${row.switched.agent}/${row.switched.model}`));
+	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : 'team' in row ? `team:${row.team.id}` : `switched:${row.switched.agent}/${row.switched.model}`));
 
 test('a turn with work: one reply, its steps and the words between them on its timeline, its answer after; the latest open, those before folded (codeg’s rounds); the author’s choice kept', () => {
 	const items = [user('u1', done()), thought('t1'), said('m1'), read('r1'), said('m2'), user('u2', done()), read('r2'), said('m3')];
@@ -101,4 +101,10 @@ test('what a turn used, kept with it: its tokens and model; its cost said with t
 	// Gone on with: added to.
 	const again = addTurnUsage(first, { input: 100, output: 50, cacheRead: 0, cacheWrite: 10, cost: 0.01, currency: 'USD' });
 	assert.deepEqual(again, { input: 900, output: 470, cacheRead: 11_200, cacheWrite: 10, model: 'claude-x', cost: { amount: 0.0223, currency: 'USD' }, tokens: true });
+});
+
+test('the 子 AI a turn gave work to: their card at the end of that turn, after its answer, before the next turn', () => {
+	const items = [user('u1', done()), read('r1'), said('m1'), user('u2', done()), said('m2')];
+	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u1']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'team:u1', 'u2', 'm2']);
+	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u2']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'u2', 'm2', 'team:u2']);
 });

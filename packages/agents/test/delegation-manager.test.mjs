@@ -69,6 +69,13 @@ class FakeSession {
 		this.emit();
 	}
 
+	answer(id, option) {
+		const item = this.items.find((entry) => entry.id === id);
+		item.chosen = option ?? 'cancelled';
+		this.answered = [...(this.answered ?? []), [id, option]];
+		this.emit();
+	}
+
 	cancel() {
 		this.cancelCalls += 1;
 		const user = this.items.findLast((item) => item.kind === 'user');
@@ -129,6 +136,10 @@ function setup(options = {}) {
 		wakeSession: options.wakeSession ?? ((childId) => sessions.find(childId)),
 		maxChildren: options.maxChildren,
 		maxDepth: options.maxDepth,
+		maxActive: options.maxActive,
+		maxTokens: options.maxTokens,
+		askFirst: options.askFirst,
+		allDone: options.allDone,
 		startupTiming: options.startupTiming,
 		now: () => '2026-11-30T12:00:00.000Z',
 		makeId: () => `task-${++id}`,
@@ -314,6 +325,111 @@ test('delegation nesting is bounded using the durable child-parent relationship'
 	const { manager } = setup({ store, sessions, maxDepth: 2 });
 	await assert.rejects(manager.start({ parentSession: parent('child-parent'), agent, task: 'Nested', idempotencyKey: 'nested' }), /嵌套 2 层/u);
 	assert.equal(sessions.starts.length, 0);
+});
+
+test('each change of a task is told to those following, and what its child used is written back to it', async () => {
+	const { manager, sessions } = setup();
+	const seen = [];
+	const stop = manager.subscribe((record) => seen.push(record));
+	const parentSession = parent('parent-1', { items: [{ kind: 'user', id: 'asked-1', text: '分头查' }] });
+	const task = await manager.start({ parentSession, agent, task: 'Inspect usage', idempotencyKey: 'usage' });
+	const child = await waitFor(() => sessions.children.get('child-1'));
+	await waitFor(() => seen.some((record) => record.status === 'running'));
+	const user = child.items.findLast((item) => item.kind === 'user');
+	user.turn.usage = { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, cost: { amount: 0.42, currency: 'USD' } };
+	child.complete('查完了');
+	const done = await waitFor(() => seen.find((record) => record.status === 'completed'));
+	stop();
+	assert.deepEqual(seen.map((record) => record.status).filter((status, at, all) => status !== all[at - 1]), ['queued', 'running', 'completed']);
+	assert.equal(done.id, task.id);
+	assert.equal(done.parentItemId, 'asked-1');
+	assert.equal(done.origin, 'agent');
+	assert.equal(done.agentName, 'Codex');
+	assert.deepEqual(done.usage, { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, cost: { amount: 0.42, currency: 'USD' } });
+	assert.match(done.sent, /ai\/delegations\/task-1\//u);
+	assert.deepEqual(child.delegatedFrom, { conversationId: 'parent-1', delegationId: task.id });
+});
+
+test('a read-only task only reads: its agent told so, what it asks leave for refused, never blocked', async () => {
+	const { manager, store, sessions } = setup();
+	const task = await manager.start({ parentSession: parent(), agent, task: 'Look only', idempotencyKey: 'look', origin: 'author', readOnly: true });
+	const child = await waitFor(() => sessions.children.get('child-1')?.promptText && sessions.children.get('child-1'));
+	assert.equal(sessions.starts[0].env.RETAINNOTE_READ_ONLY, '1');
+	assert.match(child.promptText, /这次只读/u);
+	child.items.push({ kind: 'permission', id: 'leave-1', title: 'rm -rf', options: [], chosen: null });
+	child.emit();
+	await waitFor(() => child.answered?.length === 1);
+	assert.deepEqual(child.answered, [['leave-1', null]]);
+	assert.equal((await store.get(task.id, 'parent-1')).status, 'running');
+	assert.equal((await store.get(task.id, 'parent-1')).origin, 'author');
+});
+
+test('no more than so many tasks run at once across all parents', async () => {
+	const { manager, sessions } = setup({ maxActive: 2 });
+	await manager.start({ parentSession: parent('p1'), agent, task: 'A', idempotencyKey: 'a' });
+	await manager.start({ parentSession: parent('p2'), agent: { ...agent, id: 'claude' }, task: 'B', idempotencyKey: 'b' });
+	await assert.rejects(manager.start({ parentSession: parent('p3'), agent, task: 'C', idempotencyKey: 'c' }), (error) => error.statusCode === 429);
+	await waitFor(() => sessions.children.size === 2);
+});
+
+test('a task past its token limit is stopped and said why', async () => {
+	const { manager, store, sessions } = setup({ maxTokens: 1000 });
+	const task = await manager.start({ parentSession: parent(), agent, task: 'Use a lot', idempotencyKey: 'lot' });
+	const child = await waitFor(() => sessions.children.get('child-1'));
+	child.usage = { used: 5000, size: 200000, cost: null };
+	child.emit();
+	const failed = await waitFor(async () => {
+		const found = await store.get(task.id, 'parent-1');
+		return found?.status === 'failed' ? found : null;
+	});
+	assert.match(failed.error, /超过一个子任务的上限/u);
+	assert.equal(failed.usage.context, 5000);
+	assert.equal(child.cancelCalls, 1);
+});
+
+test('a paid AI an AI delegated to waits for the author before it starts; the author’s own do not', async () => {
+	const { manager, store, sessions } = setup({ askFirst: async (target) => target.id === 'codex' });
+	const task = await manager.start({ parentSession: parent(), agent, task: 'Costs money', idempotencyKey: 'paid' });
+	assert.equal(task.approval, 'waiting');
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(sessions.starts.length, 0);
+	assert.equal((await manager.start({ parentSession: parent(), agent, task: 'Costs money', idempotencyKey: 'paid' })).id, task.id);
+	const approved = await manager.approve(task.id, 'parent-1');
+	assert.equal(approved.approval, 'approved');
+	await waitFor(async () => (await store.get(task.id, 'parent-1')).status === 'running');
+	const mine = await manager.start({ parentSession: parent(), agent, task: 'Asked by the author', idempotencyKey: 'mine', origin: 'author' });
+	assert.equal(mine.approval, undefined);
+});
+
+test('a status check can wait for a task to be over, and says at once when one is', async () => {
+	const { manager, sessions } = setup();
+	const task = await manager.start({ parentSession: parent(), agent, task: 'Wait for me', idempotencyKey: 'wait' });
+	const child = await waitFor(() => sessions.children.get('child-1'));
+	await waitFor(async () => (await manager.get(task.id, 'parent-1')).status === 'running');
+	const quick = await manager.wait([task.id], 'parent-1', undefined);
+	assert.equal(quick[0].status, 'running');
+	const began = Date.now();
+	const waiting = manager.wait([task.id], 'parent-1', 5000);
+	setTimeout(() => child.complete('好了'), 30);
+	const [over] = await waiting;
+	assert.equal(over.status, 'completed');
+	assert.ok(Date.now() - began < 2000);
+});
+
+test('once all tasks of a turn are over, the host is told once', async () => {
+	const told = [];
+	const { manager, sessions } = setup({ allDone: (parentId, turn, records) => told.push([parentId, turn, records.map((record) => record.status)]) });
+	const parentSession = parent('parent-1', { items: [{ kind: 'user', id: 'asked-2', text: '比一比' }] });
+	await manager.start({ parentSession, agent, task: 'One', idempotencyKey: 'one' });
+	await manager.start({ parentSession, agent: { ...agent, id: 'claude' }, task: 'Two', idempotencyKey: 'two' });
+	await waitFor(() => sessions.children.size === 2);
+	await waitFor(() => [...sessions.children.values()].every((child) => child.promptText));
+	sessions.children.get('child-1').complete('一');
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(told.length, 0);
+	sessions.children.get('child-2').complete('二');
+	await waitFor(() => told.length === 1);
+	assert.deepEqual(told, [['parent-1', 'asked-2', ['completed', 'completed']]]);
 });
 
 function taskPayload(record) {

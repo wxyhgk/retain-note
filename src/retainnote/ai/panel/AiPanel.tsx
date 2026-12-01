@@ -129,7 +129,7 @@ function windowBar(pane: HTMLElement): { title: HTMLElement; actions: HTMLElemen
 export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; actions: PanelActions; pane: HTMLElement }) {
 	const state = useStore(store);
 	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
-	const panel = useMemo(() => ({ conversation: state.conversation, actions }), [state.conversation]);
+	const panel = useMemo(() => ({ conversation: state.conversation, actions, delegations: state.delegations }), [state.conversation, state.delegations]);
 	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in
 	// turn, Esc stops it while it works, ⌥1–⌥5 how folded its answers are read. Menus and dialogs are put outside it (portals): their keys are theirs.
 	useEffect(() => {

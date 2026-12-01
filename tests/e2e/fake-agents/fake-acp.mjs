@@ -3,7 +3,7 @@
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
-// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -777,6 +777,14 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// The service it was started for (AI 面板 ⚙): what Claude Code would be told.
+		// A 子 AI's task that costs something (delegation-manager.mjs writes what it used back to its task): its context,
+		// what the conversation cost (as Claude Code says it), the turn's tokens with its answer.
+		if (said.includes('花点钱')) {
+			await pause(said.includes('慢慢') ? 1500 : 50);
+			await update({ sessionUpdate: 'usage_update', used: 9000, size: 200000, cost: { amount: 0.42, currency: 'USD' } });
+			await words('agent_message_chunk', `结论：**${said.includes('甲') ? '甲' : '乙'}方案**更好。`);
+			return { stopReason: 'end_turn', usage: { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 0, cachedWriteTokens: 0, totalTokens: 1500 } };
+		}
 		if (said.includes('环境')) {
 			if (asOpenCode) {
 				await words('agent_message_chunk', `OpenCode 模型 ${state.model}`);

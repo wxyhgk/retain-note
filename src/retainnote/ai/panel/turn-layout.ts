@@ -30,9 +30,12 @@ export type Reply = { key: string; head: ReplyHead | null; items: ConversationIt
 export type SwitchLine = { id: string; agent: string; model: string };
 
 type ItemRow = { item: ConversationItem; attachments?: Attachment[] };
-export type Row = ItemRow | { reply: Reply } | { switched: SwitchLine };
+/** The 子 AI given work in a turn (TeamCard.tsx): at the end of the turn begun by `id`. */
+export type TeamLine = { id: string };
+export type Row = ItemRow | { reply: Reply } | { switched: SwitchLine } | { team: TeamLine };
 
-export const rowKey = (row: Row): string => ('reply' in row ? `reply:${row.reply.key}` : 'item' in row ? row.item.id : `switched:${row.switched.id}`);
+export const rowKey = (row: Row): string => ('reply' in row ? `reply:${row.reply.key}` : 'item' in row ? row.item.id : 'team' in row ? `team:${row.team.id}` : `switched:${row.switched.id}`);
+const NO_TEAMS: ReadonlySet<string> = new Set();
 
 /** Whether an item is of a turn's work. */
 const isWork = (item: ConversationItem) => WORK_KINDS.has(item.kind);
@@ -44,7 +47,7 @@ const begins = (item: ConversationItem): item is UserItem => item.kind === 'user
  * The rows: `open(id, otherwise, live)` says whether the turn begun by `id` shows its steps, as the author left it,
  * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds); `live`, it goes on still.
  */
-export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
+export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise, teams: ReadonlySet<string> = NO_TEAMS): Row[] {
 	const rows: Row[] = [];
 	const lastBegun = items.findLast(begins);
 	let before: TurnRecord | null = null;
@@ -65,6 +68,8 @@ export function laidOut(items: ConversationItem[], open: (id: string, otherwise:
 		if (turn) before = turn;
 		rows.push({ item });
 		layTurn(rows, items.slice(at + 1, next), { user: item, latest: item === lastBegun }, open);
+		// The 子 AI it gave work to (`teams`: the turns that did), their card at its end.
+		if (teams.has(item.id)) rows.push({ team: { id: item.id } });
 		at = next;
 	}
 	return placeAttachments(rows);
@@ -154,18 +159,20 @@ export function turnOf(items: ConversationItem[], id: string): string | null {
  * long it took, what it used; `worked`, whether the turn did more than answer (steps). Turns not kept (conversations of
  * before 2026-11-25), or going on: none.
  */
-export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnRecord; worked: boolean }> {
-	const ended = new Map<string, { turn: TurnRecord; worked: boolean }>();
+export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnRecord; worked: boolean; begun: string }> {
+	const ended = new Map<string, { turn: TurnRecord; worked: boolean; begun: string }>();
 	let turn: TurnRecord | null = null;
+	let begun = '';
 	let answer: string | null = null;
 	let worked = false;
 	const close = () => {
-		if (turn?.endedAt && answer) ended.set(answer, { turn, worked });
+		if (turn?.endedAt && answer) ended.set(answer, { turn, worked, begun });
 	};
 	for (const item of items) {
 		if (begins(item)) {
 			close();
 			turn = item.turn ?? null;
+			begun = item.id;
 			answer = null;
 			worked = false;
 		} else if (item.kind === 'message') answer = item.id;
@@ -180,6 +187,11 @@ export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnR
  * that began it, to be opened first). -1: in none (said before turns were laid out so).
  */
 export function rowOfItem(rows: Row[], id: string): { index: number; folded: string | null } {
+	// A turn's 子 AI card (`team:<turn>`, `@…` after it asks to be gone to again).
+	if (id.startsWith('team:')) {
+		const turn = id.slice('team:'.length).split('@')[0];
+		return { index: rows.findIndex((row) => 'team' in row && row.team.id === turn), folded: null };
+	}
 	const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || Boolean(row.attachments?.some((file) => file.id === id)) : 'reply' in row && row.reply.items.some((item) => item.id === id)));
 	const row = rows[index];
 	const folded = row && 'reply' in row && row.reply.head && !row.reply.head.open ? row.reply.head.id : null;

@@ -3,8 +3,11 @@ import {
 	answerConversation,
 	answerMemory,
 	answerQuestion,
+	approveDelegation,
+	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	delegateTo,
 	deleteConversation,
 	followConversation,
 	forkConversation,
@@ -35,8 +38,11 @@ export type ConversationApi = {
 	answerConversation: typeof answerConversation;
 	answerMemory: typeof answerMemory;
 	answerQuestion: typeof answerQuestion;
+	approveDelegation: typeof approveDelegation;
+	cancelDelegation: typeof cancelDelegation;
 	closeConversation: typeof closeConversation;
 	conversationChange: typeof conversationChange;
+	delegateTo: typeof delegateTo;
 	deleteConversation: typeof deleteConversation;
 	followConversation: typeof followConversation;
 	forkConversation: typeof forkConversation;
@@ -64,8 +70,11 @@ export const serverConversations: ConversationApi = {
 	answerConversation,
 	answerMemory,
 	answerQuestion,
+	approveDelegation,
+	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	delegateTo,
 	deleteConversation,
 	followConversation,
 	forkConversation,

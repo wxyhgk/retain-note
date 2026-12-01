@@ -57,9 +57,52 @@ export type Conversation = {
 	/** User prompts accepted for delivery after the active turn; content excludes attached files and context. */
 	queuedPrompts?: Array<{ id: string; text: string; createdAt: number }>;
 	forkOrigin?: ForkOrigin;
+	/** A conversation a delegated task runs in (a 子 AI's): the conversation it was delegated from, the task. */
+	delegatedFrom?: DelegatedFrom;
 };
 
 export type ForkOrigin = { conversationId: string; itemId: string };
+/** Where a 子 AI's conversation came from: the parent conversation (its title then), the delegated task's id. */
+export type DelegatedFrom = { conversationId: string; delegationId: string; title?: string };
+
+/**
+ * A task delegated to another AI (@blog/agents/delegation-manager.mjs), as the panel shows it: by an AI (`agent`, pi's
+ * delegate_to_agent) or by the author (`author`, 同时问几个 AI); the parent's turn it was given in (`parentItemId`: what
+ * the author said to begin it); its child conversation once it has one; how it is going; what it used and said.
+ * `approval` `waiting`: a paid AI delegated by an AI, waiting for the author's yes. `readOnly`: it only reads.
+ */
+export type Delegation = {
+	id: string;
+	parentConversationId: string;
+	childConversationId: string | null;
+	agentId: string;
+	agentName?: string;
+	model?: string;
+	modelName?: string;
+	task: string;
+	origin?: 'agent' | 'author';
+	parentItemId?: string | null;
+	readOnly?: boolean;
+	approval?: 'waiting' | 'approved';
+	status: 'queued' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
+	createdAt: string;
+	updatedAt: string;
+	startedAt: string | null;
+	endedAt: string | null;
+	result: string | null;
+	error: string | null;
+	/** What was sent to it (its task and the context given). */
+	sent?: string;
+	usage?: DelegationUsage | null;
+	revision: number;
+};
+/** What a delegated task used: its tokens, what it cost (as its agent said it). */
+export type DelegationUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: { amount: number; currency: string } | null };
+/**
+ * A parent conversation's delegated tasks, followed with it (in its own stream: a browser has few connections to a
+ * server): all of them first, then each as it changes.
+ */
+export type DelegationEvent = { type: 'delegations'; delegations: Delegation[] } | { type: 'delegation'; delegation: Delegation };
 
 export type ConversationGoal = { objective: string; status: 'active' | 'paused'; updated: string };
 
@@ -83,6 +126,7 @@ export type ConversationRecord = {
 	asides?: AsideRecord[];
 	goal?: ConversationGoal;
 	forkOrigin?: ForkOrigin;
+	delegatedFrom?: DelegatedFrom;
 	restarts?: number[];
 	imported?: { from: ImportableSession['source']; session: string; model: string | null };
 	queuedPrompts?: QueuedPrompt[];
@@ -134,7 +178,8 @@ export type ConversationItem =
 	| { kind: 'question'; id: string; toolCallId: string | null; message: string; schema: FormSchema; answer: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' } | null }
 	| { kind: 'permission'; id: string; title: string; toolCallId: string | null; options: Array<{ optionId: string; name: string; kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' }>; chosen: string | null }
 	/** `resume`: a turn over with nothing said; it can be asked to go on (接着说). */
-	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean; retry?: NoticeRetry }
+	/** `delegations`: the 子 AI it says are done (the turn they were given in, `turn`): a link to their card. */
+	| { kind: 'notice'; id: string; severity: string; title: string; description: string; resume?: boolean; passing?: boolean; retry?: NoticeRetry; delegations?: { turn: string; ids: string[] } }
 	| { kind: 'stop'; id: string; reason: string }
 	// `refused`: its service would not take what was sent, for what is in it (its content moderation: @blog/agents/refused.mjs).
 	/**
@@ -204,7 +249,9 @@ export type ServerConversationEvent =
 	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
 	| { type: 'gone'; ids: string[] }
 	/** A title-only update has already been saved by the rename operation. */
-	| { type: 'session'; session: Conversation; titled?: true };
+	| { type: 'session'; session: Conversation; titled?: true }
+	/** Its 子 AI (tasks delegated from it): all of them, then each as it changes. */
+	| DelegationEvent;
 
 export type ConversationEvent =
 	| ServerConversationEvent

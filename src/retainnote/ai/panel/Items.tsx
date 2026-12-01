@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { BellRing, ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -26,6 +26,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 import { CopyAct } from './copy-button';
 import { FoldedAnswer } from './AnswerFold';
 import { AnswerDetails } from './TurnChrome';
+import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
 
@@ -247,8 +248,11 @@ const justNow = (conversation: { state?: string; updated?: string } | null | und
  * What the AI said. `rail`: words it said between its steps, on its turn's timeline (activity/rows.tsx NoteRow): the
  * words only, its actions under its answer.
  */
-function Message({ item, last, latest, asides, turn, worked, rail = false }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; rail?: boolean }) {
-	const { actions, conversation } = useItems();
+function Message({ item, last, latest, asides, turn, worked, begun, rail = false }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean }) {
+	const { actions, conversation, delegations } = useItems();
+	// What the 子 AI given work in this turn used besides (子 AI 另花 …), said with what it used.
+	const team = begun ? delegations.filter((record) => record.parentItemId === begun) : [];
+	const teamSpent = team.length ? spentWords(team) : '';
 	const streaming = last && conversation?.state === 'running';
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
 	const paced = usePacedText(item.text, streaming, item.id);
@@ -273,7 +277,7 @@ function Message({ item, last, latest, asides, turn, worked, rail = false }: { i
 					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
 					{!(last && conversation?.state === 'running') && <Act icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} />}
 					{/* The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx). */}
-					{turn && <AnswerDetails turn={turn} worked={worked ?? false} />}
+					{turn && <AnswerDetails turn={turn} worked={worked ?? false} extra={teamSpent ? t('子 AI 另花 {spent}', { spent: teamSpent }) : ''} />}
 				</div>
 			)}
 			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
@@ -454,7 +458,7 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
  * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean; begun?: string }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.findIndex((entry) => entry.id === item.id) : -1;
@@ -472,7 +476,7 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message')?.id === item.id;
 	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
 	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
-	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked, ...(turn.begun ? { begun: turn.begun } : {}) } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -559,13 +563,13 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 }
 
 /** An item of the conversation as the panel shows it (a turn's work is shown by its reply's timeline, activity/). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, rail }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; rail?: boolean }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} rail={rail ?? false} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} begun={begun} rail={rail ?? false} />;
 		case 'attachment':
 			return <Attachment item={item} />;
 		// Thoughts and tool calls are rows of their turn's timeline (activity/ActivityTimeline.tsx).
@@ -585,8 +589,15 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			// pi trying the model again, told how long it waits: counted down (RetryNotice.tsx).
 			if (item.passing && item.retry) return <RetryNotice retry={item.retry} why={item.description} />;
 			return (
-				<div className={`ai-notice is-${item.severity}`} title={item.passing ? item.description : undefined}>
+				<div className={`ai-notice is-${item.severity}${item.delegations ? ' is-team' : ''}`} title={item.passing ? item.description : undefined}>
+					{item.delegations && <Users className="ai-notice-icon" aria-hidden />}
 					<strong>{item.title}</strong>
+					{/* The 子 AI it says are done: to their card, at the end of the turn they were given in. */}
+					{item.delegations?.turn && (
+						<button type="button" className="ai-digest-link ai-notice-team" onClick={() => actions.showTeam(item.delegations!.turn)}>
+							{t('看结果')}
+						</button>
+					)}
 					<span>{item.description && !item.passing ? ` ${item.description}` : ''}</span>
 					{/* Nothing said: asked to say it, while it is the last thing in the conversation. */}
 					{item.resume && last && (

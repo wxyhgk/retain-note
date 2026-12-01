@@ -540,7 +540,7 @@ function translator(cwd, send, session, capabilityActivity) {
 					before.set(toolCallId, { path: locations[0].path, old });
 				}
 				const named = operationNames()[toolName];
-				const title = toolName === 'bash' && typeof args?.command === 'string' ? args.command : named ? [named, args?.slug ?? args?.query ?? args?.title ?? args?.url ?? ''].filter(Boolean).join(' ') : toolName === 'subagent' ? subagentTitle(args) : toolName;
+				const title = toolName === 'bash' && typeof args?.command === 'string' ? args.command : named ? [named, args?.slug ?? args?.query ?? args?.title ?? args?.url ?? ''].filter(Boolean).join(' ') : toolName === 'subagent' ? subagentTitle(args) : (delegationTitle(toolName, args) ?? toolName);
 				send({ sessionUpdate: 'tool_call', toolCallId, title, kind: KINDS[toolName] ?? 'other', status: 'in_progress', locations, rawInput: args });
 				return;
 			}
@@ -627,6 +627,14 @@ function subagentTitle(args) {
 	if (Array.isArray(args?.tasks) && args.tasks.length) return t('{count} 个子代理并行', { count: args.tasks.length });
 	if (Array.isArray(args?.chain) && args.chain.length) return t('{count} 个子代理接力', { count: args.chain.length });
 	return typeof args?.agent === 'string' ? t('子代理 {name}', { name: args.agent }) : t('子代理');
+}
+
+/** A call of the delegation tools (delegation-tools.mjs), as the panel names it; null for any other tool. */
+function delegationTitle(name, args) {
+	if (name === 'delegate_to_agent') return t('委派给 {agent}', { agent: typeof args?.agentId === 'string' ? args.agentId : t('另一个 AI') });
+	if (name === 'get_delegation_status') return args?.waitMs ? t('等子 AI 的结果') : t('看子 AI 做得怎样');
+	if (name === 'cancel_delegation') return t('停下一个子 AI');
+	return null;
 }
 
 /** One of a subagent's tool calls, as a line: the command, the file, what is searched for. */

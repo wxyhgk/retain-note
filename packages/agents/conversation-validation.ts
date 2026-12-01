@@ -273,6 +273,7 @@ const asideRecordSchema: z.ZodType<AsideRecord> = z
 
 const conversationGoalSchema = z.object({ objective: z.string(), status: z.enum(['active', 'paused']), updated: z.string() }).passthrough();
 const forkOriginSchema = z.object({ conversationId: z.string(), itemId: z.string() }).passthrough();
+const delegatedFromSchema = z.object({ conversationId: z.string(), delegationId: z.string(), title: z.string().optional() }).passthrough();
 const importedMetadataSchema = z.object({ from: z.enum(['claude-code', 'codex', 'pi', 'opencode']), session: z.string(), model: stringOrNull }).passthrough();
 
 const conversationRecordSchema = z
@@ -295,6 +296,7 @@ const conversationRecordSchema = z
 		asides: z.array(asideRecordSchema).optional(),
 		goal: conversationGoalSchema.optional(),
 		forkOrigin: forkOriginSchema.optional(),
+		delegatedFrom: delegatedFromSchema.optional(),
 		restarts: numberArray.optional(),
 		imported: importedMetadataSchema.optional(),
 		queuedPrompts: z.array(z.object({

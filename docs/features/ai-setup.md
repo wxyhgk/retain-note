@@ -110,8 +110,12 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ### 切换 Agent 与委派启动
 
 - **怎么用**：新建对话后，RetainNote 短期准备同配置的下一次会话，最多准备两个不同 Agent。空闲时优先保留最近用过的不同 Agent 的会话。委派任务排队时可取消，进入运行的任务可以继续并行。
-- **代码**：`packages/agents/agent-sessions.mjs`；`packages/agents/delegation-manager.mjs`
-- **测试**：`packages/agents/test/agent-sessions.test.mjs`；`packages/agents/test/delegation-manager.test.mjs`
+  - **谁能委派**：RetainNote 里的 pi（作者在桌面上发的那一轮，用 `delegate_to_agent`、`get_delegation_status`、`cancel_delegation`）；作者自己（`POST /api/retainnote/conversations/:id/delegations`，只能在这台电脑上，「同时问几个 AI」用它）。
+  - **子 AI 拿到什么**：任务、作者或 AI 指定的父对话几条（不是全文）；在哪个文件夹、命令沙盒和父对话一样。要写文件只写自己的 `ai/delegations/<任务 id>/`（写在给它的话里）；只读的（作者「同时问」的一律只读）用 `RETAINNOTE_READ_ONLY=1` 跑、切到它的只读模式，要权限一律拒绝。
+  - **上限**：每个对话同时 4 个、全部对话加起来 6 个、最多嵌套 2 层；每个子任务的 tokens（几轮用的，或者它现在的上下文）超过 40 万自动停下，说明原因。用付费 API 的 AI（Claude Code、pi 用的是填了 key 的服务）被 AI 委派时，每次先等作者在卡片上点「同意」。
+  - 子 AI 用了多少（tokens、花费）随它的对话写回委派记录（`chats/delegations.json`），面板跟着 `/conversations/:id/delegations/events` 的事件更新。
+- **代码**：`packages/agents/agent-sessions.mjs`；`packages/agents/delegation-manager.mjs`、`delegation-store.mjs`；`src/retainnote/server/ai/delegation-tools.mjs`；`src/retainnote/server/ai/assemble.mjs`（`askFirst`、`allDone`）；`src/retainnote/server/routes/conversations.mjs`
+- **测试**：`packages/agents/test/agent-sessions.test.mjs`；`packages/agents/test/delegation-manager.test.mjs`；`src/retainnote/server/ai/delegation-tools.test.mjs`；`tests/e2e/ai-delegations.spec.ts`
 
 ### 让 AI 帮你接入别的 AI
 - **怎么用**：在桌面上的 AI 对话里让 pi 去目录里找、去接一个 AI（也可以是指定版本的 npm / uv 包）；它会在对话里请你批准，写明包名、版本、校验值、会不会把 RetainNote 的工具转给它。

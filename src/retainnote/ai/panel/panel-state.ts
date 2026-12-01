@@ -3,7 +3,7 @@ import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
-import type { Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
@@ -129,6 +129,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		picking: { purpose: 'switch', at: 0 },
 		asides: [],
 		aside: null,
+		delegations: [],
 	});
 	const get = store.get;
 	const set = store.set;
@@ -277,7 +278,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null });
+		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [] });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -302,6 +303,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	function receive(event: ConversationEvent): void {
+		// Its 子 AI (their card): kept apart from what was said.
+		if (event.type === 'delegations' || event.type === 'delegation') {
+			set({ delegations: event.type === 'delegations' ? event.delegations : withDelegation(get().delegations, event.delegation) });
+			return;
+		}
 		if (event.type !== 'append') flushPieces();
 		// What it shows of the conversation (its items, the 问问 kept with it), as the event changes it.
 		const was = get();
@@ -850,6 +856,35 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** 另开对话: a conversation of its own through the turn of `item`. */
 		fork: (item: string) => void fork(item),
 		openForkOrigin: () => void openForkOrigin(),
+		/** A 子 AI's conversation opened (打开对话; 去批准: there, to answer it). */
+		openConversation: (id: string) => void panel.open(id),
+		/** A 子 AI's conversation: back to the one it was delegated from (回到原对话). */
+		openDelegatedFrom(): void {
+			const from = get().conversation?.delegatedFrom;
+			if (from) void panel.open(from.conversationId);
+		},
+		/** To the 子 AI card of the turn `turn` (a line saying they are done: 看结果). */
+		showTeam: (turn: string) => set({ jumpToItem: `team:${turn}@${Date.now()}` }),
+		/** A 子 AI stopped (停止). */
+		async stopDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			if (!shown) return;
+			try {
+				set({ delegations: withDelegation(get().delegations, await api.cancelDelegation(shown.id, id)) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能停下它'));
+			}
+		},
+		/** A paid AI an AI delegated to, let go ahead (同意). */
+		async approveDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			if (!shown) return;
+			try {
+				set({ delegations: withDelegation(get().delegations, await api.approveDelegation(shown.id, id)) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能同意'));
+			}
+		},
 		/** What a turn changed put back: some files, or all (null). */
 		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
 		/** A file a turn changed, before and after. */
@@ -1230,6 +1265,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	};
 
 	return { store, actions, panel, models: modelsHost };
+}
+
+/** The 子 AI listed with `changed` in its place (by its id; a newer one kept: a change told twice, or late). */
+export function withDelegation(list: Delegation[], changed: Delegation): Delegation[] {
+	const at = list.findIndex((entry) => entry.id === changed.id);
+	if (at < 0) return [...list, changed];
+	if ((list[at]!.revision ?? 0) > (changed.revision ?? 0)) return list;
+	return list.map((entry, index) => (index === at ? changed : entry));
 }
 
 /** The AI chosen in the panel (the one asked by the AI in the editor too), and the options chosen for it. */

@@ -188,6 +188,67 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-subagent-steps li.is-failed .ai-subagent-step { color: var(--danger); }
 .ai-subagent-step { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-output { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
+
+/*
+ * 子 AI (TeamCard.tsx): the tasks a turn delegated, a row each, following each as it goes; one waiting for the author
+ * amber (去批准), done green, failed red. After codeg's delegation rows (Apache-2.0).
+ */
+.ai-team { margin: 4px 0 8px; padding: 8px 4px 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-team[data-state='waiting'] { border-color: color-mix(in srgb, var(--warning) 55%, var(--retainnote-line)); }
+.ai-team-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
+.ai-team-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-team-count { color: rgb(var(--gray)); font-weight: 400; }
+.ai-team[data-state='over'] .ai-team-count { color: var(--success); }
+.ai-team-spent { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-team-row { border-radius: var(--retainnote-radius-sm); }
+.ai-team-line { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0 4px 0 0; }
+.ai-team-main { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 4px 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
+.ai-team-main:hover { background: var(--retainnote-hover); }
+.ai-team-mark { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-team-mark svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-team-row[data-status='completed'] .ai-team-mark { color: var(--success); }
+.ai-team-row[data-status='failed'] .ai-team-mark { color: var(--danger); }
+.ai-team-row[data-status='blocked'] .ai-team-mark, .ai-team-row[data-status='approval'] .ai-team-mark { color: var(--warning); }
+.ai-team-row[data-status='running'] .ai-team-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-team-logo { flex: none; width: 16px; height: 16px; }
+.ai-team-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-team-task { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
+.ai-team-status { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.ai-team-status[data-status='completed'] { color: var(--success); }
+.ai-team-status[data-status='failed'] { color: var(--danger); }
+.ai-team-status[data-status='blocked'], .ai-team-status[data-status='approval'] { color: var(--warning); font-weight: 500; }
+.ai-team-time { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-team-acts { display: flex; flex: none; gap: 2px; }
+.ai-team-acts button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-team-acts button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-team-acts svg { width: 14px; height: 14px; }
+.ai-team-stop svg { width: 11px; height: 11px; fill: currentColor; }
+.ai-team-sub { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 4px 52px; font-size: var(--retainnote-fs-caption); }
+.ai-team-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-team-error { flex: 1; min-width: 0; overflow: hidden; color: var(--danger); text-overflow: ellipsis; white-space: nowrap; }
+.ai-team-attention, .ai-team-approve, .ai-team-decline { height: 22px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--warning) 60%, transparent); border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-team-decline { border-color: var(--retainnote-line); background: transparent; color: rgb(var(--gray-dark)); }
+.ai-team-attention:hover, .ai-team-approve:hover { background: color-mix(in srgb, var(--warning) 22%, transparent); }
+.ai-team-approval { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ai-team-attention-words { color: var(--warning); }
+.ai-team-detail { display: grid; gap: 8px; margin: 2px 8px 8px 52px; font-size: var(--retainnote-fs-caption); }
+.ai-team-given, .ai-team-note { margin: 0; color: rgb(var(--gray-dark)); white-space: pre-wrap; }
+.ai-team-note { color: rgb(var(--gray)); }
+.ai-team-sent summary { color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-team-sent pre, pre.ai-team-error-whole { max-height: 200px; margin: 4px 0 0; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre-wrap; }
+pre.ai-team-error-whole { color: var(--danger); }
+.ai-team-result { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
+.ai-team-result > :first-child { margin-top: 0; }
+.ai-team-result > :last-child { margin-bottom: 0; }
+/* What the 子 AI of a turn used besides, after what the turn used. */
+.ai-answer-team-spent { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A line saying the 子 AI of a turn are done, a link to their card. */
+.ai-notice.is-team { display: flex; align-items: center; gap: 6px; color: rgb(var(--gray-dark)); }
+.ai-notice-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--success); }
+/* A 子 AI's conversation: where it was delegated from, the way back. */
+.ai-delegated-from { display: flex; flex: none; align-items: center; gap: 6px; padding: 6px 16px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-delegated-from svg { flex: none; width: 14px; height: 14px; color: rgb(var(--gray)); }
+.ai-delegated-from-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-plan-title { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
 .ai-plan-count { color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ai-plan ul { margin: 0; padding: 0; list-style: none; }
@@ -324,6 +385,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
+	.ai-team-row[data-status='running'] .ai-team-mark::after { animation: none; }
 	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 

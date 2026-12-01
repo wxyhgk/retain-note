@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -57,6 +58,39 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.get('/conversations/:id/delegations', async ({ params }) => {
 		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
 		return { delegations: await delegations.list(params.id) };
+	});
+	/**
+	 * The author's own (同时问几个 AI): what they said given to other AIs too, each a 子 AI of this conversation, only
+	 * reading (`readOnly`, as the panel always asks; RETAINNOTE_READ_ONLY, leave refused); with what was said just before
+	 * it here, for them to know what it is about. From this computer only.
+	 */
+	api.post('/conversations/:id/delegations', async ({ params, request, json }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上让别的 AI 一起回答'));
+		const { agents: wanted, task, readOnly = true } = await json();
+		if (typeof task !== 'string' || !task.trim()) throw refuse(400, t('要说让它们做什么'));
+		if (typeof readOnly !== 'boolean') throw refuse(400, t('只读设置无效'));
+		if (!Array.isArray(wanted) || wanted.length < 1 || wanted.length > 3) throw refuse(400, t('一次让 1 到 3 个 AI 一起回答'));
+		const known = await agents();
+		const chosen = wanted.map((entry) => {
+			const agent = known.find((candidate) => candidate.id === entry?.id);
+			if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: String(entry?.id ?? '') }));
+			const model = typeof entry.model === 'string' && entry.model ? { value: entry.model, name: typeof entry.modelName === 'string' && entry.modelName ? entry.modelName : entry.model } : null;
+			return { agent, model };
+		});
+		const parent = await conversations.find(params.id);
+		// What was said before the author's latest words here (its last few), given as context.
+		const asked = parent.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+		const contextRefs = parent.items.slice(0, Math.max(asked, 0)).filter((item) => (item.kind === 'user' || item.kind === 'message') && item.text?.trim()).slice(-4).map((item) => `conversation-item:${item.id}`).filter((ref) => /^conversation-item:[a-z0-9._-]{1,128}$/u.test(ref));
+		const made = [];
+		for (const { agent, model } of chosen) made.push(await delegations.start({ parentSession: parent, agent, task: task.trim(), idempotencyKey: `author-${randomUUID()}`, contextRefs, origin: 'author', readOnly, model }));
+		return reply(201, { delegations: made });
+	});
+	// A paid AI an AI delegated to: the author's yes (同意), from this computer only.
+	api.post('/conversations/:id/delegations/:taskId/approve', async ({ params, request }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上同意委派任务'));
+		return delegations.approve(params.taskId, params.id);
 	});
 	api.get('/conversations/:id/delegations/:taskId', async ({ params }) => {
 		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
@@ -174,7 +208,15 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.get('/conversations/:id/events', async ({ params, request, response }) => {
 		// One kept in chats/ is read back, shown as it was left.
 		const session = await conversations.find(params.id);
-		sendEvents(request, response, (send) => session.subscribe(send));
+		sendEvents(request, response, (send) => {
+			const stop = session.subscribe(send);
+			// Its 子 AI with it (their card), not in a stream of their own: a browser keeps only six to a server.
+			const stopTasks = delegations ? followTasks(delegations, params.id, send) : () => {};
+			return () => {
+				stop();
+				stopTasks();
+			};
+		});
 	}, { streams: true });
 	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
 		const { text, context, steer, queue, pictures, files, quotes, pastes, chats } = await json();
@@ -478,4 +520,29 @@ export function openCodeProviderRoutes(api, opencodeCredentials) {
 		if (!opencodeCredentials) throw refuse(503, t('OpenCode Provider 状态暂不可用'));
 		return { providers: await opencodeCredentials.list() };
 	});
+}
+
+/**
+ * The tasks delegated from the conversation `id` told to `send`: all of them (`delegations`), then each as it changes
+ * (`delegation`; those that change while all are read, after them). Returns the function that stops.
+ */
+function followTasks(delegations, id, send) {
+	let open = true;
+	let early = [];
+	const stop = delegations.subscribe((delegation) => {
+		if (delegation.parentConversationId !== id || !open) return;
+		if (early) early.push(delegation);
+		else send({ type: 'delegation', delegation });
+	});
+	const listed = (all) => {
+		if (!open) return;
+		send({ type: 'delegations', delegations: all });
+		for (const delegation of early ?? []) send({ type: 'delegation', delegation });
+		early = null;
+	};
+	void delegations.list(id).then(listed, () => listed([]));
+	return () => {
+		open = false;
+		stop();
+	};
 }

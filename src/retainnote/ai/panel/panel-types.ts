@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import type { Layout } from '../../common/layout-menu.ts';
@@ -168,6 +168,8 @@ export type PanelState = {
 	asides: AsideRecord[];
 	/** The 问问 card open (Aside.tsx): a new one, or one kept, opened again. */
 	aside: AsideAsk | null;
+	/** The 子 AI of the conversation shown (tasks delegated from it, by its AI or the author), as they are now. */
+	delegations: Delegation[];
 };
 
 export type Picture = { id: string; blob: Blob; url: string };

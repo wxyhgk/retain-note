@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, Check, Copy, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
+import { ArrowDown, Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -25,6 +25,7 @@ import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { Shimmer } from './Shimmer';
 import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded, type Row } from './turn-layout';
 import { RunningClock, SwitchRow } from './TurnChrome';
+import { TeamCard } from './TeamCard';
 import { ReplyView } from './activity/ActivityTimeline';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
@@ -497,7 +498,9 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	 */
 	const [armed, setArmed] = useState<string | null>(null);
 	const latestBegun = useMemo(() => items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null, [items]);
-	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? (live && id === armed)), [items, turnsOpen, armed]);
+	// The turns that gave 子 AI work: their card at each one's end.
+	const teams = useMemo(() => new Set(state.delegations.map((record) => record.parentItemId).filter((id): id is string => Boolean(id))), [state.delegations]);
+	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? (live && id === armed), teams), [items, turnsOpen, armed, teams]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
@@ -787,6 +790,16 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					<button type="button" className="ai-digest-link" onClick={actions.openForkOrigin}>{t('查看另开对话的原消息')}</button>
 				</div>
 			)}
+			{/* A 子 AI's conversation: where it was delegated from, the way back (to talk to it, say it here). */}
+			{conversation?.delegatedFrom && (
+				<div className="ai-delegated-from">
+					<CornerUpLeft aria-hidden />
+					<span className="ai-delegated-from-words">{conversation.delegatedFrom.title ? t('委派自「{title}」', { title: conversation.delegatedFrom.title }) : t('委派自另一个对话')}</span>
+					<button type="button" className="ai-digest-link" onClick={actions.openDelegatedFrom}>
+						{t('回到原对话')}
+					</button>
+				</div>
+			)}
 			{items.length === 0 ? (
 				<div className="ai-transcript" role="log" aria-live="polite">
 					<div className="ai-empty">
@@ -830,6 +843,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 							<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
 						) : 'switched' in row ? (
 							<SwitchRow line={row.switched} />
+						) : 'team' in row ? (
+							<TeamCard turn={row.team.id} />
 						) : (
 							<>
 								<Item {...itemProps(row.item, state.items, asidesBy, ended)} />

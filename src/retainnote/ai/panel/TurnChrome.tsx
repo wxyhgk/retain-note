@@ -68,7 +68,7 @@ export function SwitchRow({ line }: { line: SwitchLine }) {
  * Under the answer that ends a turn: who answered (the AI, the model), how long it took, how fast it wrote (only for a
  * turn that did nothing but answer: with steps, the time is theirs too); what it used, opened.
  */
-export function AnswerDetails({ turn, worked }: { turn: TurnRecord; worked: boolean }) {
+export function AnswerDetails({ turn, worked, extra = '' }: { turn: TurnRecord; worked: boolean; extra?: string }) {
 	const took = tookOf(turn);
 	const usage = turn.usage;
 	const rate = !worked && took && usage?.tokens && usage.output > 0 ? usage.output / (took / 1000) : null;
@@ -89,6 +89,7 @@ export function AnswerDetails({ turn, worked }: { turn: TurnRecord; worked: bool
 				))}
 			</span>
 			{usage && (usage.tokens || usage.cost) && <UsagePill usage={usage} model={turn.model?.name ?? ''} />}
+			{extra && <span className="ai-answer-team-spent">{extra}</span>}
 		</span>
 	);
 }
