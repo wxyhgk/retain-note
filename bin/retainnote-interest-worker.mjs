@@ -3,22 +3,22 @@ import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { qqInterestSender, runInterestWorker } from '../src/retainnote/server/notify/interest-worker.mjs';
+import { monitorInterests, qqInterestSender, runInterestWorker } from '../src/retainnote/server/notify/interest-worker.mjs';
 
-const usage = 'node bin/retainnote-interest-worker.mjs --config PATH [--preview]';
+const usage = 'node bin/retainnote-interest-worker.mjs --config PATH [--preview | --watch]';
 
 try {
 	const { values } = parseArgs({ options: {
 		config: { type: 'string' },
 		preview: { type: 'boolean' },
+		watch: { type: 'boolean' },
 		help: { type: 'boolean', short: 'h' },
 	} });
 	if (values.help) {
 		console.log(usage);
 	} else {
-		if (!values.config) throw new Error(usage);
+		if (!values.config || (values.preview && values.watch)) throw new Error(usage);
 		const path = await realpath(resolve(values.config));
-		const config = JSON.parse(await readFile(path, 'utf8'));
 		const {
 			RETAINNOTE_INTEREST_MODEL_URL: baseUrl, RETAINNOTE_INTEREST_MODEL_KEY: apiKey, RETAINNOTE_INTEREST_MODEL: model,
 			RETAINNOTE_INTEREST_QQ_APP_ID: appId, RETAINNOTE_INTEREST_QQ_SECRET: secret, RETAINNOTE_INTEREST_QQ_OWNER: owner,
@@ -32,16 +32,22 @@ try {
 		}
 		const send = values.preview ? undefined : qqInterestSender({ appId, secret, owner });
 		const recipient = values.preview ? null : createHash('sha256').update(JSON.stringify([appId, owner])).digest('hex');
-		const result = await runInterestWorker({
-			config,
+		const tick = async () => runInterestWorker({
+			config: { ...JSON.parse(await readFile(path, 'utf8')), ...(values.watch ? { mode: 'discovery' } : {}) },
 			directory: `${path}.state`,
 			model: { name: 'interest model', api: 'openai', baseUrl, apiKey, model },
 			send,
 			recipient,
 			preview: values.preview,
 		});
-		console.log(JSON.stringify(result));
-		if (result.status === 'search-failed' || result.status === 'unconfirmed' || result.error) process.exitCode = 1;
+		const report = (result) => console.log(JSON.stringify(result));
+		if (values.watch) {
+			await monitorInterests(path, tick, report);
+		} else {
+			const result = await tick();
+			report(result);
+			if (result.status === 'search-failed' || result.status === 'unconfirmed' || result.error) process.exitCode = 1;
+		}
 	}
 } catch (error) {
 	// Provider errors can contain private material. Only emit errors generated here or a stable code.
