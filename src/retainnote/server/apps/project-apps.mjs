@@ -21,6 +21,8 @@ import { retainnoteEnv } from '../own-names.mjs';
 const KEPT = 400;
 /** How long a development server is waited for. */
 const PATIENCE = 90_000;
+/** How long an app's command stopped is given to end before it is killed, in ms. */
+const STOP_GRACE = 5000;
 
 /** A port free on this machine now. */
 function freePort() {
@@ -41,12 +43,13 @@ export class ProjectApps {
 	#closed = false;
 
 	/**
-	 * @param {{ env?: () => Record<string, string>, shell?: string, patience?: number }} [options]
+	 * @param {{ env?: () => Record<string, string>, shell?: string, patience?: number, grace?: number }} [options]
 	 */
-	constructor({ env = () => ({}), shell = process.env.SHELL || '/bin/zsh', patience = PATIENCE } = {}) {
+	constructor({ env = () => ({}), shell = process.env.SHELL || '/bin/zsh', patience = PATIENCE, grace = STOP_GRACE } = {}) {
 		this.env = env;
 		this.shell = shell;
 		this.patience = patience;
+		this.grace = grace;
 	}
 
 	/** @returns {AppStatus} */
@@ -231,17 +234,32 @@ export class ProjectApps {
 			// Its own process group: stopping it stops what it started (npm → vite).
 			detached: true,
 		});
-		const letGo = child.pid ? endWithServer(child.pid) : () => {};
-		const program = { stop() {
+		const letGo = child.pid ? endWithServer(child.pid, this.grace) : () => {};
+		const signal = (name) => {
 			try {
-				if (child.pid) process.kill(-child.pid, 'SIGTERM');
+				if (child.pid) process.kill(-child.pid, name);
 			} catch {
 				// Already exited.
 			}
+		};
+		const grace = this.grace;
+		let closed = false;
+		let killer = null;
+		// Asked to end, then killed if it has not after its grace: bash (macOS's /bin/sh) loses a SIGTERM that comes
+		// between starting the program and running it (tasks.mjs), and one that will not end (a SIGTERM caught) would
+		// run on, its port taken, its output still open to the server (a test's process never ended).
+		const program = { stop() {
+			signal('SIGTERM');
+			if (closed || killer) return;
+			killer = setTimeout(() => signal('SIGKILL'), grace);
+			killer.unref();
 		} };
 		app.children.push(program);
 		child.once('close', () => {
-			program.stop();
+			closed = true;
+			clearTimeout(killer);
+			// What it started and left behind.
+			signal('SIGTERM');
 			letGo();
 			app.children = app.children.filter((entry) => entry !== program);
 		});

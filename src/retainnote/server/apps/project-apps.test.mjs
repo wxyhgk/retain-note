@@ -22,18 +22,22 @@ createServer((request, response) => {
 }).listen(Number(port), 'localhost');
 `;
 
-async function project(t) {
+// Each test given a time: a program left running, or a wait never answered, is a failure saying which, not a run of
+// the server's tests that never ends (each program's output is open to this process till it ends).
+const LIMIT = { timeout: 30_000 };
+
+async function project(t, options = {}) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-project-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	await writeFile(join(folder, 'server.mjs'), SERVER);
-	const apps = new ProjectApps({ shell: '/bin/sh', patience: 15_000 });
+	const apps = new ProjectApps({ shell: '/bin/sh', patience: 15_000, ...options });
 	t.after(() => apps.closeAll());
 	return { apps, dev: { cwd: folder, command: [process.execPath, 'server.mjs', '{port}', '{base}'], backend: null } };
 }
 
 const get = (port, path) => fetch(`http://localhost:${port}${path}`).then((response) => response.text());
 
-test('a project app is started once on a port of its own, under its base; it stops, and one that ends by itself has stopped', async (t) => {
+test('a project app is started once on a port of its own, under its base; it stops, and one that ends by itself has stopped', LIMIT, async (t) => {
 	const { apps, dev } = await project(t);
 	const changes = [];
 	apps.subscribe((id) => changes.push(`${id}:${apps.status(id).state}`));
@@ -61,7 +65,7 @@ test('a project app is started once on a port of its own, under its base; it sto
 	await assert.rejects(get(next, '/retainnote-apps/demo/'));
 });
 
-test('its backend ending (its port taken by one already running) is written down; the page goes on', async (t) => {
+test('its backend ending (its port taken by one already running) is written down; the page goes on', LIMIT, async (t) => {
 	const { apps, dev } = await project(t);
 	const port = await apps.start('demo', { ...dev, backend: [process.execPath, '-e', 'console.error("EADDRINUSE: 25174"); process.exit(1)'] });
 	await new Promise((resolve) => setTimeout(resolve, 500));
@@ -98,14 +102,24 @@ test('two managed applications use separate backend ports and stop independently
 	assert.equal(await fetch(`http://127.0.0.1:${second}/health`).then((response) => response.text()), String(second));
 });
 
-test('a project app that cannot start has failed, and says why', async (t) => {
+test('one that will not end when asked (a SIGTERM caught) is killed after its grace', LIMIT, async (t) => {
+	const { apps, dev } = await project(t, { grace: 300 });
+	await writeFile(join(dev.cwd, 'stubborn.mjs'), `process.on('SIGTERM', () => console.log('not ending'));\n${SERVER}`);
+	const port = await apps.start('demo', { ...dev, command: [process.execPath, 'stubborn.mjs', '{port}', '{base}'] });
+	apps.stop('demo');
+	await new Promise((resolve) => setTimeout(resolve, 1000));
+	assert.match(apps.log('demo'), /not ending/u);
+	await assert.rejects(get(port, '/retainnote-apps/demo/'));
+});
+
+test('a project app that cannot start has failed, and says why', LIMIT, async (t) => {
 	const { apps, dev } = await project(t);
 	await assert.rejects(apps.start('broken', { ...dev, command: [process.execPath, '-e', 'console.error("no such module"); process.exit(1)'] }), /退出了/u);
 	assert.equal(apps.status('broken').state, 'failed');
 	assert.match(apps.log('broken'), /no such module/u);
 });
 
-test('its pages through the RetainNote: as it answers, a page with `retainnote` first; its websocket passed both ways', async (t) => {
+test('its pages through the RetainNote: as it answers, a page with `retainnote` first; its websocket passed both ways', LIMIT, async (t) => {
 	const { apps, dev } = await project(t);
 	const port = await apps.start('demo', dev);
 	const retainnote = createServer((asked, answer) => proxyToApp(asked, answer, port));
@@ -121,7 +135,7 @@ test('its pages through the RetainNote: as it answers, a page with `retainnote` 
 	assert.equal(await (await fetch(`http://127.0.0.1:${at}/retainnote-apps/demo/main.js`)).text(), 'export const x = 1');
 
 	// An upgrade reaches the app's server as asked, its Host its own.
-	const asked = new Promise((resolve) => {
+	const asked = new Promise((resolve, reject) => {
 		const upstream = createServer();
 		upstream.on('upgrade', (incoming, socket) => {
 			socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\nhello');
@@ -138,6 +152,8 @@ test('its pages through the RetainNote: as it answers, a page with `retainnote` 
 					t.diagnostic(heard.split('\r\n')[0]);
 					relay.close();
 					upstream.close();
+					// Closed with the upgrade never at the app's server: said, not waited for.
+					reject(new Error(`the upgrade did not reach the app's server: ${heard.split('\r\n')[0] || 'nothing heard'}`));
 				});
 			});
 		});
@@ -148,7 +164,7 @@ test('its pages through the RetainNote: as it answers, a page with `retainnote` 
 	assert.equal(incoming.headers['sec-websocket-protocol'], 'vite-hmr');
 });
 
-test('a React template app starts in a notes folder outside the code checkout', async (t) => {
+test('a React template app starts in a notes folder outside the code checkout', { timeout: 60_000 }, async (t) => {
 	const notes = await mkdtemp(join(tmpdir(), 'retainnote-app-notes-'));
 	t.after(() => rm(notes, { recursive: true, force: true }));
 	const miniApps = new MiniApps(join(notes, 'apps'));

@@ -224,6 +224,8 @@ export function sendEvents(request, response, subscribe) {
 	const stop = subscribe((data, event) => response.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`));
 	// A comment now and then keeps the connection from looking idle.
 	const keepAlive = setInterval(() => response.write(': keep-alive\n\n'), 25_000);
+	// The connection holds the server up while it is open; this timer alone never does.
+	keepAlive.unref?.();
 	request.on('close', () => {
 		clearInterval(keepAlive);
 		stop();
