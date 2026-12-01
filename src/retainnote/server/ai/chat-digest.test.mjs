@@ -210,7 +210,7 @@ test('no DeepSeek key, a stand-in not of this machine for the tests, or turned o
 	assert.equal(await none.digest.settled(chat), null);
 	const shown = await none.digest.shown(chat.id);
 	assert.deepEqual([shown.canMake, shown.why, shown.digest], [false, 'no-key', null]);
-	await assert.rejects(none.digest.make(chat.id), (error) => error.statusCode === 400 && /DeepSeek 的 key/u.test(error.message));
+	await assert.rejects(none.digest.make(chat.id), (error) => error.statusCode === 400 && /便宜的模型/u.test(error.message));
 
 	const away = await setUp(t, { settings: keyed('https://api.deepseek.com/anthropic'), sessions: [chat], localOnly: true });
 	assert.equal(await away.digest.settled(chat), null);
