@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type LucideIcon } from 'lucide-react';
 
@@ -11,6 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 import { planBefore } from './panel-events';
 import { iconOfAcpKind } from './activity/step-visuals';
 import { linkSegments, planChanges, type PlanChange, type PlanEntry } from './tool-output';
+import { extractTerminalLinks } from '../../panels/terminal-links';
 
 /** The AI's work, as cards on its turn's timeline (activity/): the subagents a tool call runs, its plan. */
 
@@ -22,7 +23,10 @@ export function picturesOf(item: ToolItem): string[] {
 	return [...new Set(paths)];
 }
 
-/** Plain text with its http(s) addresses as links (what a command printed). */
+/**
+ * Plain text with its http(s) addresses as links (what a command printed), and the paths in it (`src/a.ts:12:3`,
+ * `/tmp/out.log`, found as the terminal finds them: terminal-links.ts) to click and look at (FileView.tsx).
+ */
 export function Linked({ text }: { text: string }) {
 	return (
 		<>
@@ -32,11 +36,38 @@ export function Linked({ text }: { text: string }) {
 						{segment.text}
 					</a>
 				) : (
-					<Fragment key={at}>{segment.text}</Fragment>
+					<Fragment key={at}>{withPaths(segment.text, at)}</Fragment>
 				),
 			)}
 		</>
 	);
+}
+
+/** Past this much printed, its paths are not looked for (a log of megabytes). */
+const PATHS_IN_AT_MOST = 200_000;
+
+function withPaths(text: string, key: number) {
+	if (text.length > PATHS_IN_AT_MOST || !/[/.]/u.test(text)) return text;
+	const parts: ReactNode[] = [];
+	let offset = 0;
+	let last = 0;
+	for (const line of text.split('\n')) {
+		for (const found of extractTerminalLinks(line)) {
+			if (found.kind !== 'path') continue;
+			const start = offset + found.start;
+			if (start > last) parts.push(text.slice(last, start));
+			parts.push(
+				<span key={`${key}-${start}`} className="activity-file-ref" data-file-path={found.text} role="link" tabIndex={0}>
+					{found.text}
+				</span>,
+			);
+			last = start + found.text.length;
+		}
+		offset += line.length + 1;
+	}
+	if (!parts.length) return text;
+	if (last < text.length) parts.push(text.slice(last));
+	return parts;
 }
 
 /** The time now, again every second while `going` (a step's or a subagent's time counting up). */

@@ -9,6 +9,7 @@ import {
 	conversationChange,
 	conversationSummary,
 	delegateTo,
+	retryDelegation,
 	deleteConversation,
 	followConversation,
 	forkConversation,
@@ -47,6 +48,7 @@ export type ConversationApi = {
 	conversationChange: typeof conversationChange;
 	conversationSummary: typeof conversationSummary;
 	delegateTo: typeof delegateTo;
+	retryDelegation: typeof retryDelegation;
 	deleteConversation: typeof deleteConversation;
 	followConversation: typeof followConversation;
 	forkConversation: typeof forkConversation;
@@ -82,6 +84,7 @@ export const serverConversations: ConversationApi = {
 	conversationChange,
 	conversationSummary,
 	delegateTo,
+	retryDelegation,
 	deleteConversation,
 	followConversation,
 	forkConversation,

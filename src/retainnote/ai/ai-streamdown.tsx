@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
 import { useCodeTokens } from './code-highlight';
+import { looksLikePath } from './panel/file-view-state';
 
 /**
  * What an AI says in the AI panel, drawn by Streamdown (Vercel's, Apache-2.0: as words stream in, only the blocks that
@@ -187,10 +188,18 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 				const href = String(node.properties?.href ?? '');
 				if (/^https?:\/\//iu.test(href)) Object.assign(node.properties!, { target: '_blank', rel: 'noopener noreferrer' });
 				else if (!href.startsWith('#')) {
-					// Kept to be read: it may be one of the blog's articles (below).
+					// Kept to be read: it may be one of the blog's articles (below); else a file, looked at when clicked
+					// (ai/panel/FileView.tsx).
 					node.properties!.dataTarget = href;
+					if (href && (!/^[a-z][a-z0-9+.-]*:/iu.test(href) || href.startsWith('file://'))) Object.assign(node.properties!, { dataFilePath: decoded(href), className: [...classes(node), 'ai-file-ref'], role: 'link', tabIndex: 0 });
 					delete node.properties!.href;
 				}
+				return;
+			}
+			// Code that is a path (`src/a.ts:12`, `ai/delegations/t1/`): the file looked at when clicked (ai/panel/FileView.tsx).
+			if (node.tagName === 'code' && !(parent.type === 'element' && parent.tagName === 'pre')) {
+				const words = textOf(node).trim();
+				if (looksLikePath(words)) Object.assign(node.properties ??= {}, { dataFilePath: words, className: [...classes(node), 'ai-file-ref'], role: 'link', tabIndex: 0 });
 				return;
 			}
 			// A picture on this machine (a plot the AI drew: ai/work/plot.png, by its path) through the RetainNote.
@@ -328,7 +337,7 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" s
 /** The words beside an answer's code's copy icon (copy-button.tsx showCopied makes them 已复制 a moment). */
 const copyWords = () => `<span class="ai-copy-words">${t('复制')}</span>`;
 
-type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string };
+type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string; 'data-file-path'?: string };
 
 /**
  * Code: in a line, as it is; a block, a plugin's (drawn by it, a place kept while its fence is not closed: a widget's
@@ -347,7 +356,8 @@ function Code({ node, className, children, ...props }: CodeProps) {
 	const plugin = block && language !== '' && drawsLanguage(language);
 	const drawn = useMemo(() => (plugin && !incomplete ? codeBlockPreview(language, code, meta) : null), [plugin, incomplete, language, code, meta]);
 	const tokens = useCodeTokens(block && answer && !plugin ? language : '', code);
-	if (!block) return <code className={className}>{children}</code>;
+	// A path, as rehypeAnswer marked it: clicked, looked at (ai/panel/FileView.tsx).
+	if (!block) return props['data-file-path'] ? <code className={className} data-file-path={props['data-file-path']} role="link" tabIndex={0}>{children}</code> : <code className={className}>{children}</code>;
 	if (plugin && incomplete) {
 		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
 		return (

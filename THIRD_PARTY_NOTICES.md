@@ -371,9 +371,10 @@ SOFTWARE.
 | `src/retainnote/ai/ai-panel.css` 的 `.activity-*`、`.rail-*`、`.turning-ring*`（时间线的竖线、圆环、间距、虚线、详情框、胶囊） | `src/app/globals.css` 的「Activity timeline」一节和它的颜色变量（照着改成 RetainNote 的变量） |
 | 时间线上的字（执行过程、进行中、{count} 步、{count} 次失败，已恢复、{count} 次中断、思考、查看、读取、抓取、命令、运行了 {count} 条命令、全部通过、编辑、新建、更新了计划、收起、已批准一次、等你处理、无匹配、命令不存在……） | `src/i18n/messages/zh-CN.json` 的 `Folder.chat.activity` |
 | `src/retainnote/ai/ai-prose.css` 的 `.ai-code.is-headed`、`.ai-code-head`，`ai-streamdown.tsx` 的 `Code`（回答里的代码块是一张卡片：顶上一条，左边语言、右边复制，代码贴在下面）；`.ai-table-scroll`（表格是一张圆角卡片，表头淡底、行之间细线）；行内代码折行时每段各自带圆角（`box-decoration-break: clone`） | `src/app/globals.css` 的 Streamdown 部分（`[data-streamdown="code-block"]`、`code-block-header`、`table-wrapper`、`inline-code`；只借样子和做法） |
-| `src/retainnote/ai/panel/TeamCard.tsx`、`ai-panel.css` 的 `.ai-team*`（子 AI 卡片：每个子 AI 一行，状态、用时、用量，打开它的对话、停下它，等你批准时去批准） | `src/components/message/activity/rows/delegation-rows.tsx`（`DelegationRow`）、`src/components/message/delegation-status-badge.tsx`（只借样子和状态的分法，照 RetainNote 的写法重写） |
+| `src/retainnote/ai/panel/TeamCard.tsx`、`team.ts`、`ai-panel.css` 的 `.ai-team*`（子 AI 卡片：每个子 AI 一行，状态、正在做的那一步、用时、用量，打开它的对话、停下它，等你批准时去批准，出错时说出了什么事、重试） | `src/components/message/activity/rows/delegation-rows.tsx`（`DelegationRow`）、`src/components/message/delegation-status-badge.tsx`（只借样子和状态的分法，照 RetainNote 的写法重写） |
 | `src/retainnote/server/ai/delegation-tools.mjs` 的 `get_delegation_status` 的 `waitMs`（等到有一个结束、或在等作者处理时返回，最多 60 秒）、`packages/agents/delegation-manager.mjs` 的 `wait` | `src-tauri/src/acp/delegation/tool_schema.json` 的 `wait_ms`（只借做法） |
 | `src/retainnote/shell/ChatList.tsx` 的 `nestDelegated`、`TeamUnder`（子 AI 的对话收在发起它的对话下面） | 侧栏里子会话嵌在父会话下面的做法（只借做法） |
+| `src/retainnote/ai/panel/FileView.tsx`、`file-view-state.ts`、`ai-panel.css` 的 `.ai-file-*`（对话里点文件：在对话所在的地方只读地打开，自己的 ← 历史；源码带行号高亮、要看的那一行滚到中间；改过的文件看改动；头上文件名醒目、文件夹淡、先截文件夹）；`activity/rows.tsx` 的 `PathLabel`（步骤里的路径能点） | `src/components/files/file-viewer-drawer.tsx`（`FileViewerDrawer`、`FileViewerBody` 的历史）、`file-document-view.tsx`（`SourceView`：行号、滚到第几行；太大的不画）、`src/components/message/activity/file-header.tsx`（`FileHeader`）、`src/lib/activity/format.ts`（`splitPathForDisplay`）；只借做法和样子，照 RetainNote 的写法重写（读文件走 RetainNote 自己的服务器：`server/ai/chat-file-view.mjs`） |
 
 ```
                                  Apache License
@@ -592,6 +593,7 @@ SOFTWARE.
 | `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
 | `src/retainnote/shell/dialogs/settings-parts.tsx` 的 `SettingRow`、`SettingsGroup`（设置里的一行：左边图标和短名字、右边开关；几行放在一个圆角框里，中间一条细线） | `packages/theme-ui/src/settings/SettingChrome.tsx`（`SettingRow`、`SettingSection`，只借了样子和做法；说明改放在名字旁的 ⓘ 里） |
 | `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
+| `src/retainnote/ai/panel/FileView.tsx`（面板宽时文件开在对话旁边一栏、窄时盖在对话上；头上一行：文件名、在 Finder 中显示、关上） | `apps/desktop/src/renderer/shared/hooks/useRendererMarkdownModel.ts`（`onOpenFile`：宽屏开在右边的内嵌预览、窄屏弹层）、`packages/theme-ui/src/file-preview/FilePreviewView.tsx`（头上一行的按钮；只借做法） |
 
 Open Vetta 的 NOTICE：
 

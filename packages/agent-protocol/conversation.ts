@@ -118,6 +118,13 @@ export type DelegationUsage = { input: number; output: number; cacheRead: number
  */
 export type DelegationEvent = { type: 'delegations'; delegations: Delegation[] } | { type: 'delegation'; delegation: Delegation };
 
+/**
+ * What a 子 AI is doing, from its own conversation (src/retainnote/server/ai/delegation-steps.mjs): its latest step (the
+ * item, trimmed: no output, no long arguments), how many steps it has taken, what its turns changed, how many of the
+ * tasks it gave in turn wait for the author (`waiting`). `id`: the task's.
+ */
+export type DelegationStepEvent = { type: 'delegation-step'; id: string; step: ConversationItem | null; steps: number; changes: Array<Extract<ConversationItem, { kind: 'changes' }>>; waiting?: number };
+
 export type ConversationGoal = { objective: string; status: 'active' | 'paused'; updated: string };
 
 /** The current shape written to chats/<id>/ai/conversation.json. */
@@ -266,7 +273,8 @@ export type ServerConversationEvent =
 	/** A title-only update has already been saved by the rename operation. */
 	| { type: 'session'; session: Conversation; titled?: true }
 	/** Its 子 AI (tasks delegated from it): all of them, then each as it changes. */
-	| DelegationEvent;
+	| DelegationEvent
+	| DelegationStepEvent;
 
 export type ConversationEvent =
 	| ServerConversationEvent

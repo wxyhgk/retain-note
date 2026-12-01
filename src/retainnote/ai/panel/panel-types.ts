@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationItem, Delegation, DelegationStepEvent } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import type { Layout } from '../../common/layout-menu.ts';
@@ -25,6 +25,8 @@ export type AiPanelHost = {
 	newPage?(title: string, body: string): Promise<void>;
 	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
 	openLines?(slug: string, from: number, to: number): void;
+	/** Opens a file of a page (`path` in its folder: a script, a picture) as the editor does (its preview, its editor). */
+	openArticleFile?(slug: string, path: string): void;
 	/** `action`: a button in it (打开). */
 	toast(message: string, action?: { label: string; run(): void }): void;
 	/** Runs a command in the 终端 tab (an account's login). */
@@ -110,7 +112,8 @@ export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'de
 
 /** What the panel shows (AiPanel.tsx draws it). */
 export type PanelState = {
-	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>;
+	/** `billing`: how it is paid for (同时问's 免费 / 按量 / 账号; none said: not shown). */
+	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other'; billing?: Billing | null }>;
 	/** The AI chosen for what is begun next. */
 	agent: string;
 	/** OS shell sandbox preference for the next Pi conversation. */
@@ -179,7 +182,20 @@ export type PanelState = {
 	comparing: string | null;
 	/** 同时问几个 AI (AskAlso.tsx): the other AIs what is said next goes to too (1 to 3; none: only the conversation's own). */
 	alsoAsk: AlsoPick[];
+	/** The AIs asked too last time (上次：pi + Codex), kept on this computer. */
+	alsoLast: AlsoPick[];
+	/** The models each AI was last seen to have (its latest conversation's model option): 同时问's model of each. */
+	agentModels: Record<string, Array<{ value: string; name: string }>>;
+	/** What each 子 AI is doing, by its task's id (its latest step, the files it changed: TeamCard.tsx). */
+	delegationSteps: Record<string, DelegationStep>;
+	/** The 子 AI being tried again (重试中: asked, the new task not back yet). */
+	retrying: string[];
 };
+
+/** How an AI is paid for: free, by use (an API key), an account (a subscription, its own login). */
+export type Billing = 'free' | 'metered' | 'account';
+/** What a 子 AI is doing (delegation-steps.mjs): its latest step, how many it took, what it changed. */
+export type DelegationStep = Omit<DelegationStepEvent, 'type' | 'id'>;
 
 export type Picture = { id: string; blob: Blob; url: string };
 export type Attachment = { id: string; file: File };
@@ -191,7 +207,7 @@ export type Attachment = { id: string; file: File };
 export type ChatRef = { id: string; title: string };
 export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; also?: AlsoPick[] };
 /** Another AI asked too (同时问几个 AI): which, its name; the model chosen for it (none: its own). */
-export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string };
+export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string; starred?: true };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the

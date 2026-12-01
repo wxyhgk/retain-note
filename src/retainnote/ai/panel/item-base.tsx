@@ -1,13 +1,15 @@
 import { createContext, Fragment, useContext, useMemo, useState } from 'react';
 
-import { type LucideIcon } from 'lucide-react';
+import { FileSearch, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import { AnswerMarkdown } from '../ai-streamdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
+import type { DelegationStep, PanelState } from './panel-types';
 import { fileDiff } from './tool-output';
+import { fileRoots, shownPath } from './file-view-state';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 
 /**
@@ -25,11 +27,18 @@ export const ItemsContext = createContext<{ conversation: Conversation | null; i
  */
 export const PanelContext = createContext<{ conversation: Conversation | null; actions: PanelActions; delegations: Delegation[] } | null>(null);
 export const useItems = () => useContext(PanelContext)!;
+/**
+ * What the 子 AI cards read besides (TeamCard.tsx, TeamCompare.tsx): what each is doing, which are being tried again, the AIs (how each is paid for). Apart from PanelContext: it changes as they work.
+ */
+export const TeamContext = createContext<{ steps: Record<string, DelegationStep>; retrying: string[]; agents: PanelState['agents'] }>({ steps: {}, retrying: [], agents: [] });
+export const useTeam = () => useContext(TeamContext);
 
-/** A path as within the conversation's folder. */
+/**
+ * A path as the author reads it: within the conversation's folder (where its AI works), else from the notes'
+ * (`.agents/memory/…`), else from home (`~/…`); whole only outside them all (file-view-state.ts shownPath).
+ */
 export function relativeTo(conversation: Conversation | null, path: string): string {
-	const base = conversation?.cwd ? `${conversation.cwd.replace(/\/$/u, '')}/` : '';
-	return base && path.startsWith(base) ? path.slice(base.length) : path;
+	return shownPath(path, conversation?.cwd, fileRoots.get().roots);
 }
 
 /** A quiet action under something said: its icon, named for those who cannot see it. */
@@ -74,7 +83,7 @@ const DIFF_LINES = 400;
  * between left out and counted, the old and the new line numbers at its left. Black and white: taken away and put in by
  * − and + and two shades of gray.
  */
-export function Diff({ path, before, after, line = 1, open: openAtFirst = true, bare = false }: { path: string; before: string; after: string; line?: number; open?: boolean; bare?: boolean }) {
+export function Diff({ path, before, after, line = 1, open: openAtFirst = true, bare = false, look }: { path: string; before: string; after: string; line?: number; open?: boolean; bare?: boolean; look?: { tool?: string; changes?: string } }) {
 	const { conversation } = useItems();
 	// `bare`: under a head of its own already (a turn's changes, Changes.tsx), only its lines, open.
 	const [opened, setOpen] = useState(openAtFirst);
@@ -88,7 +97,7 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
 			<div className={`ai-diff${open ? ' is-open' : ''}`}>
-				{!bare && <CollapsibleTrigger asChild><button type="button" className="ai-diff-head" title={shown}>
+				{!bare && <div className="ai-diff-top"><CollapsibleTrigger asChild><button type="button" className="ai-diff-head" title={shown}>
 					<span className="ai-diff-name">
 						{cut > 0 && <span className="ai-diff-folder">{shown.slice(0, cut + 1)}</span>}
 						<span className="ai-diff-file">{shown.slice(cut + 1)}</span>
@@ -101,7 +110,10 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 						)}
 					</span>
 					<span className="ai-diff-more" aria-hidden>›</span>
-				</button></CollapsibleTrigger>}
+				</button></CollapsibleTrigger>
+				{/* The file looked at beside the conversation, its change and the whole of it (FileView.tsx). */}
+				{look && <button type="button" className="ai-diff-look" title={t('查看文件')} aria-label={t('查看文件')} data-file-path={path} data-file-tool={look.tool} data-file-changes={look.changes}><FileSearch aria-hidden /></button>}
+				</div>}
 				<CollapsibleContent className="ai-diff-body" role="table" aria-label={t('{path} 的改动', { path: shown })}>
 					{!change.hunks.length && <p className="ai-diff-none">{t('（没有改动）')}</p>}
 					{change.hunks.map((hunk, at) => {

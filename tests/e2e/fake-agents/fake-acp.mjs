@@ -666,6 +666,35 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `这些块：\n\n${blocks.join('\n\n')}`);
 			return { stopReason: 'end_turn' };
 		}
+		// Files to look at (the AI panel's file view, chat-file-view.spec.ts): a file read at lines 10–40, one outside the
+		// notes (an absolute path), a picture read, a file changed (its change), a command whose output names files; the
+		// answer names them in code and by a link, and a folder of a 子 AI's output.
+		if (said.startsWith('看文件')) {
+			const { tmpdir } = await import('node:os');
+			const demo = join(process.cwd(), 'view-demo.ts');
+			const edited = join(process.cwd(), 'view-edit.md');
+			const folder = join(process.cwd(), 'view-out');
+			const outside = join(tmpdir(), `retainnote-outside-${process.pid}`, 'deep', 'nested', 'folder', 'preferences.md');
+			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
+			const lines = Array.from({ length: 60 }, (_, at) => `export const line${at + 1} = ${at + 1}; // 第 ${at + 1} 行`);
+			writeFileSync(demo, `${lines.join('\n')}\n`);
+			mkdirSync(dirname(outside), { recursive: true });
+			writeFileSync(outside, '# 偏好\n\n- 回复用中文\n- 先查功能清单\n');
+			mkdirSync(folder, { recursive: true });
+			writeFileSync(join(folder, 'report.md'), '# 子 AI 的报告\n\n算完了。\n');
+			writeFileSync(join(folder, 'data.csv'), 'a,b\n1,2\n');
+			const before = '# 标题\n\n旧的一行\n结尾\n';
+			const after = '# 标题\n\n新的一行\n加了一行\n结尾\n';
+			const text = (value) => [{ type: 'content', content: { type: 'text', text: value } }];
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-read-${state.turns}`, title: 'Read view-demo.ts', kind: 'read', status: 'completed', locations: [{ path: demo, line: 10 }], rawInput: { file_path: demo, offset: 10, limit: 31 }, content: text(lines.slice(9, 40).join('\n')) });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-outside-${state.turns}`, title: `Read ${outside}`, kind: 'read', status: 'completed', locations: [{ path: outside }], rawInput: { file_path: outside }, content: text('# 偏好') });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-plot-${state.turns}`, title: 'read', kind: 'read', status: 'completed', locations: [{ path: plot }], rawInput: { path: plot }, content: text('Read image file [image/png]') });
+			writeFileSync(edited, after);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-edit-${state.turns}`, title: 'Edit view-edit.md', kind: 'edit', status: 'completed', locations: [{ path: edited }], content: [{ type: 'diff', path: edited, oldText: before, newText: after }] });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-grep-${state.turns}`, title: 'grep -n line12 view-demo.ts', kind: 'execute', status: 'completed', rawInput: { command: 'grep -n line12 view-demo.ts' }, content: text(`view-demo.ts:12:14: export const line12 = 12;\n${outside}`) });
+			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，子 AI 的输出在 \`view-out/\`。`);
+			return { stopReason: 'end_turn' };
+		}
 				// A picture it looked at with its read tool (seen only by it), and one it sends as an attachment.
 		if (said.startsWith('看图')) {
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
@@ -828,6 +857,35 @@ const app = agent({ name: 'fake' })
 			const told = /发给作者（QQ）的通知[\s\S]*?\n- [\d-]+ [\d:]+ ([^（\n]+)/u.exec(said)?.[1]?.trim();
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');
 			return { stopReason: 'end_turn' };
+		}
+		// A 子 AI's tasks (its words come after what the RetainNote tells it first: matched anywhere in them).
+		// 子任务报错：words — fails with them (as a service says them), after a step of its own (慢慢: a while after).
+		const failing = /子任务报错：(.+)$/mu.exec(said);
+		if (failing) {
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fail-${state.turns}`, title: 'xtb input.xyz --opt', kind: 'execute', status: 'in_progress', rawInput: { command: 'xtb input.xyz --opt' } });
+			await pause(said.includes('慢慢') ? 1500 : 30);
+			await update({ sessionUpdate: 'usage_update', used: 13900, size: 200000 });
+			throw new RequestError(-32603, failing[1].trim());
+		}
+		// 子任务写文件 name：text — written where it works (its +N), said done.
+		const writing = /子任务写文件 (\S+)：(.*)$/mu.exec(said);
+		if (writing) {
+			const [, name, text] = writing;
+			const path = join(process.cwd(), name);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `write-${state.turns}`, title: `Write ${name}`, kind: 'edit', status: 'in_progress', locations: [{ path }], content: [{ type: 'diff', path, oldText: null, newText: text }] });
+			writeFileSync(path, `${text}\n第二行\n`);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `write-${state.turns}`, status: 'completed' });
+			await words('agent_message_chunk', `写好了 **${name}**。`);
+			return { stopReason: 'end_turn' };
+		}
+		// 子任务慢慢算 — reads its input, then runs xtb until it is stopped (its latest step: the command).
+		if (said.includes('子任务慢慢算')) {
+			await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}`, title: 'Read input.xyz', kind: 'read', status: 'completed', locations: [{ path: join(process.cwd(), 'input.xyz') }] });
+			await words('agent_thought_chunk', '**先优化结构**\n\n用 xtb 跑一下。');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `xtb-${state.turns}`, title: 'xtb input.xyz --opt', kind: 'execute', status: 'in_progress', rawInput: { command: 'xtb input.xyz --opt --gfn 2' } });
+			while (!state.cancelled) await pause(20);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `xtb-${state.turns}`, status: 'failed' });
+			return { stopReason: 'cancelled' };
 		}
 		// 回答折叠's sample (AnswerFold.tsx): a long answer with pleasantries around it, headings, paragraphs, a list, a
 		// formula, code and a table; told 慢慢, written slowly (to see it is not folded while it is written).

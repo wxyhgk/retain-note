@@ -1,15 +1,16 @@
 import { useContext, useEffect, useState } from 'react';
 
-import { Columns3, MessageSquare, Sparkles, X } from 'lucide-react';
+import { Columns3, CornerDownLeft, MessageSquare, RotateCcw, Sparkles, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { AgentLogo } from '../logos/AgentLogo';
-import { ItemsContext, Markdown, useItems } from './item-base';
+import { ItemsContext, Markdown, useItems, useTeam } from './item-base';
 import { lasted } from './tool-words';
 import { costText, shortTokens } from './turn-words';
-import { delegationTokens } from './TeamCard';
+import { delegationTokens, OutputFolder, TroubleMark, TroubleSaid } from './TeamCard';
+import { delegationTrouble, latestTries } from './team';
 
 /**
  * 并排比较: what the AIs of a turn answered, side by side: the main AI's answer first when the author asked them all
@@ -18,7 +19,7 @@ import { delegationTokens } from './TeamCard';
  * from here too.
  */
 
-type Column = { key: string; agentId: string; name: string; model: string; status: Delegation['status'] | 'main'; text: string; error: string; facts: string; took: number | null; child: string | null };
+type Column = { key: string; agentId: string; name: string; model: string; status: Delegation['status'] | 'main'; text: string; error: string; facts: string; took: number | null; child: string | null; record: Delegation | null };
 
 /** What the main AI said in the turn begun by `turn` (its answer: all it said, in order). */
 export function mainAnswer(items: readonly ConversationItem[], turn: string): string {
@@ -52,19 +53,22 @@ function columnOf(record: Delegation): Column {
 		facts: [tokens ? t('{tokens} tokens', { tokens: shortTokens(tokens) }) : '', record.usage?.cost ? costText(record.usage.cost) : ''].filter(Boolean).join(' · '),
 		took: started && ended ? ended - started : null,
 		child: record.childConversationId,
+		record,
 	};
 }
 
 export function TeamCompare({ turn }: { turn: string }) {
 	const { delegations, actions, conversation } = useItems();
+	const { retrying } = useTeam();
 	const items = useContext(ItemsContext)?.items ?? [];
 	const [tab, setTab] = useState(0);
-	const records = delegations.filter((record) => record.parentItemId === turn);
+	// The latest try of each (one tried again stands for the one before).
+	const records = latestTries(delegations.filter((record) => record.parentItemId === turn)).map((entry) => entry.record);
 	const asked = items.find((item) => item.id === turn);
 	const main = records.some((record) => record.origin === 'author') ? mainAnswer(items, turn) : '';
 	const columns: Column[] = [
 		...(main && conversation
-			? [{ key: 'main', agentId: conversation.agent.id, name: conversation.agent.name, model: asked?.kind === 'user' ? (asked.turn?.model?.name ?? '') : '', status: 'main' as const, text: main, error: '', facts: '', took: null, child: null }]
+			? [{ key: 'main', agentId: conversation.agent.id, name: conversation.agent.name, model: asked?.kind === 'user' ? (asked.turn?.model?.name ?? '') : '', status: 'main' as const, text: main, error: '', facts: '', took: null, child: null, record: null }]
 			: []),
 		...records.map(columnOf),
 	];
@@ -86,9 +90,13 @@ export function TeamCompare({ turn }: { turn: string }) {
 				<Columns3 className="ai-compare-icon" aria-hidden />
 				<span className="ai-compare-title">{t('并排比较')}</span>
 				<span className="ai-compare-count">{t('{count} 个 AI', { count: columns.length })}</span>
-				<button type="button" className="ai-compare-summarize" disabled={!compared(records).length} onClick={() => actions.summarizeTeam(turn)}>
+				<button type="button" className="ai-compare-again" title={t('同样的问题再问这几个 AI 一次')} onClick={() => actions.askAgain(turn)}>
+					<RotateCcw aria-hidden />
+					<span className="ai-compare-words">{t('再问一次')}</span>
+				</button>
+				<button type="button" className="ai-compare-summarize" title={t('让主 AI 汇总')} disabled={!compared(records).length} onClick={() => actions.summarizeTeam(turn)}>
 					<Sparkles aria-hidden />
-					{t('让主 AI 汇总')}
+					<span className="ai-compare-words">{t('让主 AI 汇总')}</span>
 				</button>
 				<button type="button" className="ai-compare-close" title={t('关上比较')} aria-label={t('关上比较')} onClick={actions.closeCompare}>
 					<X aria-hidden />
@@ -109,13 +117,23 @@ export function TeamCompare({ turn }: { turn: string }) {
 				))}
 			</div>
 			<div className="ai-compare-columns" style={{ ['--columns' as string]: String(columns.length) }}>
-				{columns.map((column, at) => (
+				{columns.map((column, at) => {
+					const trouble = column.record ? delegationTrouble(column.record) : null;
+					const who = column.model ? `${column.name} · ${column.model}` : column.name;
+					return (
 					<section key={column.key} className={cn('ai-compare-column', at === shown && 'is-active')} data-status={column.status} aria-label={column.name}>
 						<header className="ai-compare-head">
-							<AgentLogo id={column.agentId} name={column.name} className="ai-compare-logo" />
-							<span className="ai-compare-name">{column.model ? `${column.name} · ${column.model}` : column.name}</span>
+							{trouble ? <TroubleMark trouble={trouble} /> : <AgentLogo id={column.agentId} name={column.name} className="ai-compare-logo" />}
+							<span className="ai-compare-name">{who}</span>
 							{column.status === 'main' && <span className="ai-compare-main">{t('主 AI')}</span>}
 							<span className="ai-compare-facts">{[column.took !== null ? lasted(column.took) : '', column.facts].filter(Boolean).join(' · ')}</span>
+							{column.text && (
+								<button type="button" className="ai-compare-use" title={t('用这个接着聊：把它的回答引用到输入框，接着在这个对话里聊')} onClick={() => actions.goOnWith(who, column.text)}>
+									<CornerDownLeft aria-hidden />
+									<span>{t('接着聊')}</span>
+								</button>
+							)}
+							{column.record && <OutputFolder record={column.record} name={column.name} className="ai-compare-open ai-compare-output" />}
 							{column.child && (
 								<button type="button" className="ai-compare-open" title={t('打开它的对话')} aria-label={t('打开 {name} 的对话', { name: column.name })} onClick={() => actions.openConversation(column.child!)}>
 									<MessageSquare aria-hidden />
@@ -123,10 +141,11 @@ export function TeamCompare({ turn }: { turn: string }) {
 							)}
 						</header>
 						<div className="ai-compare-body">
-							{column.text ? <Markdown className="ai-compare-text" text={column.text} /> : column.error ? <pre className="ai-compare-error">{column.error}</pre> : <p className="ai-compare-none">{column.status === 'running' || column.status === 'queued' || column.status === 'blocked' ? t('还在做…') : t('没有说结论')}</p>}
+							{column.text ? <Markdown className="ai-compare-text" text={column.text} /> : trouble && column.record ? <TroubleSaid record={column.record} trouble={trouble} retrying={retrying.includes(column.record.id)} /> : column.error ? <pre className="ai-compare-error">{column.error}</pre> : <p className="ai-compare-none">{column.status === 'running' || column.status === 'queued' || column.status === 'blocked' ? t('还在做…') : t('没有说结论')}</p>}
 						</div>
 					</section>
-				))}
+					);
+				})}
 			</div>
 		</div>
 	);

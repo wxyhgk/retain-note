@@ -1,5 +1,5 @@
 import { memo, useMemo, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { FileSearch, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -18,6 +18,8 @@ import { RailDot, RailIcon } from './rail-icon';
 import { GROUP_ICON, kindText, PLAN_ICON, statusText, THOUGHT_ICON, ToolFigure, toolIcon } from './step-visuals';
 import { formatClock, LIVE_CLOCK_AFTER_MS, useLiveElapsed } from './use-live-elapsed';
 import { elapsedLabel } from './activity-header';
+import { useStore } from '../../../common/store';
+import { fileRoots } from '../file-view-state';
 
 /**
  * The rows of a reply's timeline, a kind of step each (ActivityTimeline.tsx draws them): a thought, words said between
@@ -132,6 +134,8 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 	const pictures = picturesOf(item);
 	const expandable = Boolean(text.trim()) || pictures.length > 0;
 	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: failed && !recoveredKeys.has(step.key), showing: tool.status === 'awaiting' });
+	// A file read: its path clicked, the file looked at (the lines read marked).
+	const readFile = tool.kind === 'read' && tool.target?.path ? { path: tool.target.path, lines: tool.target.lines ?? null } : undefined;
 	return (
 		<ActivityRow
 			stepKey={step.key}
@@ -162,7 +166,7 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 							<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={tool.target?.text ?? ''} />
 						))}
 						{text.trim() ? (
-							<DetailBox>
+							<DetailBox actions={readFile ? <LookAction path={readFile.path} lines={readFile.lines} /> : undefined}>
 								<ResultBody text={text} />
 							</DetailBox>
 						) : null}
@@ -173,7 +177,7 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 			<span className="activity-label">
 				{STEP_VERBS[tool.kind] ? <span className="activity-verb">{STEP_VERBS[tool.kind]}</span> : null}
 				<span className="activity-target" dir="ltr">
-					{tool.target?.text ?? ''}
+					{readFile ? <PathLabel path={tool.target!.text} file={readFile} /> : (tool.target?.text ?? '')}
 				</span>
 				{tool.detail ? <span className="activity-words">{tool.detail}</span> : null}
 			</span>
@@ -396,14 +400,34 @@ export const CommandGroupRow = memo(function CommandGroupRow({ groupKey, steps, 
 
 /* ---- A file changed ---- */
 
-/** A path with its folder quieter, cut first. */
-function PathLabel({ path }: { path: string }) {
-	const cut = path.lastIndexOf('/');
+/**
+ * A path with its folder quieter, cut first (a long one keeps its name: cut in the middle, as codeg's). `file`: the file
+ * it is, clicked to look at it (FileView.tsx: its place written whole, the lines read, the step that changed it).
+ */
+export function PathLabel({ path, file }: { path: string; file?: { path: string; lines?: { from: number; to: number } | null; tool?: string } }) {
+	const cut = path.replace(/\/$/u, '').lastIndexOf('/');
 	return (
-		<span className="activity-path" dir="ltr">
+		<span
+			className={cn('activity-path', file && 'is-file')}
+			dir="ltr"
+			title={file?.path}
+			data-file-path={file?.path}
+			data-file-lines={file?.lines ? `${file.lines.from}-${file.lines.to}` : undefined}
+			data-file-tool={file?.tool}
+		>
 			{cut > 0 ? <span className="activity-path-dir">{path.slice(0, cut + 1)}</span> : null}
 			<span className="activity-path-name">{path.slice(cut + 1)}</span>
 		</span>
+	);
+}
+
+/** A box's action: the file looked at in the file view (as a click on its path does; a button, for the keyboard). */
+function LookAction({ path, lines, tool }: { path: string; lines?: { from: number; to: number } | null; tool?: string }) {
+	return (
+		<button type="button" className="activity-copy" data-file-path={path} data-file-lines={lines ? `${lines.from}-${lines.to}` : undefined} data-file-tool={tool}>
+			<FileSearch aria-hidden="true" />
+			{t('查看文件')}
+		</button>
 	);
 }
 
@@ -439,14 +463,14 @@ export const EditRow = memo(function EditRow({ step }: { step: ToolStep }) {
 						</DetailBox>
 					) : null}
 					{diffs.map((diff, at) => (
-						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} />
+						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} look={{ tool: item.id }} />
 					))}
 				</div>
 			)}
 		>
 			<span className="activity-label">
 				<span className={cn('activity-verb', live && 'activity-shimmer')}>{single ? verb : t('编辑了 {count} 个文件', { count: files.length })}</span>
-				{single && tool.target ? <PathLabel path={tool.target.text} /> : null}
+				{single && tool.target ? <PathLabel path={tool.target.text} file={tool.target.path ? { path: tool.target.path, tool: item.id } : undefined} /> : null}
 			</span>
 		</ActivityRow>
 	);
@@ -558,8 +582,9 @@ export function SubagentsRow({ step }: { step: ToolStep }) {
 	);
 }
 
-/** Within the conversation's folder. */
+/** Within the conversation's folder, else the notes' (said again once where the notes are is known). */
 export function useRelative(): (path: string) => string {
 	const { conversation } = useItems();
-	return useMemo(() => (path: string) => relativeTo(conversation, path), [conversation]);
+	const { roots } = useStore(fileRoots);
+	return useMemo(() => (path: string) => relativeTo(conversation, path), [conversation, roots]);
 }
