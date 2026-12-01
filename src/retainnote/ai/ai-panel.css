@@ -35,6 +35,21 @@
 .ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: 16px 16px 8px; }
 .ai-empty[hidden] { display: none; }
 /*
+ * Another conversation being opened (Transcript.tsx): grey lines as a conversation's at its end while its words are on
+ * their way, and over its list while that is drawn (react-virtuoso shows its rows a few frames after it is made).
+ */
+.ai-skeleton { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.ai-skeleton.is-over { position: absolute; inset: 0; z-index: 1; background: var(--ai-log-bg, var(--surface)); }
+.ai-skeleton-lines { box-sizing: border-box; display: flex; flex-direction: column; gap: 28px; width: 100%; padding: 16px 16px 24px; }
+.ai-pane.is-full .ai-skeleton-lines { width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-skeleton-turn { display: flex; flex-direction: column; gap: 10px; }
+.ai-skeleton-said, .ai-skeleton-line { display: block; height: 12px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); animation: ai-skeleton-glow 1.4s ease-in-out infinite; }
+.ai-skeleton-said { align-self: flex-end; width: 38%; height: 34px; margin-bottom: 6px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); }
+@keyframes ai-skeleton-glow { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-skeleton-said, .ai-skeleton-line { animation: none; }
+}
+/*
  * Nothing said yet (panel/Welcome.tsx), after codeg's welcome (spacering-net/codeg, Apache-2.0), kept short as the
  * author chose (「极简」): a greeting, small and grey; a few lines of what to ask, one a row, centred, ↻ beside the last;
  * the AIs there are. Without an AI that can answer: the ways to connect one, as cards (an icon, what, a line of how).

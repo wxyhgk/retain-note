@@ -68,6 +68,11 @@ export function listConversations(): Promise<{ agents: Array<{ id: string; name:
 	return request('/api/retainnote/conversations');
 }
 
+/** One conversation as the list says it (an error, 404, if there is none): one opened by its id alone, the list not read. */
+export function conversationSummary(id: string): Promise<Conversation> {
+	return request(conversationApi(id, 'summary'));
+}
+
 /** Those in memory only, as they are now (at work, waiting for the author): asked again and again by the chat list. */
 export function liveConversations(): Promise<{ conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations/live');

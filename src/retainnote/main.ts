@@ -104,6 +104,7 @@ mountShell(shell, {
 	clipWeb: () => void pages.clipWeb(),
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
+	prefetchChat: (id) => chat.prefetchChat(id),
 	searchChats: () => searchChats((id) => chat.openChat(id)),
 	renameChat: (entry, title) => chat.chatList.rename(entry, title),
 	deleteChat: (entry) => chat.chatList.remove(entry),

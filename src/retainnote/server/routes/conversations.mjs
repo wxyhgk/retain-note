@@ -116,6 +116,9 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	});
 	// The conversations with these words in their title or in what was said (搜索对话).
 	api.get('/conversations/search', async ({ query }) => ({ results: await conversations.search(query.get('q') ?? '') }));
+	// One conversation as the list says it (404 if there is none): what the panel opens by its id alone, without the
+	// whole list read (every conversation of chats/, hundreds of KB) to find it.
+	api.get('/conversations/:id/summary', async ({ params }) => (await conversations.find(params.id)).summary());
 	// 设置 › AI: the AIs besides pi, each on or off; 重启后接着做.
 	api.get('/agents', () => agentSettings.shown(used));
 	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));

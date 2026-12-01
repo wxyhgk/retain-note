@@ -40,6 +40,11 @@ export type AiPanelHost = {
 	place?(layout: Layout, now: { full: boolean; whole(): void }): void;
 	/** Another conversation shown (chosen, begun): the one AI 问答 lists as shown. */
 	followed?(id: string): void;
+	/**
+	 * The conversation `id` as the list at the left has it (null: not listed, or not read yet): one opened from there
+	 * (the list, ⌘K, 消息) is shown at once, without the server asked for it first.
+	 */
+	listed?(id: string): Conversation | null;
 	/** The conversation shown was given a title, or spoken in (listed anew). */
 	changed?(id: string): void;
 	/** Its turn is over (done, stopped, failed): what it changed on disk meanwhile can be looked over now. */

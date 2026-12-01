@@ -481,9 +481,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 换到另一个对话
-- **怎么用**：从左边的列表、「对话记录」或别处换到以前的对话，直接出来那个对话；它的内容还没读到时那里先空着（久了写一行灰的「正在打开对话…」），顶栏也不写「新对话」，不会先闪一下欢迎页。点「新对话」照旧是欢迎页。
-- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`opening`：`follow`、`open`，读到这个对话的 `all` 才算打开）、`Transcript.tsx`（`Opening`）
-- **测试**：`tests/e2e/chat-switch.spec.ts`
+- **怎么用**：从左边的列表、「对话记录」或别处换到以前的对话，直接出来那个对话（一般 0.1 秒内）；内容还没画好时那里是几条灰条（像一段对话的样子，久了再写一行灰的「正在打开对话…」），不空白，顶栏也不写「新对话」，不会先闪一下欢迎页。最近看过的 8 个对话记在页面里，点回去马上画出来，再按服务器的对齐；鼠标在左边列表的一个对话上停 0.15 秒就先读好它。点「新对话」照旧是欢迎页。
+- **代码**：`src/retainnote/ai/panel/panel-state.ts`（`open`：列表里有的直接用它的条目，没有的问 `GET /conversations/:id/summary`，不读全部对话；`recent`、`prefetch`；`opening`：读到这个对话的 `all` 才算打开）、`Transcript.tsx`（`OpeningLines`；在末尾打开时先画再滚到底，不用 react-virtuoso 的 `initialTopMostItemIndex`：它要等 4 帧、全部摆好才显示）、`src/retainnote/shell/chat-look-ahead.ts`
+- **测试**：`tests/e2e/chat-switch.spec.ts`、`tests/ai-panel-state.test.ts`；量时间：`tests/e2e/chat-open-timing.spec.ts`（`PERF_OUT=文件`）
 
 ### 搜索对话
 - **怎么用**：在所有对话的标题、你说的话和 AI 的回答里找，空格隔开的词都要有；每个对话下面列出找到的句子，词加粗，↑↓ 选，Enter 打开。
