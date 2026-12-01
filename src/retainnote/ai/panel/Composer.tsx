@@ -840,9 +840,11 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				/>
 				<div className="ai-composer-bar">
 					<div className="ai-composer-choices">
-						<AgentMenu state={state} actions={actions} />
-						<ModelMenu state={state} actions={actions} />
-						{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+						{conversation?.groupChat ? <span className="ai-agent-label">{t('群聊')}</span> : <>
+							<AgentMenu state={state} actions={actions} />
+							<ModelMenu state={state} actions={actions} />
+							{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+						</>}
 					</div>
 					<div className="ai-composer-end">
 						{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}

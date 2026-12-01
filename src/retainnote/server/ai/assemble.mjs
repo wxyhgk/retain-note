@@ -6,6 +6,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { DelegationStore } from '../../../../packages/agents/delegation-store.mjs';
 import { DelegationManager } from '../../../../packages/agents/delegation-manager.mjs';
+import { GroupChatManager } from '../../../../packages/agents/group-chat-manager.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
@@ -343,6 +344,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, opencode, drive, programEnv });
+	const groupChats = new GroupChatManager({ sessions: conversations, resolveAgent: panel.agentOf, startAgent: (agent) => panel.startOf(agent, { shellSandbox: true }), cwd: blogRoot });
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
@@ -417,7 +419,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, groupChats, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
@@ -455,6 +457,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			notifier.stop();
 			settled.stop();
 			delegations.close();
+			groupChats.closeAll();
 			chatFiling.stop();
 			qq.stop();
 			sessionNotices.stop();

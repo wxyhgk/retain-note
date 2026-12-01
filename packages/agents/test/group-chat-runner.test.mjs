@@ -74,13 +74,15 @@ class FakeAgentSession {
 	}
 }
 
-function setup({ replies = {}, failures = {}, waitForReply = false, scheduler, turnTimeoutMs = 1000, startSession } = {}) {
+function setup({ replies = {}, failures = {}, waitForReply = false, noReadOnlyMode = false, scheduler, turnTimeoutMs = 1000, startSession } = {}) {
 	const agents = new Map(['a', 'b', 'c'].map((id) => [id, { id, name: id.toUpperCase() }]));
 	const parent = {
 		id: 'parent-chat',
+		groupChat: { members: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], maxRounds: 1, round: 0, currentAgentId: null, roomState: 'waiting' },
 		items: [],
 		states: [],
 		addItem(item) { this.items.push(item); },
+		setGroupChat(groupChat) { this.groupChat = groupChat; },
 		setExternalState(state) { this.states.push(state); },
 	};
 	const sessions = [];
@@ -96,6 +98,7 @@ function setup({ replies = {}, failures = {}, waitForReply = false, scheduler, t
 			launchOptions.push(options);
 			if (failures[agent.id] === 'start') throw new Error(`start ${agent.id}`);
 			const session = new FakeAgentSession(agent, { reply: replies[agent.id] ?? `Answer from ${agent.id}`, wait: waitForReply && agent.id === 'a' });
+			if (noReadOnlyMode) session.configOptions = [];
 			sessions.push(session);
 			if (agent.id === 'a' && failures[agent.id] === 'permission') {
 				session.prompt = (text) => {
@@ -128,10 +131,11 @@ test('runs an unlisted child per member sequentially and gives each the accumula
 	const result = await runner.run('Discuss the result');
 	assert.equal(result.state.stopReason, 'max-rounds');
 	assert.deepEqual(result.replies.map((reply) => reply.agentId), ['a', 'b']);
-	assert.deepEqual(parent.items.map(({ speaker, text }) => [speaker.id, speaker.name, text]), [
+	assert.deepEqual(parent.items.filter((item) => item.kind === 'message').map(({ speaker, text }) => [speaker.id, speaker.name, text]), [
 		['a', 'A', 'First reply'], ['b', 'B', 'Second reply'],
 	]);
-	assert.match(sessions[0].promptText, /user:\nDiscuss the result/u);
+	assert.deepEqual(parent.items.find((item) => item.kind === 'user').text, 'Discuss the result');
+	assert.match(sessions[0].promptText, /作者:\nDiscuss the result/u);
 	assert.match(sessions[1].promptText, /A:\nFirst reply/u);
 	assert.deepEqual(launchOptions.map((options) => [options.listed, options.readOnly, options.env[READ_ONLY_ENV]]), [
 		[false, true, '1'], [false, true, '1'],
@@ -148,16 +152,26 @@ test('a child that cannot resolve, start, or answer is skipped and the next memb
 		{ agentId: 'a', error: 'start a' },
 		{ agentId: 'b', text: 'Answer from b' },
 	]);
-	assert.deepEqual(parent.items.map((item) => item.speaker.id), ['b']);
+	assert.deepEqual(parent.items.filter((item) => item.kind === 'message').map((item) => item.speaker.id), ['b']);
 	assert.equal(sessions.length, 1);
 	assert.equal(result.state.stopReason, 'max-rounds');
+	runner.close();
+	assert.equal(sessions[0].closed, true);
 });
 
 test('a child permission request is refused before its reply is added to the shared room', async () => {
 	const { runner, sessions, parent } = setup({ failures: { a: 'permission' } });
 	await runner.run('Read only, please');
 	assert.equal(sessions[0].items.find((item) => item.kind === 'permission').chosen, 'cancelled');
-	assert.equal(parent.items[0].text, 'Read-only reply');
+	assert.equal(parent.items.find((item) => item.kind === 'message')?.text, 'Read-only reply');
+});
+
+test('members without an advertised read-only mode are skipped', async () => {
+	const { runner, parent, sessions } = setup({ noReadOnlyMode: true });
+	const result = await runner.run('Only discuss, without making changes');
+	assert.deepEqual(result.replies.map(({ error }) => error), ['Agent does not expose a read-only mode', 'Agent does not expose a read-only mode']);
+	assert.equal(parent.items.some((item) => item.kind === 'message'), false);
+	assert.equal(sessions.every((session) => session.closed), true);
 });
 
 test('cancel stops the active child and scheduler, then marks the parent idle', async () => {
@@ -169,7 +183,7 @@ test('cancel stops the active child and scheduler, then marks the parent idle', 
 	assert.equal(sessions[0].cancelled, true);
 	assert.equal(result.state.stopReason, 'manual');
 	assert.deepEqual(parent.states, ['running', 'idle']);
-	assert.deepEqual(parent.items, []);
+	assert.deepEqual(parent.items.map((item) => item.kind), ['user']);
 });
 
 test('cancel during child startup does not wait for the launcher and closes a late session', async () => {
@@ -206,4 +220,44 @@ test('concurrent run calls do not start duplicate room cycles', async () => {
 	await waitFor(() => sessions[0]);
 	runner.cancel();
 	await first;
+});
+
+test('an author message added during a turn is visible to the next speaker', async () => {
+	let release;
+	let didPrompt = false;
+	const promptTexts = [];
+	const firstReply = new Promise((resolve) => { release = resolve; });
+	const { runner, parent } = setup({ startSession: (agent) => ({
+		agent,
+		state: 'idle',
+		items: [],
+		listeners: new Set(),
+		configOptions: [{ id: 'mode', category: 'mode', type: 'select', currentValue: 'read-only', options: [{ value: 'read-only', name: 'Read only' }] }],
+		subscribe(listener) { this.listeners.add(listener); listener({ type: 'all' }); return () => this.listeners.delete(listener); },
+		prompt(text) {
+			didPrompt = true;
+			promptTexts.push(text);
+			this.promptText = text;
+			this.state = 'running';
+			this.user = { kind: 'user', id: `u-${agent.id}`, text, turn: { startedAt: Date.now() } };
+			this.items.push(this.user);
+			for (const listener of this.listeners) listener({ type: 'session' });
+			if (agent.id === 'a') void firstReply.then((answer) => this.finish(answer));
+			else queueMicrotask(() => this.finish('Second answer'));
+		},
+		finish(text) {
+			this.user.turn = { ...this.user.turn, endedAt: Date.now(), ended: 'done' };
+			this.items.push({ kind: 'message', id: `m-${agent.id}`, text });
+			this.state = 'idle';
+			for (const listener of this.listeners) listener({ type: 'session' });
+		},
+		configure: async () => {}, cancel() { this.state = 'idle'; }, close() {},
+	}) });
+	const running = runner.run('Initial question');
+	await waitFor(() => didPrompt);
+	runner.enqueue('One more point to consider');
+	release('First answer');
+	await running;
+	assert.match(promptTexts[1], /One more point/u);
+	runner.close();
 });

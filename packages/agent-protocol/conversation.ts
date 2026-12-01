@@ -59,6 +59,8 @@ export type Conversation = {
 	forkOrigin?: ForkOrigin;
 	/** A conversation a delegated task runs in (a 子 AI's): the conversation it was delegated from, the task. */
 	delegatedFrom?: DelegatedFrom;
+	/** Members and turn state of a shared multi-Agent room. */
+	groupChat?: { members: Array<{ id: string; name: string }>; maxRounds: number; round: number; currentAgentId: string | null; roomState: 'waiting' | 'running' | 'stopped' };
 };
 
 export type ForkOrigin = { conversationId: string; itemId: string };
@@ -127,6 +129,7 @@ export type ConversationRecord = {
 	goal?: ConversationGoal;
 	forkOrigin?: ForkOrigin;
 	delegatedFrom?: DelegatedFrom;
+	groupChat?: { members: Array<{ id: string; name: string }>; maxRounds: number; round: number; currentAgentId: string | null; roomState: 'waiting' | 'running' | 'stopped' };
 	restarts?: number[];
 	imported?: { from: ImportableSession['source']; session: string; model: string | null };
 	queuedPrompts?: QueuedPrompt[];
@@ -165,7 +168,7 @@ export type ConversationItem =
 	 */
 	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
-	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number }
+	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number; speaker?: { id: string; name: string } }
 	/** A file the agent published for download, stored beside the conversation. */
 	| { kind: 'attachment'; id: string; name: string; size: number }
 	// When it began and was over (ms; said since 2026-11-30): how long it thought.

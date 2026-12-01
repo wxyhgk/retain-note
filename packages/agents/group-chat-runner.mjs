@@ -13,6 +13,7 @@ export class GroupChatRunner {
 	#running = null;
 	#controller = null;
 	#activeSession = null;
+	#sessions = new Map();
 	#closed = false;
 
 	/**
@@ -34,19 +35,37 @@ export class GroupChatRunner {
 		this.turnTimeoutMs = turnTimeoutMs;
 	}
 
+	get isRunning() {
+		return this.#running !== null;
+	}
+
 	/** Runs until the scheduler stops, or cancellation is requested. Concurrent calls share one run. */
 	run(prompt) {
 		if (this.#closed) return Promise.reject(new Error('Group chat is closed'));
 		if (typeof prompt !== 'string' || !prompt.trim()) return Promise.reject(new TypeError('Group chat prompt must be non-empty text'));
-		if (this.#running) return this.#running;
+		if (this.#running) {
+			this.enqueue(prompt);
+			return this.#running;
+		}
+		this.#addUser(prompt);
+		this.#publishState();
 		this.#controller = new AbortController();
 		this.#running = this.#run(prompt, this.#controller.signal).finally(() => {
 			this.#running = null;
 			this.#controller = null;
 			this.#activeSession = null;
+			for (const session of this.#sessions.values()) session.close?.();
+			this.#sessions.clear();
 			this.parentSession.setExternalState('idle');
+			this.#publishState();
 		});
 		return this.#running;
+	}
+
+	enqueue(prompt) {
+		if (typeof prompt !== 'string' || !prompt.trim()) throw new TypeError('Group chat prompt must be non-empty text');
+		this.#addUser(prompt);
+		return true;
 	}
 
 	cancel() {
@@ -54,13 +73,15 @@ export class GroupChatRunner {
 		this.#controller.abort(new Error('Group chat cancelled'));
 		this.#activeSession?.cancel?.();
 		this.scheduler.stop();
+		this.#publishState();
 		return true;
 	}
 
 	close() {
 		this.#closed = true;
 		this.cancel();
-		this.#activeSession?.close?.();
+		for (const session of this.#sessions.values()) session.close?.();
+		this.#sessions.clear();
 	}
 
 	async #run(prompt, signal) {
@@ -70,24 +91,26 @@ export class GroupChatRunner {
 		if (state.state !== 'running') state = this.scheduler.userMessage();
 		if (state.state !== 'running') return { replies, state };
 
-		const transcript = [{ speaker: 'user', text: prompt.trim() }];
 		while (this.scheduler.snapshot().state === 'running' && !signal.aborted) {
 			const agentId = this.scheduler.currentAgentId;
 			if (!agentId) break;
-			let session = null;
+			let session = this.#sessions.get(agentId) ?? null;
 			try {
 				const agent = await withAbort(Promise.resolve().then(() => this.resolveAgent(agentId)), signal);
 				if (signal.aborted) break;
-				session = await withAbort(Promise.resolve().then(() => this.startSession(agent, {
-					env: { [READ_ONLY_ENV]: '1' },
-					listed: false,
-					readOnly: true,
-					signal,
-				})), signal, (lateSession) => lateSession?.close?.());
+				if (!session) {
+					session = await withAbort(Promise.resolve().then(() => this.startSession(agent, {
+						env: { [READ_ONLY_ENV]: '1' },
+						listed: false,
+						readOnly: true,
+						signal,
+					})), signal, (lateSession) => lateSession?.close?.());
+					this.#sessions.set(agentId, session);
+				}
 				if (signal.aborted) break;
 				this.#activeSession = session;
-				await ensureReadOnlyMode(session);
-				const response = await runTurn(session, roomPrompt(transcript, agent), {
+				await ensureReadOnlyMode(session, agentId);
+				const response = await runTurn(session, roomPrompt(this.parentSession.items, agent), {
 					signal,
 					timeoutMs: this.turnTimeoutMs,
 				});
@@ -100,36 +123,57 @@ export class GroupChatRunner {
 					speaker: { id: agentId, name: String(agent.name ?? agentId) },
 					text: clean,
 				});
-				transcript.push({ speaker: String(agent.name ?? agentId), text: clean });
 				replies.push({ agentId, text: clean });
 				this.scheduler.finishTurn(agentId);
+				this.#publishState();
 			} catch (error) {
 				if (signal.aborted) break;
+				if (session) {
+					this.#sessions.delete(agentId);
+					if (this.#activeSession === session) this.#activeSession = null;
+					session.close?.();
+				}
 				this.scheduler.finishTurn(agentId, { skip: true });
+				this.#publishState();
 				replies.push({ agentId, error: error instanceof Error ? error.message : String(error) });
 			} finally {
 				if (this.#activeSession === session) this.#activeSession = null;
-				session?.close?.();
 			}
 		}
 		if (signal.aborted) this.scheduler.stop();
 		return { replies, state: this.scheduler.snapshot() };
 	}
-}
 
-async function ensureReadOnlyMode(session) {
-	const mode = (session.configOptions ?? []).find((option) => option.category === 'mode' && option.type === 'select');
-	if (!mode) return;
-	const choices = (mode.options ?? []).flatMap((option) => Array.isArray(option.options) ? option.options : [option]);
-	const readonly = choices.find((choice) => ['plan', 'read-only'].includes(choice.value));
-	if (readonly && mode.currentValue !== readonly.value) {
-		if (typeof session.configure !== 'function') throw new Error('Agent session cannot enter read-only mode');
-		await session.configure(mode.id, readonly.value);
+	#publishState() {
+		const state = this.scheduler.snapshot();
+		this.parentSession.setGroupChat({
+			...this.parentSession.groupChat,
+			round: state.round,
+			currentAgentId: state.currentAgentId,
+			roomState: state.state,
+		});
+	}
+
+	#addUser(text) {
+		this.parentSession.addItem({ kind: 'user', id: randomUUID(), text: text.trim(), context: { article: null, selection: null, mentions: [] } });
 	}
 }
 
-function roomPrompt(transcript, agent) {
-	const room = transcript.map(({ speaker, text }) => `${speaker}:\n${text}`).join('\n\n');
+async function ensureReadOnlyMode(session, agentId) {
+	if (agentId === 'pi') return;
+	const mode = (session.configOptions ?? []).find((option) => option.category === 'mode' && option.type === 'select');
+	if (!mode) throw new Error('Agent does not expose a read-only mode');
+	const choices = (mode.options ?? []).flatMap((option) => Array.isArray(option.options) ? option.options : [option]);
+	const readonly = choices.find((choice) => ['plan', 'read-only'].includes(choice.value));
+	if (!readonly) throw new Error('Agent does not expose a read-only mode');
+	if (mode.currentValue === readonly.value) return;
+	if (typeof session.configure !== 'function') throw new Error('Agent session cannot enter read-only mode');
+	await session.configure(mode.id, readonly.value);
+}
+
+function roomPrompt(items, agent) {
+	const transcript = items.filter((item) => (item.kind === 'user' || item.kind === 'message') && typeof item.text === 'string').slice(-40);
+	const room = transcript.map((item) => `${item.speaker?.name ?? (item.kind === 'user' ? '作者' : agent.name ?? agent.id)}:\n${item.text}`).join('\n\n');
 	return `你是群聊「${String(agent.name ?? agent.id)}」的参与者。请阅读完整群聊记录，给出你自己的回应。你只能阅读和发言，不能修改文件、运行会改变状态的工具，遇到权限请求必须拒绝。请只回复本轮要发到群聊里的内容。\n\n${room}`; // i18n-ignore: Agent prompt
 }
 

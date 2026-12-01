@@ -1,7 +1,7 @@
-import { useEffect, useMemo, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, type LucideIcon } from 'lucide-react';
+import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { useStore, type Store } from '../../common/store';
@@ -16,7 +16,7 @@ import { FoldMenu } from './AnswerFold';
 import type { FoldLevel } from '../answer-fold';
 import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 
 /** The conversation's title (the whole of it on hover), and the AI it is with. */
 function Title({ state }: { state: PanelState }) {
@@ -27,7 +27,13 @@ function Title({ state }: { state: PanelState }) {
 			<span className="ai-title" title={title}>
 				{title}
 			</span>
-			<span className="ai-where">{state.conversation?.service ?? ''}</span>
+			<span className="ai-where">
+				{state.conversation?.groupChat
+					? state.conversation.groupChat.roomState === 'running'
+						? t('群聊 · 第 {round} 轮 · {agent} 发言', { round: state.conversation.groupChat.round, agent: state.agents.find((agent) => agent.id === state.conversation?.groupChat?.currentAgentId)?.name ?? '' })
+						: t('群聊 · {count} 个 AI', { count: state.conversation.groupChat.members.length })
+					: state.conversation?.service ?? ''}
+			</span>
 		</>
 	);
 }
@@ -37,6 +43,7 @@ function Title({ state }: { state: PanelState }) {
  * where it is shown under ··· (显示方式 ›), the bar being the window's.
  */
 function Actions({ state, actions, whole = false }: { state: PanelState; actions: PanelActions; whole?: boolean }) {
+	const [groupMembers, setGroupMembers] = useState<string[]>([]);
 	const button = (label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
 		<button type="button" title={hint} aria-label={label} onClick={onClick}>
 			<Icon aria-hidden />
@@ -55,6 +62,25 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 					</button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44">
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>
+							<UsersRound aria-hidden />
+							{t('新建群聊')}
+						</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent className="ai-toolbar-menu min-w-52">
+							<DropdownMenuLabel>{t('依次发言，最多 4 个 AI')}</DropdownMenuLabel>
+							{state.agents.map((agent) => {
+								const checked = groupMembers.includes(agent.id);
+								return <DropdownMenuCheckboxItem key={agent.id} checked={checked} disabled={!checked && groupMembers.length >= 4} onSelect={(event) => event.preventDefault()} onCheckedChange={() => setGroupMembers((current) => checked ? current.filter((id) => id !== agent.id) : [...current, agent.id])}>{agent.name}</DropdownMenuCheckboxItem>;
+							})}
+							<DropdownMenuSeparator />
+							<DropdownMenuItem disabled={groupMembers.length < 2} onSelect={() => { actions.newGroupChat(groupMembers); setGroupMembers([]); }}>
+								<UsersRound aria-hidden />
+								{t('开始群聊（{count} 个）', { count: groupMembers.length })}
+							</DropdownMenuItem>
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
+					<DropdownMenuSeparator />
 					{said && (
 						<DropdownMenuItem onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
 							<NotebookPen aria-hidden />
