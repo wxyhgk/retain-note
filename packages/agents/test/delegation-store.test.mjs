@@ -56,6 +56,38 @@ test('delegation records persist, preserve extension metadata, and update lifecy
 	assert.deepEqual(await reopened.list(created.parentConversationId), [completed]);
 });
 
+test('lifecycle events are append-only, atomic with updates, parent-scoped, and cursor-paginated', async (t) => {
+	const { store } = await fixture(t);
+	const created = await store.create(request());
+	await store.update(created.id, created.parentConversationId, { status: 'running', childConversationId: 'chat-child-1' });
+	await store.update(created.id, created.parentConversationId, { status: 'blocked' });
+	await store.update(created.id, created.parentConversationId, { status: 'running' });
+
+	const newest = await store.listEvents(created.id, created.parentConversationId, { limit: 2 });
+	assert.deepEqual(newest.map((event) => event.action), ['status_changed', 'status_changed']);
+	assert.deepEqual(newest.map((event) => event.id), [5, 4]);
+	const older = await store.listEvents(created.id, created.parentConversationId, { beforeId: newest.at(-1).id, limit: 10 });
+	assert.deepEqual(older.map((event) => event.id), [3, 2, 1]);
+	assert.deepEqual((await store.listEvents(created.id, 'another-parent')), []);
+
+	const saved = await store.listEvents(created.id);
+	assert.deepEqual(saved.map((event) => event.toStatus), ['running', 'blocked', 'running', 'running', 'queued']);
+	assert.deepEqual(saved.map((event) => event.action), ['status_changed', 'status_changed', 'child_attached', 'status_changed', 'created']);
+});
+
+test('legacy version 1 stores open and migrate on the next write', async (t) => {
+	const { file, store } = await fixture(t);
+	const record = await store.create(request());
+	const running = await store.update(record.id, record.parentConversationId, { status: 'running', childConversationId: 'chat-child-1' });
+	await writeFile(file, JSON.stringify({ version: 1, records: [running] }));
+	const reopened = new DelegationStore(file);
+	assert.deepEqual(await reopened.listEvents(record.id), []);
+	await reopened.update(record.id, record.parentConversationId, { status: 'blocked' });
+	const migrated = JSON.parse(await readFile(file, 'utf8'));
+	assert.equal(migrated.version, 2);
+	assert.deepEqual(migrated.events.map((event) => event.action), ['status_changed']);
+});
+
 test('creation is idempotent within a parent and rejects a reused key for different work', async (t) => {
 	const { store } = await fixture(t);
 	const created = await store.create(request());
