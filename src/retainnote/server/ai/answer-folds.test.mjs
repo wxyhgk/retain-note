@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { AnswerFolds, askCheap, cheapReady } from './answer-folds.mjs';
+import { AnswerFolds } from './answer-folds.mjs';
 
 /** A long answer: four paragraphs of Chinese, a formula between them. */
 const ANSWER = [
@@ -115,22 +115,4 @@ test('the answer changed since it was folded: asked again', async (t) => {
 	items[0].text = `${ANSWER}\n\n补充一段新的内容。这一段说的是别的事。`;
 	await folds.fold('chat-1', 'm1');
 	assert.equal(asked.length, 2);
-});
-
-test('the cheap model (askCheap, cheapReady as feat/cheap-model-choice has them): none without a key, none but this machine’s in tests; asked by Anthropic’s API', async (t) => {
-	assert.equal(cheapReady({}).why, 'no-key');
-	const keyed = { panelModels: { services: { deepseek: { apiKey: 'sk-x' } } } };
-	assert.equal(cheapReady(keyed).ready, true);
-	assert.equal(cheapReady(keyed, { localOnly: true }).why, 'not-local');
-	await assert.rejects(askCheap({}, { system: 's', content: 'c' }), { statusCode: 409, why: 'no-key' });
-	const told = [];
-	const fetch = async (url, init) => {
-		told.push([url, JSON.parse(init.body)]);
-		return new Response(JSON.stringify({ content: [{ type: 'text', text: '好的：{"a": 1}' }] }), { status: 200 });
-	};
-	const local = { panelModels: { services: { deepseek: { apiKey: 'sk-x', baseUrl: 'http://127.0.0.1:9' } } } };
-	assert.equal(await askCheap(local, { system: 's', content: 'c', localOnly: true, fetch }), '好的：{"a": 1}');
-	assert.deepEqual(await askCheap(local, { system: 's', content: 'c', json: true, fetch }), { a: 1 });
-	assert.equal(told[0][0], 'http://127.0.0.1:9/v1/messages');
-	assert.equal(told[0][1].system, 's');
 });

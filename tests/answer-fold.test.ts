@@ -302,3 +302,20 @@ describe('our answers: Chinese, formulas, the plugins’ blocks, callouts, pleas
 		assert.equal(worthFolding(short, fold(short, 5).text), false);
 	});
 });
+
+describe('what a fold’s blocks stand for (their handles drag and copy it)', () => {
+	test('each block of a fold by its first line, in order, with the block as written: never the fold’s …', () => {
+		const md = '第一段先说要点。再解释一句。\n\n- **甲**：第一项的要点。细节。\n  - 子项。\n- **乙**：第二项。\n\n```python\nprint(1)\n```';
+		const brief = fold(md, 3);
+		assert.deepEqual(brief.originals, [
+			{ folded: '第一段先说要点。…', original: '第一段先说要点。再解释一句。' },
+			{ folded: '- **甲**：第一项的要点。…', original: '- **甲**：第一项的要点。细节。\n  - 子项。' },
+			{ folded: '- **乙**：第二项。', original: '- **乙**：第二项。' },
+			{ folded: '```python\nprint(1)\n```', original: '```python\nprint(1)\n```' },
+		]);
+		assert.equal(fold(md, 4).originals!.at(-1)!.folded, '`⋯ 代码 1 行`');
+		assert.equal(fold(md, 4).originals!.at(-1)!.original, '```python\nprint(1)\n```');
+		// 一句话: the line stands for the whole answer.
+		assert.equal(fold(md, 5).originals![0]!.original, md);
+	});
+});

@@ -1,16 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { foldAnswer, type AnswerFoldReply } from '../../api/answer-fold';
+import { foldAnswer, keptAnswerFolds, type AnswerFoldReply } from '../../api/answer-fold';
+import { openSettings } from '../../shell/dialogs/ask';
 import { keep, kept } from '../../common/kept';
 import type { FoldLevel } from '../answer-fold';
 import type { ModelFold } from '../answer-fold-model';
 
 /**
  * 回答折叠 (after TextFold, Apache-2.0: THIRD_PARTY_NOTICES.md), what the panel keeps of it: the level every answer is
- * read at (one for all, kept in this browser, 全文 until the author picks another; ⌥1–⌥5 or the menu by the input), the
+ * read at (one for all, kept in this browser, 全文 until the author picks another; ⌥1–⌥5 or the panel's ⋯ menu), the
  * answers opened whole (展开全文: that one only, till the level changes), and what the cheap model said of each answer
- * asked of it (answer-folds.mjs; once an answer, kept with the conversation on the server).
+ * it was asked of (AI 折得更准, clicked; answer-folds.mjs: kept with the conversation on the server, read from there).
  */
 
 const KEY = 'retainnote.ai.foldLevel';
@@ -85,35 +86,59 @@ export function setOpened(id: string, open: boolean): void {
 	changed();
 }
 
+/** The folds kept for each conversation (read once, as one of its answers is first read folded). */
+const keptFolds = new Map<string, Record<string, ModelFold> | 'reading'>();
+
 /**
- * What the cheap model said of an answer (`want`: it is read folded, and long enough): asked once (the server keeps it),
- * meanwhile `asking`; none to ask, or it failed: `why`.
+ * What the cheap model said of an answer: kept from before (read as an answer of the conversation is first read
+ * folded: `want`), or asked now (askModelFold); meanwhile `asking`; none to ask, or it failed: `why` (`error`).
  */
-export function useModelFold(conversation: string | undefined, item: string, want: boolean): { fold: ModelFold | null; asking: boolean; why: AnswerFoldReply['why'] } {
+export function useModelFold(conversation: string | undefined, item: string, want: boolean): { fold: ModelFold | null; asking: boolean; why: AnswerFoldReply['why']; error?: string } {
 	useSyncExternalStore(subscribe, () => version);
-	const key = `${conversation}/${item}`;
-	const got = conversation ? asked.get(key) : undefined;
-	if (want && conversation && !got && !noModel) {
-		asked.set(key, { asking: true });
-		// Asked after this drawing (not while React draws).
+	if (!conversation) return { fold: null, asking: false, why: '' };
+	const folds = keptFolds.get(conversation);
+	if (want && folds === undefined) {
+		keptFolds.set(conversation, 'reading');
+		// Read after this drawing (not while React draws).
 		queueMicrotask(() => {
-			foldAnswer(conversation, item)
-				.then((reply) => {
-					if (reply.why === 'no-model' || reply.why === 'off') noModel = reply.why;
-					asked.set(key, reply);
-				})
-				// Not reached, refused (still being written): asked again when it is next drawn folded.
-				.catch(() => asked.delete(key))
+			keptAnswerFolds(conversation)
+				.then((reply) => keptFolds.set(conversation, reply.folds ?? {}))
+				.catch(() => keptFolds.delete(conversation))
 				.finally(changed);
 		});
-		return { fold: null, asking: true, why: '' };
 	}
-	if (!got) return { fold: null, asking: false, why: noModel };
-	if ('asking' in got) return { fold: null, asking: true, why: '' };
-	return { fold: got.fold, asking: false, why: got.why };
+	const got = asked.get(`${conversation}/${item}`);
+	if (got && 'asking' in got) return { fold: null, asking: true, why: '' };
+	if (got?.fold) return { fold: got.fold, asking: false, why: '' };
+	const was = folds && folds !== 'reading' ? folds[item] : undefined;
+	if (was) return { fold: was, asking: false, why: '' };
+	return got ? { fold: null, asking: false, why: got.why, error: got.error } : { fold: null, asking: false, why: '' };
 }
 
-/** Why no answer is folded by a model, once known: `no-model` (none set up: the menu says where), `off`. */
+/**
+ * AI 折得更准, clicked under an answer: the cheap model asked to fold it (once: kept with the conversation). None set
+ * up: 设置 › 自动帮你做, at its card of the cheap model, instead.
+ */
+export function askModelFold(conversation: string, item: string): void {
+	if (noModel === 'no-model') {
+		openSettings('auto', 'cheap-model');
+		return;
+	}
+	const key = `${conversation}/${item}`;
+	if (asked.get(key) && 'asking' in asked.get(key)!) return;
+	asked.set(key, { asking: true });
+	changed();
+	foldAnswer(conversation, item)
+		.then((reply) => {
+			asked.set(key, reply);
+			if (reply.why === 'no-model' || reply.why === 'off') noModel = reply.why;
+			if (reply.why === 'no-model') openSettings('auto', 'cheap-model');
+		})
+		.catch((error: unknown) => asked.set(key, { fold: null, why: 'failed', error: error instanceof Error ? error.message : String(error) }))
+		.finally(changed);
+}
+
+/** Why no answer is folded by a model, once known: `no-model` (none set up), `off` (turned off). */
 export function useNoModel(): '' | 'no-model' | 'off' {
 	return useSyncExternalStore(subscribe, () => noModel);
 }

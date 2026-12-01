@@ -608,9 +608,9 @@ This product includes software developed at Vetta (https://www.openvetta.com).
 | `src/retainnote/ai/answer-fold.ts`（切块、断句、`worthFolding`、五个层级；中文的「最像结论的一句」、按标点在字数预算内截要点、主题、目录行和脚注、开头的虚词和序数） | `plugins/textfold/hooks/fold.ts`（搬过来改的：切块换成我们自己的 Markdown 解析）、`textfold/ladder.py`（`local`、`_claim_sentence`、`cjk_takeaway`、`cjk_topic_span`、`is_apparatus`、`head_words`、`BUDGET`、`CJK_BUDGET`，用 TypeScript 重写） |
 | `tests/answer-fold.test.ts` | `plugins/textfold/tests/fold.test.ts`（层级换成我们的）、`tests/test_cjk.py` |
 | `src/retainnote/ai/answer-fold-model.ts`、`src/retainnote/server/ai/answer-folds.mjs`（问便宜的模型：每段编号的句子、要回的 JSON、提示词里的规则；读回来的检查） | `textfold/ladder.py`（`prompt_for`、`SCHEMA`、`assemble`、`clean`、`locate`，用 TypeScript 重写，从论文的一节改成 AI 的一条回答） |
-| `src/retainnote/ai/panel/AnswerFold.tsx`、`answer-fold-state.ts`、`ai-panel.css` 的 `.ai-fold-*`（回答下面一行「层级 · 多少字 · 展开全文」、输入框旁的层级菜单、⌥1–⌥5） | `plugins/textfold/hooks/register.tsx`（回答下面的那行、提示框上方的层级行）、`plugins/pi-textfold/extension/level.ts`（Alt+1…5，只借做法） |
+| `src/retainnote/ai/panel/AnswerFold.tsx`、`answer-fold-state.ts`、`ai-panel.css` 的 `.ai-fold-*`（回答下面一行「层级 · 多少字 · 展开全文」、⋯ 菜单里的层级、⌥1–⌥5） | `plugins/textfold/hooks/register.tsx`（回答下面的那行、提示框上方的层级行）、`plugins/pi-textfold/extension/level.ts`（Alt+1…5，只借做法） |
 | `src/retainnote/ai/answer-fold-model.ts`、`src/retainnote/server/ai/answer-folds.mjs`（问便宜模型：每段编号的句子、要回的 JSON、提示词里的规则；读回来的检查） | `textfold/ladder.py`（`prompt_for`、`SCHEMA`、`assemble`、`clean`、`locate`，用 TypeScript 重写，从论文的一节改成 AI 的一条回答） |
-| `src/retainnote/ai/panel/AnswerFold.tsx`、`answer-fold-state.ts`、`ai-panel.css` 的 `.ai-fold-*`（回答下面一行「层级 · 多少字 · 展开全文」、输入框旁的层级菜单、⌥1–⌥5） | `plugins/textfold/hooks/register.tsx`（回答下面的那行、提示框上方的层级行）、`plugins/pi-textfold/extension/level.ts`（Alt+1…5，只借做法） |
+| `src/retainnote/ai/panel/AnswerFold.tsx`、`answer-fold-state.ts`、`ai-panel.css` 的 `.ai-fold-*`（回答下面一行「层级 · 多少字 · 展开全文」、⋯ 菜单里的层级、⌥1–⌥5） | `plugins/textfold/hooks/register.tsx`（回答下面的那行、提示框上方的层级行）、`plugins/pi-textfold/extension/level.ts`（Alt+1…5，只借做法） |
 
 TextFold 的 NOTICE：
 

@@ -27,7 +27,13 @@ export const FOLD_LEVELS: readonly FoldLevel[] = [1, 2, 3, 4, 5];
 /** Where a fold came from: `rule`, these rules on the answer's own sentences; `model`, a second model asked. */
 export type FoldSource = 'rule' | 'model';
 /** A fold of an answer: its Markdown, how many words the answer has and the fold shows, where it came from. */
-export type Folded = { text: string; total: number; shown: number; source: FoldSource; model?: string };
+/**
+ * A fold of an answer: its Markdown, how many words the answer has and the fold shows, where it came from; `originals`,
+ * each block of it (as the panel cuts it into blocks: a paragraph, an item, a code block's line…) by its first line, in
+ * order, with what it stands for as written (what its handle drags, copies, puts in the page: never the fold's …).
+ */
+export type Folded = { text: string; total: number; shown: number; source: FoldSource; model?: string; originals?: Original[] };
+export type Original = { folded: string; original: string };
 
 // ——— Blocks and units ———
 
@@ -48,6 +54,8 @@ export type Unit = {
 	indent: string;
 	callout: string | null;
 	more: boolean;
+	/** What it is as written (an item: with its marker and what is nested in it). */
+	source: string;
 };
 
 type Positioned = { position?: { start: { offset?: number; column: number }; end: { offset?: number } } };
@@ -126,15 +134,15 @@ export function unitsOf(bs: Block[], markdown: string): Unit[] {
 			const indent = ' '.repeat(Math.max(0, (item.position?.start.column ?? 1) - 1));
 			const text = first?.type === 'paragraph' ? joinLines(sourceOf(markdown, first).split('\n')) : '';
 			const more = item.children.some((child) => child !== first && child.type !== 'list') || (first !== undefined && first.type !== 'paragraph');
-			add({ block, kind: 'item', sentences: sentencesOf(text), depth, marker, indent, callout: null, more });
+			add({ block, kind: 'item', sentences: sentencesOf(text), depth, marker, indent, callout: null, more, source: sourceOf(markdown, item).trim() });
 			for (const child of item.children) if (child.type === 'list') items(child, block, depth + 1);
 		}
 	};
 	bs.forEach((b, block) => {
-		if (b.kind === 'para') add({ block, kind: 'para', sentences: sentencesOf(joinLines(b.source.split('\n'))), depth: 0, marker: '', indent: '', callout: null, more: false });
+		if (b.kind === 'para') add({ block, kind: 'para', sentences: sentencesOf(joinLines(b.source.split('\n'))), depth: 0, marker: '', indent: '', callout: null, more: false, source: b.source.trim() });
 		else if (b.kind === 'quote') {
 			const { callout, text } = quoteParts(b.source);
-			add({ block, kind: 'quote', sentences: sentencesOf(text), depth: 0, marker: '', indent: '', callout, more: false });
+			add({ block, kind: 'quote', sentences: sentencesOf(text), depth: 0, marker: '', indent: '', callout, more: false, source: b.source.trim() });
 		} else if (b.kind === 'list') items(b.node as List, block, 0);
 	});
 	politeness(units);
@@ -677,6 +685,12 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 	if (level <= 1) return { text: cut.markdown, shown: total, ...base, source: 'rule' };
 	const out: string[] = [];
 	const kept: string[] = [];
+	const originals: Original[] = [];
+	/** `folded` put out, standing for `original`. */
+	const put = (folded: string, original: string) => {
+		out.push(folded);
+		originals.push({ folded, original });
+	};
 	const byBlock = new Map<number, Unit[]>();
 	for (const unit of cut.units) byBlock.set(unit.block, [...(byBlock.get(unit.block) ?? []), unit]);
 	const said = (unit: Unit): string | null => {
@@ -686,11 +700,12 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 		return text ? text + (hidden ? more(text) : '') : null;
 	};
 	if (level >= 5) {
-		if (ladder.gist) out.push(ladder.gist);
+		// The answer in a line, and what it is about: each standing for the whole answer.
+		if (ladder.gist) put(ladder.gist, cut.markdown.trim());
 		const headings = cut.blocks.filter((b) => b.kind === 'heading').map((b) => headingText(b.source)).filter(Boolean);
 		const topics = headings.length >= 2 ? headings : cut.units.filter((unit) => unit.depth === 0).map((unit) => ladder.rungs[unit.id]?.topic ?? '').filter(Boolean);
 		const unique = [...new Set(topics)].slice(0, 6);
-		if (unique.length >= (headings.length >= 2 ? 2 : 3)) out.push(t('主题：{topics}', { topics: unique.join(' · ') }));
+		if (unique.length >= (headings.length >= 2 ? 2 : 3)) put(t('主题：{topics}', { topics: unique.join(' · ') }), cut.markdown.trim());
 	} else {
 		cut.blocks.forEach((b, at) => {
 			switch (b.kind) {
@@ -700,19 +715,23 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 				case 'rule':
 					break;
 				case 'heading':
-					out.push(b.source);
+					put(b.source, b.source.trim());
 					break;
 				case 'code':
 				case 'table':
 				case 'picture':
-					out.push(level <= 3 ? b.source : `\`${blockLine(b)}\``);
+					put(level <= 3 ? b.source : `\`${blockLine(b)}\``, b.source.trim());
 					break;
 				case 'list': {
 					const lines = (byBlock.get(at) ?? [])
 						.filter((unit) => level === 2 || unit.depth === 0)
 						.flatMap((unit) => {
 							const words = said(unit);
-							return words === null ? [] : [`${unit.depth ? unit.indent : ''}${unit.marker} ${words}`];
+							if (words === null) return [];
+							const line = `${unit.depth ? unit.indent : ''}${unit.marker} ${words}`;
+							// A top item is a block of its own (its nested ones in it): it stands for the item as written.
+							if (!unit.depth) originals.push({ folded: line, original: unit.source });
+							return [line];
 						});
 					if (lines.length) out.push(lines.join('\n'));
 					break;
@@ -722,8 +741,7 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 					const unit = byBlock.get(at)?.[0];
 					const words = unit && said(unit);
 					if (!unit || !words) break;
-					if (unit.kind === 'quote') out.push(unit.callout ? `> ${unit.callout}\n> ${words}` : `> ${words}`);
-					else out.push(words);
+					put(unit.kind === 'quote' ? (unit.callout ? `> ${unit.callout}\n> ${words}` : `> ${words}`) : words, unit.source);
 					break;
 				}
 			}
@@ -732,7 +750,7 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 	const text = out.join('\n\n');
 	// What is shown of the answer's words: a block's line (⋯ 代码 3 行) is none of them.
 	const shown = words(text.replace(/`⋯ [^`]*`/gu, ''));
-	return { text: kept.length && level < 5 ? `${text}\n\n${kept.join('\n')}` : text, shown, ...base };
+	return { text: kept.length && level < 5 ? `${text}\n\n${kept.join('\n')}` : text, shown, ...base, originals };
 }
 
 /** The answer at a level, by the rules (no model asked). */

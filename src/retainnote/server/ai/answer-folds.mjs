@@ -6,59 +6,23 @@ import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { cutAnswer, MIN_WORDS, words } from '../../ai/answer-fold.ts';
 import { foldPrompt, hashText, parseFold } from '../../ai/answer-fold-model.ts';
-import { askModel, cheapModel } from './cheap-model.mjs';
-import { onThisMachine } from '../on-this-machine.mjs';
+import { askCheap, cheapReady } from './cheap-model.mjs';
 
 /**
  * 回答折叠 by a second model (after TextFold's textfold/ladder.py, Apache-2.0: THIRD_PARTY_NOTICES.md): an AI's answer
  * in the panel folded to its short levels by the cheap model (cheap-model.mjs), asked once an answer, when the author
  * reads at a level below 全文 and the answer is long enough; kept with the conversation (`chats/<id>/ai/answer-folds.json`,
  * by the answer's id, with the model, when, and a hash of the words it folded), read from there after. Never asked: none
- * set up (no DeepSeek key), turned off (`answerFold.model: false` in the settings), or not of this machine in tests; the
+ * set up, turned off (`answerFold.model: false` in the settings), or not of this machine in tests; the
  * panel folds by the rules then (answer-fold.ts), and says so.
  *
- * Asked through `ask` and `ready` (askCheap, cheapReady below), the one place to change when the cheap model can be chosen (another service, or
- * an AI of the panel asked once).
+ * Asked through cheap-model.mjs's askCheap (the cheap model the author chose in 设置 › 自动帮你做: a service, or an AI of
+ * the panel asked once), whether there is one by its cheapReady; both given in its tests.
  */
 
 /** How long the model may take, and how much it may write (a long answer's units: a line or three each). */
 const TIMEOUT = 60_000;
 const MAX_TOKENS = 4000;
-
-/**
- * The cheap model asked once, as feat/cheap-model-choice's `askCheap` (cheap-model.mjs) is: `system`, then `content`,
- * to its words. None to ask: refused (409) with `why` (`no-key`; `not-local`: not this machine's, in tests). Until that
- * is in main, by cheapModel + askModel (DeepSeek's key only); once it is, this and `cheapReady` below are replaced by
- * the import of its own (the one place to change).
- * @param {Record<string, any>} settings
- * @param {{ system: string, content: string, maxTokens?: number, timeout?: number, json?: boolean, localOnly?: boolean, fetch?: typeof fetch }} asked
- */
-export async function askCheap(settings, { system, content, maxTokens = 1024, timeout = 60_000, json = false, localOnly = false, fetch } = /** @type {any} */ ({})) {
-	const ready = cheapReady(settings, { localOnly });
-	const model = cheapModel(settings);
-	if (!ready.ready || !model) throw Object.assign(new Error(t('没有便宜的模型可用')), { statusCode: 409, why: ready.why });
-	const words = await askModel(model, { system, content, maxTokens, timeout, ...(fetch ? { fetch } : {}) });
-	if (!json) return words;
-	const start = words.indexOf('{');
-	const end = words.lastIndexOf('}');
-	try {
-		return JSON.parse(words.slice(start, end + 1));
-	} catch {
-		throw Object.assign(new Error(t('模型的回答里没有 JSON')), { statusCode: 502 });
-	}
-}
-
-/**
- * Whether there is a cheap model to ask, and which (feat/cheap-model-choice's `cheapReady`, the part used here).
- * @param {Record<string, any>} settings
- * @param {{ localOnly?: boolean }} [options]
- */
-export function cheapReady(settings, { localOnly = false } = {}) {
-	const model = cheapModel(settings);
-	if (!model) return { ready: false, model: '', why: 'no-key' };
-	if (localOnly && !onThisMachine(model.baseUrl)) return { ready: false, model: '', why: 'not-local' };
-	return { ready: true, model: model.model, why: '' };
-}
 
 /** Turned off for 回答折叠 (`answerFold.model: false` in the settings): folded by the rules only. */
 const turnedOff = (settings) => Boolean(settings?.answerFold && typeof settings.answerFold === 'object' && settings.answerFold.model === false);

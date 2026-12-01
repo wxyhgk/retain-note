@@ -11,6 +11,7 @@ import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
 import { typeToInput } from './type-to-input';
 import { setFoldLevel } from './answer-fold-state';
+import { FoldMenu } from './AnswerFold';
 import type { FoldLevel } from '../answer-fold';
 import { type PanelActions, type PanelState } from './panel-state';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
@@ -47,6 +48,8 @@ function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions 
 								{t('整理成笔记')}
 							</DropdownMenuItem>
 						)}
+						{/* How folded its answers are read (回答折叠, AnswerFold.tsx; ⌥1–⌥5 too). */}
+						<FoldMenu />
 						<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
 							<Settings2 aria-hidden />
 							{t('设置 › AI')}

@@ -21,7 +21,6 @@ import { Docks } from './Docks';
 import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
-import { FoldMenu } from './AnswerFold';
 import { ownWordsField } from './asked-list';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, waitingAsk, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 
@@ -317,10 +316,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	/** The paperclip's file chooser (hidden: the paperclip opens it). */
 	const fileInput = useRef<HTMLInputElement>(null);
 	/**
-	 * What goes at the first row's right end: the level answers are read at (回答折叠, AnswerFold.tsx); room kept there
-	 * for asking several AIs at once (同时问几个 AI, its choice of AIs and models).
+	 * What goes at the first row's right end: room kept there for asking several AIs at once (同时问几个 AI, its choice
+	 * of AIs and models), none yet.
 	 */
-	const rowEnd: ReactNode[] = [<FoldMenu key="fold" />];
+	const rowEnd: ReactNode[] = [];
 	/**
 	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
 	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
@@ -816,7 +815,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 							</DropdownMenu>
 						)}
 					</div>
-					{/* At the row's right end: the level answers are read at (回答折叠); what is to come there (同时问几个 AI). */}
+					{/* At the row's right end: what is to come there (同时问几个 AI), none yet. */}
 					{rowEnd.length > 0 && <div className="ai-composer-top-end">{rowEnd}</div>}
 				</div>
 				<PromptInput
