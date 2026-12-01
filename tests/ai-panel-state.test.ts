@@ -687,20 +687,26 @@ test('同时问几个 AI: what is said goes to the conversation’s AI and, only
 	} } as unknown as Partial<ConversationApi> });
 	shown = panel;
 	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code' });
-	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus' });
+	// A starred model of an AI chosen besides it (its row: the AI, whatever model is chosen for it).
+	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus', starred: true });
 	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
 	panel.actions.toggleAlso({ agent: 'opencode', name: 'OpenCode' });
 	assert.equal(panel.state().alsoAsk.length, 3);
 	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
 	assert.deepEqual(panel.state().alsoAsk.map((pick) => pick.agent), ['claude', 'claude']);
+	// The model of an AI's row changed: the same pick, not another.
+	panel.actions.alsoModel({ agent: 'claude', name: 'Claude Code', model: 'sonnet', modelName: 'Sonnet' });
+	panel.actions.alsoModel({ agent: 'claude', name: 'Claude Code' });
+	assert.equal(panel.state().alsoAsk.length, 2);
 	panel.actions.type('哪个基组够用？');
 	panel.actions.submit();
 	await settled();
 	assert.equal(panel.named('tellConversation')[0]?.[2], '哪个基组够用？');
 	// Delegated as the author's, only reading, after the conversation's own has it (their card at the end of its turn).
 	assert.deepEqual(delegated, [['c1', [{ id: 'claude' }, { id: 'claude', model: 'opus', modelName: 'Opus' }], '哪个基组够用？', { readOnly: true }, 1]]);
-	// For that message only.
+	// For that message only; kept as 上次.
 	assert.deepEqual(panel.state().alsoAsk, []);
+	assert.deepEqual(panel.state().alsoLast.map((pick) => pick.model ?? ''), ['', 'opus']);
 	panel.actions.type('再问一句');
 	panel.actions.submit();
 	await settled();

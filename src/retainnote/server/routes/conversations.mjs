@@ -11,6 +11,7 @@ import { isClaude, isPi } from '../ai/panel-conversations.mjs';
 import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
+import { followChildSteps } from '../ai/delegation-steps.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { byteRange, resourceContentType } from '../files/file-repository.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
@@ -39,7 +40,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('./index.mjs').RetainNote} retainnote
  */
 export function conversationRoutes(api, { blogRoot, conversations, delegations = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
-	const { used, agents, piModels, startOf, awake } = panel;
+	const { used, agents, piModels, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
 	api.get('/conversations', async () => {
@@ -47,7 +48,8 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		return {
 			// pi first, those turned on in 设置 › AI after it; which ones talk to the services of 设置 › AI (their
 			// models listed by service in the model menu).
-			agents: known.listed.map((agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : 'other' })),
+			// How each is paid for (同时问's 免费 / 按量 / 账号).
+			agents: await Promise.all(known.listed.map(async (agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : 'other', ...(billingOf ? { billing: await billingOf(agent).catch(() => null) } : {}) }))),
 			default: known.default,
 			conversations: await conversations.list(),
 		};
@@ -220,7 +222,8 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		sendEvents(request, response, (send) => {
 			const stop = session.subscribe(send);
 			// Its 子 AI with it (their card), not in a stream of their own: a browser keeps only six to a server.
-			const stopTasks = delegations ? followTasks(delegations, params.id, send) : () => {};
+			// What each is doing (its latest step, the files it changed): from its own conversation, here too.
+			const stopTasks = delegations ? followTasks(delegations, params.id, send, conversations) : () => {};
 			return () => {
 				stop();
 				stopTasks();
@@ -540,25 +543,35 @@ export function openCodeProviderRoutes(api, opencodeCredentials) {
 
 /**
  * The tasks delegated from the conversation `id` told to `send`: all of them (`delegations`), then each as it changes
- * (`delegation`; those that change while all are read, after them). Returns the function that stops.
+ * (`delegation`; those that change while all are read, after them); with `conversations`, what each child is doing
+ * (`delegation-step`, delegation-steps.mjs). Returns the function that stops.
  */
-function followTasks(delegations, id, send) {
+function followTasks(delegations, id, send, conversations = null) {
 	let open = true;
 	let early = [];
+	const steps = conversations?.find ? followChildSteps(conversations, send, { listTasks: (child) => delegations.list(child) }) : null;
 	const stop = delegations.subscribe((delegation) => {
-		if (delegation.parentConversationId !== id || !open) return;
+		if (!open) return;
+		// One its 子 AI gave in turn: only whether it waits for the author, on its 子 AI's row.
+		if (delegation.parentConversationId !== id) return steps?.grandchild(delegation);
 		if (early) early.push(delegation);
-		else send({ type: 'delegation', delegation });
+		else {
+			send({ type: 'delegation', delegation });
+			steps?.see(delegation);
+		}
 	});
 	const listed = (all) => {
 		if (!open) return;
 		send({ type: 'delegations', delegations: all });
 		for (const delegation of early ?? []) send({ type: 'delegation', delegation });
+		// The latest first: those followed (delegation-steps.mjs FOLLOWED_MAX) the latest.
+		for (const delegation of [...all, ...(early ?? [])].sort((one, other) => String(other.createdAt).localeCompare(String(one.createdAt)))) steps?.see(delegation);
 		early = null;
 	};
 	void delegations.list(id).then(listed, () => listed([]));
 	return () => {
 		open = false;
 		stop();
+		steps?.stop();
 	};
 }

@@ -1,6 +1,7 @@
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, ConversationOption, Delegation, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
+import { t } from '@blog/i18n/index.mjs';
 import { follow } from './events.ts';
-import { jsonOptions, request } from './http.ts';
+import { jsonOptions, request, RetainNoteApiError } from './http.ts';
 
 /**
  * The AI panel (server/routes/conversations.mjs): its AIs, its conversations, what is said in them, their services and
@@ -64,7 +65,7 @@ export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 const conversationApi = (id: string, action = '') => `/api/retainnote/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 /** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
-export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other' }>; default: string; conversations: Conversation[] }> {
+export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations');
 }
 
@@ -208,6 +209,19 @@ export function cancelDelegation(id: string, task: string): Promise<Delegation> 
 }
 
 /** A paid AI an AI delegated to: the author's yes (同意). */
+/**
+ * A 子 AI that failed tried again: the same task, AI and model delegated anew (the new task says `retryOf`). Not there
+ * (a server before it): null, the caller delegates it itself.
+ */
+export async function retryDelegation(id: string, task: string): Promise<Delegation | null> {
+	try {
+		return await request<Delegation>(conversationApi(id, `delegations/${encodeURIComponent(task)}/retry`), jsonOptions('POST', {}));
+	} catch (error) {
+		if (error instanceof RetainNoteApiError && error.status === 404 && error.message === t('RetainNote API 不存在')) return null;
+		throw error;
+	}
+}
+
 export function approveDelegation(id: string, task: string): Promise<Delegation> {
 	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/approve`), jsonOptions('POST', {}));
 }

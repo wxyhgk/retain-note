@@ -15,6 +15,7 @@ import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 import { settingsCardOf } from './troubles.ts';
+import { latestTries } from './team.ts';
 import { conversationDigest, makeConversationDigest } from '../../api/digest.ts';
 import type { Layout } from '../../common/layout-menu.ts';
 
@@ -58,6 +59,31 @@ async function fitted(file: Blob): Promise<Blob> {
 
 const CONVERSATION_KEY = 'retainnote.ai.conversation';
 const SHELL_SANDBOX_KEY = 'retainnote.ai.pi-shell-sandbox';
+/** The AIs asked too last time (同时问's 上次), on this computer. */
+const ALSO_LAST_KEY = 'retainnote.ai.also-last';
+
+/** 同时问's 上次, as kept (what does not read as picks, none). */
+export function readAlsoLast(storage: ChoiceStorage): AlsoPick[] {
+	try {
+		const kept = JSON.parse(storage.get(ALSO_LAST_KEY) ?? '[]') as unknown;
+		return Array.isArray(kept) ? kept.filter((pick): pick is AlsoPick => typeof pick?.agent === 'string' && typeof pick?.name === 'string').slice(0, 3) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** The models each AI has, as its latest conversation's model option lists them (none known: not listed). */
+export function modelsByAgent(conversations: Conversation[]): Record<string, Array<{ value: string; name: string }>> {
+	const found: Record<string, Array<{ value: string; name: string }>> = {};
+	const latest = [...conversations].sort((one, other) => String(other.updated).localeCompare(String(one.updated)));
+	for (const conversation of latest) {
+		if (found[conversation.agent.id]) continue;
+		const model = conversation.configOptions?.find((option) => option.category === 'model' && option.type === 'select');
+		const choices = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
+		if (choices.length) found[conversation.agent.id] = choices;
+	}
+	return found;
+}
 /** The options the author chooses (the model menu, the bars): who decides, which model, how hard it thinks. */
 const SHOWN_OPTIONS = ['mode', 'model', 'thought_level'];
 /** Whether what was queued can be said in between (插话): words only, nothing that goes with them (nor a selection in the article). */
@@ -132,6 +158,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		delegations: [],
 		comparing: null,
 		alsoAsk: [],
+		alsoLast: readAlsoLast(services.storage),
+		agentModels: {},
+		delegationSteps: {},
+		retriedFrom: {},
+		retrying: [],
 	});
 	const get = store.get;
 	const set = store.set;
@@ -193,6 +224,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const known = await api.listConversations();
 			const chosen = remembered(AGENT_KEY);
 			const agents = known.agents;
+			set({ agentModels: modelsByAgent(known.conversations) });
 			set({ agents, agent: agents.some((agent) => agent.id === chosen) ? chosen! : agents.some((agent) => agent.id === known.default) ? known.default : (agents[0]?.id ?? '') });
 			if (!agents.length) {
 				say(t('没有能在面板里用的 AI'));
@@ -280,7 +312,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [], comparing: null });
+		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [], comparing: null, delegationSteps: {}, retrying: [] });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -308,6 +340,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// Its 子 AI (their card): kept apart from what was said.
 		if (event.type === 'delegations' || event.type === 'delegation') {
 			set({ delegations: event.type === 'delegations' ? event.delegations : withDelegation(get().delegations, event.delegation) });
+			return;
+		}
+		// What one of them is doing (its latest step, the files it changed).
+		if (event.type === 'delegation-step') {
+			const { type: _type, id, ...step } = event;
+			set({ delegationSteps: { ...get().delegationSteps, [id]: step } });
 			return;
 		}
 		if (event.type !== 'append') flushPieces();
@@ -437,6 +475,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
 		const also = get().alsoAsk;
+		if (also.length) {
+			remember(ALSO_LAST_KEY, JSON.stringify(also));
+			set({ alsoLast: also });
+		}
 		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
@@ -638,8 +680,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	/** What a turn changed put back (`paths`, or all of it); those changed again since, asked about first. */
-	async function undoChanges(item: string, paths: string[] | null): Promise<void> {
-		const shown = get().conversation;
+	async function undoChanges(item: string, paths: string[] | null, of?: string): Promise<void> {
+		const shown = of ? { id: of } : get().conversation;
 		if (!shown) return;
 		try {
 			let done = await api.undoConversationChanges(shown.id, item, paths);
@@ -883,12 +925,33 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		},
 		/** 同时问几个 AI: `pick` asked too with what is said next, or not (no more than ALSO_MAX). */
 		toggleAlso(pick: AlsoPick): void {
-			const key = (each: AlsoPick) => `${each.agent}:${each.model ?? ''}`;
+			// An AI's row: the AI, whatever model was chosen for it; a starred model: that model.
+			const same = (each: AlsoPick) => each.agent === pick.agent && Boolean(each.starred) === Boolean(pick.starred) && (!pick.starred || each.model === pick.model);
 			const now = get().alsoAsk;
-			if (now.some((each) => key(each) === key(pick))) set({ alsoAsk: now.filter((each) => key(each) !== key(pick)) });
+			if (now.some(same)) set({ alsoAsk: now.filter((each) => !same(each)) });
 			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
 		},
 		clearAlso: () => set({ alsoAsk: [] }),
+		/**
+		 * The model `pick.agent` is asked with (none: its own): chosen in its row's menu, it asked too (if there is room);
+		 * one of the AI's chosen already, the model changed.
+		 */
+		alsoModel(pick: AlsoPick): void {
+			const now = get().alsoAsk;
+			const at = now.findIndex((each) => each.agent === pick.agent && !each.starred);
+			if (at >= 0) set({ alsoAsk: now.map((each, index) => (index === at ? pick : each)) });
+			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
+		},
+		/** 上次: the AIs asked too last time, asked again (those still there). */
+		alsoAgain(): void {
+			const { alsoLast, agents, conversation } = get();
+			const own = conversation?.agent.id ?? get().agent;
+			set({ alsoAsk: alsoLast.filter((pick) => agents.some((agent) => agent.id === pick.agent) && (pick.agent !== own || pick.model)).slice(0, 3) });
+		},
+		/** The models of each AI read again (同时问's menu opened). */
+		alsoModels(): void {
+			void api.listConversations().then((known) => set({ agentModels: modelsByAgent(known.conversations), agents: known.agents }), () => {});
+		},
 		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
 		compareTeam: (turn: string) => set({ comparing: turn }),
 		closeCompare: () => set({ comparing: null }),
@@ -917,9 +980,71 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const shown = get().conversation;
 			if (!shown) return;
 			try {
-				set({ delegations: withDelegation(get().delegations, await api.cancelDelegation(shown.id, id)) });
+				// Its answer first, then the list as it is by then (several stopped at once, 全部停止: none undone by another).
+				const stopped = await api.cancelDelegation(shown.id, id);
+				set({ delegations: withDelegation(get().delegations, stopped) });
 			} catch (error) {
 				host.toast(error instanceof Error ? error.message : t('没能停下它'));
+			}
+		},
+		/**
+		 * 重试: a 子 AI that failed (or did not start) given the same task again, with the same AI and model: by the
+		 * server's retry (its new task says `retryOf`); a server without it, delegated anew by the author's route (the
+		 * new one known here as its retry).
+		 */
+		async retryDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			const record = get().delegations.find((entry) => entry.id === id);
+			if (!shown || !record || get().retrying.includes(id)) return;
+			set({ retrying: [...get().retrying, id] });
+			try {
+				const again = await api.retryDelegation(shown.id, id);
+				if (again) set({ delegations: withDelegation(get().delegations, again) });
+				else {
+					const { delegations } = await api.delegateTo(shown.id, [{ id: record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }], record.task, { readOnly: record.readOnly ?? true });
+					const made = delegations[0];
+					if (made) set({ retriedFrom: { ...get().retriedFrom, [made.id]: id }, delegations: withDelegation(get().delegations, made) });
+				}
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能重试'));
+			} finally {
+				set({ retrying: get().retrying.filter((entry) => entry !== id) });
+			}
+		},
+		/** 全部停止: every 子 AI of the turn `turn` still at work (or waiting) stopped. */
+		stopTeam(turn: string): void {
+			for (const record of get().delegations) if (record.parentItemId === turn && (record.status === 'queued' || record.status === 'running' || record.status === 'blocked')) void actions.stopDelegation(record.id);
+		},
+		/**
+		 * 用这个接着聊 (并排比较): what one AI answered quoted in what is said next in this conversation, the comparison
+		 * shut, the input given the keys: gone on with here, the others' answers left.
+		 */
+		goOnWith(who: string, text: string): void {
+			if (!text.trim()) return;
+			set({ comparing: null, quotes: [...get().quotes, `${t('{who} 的回答：', { who })}\n\n${text.trim()}`], focusAsked: get().focusAsked + 1 });
+		},
+		/**
+		 * 再问一次 (并排比较): asked again of the same AIs. The author's 同时问: what was said then said again, to the main
+		 * AI and to them (with the same models); an AI's tasks: each delegated again.
+		 */
+		askAgain(turn: string): void {
+			const shown = get().conversation;
+			if (!shown) return;
+			if (shown.state === 'running' || shown.state === 'starting') return host.toast(t('它还在做事：等它做完再问'));
+			const records = get().delegations.filter((record) => record.parentItemId === turn);
+			const latest = latestTries(records, get().retriedFrom).map((entry) => entry.record);
+			const asked = get().items.find((item) => item.id === turn);
+			set({ comparing: null });
+			if (asked?.kind === 'user' && latest.every((record) => record.origin === 'author')) {
+				const also: AlsoPick[] = latest.map((record) => ({ agent: record.agentId, name: record.agentName || record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }));
+				void send({ id: crypto.randomUUID(), text: asked.text, mentions: mentionsIn(asked.text, host.articles()), pictures: [], files: [], quotes: asked.quotes ?? [], pastes: [], ...(also.length ? { also } : {}) });
+				return;
+			}
+			for (const record of latest) {
+				void api.delegateTo(shown.id, [{ id: record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }], record.task, { readOnly: record.readOnly ?? true }).then(
+					({ delegations }) => set({ delegations: delegations.reduce(withDelegation, get().delegations) }),
+					(error: unknown) => host.toast(error instanceof Error ? error.message : t('没能再问一次')),
+				);
 			}
 		},
 		/** A paid AI an AI delegated to, let go ahead (同意). */
@@ -927,17 +1052,19 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const shown = get().conversation;
 			if (!shown) return;
 			try {
-				set({ delegations: withDelegation(get().delegations, await api.approveDelegation(shown.id, id)) });
+				const approved = await api.approveDelegation(shown.id, id);
+				set({ delegations: withDelegation(get().delegations, approved) });
 			} catch (error) {
 				host.toast(error instanceof Error ? error.message : t('没能同意'));
 			}
 		},
 		/** What a turn changed put back: some files, or all (null). */
-		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
-		/** A file a turn changed, before and after. */
-		changeOf: (item: string, path: string) => {
-			const shown = get().conversation;
-			return shown ? api.conversationChange(shown.id, item, path) : Promise.reject(new Error(t('没有对话')));
+		/** `of`: another conversation's (a 子 AI's, on its card), not the one shown. */
+		undoChanges: (item: string, paths: string[] | null, of?: string) => void undoChanges(item, paths, of),
+		/** A file a turn changed, before and after (`of`: another conversation's). */
+		changeOf: (item: string, path: string, of?: string) => {
+			const shown = of ?? get().conversation?.id;
+			return shown ? api.conversationChange(shown, item, path) : Promise.reject(new Error(t('没有对话')));
 		},
 		/** 搜索对话. */
 		search,

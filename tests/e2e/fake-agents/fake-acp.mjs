@@ -759,6 +759,35 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');
 			return { stopReason: 'end_turn' };
 		}
+		// A 子 AI's tasks (its words come after what the RetainNote tells it first: matched anywhere in them).
+		// 子任务报错：words — fails with them (as a service says them), after a step of its own (慢慢: a while after).
+		const failing = /子任务报错：(.+)$/mu.exec(said);
+		if (failing) {
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fail-${state.turns}`, title: 'xtb input.xyz --opt', kind: 'execute', status: 'in_progress', rawInput: { command: 'xtb input.xyz --opt' } });
+			await pause(said.includes('慢慢') ? 1500 : 30);
+			await update({ sessionUpdate: 'usage_update', used: 13900, size: 200000 });
+			throw new RequestError(-32603, failing[1].trim());
+		}
+		// 子任务写文件 name：text — written where it works (its +N), said done.
+		const writing = /子任务写文件 (\S+)：(.*)$/mu.exec(said);
+		if (writing) {
+			const [, name, text] = writing;
+			const path = join(process.cwd(), name);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `write-${state.turns}`, title: `Write ${name}`, kind: 'edit', status: 'in_progress', locations: [{ path }], content: [{ type: 'diff', path, oldText: null, newText: text }] });
+			writeFileSync(path, `${text}\n第二行\n`);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `write-${state.turns}`, status: 'completed' });
+			await words('agent_message_chunk', `写好了 **${name}**。`);
+			return { stopReason: 'end_turn' };
+		}
+		// 子任务慢慢算 — reads its input, then runs xtb until it is stopped (its latest step: the command).
+		if (said.includes('子任务慢慢算')) {
+			await update({ sessionUpdate: 'tool_call', toolCallId: `read-${state.turns}`, title: 'Read input.xyz', kind: 'read', status: 'completed', locations: [{ path: join(process.cwd(), 'input.xyz') }] });
+			await words('agent_thought_chunk', '**先优化结构**\n\n用 xtb 跑一下。');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `xtb-${state.turns}`, title: 'xtb input.xyz --opt', kind: 'execute', status: 'in_progress', rawInput: { command: 'xtb input.xyz --opt --gfn 2' } });
+			while (!state.cancelled) await pause(20);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `xtb-${state.turns}`, status: 'failed' });
+			return { stopReason: 'cancelled' };
+		}
 		// 回答折叠's sample (AnswerFold.tsx): a long answer with pleasantries around it, headings, paragraphs, a list, a
 		// formula, code and a table; told 慢慢, written slowly (to see it is not folded while it is written).
 		if (said.includes('折叠样张')) {

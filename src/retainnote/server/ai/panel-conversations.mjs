@@ -39,6 +39,23 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		}
 		return { env: {}, models: null };
 	};
+	/**
+	 * How `agent` is paid for, as 同时问 tags it: `free` (OpenCode's free models), `metered` (a service's API key: by
+	 * use), `account` (a subscription or the AI's own login: Claude's account, DeepSeek's, Codex's and the other ACP
+	 * AIs', which sign in themselves).
+	 * @returns {Promise<'free' | 'metered' | 'account'>}
+	 */
+	const billingOf = async (agent) => {
+		const profile = profileOf(agent);
+		if (agent.id === OPENCODE) return 'free';
+		if (agent.id === DEEPSEEK) return 'account';
+		if (profile.service === 'claude') {
+			const models = await panelModels.models();
+			return !models || models.id === 'claude-account' ? 'account' : 'metered';
+		}
+		if (profile.service === 'pi') return 'metered';
+		return 'account';
+	};
 	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */
 	const startOf = async (agent, { shellSandbox = false } = {}) => {
 		const service = await serviceOf(agent);
@@ -61,6 +78,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, pan
 		agentOf,
 		piModels,
 		serviceOf,
+		billingOf,
 		startOf,
 		/** How a conversation with the AI `id` is begun (refused, 404, if there is no such AI). */
 		async begun(id, options) {
