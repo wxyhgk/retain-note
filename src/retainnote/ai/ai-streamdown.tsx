@@ -37,11 +37,11 @@ import { looksLikePath } from './panel/file-view-state';
  */
 
 /** A block's class and Markdown; `folded`: it is a fold's (回答折叠), its Markdown what it stands for as written. */
-type Meta = { className: string; source: string; folded?: boolean };
+type Meta = { className: string; source: string; folded?: boolean; key?: string };
 
 /** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied; whether
  * it is an answer (`blocks`: its code with a bar). */
-const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean } | null>(null);
+const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean; originals?: unknown } | null>(null);
 
 /** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
 function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
@@ -504,7 +504,7 @@ function AnswerBlock(props: BlockProps) {
 		setPicked(true);
 	};
 	return (
-		<div ref={holder} className={`${meta.className}${picked ? ' is-picked' : ''}`} data-markdown={meta.source}>
+		<div ref={holder} className={`${meta.className}${picked ? ' is-picked' : ''}`} data-markdown={meta.source} data-fold-key={meta.key}>
 			<button
 				type="button"
 				className="ai-block-handle"
@@ -567,15 +567,16 @@ const ANIMATED: AnimateOptions = { animation: 'fadeIn', duration: 150, easing: '
  * Each block of a fold (回答折叠, answer-fold.ts `originals`: in order, by its first line) given what it stands for as
  * written; one not found, as it is.
  */
-function unfolded(metas: Meta[], originals: { folded: string; original: string }[]): Meta[] {
+function unfolded(metas: Meta[], originals: { folded: string; original: string; key?: string }[]): Meta[] {
 	const first = (text: string) => text.trim().split('\n')[0]!.trim();
 	let at = 0;
 	return metas.map((meta) => {
 		const found = originals.findIndex((each, index) => index >= at && first(each.folded) === first(meta.source));
 		if (found < 0) return meta;
 		at = found + 1;
-		const original = originals[found]!.original;
-		return original === meta.source ? meta : { ...meta, source: original, folded: true };
+		const { original, key } = originals[found]!;
+		// Its key: which part of the answer it is (a click on it opens that part: AnswerFold.tsx).
+		return original === meta.source ? { ...meta, key } : { ...meta, source: original, folded: true, key };
 	});
 }
 
@@ -585,7 +586,7 @@ function unfolded(metas: Meta[], originals: { folded: string; original: string }
  * in the article; `copy`: how a table is copied. `originals`: it is a fold of an answer (回答折叠), each of its blocks
  * standing for these words as written (what its handle drags, copies, puts in the page).
  */
-export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy, originals }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean>; originals?: { folded: string; original: string }[] }) {
+export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy, originals }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean>; originals?: { folded: string; original: string; key?: string }[] }) {
 	const key = pagesKey(pages);
 	const rehypePlugins = useMemo((): PluggableList => [[rehypeAnswer, { pages: key }]], [key]);
 	const metas = useRef<Meta[]>([]);
@@ -600,7 +601,12 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 		},
 		[blocks],
 	);
-	const context = useMemo(() => ({ metas, insert, copy, answer: blocks }), [insert, copy, blocks]);
+	// A fold's parts known anew (opened, another level) with the same words: its blocks told again (Streamdown keeps a
+	// block drawn while its words are the same; a new context draws its blocks again).
+	useMemo(() => {
+		if (originals?.length) metas.current = unfolded(splitBlocks(markdown, blocks).metas, originals);
+	}, [markdown, originals, blocks]);
+	const context = useMemo(() => ({ metas, insert, copy, answer: blocks, originals }), [insert, copy, blocks, originals]);
 	return (
 		<BlocksContext.Provider value={context}>
 			<Streamdown

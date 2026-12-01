@@ -1,4 +1,5 @@
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { cutAnswer } from '../answer-fold.ts';
 
 /**
  * ⌘F in a conversation (FindBar.tsx), after t3code's thread find (MIT, THIRD_PARTY_NOTICES.md: its
@@ -81,6 +82,31 @@ export function chatMatches(items: readonly ConversationItem[], query: string): 
 		for (let occurrence = 0; occurrence < count; occurrence += 1) found.push({ id: item.id, kind: item.kind, occurrence });
 	}
 	return found;
+}
+
+/**
+ * Which part of an answer (answer-fold.ts: its key, `u3`, `b5`, `h2`) holds the `occurrence`th place `query` is in it,
+ * and which place in that part it is: for ⌘F to open that part in place when the answer is folded (as TextFold's reader
+ * opens a paragraph at Full for words its level leaves out). Null: not in one part (a phrase across two).
+ */
+export function foldedPartOf(text: string, query: string, occurrence: number): { key: string; inner: number } | null {
+	const cut = cutAnswer(text);
+	const parts: { key: string; source: string }[] = [];
+	cut.blocks.forEach((block, at) => {
+		if (block.kind === 'kept' || block.kind === 'rule') return;
+		const units = cut.units.filter((unit) => unit.block === at);
+		if (block.kind === 'list') for (const unit of units.filter((each) => !each.depth)) parts.push({ key: `u${unit.id}`, source: unit.source });
+		else if (block.kind === 'heading') parts.push({ key: `h${at}`, source: block.source });
+		else if (block.kind === 'para' || block.kind === 'quote') parts.push({ key: `u${units[0]?.id ?? at}`, source: block.source });
+		else parts.push({ key: `b${at}`, source: block.source });
+	});
+	let left = occurrence;
+	for (const part of parts) {
+		const count = occurrencesOf(shownWords(part.source), query).length;
+		if (left < count) return { key: part.key, inner: left };
+		left -= count;
+	}
+	return null;
 }
 
 /** Where an item is drawn (Items.tsx): what was said, an answer, a thought. */

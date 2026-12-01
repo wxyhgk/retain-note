@@ -6,7 +6,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { Tip } from '../../ui/tooltip';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
-import { canMark, chatMatches, itemSelector, mark, rangesIn, type ChatMatch } from './chat-find';
+import { canMark, chatMatches, foldedPartOf, itemSelector, mark, rangesIn, type ChatMatch } from './chat-find';
+import { openForFind } from './answer-fold-state';
 import { rowOfItem, turnOf, type Row } from './turn-layout';
 
 /** What the find bar needs of the conversation's list (Transcript.tsx). */
@@ -149,8 +150,22 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 			if (element) break;
 		}
 		if (!element || stale()) return;
-		const found = rangesIn(element, words);
+		let found = rangesIn(element, words);
 		let range: Range | null = found[match.occurrence] ?? found.at(-1) ?? null;
+		// In an answer read folded (回答折叠): the part that holds it opened in place (one at a time), as TextFold's reader
+		// does for words its level leaves out; the place looked for in that part.
+		const said = match.kind === 'message' ? latest.current.items.find((item) => item.id === match.id) : undefined;
+		const folds = element.closest('.ai-answer')?.querySelector('.ai-fold-body[data-fold]');
+		const part = said?.kind === 'message' && folds ? foldedPartOf(said.text, words, match.occurrence) : null;
+		openForFind(part ? match.id : null, part?.key ?? null);
+		if (part) {
+			const partOf = () => findElement()?.querySelector<HTMLElement>(`[data-fold-key="${CSS.escape(part.key)}"]`) ?? null;
+			for (let tries = 0; tries < 20 && !stale() && !partOf()?.hasAttribute('data-fold-open'); tries += 1) await frame();
+			if (stale()) return;
+			const shown = partOf();
+			found = shown ? rangesIn(shown, words) : [];
+			range = found[part.inner] ?? found.at(-1) ?? range;
+		}
 		// In a long message folded: opened.
 		const folded = range?.startContainer.parentElement?.closest('.ai-fold[data-folded]');
 		const toggle = folded?.parentElement?.querySelector<HTMLButtonElement>(':scope > .ai-fold-toggle');
