@@ -291,6 +291,12 @@
 - **代码**：`src/retainnote/ai/panel/activity/model.ts`（`groupActivitySteps`）、`activity/rows.tsx`（`ExploreGroupRow`、`CommandGroupRow`）
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
+### 点对话里的文件看它（照 codeg、Open Vetta）
+- **怎么用**：对话里出现的文件都能点开看：步骤里「读取 / 编辑 / 新建 xxx」的路径、「查看 N 个文件」展开后的每一项、命令输出里的路径（`a.py:12:3` 这样带行号的也认）、回答里写成代码的路径（`src/a.ts:12`、`ai/delegations/t1/`）和指向文件的链接、「改了 N 个文件」每个文件后面的放大镜、你随话发的文件。在 340px 的侧栏里盖在对话上（← 回到上一层，Esc 或 × 回到对话）；面板宽（AI 问答）时开在对话右边一栏，对话照样能看能点。文本带语言的颜色和行号，从「读取 xxx L10–40」点进来的把那几行标成黄底、滚到眼前；改过的文件先看这次的改动，能切到「完整文件」；Markdown 能切「渲染」；图片、PDF 直接看；文件夹列出里面的文件，点了进去。顶上一行：路径（相对 AI 干活的文件夹，不在里面就相对笔记文件夹，再不然 `~/…`；太长先省略前面的文件夹，悬停看全路径）、行号、复制路径、在编辑器打开（笔记里的页面、页面的文件）、在 Finder 中显示；笔记文件夹外的文件标着黄色的「笔记文件夹外」。时间线上的路径也一律这样相对着写，不再显示本机的绝对路径。
+- **能看什么**：笔记文件夹（含 blog/、chats/）里的都能看；笔记文件夹外的只看这段对话里确实出现过的路径，而且只在这台电脑上（其他设备访问时不给）；存着密钥的（`.env`、RetainNote 的设置文件、`~/.ssh` 这类）一律不给；文本只读前 512 KB，二进制不当文本发；`..` 和链接先算出真实位置再判断。
+- **代码**：`src/retainnote/ai/panel/FileView.tsx`、`file-view-state.ts`、`activity/rows.tsx`（`PathLabel`）、`ToolItems.tsx`（`Linked`）、`ai-streamdown.tsx`（回答里的路径）、`code-highlight.ts`（`useFileLines`）、`src/retainnote/api/chat-files.ts`；服务器 `src/retainnote/server/ai/chat-file-view.mjs`、`server/routes/chat-files.mjs`
+- **测试**：`tests/e2e/chat-file-view.spec.ts`；`tests/chat-file-view.test.ts`、`src/retainnote/server/ai/chat-file-view.test.mjs`
+
 ### 计划
 - **怎么用**：AI 列的计划在时间线上是一行「更新了计划 · 正在做的那一项 … 1/3」，点开看全部（正在定的时候自己开着）：做一项勾一项（做完绿勾、正在做实心圈），更新时写着「+2 新增 · 1 更新」；输入框上方一行「2/5 · 正在做的那一步」，点开看整个计划，右上角「存成页面」把它存成一页待办清单。
 - **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`PlanRow`）、`ToolItems.tsx`（`Plan`）、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
@@ -329,7 +335,7 @@
 ## 改了哪些文件、回退、另开
 
 ### 这一轮改了哪些文件，撤销
-- **怎么用**：一轮做完，如果笔记里有文件变了，最后有一行「改了 3 个文件 +12 −3」；点开是每个文件，点文件名看改了什么，「撤销」放回这一轮之前的样子，不止一个时有「全部撤销」。图片、大文件放不回去（按钮是灰的）。
+- **怎么用**：一轮做完，如果笔记里有文件变了，最后有一行「改了 3 个文件 +12 −3」；点开是每个文件，点文件名看改了什么，点后面的放大镜在旁边打开它（这一轮的改动和完整文件，见「点对话里的文件看它」），「撤销」放回这一轮之前的样子，不止一个时有「全部撤销」。图片、大文件放不回去（按钮是灰的）。
 - **代码**：`src/retainnote/ai/panel/Changes.tsx`、`src/retainnote/api/conversations.ts`（`undoConversationChanges`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`
 

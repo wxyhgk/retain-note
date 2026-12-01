@@ -795,7 +795,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-changes-head[aria-expanded='true'] .ai-changes-chevron { transform: rotate(90deg); }
 .ai-changes-body { margin: 4px 0 0; padding: 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-changes-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: var(--retainnote-h-xs); font-size: var(--retainnote-fs-caption); }
+.ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; min-height: var(--retainnote-h-xs); font-size: var(--retainnote-fs-caption); }
 .ai-change-mark { color: rgb(var(--gray)); text-align: center; }
 .ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .ai-change-path:hover { text-decoration: underline; }
@@ -1492,3 +1492,73 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-also-face:first-child { margin-left: 0; }
 .ai-also-face > * { width: 14px; height: 14px; }
 .ai-also-label-icon { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+
+/*
+ * A file the conversation names, looked at (FileView.tsx): over the conversation in the column (its own ← and ×), as a
+ * column at its right where the panel is wide (AI 问答), the conversation narrower beside it (its padding, set by
+ * FileView.tsx). Its head: the path from the notes, its folder quieter and cut first; copy, editor, Finder, close.
+ */
+.ai-pane { position: relative; }
+.ai-file-view { position: absolute; z-index: 35; top: 0; right: 0; bottom: 0; display: flex; min-width: 0; flex-direction: column; background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.ai-file-view.is-over { left: 0; animation: ai-file-in var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-file-view.is-side { border-left: 1px solid var(--retainnote-line); }
+@keyframes ai-file-in { from { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: reduce) { .ai-file-view.is-over { animation: none; } }
+.ai-file-view-inner { display: flex; flex: 1; min-height: 0; flex-direction: column; outline: none; }
+.ai-file-head { display: flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--retainnote-line); }
+.ai-file-kind { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-file-path { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; align-items: baseline; font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.ai-file-folder { flex: 0 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); text-overflow: ellipsis; text-align: left; }
+.ai-file-name { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; }
+.ai-file-lines { flex: none; padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 20px; }
+.ai-file-actions { display: flex; flex: none; gap: 2px; margin-left: auto; }
+.ai-file-icon-button { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-file-icon-button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-file-icon-button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-file-sub { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border-bottom: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-caption); }
+.ai-file-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.ai-file-mode { height: 22px; padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-file-mode:hover { color: rgb(var(--black)); }
+.ai-file-mode.is-on { background: var(--surface); color: rgb(var(--black)); font-weight: 500; box-shadow: 0 0 0 1px var(--retainnote-line); }
+.ai-file-outside { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); font-weight: 500; }
+.ai-file-outside svg { width: 13px; height: 13px; }
+.ai-file-size { margin-left: auto; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+.ai-file-body { flex: 1; min-height: 0; overflow: auto; }
+.ai-file-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 40px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.ai-file-note svg { flex: none; width: 15px; height: 15px; }
+.ai-file-note.is-failed { color: rgb(var(--gray-dark)); }
+.ai-file-note.is-failed svg { color: var(--warning); }
+.ai-file-note.is-foot { margin: 8px 12px 16px; font-size: var(--retainnote-fs-caption); }
+/* A text: its lines numbered, kept on one line each (the body scrolls across); the lines asked marked amber at the edge. */
+.ai-file-code { min-width: max-content; padding: 6px 0 12px; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.6; }
+.ai-file-line { display: grid; grid-template-columns: calc(var(--line-digits, 3) * 1ch + 20px) max-content; }
+.ai-file-number { position: sticky; left: 0; padding: 0 10px 0 6px; background: var(--surface); color: rgb(var(--gray-light)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
+.ai-file-text { padding-right: 16px; white-space: pre; }
+.ai-file-line.is-marked { background: color-mix(in srgb, var(--warning) 13%, transparent); }
+.ai-file-line.is-marked .ai-file-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface)); color: rgb(var(--black)); box-shadow: inset 2px 0 0 var(--warning); }
+.ai-file-diff { padding: 8px 10px 16px; }
+.ai-file-diff .ai-diff { border: 0; }
+.ai-file-diff .ai-diff-body { max-height: none; overflow: visible; }
+.ai-file-drawn { padding: 12px 16px 24px; }
+.ai-file-picture { display: grid; min-height: 100%; place-items: center; padding: 12px; box-sizing: border-box; background: var(--retainnote-card); }
+.ai-file-picture img { max-width: 100%; max-height: 100%; cursor: zoom-in; }
+.ai-file-picture.is-whole { place-items: start; }
+.ai-file-picture.is-whole img { max-width: none; max-height: none; cursor: zoom-out; }
+.ai-file-pdf { display: block; width: 100%; height: 100%; border: 0; background: var(--retainnote-card); }
+.ai-file-entries { margin: 0; padding: 6px; list-style: none; }
+.ai-file-entry { display: flex; width: 100%; align-items: center; gap: 8px; min-height: var(--retainnote-h-sm); padding: 2px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
+.ai-file-entry:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-file-entry svg { flex: none; width: 14px; height: 14px; color: rgb(var(--gray)); }
+.ai-file-entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-file-entry-size { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+/* Where a file is named in the conversation: underlined as the pointer comes to it, opened when clicked. */
+.activity-path.is-file, .activity-file-ref, .ai-pane .ai-file-ref, .ai-aside .ai-file-ref { cursor: pointer; }
+.activity-path.is-file:hover, .activity-file-ref:hover, .ai-pane .ai-file-ref:hover, .ai-aside .ai-file-ref:hover { color: rgb(var(--black)); text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 2px; }
+.activity-path.is-file:hover .activity-path-dir { color: rgb(var(--gray-dark)); }
+.ai-pane .ai-message a.ai-file-ref { color: inherit; text-decoration: underline; text-decoration-color: rgb(var(--gray-light)); text-underline-offset: 2px; }
+.ai-diff-top { display: flex; align-items: center; }
+.ai-diff-top .ai-diff-head { flex: 1; min-width: 0; }
+.ai-diff-look, .ai-change-look { display: grid; flex: none; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-diff-look:hover, .ai-change-look:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-diff-look svg, .ai-change-look svg { width: 14px; height: 14px; }
+.ai-user-files button.ai-paste-chip { font: inherit; cursor: pointer; }

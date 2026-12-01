@@ -10,6 +10,7 @@ import { CitePeek } from './CitePeek';
 import { Composer } from './Composer';
 import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
+import { FileView } from './FileView';
 import { typeToInput } from './type-to-input';
 import { setFoldLevel } from './answer-fold-state';
 import { FoldMenu } from './AnswerFold';
@@ -165,6 +166,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				)}
 				<Transcript state={state} actions={actions} />
 				<Composer state={state} actions={actions} />
+				{/* A file the conversation names, clicked: over it, or beside it where there is room (FileView.tsx). */}
+				<FileView pane={pane} store={store} />
 			</PanelContext>
 		</ItemsContext>
 	);

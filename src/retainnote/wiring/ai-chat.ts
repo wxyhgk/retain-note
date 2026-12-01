@@ -18,7 +18,7 @@ import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import type { answerWindows } from '../windows/retainnote-line';
 
-export function createAiChat(retainnote: RetainNote, { withArticlePictures, newPage }: { withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void> }) {
+export function createAiChat(retainnote: RetainNote, { withArticlePictures, newPage, openArticleFile }: { withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void>; openArticleFile?(slug: string, path: string): void }) {
 	// Made before the parts it reaches (the right column asks at once whether its tab is shown): each read when used.
 	const { shell } = retainnote;
 
@@ -87,6 +87,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		openLines(slug, from, to) {
 			void goToLines(retainnote, slug, from, to);
 		},
+		...(openArticleFile ? { openArticleFile } : {}),
 		toast: (message, action) => showToast(message, action ? { action } : false),
 		runInTerminal,
 		insert,

@@ -374,6 +374,7 @@ SOFTWARE.
 | `src/retainnote/ai/panel/TeamCard.tsx`、`ai-panel.css` 的 `.ai-team*`（子 AI 卡片：每个子 AI 一行，状态、用时、用量，打开它的对话、停下它，等你批准时去批准） | `src/components/message/activity/rows/delegation-rows.tsx`（`DelegationRow`）、`src/components/message/delegation-status-badge.tsx`（只借样子和状态的分法，照 RetainNote 的写法重写） |
 | `src/retainnote/server/ai/delegation-tools.mjs` 的 `get_delegation_status` 的 `waitMs`（等到有一个结束、或在等作者处理时返回，最多 60 秒）、`packages/agents/delegation-manager.mjs` 的 `wait` | `src-tauri/src/acp/delegation/tool_schema.json` 的 `wait_ms`（只借做法） |
 | `src/retainnote/shell/ChatList.tsx` 的 `nestDelegated`、`TeamUnder`（子 AI 的对话收在发起它的对话下面） | 侧栏里子会话嵌在父会话下面的做法（只借做法） |
+| `src/retainnote/ai/panel/FileView.tsx`、`file-view-state.ts`、`ai-panel.css` 的 `.ai-file-*`（对话里点文件：在对话所在的地方只读地打开，自己的 ← 历史；源码带行号高亮、要看的那一行滚到中间；改过的文件看改动；头上文件名醒目、文件夹淡、先截文件夹）；`activity/rows.tsx` 的 `PathLabel`（步骤里的路径能点） | `src/components/files/file-viewer-drawer.tsx`（`FileViewerDrawer`、`FileViewerBody` 的历史）、`file-document-view.tsx`（`SourceView`：行号、滚到第几行；太大的不画）、`src/components/message/activity/file-header.tsx`（`FileHeader`）、`src/lib/activity/format.ts`（`splitPathForDisplay`）；只借做法和样子，照 RetainNote 的写法重写（读文件走 RetainNote 自己的服务器：`server/ai/chat-file-view.mjs`） |
 
 ```
                                  Apache License
@@ -592,6 +593,7 @@ SOFTWARE.
 | `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
 | `src/retainnote/shell/dialogs/settings-parts.tsx` 的 `SettingRow`、`SettingsGroup`（设置里的一行：左边图标和短名字、右边开关；几行放在一个圆角框里，中间一条细线） | `packages/theme-ui/src/settings/SettingChrome.tsx`（`SettingRow`、`SettingSection`，只借了样子和做法；说明改放在名字旁的 ⓘ 里） |
 | `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
+| `src/retainnote/ai/panel/FileView.tsx`（面板宽时文件开在对话旁边一栏、窄时盖在对话上；头上一行：文件名、在 Finder 中显示、关上） | `apps/desktop/src/renderer/shared/hooks/useRendererMarkdownModel.ts`（`onOpenFile`：宽屏开在右边的内嵌预览、窄屏弹层）、`packages/theme-ui/src/file-preview/FilePreviewView.tsx`（头上一行的按钮；只借做法） |
 
 Open Vetta 的 NOTICE：
 

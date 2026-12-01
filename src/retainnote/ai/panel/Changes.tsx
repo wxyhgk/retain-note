@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { FileSearch } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ChangedFile, ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -59,6 +60,10 @@ export function Changes({ item }: { item: Extract<ConversationItem, { kind: 'cha
 										{file.path}
 									</button>
 									<span className="ai-change-lines">{file.added !== undefined ? `+${file.added} −${file.removed ?? 0}` : ''}</span>
+									{/* Looked at beside the conversation: its change and the whole file (FileView.tsx). */}
+									<button type="button" className="ai-change-look" title={t('查看文件')} aria-label={t('查看 {path}', { path: file.path })} data-file-path={file.path} data-file-changes={item.id}>
+										<FileSearch aria-hidden />
+									</button>
 									{undone.has(file.path) ? (
 										<span className="ai-change-undone">{t('已撤销')}</span>
 									) : (

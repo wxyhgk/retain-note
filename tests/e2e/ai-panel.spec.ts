@@ -1073,8 +1073,8 @@ test('a picture the AI looked at is on its step’s row small (folded, on its ca
 	await label.click();
 	await expect(thumbnail).toHaveCount(0);
 	await expect(step.locator('.activity-thumb')).toHaveCount(1);
-	// Opened: whole.
-	await step.locator('> .activity-head').click();
+	// Opened (by its words: its path opens the file, chat-file-view.spec.ts): whole.
+	await step.locator('> .activity-head .activity-verb').click();
 	await expect(step.locator('.activity-thumb')).toHaveCount(0);
 	await expect.poll(() => loaded(step.locator('.ai-tool-picture'))).toBeGreaterThan(0);
 });

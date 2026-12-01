@@ -1,0 +1,409 @@
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+
+import { ArrowLeft, Check, Copy, File, FileCode2, FileImage, FileText, Folder, FolderSearch, PanelLeftOpen, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+
+import { t } from '@blog/i18n/index.mjs';
+import { fileSize } from '@blog/ui/file-size.mjs';
+import { linesLabel } from '@blog/document/note-citations.ts';
+import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { cn } from '@retainnote/lib/utils';
+import { useStore, type Store } from '../../common/store';
+import { chatFileRawUrl, chatFileRoots, readChatFile, revealChatFile, type ChatFile } from '../../api/chat-files';
+import { useFileLines } from '../code-highlight';
+import { Diff, Markdown, useItems } from './item-base';
+import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest } from './file-view-state';
+import type { PanelState } from './panel-state';
+
+/**
+ * A file the conversation names, looked at beside it (the AI panel's file view): clicked wherever it is written (a step
+ * that read or changed it, a path in what a command printed or in what the AI said, a file changed in the turn, a file
+ * given with what was said), it opens over the conversation in the 340px column (← back to it) and as a column at its
+ * right where the panel is wide (AI 问答). A text in its language's colours with its lines numbered, the lines read
+ * marked and scrolled to; a change as its diff (and the whole file); a picture, a PDF as themselves; a Markdown page
+ * drawn; a folder's files. Its head: the path from the notes (whole on hover; 笔记文件夹外 for one outside them), copy
+ * it, open it in the editor (a page, a page's file), show it in Finder.
+ *
+ * After codeg's src/components/files/file-viewer-drawer.tsx and file-document-view.tsx (Apache-2.0,
+ * THIRD_PARTY_NOTICES.md): a transcript's file opened read-only where the transcript is (a panel over it, its own ←
+ * history), its source highlighted with numbered lines, the line asked scrolled to the middle; and Open Vetta's inline
+ * preview (apps/desktop/src/renderer/shared/hooks/useRendererMarkdownModel.ts, Apache-2.0): a wide panel shows it at
+ * the side, a narrow one over the conversation. Rewritten in RetainNote's own way (its server reads the file: chat-files.mjs).
+ */
+
+/** Wider than this, the panel keeps the conversation beside the file (a column each). */
+const SIDE_BY_SIDE = 760;
+/** Past this many lines, the rest of a file is said, not drawn (the page would crawl). */
+const LINES_SHOWN = 20_000;
+
+type Mode = 'diff' | 'file' | 'drawn';
+
+/** The roots, asked once (paths said from the notes). */
+let asked = false;
+export function useFileRoots() {
+	const { roots } = useStore(fileRoots);
+	useEffect(() => {
+		if (asked) return;
+		asked = true;
+		chatFileRoots().then(
+			(found) => fileRoots.set({ roots: found }),
+			() => {
+				asked = false;
+			},
+		);
+	}, []);
+	return roots;
+}
+
+/** Its icon, by what it is. */
+function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon {
+	if (kind === 'folder' || path.endsWith('/')) return Folder;
+	if (kind === 'image') return FileImage;
+	if (/\.(?:md|markdown|txt|rst|tex)$/iu.test(path)) return FileText;
+	if (kind === 'text' || /\.\w+$/u.test(path)) return FileCode2;
+	return File;
+}
+
+/**
+ * Where a click on a file in the conversation goes: an element with `data-file-path` (the path as written, its place
+ * after it maybe), `data-file-lines` (`10-40`), `data-file-tool` (the step that changed it: its diff), `data-file-changes`
+ * (a turn's changes). Heard first (capture), so that the row it is in does not open as well.
+ */
+function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
+	useEffect(() => {
+		const targetOf = (event: Event) => {
+			const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-file-path]') : null;
+			if (!target || target.closest('.ai-page-link, a[data-page]')) return null;
+			return pane.contains(target) || target.closest('.ai-aside') ? target : null;
+		};
+		const go = (target: HTMLElement) => {
+			const { conversation, items } = store.get();
+			if (!conversation) return;
+			const written = parseFileRef(target.dataset.filePath ?? '');
+			const lines = target.dataset.fileLines ? linesOf(target.dataset.fileLines) : written.lines;
+			const request: FileRequest = { conversation: conversation.id, cwd: conversation.cwd, path: written.path, lines };
+			const tool = target.dataset.fileTool ? items.find((item) => item.id === target.dataset.fileTool) : undefined;
+			const diff = tool?.kind === 'tool' ? diffOf(tool, written.path, conversation.cwd) : null;
+			if (diff) request.diff = diff;
+			if (target.dataset.fileChanges) request.changes = target.dataset.fileChanges;
+			openFileView(request, { push: Boolean(target.closest('.ai-file-view')) });
+		};
+		const click = (event: MouseEvent) => {
+			const target = targetOf(event);
+			if (!target || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			// A selection being made across it is not a click on it.
+			if (!document.getSelection()?.isCollapsed && target.contains(document.getSelection()?.anchorNode ?? null)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			go(target);
+		};
+		const key = (event: KeyboardEvent) => {
+			if (event.key !== 'Enter' || event.isComposing) return;
+			const target = targetOf(event);
+			if (!target || event.target !== target) return;
+			event.preventDefault();
+			event.stopPropagation();
+			go(target);
+		};
+		document.addEventListener('click', click, true);
+		document.addEventListener('keydown', key, true);
+		return () => {
+			document.removeEventListener('click', click, true);
+			document.removeEventListener('keydown', key, true);
+		};
+	}, [pane, store]);
+}
+
+function linesOf(written: string): FileLines | null {
+	const match = /^(\d+)(?:-(\d+))?$/u.exec(written);
+	if (!match) return null;
+	const from = Number(match[1]);
+	return { from, to: Math.max(from, Number(match[2] ?? from)) };
+}
+
+/** The change a step made of `path` (its diff naming it, or its only one). */
+function diffOf(item: Extract<ConversationItem, { kind: 'tool' }>, path: string, cwd: string): FileRequest['diff'] {
+	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
+	const same = (written: string) => written === path || (cwd && `${cwd.replace(/\/$/u, '')}/${path}` === written) || written.endsWith(`/${path}`);
+	const found = diffs.find((diff) => same(diff.path)) ?? (diffs.length === 1 ? diffs[0] : undefined);
+	return found ? { before: found.oldText ?? '', after: found.newText, line: found.line ?? undefined } : null;
+}
+
+/** The file view, over the conversation or beside it; nothing while no file is asked. */
+export function FileView({ pane, store }: { pane: HTMLElement; store: Store<PanelState> }) {
+	const { stack } = useStore(fileView);
+	const roots = useFileRoots();
+	useFileLinks(pane, store);
+	const shown = stack.at(-1) ?? null;
+	/** Its width beside the conversation; null: over it. */
+	const [side, setSide] = useState<number | null>(null);
+	// Beside the conversation where there is room (AI 问答), over it in the column; the conversation drawn narrower then
+	// (the pane's padding: not inherited, nothing below it styled again).
+	useLayoutEffect(() => {
+		const clear = () => {
+			pane.classList.remove('has-file-view');
+			pane.style.paddingRight = '';
+		};
+		if (!shown) return clear();
+		const measure = () => {
+			const width = pane.clientWidth >= SIDE_BY_SIDE ? Math.round(Math.min(760, Math.max(380, pane.clientWidth * 0.46))) : null;
+			setSide(width);
+			pane.classList.add('has-file-view');
+			pane.style.paddingRight = width ? `${width}px` : '';
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(pane);
+		return () => {
+			observer.disconnect();
+			clear();
+		};
+	}, [pane, Boolean(shown)]);
+	// Another conversation shown: its files are not this one's.
+	const conversation = useSyncExternalStore(store.subscribe, () => store.get().conversation?.id ?? null);
+	useEffect(() => {
+		if (shown && shown.conversation !== conversation) closeFileView();
+	}, [conversation]);
+	if (!shown) return null;
+	return (
+		<section className={cn('ai-file-view', side ? 'is-side' : 'is-over')} style={side ? { width: side } : undefined} role="dialog" aria-label={t('查看文件')} data-file-view="">
+			<FileBody key={`${stack.length}:${shown.path}`} request={shown} depth={stack.length} roots={roots} />
+		</section>
+	);
+}
+
+const FileBody = memo(function FileBody({ request, depth, roots }: { request: FileRequest; depth: number; roots: ReturnType<typeof useFileRoots> }) {
+	const { actions } = useItems();
+	const [file, setFile] = useState<ChatFile | null>(null);
+	const [failed, setFailed] = useState<string | null>(null);
+	const [texts, setTexts] = useState<{ before: string; after: string } | null>(request.diff ? { before: request.diff.before, after: request.diff.after } : null);
+	const canDiff = Boolean(request.diff || request.changes);
+	const [changeRead, setChangeRead] = useState(false);
+	const [mode, setMode] = useState<Mode>(canDiff ? 'diff' : 'file');
+	const root = useRef<HTMLDivElement>(null);
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		let live = true;
+		readChatFile(request.conversation, request.path).then(
+			(found) => {
+				if (!live) return;
+				setFile(found);
+				// A page's Markdown drawn as the page is (its words), unless lines were asked for.
+				if (!canDiff && found.kind === 'text' && /\.(?:md|markdown)$/iu.test(found.path) && !request.lines && found.page?.path === 'index.md') setMode('drawn');
+			},
+			(error: unknown) => live && setFailed(error instanceof Error ? error.message : String(error)),
+		);
+		if (request.changes)
+			actions.changeOf(request.changes, request.path).then(
+				(change) => {
+					if (!live) return;
+					setChangeRead(true);
+					setTexts(change.before === null && change.after === null ? null : { before: (change.before ?? '').replace(/\n$/u, ''), after: (change.after ?? '').replace(/\n$/u, '') });
+				},
+				() => live && setChangeRead(true),
+			);
+		return () => {
+			live = false;
+		};
+	}, [request]);
+	useEffect(() => {
+		root.current?.focus({ preventScroll: true });
+	}, []);
+
+	const path = file?.path ?? request.path;
+	const said = file?.shown ?? shownPath(request.path, request.cwd, roots);
+	const outside = file ? file.where === 'outside' : isOutside(request.path, roots);
+	const cut = said.replace(/\/$/u, '').lastIndexOf('/');
+	const folder = cut >= 0 ? said.slice(0, cut + 1) : '';
+	const name = cut >= 0 ? said.slice(cut + 1) : said;
+	const Icon = iconOf(said, file?.kind ?? null);
+	const page = file?.page ?? null;
+	const markdown = file?.kind === 'text' && /\.(?:md|markdown)$/iu.test(path);
+	const openInEditor = page ? (page.path === 'index.md' ? () => (request.lines ? actions.openLines(page.slug, request.lines.from, request.lines.to) : actions.openArticle(page.slug)) : actions.openArticleFile ? () => actions.openArticleFile!(page.slug, page.path) : null) : null;
+
+	const keyDown = (event: ReactKeyboardEvent) => {
+		if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+		// Not the panel's (Esc stops the AI there).
+		event.preventDefault();
+		event.stopPropagation();
+		if (depth > 1) backFileView();
+		else closeFileView();
+	};
+	const copyPath = async () => {
+		if (!(await actions.copy(file?.path ?? request.path, null))) return;
+		setCopied(true);
+		window.setTimeout(() => setCopied(false), 1500);
+	};
+	const reveal = () => void revealChatFile(request.conversation, request.path).catch((error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
+
+	const modes: Array<{ mode: Mode; label: string }> = [...(canDiff ? [{ mode: 'diff' as const, label: t('改动') }] : []), { mode: 'file', label: canDiff ? t('完整文件') : t('源码') }, ...(markdown ? [{ mode: 'drawn' as const, label: t('渲染') }] : [])];
+	return (
+		<div ref={root} className="ai-file-view-inner" tabIndex={-1} onKeyDown={keyDown}>
+			<header className="ai-file-head">
+				{depth > 1 && (
+					<button type="button" className="ai-file-icon-button" title={t('返回')} aria-label={t('返回')} onClick={backFileView}>
+						<ArrowLeft aria-hidden />
+					</button>
+				)}
+				<Icon className="ai-file-kind" aria-hidden />
+				<span className="ai-file-path" title={path} dir="ltr">
+					{/* Its folder cut at its start (…/deep/folder/), its name kept: a long path cut in the middle. */}
+					{folder && (
+						<span className="ai-file-folder" dir="rtl">
+							<span dir="ltr">{folder}</span>
+						</span>
+					)}
+					<span className="ai-file-name">{name}</span>
+				</span>
+				{request.lines && (
+					<span className="ai-file-lines" title={t('第 {from}–{to} 行', { from: request.lines.from, to: request.lines.to })}>
+						{linesLabel(request.lines.from, request.lines.to)}
+					</span>
+				)}
+				<span className="ai-file-actions">
+					<button type="button" className="ai-file-icon-button" title={copied ? t('已复制') : t('复制路径')} aria-label={t('复制路径')} onClick={() => void copyPath()}>
+						{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+					</button>
+					{openInEditor && (
+						<button type="button" className="ai-file-icon-button" title={t('在编辑器打开')} aria-label={t('在编辑器打开')} onClick={openInEditor}>
+							<PanelLeftOpen aria-hidden />
+						</button>
+					)}
+					<button type="button" className="ai-file-icon-button" title={/Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示')} aria-label={/Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示')} onClick={reveal}>
+						<FolderSearch aria-hidden />
+					</button>
+					<button type="button" className="ai-file-icon-button" title={t('关上（Esc）')} aria-label={t('关上')} onClick={closeFileView}>
+						<X aria-hidden />
+					</button>
+				</span>
+			</header>
+			{(outside || modes.length > 1 || (file && file.kind !== 'folder')) && (
+				<div className="ai-file-sub">
+					{modes.length > 1 && file?.kind !== 'folder' && (
+						<span className="ai-file-modes" role="tablist" aria-label={t('怎么看')}>
+							{modes.map((each) => (
+								<button key={each.mode} type="button" role="tab" aria-selected={mode === each.mode} className={cn('ai-file-mode', mode === each.mode && 'is-on')} onClick={() => setMode(each.mode)}>
+									{each.label}
+								</button>
+							))}
+						</span>
+					)}
+					{outside && (
+						<span className="ai-file-outside" title={t('这个文件不在笔记文件夹里（AI 在这段对话里提到过它）')}>
+							<TriangleAlert aria-hidden />
+							{t('笔记文件夹外')}
+						</span>
+					)}
+					{file && file.kind !== 'folder' && <span className="ai-file-size">{fileSize(file.size)}</span>}
+				</div>
+			)}
+			<div className="ai-file-body">
+				{mode === 'diff' ? (
+					texts ? (
+						<div className="ai-file-diff">
+							<Diff bare path={path} before={texts.before} after={texts.after} line={request.diff?.line} />
+						</div>
+					) : changeRead || failed ? (
+						<p className="ai-file-note">{t('不是文本文件，看不了改动')}</p>
+					) : (
+						<p className="ai-file-note">{t('正在读…')}</p>
+					)
+				) : failed ? (
+					<p className="ai-file-note is-failed" role="alert">
+						<TriangleAlert aria-hidden />
+						{failed}
+					</p>
+				) : !file ? (
+					<p className="ai-file-note">{t('正在读…')}</p>
+				) : (
+					<FileContent file={file} request={request} mode={mode} />
+				)}
+			</div>
+		</div>
+	);
+});
+
+function FileContent({ file, request, mode }: { file: ChatFile; request: FileRequest; mode: Mode }) {
+	if (file.kind === 'image') return <Picture src={chatFileRawUrl(request.conversation, request.path)} alt={file.shown} />;
+	if (file.kind === 'pdf') return <iframe className="ai-file-pdf" src={chatFileRawUrl(request.conversation, request.path)} title={file.shown} />;
+	if (file.kind === 'binary') return <p className="ai-file-note">{t('不是文本文件（{size}），这里看不了', { size: fileSize(file.size) })}</p>;
+	if (file.kind === 'folder') return <FolderList file={file} request={request} />;
+	if (mode === 'drawn')
+		return (
+			<div className="ai-file-drawn">
+				<Markdown className="ai-message" text={file.text.replace(/^---\n[\s\S]*?\n---\n/u, '')} />
+			</div>
+		);
+	return (
+		<>
+			<CodeLines name={file.path.split('/').pop() ?? file.path} text={file.text} lines={request.lines ?? null} />
+			{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(new TextEncoder().encode(file.text).length), size: fileSize(file.size) })}</p>}
+		</>
+	);
+}
+
+/** A picture: fitted, or (clicked) as large as it is. */
+function Picture({ src, alt }: { src: string; alt: string }) {
+	const [whole, setWhole] = useState(false);
+	return (
+		<div className={cn('ai-file-picture', whole && 'is-whole')}>
+			<img src={src} alt={alt} title={whole ? t('适应窗口') : t('原始大小')} onClick={() => setWhole(!whole)} />
+		</div>
+	);
+}
+
+/** A folder's files, each opened over it (← back). */
+function FolderList({ file, request }: { file: Extract<ChatFile, { kind: 'folder' }>; request: FileRequest }) {
+	if (!file.entries.length) return <p className="ai-file-note">{t('空文件夹')}</p>;
+	return (
+		<ul className="ai-file-entries">
+			{file.entries.map((entry) => {
+				const Icon = entry.folder ? Folder : iconOf(entry.name, null);
+				return (
+					<li key={entry.name}>
+						<button type="button" className="ai-file-entry" onClick={() => openFileView({ conversation: request.conversation, cwd: request.cwd, path: `${file.path.replace(/\/$/u, '')}/${entry.name}` }, { push: true })}>
+							<Icon aria-hidden />
+							<span className="ai-file-entry-name">{entry.folder ? `${entry.name}/` : entry.name}</span>
+							{entry.size !== null && <span className="ai-file-entry-size">{fileSize(entry.size)}</span>}
+						</button>
+					</li>
+				);
+			})}
+			{file.more > 0 && <li className="ai-file-note">{t('还有 {count} 个没列出', { count: file.more })}</li>}
+		</ul>
+	);
+}
+
+/** A text with its lines numbered, in its language's colours; the lines asked marked, the first of them in the middle. */
+function CodeLines({ name, text, lines: marked }: { name: string; text: string; lines: FileLines | null }) {
+	const lines = useFileLines(name, text.replace(/\n$/u, ''));
+	const shown = useMemo(() => lines.slice(0, LINES_SHOWN), [lines]);
+	const box = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		if (!marked) return;
+		const first = box.current?.querySelector<HTMLElement>(`[data-line="${marked.from}"]`);
+		if (!first || !box.current) return;
+		const scroller = box.current.closest<HTMLElement>('.ai-file-body') ?? box.current;
+		scroller.scrollTop = Math.max(0, first.offsetTop - scroller.clientHeight / 3);
+	}, [marked?.from, shown.length > 0]);
+	const width = String(shown.length).length;
+	return (
+		<div ref={box} className="ai-file-code" role="table" aria-label={name} style={{ ['--line-digits' as string]: width }}>
+			{shown.map((tokens, at) => {
+				const number = at + 1;
+				const on = marked && number >= marked.from && number <= marked.to;
+				return (
+					<div key={at} className={cn('ai-file-line', on && 'is-marked')} data-line={number} role="row">
+						<span className="ai-file-number" aria-hidden>
+							{number}
+						</span>
+						<span className="ai-file-text">
+							{tokens.length ? tokens.map(([words, classes], index) => (classes ? <span key={index} className={classes}>{words}</span> : words)) : ' '}
+						</span>
+					</div>
+				);
+			})}
+			{lines.length > LINES_SHOWN && <p className="ai-file-note is-foot">{t('后面还有 {count} 行没显示', { count: lines.length - LINES_SHOWN })}</p>}
+		</div>
+	);
+}

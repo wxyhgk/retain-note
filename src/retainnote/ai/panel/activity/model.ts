@@ -42,7 +42,7 @@ export type ToolDescriptor = {
 	kind: StepKind;
 	status: StepStatus;
 	/** What it acted on: a path, a pattern, an address, the command; `mono`, in the code face; `full`, all of it. */
-	target: { text: string; full: string; path?: string } | null;
+	target: { text: string; full: string; path?: string; lines?: { from: number; to: number } } | null;
 	/** Quieter words after it (where a search looked, a tool's argument). */
 	detail: string | null;
 	/** A command: its line, and the agent's own words of what it is for. */
@@ -160,8 +160,11 @@ export function describeTool(item: ToolItem, permission?: PermissionItem, relati
 		case 'read': {
 			const path = pathOf();
 			const shown = path ? relative(path) : title;
-			const line = item.locations[0]?.line;
-			return { ...base, target: shown ? { text: shown, full: shown, ...(path ? { path } : {}) } : null, detail: line ? `L${line}` : null };
+			// The lines it read: from where it began (its location's line, else its offset), as many as it asked for.
+			const from = item.locations[0]?.line ?? (Number(input.offset) > 0 ? Number(input.offset) : null);
+			const count = Number(input.limit) > 0 ? Number(input.limit) : 0;
+			const lines = from ? { from, to: count > 1 ? from + count - 1 : from } : null;
+			return { ...base, target: shown ? { text: shown, full: path ?? shown, ...(path ? { path } : {}), ...(lines ? { lines } : {}) } : null, detail: lines ? (lines.to > lines.from ? `L${lines.from}–${lines.to}` : `L${lines.from}`) : null };
 		}
 		case 'search': {
 			const pattern = text(input.pattern) || text(input.query) || text(input.regex);

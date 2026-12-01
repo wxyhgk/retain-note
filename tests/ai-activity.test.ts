@@ -24,7 +24,10 @@ test('statuses: waiting on the author, would not be allowed, cut off; a command 
 });
 
 test('what a step acted on: a file within the folder, a command (and its description), a search and where, a page without its scheme, any other tool by its name and argument', () => {
-	assert.deepEqual(describeTool(tool({ toolKind: 'read', locations: [{ path: '/w/src/a.ts', line: 12 }] }), undefined, relative).target, { text: 'src/a.ts', full: 'src/a.ts', path: '/w/src/a.ts' });
+	// Shown from the folder, whole on hover; the lines it read (its location's line, as many as it asked for).
+	assert.deepEqual(describeTool(tool({ toolKind: 'read', locations: [{ path: '/w/src/a.ts', line: 12 }] }), undefined, relative).target, { text: 'src/a.ts', full: '/w/src/a.ts', path: '/w/src/a.ts', lines: { from: 12, to: 12 } });
+	const ranged = describeTool(tool({ toolKind: 'read', rawInput: { file_path: '/w/src/a.ts', offset: 10, limit: 31 } }), undefined, relative);
+	assert.deepEqual([ranged.target?.lines, ranged.detail], [{ from: 10, to: 40 }, 'L10–40']);
 	const command = describeTool(tool({ toolKind: 'execute', rawInput: { command: 'cd /w && curl -sL x\n| head', description: 'Fetch it' } }));
 	assert.deepEqual(command.command, { display: 'curl -sL x\n| head', lines: 2, description: 'Fetch it' });
 	assert.equal(describeTool(tool({ toolKind: 'execute', status: 'failed', rawInput: { command: 'grep -c TODO a.md' }, content: said('0\n\nCommand exited with code 1') })).exitMeaning, 'noMatch');

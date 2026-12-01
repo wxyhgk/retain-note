@@ -666,6 +666,35 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `这些块：\n\n${blocks.join('\n\n')}`);
 			return { stopReason: 'end_turn' };
 		}
+		// Files to look at (the AI panel's file view, chat-file-view.spec.ts): a file read at lines 10–40, one outside the
+		// notes (an absolute path), a picture read, a file changed (its change), a command whose output names files; the
+		// answer names them in code and by a link, and a folder of a 子 AI's output.
+		if (said.startsWith('看文件')) {
+			const { tmpdir } = await import('node:os');
+			const demo = join(process.cwd(), 'view-demo.ts');
+			const edited = join(process.cwd(), 'view-edit.md');
+			const folder = join(process.cwd(), 'view-out');
+			const outside = join(tmpdir(), `retainnote-outside-${process.pid}`, 'deep', 'nested', 'folder', 'preferences.md');
+			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
+			const lines = Array.from({ length: 60 }, (_, at) => `export const line${at + 1} = ${at + 1}; // 第 ${at + 1} 行`);
+			writeFileSync(demo, `${lines.join('\n')}\n`);
+			mkdirSync(dirname(outside), { recursive: true });
+			writeFileSync(outside, '# 偏好\n\n- 回复用中文\n- 先查功能清单\n');
+			mkdirSync(folder, { recursive: true });
+			writeFileSync(join(folder, 'report.md'), '# 子 AI 的报告\n\n算完了。\n');
+			writeFileSync(join(folder, 'data.csv'), 'a,b\n1,2\n');
+			const before = '# 标题\n\n旧的一行\n结尾\n';
+			const after = '# 标题\n\n新的一行\n加了一行\n结尾\n';
+			const text = (value) => [{ type: 'content', content: { type: 'text', text: value } }];
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-read-${state.turns}`, title: 'Read view-demo.ts', kind: 'read', status: 'completed', locations: [{ path: demo, line: 10 }], rawInput: { file_path: demo, offset: 10, limit: 31 }, content: text(lines.slice(9, 40).join('\n')) });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-outside-${state.turns}`, title: `Read ${outside}`, kind: 'read', status: 'completed', locations: [{ path: outside }], rawInput: { file_path: outside }, content: text('# 偏好') });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-plot-${state.turns}`, title: 'read', kind: 'read', status: 'completed', locations: [{ path: plot }], rawInput: { path: plot }, content: text('Read image file [image/png]') });
+			writeFileSync(edited, after);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-edit-${state.turns}`, title: 'Edit view-edit.md', kind: 'edit', status: 'completed', locations: [{ path: edited }], content: [{ type: 'diff', path: edited, oldText: before, newText: after }] });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `view-grep-${state.turns}`, title: 'grep -n line12 view-demo.ts', kind: 'execute', status: 'completed', rawInput: { command: 'grep -n line12 view-demo.ts' }, content: text(`view-demo.ts:12:14: export const line12 = 12;\n${outside}`) });
+			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，子 AI 的输出在 \`view-out/\`。`);
+			return { stopReason: 'end_turn' };
+		}
 				// A picture it looked at with its read tool (seen only by it), and one it sends as an attachment.
 		if (said.startsWith('看图')) {
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;

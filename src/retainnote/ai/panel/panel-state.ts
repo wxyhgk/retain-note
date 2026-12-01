@@ -1169,6 +1169,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void host.newPage(title, body);
 		},
 		openLines: (slug: string, from: number, to: number) => (host.openLines ? host.openLines(slug, from, to) : host.openArticle(slug)),
+		/** A file of a page (its folder's `path`) opened in the editor's own way (its preview, its editor); none where it cannot be. */
+		openArticleFile: host.openArticleFile ? (slug: string, path: string) => host.openArticleFile!(slug, path) : null,
 		/** ⤢: the panel whole, in the middle; the conversation listed there (in chats/) though nothing was said yet. ⤡: back. */
 		toggleWhole(): void {
 			if (get().full) return host.closeWhole?.();

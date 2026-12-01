@@ -148,10 +148,11 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 			{item.files?.length ? (
 				<div className="ai-user-files">
 					{item.files.map((path) => (
-						<span key={path} className="ai-chip ai-paste-chip" title={path}>
+						// Clicked: the file looked at beside the conversation (FileView.tsx).
+						<button key={path} type="button" className="ai-chip ai-paste-chip" title={path} data-file-path={path}>
 							<Paperclip aria-hidden />
 							<span className="ai-chip-label">{path.split(/[\\/]/u).pop()}</span>
-						</span>
+						</button>
 					))}
 				</div>
 			) : null}

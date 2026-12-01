@@ -82,3 +82,69 @@ export function useCodeTokens(name: string, code: string): CodeToken[] | null {
 		}
 	}, [language, code]);
 }
+
+/** A file longer than this is shown plain (the file view, FileView.tsx: read once, not as it streams in). */
+const FILE_MOST = 400_000;
+
+/** Each file's language by its name, as found (null: none known); a promise while it loads. */
+const byName = new Map<string, Language | null | Promise<Language | null>>();
+
+function languageOfFile(name: string): Language | null | Promise<Language | null> {
+	const key = name.toLowerCase();
+	const known = byName.get(key);
+	if (known !== undefined) return known;
+	const description = LanguageDescription.matchFilename(languages, name);
+	if (!description) {
+		byName.set(key, null);
+		return null;
+	}
+	const loading = description.load().then(
+		(support) => {
+			byName.set(key, support.language);
+			return support.language;
+		},
+		() => {
+			byName.set(key, null);
+			return null;
+		},
+	);
+	byName.set(key, loading);
+	return loading;
+}
+
+/**
+ * A file's text as its lines, each the runs of its tokens (its language found by its name, `a.py`, `Makefile`); each
+ * line one plain run till the language is loaded, and for one not known or a file too long.
+ */
+export function useFileLines(name: string, code: string): CodeToken[][] {
+	const [language, setLanguage] = useState<Language | null>(() => {
+		const now = languageOfFile(name);
+		return now instanceof Promise ? null : now;
+	});
+	useEffect(() => {
+		const now = languageOfFile(name);
+		if (!(now instanceof Promise)) {
+			setLanguage(now);
+			return;
+		}
+		let live = true;
+		void now.then((loaded) => live && setLanguage(loaded));
+		return () => {
+			live = false;
+		};
+	}, [name]);
+	return useMemo(() => {
+		const plain = () => code.split('\n').map((line): CodeToken[] => [[line, '']]);
+		if (!language || code.length > FILE_MOST) return plain();
+		try {
+			const lines: CodeToken[][] = [[]];
+			for (const token of codeTokens(language, code)) {
+				if (token[0] === '\n' && !token[1]) lines.push([]);
+				else lines.at(-1)!.push(token);
+			}
+			return lines;
+		} catch {
+			return plain();
+		}
+	}, [language, code]);
+}

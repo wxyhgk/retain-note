@@ -25,6 +25,8 @@ export type AiPanelHost = {
 	newPage?(title: string, body: string): Promise<void>;
 	/** Opens one at lines `from`–`to` of its file (an AI's citation of them, `[slug#L12-L18]`), shown and marked. */
 	openLines?(slug: string, from: number, to: number): void;
+	/** Opens a file of a page (`path` in its folder: a script, a picture) as the editor does (its preview, its editor). */
+	openArticleFile?(slug: string, path: string): void;
 	/** `action`: a button in it (打开). */
 	toast(message: string, action?: { label: string; run(): void }): void;
 	/** Runs a command in the 终端 tab (an account's login). */
