@@ -6,13 +6,14 @@ import { spokenTo, titledBy } from './session-record.mjs';
 type SummaryDetails = Pick<Conversation, 'title' | 'configOptions' | 'service' | 'serviceId' | 'canSteer' | 'seesPictures' | 'shellSandbox'>;
 
 export function liveConversationSummary(session: AgentSession, details: SummaryDetails): Conversation {
-	const { id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal, forkOrigin } = session;
+	const { id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal, forkOrigin, delegatedFrom } = session;
 	return {
 		id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal,
 		...details,
 		shellSandbox: session.shellSandbox,
 		...titledBy(session),
 		...(forkOrigin ? { forkOrigin } : {}),
+		...(delegatedFrom ? { delegatedFrom } : {}),
 		onPage: session.madePage || spokenTo(session),
 		...(session.queuedPrompts.length ? { queuedPrompts: session.queuedPrompts.map(({ id, text, createdAt, delivery }) => ({ id, text, createdAt, delivery })) } : {}),
 		...progressOf(session.items, { running: state === 'running' }),

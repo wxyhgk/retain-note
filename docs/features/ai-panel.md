@@ -296,10 +296,18 @@
 - **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`PlanRow`）、`ToolItems.tsx`（`Plan`）、`plan-pill.ts`、`Docks.tsx`、`panel-state.ts`（`planToPage`）
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/chat-list-status.spec.ts`
 
-### 子代理
-- **怎么用**：AI 派出去的子代理是时间线上的一张卡片（竖线上一个机器人圆环），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。（只有 RetainNote 里跑的 pi 有。）
-- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`
-- **测试**：`tests/e2e/ai-subagents.spec.ts`
+### 子 AI 和委派
+- **怎么用**：
+  - **pi 自己的子代理**（pi 的 subagent 扩展）是时间线上的一张卡片（竖线上一个机器人圆环），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。
+  - **委派给别的 AI 的子 AI**（pi 用 `delegate_to_agent` 交出去的任务，或作者自己让别的 AI 一起答的）：在发起它们的那一轮末尾一张「N 个子 AI」卡片，每个子 AI 一行：它的 logo 和模型、任务、状态（排队 / 运行中 / 等你处理 / 完成 / 失败 / 已取消 / 已中断）、用时、tokens 和花费；跟着任务实时变，不是发起时的快照。每行右边「打开它的对话」「停下它」；在它自己的对话里等你批准时，这一行变黄「等你处理 · 去批准」，点了就到那个对话去批准；按量计费的 AI 被 AI 委派时先黄着「等你同意」，点「同意」才开始。卡片头写几个做完了、一共用了多少；这一轮回答下面的用量后面加「子 AI 另花 …」。点开一行看「发给它的内容」（任务和给它的上下文）和它最后说的话。都结束了，对话里一行「N 个子 AI 都做完了」，点「看结果」回到卡片；主 AI 不会自己接着说，卡片底下两个按钮：「并排比较」把各个 AI 最后说的话并排放（作者自己让它们一起答的，主 AI 的回答在第一栏；整页「AI 问答」时一栏一个，右边的窄面板里用页签一个个看，Esc 或 × 关上），「让主 AI 汇总」把各子 AI 最后的结论（只有结论，不带过程）作为引用发给这个对话的 AI，让它说哪里一致、哪里不同、哪个更可信。pi 用 `get_delegation_status` 查时可以给 `waitMs` 挂着等（最多 60 秒，有一个结束或在等你处理就回来）。
+  - 子 AI 的对话在左栏「对话」里不单独列，收在发起它的对话下面（默认折着，「N 个子 AI」一行，有在等你的有黄点）；打开子 AI 的对话，顶上一行「委派自「…」 · 回到原对话」。要插话就进它的对话里说。
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`（pi 的子代理）；`src/retainnote/ai/panel/TeamCard.tsx`（子 AI 卡片）、`TeamCompare.tsx`（并排比较）、`panel-state.ts`（`summarizeTeam`）、`turn-layout.ts`（`team` 行）、`panel-state.ts`（`followDelegations`、`stopDelegation`、`approveDelegation`、`showTeam`）、`Transcript.tsx`（「委派自 …」）；`src/retainnote/shell/ChatList.tsx`（`nestDelegated`、`TeamUnder`）；`packages/agents/delegation-manager.mjs`（每次变化发事件、把用量写回任务、token 上限、按量计费的先问）；`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/delegations/events`）
+- **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-delegations.spec.ts`；`packages/agents/test/delegation-manager.test.mjs`；`tests/ai-turns.test.ts`
+
+### 同时问几个 AI
+- **怎么用**：输入框第一行最右边「＋AI」，菜单里列出别的 AI（用它们自己的默认模型）和收藏的模型，勾 1–3 个；勾了之后按钮变成它们叠在一起的 logo。下一句话照常发给这个对话的 AI，同时以作者的身份交给勾的那几个，它们一律只读（不改文件、不跑会改东西的命令、要权限一律拒绝），各自带上这一句之前的几条对话作为上下文；只对这一句有效，发出去就清掉（AI 在做事时排队的那句，等它发出去时一起问）。它们在这一轮末尾一张「也问了 N 个 AI」卡片里，都答完后「并排比较」第一栏是主 AI 的回答，「让主 AI 汇总」同上。不用另外再问作者同意（作者自己点的）。
+- **代码**：`src/retainnote/ai/panel/AskAlso.tsx`、`Composer.tsx`（`.ai-composer-top-end`）、`panel-state.ts`（`toggleAlso`、`send` 里的 `delegateTo`）；`src/retainnote/server/routes/conversations.mjs`（`POST /conversations/:id/delegations`）
+- **测试**：`tests/ai-panel-state.test.ts`；`tests/e2e/ai-delegations.spec.ts`
 
 ### 没做完的步骤标「已中断」
 - **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）右边写灰色的「已中断」，圆环变成虚线、不再转；胶囊上写「N 次中断」；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
@@ -579,4 +587,4 @@
 ## 半成品
 
 - **问问只在 AI 回答里**：文章正文里选中文字直接「问问」还没有；文章里的内容现在只能附给 AI 面板（「选中的内容」标签、「问选中内容」）或用 ⌘J。
-- **子代理卡片、插话只对部分 AI**：子代理单独的卡片只有 RetainNote 里跑的 pi 有，Claude Code、Codex 的子代理还收在过程那一行里；不能插话的 AI，在它做事时说的话只能排队。
+- **子代理卡片、插话只对部分 AI**：pi 自己的子代理单独的卡片只有 RetainNote 里跑的 pi 有（委派给别的 AI 的「子 AI」卡片对谁都有），Claude Code、Codex 的子代理还收在过程那一行里；不能插话的 AI，在它做事时说的话只能排队。

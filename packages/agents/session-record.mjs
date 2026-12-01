@@ -35,6 +35,15 @@ export function forkOriginOf(record) {
 	if (typeof origin?.conversationId === 'string' && typeof origin.itemId === 'string') return origin;
 }
 
+/**
+ * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead, 'delegatedFrom'>} record
+ * @returns {import('@blog/agent-protocol/conversation.ts').DelegatedFrom | undefined}
+ */
+export function delegatedFromOf(record) {
+	const from = record.delegatedFrom;
+	if (typeof from?.conversationId === 'string' && typeof from.delegationId === 'string') return { conversationId: from.conversationId, delegationId: from.delegationId, ...(typeof from.title === 'string' ? { title: from.title } : {}) };
+}
+
 /** The goal kept with a conversation of chats/ (one kept wrong: none).
  * @param {Pick<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead, 'goal'> | null | undefined} record
  * @returns {import('@blog/agent-protocol/conversation.ts').ConversationGoal | null}
@@ -87,5 +96,6 @@ export function keptItems(items) {
  */
 export function summaryOf(record) {
 	const forkOrigin = forkOriginOf(record);
-	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, shellSandbox: record.shellSandbox ?? false, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...(forkOrigin ? { forkOrigin } : {}), ...progressOf(record.items ?? []) };
+	const delegatedFrom = delegatedFromOf(record);
+	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, shellSandbox: record.shellSandbox ?? false, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...(forkOrigin ? { forkOrigin } : {}), ...(delegatedFrom ? { delegatedFrom } : {}), ...progressOf(record.items ?? []) };
 }

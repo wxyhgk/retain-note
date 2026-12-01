@@ -44,6 +44,7 @@ import { OpenCodeProgram } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
+import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
 
 function resolveDelegationContextRefs(refs, parentSession) {
 	const byId = new Map(parentSession.items.map((item) => [item.id, item]));
@@ -352,7 +353,34 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		startAgent: async (agent, options) => ({ ...(await panel.startOf(agent, options)), cwd: blogRoot }),
 		wakeSession: (id) => panel.awake(id),
 		resolveContextRefs: resolveDelegationContextRefs,
+		// An AI that is paid by use (a service's API key: Claude Code's, pi's), delegated to by an AI: the author asked first.
+		askFirst: async (agent) => {
+			const { models } = await panel.serviceOf(agent).catch(() => ({ models: null }));
+			return Boolean(models) && models.id !== ACCOUNT_PROVIDER && models.id !== 'claude-account';
+		},
+		// All the 子 AI given in a turn over: a line in the parent conversation (once it is not at work), to their card.
+		allDone: (parentId, turn, records) => void delegationsOver(parentId, turn, records).catch(() => {}),
 	});
+	async function delegationsOver(parentId, turn, records) {
+		const session = await conversations.find(parentId);
+		const done = records.filter((record) => record.status === 'completed').length;
+		const item = {
+			kind: 'notice',
+			id: `delegations-${turn ?? parentId}`,
+			severity: 'info',
+			title: done === records.length ? t('{count} 个子 AI 都做完了', { count: records.length }) : t('{count} 个子 AI 都结束了（{done} 个做完）', { count: records.length, done }),
+			description: '',
+			delegations: { turn: turn ?? '', ids: records.map((record) => record.id) },
+		};
+		const put = () => (session.item(item.id) ? session.putItem(item) : session.addItem(item));
+		if (session.state !== 'running' && session.state !== 'starting') return put();
+		// At work (its answer streaming): put after it, not in the middle of it.
+		const stop = session.subscribe((event) => {
+			if (event.type !== 'session' || session.state === 'running' || session.state === 'starting') return;
+			queueMicrotask(() => stop());
+			put();
+		});
+	}
 	delegationManager = delegations;
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for

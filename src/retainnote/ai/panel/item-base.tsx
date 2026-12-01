@@ -3,7 +3,7 @@ import { createContext, Fragment, useContext, useMemo, useState } from 'react';
 import { type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import { AnswerMarkdown } from '../ai-streamdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
@@ -23,7 +23,7 @@ export const ItemsContext = createContext<{ conversation: Conversation | null; i
  * What each item is drawn with: the conversation and what the panel does, not its items, which change at every word
  * streamed in (each item drawn again then, a long conversation crawled); what an item needs of them is given it (itemProps).
  */
-export const PanelContext = createContext<{ conversation: Conversation | null; actions: PanelActions } | null>(null);
+export const PanelContext = createContext<{ conversation: Conversation | null; actions: PanelActions; delegations: Delegation[] } | null>(null);
 export const useItems = () => useContext(PanelContext)!;
 
 /** A path as within the conversation's folder. */

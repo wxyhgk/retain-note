@@ -23,6 +23,10 @@ function toolsWith({ records = [], enabled = ['codex', 'opencode'], managerOverr
 			calls.push(['list', owner]);
 			return [...byId.values()].filter((record) => record.parentConversationId === owner);
 		},
+		async wait(ids, owner, waitMs) {
+			calls.push(['wait', ids, owner, waitMs]);
+			return ids.map((id) => (byId.get(id)?.parentConversationId === owner ? byId.get(id) : null));
+		},
 		async cancel(id, owner) {
 			calls.push(['cancel', id, owner]);
 			const record = byId.get(id);
@@ -61,14 +65,26 @@ test('exposes strict async delegate, status and cancel tools scoped to the paren
 	assert.equal(calls[0][1].idempotencyKey, 'review-auth-1');
 	assert.deepEqual(calls[0][1].contextRefs, ['article:auth-notes']);
 	assert.equal(started.details.taskId, 'task-1');
-	assert.equal(started.details.mode, 'parallel');
-	assert.equal(started.details.results[0].exitCode, -1);
+	// Not a card of subagents done at once (it has only been queued): the panel's card follows the task itself.
+	assert.equal(started.details.mode, undefined);
+	assert.equal(started.details.results, undefined);
 
 	await status.execute('call-2', { taskIds: ['task-1'] });
-	assert.deepEqual(calls[1], ['get', 'task-1', 'parent-1']);
+	assert.deepEqual(calls[1], ['wait', ['task-1'], 'parent-1', undefined]);
 	const cancelled = await cancel.execute('call-3', { taskId: 'task-1' });
 	assert.deepEqual(calls[2], ['cancel', 'task-1', 'parent-1']);
-	assert.equal(cancelled.details.results[0].exitCode, 1);
+	assert.equal(cancelled.details.results, undefined);
+	assert.equal(cancelled.details.status, 'cancelled');
+});
+
+test('a status check can wait for the tasks (waitMs, at most a minute), as codeg’s wait_ms', async () => {
+	const { calls, tools } = toolsWith({ records: [{ id: 'task-3', parentConversationId: 'parent-1', agentId: 'codex', task: 'Wait', status: 'completed', result: '好了' }] });
+	const status = tool(tools, 'get_delegation_status');
+	assert.equal(status.parameters.properties.waitMs.maximum, 60000);
+	const result = await status.execute('call', { taskIds: ['task-3'], waitMs: 30000 });
+	assert.deepEqual(calls[0], ['wait', ['task-3'], 'parent-1', 30000]);
+	assert.equal(JSON.parse(result.content[0].text)[0].result, '好了');
+	await assert.rejects(status.execute('call', { taskIds: ['task-3'], waitMs: 70000 }));
 });
 
 test('does not delegate to an Agent the host has not enabled', async () => {
@@ -100,18 +116,20 @@ test('status and cancel cannot access a task owned by a different parent', async
 	const { calls, tools } = toolsWith({ records: [{ id: 'other-task', parentConversationId: 'other-parent', status: 'running' }] });
 	await assert.rejects(tool(tools, 'get_delegation_status').execute('call', { taskIds: ['other-task'] }), /不属于当前对话/u);
 	await assert.rejects(tool(tools, 'cancel_delegation').execute('call', { taskId: 'other-task' }), /不属于当前对话/u);
-	assert.deepEqual(calls.slice(0, 2), [['get', 'other-task', 'parent-1'], ['cancel', 'other-task', 'parent-1']]);
+	assert.deepEqual(calls.slice(0, 2), [['wait', ['other-task'], 'parent-1', undefined], ['cancel', 'other-task', 'parent-1']]);
 });
 
-test('status summaries are bounded and include normalized subagent snapshots', async () => {
+test('status summaries are bounded and say a task waiting for the author', async () => {
 	const output = 'x'.repeat(7000);
-	const { tools } = toolsWith({ records: [{ id: 'task-2', parentConversationId: 'parent-1', agentId: 'codex', task: 'Review this isolated task', status: 'completed', result: output, steps: [{ id: 'step-1', name: 'grep', arguments: { pattern: 'auth' } }] }] });
-	const result = await tool(tools, 'get_delegation_status').execute('call', { taskIds: ['task-2'] });
-	assert.equal(result.details.mode, 'parallel');
-	assert.equal(result.details.results[0].exitCode, 0);
-	assert.equal(result.details.results[0].messages.at(-1).content[0].text.length, 6000);
-	assert.deepEqual(result.details.results[0].messages[0].content[0].arguments, { pattern: 'auth' });
+	const { tools } = toolsWith({ records: [
+		{ id: 'task-2', parentConversationId: 'parent-1', agentId: 'codex', task: 'Review this isolated task', status: 'completed', result: output },
+		{ id: 'task-4', parentConversationId: 'parent-1', agentId: 'codex', task: 'Blocked', status: 'blocked', result: '' },
+	] });
+	const result = await tool(tools, 'get_delegation_status').execute('call', { taskIds: ['task-2', 'task-4'] });
+	assert.equal(result.details.results, undefined);
 	assert.doesNotMatch(result.content[0].text, new RegExp('x'.repeat(6500), 'u'));
+	const [, blocked] = JSON.parse(result.content[0].text);
+	assert.match(blocked.note, /等作者/u);
 });
 
 test('requires host agent resolution before exposing a usable delegation', async () => {

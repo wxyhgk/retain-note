@@ -5,22 +5,11 @@ const MAX_CONTEXT_REFS = 8;
 const MAX_CONTEXT_REF_LENGTH = 200;
 const MAX_TASK_IDS = 16;
 const MAX_ID_LENGTH = 128;
+/** The longest a status check waits (codeg's wait_ms: Apache-2.0, THIRD_PARTY_NOTICES.md). */
+const MAX_WAIT_MS = 60_000;
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/u;
 const AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
-const resultText = (value) => {
-	if (typeof value === 'string') return value;
-	if (value && typeof value === 'object') {
-		if (typeof value.text === 'string') return value.text;
-		try {
-			return JSON.stringify(value);
-		} catch {
-			return '';
-		}
-	}
-	return '';
-};
-
 function fail(message, statusCode = 400) {
 	return Object.assign(new Error(message), { statusCode });
 }
@@ -49,45 +38,6 @@ function assertOnlyKeys(value, allowed) {
 	if (Object.keys(value).some((key) => !allowed.has(key))) throw fail(t('工具参数包含未支持的字段'));
 }
 
-function snapshotMessage(record) {
-	const messages = [];
-	const steps = Array.isArray(record.steps) ? record.steps : Array.isArray(record.progress) ? record.progress : [];
-	if (steps.length) {
-		const content = steps.slice(-40).map((step, index) => ({
-			type: 'toolCall',
-			id: String(step.id ?? `delegation-${record.id}-${index}`),
-			name: String(step.name ?? 'task'),
-			arguments: typeof step.arguments === 'object' && step.arguments ? step.arguments : {},
-		}));
-		messages.push({ role: 'assistant', content });
-	}
-	const result = resultText(record.result);
-	if (result.trim()) {
-		messages.push({ role: 'assistant', content: [{ type: 'text', text: result.slice(-6000) }] });
-	}
-	return messages;
-}
-
-function subagentSnapshot(record) {
-	const status = record.status;
-	const running = ['queued', 'starting', 'running', 'blocked', 'recovering', 'cancelling'].includes(status);
-	const failed = status === 'failed' || status === 'cancelled' || status === 'interrupted';
-	const messages = snapshotMessage(record);
-	return {
-		agent: String(record.agentName ?? record.agentId ?? 'agent'),
-		task: String(record.task ?? ''),
-		exitCode: running ? -1 : failed ? 1 : 0,
-		stopReason: failed ? 'error' : status === 'completed' ? 'end_turn' : undefined,
-		errorMessage: failed ? String(record.error ?? status).slice(-2000) : undefined,
-		messages,
-		usage: {
-			input: Number(record.tokensInput) || 0,
-			output: Number(record.tokensOutput) || 0,
-			cost: Number(record.cost) || 0,
-		},
-	};
-}
-
 function textResult(message, details) {
 	return {
 		content: [{ type: 'text', text: message }],
@@ -108,7 +58,7 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 	const delegate = {
 		name: 'delegate_to_agent',
 		label: t('委派子任务'),
-		description: '把互不冲突、可独立验收的小任务并行委派给已启用的 Agent。任务会在独立对话中运行，此工具立即返回 task_id，不会等待完成。每项任务都要写成自包含指令，明确目标、范围、验收标准；父对话内容不会自动共享。只传需要的 contextRefs。委派后继续其他工作，再用 get_delegation_status 查询和汇总结果。每个子任务只返回简洁结论和必要引用，不要要求复制大段文件内容。', // i18n-ignore: AI instructions
+		description: '把互不冲突、可独立验收的小任务并行委派给已启用的 Agent。任务会在独立对话中运行，此工具立即返回 task_id，不会等待完成。每项任务都要写成自包含指令，明确目标、范围、验收标准；父对话内容不会自动共享。只传需要的 contextRefs。委派后继续其他工作，再用 get_delegation_status 查询（可以给 waitMs 等结果）并汇总。子 AI 要写文件只会写在 ai/delegations/<task_id>/ 里。每个子任务只返回简洁结论和必要引用，不要要求复制大段文件内容。', // i18n-ignore: AI instructions
 		parameters: {
 			type: 'object',
 			properties: {
@@ -141,32 +91,33 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 			const record = taskRecord(result);
 			const taskId = String(record.id ?? record.taskId ?? '');
 			if (!taskId) throw new Error(t('委派管理器没有返回 task_id'));
-			return textResult(t('已委派给 {name}，task_id={id}。父对话继续处理其他工作，稍后用 get_delegation_status 查询。', { name: String(agent.name ?? agent.id ?? args.agentId), id: taskId }), {
-				mode: 'parallel',
-				results: [subagentSnapshot({ ...record, id: taskId, agentId: record.agentId ?? args.agentId, agentName: record.agentName ?? agent.name, task: record.task ?? args.task.trim() })],
-				taskId,
-			});
+			const waiting = record.approval === 'waiting' ? ' 这个 AI 按量计费，要等作者在面板上同意后才开始。' : ''; // i18n-ignore: AI instructions
+			// The card in the panel follows the task itself (its turn's 子 AI card): nothing of it here, it has only been queued.
+			return textResult(`已委派给 ${String(agent.name ?? agent.id ?? args.agentId)}，task_id=${taskId}。${waiting}父对话可以继续做别的，用 get_delegation_status 查询或等待结果（waitMs）。`, { taskId, status: String(record.status ?? 'queued') }); // i18n-ignore: AI instructions
 		},
 	};
 
 	const status = {
 		name: 'get_delegation_status',
 		label: t('查询委派任务'),
-		description: '查询当前父对话发起的子任务。可以一次查多个 task_id；运行中时继续做其他工作，稍后再查；全部结束后按任务目标和验收标准综合结果。', // i18n-ignore: AI instructions
+		description: '查询当前父对话发起的子任务。可以一次查多个 task_id。不给 waitMs 立即返回现状；给 waitMs（毫秒，最多 60000）就等到其中任何一个结束、或者在等作者处理时返回，到时还没有就返回现状，可以再调用接着等。等的时候不要对作者说「还在跑」之类的话，直接再调用；有结果、或者有任务在等作者处理时再说。全部结束后按任务目标和验收标准综合结果。', // i18n-ignore: AI instructions
 		parameters: {
 			type: 'object',
 			properties: {
 				taskIds: { type: 'array', minItems: 1, maxItems: MAX_TASK_IDS, items: { type: 'string', minLength: 1, maxLength: MAX_ID_LENGTH } },
+				waitMs: { type: 'integer', minimum: 0, maximum: MAX_WAIT_MS, description: '最多等多少毫秒；不给就不等。' }, // i18n-ignore: AI instructions
 			},
 			required: ['taskIds'],
 			additionalProperties: false,
 		},
-		async execute(_id, input) {
-			assertOnlyKeys(input, new Set(['taskIds']));
+		async execute(_id, input, signal) {
+			assertOnlyKeys(input, new Set(['taskIds', 'waitMs']));
 			const ids = input?.taskIds;
 			if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_TASK_IDS || ids.some((id) => typeof id !== 'string' || !ID_PATTERN.test(id))) throw fail(t('taskIds 需要 1 到 {count} 个有效 ID', { count: MAX_TASK_IDS }));
+			const waitMs = input?.waitMs;
+			if (waitMs !== undefined && (!Number.isInteger(waitMs) || waitMs < 0 || waitMs > MAX_WAIT_MS)) throw fail(t('waitMs 要是 0 到 {max} 的整数', { max: MAX_WAIT_MS }));
 			const unique = [...new Set(ids)];
-			const records = await Promise.all(unique.map((id) => manager.get(id, parentSession.id)));
+			const records = await manager.wait(unique, parentSession.id, waitMs, signal instanceof AbortSignal ? signal : undefined);
 			if (records.some((record) => !record)) throw fail(t('有委派任务不存在或不属于当前对话'), 404);
 			const normalized = records.map((record) => taskRecord(record));
 			const summaries = normalized.map((record) => ({
@@ -174,14 +125,12 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 				agentId: String(record.agentId ?? ''),
 				task: String(record.task ?? ''),
 				status: String(record.status ?? 'unknown'),
+				...(record.status === 'blocked' ? { note: '在等作者处理（批准或回答）：告诉作者去面板上处理，再接着等。' } : {}), // i18n-ignore: AI instructions
+				...(record.approval === 'waiting' ? { note: '这个 AI 按量计费，在等作者同意后才开始。' } : {}), // i18n-ignore: AI instructions
 				...(record.result ? { result: String(record.result).slice(-6000) } : {}),
 				...(record.error ? { error: String(record.error).slice(-2000) } : {}),
 			}));
-			return textResult(JSON.stringify(summaries), {
-				mode: 'parallel',
-				results: normalized.map(subagentSnapshot),
-				tasks: summaries,
-			});
+			return textResult(JSON.stringify(summaries), { tasks: summaries });
 		},
 	};
 
@@ -202,10 +151,7 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 			const result = await manager.cancel(taskId, parentSession.id);
 			if (!result) throw fail(t('委派任务不存在、不属于当前对话，或已经结束'), 404);
 			const record = result === true ? { id: taskId, status: 'cancelled' } : taskRecord(result);
-			return textResult(t('已请求取消 task_id={id}。', { id: taskId }), {
-				mode: 'parallel',
-				results: [subagentSnapshot({ ...record, id: taskId, status: record.status ?? 'cancelled' })],
-			});
+			return textResult(t('已请求取消 task_id={id}。', { id: taskId }), { taskId, status: String(record.status ?? 'cancelled') });
 		},
 	};
 

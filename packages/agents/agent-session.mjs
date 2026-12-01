@@ -13,7 +13,7 @@ import { handoffOf } from './handoff.mjs';
 import { titleFrom } from './item-text.mjs';
 import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
 import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going-on.mjs';
-import { cutOff, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
+import { cutOff, delegatedFromOf, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { ConversationEvents } from './conversation-events.ts';
 import { persistentConversationRecord } from './conversation-record.ts';
@@ -84,6 +84,8 @@ export class AgentSession {
 	goal = null;
 	/** @type {import('@blog/agent-protocol/conversation.ts').ForkOrigin | undefined} */
 	forkOrigin = undefined;
+	/** A 子 AI's conversation: where it was delegated from (delegation-manager.mjs). @type {import('@blog/agent-protocol/conversation.ts').DelegatedFrom | undefined} */
+	delegatedFrom = undefined;
 	/** @type {import('@blog/agent-protocol/conversation.ts').ConversationRecord['imported']} */
 	imported = undefined;
 	/**
@@ -234,6 +236,7 @@ export class AgentSession {
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
 		session.forkOrigin = forkOriginOf(record);
+		session.delegatedFrom = delegatedFromOf(record);
 		session.imported = record.imported;
 		session.#queuedPrompts = Array.isArray(record.queuedPrompts) ? record.queuedPrompts : [];
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
@@ -336,6 +339,7 @@ export class AgentSession {
 			asides: this.asides,
 			goal: this.goal,
 			forkOrigin: this.forkOrigin,
+			delegatedFrom: this.delegatedFrom,
 			restarts: this.restarts,
 			imported: this.imported,
 			queuedPrompts: this.#queuedPrompts,

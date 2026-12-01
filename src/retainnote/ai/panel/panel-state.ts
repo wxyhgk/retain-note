@@ -3,14 +3,14 @@ import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
-import type { Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
 import { createStore, type Store } from '../../common/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
-import type { AiPanelHost, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
+import type { AiPanelHost, AlsoPick, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
@@ -20,7 +20,7 @@ import type { Layout } from '../../common/layout-menu.ts';
 
 export { mentionsIn, ORGANIZE_STYLES, organizeAsk, pageAbout, transcriptOf, turnAnswer, type OrganizeStyle } from './conversation-words.ts';
 export { levelName, sameChoice } from './model-choice.ts';
-export type { AiPanelHost, ArticleRef, Attachment, ChoiceStorage, MenuService, ModelChoice, PageInfo, PanelServices, PanelState, Picture, Said } from './panel-types.ts';
+export type { AiPanelHost, AlsoPick, ArticleRef, Attachment, ChoiceStorage, MenuService, ModelChoice, PageInfo, PanelServices, PanelState, Picture, Said } from './panel-types.ts';
 
 // This module loads in node (tests/ai-panel-state.test.ts): what it takes of the browser and of the RetainNote's shell
 // (dialogs, menus, storage, frames, timers) comes in through PanelServices; nothing of React or the page at its top.
@@ -129,6 +129,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		picking: { purpose: 'switch', at: 0 },
 		asides: [],
 		aside: null,
+		delegations: [],
+		comparing: null,
+		alsoAsk: [],
 	});
 	const get = store.get;
 	const set = store.set;
@@ -277,7 +280,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null });
+		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [], comparing: null });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -302,6 +305,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	}
 
 	function receive(event: ConversationEvent): void {
+		// Its 子 AI (their card): kept apart from what was said.
+		if (event.type === 'delegations' || event.type === 'delegation') {
+			set({ delegations: event.type === 'delegations' ? event.delegations : withDelegation(get().delegations, event.delegation) });
+			return;
+		}
 		if (event.type !== 'append') flushPieces();
 		// What it shows of the conversation (its items, the 问问 kept with it), as the event changes it.
 		const was = get();
@@ -428,7 +436,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: '' });
 			return goal(parseGoalCommand(goalAsked[1] ?? ''));
 		}
-		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}) };
+		const also = get().alsoAsk;
+		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
 		// in between, it would never be read: the AI is stuck on the card).
@@ -437,11 +446,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
+			// Words in between go to it alone (the others asked too: with what is said once it is done).
 			if (!queue && shown.canSteer && steerable(said)) await steer(shown.id, text);
-			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
+			else set({ queued: [...get().queued, said], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
 			return;
 		}
-		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
+		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
 		await send(said);
 	}
 
@@ -542,6 +552,20 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				{ pictures, files, quotes, pastes, ...(said.chats?.length ? { chats: said.chats.map((chat) => chat.id) } : {}) },
 			);
 			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
+			// 同时问几个 AI: the same words to them too, as the author's (only reading; their card at the end of this turn).
+			if (said.also?.length) {
+				const task = [...quotes, text, ...pastes].filter((part) => part.trim()).join('\n\n');
+				try {
+					const { delegations } = await api.delegateTo(target.id, said.also.map((pick) => ({ id: pick.agent, ...(pick.model ? { model: pick.model, modelName: pick.modelName ?? pick.model } : {}) })), task, { readOnly: true });
+					if (get().conversation?.id === target.id) {
+						let now = get().delegations;
+						for (const delegation of delegations) now = withDelegation(now, delegation);
+						set({ delegations: now });
+					}
+				} catch (error) {
+					host.toast(error instanceof Error ? error.message : t('没能让别的 AI 一起回答'));
+				}
+			}
 		} catch (error) {
 			putBack(said);
 			say(error instanceof Error ? error.message : t('没发出去'), true, 'send');
@@ -850,6 +874,64 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** 另开对话: a conversation of its own through the turn of `item`. */
 		fork: (item: string) => void fork(item),
 		openForkOrigin: () => void openForkOrigin(),
+		/** A 子 AI's conversation opened (打开对话; 去批准: there, to answer it). */
+		openConversation: (id: string) => void panel.open(id),
+		/** A 子 AI's conversation: back to the one it was delegated from (回到原对话). */
+		openDelegatedFrom(): void {
+			const from = get().conversation?.delegatedFrom;
+			if (from) void panel.open(from.conversationId);
+		},
+		/** 同时问几个 AI: `pick` asked too with what is said next, or not (no more than ALSO_MAX). */
+		toggleAlso(pick: AlsoPick): void {
+			const key = (each: AlsoPick) => `${each.agent}:${each.model ?? ''}`;
+			const now = get().alsoAsk;
+			if (now.some((each) => key(each) === key(pick))) set({ alsoAsk: now.filter((each) => key(each) !== key(pick)) });
+			else if (now.length < 3) set({ alsoAsk: [...now, pick] });
+		},
+		clearAlso: () => set({ alsoAsk: [] }),
+		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
+		compareTeam: (turn: string) => set({ comparing: turn }),
+		closeCompare: () => set({ comparing: null }),
+		/**
+		 * 让主 AI 汇总: the last words of each 子 AI of the turn `turn` that said something (only those: what they said in
+		 * the end, not how they got there, as open-vetta's team members share only their final statements), told the
+		 * conversation's own AI to sum up. Not on its own: only when the author asks (the author's: 2026-12-01).
+		 */
+		summarizeTeam(turn: string): void {
+			const done = get().delegations.filter((record) => record.parentItemId === turn && record.status === 'completed' && record.result?.trim());
+			if (!done.length) return host.toast(t('还没有子 AI 说出结论'));
+			const shown = get().conversation;
+			if (shown?.state === 'running' || shown?.state === 'starting') return host.toast(t('它还在做事：等它做完再汇总'));
+			const quotes = done.map((record) => {
+				const who = record.modelName ? `${record.agentName || record.agentId} · ${record.modelName}` : record.agentName || record.agentId;
+				const task = record.task.split('\n').find((line) => line.trim())?.trim() ?? '';
+				return `${t('**{who}** 的结论（任务：{task}）', { who, task: task.length > 80 ? `${task.slice(0, 80)}…` : task })}\n\n${record.result!.trim()}`;
+			});
+			set({ comparing: null });
+			void send({ id: crypto.randomUUID(), text: t('汇总一下上面这几个 AI 的结论：哪里一致、哪里不同、哪个更可信，最后给出你的看法。'), mentions: [], pictures: [], files: [], quotes, pastes: [], alone: true });
+		},
+		/** To the 子 AI card of the turn `turn` (a line saying they are done: 看结果). */
+		showTeam: (turn: string) => set({ jumpToItem: `team:${turn}@${Date.now()}` }),
+		/** A 子 AI stopped (停止). */
+		async stopDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			if (!shown) return;
+			try {
+				set({ delegations: withDelegation(get().delegations, await api.cancelDelegation(shown.id, id)) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能停下它'));
+			}
+		},
+		/** A paid AI an AI delegated to, let go ahead (同意). */
+		async approveDelegation(id: string): Promise<void> {
+			const shown = get().conversation;
+			if (!shown) return;
+			try {
+				set({ delegations: withDelegation(get().delegations, await api.approveDelegation(shown.id, id)) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能同意'));
+			}
+		},
 		/** What a turn changed put back: some files, or all (null). */
 		undoChanges: (item: string, paths: string[] | null) => void undoChanges(item, paths),
 		/** A file a turn changed, before and after. */
@@ -1230,6 +1312,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	};
 
 	return { store, actions, panel, models: modelsHost };
+}
+
+/** The 子 AI listed with `changed` in its place (by its id; a newer one kept: a change told twice, or late). */
+export function withDelegation(list: Delegation[], changed: Delegation): Delegation[] {
+	const at = list.findIndex((entry) => entry.id === changed.id);
+	if (at < 0) return [...list, changed];
+	if ((list[at]!.revision ?? 0) > (changed.revision ?? 0)) return list;
+	return list.map((entry, index) => (index === at ? changed : entry));
 }
 
 /** The AI chosen in the panel (the one asked by the AI in the editor too), and the options chosen for it. */

@@ -277,6 +277,9 @@ function validateRecord(record) {
 		if (typeof record[field] !== 'string' || !record[field].trim() || record[field].length > (field === 'task' ? 32_000 : 256)) throw fail(`Delegation field ${field} is invalid`);
 	}
 	if (!STATUSES.has(record.status)) throw fail('Delegation status is invalid');
+	if (record.origin !== undefined && record.origin !== 'agent' && record.origin !== 'author') throw fail('Delegation origin is invalid');
+	if (record.approval !== undefined && record.approval !== 'waiting' && record.approval !== 'approved') throw fail('Delegation approval is invalid');
+	if (record.sent !== undefined && (typeof record.sent !== 'string' || record.sent.length > 64_000)) throw fail('Delegation sent is invalid');
 	for (const field of ['createdAt', 'updatedAt']) if (!isDate(record[field])) throw fail(`Delegation field ${field} is invalid`);
 	for (const field of ['startedAt', 'endedAt']) if (record[field] !== null && !isDate(record[field])) throw fail(`Delegation field ${field} is invalid`);
 	if (record.childConversationId !== null && (typeof record.childConversationId !== 'string' || !record.childConversationId.trim() || record.childConversationId.length > 256)) throw fail('Delegation childConversationId is invalid');
@@ -307,7 +310,7 @@ function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
 	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'depth'];
 	for (const field of forbidden) if (field in patch) throw fail(`Delegation field ${field} cannot be updated`, 409, 'delegation_field_immutable');
-	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage']);
+	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent']);
 	for (const field of Object.keys(patch)) if (!allowed.has(field)) throw fail(`Delegation field ${field} cannot be updated`);
 	if (patch.status !== undefined && !STATUSES.has(patch.status)) throw fail('Delegation status is invalid');
 }

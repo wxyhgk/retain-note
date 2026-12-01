@@ -1,4 +1,4 @@
-import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import type { Layout } from '../../common/layout-menu.ts';
@@ -168,6 +168,12 @@ export type PanelState = {
 	asides: AsideRecord[];
 	/** The 问问 card open (Aside.tsx): a new one, or one kept, opened again. */
 	aside: AsideAsk | null;
+	/** The 子 AI of the conversation shown (tasks delegated from it, by its AI or the author), as they are now. */
+	delegations: Delegation[];
+	/** 并排比较 open (TeamCompare.tsx): of the 子 AI of the turn begun by this (what the author said); null: shut. */
+	comparing: string | null;
+	/** 同时问几个 AI (AskAlso.tsx): the other AIs what is said next goes to too (1 to 3; none: only the conversation's own). */
+	alsoAsk: AlsoPick[];
 };
 
 export type Picture = { id: string; blob: Blob; url: string };
@@ -178,7 +184,9 @@ export type Attachment = { id: string; file: File };
  */
 /** Another conversation named with @ in what is said. */
 export type ChatRef = { id: string; title: string };
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; also?: AlsoPick[] };
+/** Another AI asked too (同时问几个 AI): which, its name; the model chosen for it (none: its own). */
+export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the
