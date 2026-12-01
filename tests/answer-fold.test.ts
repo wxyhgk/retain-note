@@ -308,14 +308,43 @@ describe('what a fold’s blocks stand for (their handles drag and copy it)', ()
 		const md = '第一段先说要点。再解释一句。\n\n- **甲**：第一项的要点。细节。\n  - 子项。\n- **乙**：第二项。\n\n```python\nprint(1)\n```';
 		const brief = fold(md, 3);
 		assert.deepEqual(brief.originals, [
-			{ folded: '第一段先说要点。…', original: '第一段先说要点。再解释一句。' },
-			{ folded: '- **甲**：第一项的要点。…', original: '- **甲**：第一项的要点。细节。\n  - 子项。' },
-			{ folded: '- **乙**：第二项。', original: '- **乙**：第二项。' },
-			{ folded: '```python\nprint(1)\n```', original: '```python\nprint(1)\n```' },
+			{ folded: '第一段先说要点。…', original: '第一段先说要点。再解释一句。', key: 'u0' },
+			{ folded: '- **甲**：第一项的要点。…', original: '- **甲**：第一项的要点。细节。\n  - 子项。', key: 'u1' },
+			{ folded: '- **乙**：第二项。', original: '- **乙**：第二项。', key: 'u3' },
+			{ folded: '```python\nprint(1)\n```', original: '```python\nprint(1)\n```', key: 'b2' },
 		]);
 		assert.equal(fold(md, 4).originals!.at(-1)!.folded, '`⋯ 代码 1 行`');
 		assert.equal(fold(md, 4).originals!.at(-1)!.original, '```python\nprint(1)\n```');
 		// 一句话: the line stands for the whole answer.
 		assert.equal(fold(md, 5).originals![0]!.original, md);
+	});
+});
+
+describe('parts opened in place (as TextFold’s reader opens a paragraph clicked)', () => {
+	const md = '## 一节\n\n第一段先说要点。再解释一句。\n\n- **甲**：第一项的要点。细节。\n  - 子项。\n- **乙**：第二项。\n\n```python\nprint(1)\n```\n\n## 二节\n\n第二节说了另一件事。还有细节。';
+	test('a unit opened: as written, the rest folded; marked open', () => {
+		const brief = fold(md, 3, {}, new Set(['u0']));
+		assert.ok(brief.text.includes('第一段先说要点。再解释一句。'));
+		assert.ok(brief.text.includes('- **甲**：第一项的要点。…'));
+		assert.deepEqual(brief.originals!.find((each) => each.key === 'u0'), { folded: '第一段先说要点。再解释一句。', original: '第一段先说要点。再解释一句。', key: 'u0', open: true });
+	});
+
+	test('an item opened: with what is nested in it; a code block’s line opened: the code', () => {
+		const points = fold(md, 4, {}, new Set(['u1', 'b3']));
+		assert.ok(points.text.includes('- **甲**：第一项的要点。细节。\n  - 子项。\n- **乙**：第二项。'), points.text);
+		assert.ok(points.text.includes('```python\nprint(1)\n```'));
+		assert.equal(points.originals!.find((each) => each.key === 'b3')!.open, true);
+	});
+
+	test('a heading opened: its section as written, till the next heading as high', () => {
+		const points = fold(md, 4, {}, new Set(['h0']));
+		assert.ok(points.text.includes('第一段先说要点。再解释一句。'));
+		assert.ok(points.text.includes('```python'));
+		assert.ok(points.text.includes('第二节说了另一件事。…'), points.text);
+		assert.equal(points.originals!.find((each) => each.key === 'h0')!.open, true);
+	});
+
+	test('全文: its parts known by their keys, as written', () => {
+		assert.deepEqual(fold(md, 1, {}, new Set()).originals!.map((each) => each.key), ['h0', 'u0', 'u1', 'u3', 'b3', 'h4', 'u4']);
 	});
 });

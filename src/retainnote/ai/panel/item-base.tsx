@@ -56,7 +56,7 @@ export function Act({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
  * the caret is); `originals`, a fold's (回答折叠): what each of its blocks stands for as written. In an element out of
  * reach of the shell's reset (data-host).
  */
-export function Markdown({ text, blocks = false, className, streaming = false, originals }: { text: string; blocks?: boolean; className: string; streaming?: boolean; originals?: { folded: string; original: string }[] }) {
+export function Markdown({ text, blocks = false, className, streaming = false, originals }: { text: string; blocks?: boolean; className: string; streaming?: boolean; originals?: { folded: string; original: string; key?: string }[] }) {
 	const { actions } = useItems();
 	const copy = useMemo(() => (words: string) => actions.copy(words, null), [actions]);
 	return <AnswerMarkdown text={text} className={className} pages={actions.articles()} blocks={blocks} streaming={streaming} insert={actions.insert} copy={copy} originals={originals} />;

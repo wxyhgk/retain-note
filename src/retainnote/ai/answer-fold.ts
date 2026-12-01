@@ -33,7 +33,8 @@ export type FoldSource = 'rule' | 'model';
  * order, with what it stands for as written (what its handle drags, copies, puts in the page: never the fold's …).
  */
 export type Folded = { text: string; total: number; shown: number; source: FoldSource; model?: string; originals?: Original[] };
-export type Original = { folded: string; original: string };
+/** A part of a fold: as shown, what it stands for as written, its key (a unit's `u3`, a block's `b5`, a heading's `h2`, `gist`, `topics`), whether it is opened in place. */
+export type Original = { folded: string; original: string; key?: string; open?: boolean };
 
 // ——— Blocks and units ———
 
@@ -678,34 +679,61 @@ const headingText = (source: string) => plain(source.replace(/^\s{0,3}#{1,6}\s+/
  * The answer at `level`, from its ladder: 1 全文 (as written); 2 关键句: each unit's key sentences, code, tables, formulas
  * and headings whole, nested items too; 3 简述: each unit's point, the top items; 4 要点: each unit's takeaway, a line
  * for each block of code, table, formula; 5 一句话: the answer's takeaway, and its topics (its headings, else its units').
+ *
+ * `open`: the parts opened in place, as TextFold's reader opens a paragraph clicked (its `localLevel`): each such part
+ * as written whatever the level (`u3` a unit, its nested items with it; `b5` a block that is not one: code, a table, a
+ * formula; `h2` a heading: its section, every part of it till the next heading as high or higher). Each part shown is in
+ * `originals` with its key, whether it is open, and what it stands for as written.
  */
-export function render(cut: Cut, ladder: Ladder, level: number): Folded {
+export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySet<string> = new Set()): Folded {
 	const total = words(cut.markdown);
 	const base = { total, source: ladder.source, ...(ladder.model ? { model: ladder.model } : {}) };
-	if (level <= 1) return { text: cut.markdown, shown: total, ...base, source: 'rule' };
 	const out: string[] = [];
 	const kept: string[] = [];
 	const originals: Original[] = [];
-	/** `folded` put out, standing for `original`. */
-	const put = (folded: string, original: string) => {
+	/** `folded` put out for the part `key`, standing for `original`. */
+	const put = (folded: string, original: string, key: string, opened = false) => {
 		out.push(folded);
-		originals.push({ folded, original });
+		originals.push({ folded, original, key, ...(opened ? { open: true } : {}) });
 	};
 	const byBlock = new Map<number, Unit[]>();
 	for (const unit of cut.units) byBlock.set(unit.block, [...(byBlock.get(unit.block) ?? []), unit]);
+	// A section opened by its heading: each of its parts open.
+	const opened = new Set(open);
+	let section = 0;
+	cut.blocks.forEach((b, at) => {
+		if (b.kind === 'heading') {
+			const depth = (b.node as { depth?: number }).depth ?? 1;
+			if (section && depth <= section) section = 0;
+			if (open.has(`h${at}`)) section = depth;
+			return;
+		}
+		if (!section) return;
+		opened.add(`b${at}`);
+		for (const unit of byBlock.get(at) ?? []) opened.add(`u${unit.id}`);
+	});
 	const said = (unit: Unit): string | null => {
 		const rung = ladder.rungs[unit.id];
 		if (!rung) return null;
 		const [text, hidden] = level === 2 ? [rung.key, rung.cut.key] : level === 3 ? [rung.brief, rung.cut.brief] : [rung.takeaway, rung.cut.takeaway];
 		return text ? text + (hidden ? more(text) : '') : null;
 	};
+	if (level <= 1) {
+		// As written; its parts known (what a level's change moves, where a click is).
+		cut.blocks.forEach((b, at) => {
+			if (b.kind === 'kept') return;
+			if (b.kind === 'list') for (const unit of (byBlock.get(at) ?? []).filter((each) => !each.depth)) originals.push({ folded: unit.source, original: unit.source, key: `u${unit.id}` });
+			else originals.push({ folded: b.source, original: b.source.trim(), key: b.kind === 'heading' ? `h${at}` : b.kind === 'para' || b.kind === 'quote' ? `u${byBlock.get(at)?.[0]?.id ?? at}` : `b${at}` });
+		});
+		return { text: cut.markdown, shown: total, ...base, source: 'rule', originals };
+	}
 	if (level >= 5) {
 		// The answer in a line, and what it is about: each standing for the whole answer.
-		if (ladder.gist) put(ladder.gist, cut.markdown.trim());
+		if (ladder.gist) put(ladder.gist, cut.markdown.trim(), 'gist');
 		const headings = cut.blocks.filter((b) => b.kind === 'heading').map((b) => headingText(b.source)).filter(Boolean);
 		const topics = headings.length >= 2 ? headings : cut.units.filter((unit) => unit.depth === 0).map((unit) => ladder.rungs[unit.id]?.topic ?? '').filter(Boolean);
 		const unique = [...new Set(topics)].slice(0, 6);
-		if (unique.length >= (headings.length >= 2 ? 2 : 3)) put(t('主题：{topics}', { topics: unique.join(' · ') }), cut.markdown.trim());
+		if (unique.length >= (headings.length >= 2 ? 2 : 3)) put(t('主题：{topics}', { topics: unique.join(' · ') }), cut.markdown.trim(), 'topics');
 	} else {
 		cut.blocks.forEach((b, at) => {
 			switch (b.kind) {
@@ -715,33 +743,56 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 				case 'rule':
 					break;
 				case 'heading':
-					put(b.source, b.source.trim());
+					put(b.source, b.source.trim(), `h${at}`, open.has(`h${at}`));
 					break;
 				case 'code':
 				case 'table':
-				case 'picture':
-					put(level <= 3 ? b.source : `\`${blockLine(b)}\``, b.source.trim());
+				case 'picture': {
+					const whole = level <= 3 || opened.has(`b${at}`);
+					put(whole ? b.source : `\`${blockLine(b)}\``, b.source.trim(), `b${at}`, level > 3 && whole);
 					break;
+				}
 				case 'list': {
-					const lines = (byBlock.get(at) ?? [])
-						.filter((unit) => level === 2 || unit.depth === 0)
-						.flatMap((unit) => {
-							const words = said(unit);
-							if (words === null) return [];
-							const line = `${unit.depth ? unit.indent : ''}${unit.marker} ${words}`;
-							// A top item is a block of its own (its nested ones in it): it stands for the item as written.
-							if (!unit.depth) originals.push({ folded: line, original: unit.source });
-							return [line];
-						});
+					const units = byBlock.get(at) ?? [];
+					const lines: string[] = [];
+					units.forEach((unit, place) => {
+						if (unit.depth) return;
+						const key = `u${unit.id}`;
+						if (opened.has(key)) {
+							// Opened: the item as written, what is nested in it too (its own lines, its marker as it is).
+							lines.push(unit.source);
+							originals.push({ folded: unit.source, original: unit.source, key, open: true });
+							return;
+						}
+						const words = said(unit);
+						if (words !== null) {
+							const line = `${unit.marker} ${words}`;
+							lines.push(line);
+							originals.push({ folded: line, original: unit.source, key });
+						}
+						// 关键句: its nested items, each its key sentences.
+						if (level !== 2) return;
+						for (const inner of units.slice(place + 1)) {
+							if (!inner.depth) break;
+							const innerWords = said(inner);
+							if (innerWords !== null) lines.push(`${inner.indent}${inner.marker} ${innerWords}`);
+						}
+					});
 					if (lines.length) out.push(lines.join('\n'));
 					break;
 				}
 				case 'quote':
 				case 'para': {
 					const unit = byBlock.get(at)?.[0];
-					const words = unit && said(unit);
-					if (!unit || !words) break;
-					put(unit.kind === 'quote' ? (unit.callout ? `> ${unit.callout}\n> ${words}` : `> ${words}`) : words, unit.source);
+					if (!unit) break;
+					const key = `u${unit.id}`;
+					if (opened.has(key)) {
+						put(unit.source, unit.source, key, true);
+						break;
+					}
+					const words = said(unit);
+					if (!words) break;
+					put(unit.kind === 'quote' ? (unit.callout ? `> ${unit.callout}\n> ${words}` : `> ${words}`) : words, unit.source, key);
 					break;
 				}
 			}
@@ -754,11 +805,11 @@ export function render(cut: Cut, ladder: Ladder, level: number): Folded {
 }
 
 /** The answer at a level, by the rules (no model asked). */
-export function fold(md: string, level: number, options: FoldOptions = {}): Folded {
-	if (level <= 1) {
+export function fold(md: string, level: number, options: FoldOptions = {}, open?: ReadonlySet<string>): Folded {
+	if (level <= 1 && !open) {
 		const total = words(md);
 		return { text: md, total, shown: total, source: 'rule' };
 	}
 	const cut = cutAnswer(md, options);
-	return render(cut, ruleLadder(cut), level);
+	return render(cut, ruleLadder(cut), level, open);
 }

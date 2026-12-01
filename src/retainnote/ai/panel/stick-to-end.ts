@@ -9,6 +9,9 @@
  * (SETTLING, a conversation of before opened) with nothing done by the reader: moved then, it is put back. The list growing, it is taken to the end.
  */
 
+/** Sent to the list's scroller by what changes in place where it is read (an answer folded): kept there, not at the end. */
+export const LEAVE_END = 'ai-leave-end';
+
 /** How long after its list is made a move up by nothing the reader did is the list's own, put back (ms). */
 const SETTLING = 3000;
 /** How long after the reader's wheel, finger or key a move is theirs (ms). */
@@ -77,6 +80,11 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const grown = new ResizeObserver(() => {
 		if (stuck && left() > 1) later();
 	});
+	// Something of what is read folded or opened where it is (回答折叠, AnswerFold.tsx): read there, not taken to the end.
+	const leave = () => {
+		stuck = false;
+	};
+	scroller.addEventListener(LEAVE_END, leave);
 	scroller.addEventListener('scroll', scrolled, { passive: true });
 	for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.addEventListener(name, input, { passive: true });
 	scroller.addEventListener('pointerdown', down, { passive: true });
@@ -87,6 +95,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	return {
 		stop() {
 			cancelAnimationFrame(frame);
+			scroller.removeEventListener(LEAVE_END, leave);
 			scroller.removeEventListener('scroll', scrolled);
 			for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.removeEventListener(name, input);
 			scroller.removeEventListener('pointerdown', down);
