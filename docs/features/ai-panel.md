@@ -204,9 +204,9 @@
 ## 对话怎么显示
 
 ### 回答边来边显示
-- **怎么用**：AI 的回答一边生成一边显示，最后有个小点、新字淡入；模型一次送来一大段（或整段才送来）时也一小段一小段放出来，不一下子跳出整屏。
+- **怎么用**：AI 的回答一边生成一边显示，最后有个小点、新字淡入；模型一次送来一大段（或整段才送来）时也一小段一小段放出来，不一下子跳出整屏。打开以前的对话（哪怕几秒前才结束）时，最后一段回答一下子全显示，不再放一遍（放的时候对话停在离底部差几十像素的地方）。
 - **代码**：`src/retainnote/ai/panel/paced-text.ts`、`Items.tsx`（`Message`）、`src/retainnote/ai/ai-streamdown.tsx`
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`（打开长对话）
 
 ### 思考
 - **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。
