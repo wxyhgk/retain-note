@@ -70,7 +70,13 @@ const INPUT_BLOCKS = new Set(['block-chemistry']);
  */
 function pasteCopied(parse: Parse, view: EditorView, event: ClipboardEvent): boolean {
 	const copied = event.clipboardData ? readCopied(event.clipboardData) : null;
-	if (!copied || view.state.selection.$from.parent.type.spec.code || !pasteMarkdown(parse, view, copied.markdown)) return false;
+	if (!copied || view.state.selection.$from.parent.type.spec.code) return false;
+	try {
+		if (!pasteMarkdown(parse, view, copied.markdown)) return false;
+	} catch {
+		// Markdown the input cannot take: its HTML, as any other paste.
+		return false;
+	}
 	event.preventDefault();
 	return true;
 }

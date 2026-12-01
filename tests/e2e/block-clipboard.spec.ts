@@ -520,6 +520,27 @@ test.describe('the rules of where a paste goes', () => {
 	});
 });
 
+test('a picture copied from an article, pasted into the AI’s input: the picture, nothing broken', async ({ page }) => {
+	writeFixtureFile('img/plot.png', readFileSync(new URL('./fixtures/plot.png', import.meta.url)));
+	appendToFixture('\n![图](./img/plot.png)\n');
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await openRetainNote(page);
+	await selectByHandle(page, editor(page).locator('figure').filter({ has: page.locator('img[alt="图"]') }).first());
+	const data = await copied(page);
+	await page.locator('#side-tab-ai').click();
+	const input = page.locator('#side-ai .ai-input .ProseMirror');
+	await input.click();
+	await page.evaluate((data) => {
+		const clipboard = new DataTransfer();
+		for (const [type, value] of Object.entries(data)) clipboard.setData(type, value);
+		document.querySelector('#side-ai .ai-input .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+	}, data);
+	// Its Markdown has no title: read before as null, which the picture does not take (the paste failed).
+	await expect(input.locator('img[alt="图"]')).toHaveCount(1);
+	expect(errors).toEqual([]);
+});
+
 /** A formula block copied whole (its handle), pasted into the source of the last formula block (opened by a click). */
 async function pasteSourceOf(page: Page): Promise<void> {
 	await selectByHandle(page, editor(page).locator('.pm-display-math').first());
