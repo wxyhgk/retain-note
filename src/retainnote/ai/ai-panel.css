@@ -198,7 +198,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-team-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 8px 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
 .ai-team-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
 .ai-team-count { color: rgb(var(--gray)); font-weight: 400; }
-.ai-team[data-state='over'] .ai-team-count { color: var(--success); }
+.ai-team[data-all-done] .ai-team-count { color: var(--success); }
 .ai-team-spent { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ai-team-row { border-radius: var(--retainnote-radius-sm); }
 .ai-team-line { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0 4px 0 0; }
@@ -1427,3 +1427,51 @@ html[data-theme='dark'] { --ai-fold-accent: rgb(110, 168, 236); --ai-fold-accent
 .ai-fold-current { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-left: auto; padding-left: 0; color: var(--ai-fold-accent); flex: none; }
 .ai-fold-menu-now.is-folded { color: var(--ai-fold-accent); font-weight: 500; }
 .ai-fold-menu-now + svg { margin-left: 4px !important; }
+
+/*
+ * 并排比较 (TeamCompare.tsx): over the conversation, the input left free. Wide (AI 问答 in the middle): a column each;
+ * narrow (the right column's 340px panel): one at a time by tabs.
+ */
+.ai-compare { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--surface); container-type: inline-size; }
+.ai-compare-bar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.ai-compare-icon { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-compare-title { font-weight: 600; color: rgb(var(--black)); }
+.ai-compare-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-compare-summarize { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-xs); margin-left: auto; padding: 0 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-compare-summarize:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-compare-summarize:disabled { opacity: 0.5; cursor: default; }
+.ai-compare-summarize svg { width: 14px; height: 14px; }
+.ai-compare-close, .ai-compare-open { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-compare-open { width: 24px; height: 24px; }
+.ai-compare-close:hover, .ai-compare-open:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-compare-close svg { width: 16px; height: 16px; }
+.ai-compare-open svg { width: 14px; height: 14px; }
+.ai-compare-asked { flex: none; margin: 0; padding: 8px 16px; overflow: hidden; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-compare-tabs { display: none; flex: none; gap: 4px; padding: 6px 8px; overflow-x: auto; border-bottom: 1px solid var(--retainnote-line); }
+.ai-compare-tab { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-compare-tab .agent-logo, .ai-compare-tab svg, .ai-compare-tab img { width: 14px; height: 14px; }
+.ai-compare-tab.is-active { border-color: var(--retainnote-line); background: var(--retainnote-card); color: rgb(var(--black)); font-weight: 500; }
+.ai-compare-columns { display: grid; flex: 1; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); min-height: 0; }
+.ai-compare-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--retainnote-line); }
+.ai-compare-column:first-child { border-left: 0; }
+.ai-compare-head { display: flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-caption); }
+.ai-compare-logo { flex: none; width: 16px; height: 16px; }
+.ai-compare-name { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-compare-main { flex: none; padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-compare-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-compare-body { flex: 1; min-height: 0; padding: 12px 16px 24px; overflow: auto; }
+.ai-compare-text > :first-child { margin-top: 0; }
+.ai-compare-column[data-status='failed'] .ai-compare-head .ai-compare-name { color: var(--danger); }
+pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainnote-fs-caption); white-space: pre-wrap; }
+.ai-compare-none { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+@container (max-width: 640px) {
+	.ai-compare-tabs { display: flex; }
+	.ai-compare-columns { grid-template-columns: minmax(0, 1fr); }
+	.ai-compare-column { display: none; border-left: 0; }
+	.ai-compare-column.is-active { display: flex; }
+}
+/* 子 AI 的卡片：都结束了，比较、汇总。 */
+.ai-team-foot { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 8px 4px 8px; padding-top: 6px; border-top: 1px dashed var(--retainnote-line); }
+.ai-team-foot button { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-xs); padding: 0 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-team-foot button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-team-foot svg { width: 14px; height: 14px; }

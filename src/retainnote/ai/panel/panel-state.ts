@@ -130,6 +130,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		asides: [],
 		aside: null,
 		delegations: [],
+		comparing: null,
 	});
 	const get = store.get;
 	const set = store.set;
@@ -278,7 +279,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function follow(next: Conversation | null, itemToShow?: string, fresh = false): void {
 		unfollow?.();
 		unfollow = null;
-		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [] });
+		set({ conversation: next, items: [], opening: next && !fresh ? next.id : null, asides: [], aside: null, jumpToItem: null, delegations: [], comparing: null });
 		remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -862,6 +863,27 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		openDelegatedFrom(): void {
 			const from = get().conversation?.delegatedFrom;
 			if (from) void panel.open(from.conversationId);
+		},
+		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
+		compareTeam: (turn: string) => set({ comparing: turn }),
+		closeCompare: () => set({ comparing: null }),
+		/**
+		 * 让主 AI 汇总: the last words of each 子 AI of the turn `turn` that said something (only those: what they said in
+		 * the end, not how they got there, as open-vetta's team members share only their final statements), told the
+		 * conversation's own AI to sum up. Not on its own: only when the author asks (the author's: 2026-12-01).
+		 */
+		summarizeTeam(turn: string): void {
+			const done = get().delegations.filter((record) => record.parentItemId === turn && record.status === 'completed' && record.result?.trim());
+			if (!done.length) return host.toast(t('还没有子 AI 说出结论'));
+			const shown = get().conversation;
+			if (shown?.state === 'running' || shown?.state === 'starting') return host.toast(t('它还在做事：等它做完再汇总'));
+			const quotes = done.map((record) => {
+				const who = record.modelName ? `${record.agentName || record.agentId} · ${record.modelName}` : record.agentName || record.agentId;
+				const task = record.task.split('\n').find((line) => line.trim())?.trim() ?? '';
+				return `${t('**{who}** 的结论（任务：{task}）', { who, task: task.length > 80 ? `${task.slice(0, 80)}…` : task })}\n\n${record.result!.trim()}`;
+			});
+			set({ comparing: null });
+			void send({ id: crypto.randomUUID(), text: t('汇总一下上面这几个 AI 的结论：哪里一致、哪里不同、哪个更可信，最后给出你的看法。'), mentions: [], pictures: [], files: [], quotes, pastes: [], alone: true });
 		},
 		/** To the 子 AI card of the turn `turn` (a line saying they are done: 看结果). */
 		showTeam: (turn: string) => set({ jumpToItem: `team:${turn}@${Date.now()}` }),

@@ -26,6 +26,7 @@ import { Shimmer } from './Shimmer';
 import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded, type Row } from './turn-layout';
 import { RunningClock, SwitchRow } from './TurnChrome';
 import { TeamCard } from './TeamCard';
+import { TeamCompare } from './TeamCompare';
 import { ReplyView } from './activity/ActivityTimeline';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
@@ -790,6 +791,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					<button type="button" className="ai-digest-link" onClick={actions.openForkOrigin}>{t('查看另开对话的原消息')}</button>
 				</div>
 			)}
+			{/* 并排比较 (TeamCompare.tsx): over the conversation, the input left free. */}
+			{state.comparing && <TeamCompare key={state.comparing} turn={state.comparing} />}
 			{/* A 子 AI's conversation: where it was delegated from, the way back (to talk to it, say it here). */}
 			{conversation?.delegatedFrom && (
 				<div className="ai-delegated-from">

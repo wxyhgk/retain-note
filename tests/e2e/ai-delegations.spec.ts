@@ -126,3 +126,63 @@ test('one waiting for the author is amber on the card, 去批准 opens its conve
 	await expect.poll(() => shown(page)).toBe(parent);
 	await expect(teamRow(page, 'Claude')).toHaveAttribute('data-status', 'completed');
 });
+
+test('all over, the main AI says nothing by itself: 并排比较 side by side, 让主 AI 汇总 gives it their last words only when asked', async ({ page, request }) => {
+	await openChats(page);
+	const parent = await begin(page, '整段 先说一句');
+	await delegate(request, parent, [{ id: 'pi' }], '看看甲方案，花点钱');
+	await delegate(request, parent, [{ id: 'claude' }], '看看乙方案，花点钱');
+	await expect(card(page)).toHaveAttribute('data-all-done', '');
+	await expect(view(page).locator('.ai-notice.is-team')).toContainText('2 个子 AI 都做完了');
+	// Not on its own: nothing more said in the conversation.
+	await page.waitForTimeout(800);
+	await expect(view(page).locator('.ai-user')).toHaveCount(1);
+
+	// Side by side (whole in the middle: columns, no tabs): the main AI's answer first (the author asked them all), then
+	// what each said in the end.
+	await card(page).getByRole('button', { name: '并排比较' }).click();
+	const compare = view(page).locator('.ai-compare');
+	const columns = compare.locator('.ai-compare-column');
+	await expect(columns).toHaveCount(3);
+	await expect(compare.locator('.ai-compare-tabs')).toBeHidden();
+	for (const at of [0, 1, 2]) await expect(columns.nth(at)).toBeVisible();
+	await expect(columns.nth(0)).toHaveAttribute('data-status', 'main');
+	await expect(columns.nth(0).locator('.ai-compare-text')).toContainText('算完了');
+	await expect(columns.nth(1).locator('.ai-compare-text strong')).toHaveText('甲方案');
+	await expect(columns.nth(2).locator('.ai-compare-text strong')).toHaveText('乙方案');
+	await page.keyboard.press('Escape');
+	await expect(compare).toHaveCount(0);
+
+	// 汇总: said to the main AI, with each 子 AI's last words quoted (not their steps).
+	await card(page).getByRole('button', { name: '让主 AI 汇总' }).click();
+	const asked = view(page).locator('.ai-user').last();
+	await expect(asked).toContainText('汇总一下上面这几个 AI 的结论');
+	await expect(asked.locator('.ai-user-quote')).toHaveCount(2);
+	await expect(asked.locator('.ai-user-quote').first()).toContainText('pi 的结论（任务：看看甲方案，花点钱）');
+	await expect(asked.locator('.ai-user-quote').first()).toContainText('甲方案更好');
+});
+
+test('in the narrow panel, 并排比较 is one at a time by tabs', async ({ page, request }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	const pane = page.locator('#side-ai');
+	await pane.locator('.ai-input .ProseMirror').fill('整段 先说一句');
+	await pane.locator('.ai-input .ProseMirror').press('Enter');
+	await expect(pane.locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	await expect(pane.locator('.ai-message')).toHaveCount(1);
+	const id = (await listed(request)).find((each) => !before.has(each))!;
+	await delegate(request, id, [{ id: 'pi' }, { id: 'claude' }], '看看甲方案，花点钱');
+	await expect(pane.locator('.ai-team')).toHaveAttribute('data-all-done', '');
+	await pane.getByRole('button', { name: '并排比较' }).click();
+	const compare = pane.locator('.ai-compare');
+	await expect(compare.locator('.ai-compare-tab')).toHaveCount(3);
+	await expect(compare.locator('.ai-compare-tab').nth(0)).toContainText('主 AI');
+	await expect(compare.locator('.ai-compare-column').nth(0)).toBeVisible();
+	await expect(compare.locator('.ai-compare-column').nth(1)).toBeHidden();
+	await compare.locator('.ai-compare-tab').nth(1).click();
+	await expect(compare.locator('.ai-compare-tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+	await expect(compare.locator('.ai-compare-column').nth(0)).toBeHidden();
+	await expect(compare.locator('.ai-compare-column').nth(1)).toBeVisible();
+	await compare.getByRole('button', { name: '关上比较' }).click();
+	await expect(compare).toHaveCount(0);
+});

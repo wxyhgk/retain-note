@@ -170,6 +170,8 @@ export type PanelState = {
 	aside: AsideAsk | null;
 	/** The 子 AI of the conversation shown (tasks delegated from it, by its AI or the author), as they are now. */
 	delegations: Delegation[];
+	/** 并排比较 open (TeamCompare.tsx): of the 子 AI of the turn begun by this (what the author said); null: shut. */
+	comparing: string | null;
 };
 
 export type Picture = { id: string; blob: Blob; url: string };

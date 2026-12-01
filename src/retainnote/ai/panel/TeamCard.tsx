@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, MessageSquare, Square, Users, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Columns3, MessageSquare, Sparkles, Square, Users, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -87,7 +87,7 @@ function useNow(going: boolean): number {
 }
 
 export function TeamCard({ turn }: { turn: string }) {
-	const { delegations } = useItems();
+	const { delegations, actions } = useItems();
 	const records = delegations.filter((record) => record.parentItemId === turn);
 	const now = useNow(records.some((record) => record.status === 'running' || record.status === 'blocked'));
 	if (!records.length) return null;
@@ -98,7 +98,7 @@ export function TeamCard({ turn }: { turn: string }) {
 	const spent = spentWords(records);
 	const state = waiting ? 'waiting' : active ? 'running' : 'over';
 	return (
-		<div className="ai-team" data-state={state} data-turn={turn} role="group" aria-label={t('子 AI')}>
+		<div className="ai-team" data-state={state} data-all-done={done === records.length ? '' : undefined} data-turn={turn} role="group" aria-label={t('子 AI')}>
 			<p className="ai-team-head">
 				<Users className="ai-team-icon" aria-hidden />
 				<span className="ai-team-title">{byAuthor ? t('也问了 {count} 个 AI', { count: records.length }) : t('{count} 个子 AI', { count: records.length })}</span>
@@ -112,6 +112,19 @@ export function TeamCard({ turn }: { turn: string }) {
 			{records.map((record) => (
 				<TeamRow key={record.id} record={record} now={now} />
 			))}
+			{/* All over, something said: side by side, or summed up by the main AI (only when asked: it does not go on by itself). */}
+			{!active && done > 0 && (
+				<div className="ai-team-foot">
+					<button type="button" className="ai-team-compare" onClick={() => actions.compareTeam(turn)}>
+						<Columns3 aria-hidden />
+						{t('并排比较')}
+					</button>
+					<button type="button" className="ai-team-summarize" onClick={() => actions.summarizeTeam(turn)}>
+						<Sparkles aria-hidden />
+						{t('让主 AI 汇总')}
+					</button>
+				</div>
+			)}
 		</div>
 	);
 }
