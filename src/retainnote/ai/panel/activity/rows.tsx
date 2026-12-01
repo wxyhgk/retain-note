@@ -131,7 +131,7 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 	const text = toolText(item);
 	const pictures = picturesOf(item);
 	const expandable = Boolean(text.trim()) || pictures.length > 0;
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: (failed && !recoveredKeys.has(step.key)) || tool.status === 'awaiting' });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: failed && !recoveredKeys.has(step.key), showing: tool.status === 'awaiting' });
 	return (
 		<ActivityRow
 			stepKey={step.key}
@@ -288,7 +288,7 @@ export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { 
 	const output = useMemo(() => toolText(item).replace(/\n+$/u, ''), [item]);
 	const live = isLiveStatus(tool.status);
 	const failed = isFailureStatus(tool.status);
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: tool.status === 'awaiting' });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, showing: tool.status === 'awaiting' });
 	const elapsed = useLiveElapsed(step.key, live, item.startedAt);
 	const clock = elapsed !== null && elapsed >= LIVE_CLOCK_AFTER_MS ? formatClock(elapsed) : null;
 	const took = item.startedAt && item.endedAt ? item.endedAt - item.startedAt : 0;
@@ -413,7 +413,7 @@ export const EditRow = memo(function EditRow({ step }: { step: ToolStep }) {
 	const { tool, item } = step;
 	const failed = isFailureStatus(tool.status);
 	const live = isLiveStatus(tool.status);
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: (failed && !recoveredKeys.has(step.key)) || tool.status === 'awaiting' });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: failed && !recoveredKeys.has(step.key), showing: tool.status === 'awaiting' });
 	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
 	const errorText = failed ? toolText(item) : '';
 	const files = tool.diff?.files ?? [];
@@ -470,7 +470,7 @@ export const GenericRow = memo(function GenericRow({ step }: { step: ToolStep })
 	const { recoveredKeys } = useActivityRender();
 	const { tool, item } = step;
 	const failed = isFailureStatus(tool.status);
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: (failed && !recoveredKeys.has(step.key)) || tool.status === 'awaiting' });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, force: failed && !recoveredKeys.has(step.key), showing: tool.status === 'awaiting' });
 	const args = useMemo(() => argumentsText(item.rawInput), [item.rawInput]);
 	const result = toolText(item);
 	return (

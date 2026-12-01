@@ -4,7 +4,8 @@ import { useCallback, useSyncExternalStore } from 'react';
  * Whether each foldable row of the timelines is open, kept outside the rows: the conversation is a virtual list, and a
  * row scrolled away and back is drawn anew, which would close what the reader opened. Keyed by the step (its item's
  * id; a group's `group:<first>`). `open = choice ?? (latched || defaultOpen)`: what the reader chose wins; else a row
- * that once had to be seen (a failure, a call waiting on the author) stays open; else its kind decides.
+ * that once had to be seen (a failure) stays open; `showing` (a call waiting on the author) is open while it waits only,
+ * folded again once answered (the author's call, 2026-12-01: a command allowed not left open); else its kind decides.
  *
  * After codeg's src/components/message/activity/disclosure-store.ts (Apache-2.0; THIRD_PARTY_NOTICES.md).
  */
@@ -43,10 +44,10 @@ function latch(key: string): void {
 	}
 }
 
-export function useDisclosure(key: string, { defaultOpen, force = false }: { defaultOpen: boolean; force?: boolean }): [boolean, (open: boolean) => void] {
+export function useDisclosure(key: string, { defaultOpen, force = false, showing = false }: { defaultOpen: boolean; force?: boolean; showing?: boolean }): [boolean, (open: boolean) => void] {
 	const choice = useSyncExternalStore(subscribe, () => choices.get(key), () => undefined);
 	if (force) latch(key);
-	const open = choice ?? (latched.has(key) || defaultOpen);
+	const open = choice ?? (latched.has(key) || showing || defaultOpen);
 	const setOpen = useCallback(
 		(next: boolean) => {
 			remember(key, next);

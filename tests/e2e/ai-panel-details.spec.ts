@@ -173,7 +173,10 @@ test('a command’s panel: what it printed, its lines counted, copied; an edit�
 	await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
 	const steps = pane(page).locator('.activity-timeline');
 	const run = steps.locator('.activity-item[data-kind="execute"]');
-	// (Open: it waited on the author once.) What it printed, a copy button for it and for the command.
+	// Allowed: folded again (open only while it waited on the author); opened, what it printed, a copy button for it and
+	// for the command.
+	await expect(run.locator('.activity-output')).toHaveCount(0);
+	await run.locator('> .activity-head').click();
 	await expect(run.locator('.activity-output')).toHaveText('hi');
 	await expect(run.locator('.activity-copy')).toHaveText(['复制命令', '复制输出']);
 	await expect(run.locator('.activity-box-foot-words')).toHaveText('1 行');
@@ -209,6 +212,8 @@ test.describe('copies said by a check', () => {
 		await pane(page).locator('.ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 		await expect(pane(page).locator('.ai-message').last()).toContainText('运行完了');
 		const run = pane(page).locator('.activity-reply').last().locator('.activity-item[data-kind="execute"]');
+		// Allowed: folded again; opened, its output and the copy buttons.
+		await run.locator('> .activity-head').click();
 		await run.getByRole('button', { name: '复制输出' }).click();
 		await expect.poll(clipboard).toBe('hi');
 		await run.getByRole('button', { name: '复制命令' }).click();

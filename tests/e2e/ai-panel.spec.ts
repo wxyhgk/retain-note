@@ -196,9 +196,10 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(run.locator('.rail-glyph')).toHaveClass(/lucide-square-terminal/u);
 	await expect(run.locator('.activity-label')).toHaveText('命令echo hi');
 	await expect(run.locator('.activity-approval')).toHaveText('已批准一次');
-	await expect(run.locator('.activity-output')).toHaveText('hi');
-	await run.locator('> .activity-head').click();
+	// Open while it waited for the author; allowed, folded again (the author's call: not left open); opened, its output.
 	await expect(run.locator('.activity-detail')).toHaveCount(0);
+	await run.locator('> .activity-head').click();
+	await expect(run.locator('.activity-output')).toHaveText('hi');
 	// The plan, the latest of it.
 	const plan = steps.locator('.activity-item[data-kind="plan"]');
 	await expect(plan.locator('.activity-figure')).toHaveText('2/2');
@@ -227,13 +228,15 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await tell(page, '再跑一下');
 	await pane(page).locator('.ai-permission').last().getByRole('button', { name: '拒绝' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
-	// Not allowed: counted with the failures (as codeg counts a declined call), its row says 已拒绝.
+	// Not allowed: the author's choice, not a failure (the author's call, not codeg's way): not counted, its row says
+	// 已拒绝 in gray, its ring not red.
 	const second = pane(page).locator('.activity-reply').last();
-	await expect(second.locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次失败');
+	await expect(second.locator('.activity-capsule-summary')).toHaveText('1 步');
 	await expect(second.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 large）。我来运行命令。');
 	const refused = second.locator('.activity-item[data-kind="execute"]');
 	await expect(refused).toHaveAttribute('data-status', 'rejected');
 	await expect(refused.locator('.activity-figure')).toHaveText('已拒绝');
+	await expect(refused.locator('.activity-figure .activity-tone-danger')).toHaveCount(0);
 
 	// The page loaded again: the same conversation, as it was.
 	await page.reload();
@@ -1094,12 +1097,12 @@ test('an answer laid out to be read (排版样张, ai-prose.css): headings, list
 	await expect(tables.first().locator('td.is-long')).toHaveCount(1);
 	expect(await tables.first().locator('td.is-long').evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('normal');
 	expect(await tables.first().locator('td').first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
-	// The panel at 14px; AI 问答 (the whole page) at 16px, as ChatGPT's.
-	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');
+	// The panel at 13px; AI 问答 (the whole page) at 14px (the author's call: smaller than ChatGPT's 14/16).
+	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('13px');
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	const whole = page.locator('#chat-view .ai-message').last();
 	await expect(whole).toContainText('排版好了');
-	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('16px');
+	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');
 });
 
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {

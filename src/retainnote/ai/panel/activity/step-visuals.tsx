@@ -105,7 +105,7 @@ export function StatusFigure({ status, exit, meaning }: { status: StepStatus; ex
 			);
 		}
 		case 'rejected':
-			return <span className="activity-tone-danger">{t('已拒绝')}</span>;
+			return <span>{t('已拒绝')}</span>;
 		case 'cancelled':
 			return <span>{t('已中断')}</span>;
 		case 'awaiting':

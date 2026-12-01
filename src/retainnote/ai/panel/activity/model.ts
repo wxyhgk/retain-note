@@ -22,7 +22,8 @@ type PermissionItem = Extract<ConversationItem, { kind: 'permission' }>;
 export type StepStatus = 'pending' | 'running' | 'awaiting' | 'succeeded' | 'failed' | 'rejected' | 'cancelled';
 
 export const isLiveStatus = (status: StepStatus): boolean => status === 'pending' || status === 'running';
-export const isFailureStatus = (status: StepStatus): boolean => status === 'failed' || status === 'rejected';
+/** Only what went wrong: a step the author would not allow is their choice, not counted nor drawn as a failure (the author's call, 2026-12-01). */
+export const isFailureStatus = (status: StepStatus): boolean => status === 'failed';
 
 /** What kind of step a tool call is: its row's icon and layout, and the run it can join. */
 export type StepKind = 'read' | 'search' | 'fetch' | 'web-search' | 'command' | 'edit' | 'delete' | 'move' | 'think' | 'mode' | 'subagents' | 'generic';
@@ -284,7 +285,8 @@ export function combineStatuses(statuses: StepStatus[]): StepStatus {
 	if (statuses.some((status) => status === 'awaiting')) return 'awaiting';
 	if (statuses.some((status) => status === 'running')) return 'running';
 	if (statuses.some((status) => status === 'pending')) return 'pending';
-	if (statuses.some((status) => status === 'failed' || status === 'rejected')) return 'failed';
+	if (statuses.some((status) => status === 'failed')) return 'failed';
+	if (statuses.some((status) => status === 'rejected')) return 'rejected';
 	if (statuses.length && statuses.every((status) => status === 'cancelled')) return 'cancelled';
 	return 'succeeded';
 }
