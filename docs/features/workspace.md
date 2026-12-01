@@ -297,9 +297,9 @@
 - **测试**：`tests/e2e/layout.spec.ts`
 
 ### 终端
-- **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；第一次用要先编译终端程序，约一分钟。
+- **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；第一次用要先编译终端程序，约一分钟。中文照常打、照常显示：服务器从 launchd 起、没有 `LANG` 时，shell 也拿到 UTF-8 的区域（macOS 上 `en_US.UTF-8`），已经设好的不动。
 - **代码**：`src/retainnote/panels/terminal.ts`、`src/retainnote/server/system/terminal-host.mjs`、`tools/retainnote-terminal/`
-- **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`
+- **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`；`npm run test:terminal`
 
 ### 终端里点路径打开
 - **怎么用**：终端输出里的路径（可以带行号，如 `a.py:12:3`）和网址，鼠标移上去有下划线，点一下打开：网址在浏览器里开，笔记里的文件按「设置 › 通用 › 更多 › 打开文件」在 RetainNote 里开，资料库的文件在资料库里显示；笔记和资料库以外的不开。

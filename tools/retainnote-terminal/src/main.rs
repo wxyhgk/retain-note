@@ -14,6 +14,9 @@
 //! binary messages are terminal bytes both ways; text messages are JSON
 //! controls: `{"type":"resize","cols":C,"rows":R}` from the page, and
 //! `{"type":"exit","code":N}` to it when the shell ends.
+//!
+//! The page's terminal (xterm.js) speaks UTF-8 only, so the shell is given a
+//! UTF-8 locale when the one it would inherit is not (see `utf8_locale`).
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -160,6 +163,45 @@ fn is_local_origin(origin: &str) -> bool {
     }
 }
 
+/// The locale a system surely has that reads and writes UTF-8 (`locale -a`):
+/// macOS has no `C.UTF-8`; Linux (glibc 2.35+, Debian, Alpine) always has it.
+const UTF8_LOCALE: &str = if cfg!(target_os = "macos") { "en_US.UTF-8" } else { "C.UTF-8" };
+
+fn is_utf8(locale: &str) -> bool {
+    let locale = locale.to_ascii_lowercase();
+    locale.contains("utf-8") || locale.contains("utf8")
+}
+
+/// What to change in the shell's environment so that its characters are UTF-8
+/// (`Some`: set it, `None`: take it away), given what it would inherit.
+///
+/// A server started by launchd (the Mac app, `nohup … &` from a login item) has
+/// no `LANG`: in the C locale zsh's line editor takes each byte of 中 for a
+/// character of its own and shows what is typed as `<0084>`, `ls` prints `???`.
+/// Terminal.app and iTerm set `LANG` for the same reason. Only the characters
+/// are made UTF-8: what was already chosen (an English `LANG`, `LC_TIME`) stays.
+fn utf8_locale(inherited: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, Option<&'static str>)> {
+    let get = |name: &str| inherited(name).filter(|value| !value.is_empty());
+    // What decides the characters, as setlocale(3) reads them: LC_ALL, then LC_CTYPE, then LANG.
+    let deciding = get("LC_ALL").or_else(|| get("LC_CTYPE")).or_else(|| get("LANG"));
+    if deciding.as_deref().is_some_and(is_utf8) {
+        return Vec::new();
+    }
+    let mut changes = Vec::new();
+    // LC_ALL=C (or any non-UTF-8 one) overrides everything below it.
+    if get("LC_ALL").is_some() {
+        changes.push(("LC_ALL", None));
+    }
+    if get("LANG").is_none() {
+        changes.push(("LANG", Some(UTF8_LOCALE)));
+    }
+    let characters = get("LC_CTYPE").or_else(|| get("LANG"));
+    if characters.is_some_and(|locale| !is_utf8(&locale)) {
+        changes.push(("LC_CTYPE", Some(UTF8_LOCALE)));
+    }
+    changes
+}
+
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
@@ -177,6 +219,13 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
     command.env("COLORTERM", "truecolor");
     for (key, value) in &ticket.env {
         command.env(key, value);
+    }
+    let inherited = |name: &str| ticket.env.get(name).cloned().or_else(|| std::env::var(name).ok());
+    for (name, value) in utf8_locale(inherited) {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        }
     }
     let mut child = pty.slave.spawn_command(command)?;
     drop(pty.slave);
@@ -271,7 +320,31 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_local_origin;
+    use super::{is_local_origin, utf8_locale, UTF8_LOCALE};
+
+    fn changes(env: &[(&str, &str)]) -> Vec<(&'static str, Option<&'static str>)> {
+        utf8_locale(|name| env.iter().find(|(key, _)| *key == name).map(|(_, value)| value.to_string()))
+    }
+
+    #[test]
+    fn the_shell_gets_utf8_characters() {
+        // Started by launchd: nothing set.
+        assert_eq!(changes(&[]), [("LANG", Some(UTF8_LOCALE))]);
+        assert_eq!(changes(&[("LANG", "")]), [("LANG", Some(UTF8_LOCALE))]);
+        // Already UTF-8, however it is set: left alone.
+        assert_eq!(changes(&[("LANG", "zh_CN.UTF-8")]), []);
+        assert_eq!(changes(&[("LANG", "C"), ("LC_CTYPE", "en_US.utf8")]), []);
+        assert_eq!(changes(&[("LC_ALL", "zh_CN.UTF-8")]), []);
+        assert_eq!(changes(&[("LC_CTYPE", "UTF-8")]), []);
+        // Chosen, but not UTF-8: the characters made UTF-8, the rest kept.
+        assert_eq!(changes(&[("LANG", "C")]), [("LC_CTYPE", Some(UTF8_LOCALE))]);
+        assert_eq!(changes(&[("LANG", "en_US.UTF-8"), ("LC_CTYPE", "C")]), [("LC_CTYPE", Some(UTF8_LOCALE))]);
+        assert_eq!(changes(&[("LC_ALL", "C")]), [("LC_ALL", None), ("LANG", Some(UTF8_LOCALE))]);
+        assert_eq!(
+            changes(&[("LC_ALL", "C"), ("LANG", "zh_CN.GB18030")]),
+            [("LC_ALL", None), ("LC_CTYPE", Some(UTF8_LOCALE))],
+        );
+    }
 
     #[test]
     fn only_local_pages_may_connect() {
