@@ -354,6 +354,11 @@
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）、`src/retainnote/api/conversations.ts`（`forkConversation`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
+### 对话在两台 RetainNote 之间接力
+- **怎么用**：在终端用 `retainnote export-conversation --id <ID> --output <文件>` 导出便携对话包，再把文件带到另一台电脑，用 `retainnote import-conversation --input <文件>` 导入。导入后产生一个新对话，首次继续时按已有记录交接给所选 Agent；源机器的 ACP 会话、权限和本机路径不会跟过去。单个包上限 4 MiB，附件上限 3 MiB。
+- **代码**：`packages/agents/conversation-clone.mjs`、`bin/retainnote.mjs`、`src/retainnote/server/routes/conversations.mjs`
+- **测试**：`packages/agents/test/conversation-clone.test.mjs`、`src/retainnote/server/ai/conversation-clone-routes.test.mjs`、`tests/retainnote-session-clone-cli.test.ts`
+
 ## 每条消息的按钮
 
 ### 回答下面的按钮

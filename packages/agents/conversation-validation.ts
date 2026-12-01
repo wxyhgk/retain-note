@@ -288,6 +288,7 @@ const conversationRecordSchema = z
 		id: z.string(),
 		agent: z.object({ id: z.string(), name: z.string() }).passthrough(),
 		acpSessionId: stringOrNull,
+		handoffPending: z.literal(true).optional(),
 		cwd: z.string(),
 		slug: stringOrNull,
 		title: z.string(),

@@ -7,12 +7,14 @@
 //   echo '新的正文' | retainnote update-page --slug hf-basis --body -
 //   retainnote move-page --slug hf-basis --parent hf-project --after hf-method
 //   retainnote tell "算完了" --body "能垒 12.3 kcal/mol"
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { commandName, OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
 import { cacheFolder } from '../src/retainnote/server/own-names.mjs';
+
+const CLONE_BUNDLE_MAX_BYTES = 4 * 1024 * 1024;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -79,7 +81,79 @@ function cliError(message, code, hint) {
 	return Object.assign(new Error(message), { code, hint });
 }
 
+function cloneCommandArguments(words, required) {
+	const values = {};
+	for (let index = 0; index < words.length; index += 1) {
+		const word = words[index];
+		if (!word.startsWith('--')) throw cliError(`不认识的参数：${word}`, 'UNKNOWN_ARGUMENT');
+		const [name, inline] = word.slice(2).split(/=(.*)/su);
+		if (!['id', 'input', 'output', 'url'].includes(name)) throw cliError(`没有参数 --${name}`, 'UNKNOWN_FLAG');
+		const value = inline ?? words[(index += 1)];
+		if (!value) throw cliError(`--${name} 后面缺少值`, 'MISSING_VALUE');
+		values[name] = value;
+	}
+	for (const name of required) {
+		if (!values[name]) throw cliError(`需要 --${name}`, 'MISSING_REQUIRED');
+	}
+	return values;
+}
+
+function localServerUrl(value) {
+	let url;
+	try {
+		url = new URL(value);
+	} catch {
+		throw cliError('RetainNote 地址无效；请使用本机 HTTP 地址', 'INVALID_RETAINNOTE_URL');
+	}
+	if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.username || url.password || (url.pathname !== '/' && url.pathname !== '') || url.search || url.hash) {
+		throw cliError('对话包命令只连接本机 HTTP RetainNote', 'NON_LOCAL_RETAINNOTE_URL');
+	}
+	return url.origin;
+}
+
+async function cloneBundleCommand(command, words) {
+	const exporting = command === 'export-conversation';
+	const args = cloneCommandArguments(words, exporting ? ['id', 'output'] : ['input']);
+	const server = localServerUrl(args.url ?? process.env.RETAINNOTE_URL ?? 'http://127.0.0.1:4321');
+	if (exporting) {
+		if (!/^[A-Za-z0-9_-]{1,128}$/u.test(args.id)) throw cliError('--id 格式无效', 'INVALID_CONVERSATION_ID');
+		if (existsSync(args.output)) throw cliError('导出目标文件已存在，不会覆盖', 'OUTPUT_ALREADY_EXISTS');
+		const response = await fetch(`${server}/api/retainnote/conversations/${encodeURIComponent(args.id)}/clone-bundle`, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok) throw cliError(result.error ?? `RetainNote 返回 HTTP ${response.status}`, result.code ?? `HTTP_${response.status}`);
+		const bundle = result.bundle;
+		const bundleText = JSON.stringify(bundle);
+		if (!bundle || bundle.format !== 'retainnote.conversation-clone' || Buffer.byteLength(bundleText) + 1 > CLONE_BUNDLE_MAX_BYTES) {
+			throw cliError('RetainNote 返回的对话包无效或超过 4 MiB', 'INVALID_CLONE_BUNDLE');
+		}
+		writeFileSync(args.output, `${bundleText}\n`, { flag: 'wx', mode: 0o600 });
+		console.log(JSON.stringify({ exported: true, file: args.output, bytes: Buffer.byteLength(bundleText) }));
+		return;
+	}
+	const bytes = readFileSync(args.input);
+	if (bytes.length > CLONE_BUNDLE_MAX_BYTES) throw cliError('对话包超过 4 MiB', 'CLONE_BUNDLE_TOO_LARGE');
+	let bundle;
+	try {
+		bundle = JSON.parse(bytes.toString('utf8'));
+	} catch {
+		throw cliError('对话包不是有效 JSON', 'INVALID_CLONE_BUNDLE');
+	}
+	if (!bundle || bundle.format !== 'retainnote.conversation-clone' || bundle.version !== 1) throw cliError('不支持此对话包格式或版本', 'INVALID_CLONE_BUNDLE');
+	const response = await fetch(`${server}/api/retainnote/conversations/import-bundle`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ bundle }),
+		redirect: 'error',
+		signal: AbortSignal.timeout(30_000),
+	});
+	const result = await response.json().catch(() => ({}));
+	if (!response.ok) throw cliError(result.error ?? `RetainNote 返回 HTTP ${response.status}`, result.code ?? `HTTP_${response.status}`);
+	console.log(JSON.stringify(result, null, 2));
+}
+
 function help(name) {
+	if (name === 'export-conversation') return 'retainnote export-conversation --id ID --output FILE [--url URL]\n\n从本机 RetainNote 导出便携对话包；输出文件不会被覆盖。';
+	if (name === 'import-conversation') return 'retainnote import-conversation --input FILE [--url URL]\n\n把便携对话包导入本机 RetainNote，并创建新的对话。';
 	const operation = name && OPERATIONS.find((entry) => commandName(entry.name) === name || entry.name === name || entry.alias === name);
 	if (operation) {
 		const lines = [`retainnote ${commandName(operation.name)}${operation.alias ? `（也可以写 retainnote ${operation.alias}${operation.positional ? ` <${operation.positional}>` : ''}）` : ''}`, '', operation.description, ...(operation.name === 'tell_author' ? ['', '安全提示：此命令会向 RetainNote 消息和 QQ 发送通知。默认只预览，实际发送必须添加 --yes。'] : []), ...(operation.name === 'create_page' ? ['', '重试安全：重复执行时使用相同的 --idempotency-key 和其他参数。'] : []), ''];
@@ -96,6 +170,7 @@ function help(name) {
 		...OPERATIONS.map((entry) => `  ${commandName(entry.name).padEnd(16)} ${entry.description.split(/[。：]/u)[0]}`),
 		'',
 		'retainnote help <命令>：这个命令的参数。',
+		'retainnote export-conversation / import-conversation：跨实例对话包。',
 	].join('\n');
 }
 
@@ -109,16 +184,25 @@ if (command === 'commands' && rest.includes('--json')) {
 	console.log(JSON.stringify(OPERATIONS.map(({ name, alias, description, input }) => ({ name: commandName(name), operation: name, ...(alias ? { alias } : {}), description, inputSchema: input })), null, 2));
 	process.exit(0);
 }
+if ((command === 'export-conversation' || command === 'import-conversation') && rest.includes('--help')) {
+	console.log(help(command));
+	process.exit(0);
+}
 if (!command || command === 'help' || command === '--help' || command === '-h' || rest.includes('--help') || rest.includes('-h')) {
 	console.log(help(rest[0]));
 	process.exit(0);
 }
 const operation = OPERATIONS.find((entry) => commandName(entry.name) === command || entry.name === command || entry.alias === command);
-if (!operation) {
+const cloneCommand = command === 'export-conversation' || command === 'import-conversation';
+if (!operation && !cloneCommand) {
 	console.error(JSON.stringify({ error: `不认识的命令：${command}`, code: 'UNKNOWN_COMMAND', hint: 'retainnote help' }));
 	process.exit(2);
 }
 try {
+	if (cloneCommand) {
+		await cloneBundleCommand(command, rest);
+		process.exit(0);
+	}
 	const args = parseArguments(rest, operation);
 	if (operation.name === 'tell_author' && args.yes !== true) {
 		console.log(JSON.stringify({ dryRun: true, operation: 'tell-author', title: args.title, body: args.body ?? '', message: '预览模式，没有发送。确认发送请添加 --yes。' }, null, 2));

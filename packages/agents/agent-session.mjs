@@ -237,6 +237,7 @@ export class AgentSession {
 		// What was going when it was left (the RetainNote closed or gone mid-turn) is not going now.
 		session.#transcript.reset(keptItems(record.items));
 		session.#acpId = record.acpSessionId ?? null;
+		session.#forgot = record.handoffPending === true;
 		session.asides = Array.isArray(record.asides) ? record.asides : [];
 		session.goal = goalOf(record);
 		session.forkOrigin = forkOriginOf(record);
@@ -329,6 +330,7 @@ export class AgentSession {
 			id: this.id,
 			agent: this.agent,
 			acpSessionId: this.#acpId,
+			handoffPending: this.#forgot ? true : undefined,
 			cwd: this.cwd,
 			slug: this.slug,
 			title: this.#title(),
