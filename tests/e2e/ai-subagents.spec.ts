@@ -35,7 +35,11 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 	await expect(planner.locator('.ai-subagent-doing')).toHaveText('准备中…');
 	await expect(pane(page).locator('.ai-status')).toContainText('2 个子代理在跑');
 
-	// Done: one finished, one failed (why, in red), the time stopped; nothing at work said.
+	// Done: the turn folded to its capsule (its answer left); opened from it: one finished, one failed (why, in red), the
+	// time stopped; nothing at work said.
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('分头做完了。');
+	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await pane(page).locator('.activity-capsule-label').click();
 	await expect(scout).toHaveAttribute('data-status', 'completed');
 	await expect(card.locator('.ai-subagents-count')).toHaveText('1/2 完成 · 1 个失败');
 	await expect(scout.locator('.ai-subagent-facts')).toHaveText('1 次工具 · 3.5k tokens · $0.004');
@@ -60,6 +64,8 @@ test('a step still going when its turn is over (its end never told) says it was 
 	await input(page).fill('漏掉');
 	await input(page).press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('做完了。');
+	// Done, folded to its capsule (an answer after its step); opened from it.
+	await pane(page).locator('.activity-capsule-label').click();
 	const step = pane(page).locator('.activity-timeline > .activity-item[data-tool]');
 	await expect(step).toHaveAttribute('data-status', 'cancelled');
 	await expect(step.locator('.activity-figure')).toHaveText('已中断');

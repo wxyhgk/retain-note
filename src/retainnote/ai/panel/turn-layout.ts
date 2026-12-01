@@ -5,9 +5,10 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
  * calls, plan, the words it said between them, what it asked) one row, a reply, as codeg draws one (its
  * CompletedTurnContent and message-list-view, Apache-2.0; THIRD_PARTY_NOTICES.md): a capsule saying what it did
  * (执行过程 12 步 · 1 次失败 · 1 分钟 4 秒) over a timeline of its steps; its answer, the words after its last step, under
- * it. The turn going on (and once done, till something more is said) shows its steps; the others are folded to the
- * capsule and the answer, each opened again by its capsule (codeg's rounds: Transcript.tsx says which is open). A turn with nothing after its steps (stopped on a tool call) cannot be folded: there
- * would be nothing left but the capsule. Where the AI or its model changed from the turn before, a line saying so.
+ * it. The turn going on shows its steps; done, or stopped, it is folded to the capsule and the answer (or what it
+ * ended with: 已停止, the files it changed), each opened again by its capsule (Transcript.tsx says which is open). A
+ * turn stopped on a step folds too (the author's call, 2026-12-01: codeg would not, only its capsule being left).
+ * Where the AI or its model changed from the turn before, a line saying so.
  */
 
 /** Items that are work toward an answer (thinking, tools, the plan). */
@@ -40,10 +41,10 @@ const isWork = (item: ConversationItem) => WORK_KINDS.has(item.kind);
 const begins = (item: ConversationItem): item is UserItem => item.kind === 'user' && !item.steer;
 
 /**
- * The rows: `open(id, otherwise)` says whether the turn begun by `id` shows its steps, as the author left it,
- * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds).
+ * The rows: `open(id, otherwise, live)` says whether the turn begun by `id` shows its steps, as the author left it,
+ * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds); `live`, it goes on still.
  */
-export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
+export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise): Row[] {
 	const rows: Row[] = [];
 	const lastBegun = items.findLast(begins);
 	let before: TurnRecord | null = null;
@@ -70,7 +71,7 @@ export function laidOut(items: ConversationItem[], open: (id: string, otherwise:
 }
 
 /** A turn's own items laid out: its steps (and what is said among them) a reply's timeline, its answer after. */
-function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean) => boolean): void {
+function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean, live: boolean) => boolean): void {
 	const lastWork = own.findLastIndex(isWork);
 	if (lastWork < 0) {
 		for (const item of own) rows.push({ item });
@@ -86,9 +87,8 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 	const span = own.slice(0, spanEnd);
 	const after = own.slice(spanEnd);
 	const between = span.some((item) => item.kind === 'user' && item.steer);
-	const answered = after.some((item) => item.kind === 'message' && item.text.trim());
-	const foldable = Boolean(begun) && !between && (live || answered);
-	const isOpen = !foldable || open(begun!.user.id, begun!.latest);
+	const foldable = Boolean(begun) && !between;
+	const isOpen = !foldable || open(begun!.user.id, begun!.latest, live);
 	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen } : null;
 	if (!isOpen) {
 		// Folded: the capsule (its steps kept with it, to count and to find), what is not of the timeline after it.
