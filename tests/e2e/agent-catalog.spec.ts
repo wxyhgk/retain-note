@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote, workspaceMenu } from './retainnote.ts';
 
-// 设置 › AI › 模型和账号 › 接入更多 AI (shell/dialogs/AgentCatalog.tsx): the official ACP registry's AIs (the tests' own:
+// 设置 › AI › 接入更多 AI (shell/dialogs/AgentCatalog.tsx): the official ACP registry's AIs (the tests' own:
 // fixtures/acp-registry.json), codeg's logos on them; one connected once its download is agreed to; then in the list of AIs.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
@@ -14,7 +14,7 @@ const shots = process.env.E2E_WELCOME_SHOTS;
 test.beforeEach(() => rmSync(settingsFile(), { force: true }));
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
-/** 模型和账号, 接入更多 AI chosen at the foot of its list of AIs. */
+/** 设置 › AI, 接入更多 AI chosen at the foot of its list of AIs. */
 async function openCatalog(page: Page) {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');

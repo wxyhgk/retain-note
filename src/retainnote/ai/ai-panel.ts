@@ -33,7 +33,7 @@ const retainnoteServices: PanelServices = {
 /**
  * The AI panel (the right column's AI tab), drawn by React in `pane` (panel/AiPanel.tsx); its conversation and what goes
  * with it in panel/panel-state.ts. What the RetainNote around it asks of it: what is returned; `models`, what 设置 › AI ›
- * 模型和账号 asks of it, for whoever makes it to give the dialogs (shell/dialogs/ask.ts provideModels).
+ * 设置 › AI asks of it, for whoever makes it to give the dialogs (shell/dialogs/ask.ts provideModels).
  */
 export function createAiPanel(pane: HTMLElement, host: AiPanelHost) {
 	const { store, actions, panel, models } = createPanelState(pane, host, serverConversations, retainnoteServices);

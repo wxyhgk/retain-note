@@ -392,7 +392,7 @@ export class ChatFiling {
 	async begin() {
 		if (this.#run) return this.shown();
 		const { model, why } = await this.#model();
-		if (!model) throw Object.assign(new Error(why === 'not-local' ? t('测试服务器只问本机的模型') : t('要先在「模型和账号」里填 DeepSeek 的 key')), { statusCode: 409 });
+		if (!model) throw Object.assign(new Error(why === 'not-local' ? t('测试服务器只问本机的模型') : t('要先在「设置 › AI」里填 DeepSeek 的 key')), { statusCode: 409 });
 		const run = { state: 'running', started: this.now(), ended: null, total: 0, done: 0, titled: 0, filed: 0, suggested: 0, made: 0, failed: 0, error: '' };
 		this.#run = run;
 		this.#stopping = false;

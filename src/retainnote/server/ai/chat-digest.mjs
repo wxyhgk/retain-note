@@ -452,7 +452,7 @@ export class ChatDigest {
 		if (session.state === 'running' || session.state === 'starting') throw Object.assign(new Error(t('它还在回答，等它答完再整理')), { statusCode: 409 });
 		if (turnsWorth(session.items ?? []) < LEAST_TURNS) throw Object.assign(new Error(t('这段对话太短，没什么可整理的')), { statusCode: 400 });
 		const { model, why } = await this.#model();
-		if (!model) throw Object.assign(new Error(why === 'off' ? t('整理要点已关掉') : t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理要点')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(why === 'off' ? t('整理要点已关掉') : t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理要点')), { statusCode: 400 });
 		return this.#claim(session, model, 'manual');
 	}
 

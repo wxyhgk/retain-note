@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Copy, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -7,6 +7,7 @@ import { Button } from '@retainnote/ui/button';
 import { clearPageErrors, pageErrors, type PageError } from '../../api/upkeep';
 import { timeAgo } from '../../common/time-ago';
 import { errorText, Status } from './Frame';
+import { Hint, StateIcon } from './settings-parts';
 
 const KINDS = (): Record<PageError['kind'], string> => ({
 	error: t('出错'),
@@ -69,11 +70,17 @@ export function ErrorsSettings() {
 	return (
 		<div id="errors-settings" className="flex flex-col gap-4">
 			<div className="flex items-center gap-2">
-				<p className="flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{errors ? t('{count} 条，最近的在前；同一个错再出现只记次数。最多留 100 条。', { count: errors.length }) : t('正在读…')}</p>
-				<Button type="button" variant="outline" size="xs" disabled={!errors?.length} onClick={() => void copyAll()}>
+				<p className="flex flex-1 items-center gap-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">
+					{errors && <StateIcon tone={errors.length ? 'todo' : 'ok'} />}
+					{errors ? t('{count} 条', { count: errors.length }) : t('正在读…')}
+					<Hint text={t('最近的在前；同一个错再出现只记次数。最多留 100 条。')} />
+				</p>
+				<Button type="button" variant="outline" size="xs" className="gap-1" disabled={!errors?.length} onClick={() => void copyAll()}>
+					<Copy aria-hidden className="size-3" />
 					{t('复制全部')}
 				</Button>
-				<Button type="button" variant="outline" size="xs" disabled={!errors?.length} onClick={() => void clear()}>
+				<Button type="button" variant="outline" size="xs" className="gap-1" disabled={!errors?.length} onClick={() => void clear()}>
+					<Trash2 aria-hidden className="size-3" />
 					{t('清空')}
 				</Button>
 			</div>

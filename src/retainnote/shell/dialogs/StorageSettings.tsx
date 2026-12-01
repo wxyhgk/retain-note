@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
 import { Button } from '@retainnote/ui/button';
 import { storageUse, type StorageKind, type StorageUse } from '../../api/upkeep';
 import { errorText, Status } from './Frame';
+import { Hint } from './settings-parts';
 
 /** What each kind is called, and what it is. */
 export const STORAGE_KINDS = (): Record<StorageKind, { name: string; what: string }> => ({
@@ -49,7 +51,8 @@ export function StorageSettings() {
 					<span id="storage-total" className="text-(length:--retainnote-fs-heading) font-semibold tabular-nums">{use ? fileSize(use.total) : '—'}</span>
 					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{use ? t('{files} 个文件', { files: use.files.toLocaleString('en-US') }) + (use.cut ? t('（太多了，只数了这些）') : '') : t('正在统计…')}</span>
 				</div>
-				<Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void load()}>
+				<Button type="button" variant="outline" size="xs" className="gap-1" disabled={busy} onClick={() => void load()}>
+					<RefreshCw aria-hidden className="size-3" />
 					{t('重新统计')}
 				</Button>
 			</div>
@@ -58,8 +61,10 @@ export function StorageSettings() {
 				{use?.kinds.map((kind) => (
 					<li key={kind.kind} data-kind={kind.kind} className="storage-kind grid gap-1">
 						<div className="flex items-baseline gap-2 text-(length:--retainnote-fs-ui)">
-							<span className="font-medium">{kinds[kind.kind].name}</span>
-							<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{kinds[kind.kind].what}</span>
+							<span className="flex min-w-0 flex-1 items-center gap-0.5">
+								<span className="font-medium">{kinds[kind.kind].name}</span>
+								<Hint text={kinds[kind.kind].what} />
+							</span>
 							<span className="storage-size flex-none tabular-nums">{fileSize(kind.size)}</span>
 						</div>
 						<div className="h-1.5 overflow-hidden rounded-full bg-accent" aria-hidden>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Globe, Hammer, NotebookPen, Puzzle, Server, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { PluginStatus } from '@blog/kernel/index.mjs';
@@ -8,7 +9,7 @@ import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPl
 import { RuleExtensionSettings } from './RuleExtensionSettings';
 import { CapabilityGovernance } from './CapabilityGovernance';
 import { errorText, Status } from './Frame';
-import { Fold } from './settings-parts';
+import { Fold, StateLine } from './settings-parts';
 
 /** What 设置 › 插件 asks of the RetainNote's plugins (plugins.ts). */
 export type PluginsHost = {
@@ -19,10 +20,12 @@ export type PluginsHost = {
 };
 
 const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'retainnote.ts': 'RetainNote', 'server.mjs': t('开发服务器') };
+/** Where a plugin runs, as small icons (the words on hover). */
+const PLACE_ICONS: Record<PluginEntry['entries'][number], LucideIcon> = { 'build.mjs': Hammer, 'page.ts': Globe, 'retainnote.ts': NotebookPen, 'server.mjs': Server };
 
 /** How a plugin is doing, in words; `error` when it is not working. */
-function stateOf(plugin: PluginEntry, retainnote: PluginStatus | null): { text: string; error: boolean } {
-	if (!plugin.enabled) return { text: t('已关闭'), error: false };
+function stateOf(plugin: PluginEntry, retainnote: PluginStatus | null): { text: string; error: boolean; off?: boolean } {
+	if (!plugin.enabled) return { text: t('已关闭'), error: false, off: true };
 	const places = [
 		{ status: retainnote, failed: (error: string) => t('RetainNote 里没能启动：{error}', { error }), waiting: () => t('RetainNote 里在等它需要的服务（inject），没有启动') },
 		{ status: plugin.server, failed: (error: string) => t('开发服务器上没能启动：{error}', { error }), waiting: () => t('开发服务器上在等它需要的服务（inject），没有启动') },
@@ -78,24 +81,44 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 
 	return (
 		<>
-			<ul id="plugins-list" className="grid gap-0.5">
+			<ul id="plugins-list" className="grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-(--retainnote-card)">
 				{plugins?.map((plugin) => {
 					const inRetainNote = plugin.entries.includes('retainnote.ts') || plugin.entries.includes('server.mjs');
 					const info = plugin.entries.includes('retainnote.ts') ? host.info(plugin.id) : null;
 					const state = stateOf(plugin, info?.status ?? null);
 					return (
-						<li key={plugin.id} className="plugin-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 rounded-sm px-2 py-2.5 hover:bg-(--retainnote-hover)" data-plugin={plugin.id}>
-							<div className="grid min-w-0 gap-0.5">
-								<strong className="font-mono text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{plugin.id}</strong>
-								{info?.description && <span className="text-(length:--retainnote-fs-caption) leading-normal">{info.description}</span>}
-								<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{plugin.entries.map((entry) => ENVIRONMENTS[entry]).join(' · ')}</span>
-								<span className={cn('plugin-state text-(length:--retainnote-fs-caption) text-muted-foreground', state.error && 'is-error text-destructive')}>{inRetainNote ? state.text : t('只用于博客的构建和页面，这里没有可关的')}</span>
+						<li key={plugin.id} className="plugin-row flex min-h-11 items-center gap-3 px-3 py-2" data-plugin={plugin.id}>
+							<Puzzle aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />
+							<div className="grid min-w-0 flex-1 gap-0.5">
+								<div className="flex min-w-0 items-center gap-2">
+									<strong className="truncate font-mono text-(length:--retainnote-fs-ui) font-medium text-foreground">{plugin.id}</strong>
+									<span className="flex flex-none items-center gap-1 text-muted-foreground/70" role="img" aria-label={plugin.entries.map((entry) => ENVIRONMENTS[entry]).join(' · ')}>
+										{plugin.entries.map((entry) => {
+											const Icon = PLACE_ICONS[entry];
+											return (
+												<span key={entry} data-entry={entry} title={ENVIRONMENTS[entry]}>
+													<Icon aria-hidden className="size-(--retainnote-icon-sm)" />
+												</span>
+											);
+										})}
+									</span>
+								</div>
+								{info?.description && (
+									<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground" title={info.description}>
+										{info.description}
+									</span>
+								)}
 							</div>
+							<StateLine tone={!inRetainNote ? 'off' : state.error ? 'error' : state.off ? 'off' : 'ok'} className="max-w-[40%] flex-none">
+								<span className={cn('plugin-state block truncate', state.error && 'is-error')} title={inRetainNote ? state.text : t('只用于博客的构建和页面，这里没有可关的')}>
+									{inRetainNote ? state.text : t('只用于博客')}
+								</span>
+							</StateLine>
 							{inRetainNote && <Switch checked={plugin.enabled} disabled={busy === plugin.id} aria-label={t('启用插件 {id}', { id: plugin.id })} onCheckedChange={(on) => void turn(plugin, on)} />}
 						</li>
 					);
 				})}
-				{plugins?.length === 0 && <li className="px-2 py-3.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
+				{plugins?.length === 0 && <li className="px-3 py-3.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
 			</ul>
 			<Status id="plugins-status" {...status} />
 			{/* What only some need: the AI's capability packages, the CSV rules an AI proposed, grants and their audit. */}

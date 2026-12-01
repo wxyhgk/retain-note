@@ -93,7 +93,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../ai/agent-memory.mjs').AgentMemory} memory 记忆: the folder the AIs remember in across conversations
  * @property {import('../ai/memory-dream.mjs').MemoryDream} memoryDream 整理记忆: the memory gone over each night, changes proposed to the author
  * @property {import('../notify/daily-brief.mjs').DailyBrief} dailyBrief 每天简报: a short brief each morning, kept in chats/briefs/, sent when away
- * @property {import('../notify/interest-finder.mjs').InterestFinder} interestFinder 找你可能感兴趣的: new papers near the author's interests, kept in chats/found/
+ * @property {import('../notify/interest-finder.mjs').InterestFinder} interestFinder 论文推荐: new papers near the author's interests, kept in chats/found/
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
  * @property {ReturnType<typeof import('../ai/acp-agent-catalog.mjs').createAcpAgentCatalogCapability>} acpCatalog the official ACP registry's AIs, searched and connected

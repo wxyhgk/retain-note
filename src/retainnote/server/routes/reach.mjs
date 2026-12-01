@@ -1,5 +1,5 @@
 /**
- * 简报和推荐 (设置 › AI): 每天简报 (notify/daily-brief.mjs) and 找你可能感兴趣的 (notify/interest-finder.mjs): each its
+ * 简报和推荐 (设置 › AI): 每天简报 (notify/daily-brief.mjs) and 论文推荐 (notify/interest-finder.mjs): each its
  * settings, how the last run went, the latest kept; a run now (begun, not waited for: the page asks again till it is
  * over).
  * @param {import('../api.mjs').RetainNoteApi} api

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Bell, BellRing, Bot, Link2, LogOut, QrCode, Send, Unlink } from 'lucide-react';
 import { renderSVG } from 'uqr';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -9,7 +10,7 @@ import { Switch } from '@retainnote/ui/switch';
 import { notifyShown, qqLogin, qqPairingCode, qqShown, saveNotify, saveQQ, sendTestNotice, stopQQLogin, unbindQQ, type NotifyShown, type QQShown } from '../../api/reach';
 import { Field } from './AiSettings';
 import { errorText, Status } from './Frame';
-import { Fold } from './settings-parts';
+import { Fold, Hint, SettingRow, SettingsGroup, StateLine, type Tone } from './settings-parts';
 
 /** The kinds of notices, as the author turns them on or off. */
 const kinds = (): Array<{ id: keyof NotifyShown['kinds']; label: string }> => [
@@ -18,7 +19,7 @@ const kinds = (): Array<{ id: keyof NotifyShown['kinds']; label: string }> => [
 	{ id: 'ai-waiting', label: t('AI 在等你（要你允许、回答问题）') },
 	{ id: 'automation', label: t('定时任务有新东西') },
 	{ id: 'brief', label: t('每天简报') },
-	{ id: 'found', label: t('找到你可能感兴趣的') },
+	{ id: 'found', label: t('论文推荐') },
 	{ id: 'ai-message', label: t('AI 发来的消息（AI 主动告诉你的事）') },
 ];
 
@@ -36,7 +37,14 @@ function stateText(shown: QQShown): string {
 const testText = (result: string) =>
 	result === 'sent' ? t('已发出，看看手机 QQ') : result === 'nowhere' ? t('还没有能发的地方：先连上 QQ、绑定你的 QQ') : t('没有发出（{result}）', { result });
 
-const Heading = ({ children }: { children: ReactNode }) => <h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{children}</h3>;
+/** How the connection stands, as an icon's colour. */
+function stateTone(shown: QQShown): Tone {
+	if (shown.state === 'connected') return shown.owner ? 'ok' : 'todo';
+	if (shown.state === 'connecting') return 'busy';
+	if (shown.state === 'error') return 'error';
+	if (shown.state === 'unset') return 'todo';
+	return 'off';
+}
 
 /**
  * 设置 › 连接 › QQ 和主动消息: the author's QQ bot (made by scanning a code with phone QQ, or its AppID and AppSecret
@@ -46,7 +54,7 @@ const Heading = ({ children }: { children: ReactNode }) => <h3 className="text-(
  */
 export function ReachSettings() {
 	return (
-		<div className="grid gap-7">
+		<div className="grid gap-5">
 			<QQSettings />
 			<NotifySettings />
 		</div>
@@ -102,18 +110,46 @@ function QQSettings() {
 	const login = shown.login;
 	const scanning = login && (login.state === 'waiting' || login.state === 'starting');
 	return (
-		<section className="grid gap-4">
-			<Heading>QQ</Heading>
-			<label className="flex items-center justify-between gap-4">
-				<span className="grid gap-0.5">
-					<span className="text-(length:--retainnote-fs-ui) text-foreground">{t('在 QQ 上收 RetainNote 的消息、和 AI 说话')}</span>
-					<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}</span>
-				</span>
-				<Switch id="qq-on" checked={shown.on && set} disabled={!set} onCheckedChange={(on) => void saveQQ({ on }).then(show, failed(t('没能保存')))} />
-			</label>
-			<p id="qq-state" className={cn('text-(length:--retainnote-fs-caption)', shown.state === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
-				{t('连接：{state}', { state: stateText(shown) })}
-			</p>
+		<section className="grid gap-3">
+			<SettingsGroup>
+				<SettingRow
+					icon={Bot}
+					title={t('QQ 机器人')}
+					about={t('在 QQ 上收 RetainNote 的消息、和 AI 说话。用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}
+					more={
+						<StateLine id="qq-state" tone={stateTone(shown)} className="max-w-full">
+							{stateText(shown)}
+						</StateLine>
+					}
+				>
+					<Switch id="qq-on" aria-label={t('在 QQ 上收 RetainNote 的消息、和 AI 说话')} checked={shown.on && set} disabled={!set} onCheckedChange={(on) => void saveQQ({ on }).then(show, failed(t('没能保存')))} />
+				</SettingRow>
+				{set &&
+					(shown.owner ? (
+						<SettingRow icon={Link2} title={<span id="qq-owner">{t('已绑定你的 QQ')}</span>} about={t('只有你发的消息它才理')}>
+							<Button id="qq-unbind" type="button" size="xs" variant="outline" onClick={() => void unbindQQ().then(show, failed(t('没能解除')))}>
+								{t('解除绑定')}
+							</Button>
+						</SettingRow>
+					) : shown.pairing ? (
+						<div id="qq-pairing" className="flex items-center gap-3 px-3 py-2.5">
+							<Link2 aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />
+							<span className="grid min-w-0 flex-1 gap-0.5">
+								<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在手机 QQ 里给机器人发：')}</span>
+								<span className="font-mono text-(length:--retainnote-fs-title) tracking-[0.15em] text-foreground">
+									{t('绑定')} <span id="qq-pairing-code">{shown.pairing.code}</span>
+								</span>
+							</span>
+							<Hint text={t('10 分钟内有效；发了以后这里会显示已绑定')} />
+						</div>
+					) : (
+						<SettingRow icon={Unlink} title={t('还没绑定你的 QQ')}>
+							<Button id="qq-pair" type="button" size="xs" variant="outline" onClick={() => void qqPairingCode().then(show, failed(t('没能生成绑定码')))}>
+								{t('拿绑定码')}
+							</Button>
+						</SettingRow>
+					))}
+			</SettingsGroup>
 
 			{scanning ? (
 				<div id="qq-login" className="grid justify-items-center gap-2 rounded-lg border border-border p-4">
@@ -125,42 +161,18 @@ function QQSettings() {
 				</div>
 			) : (
 				<div className="flex flex-wrap items-center gap-2">
-					<Button id="qq-login-start" type="button" size="sm" variant={set ? 'outline' : 'default'} onClick={() => void qqLogin().then(show, failed(t('没能开始扫码登录')))}>
+					<Button id="qq-login-start" type="button" size="sm" className="gap-1.5" variant={set ? 'outline' : 'default'} onClick={() => void qqLogin().then(show, failed(t('没能开始扫码登录')))}>
+						<QrCode aria-hidden className="size-(--retainnote-icon-sm)" />
 						{set ? t('重新扫码登录') : t('扫码登录')}
 					</Button>
+					{set && (
+						<Button id="qq-test" type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => void sendTestNotice().then((result) => say(testText(result), result !== 'sent'), failed(t('没能发出')))}>
+							<Send aria-hidden className="size-(--retainnote-icon-sm)" />
+							{t('发一条测试')}
+						</Button>
+					)}
 					{login?.state === 'expired' && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('码过期了，再点一次')}</span>}
 					{login?.state === 'error' && <span className="text-(length:--retainnote-fs-caption) text-destructive">{login.error}</span>}
-				</div>
-			)}
-
-			{set && (
-				<div className="grid gap-2">
-					{shown.owner ? (
-						<div className="flex items-center justify-between gap-3">
-							<span id="qq-owner" className="text-(length:--retainnote-fs-ui) text-foreground">{t('已绑定你的 QQ：只有你发的消息它才理')}</span>
-							<Button id="qq-unbind" type="button" size="xs" variant="outline" onClick={() => void unbindQQ().then(show, failed(t('没能解除')))}>
-								{t('解除绑定')}
-							</Button>
-						</div>
-					) : shown.pairing ? (
-						<div id="qq-pairing" className="grid gap-1 rounded-lg border border-border p-3">
-							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在手机 QQ 里给机器人发：')}</span>
-							<span className="font-mono text-(length:--retainnote-fs-title) tracking-[0.15em] text-foreground">
-								{t('绑定')} <span id="qq-pairing-code">{shown.pairing.code}</span>
-							</span>
-							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('10 分钟内有效；发了以后这里会显示已绑定')}</span>
-						</div>
-					) : (
-						<div className="flex items-center justify-between gap-3">
-							<span className="text-(length:--retainnote-fs-ui) text-muted-foreground">{t('还没绑定你的 QQ')}</span>
-							<Button id="qq-pair" type="button" size="xs" variant="outline" onClick={() => void qqPairingCode().then(show, failed(t('没能生成绑定码')))}>
-								{t('拿绑定码')}
-							</Button>
-						</div>
-					)}
-					<Button id="qq-test" type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => void sendTestNotice().then((result) => say(testText(result), result !== 'sent'), failed(t('没能发出')))}>
-						{t('发一条测试')}
-					</Button>
 				</div>
 			)}
 
@@ -219,30 +231,33 @@ function NotifySettings() {
 
 	if (!shown) return <Status id="notify-status" {...status} />;
 	const modes = [
-		{ always: false, label: t('只在我离开电脑时发') },
-		{ always: true, label: t('总是发') },
+		{ always: false, label: t('离开时发'), full: t('只在我离开电脑时发'), icon: LogOut },
+		{ always: true, label: t('总是发'), full: t('总是发'), icon: BellRing },
 	];
 	return (
-		<section className="grid gap-4 border-t border-border pt-5">
-			<div className="grid gap-1">
-				<Heading>{t('主动告诉你')}</Heading>
-				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}</p>
-			</div>
-			<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('什么时候发')}>
-				{modes.map((mode) => (
-					<button
-						key={String(mode.always)}
-						type="button"
-						role="radio"
-						data-always={mode.always}
-						aria-checked={shown.always === mode.always}
-						className={cn('h-8 rounded-md border border-input px-3 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)', shown.always === mode.always && 'border-foreground font-medium text-foreground')}
-						onClick={() => change({ always: mode.always })}
-					>
-						{mode.label}
-					</button>
-				))}
-			</div>
+		<section className="grid gap-3">
+			<SettingsGroup>
+				<SettingRow icon={Bell} title={t('主动告诉你')} about={t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}>
+					<div className="flex gap-1" role="radiogroup" aria-label={t('什么时候发')}>
+						{modes.map((mode) => (
+							<button
+								key={String(mode.always)}
+								type="button"
+								role="radio"
+								data-always={mode.always}
+								aria-checked={shown.always === mode.always}
+								aria-label={mode.full}
+								title={mode.full}
+								className={cn('flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)', shown.always === mode.always && 'border-foreground font-medium text-foreground')}
+								onClick={() => change({ always: mode.always })}
+							>
+								<mode.icon aria-hidden className="size-(--retainnote-icon-sm)" />
+								{mode.label}
+							</button>
+						))}
+					</div>
+				</SettingRow>
+			</SettingsGroup>
 			{/* Seldom changed: what is told, how long away is away, the quiet hours. */}
 			<Fold id="notify-more" label={t('更多')}>
 				<div className="grid gap-4">

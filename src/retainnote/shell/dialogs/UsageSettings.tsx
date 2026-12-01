@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { aiUsage, type UsageRange, type UsageShown, type UsageTotal } from '../../api/client';
 import { errorText, Status } from './Frame';
+import { Hint } from './settings-parts';
 
 /** Tokens as a Chinese reader counts them: 8,400; 12.3 万; 1.2 亿. */
 export function tokenCount(count: number): string {
@@ -35,6 +36,9 @@ function change(now: number, before: number | undefined): string {
 
 const usd = (total: UsageTotal) => total.cost.USD ?? 0;
 const DAYS = () => [t('一'), t('二'), t('三'), t('四'), t('五'), t('六'), t('日')];
+
+/** What 用量 counts and where it is kept: said in its ⓘ (ModelsSettings.tsx). */
+export const USAGE_COUNTED = () => t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 RetainNote 的缓存里（.retainnote-cache/ai-usage.jsonl），不进 git。');
 
 /**
  * 设置 › AI › 用量: what the AI panel's conversations used across them all (server/ai/ai-usage.mjs), in the last 7 or
@@ -110,7 +114,10 @@ export function UsageSettings() {
 					/>
 					<UsageTable id="usage-agents" title={t('按 AI')} column="AI" rows={shown.agents.map((each) => ({ key: each.name, name: each.name, note: '', total: each }))} />
 					<section className="flex flex-col gap-2">
-						<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{t('什么时候用（每格一小时，颜色越深轮数越多）')}</h3>
+						<h3 className="flex items-center gap-1 text-(length:--retainnote-fs-ui) font-medium text-foreground">
+							{t('什么时候用')}
+							<Hint text={t('每格一小时，颜色越深轮数越多')} />
+						</h3>
 						<div id="usage-hours" className="grid grid-cols-[1.25rem_repeat(24,minmax(0,1fr))] gap-[2px] text-(length:--retainnote-fs-caption) text-muted-foreground">
 							<span />
 							{Array.from({ length: 24 }, (_, hour) => (
@@ -134,9 +141,6 @@ export function UsageSettings() {
 							])}
 						</div>
 					</section>
-					<p className="text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">
-						{t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 RetainNote 的缓存里（.retainnote-cache/ai-usage.jsonl），不进 git。')}
-					</p>
 				</>
 			)}
 			<Status id="usage-status" {...status} />

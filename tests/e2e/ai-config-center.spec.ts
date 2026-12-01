@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { openRetainNote, workspaceMenu } from './retainnote.ts';
 
-// 设置 › AI › 模型和账号 as one place for the AIs (shell/dialogs/ModelsSettings.tsx): the AIs listed at the left, each
+// 设置 › AI as one place for the AIs (shell/dialogs/ModelsSettings.tsx): the AIs listed at the left, each
 // with where it stands in a word and its switch; the one chosen set up at the right; pi's services as a gallery
 // (PiSettings.tsx). The AIs are the tests' stand-ins (RETAINNOTE_AGENTS_ON: Claude Code and Codex on); no key is
 // ever sent anywhere: a key saved here only goes to the test server's settings.
@@ -200,7 +200,10 @@ test('many AIs: found by a search; one connected from the registry shown with wh
 	await expect(center.locator('#agents-list > li strong')).toHaveText(['Gemini CLI']);
 	await choose(center, 'gemini');
 	const gemini = center.locator('[data-config-pane="gemini"]');
-	await expect(gemini).toContainText('Google 的编程 AI（测试）');
+	// What it says of itself, in ⓘ beside its name.
+	await gemini.locator('header [data-hint]').hover();
+	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('Google 的编程 AI（测试）');
+	await page.mouse.move(0, 0);
 	await expect(gemini.getByRole('link', { name: 'https://example.org/gemini' })).toBeVisible();
 	await search.fill('没有这个');
 	await expect(center.locator('#agents-list > li')).toHaveCount(0);

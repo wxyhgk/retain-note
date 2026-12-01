@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -6,8 +6,45 @@ import { appearance, changeAppearance } from '../../common/appearance';
 import { useStore } from '../../common/store';
 import type { ThemeChoice } from '../../common/theme';
 import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
+import { SettingRow, SettingsGroup } from './settings-parts';
 
-/** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes); the article's text size; shown at once. */
+/** What a page looks like in each, small: its sidebar, a title and two lines of text (the theme's own colours, whatever is shown now). */
+const LOOKS: Record<'light' | 'dark', { page: string; side: string; ink: string; line: string }> = {
+	light: { page: '#ffffff', side: '#f8f8f7', ink: 'rgba(55, 53, 47, 0.55)', line: 'rgba(55, 53, 47, 0.16)' },
+	dark: { page: '#191919', side: '#202020', ink: 'rgba(255, 255, 255, 0.6)', line: 'rgba(255, 255, 255, 0.16)' },
+};
+
+function Look({ theme }: { theme: 'light' | 'dark' }) {
+	const look = LOOKS[theme];
+	return (
+		<span className="flex h-full min-w-0 flex-1" style={{ background: look.page }}>
+			<span className="w-1/4 flex-none" style={{ background: look.side }} />
+			<span className="grid flex-1 content-start gap-1 p-2">
+				<span className="h-1.5 w-3/5 rounded-full" style={{ background: look.ink }} />
+				<span className="h-1 w-full rounded-full" style={{ background: look.line }} />
+				<span className="h-1 w-4/5 rounded-full" style={{ background: look.line }} />
+			</span>
+		</span>
+	);
+}
+
+/** A choice of 外观 as it looks: the system's half light, half dark. */
+function Preview({ theme }: { theme: ThemeChoice }) {
+	return (
+		<span aria-hidden className="flex h-14 w-full overflow-hidden rounded-md border border-border">
+			{theme === 'system' ? (
+				<>
+					<Look theme="light" />
+					<Look theme="dark" />
+				</>
+			) : (
+				<Look theme={theme} />
+			)}
+		</span>
+	);
+}
+
+/** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes), each shown as it looks; the article's text size, each in its size; shown at once. */
 export function ThemeSettings() {
 	const { theme: chosen, textSize: size, canWrite } = useStore(appearance);
 	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
@@ -16,7 +53,7 @@ export function ThemeSettings() {
 		{ id: 'dark', label: t('暗色'), icon: Moon },
 	];
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-4">
 			{!canWrite && <p role="status" className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('其他设备访问只能查看外观设置，请在 RetainNote 桌面端修改。')}</p>}
 			<div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('外观')}>
 				{choices.map((choice) => (
@@ -28,39 +65,46 @@ export function ThemeSettings() {
 						aria-checked={chosen === choice.id}
 						disabled={!canWrite}
 						className={cn(
-							'flex h-20 flex-col items-center justify-center gap-2 rounded-lg border border-input text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)',
+							'grid gap-1.5 rounded-lg border border-input p-1.5 pb-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
 							chosen === choice.id && 'border-foreground font-medium text-foreground',
 						)}
 						onClick={() => changeAppearance({ theme: choice.id })}
 					>
-						<choice.icon aria-hidden className="size-4" />
-						{choice.label}
+						<Preview theme={choice.id} />
+						<span className="flex items-center justify-center gap-1.5">
+							<choice.icon aria-hidden className="size-(--retainnote-icon-sm)" />
+							{choice.label}
+						</span>
 					</button>
 				))}
 			</div>
-			<section className="flex flex-col gap-2">
-				<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{t('正文字号')}</h3>
-				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}</p>
-				<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('正文字号')}>
-					{TEXT_SIZES.map((each) => (
-						<button
-							key={each}
-							type="button"
-							role="radio"
-							data-text-size={each}
-							aria-checked={size === each}
-							disabled={!canWrite}
-							className={cn(
-								'h-8 min-w-12 rounded-md border border-input px-2 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)',
-								size === each && 'border-foreground font-medium text-foreground',
-							)}
-							onClick={() => changeAppearance({ textSize: each })}
-						>
-							{each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : each}
-						</button>
-					))}
-				</div>
-			</section>
+			<SettingsGroup>
+				<SettingRow icon={ALargeSmall} title={t('正文字号')} about={t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}>
+					<div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label={t('正文字号')}>
+						{TEXT_SIZES.map((each) => (
+							<button
+								key={each}
+								type="button"
+								role="radio"
+								data-text-size={each}
+								aria-checked={size === each}
+								aria-label={each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : String(each)}
+								title={each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : undefined}
+								disabled={!canWrite}
+								className={cn(
+									'relative grid h-8 min-w-8 place-items-center rounded-md border border-transparent px-1.5 leading-none text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+									size === each && 'border-foreground bg-background font-medium text-foreground',
+								)}
+								style={{ fontSize: Math.min(each, 18) }}
+								onClick={() => changeAppearance({ textSize: each })}
+							>
+								{each}
+								{each === DEFAULT_TEXT_SIZE && <span aria-hidden className="absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current opacity-60" />}
+							</button>
+						))}
+					</div>
+				</SettingRow>
+			</SettingsGroup>
 		</div>
 	);
 }

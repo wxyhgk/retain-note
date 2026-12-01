@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
-// 设置 › AI › 简报和推荐: 每天简报 and 找你可能感兴趣的, each turned on, run now against stand-ins on this machine (DeepSeek's
+// 设置 › AI › 简报和推荐: 每天简报 and 论文推荐, each turned on, run now against stand-ins on this machine (DeepSeek's
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
@@ -76,7 +76,10 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		// 每天简报: on by default; off and on again, kept.
 		const briefSwitch = shown.locator('#brief-on [role="switch"]');
 		await expect(briefSwitch).toHaveAttribute('aria-checked', 'true');
-		await expect(shown.locator('#brief-on')).toContainText('DeepSeek');
+		// The model it asks, in its ⓘ.
+		await shown.locator('#brief-on [data-hint]').hover();
+		await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('DeepSeek');
+		await page.mouse.move(0, 0);
 		await briefSwitch.click();
 		await expect(briefSwitch).toHaveAttribute('aria-checked', 'false');
 		expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).dailyBrief.on).toBe(false);
@@ -94,7 +97,7 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		const day = readFileSync(join(chats(), 'briefs', `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}.md`), 'utf8');
 		expect(day).toContain(BRIEF);
 
-		// 找你可能感兴趣的: off by default; on, a direction of the author's added, looked for now.
+		// 论文推荐: off by default; on, a direction of the author's added, looked for now.
 		const foundSwitch = shown.locator('#found-on [role="switch"]');
 		await expect(foundSwitch).toHaveAttribute('aria-checked', 'false');
 		await foundSwitch.click();

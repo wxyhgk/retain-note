@@ -142,7 +142,7 @@ export class DeepSeekAccount {
 	/**
 	 * How dsh is started, the first there is of: the tests' stand-in (RETAINNOTE_DSH_PROGRAM); DeepSeek Harness.app's own
 	 * (its Electron run as Node.js, its dsh in app.asar: nothing to download, the account it signed in to); RetainNote's
-	 * own (downloaded from 设置 › 模型和账号). Null: none yet.
+	 * own (downloaded from 设置 › AI). Null: none yet.
 	 * @returns {{ source: 'test' | 'app' | 'retainnote', command: string[], env: Record<string, string> } | null}
 	 */
 	launch() {
@@ -186,7 +186,7 @@ export class DeepSeekAccount {
 		}
 	}
 
-	/** What 设置 › 模型和账号 and the AI panel show: downloaded, signed in, what is going on. */
+	/** What 设置 › AI and the AI panel show: downloaded, signed in, what is going on. */
 	async status() {
 		return {
 			installed: this.launch() !== null,

@@ -6,7 +6,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ## 能用哪些 AI
 
 ### 设置 › AI：一页配好所有 AI
-- **怎么用**：「设置 › AI」（AI 面板菜单的「模型和账号」打开的就是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
+- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`、`standingOf`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/ask.ts`（`openSettings`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.shown`：接入的 AI 带上它的说明和仓库）
 - **测试**：`tests/e2e/ai-config-center.spec.ts`；`tests/e2e/settings.spec.ts`
 
@@ -46,9 +46,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/e2e/opencode.spec.ts`；`src/retainnote/server/ai/opencode-program.test.mjs`
 
 ### 从 AI 面板打开
-- **怎么用**：AI 面板菜单的「模型和账号」打开「设置 › AI」，列出所有 AI，没打开的也在（写着「没打开」）。关掉设置，对话还在原处。
+- **怎么用**：AI 面板 ⋯ 菜单里的「设置 › AI」打开设置的 AI 这一页，列出所有 AI，没打开的也在（写着「没打开」）。关掉设置，对话还在原处。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/agent-panel-layout.tsx`（右边每块设置一张卡片）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号 is 设置 › AI」）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⋯ › 设置 › AI opens 设置’s AI page」）
 
 ### DeepSeek 账号一键登录（自动下载）
 - **怎么用**：第一次点「用 DeepSeek 账号登录」，会先下载 DeepSeek 的程序（约 1.2 GB，只下一次，显示进度，国内自动走镜像），下完自动打开浏览器里的登录页，登好自动回来，面板接着用 DeepSeek。装了 DeepSeek Harness.app 就不用下载，两边共用登录。Node.js 太旧会说要装新的。
@@ -74,7 +74,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ### Claude Code 接哪家服务
 - **怎么用**：左边选 Claude Code，右边选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ClaudeCodeSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 设置 › AI: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Claude、ChatGPT 账号登录
 - **怎么用**：Claude Code、Codex 的设置里显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。两边底下各有一句「用 ChatGPT 的订阅？去 Codex 登录」「用 Claude 的订阅？去 Claude Code 登录」，一点就换过去。

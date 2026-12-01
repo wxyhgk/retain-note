@@ -22,7 +22,7 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 顶栏
-- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「模型和账号」）。
+- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「设置 › AI」）。
 - **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -41,7 +41,7 @@
 ### 欢迎页和建议
 - **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
 - **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有 DeepSeek key 时用便宜的模型；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
-- 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「模型和账号」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
+- 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「设置 › AI」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
 - **测试**：`tests/e2e/ai-welcome.spec.ts`；`src/retainnote/server/ai/welcome-suggestions.test.mjs`；`packages/agents/test/inline-ai.test.mjs`
 
@@ -418,7 +418,7 @@
 ## 出错、重试、额度
 
 ### 出错的卡片
-- **怎么用**：没做完时显示一张卡片（不是红块：标题前一个图标说是哪类错，要你去改的红、会过去的黄；服务原话是灰字）。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「模型和账号」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **怎么用**：没做完时显示一张卡片（不是红块：标题前一个图标说是哪类错，要你去改的红、会过去的黄；服务原话是灰字）。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「设置 › AI」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`、`SettingsFix`）、`src/retainnote/ai/panel/troubles.ts`（`troubleOf`）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`usePointedCard`）
 - **测试**：`tests/e2e/ai-troubles.spec.ts`、`tests/e2e/ai-panel.spec.ts`；`tests/ai-troubles.test.ts`
 
