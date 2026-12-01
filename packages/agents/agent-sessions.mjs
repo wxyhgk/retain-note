@@ -185,7 +185,7 @@ export class AgentSessions {
 			this.#unlisted.add(session);
 			session.onClose = () => this.#unlisted.delete(session);
 		}
-		await this.#open(session, agent, env, false);
+		await this.#open(session, agent, env, false, listed);
 		if (models?.provider) await session.useService(models.provider);
 		if (listed) await this.#tidy();
 		return session;
@@ -200,7 +200,6 @@ export class AgentSessions {
 		if (this.#closed || this.#spare?.key === key) return;
 		this.#dropSpare();
 		const session = new AgentSession({ agent, cwd, slug: null, models, shellSandbox, id: this.store?.newId(), tell: this.tell });
-		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		const ready = (async () => {
 			session.cwd = await realpath(cwd);
 			await this.#open(session, agent, env, false);
@@ -228,7 +227,6 @@ export class AgentSessions {
 
 	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`) and of each change (`changed`), given a conversation listed. */
 	#hooks(session) {
-		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);
@@ -402,8 +400,9 @@ export class AgentSessions {
 		return woken;
 	}
 
-	async #open(session, agent, env, again) {
+	async #open(session, agent, env, again, listed = true) {
 		session.usageLog = this.usageLog;
+		if (listed) session.mcpServers = this.mcpServersOf?.(session, agent) ?? [];
 		// RETAINNOTE_PATH_FIRST: folders an agent's service puts before the login shell's PATH (its own program, the Node.js
 		// it needs: DeepSeek Harness), not given to the agent as a variable.
 		const { RETAINNOTE_PATH_FIRST: first, ...own } = env;
@@ -715,4 +714,4 @@ function cutByRestart(items, now) {
 }
 
 /** What a conversation made ready is for: the same agent, place, and service. */
-const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.acp, cwd, env, models]);
+const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.acp, agent.supportsMcpServers, cwd, env, models]);

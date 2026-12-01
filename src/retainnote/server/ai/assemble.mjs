@@ -277,12 +277,17 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,
-		mcpServersOf: (session) => {
-			const url = programEnv(null, null).RETAINNOTE_URL;
-			if (!url || !profileOf(session.agent).supportsMcpServers) return [];
+		mcpServersOf: (_session, agent) => {
+			const { RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes } = programEnv(null, null);
+			if (!url || !profileOf(agent).supportsMcpServers) return [];
 			return [{
-				name: 'retainnote-controls', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
-				env: [{ name: 'RETAINNOTE_URL', value: url }, { name: 'RETAINNOTE_MCP_CONTROLS_ONLY', value: '1' }],
+				name: 'retainnote', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
+				env: [
+					{ name: 'RETAINNOTE_URL', value: url },
+					{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
+				...(testing ? [{ name: 'RETAINNOTE_BLOG_DIR', value: blogRoot }] : []),
+					...(notes ? [{ name: 'RETAINNOTE_NOTES_DIR', value: notes }] : []),
+				],
 			}];
 		},
 		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
