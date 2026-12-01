@@ -125,9 +125,11 @@ export class AgentSessions {
 	 * @type {((session: AgentSession) => Record<string, string>) | null}
 	 */
 	envOf = null;
+	/** @type {((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null} ACP startup timings; content and environment values are never included. */
+	startupTiming = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -137,9 +139,10 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, mcpServersOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
+		this.startupTiming = startupTiming;
 		this.binFolder = binFolder;
 		this.usageLog = usage;
 		this.#inProcess = inProcess;
@@ -408,6 +411,7 @@ export class AgentSessions {
 		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, {
 			again,
 			inProcess: this.#inProcess,
+			startupTiming: this.startupTiming,
 			runtimeRequirements: {
 				...(typeof agent.nodeRequired === 'string' ? { nodeRequired: agent.nodeRequired } : {}),
 				...(typeof agent.uvRequired === 'string' ? { uvRequired: agent.uvRequired } : {}),

@@ -269,6 +269,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	const conversations = new AgentSessions({
 		binFolder: resolve(projectRoot, 'node_modules', '.bin'),
+		startupTiming: ownEnv('ACP_STARTUP_TIMING') === '1'
+			? (event) => process.stderr.write(`[retainnote.acp.startup] ${JSON.stringify(event)}\n`)
+			: null,
 		store: chats,
 		checkpoints,
 		inProcess,

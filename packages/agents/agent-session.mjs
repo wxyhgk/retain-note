@@ -131,6 +131,11 @@ export class AgentSession {
 	#connection = null;
 	#acpId = null;
 	#stderr = '';
+	#startupTiming = null;
+	#startupTraceId = null;
+	#measureFirstPrompt = false;
+	#firstUpdateStartedAt = null;
+	#firstTextStartedAt = null;
 	/** Words the agent sends unasked when a session begins, left out of the conversation. */
 	#prelude = null;
 	/** What was said before, told again by an adapter as its session is loaded: not said anew. */
@@ -470,10 +475,20 @@ export class AgentSession {
 	 * cannot be, the agent then told where what was said is); `inProcess`: how pi is served in this process, if it is.
 	 * @param {string[]} argv
 	 * @param {Record<string, string>} env
-	 * @param {{ again?: boolean, inProcess?: InProcess | null, runtimeRequirements?: { nodeRequired?: string, uvRequired?: string } }} [options]
+	 * @param {{ again?: boolean, inProcess?: InProcess | null, runtimeRequirements?: { nodeRequired?: string, uvRequired?: string }, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} [options]
 	 */
-	async open(argv, env, { again = false, inProcess = null, runtimeRequirements = this.#runtimeRequirements } = {}) {
+	async open(argv, env, { again = false, inProcess = null, runtimeRequirements = this.#runtimeRequirements, startupTiming = null } = {}) {
 		if (!argv.length) throw Object.assign(new Error(t('{name} 没有 ACP 命令', { name: this.agent.name })), { statusCode: 400 });
+		const startupBegan = performance.now();
+		let currentStartupStage = 'transport_setup';
+		let currentStageBegan = startupBegan;
+		const beginStartupStage = (stage) => {
+			currentStartupStage = stage;
+			return currentStageBegan = performance.now();
+		};
+		this.#startupTiming = typeof startupTiming === 'function' ? startupTiming : null;
+		this.#startupTraceId = this.#startupTiming ? randomUUID() : null;
+		this.#measureFirstPrompt = Boolean(this.#startupTiming);
 		if (again) {
 			this.error = '';
 			this.#stderr = '';
@@ -497,12 +512,15 @@ export class AgentSession {
 		let exited;
 		if (inProcess && servedHere(argv)) {
 			// The project's pi-acp: pi in this process instead, no process started.
+			const began = beginStartupStage('in_process_connect');
 			const pi = await inProcess(env, { shellSandbox: this.shellSandbox });
 			this.#child = null;
 			this.#here = pi.stop;
 			exited = new Promise(() => {});
 			this.#connection = app.connect(pi.stream);
+			this.#reportStartupTiming('in_process_connect', began, 'ok');
 		} else {
+			const preflightBegan = beginStartupStage('runtime_preflight');
 			for (const issue of await preflightAgent(argv, env, runtimeRequirements, { cwd: this.cwd })) {
 				const description = issue.kind === 'agent-missing'
 					? t('当前 PATH 中找不到 {command}；RetainNote 仍会尝试启动，请检查 Agent 是否已安装。', { command: issue.command })
@@ -511,6 +529,8 @@ export class AgentSession {
 						: t('当前 {runtime} 版本是 {actual}，这个 Agent 要求 {required} 或更新版本。', { runtime: issue.runtime, actual: issue.actual, required: issue.required });
 				this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('Agent 运行环境检查'), description });
 			}
+			this.#reportStartupTiming('runtime_preflight', preflightBegan, 'ok');
+			const spawnBegan = beginStartupStage('spawn_and_connect');
 			const child = spawn(argv[0], argv.slice(1), { cwd: this.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
 			this.#child = child;
 			if (child.pid) this.#forget = endWithServer(child.pid);
@@ -526,6 +546,7 @@ export class AgentSession {
 			// An adapter of before (gone on with in another) ends unheeded.
 			void exited.then((error) => this.#child === child && this.#ended(error));
 			this.#connection = app.connect(ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout)));
+			this.#reportStartupTiming('spawn_and_connect', spawnBegan, 'started');
 		}
 		// What was chosen of its options (model, effort, mode…) before it was stopped: chosen again once it is started.
 		const chosen = again ? this.configOptions : [];
@@ -534,15 +555,24 @@ export class AgentSession {
 			const opening = (async () => {
 				// Questions it asks (Claude Code's AskUserQuestion) as forms in the conversation; notices, and its context
 				// compacted, as lines of their own.
+				const initializeBegan = beginStartupStage('initialize');
 				const begun = await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} }, session: { notices: {}, compaction: {} } } });
+				this.#reportStartupTiming('initialize', initializeBegan, 'ok');
 				this.#steering = begun._meta?.steering?.supported === true;
 				this.#seesPictures = begun.agentCapabilities?.promptCapabilities?.image === true;
-				const before = again ? await this.#loadAgain(agent, begun.agentCapabilities ?? {}) : null;
-				if (before) return before;
+				if (again) {
+					const recoveryBegan = beginStartupStage('session_recovery');
+					const before = await this.#loadAgain(agent, begun.agentCapabilities ?? {});
+					this.#reportStartupTiming('session_recovery', recoveryBegan, before ? 'restored' : 'new_session_fallback');
+					if (before) return before;
+				}
 				if (again && this.items.length) this.#forgot = true;
 				this.#memoryTold = null;
 				this.#citeTold = false;
-				return agent.request('session/new', { cwd: this.cwd, mcpServers: this.mcpServers });
+				const sessionBegan = beginStartupStage('session_new');
+				const made = await agent.request('session/new', { cwd: this.cwd, mcpServers: this.mcpServers });
+				this.#reportStartupTiming('session_new', sessionBegan, 'ok');
+				return made;
 			})();
 			// An adapter that exits before it answers (not installed, not logged in) says so on stderr.
 			const made = await Promise.race([opening, exited.then((error) => Promise.reject(error ?? new Error(t('提前退出了'))))]);
@@ -557,10 +587,15 @@ export class AgentSession {
 				if (event.sessionId === sessionUpdates.sessionId) this.#update(event.update, event.replaying);
 			}
 			sessionUpdates.pending = [];
+			const configureBegan = beginStartupStage('session_configure');
 			await this.#chooseAgain(agent, chosen);
+			this.#reportStartupTiming('session_configure', configureBegan, 'ok');
 			this.#setState('idle');
+			this.#reportStartupTiming('startup_total', startupBegan, 'ready');
 			if (this.#queuedPrompts.length) void this.#drainQueuedPrompt();
 		} catch (error) {
+			this.#reportStartupTiming(currentStartupStage, currentStageBegan, 'failed');
+			this.#reportStartupTiming('startup_total', startupBegan, 'failed');
 			this.error = this.#why(error);
 			this.close();
 			this.#setState('failed');
@@ -691,8 +726,8 @@ export class AgentSession {
 						else this.#citeTold = true;
 					}
 					return this.#here
-						? this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { retainnoteContext: this.tell.context(told, 'standing') } })
-						: this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
+						? this.#requestPrompt({ sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { retainnoteContext: this.tell.context(told, 'standing') } })
+						: this.#requestPrompt({ sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
 				},
 				before,
 			),
@@ -975,6 +1010,7 @@ export class AgentSession {
 			(done) => {
 				// Stopped by force meanwhile (#forceStop): over already.
 				if (this.#turns !== turnNumber) return;
+				this.#finishFirstResponseTiming(done.stopReason === 'cancelled' ? 'cancelled' : 'turn_complete');
 				this.#settle();
 				const used = this.#meter.turnUsed(done);
 				const turn = this.items.slice(this.items.findLastIndex((item) => item.kind === 'user') + 1);
@@ -1007,6 +1043,7 @@ export class AgentSession {
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
+				this.#finishFirstResponseTiming('failed');
 				this.#settle();
 				const message = this.#why(error);
 				this.#turnEnds('failed');
@@ -1108,6 +1145,7 @@ export class AgentSession {
 	/** Its agent let go, still working: what was going cut off, said so; woken again when spoken to, as one asleep. */
 	#forceStop() {
 		this.#turns += 1;
+		this.#finishFirstResponseTiming('cancelled');
 		this.#settle();
 		this.#turnEnds('stopped');
 		this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停不下来，已经强制停下', { name: this.agent.name }), description: t('再说话时会重新接上这个对话。') });
@@ -1237,6 +1275,7 @@ export class AgentSession {
 	onClose = () => {};
 
 	close() {
+		this.#finishFirstResponseTiming('closed');
 		this.onClose();
 		for (const answer of this.#asked.values()) answer(null);
 		this.#connection?.close();
@@ -1250,6 +1289,7 @@ export class AgentSession {
 		this.#forget();
 		for (const answer of this.#asked.values()) answer(null);
 		if (this.state === 'closed' || this.state === 'failed') return;
+		this.#finishFirstResponseTiming('failed');
 		this.#settle();
 		if (this.state === 'running') this.#turnEnds('failed');
 		this.error = this.#why(error ?? new Error(t('它结束了')));
@@ -1266,6 +1306,10 @@ export class AgentSession {
 	}
 
 	#update(update, replaying = this.#replaying) {
+		if (!replaying && this.#firstUpdateStartedAt !== null) {
+			this.#reportStartupTiming('first_update', this.#firstUpdateStartedAt, 'received');
+			this.#firstUpdateStartedAt = null;
+		}
 		// What was said before, as a session is loaded: kept already.
 		if (replaying && !['config_option_update', 'current_mode_update', 'available_commands_update'].includes(update.sessionUpdate)) return;
 		if (update.sessionUpdate === 'agent_message_chunk') {
@@ -1276,6 +1320,10 @@ export class AgentSession {
 				this.#prelude = null;
 				return;
 			}
+		}
+		if (!replaying && this.#firstTextStartedAt !== null && update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && update.content.text) {
+			this.#reportStartupTiming('first_text', this.#firstTextStartedAt, 'received');
+			this.#firstTextStartedAt = null;
 		}
 		// Its words, thinking, tools, plan, notices, compaction: items (transcript.mjs).
 		if (this.#transcript.update(update)) return;
@@ -1300,6 +1348,37 @@ export class AgentSession {
 				return;
 		}
 		this.#events.session(this.summary());
+	}
+
+	#requestPrompt(params) {
+		if (this.#measureFirstPrompt) {
+			this.#measureFirstPrompt = false;
+			this.#firstUpdateStartedAt = performance.now();
+			this.#firstTextStartedAt = this.#firstUpdateStartedAt;
+		}
+		return this.#connection.agent.request('session/prompt', params);
+	}
+
+	#finishFirstResponseTiming(outcome) {
+		if (this.#firstUpdateStartedAt !== null) this.#reportStartupTiming('first_update', this.#firstUpdateStartedAt, outcome);
+		if (this.#firstTextStartedAt !== null) this.#reportStartupTiming('first_text', this.#firstTextStartedAt, outcome);
+		this.#firstUpdateStartedAt = null;
+		this.#firstTextStartedAt = null;
+	}
+
+	#reportStartupTiming(stage, startedAt, outcome) {
+		if (!this.#startupTiming || !this.#startupTraceId) return;
+		try {
+			this.#startupTiming({
+				traceId: this.#startupTraceId,
+				agentId: this.agent.id,
+				stage,
+				durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+				outcome,
+			});
+		} catch {
+			// Diagnostics must never change whether an Agent session starts or finishes.
+		}
 	}
 
 	#noteUsage(entry) {
