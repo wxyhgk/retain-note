@@ -35,7 +35,8 @@ import { useCodeTokens } from './code-highlight';
  * answer's code with a bar over it (its language, 复制) and in its language's colours.
  */
 
-type Meta = { className: string; source: string };
+/** A block's class and Markdown; `folded`: it is a fold's (回答折叠), its Markdown what it stands for as written. */
+type Meta = { className: string; source: string; folded?: boolean };
 
 /** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied; whether
  * it is an answer (`blocks`: its code with a bar). */
@@ -527,7 +528,8 @@ function AnswerBlock(props: BlockProps) {
 					<DropdownMenuItem
 						onSelect={() => {
 							const block = holder.current;
-							if (block) copyAs(meta.source.trim(), htmlOfSelection(wholeOf(block)));
+							// A fold's block: what it stands for as written (what is drawn is less: its HTML not it).
+							if (block) copyAs(meta.source.trim(), meta.folded ? '' : htmlOfSelection(wholeOf(block)));
 						}}
 					>
 						<Copy aria-hidden />
@@ -552,19 +554,38 @@ function AnswerBlock(props: BlockProps) {
 const ANIMATED: AnimateOptions = { animation: 'fadeIn', duration: 150, easing: 'ease-out' };
 
 /**
+ * Each block of a fold (回答折叠, answer-fold.ts `originals`: in order, by its first line) given what it stands for as
+ * written; one not found, as it is.
+ */
+function unfolded(metas: Meta[], originals: { folded: string; original: string }[]): Meta[] {
+	const first = (text: string) => text.trim().split('\n')[0]!.trim();
+	let at = 0;
+	return metas.map((meta) => {
+		const found = originals.findIndex((each, index) => index >= at && first(each.folded) === first(meta.source));
+		if (found < 0) return meta;
+		at = found + 1;
+		const original = originals[found]!.original;
+		return original === meta.source ? meta : { ...meta, source: original, folded: true };
+	});
+}
+
+/**
  * An answer's Markdown drawn (above). `streaming`: words still coming in (what is not closed yet drawn as if it were, a
  * plugin's block not closed waited for, the new words faded in, a dot after them). `insert`: what a block's handle puts
- * in the article; `copy`: how a table is copied.
+ * in the article; `copy`: how a table is copied. `originals`: it is a fold of an answer (回答折叠), each of its blocks
+ * standing for these words as written (what its handle drags, copies, puts in the page).
  */
-export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean> }) {
+export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy, originals }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean>; originals?: { folded: string; original: string }[] }) {
 	const key = pagesKey(pages);
 	const rehypePlugins = useMemo((): PluggableList => [[rehypeAnswer, { pages: key }]], [key]);
 	const metas = useRef<Meta[]>([]);
+	const folds = useRef(originals);
+	folds.current = originals;
 	// Streamdown cuts what it is given (the words so far, closed) with this: our blocks, by our Markdown's rules.
 	const split = useMemo(
 		() => (words: string) => {
 			const { contents, metas: found } = splitBlocks(words, blocks);
-			metas.current = found;
+			metas.current = folds.current?.length ? unfolded(found, folds.current) : found;
 			return contents;
 		},
 		[blocks],

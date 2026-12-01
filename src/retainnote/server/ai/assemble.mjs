@@ -29,6 +29,7 @@ import { AgentMemory } from './agent-memory.mjs';
 import { AiUsage } from './ai-usage.mjs';
 import { agentDispatch } from './automation-dispatch.mjs';
 import { Automations } from './automations.mjs';
+import { AnswerFolds } from './answer-folds.mjs';
 import { ChatDigest } from './chat-digest.mjs';
 import { ChatFiling } from './chat-filing.mjs';
 import { ChatLibrary, libraryFileOf } from './chat-library.mjs';
@@ -322,6 +323,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// asks only a stand-in on this machine.
 	const chatDigest = new ChatDigest({ settingsFile, library: chatLibrary, conversations, localOnly: testing });
 	settled.on((session) => chatDigest.settled(session));
+	// 回答折叠 by the cheap model, asked as the author reads an answer folded (answer-folds.mjs); the browser tests' asks
+	// only a stand-in on this machine.
+	const answerFolds = new AnswerFolds({ settingsFile, chatsRoot: chatsRootOf(blogRoot), conversations, localOnly: testing });
 	// 对话整理: settled conversations titled and filed by the cheap model, old ones archived each day (chat-filing.mjs).
 	// The browser tests' asks only a stand-in on this machine, and archives nothing on its own.
 	const chatFiling = new ChatFiling({
@@ -382,7 +386,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

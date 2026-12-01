@@ -11,6 +11,9 @@ import { Composer } from './Composer';
 import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
 import { typeToInput } from './type-to-input';
+import { setFoldLevel } from './answer-fold-state';
+import { FoldMenu } from './AnswerFold';
+import type { FoldLevel } from '../answer-fold';
 import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
@@ -64,6 +67,8 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 							{t('整理要点')}
 						</DropdownMenuItem>
 					)}
+					{/* How folded its answers are read (回答折叠, AnswerFold.tsx; ⌥1–⌥5 too). */}
+					<FoldMenu />
 					{whole && (
 						<DropdownMenuSub>
 							<DropdownMenuSubTrigger>
@@ -126,7 +131,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
 	const panel = useMemo(() => ({ conversation: state.conversation, actions }), [state.conversation]);
 	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in
-	// turn, Esc stops it while it works. Menus and dialogs are put outside it (portals): their keys are theirs.
+	// turn, Esc stops it while it works, ⌥1–⌥5 how folded its answers are read. Menus and dialogs are put outside it (portals): their keys are theirs.
 	useEffect(() => {
 		const keyDown = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || event.isComposing) return;
@@ -134,6 +139,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 			if (command && !event.altKey && !event.shiftKey && event.key === '/') actions.pick();
 			else if (command && event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) actions.cycleFavorite(event.key === 'ArrowDown' ? 1 : -1);
 			else if (event.key === 'Escape' && !command && store.get().conversation?.state === 'running') actions.sendOrStop();
+			// ⌥1–⌥5: the level answers are read at (回答折叠; by the key's place, whatever ⌥ makes of it: ¡ ™ £…).
+			else if (event.altKey && !command && !event.shiftKey && /^Digit[1-5]$/u.test(event.code)) setFoldLevel(Number(event.code.slice(5)) as FoldLevel);
 			else return;
 			event.preventDefault();
 		};
