@@ -6,7 +6,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ## 能用哪些 AI
 
 ### 设置 › AI：一页配好所有 AI
-- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
+- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用、便宜的模型用的是哪个；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`、`standingOf`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/ask.ts`（`openSettings`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.shown`：接入的 AI 带上它的说明和仓库）
 - **测试**：`tests/e2e/ai-config-center.spec.ts`；`tests/e2e/settings.spec.ts`
 
@@ -153,9 +153,13 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/ai-panel-state.test.ts`（「another AI: … the choice kept」）
 
 ### RetainNote 自己的小活用便宜的模型
-- **怎么用**：起标题、整理对话、记忆建议、每天简报、AI 面板欢迎页的建议这些 RetainNote 自己的小事，用 DeepSeek 的快模型，用的是你给 Claude Code 或 pi 填的 DeepSeek key；没有 DeepSeek key 就不做。
-- **代码**：`src/retainnote/server/ai/cheap-model.mjs`（`cheapModel`、`askModel`）
-- **测试**：`src/retainnote/server/ai/cheap-model.test.mjs`
+- **怎么用**：起标题、整理对话、要点、记忆建议、整理记忆、每天简报、论文推荐、AI 面板欢迎页的建议这些 RetainNote 自己的小事，问「便宜的模型」。在「设置 › 自动帮你做」顶上的「便宜的模型」里选（「设置 › AI › 通用」里也写着现在用的是哪个，点 → 过去）：
+  - **自动**（默认）：有 DeepSeek 的 API key（给 Claude Code 或 pi 填的）就用 DeepSeek 的快模型，没有就不做（从不用 Kimi）。
+  - **指定服务和模型**：从填了 key 的服务里选一个（Claude Code 的各家、pi 的各家里知道怎么问的、识别图片用的服务），模型从建议里选或者自己填。Anthropic 接口的问 `/v1/messages`，OpenAI 接口的问 `/chat/completions`（OpenAI 自己的用 `max_completion_tokens`、不传 temperature）。
+  - **AI 面板里的 AI**：DeepSeek（用 DeepSeek 账号，不用 key）、OpenCode（免费模型）、pi 或别的打开着的 AI，模型可选（点 ↻ 列出它的模型，要先启动它）。每次问都单独开一个一次性的 ACP 会话：只读（`RETAINNOTE_READ_ONLY`，有只读模式的切到 plan / read-only），不给 RetainNote 的 MCP 工具，客户端不给读写文件和终端，它要权限一律拒绝，在一个空的临时文件夹里（不读笔记的 AGENTS.md），不进对话列表、不写 chats/（用量照样记进「用量」）；问完就关，并为同一个 AI 再准备一个，90 秒内的下一次直接用它，省掉启动。超时照问的那件事给的时间，另加 60 秒启动。
+  - 选了别家服务或面板里的 AI，选项下面写着「这些后台小活会把对话片段、笔记标题发给它」。「测试一下」问它一句很短的话，显示回答和用时。没有便宜的模型时这些事照旧不做。
+- **代码**：`src/retainnote/server/ai/cheap-model.mjs`（`askCheap(settings, { system, content, maxTokens, timeout, json })`、`cheapReady`、`cheapServices`、`jsonOf`、`askModel`）；`src/retainnote/server/routes/cheap-model.mjs`（`/api/retainnote/cheap-model`、`/test`、`/agent-models`）；`packages/agents/inline-ai.mjs`（`once` 的 `model`、`cwd`、`keepWarm`，`models`）；`src/retainnote/shell/dialogs/CheapModelSettings.tsx`；`src/retainnote/server/ai/model-presets.json`（pi 各家的 `cheap`）
+- **测试**：`src/retainnote/server/ai/cheap-model.test.mjs`；`tests/e2e/cheap-model.spec.ts`；`tests/e2e/settings.spec.ts`
 
 ## AI 能做什么、要先问你
 
@@ -298,9 +302,9 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
 ### 自动帮你做：记忆、对话整理、每天简报、论文推荐
-- **怎么用**：「设置 › 自动帮你做」：RetainNote 用便宜的模型替你做的事。顶上一句说明：这些都要先有 DeepSeek 便宜的模型，就是在「设置 › AI」里给 Claude Code（服务选 DeepSeek）或 pi 填了 DeepSeek 的 API key（只登录 DeepSeek 账号不算，`src/retainnote/server/ai/cheap-model.mjs`）；有了写着用的是哪个，没有就给「去填 key」。下面是记忆的三个开关（让 AI 记东西、对话后问要不要记住偏好、每天夜里整理）和「管理记忆…」（打开单独的记忆窗口：看、改、撤销、整理的建议）、对话整理（自动起标题、归文件夹、归档）、每天简报和论文推荐（arXiv）。
-- **代码**：`src/retainnote/shell/dialogs/MemorySwitches.tsx`；`src/retainnote/shell/dialogs/MemorySettings.tsx`（记忆窗口）；`src/retainnote/shell/dialogs/BriefSettings.tsx`；`src/retainnote/shell/dialogs/ChatTidySettings.tsx`；`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`CheapModelNote`）
-- **测试**：`tests/e2e/memory.spec.ts`；`tests/e2e/brief.spec.ts`；`tests/e2e/chat-tidy.spec.ts`；`tests/e2e/settings.spec.ts`
+- **怎么用**：「设置 › 自动帮你做」：RetainNote 用便宜的模型替你做的事。顶上是「便宜的模型」（见上面「RetainNote 自己的小活用便宜的模型」）：现在用的是哪个、「测试一下」、用哪个（自动、指定服务和模型、AI 面板里的 AI）；自动又没有 DeepSeek key 时给「去填 key」。下面是记忆的三个开关（让 AI 记东西、对话后问要不要记住偏好、每天夜里整理）和「管理记忆…」（打开单独的记忆窗口：看、改、撤销、整理的建议）、对话整理（自动起标题、归文件夹、归档）、每天简报和论文推荐（arXiv）。
+- **代码**：`src/retainnote/shell/dialogs/MemorySwitches.tsx`；`src/retainnote/shell/dialogs/MemorySettings.tsx`（记忆窗口）；`src/retainnote/shell/dialogs/BriefSettings.tsx`；`src/retainnote/shell/dialogs/ChatTidySettings.tsx`；`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`AutoPage`）；`src/retainnote/shell/dialogs/CheapModelSettings.tsx`
+- **测试**：`tests/e2e/memory.spec.ts`；`tests/e2e/brief.spec.ts`；`tests/e2e/chat-tidy.spec.ts`；`tests/e2e/settings.spec.ts`；`tests/e2e/cheap-model.spec.ts`
 
 ## 半成品
 
