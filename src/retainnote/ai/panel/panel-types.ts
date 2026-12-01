@@ -186,11 +186,7 @@ export type PanelState = {
 	agentModels: Record<string, Array<{ value: string; name: string }>>;
 	/** What each 子 AI is doing, by its task's id (its latest step, the files it changed: TeamCard.tsx). */
 	delegationSteps: Record<string, DelegationStep>;
-	/**
-	 * A 子 AI tried again (重试) by being delegated anew, its new task's id → the one it tried again (where the server
-	 * does not say so itself: `retryOf`); and those being asked to (重试中).
-	 */
-	retriedFrom: Record<string, string>;
+	/** The 子 AI being tried again (重试中: asked, the new task not back yet). */
 	retrying: string[];
 };
 

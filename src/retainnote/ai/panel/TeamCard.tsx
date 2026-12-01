@@ -150,10 +150,9 @@ export function stepShown(step: ConversationItem, relative: (path: string) => st
 
 export function TeamCard({ turn }: { turn: string }) {
 	const { delegations, actions } = useItems();
-	const { retriedFrom } = useTeam();
 	const all = delegations.filter((record) => record.parentItemId === turn);
 	// One tried again stands for the one before (重试): the latest try of each.
-	const tries = latestTries(all, retriedFrom);
+	const tries = latestTries(all);
 	const records = tries.map((entry) => entry.record);
 	const now = useNow(records.some((record) => record.status === 'running' || record.status === 'blocked'));
 	if (!records.length) return null;

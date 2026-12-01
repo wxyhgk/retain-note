@@ -9,33 +9,26 @@ import { troubleOf, type TroubleKind } from './troubles.ts';
  * model timed out). Pure.
  */
 
-/**
- * A task as the server may say it now (delegation-manager.mjs): `retryOf` / `retriedBy`, the task it tries again and
- * the one that tried it again (重试); `errorKind`, why it failed (`start`: it never started; `model`: its model's
- * service went wrong; `limit`: past its tokens); `phase` `starting`, queued while its agent is started.
- */
-export type TeamRecord = Delegation & { retryOf?: string | null; retriedBy?: string | null; errorKind?: 'start' | 'model' | 'cancelled' | 'limit' | 'other' | null; phase?: 'starting' | null; parentAgentId?: string };
-
 export const isActive = (record: Delegation): boolean => record.status === 'queued' || record.status === 'running' || record.status === 'blocked';
 /** Waiting for the author: its leave asked (blocked), or a paid AI's yes. */
 export const isWaiting = (record: Delegation): boolean => record.status === 'blocked' || (record.approval === 'waiting' && record.status === 'queued');
 export const isFailed = (record: Delegation): boolean => record.status === 'failed' || record.status === 'interrupted';
 
-/** The task `record` tries again, as the server says or as the panel knows (`retriedFrom`: delegated anew by it). */
-export const retryOf = (record: TeamRecord, retriedFrom: Record<string, string> = {}): string | null => record.retryOf ?? retriedFrom[record.id] ?? null;
+/** The task `record` tries again (重试: the server's `retryOf`). */
+export const retryOf = (record: Delegation): string | null => record.retryOf ?? null;
 /** Queued while its agent is started (启动中). */
-export const isStarting = (record: TeamRecord): boolean => record.status === 'queued' && record.phase === 'starting';
+export const isStarting = (record: Delegation): boolean => record.status === 'queued' && record.phase === 'starting';
 
 /** The latest try of each task, in order, with how many times it has been tried (2: tried again once). */
-export function latestTries(records: Delegation[], retriedFrom: Record<string, string> = {}): Array<{ record: Delegation; tries: number }> {
+export function latestTries(records: Delegation[]): Array<{ record: Delegation; tries: number }> {
 	const byId = new Map(records.map((record) => [record.id, record]));
 	// Tried again: by what the new one says, or the old one (its new one maybe not here yet).
-	const replaced = new Set(records.map((record) => retryOf(record, retriedFrom)).filter((id): id is string => Boolean(id)));
-	for (const record of records as TeamRecord[]) if (record.retriedBy && byId.has(record.retriedBy)) replaced.add(record.id);
+	const replaced = new Set(records.map(retryOf).filter((id): id is string => Boolean(id)));
+	for (const record of records) if (record.retriedBy && byId.has(record.retriedBy)) replaced.add(record.id);
 	const tries = (record: Delegation) => {
 		let count = 1;
 		const seen = new Set<string>();
-		for (let before = retryOf(record, retriedFrom); before && !seen.has(before); before = byId.has(before) ? retryOf(byId.get(before)!, retriedFrom) : null) {
+		for (let before = retryOf(record); before && !seen.has(before); before = byId.has(before) ? retryOf(byId.get(before)!) : null) {
 			seen.add(before);
 			count += 1;
 		}
@@ -101,7 +94,7 @@ const PASSING: ReadonlySet<string> = new Set(['rate', 'busy', 'network', 'timeou
  * conversation of its own: its program, its login, a start too slow) or failed in its conversation (its model timed
  * out, the service's troubles), said so; the service's own words are the record's `error`, shown apart.
  */
-export function delegationTrouble(record: TeamRecord): TeamTrouble | null {
+export function delegationTrouble(record: Delegation): TeamTrouble | null {
 	if (!isFailed(record)) return null;
 	const name = record.agentName || record.agentId;
 	const error = record.error?.trim() ?? '';

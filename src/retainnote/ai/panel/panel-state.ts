@@ -166,7 +166,6 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		alsoLast: readAlsoLast(services.storage),
 		agentModels: {},
 		delegationSteps: {},
-		retriedFrom: {},
 		retrying: [],
 	});
 	const get = store.get;
@@ -1037,23 +1036,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			}
 		},
 		/**
-		 * 重试: a 子 AI that failed (or did not start) given the same task again, with the same AI and model: by the
-		 * server's retry (its new task says `retryOf`); a server without it, delegated anew by the author's route (the
-		 * new one known here as its retry).
+		 * 重试: a 子 AI that failed (or did not start, was stopped) given the same task again, with the same AI and model,
+		 * in the same turn (the server's retry: its new task says `retryOf`, the card shows it in the old one's place).
 		 */
 		async retryDelegation(id: string): Promise<void> {
 			const shown = get().conversation;
-			const record = get().delegations.find((entry) => entry.id === id);
-			if (!shown || !record || get().retrying.includes(id)) return;
+			if (!shown || get().retrying.includes(id)) return;
 			set({ retrying: [...get().retrying, id] });
 			try {
 				const again = await api.retryDelegation(shown.id, id);
-				if (again) set({ delegations: withDelegation(get().delegations, again) });
-				else {
-					const { delegations } = await api.delegateTo(shown.id, [{ id: record.agentId, ...(record.model ? { model: record.model, modelName: record.modelName ?? record.model } : {}) }], record.task, { readOnly: record.readOnly ?? true });
-					const made = delegations[0];
-					if (made) set({ retriedFrom: { ...get().retriedFrom, [made.id]: id }, delegations: withDelegation(get().delegations, made) });
-				}
+				set({ delegations: withDelegation(get().delegations, again) });
 			} catch (error) {
 				host.toast(error instanceof Error ? error.message : t('没能重试'));
 			} finally {
@@ -1081,7 +1073,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			if (!shown) return;
 			if (shown.state === 'running' || shown.state === 'starting') return host.toast(t('它还在做事：等它做完再问'));
 			const records = get().delegations.filter((record) => record.parentItemId === turn);
-			const latest = latestTries(records, get().retriedFrom).map((entry) => entry.record);
+			const latest = latestTries(records).map((entry) => entry.record);
 			const asked = get().items.find((item) => item.id === turn);
 			set({ comparing: null });
 			if (asked?.kind === 'user' && latest.every((record) => record.origin === 'author')) {

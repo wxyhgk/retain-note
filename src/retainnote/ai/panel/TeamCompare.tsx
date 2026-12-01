@@ -59,14 +59,11 @@ function columnOf(record: Delegation): Column {
 
 export function TeamCompare({ turn }: { turn: string }) {
 	const { delegations, actions, conversation } = useItems();
-	const { retriedFrom, retrying } = useTeam();
+	const { retrying } = useTeam();
 	const items = useContext(ItemsContext)?.items ?? [];
 	const [tab, setTab] = useState(0);
 	// The latest try of each (one tried again stands for the one before).
-	const records = latestTries(
-		delegations.filter((record) => record.parentItemId === turn),
-		retriedFrom,
-	).map((entry) => entry.record);
+	const records = latestTries(delegations.filter((record) => record.parentItemId === turn)).map((entry) => entry.record);
 	const asked = items.find((item) => item.id === turn);
 	const main = records.some((record) => record.origin === 'author') ? mainAnswer(items, turn) : '';
 	const columns: Column[] = [

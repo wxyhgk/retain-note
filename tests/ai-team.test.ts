@@ -2,20 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Delegation } from '../packages/agent-protocol/conversation.ts';
-import { countsWords, delegationTrouble, latestTries, teamCounts, type TeamRecord } from '../src/retainnote/ai/panel/team.ts';
+import { countsWords, delegationTrouble, latestTries, teamCounts } from '../src/retainnote/ai/panel/team.ts';
 
 // The 子 AI card's sense of a turn's tasks (team.ts): the latest try of each, how many are where, what went wrong.
 
 const at = '2026-12-01T00:00:00.000Z';
-const task = (over: Partial<TeamRecord>): TeamRecord => ({ id: 'a', parentConversationId: 'p', childConversationId: 'chat-a', agentId: 'pi', agentName: 'pi', task: '看看', status: 'completed', createdAt: at, updatedAt: at, startedAt: at, endedAt: at, result: null, error: null, revision: 1, ...over }) as TeamRecord;
+const task = (over: Partial<Delegation>): Delegation => ({ id: 'a', parentConversationId: 'p', childConversationId: 'chat-a', agentId: 'pi', agentName: 'pi', task: '看看', status: 'completed', createdAt: at, updatedAt: at, startedAt: at, endedAt: at, result: null, error: null, revision: 1, ...over }) as Delegation;
 
 test('one tried again stands for the one before, counted', () => {
 	const first = task({ id: 'a', status: 'failed', error: 'Request timed out.' });
 	const second = task({ id: 'b', status: 'failed', retryOf: 'a' });
-	const third = task({ id: 'c', status: 'running' });
+	const third = task({ id: 'c', status: 'running', retryOf: 'b' });
 	const other = task({ id: 'd' });
-	// By the server (retryOf), and by the panel (delegated anew: retriedFrom).
-	assert.deepEqual(latestTries([first, second, third, other], { c: 'b' }).map(({ record, tries }) => [record.id, tries]), [['c', 3], ['d', 1]]);
+	assert.deepEqual(latestTries([first, second, third, other]).map(({ record, tries }) => [record.id, tries]), [['c', 3], ['d', 1]]);
 	assert.deepEqual(latestTries([first, other]).map(({ record }) => record.id), ['a', 'd']);
 });
 

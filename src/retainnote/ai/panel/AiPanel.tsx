@@ -132,7 +132,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
 	const panel = useMemo(() => ({ conversation: state.conversation, actions, delegations: state.delegations }), [state.conversation, state.delegations]);
 	// What the 子 AI are doing, apart (it changes as they work: only their card drawn again).
-	const team = useMemo(() => ({ steps: state.delegationSteps, retriedFrom: state.retriedFrom, retrying: state.retrying, agents: state.agents }), [state.delegationSteps, state.retriedFrom, state.retrying, state.agents]);
+	const team = useMemo(() => ({ steps: state.delegationSteps, retrying: state.retrying, agents: state.agents }), [state.delegationSteps, state.retrying, state.agents]);
 	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in
 	// turn, Esc stops it while it works, ⌥1–⌥5 how folded its answers are read. Menus and dialogs are put outside it (portals): their keys are theirs.
 	useEffect(() => {
