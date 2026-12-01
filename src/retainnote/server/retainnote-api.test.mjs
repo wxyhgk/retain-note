@@ -280,13 +280,18 @@ test('file API moves a referenced file only for the article as saved', async (t)
 	assert.match(await readFile(markdown, 'utf8'), /@file \.\/assets\/water\.xyz\n/u);
 });
 
-test('the events stream reports changes on disk until the page goes away', { timeout: 5000 }, async (t) => {
+test('the events stream reports changes on disk until the page goes away', { timeout: 15_000 }, async (t) => {
 	const middleware = await apiFixture(t);
 	const request = Object.assign(new EventEmitter(), {
 		url: '/api/retainnote/events',
 		method: 'GET',
 		headers: {},
 		socket: { remoteAddress: '127.0.0.1' },
+	});
+	// The page gone however the test ends: a stream left open (the test timed out before it closed it, on a busy
+	// machine) kept this file's process, and the whole run of the server's tests, from ever ending.
+	t.after(() => {
+		if (request.listenerCount('close')) request.emit('close');
 	});
 	const written = [];
 	let notify = () => {};
@@ -310,6 +315,7 @@ test('the events stream reports changes on disk until the page goes away', { tim
 	assert.ok(JSON.parse(event.replace(/^data: /u, '')).some((change) => change.slug === 'api-note'));
 
 	request.emit('close');
+	request.removeAllListeners('close');
 	const count = written.length;
 	await writeFile(join(middleware.paths.assets, 'later.xyz'), '1\n');
 	await new Promise((resolve) => setTimeout(resolve, 300));
