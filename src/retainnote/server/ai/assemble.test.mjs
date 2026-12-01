@@ -72,6 +72,8 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 	assert.equal(other.state, 'idle');
 
 	const cwd = await realpath(blog);
+	// Its delegation tools: the conversation it is of, with that conversation's token (the same each time it is started).
+	const { delegationAccess } = ai.parts;
 	const mcpServers = [{
 		name: 'retainnote', command: process.execPath, args: [join(root, 'bin/retainnote-mcp.mjs')],
 		env: [
@@ -79,6 +81,8 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 			{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
 			{ name: 'RETAINNOTE_BLOG_DIR', value: blog },
 			{ name: 'RETAINNOTE_NOTES_DIR', value: root },
+			{ name: 'RETAINNOTE_CONVERSATION', value: session.id },
+			{ name: 'RETAINNOTE_DELEGATION_TOKEN', value: delegationAccess.tokenOf(session.id) },
 		],
 	}];
 	assert.deepEqual((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)), [
@@ -86,6 +90,8 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 		{ method: 'session/load', cwd, mcpServers },
 		{ method: 'session/new', cwd, mcpServers: [] },
 	]);
+	assert.ok(delegationAccess.verify(session.id, delegationAccess.tokenOf(session.id)));
+	assert.equal(delegationAccess.verify(other.id, delegationAccess.tokenOf(session.id)), false);
 });
 
 test('a completed ACP turn publishes an AI title to conversation subscribers', { timeout: 15_000 }, async (t) => {
@@ -125,7 +131,7 @@ test('a completed ACP turn publishes an AI title to conversation subscribers', {
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegations', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegationAccess', 'delegationToolsFor', 'delegations', 'inbox', 'interestFinder', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'panel', 'panelModels', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
 	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);

@@ -437,23 +437,44 @@ function AskedList({ lists, onGo, onAside }: { lists: AskedLists; onGo: (tab: As
 	);
 }
 
-/** How long a conversation being opened shows nothing before it says so: most come sooner, and a word flashing is a flash. */
-const OPENING_SAID_AFTER = 400;
+/** How long a conversation being opened is shown as grey lines before it also says so, small and grey. */
+const OPENING_SAID_AFTER = 1500;
+/**
+ * A row's height before it is drawn (an answer is taller, what was asked and a turn's line shorter): rows are drawn at
+ * once from it, not one first to be measured (react-virtuoso's probe, a frame).
+ */
+const ROW_GUESS = 160;
+/** How many frames a conversation opened is looked at for its rows at their place at most, before it is shown anyway. */
+const SHOWN_AFTER = 90;
+/** Rows drawn around the screen while a conversation is first drawn: only those on it (the rest a moment after). */
+const FIRST_SCREEN = { top: 0, bottom: 0 };
 
 /**
- * A conversation of before being opened, its words on their way (`opening`): not the welcome of one nothing was said
- * in (it flashed at each switch, 0.2–0.5 s), nor the one before (another conversation under this one's title, its
- * buttons acting on this one): nothing, and 正在打开对话… once it takes long, small and grey.
+ * A conversation of before being opened, its words on their way (`opening`), or its rows not yet laid out at their
+ * place (react-virtuoso puts them at its end a few frames after it is made): grey lines as a conversation's (what was
+ * asked, at the right; answers), at once. Not the welcome of one nothing was said in (it flashed at each switch,
+ * 0.2–0.5 s), nor nothing (a blank 0.2–0.4 s, then the words, 2026-12-01); 正在打开对话… once it takes long. `over`:
+ * laid over the list being drawn under it.
  */
-function Opening() {
+function OpeningLines({ over = false }: { over?: boolean }) {
 	const [long, setLong] = useState(false);
 	useEffect(() => {
 		const timer = window.setTimeout(() => setLong(true), OPENING_SAID_AFTER);
 		return () => window.clearTimeout(timer);
 	}, []);
 	return (
-		<div className="ai-opening" aria-busy="true" style={{ alignSelf: 'center', color: 'rgb(var(--gray))', fontSize: 13 }}>
-			{long && <Shimmer text={t('正在打开对话…')} active />}
+		<div className={cn('ai-skeleton', over && 'is-over')} aria-busy="true" aria-label={t('正在打开对话…')}>
+			<div className="ai-skeleton-lines">
+				{[0, 1].map((turn) => (
+					<div key={turn} className="ai-skeleton-turn">
+						<span className="ai-skeleton-said" />
+						<span className="ai-skeleton-line" style={{ width: '92%' }} />
+						<span className="ai-skeleton-line" style={{ width: '84%' }} />
+						<span className="ai-skeleton-line" style={{ width: '60%' }} />
+					</div>
+				))}
+				{long && <Shimmer text={t('正在打开对话…')} active />}
+			</div>
 		</div>
 	);
 }
@@ -510,7 +531,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const ended = useMemo(() => turnsEnded(items), [items]);
 	/** While a turn goes on: when it began (the clock at the end). */
 	const since = conversation?.state === 'running' ? (items.findLast((item): item is Extract<ConversationItem, { kind: 'user' }> => item.kind === 'user' && !item.steer)?.turn ?? null) : null;
-	const clock = useMemo(() => ({ since: since && !since.endedAt ? since.startedAt : null }), [since]);
+	// Its steps' capsule says how long once there is one (进行中 · 4 步 · 48 秒, ActivityTimeline.tsx): the clock at the end
+	// only before (the turn begun, nothing of it shown yet), not a second time.
+	const capsuled = rows.some((row) => 'reply' in row && Boolean(row.reply.head?.live));
+	const clock = useMemo(() => ({ since: since && !since.endedAt && !capsuled ? since.startedAt : null }), [since, capsuled]);
 	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
 	const asidesBy = useMemo(() => {
 		const by = new Map<string, AsideRecord[]>();
@@ -774,6 +798,106 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		if (conversation?.state === 'running' && latestBegun) setArmed(latestBegun);
 	}, [conversation?.state, latestBegun]);
 
+	/*
+	 * Another conversation opened: grey lines as a conversation's over its list till its rows are on the screen at its
+	 * end (react-virtuoso makes them a few frames after the list is made, hidden till then), not a blank between. Not the
+	 * conversation left held meanwhile: its rows and this one's both on the page, the same words found twice.
+	 */
+	const listKey = items.length > 0 ? (conversation?.id ?? '') : null;
+	/** The conversation last being opened (one of before): only its list is covered so; one begun here grows in sight. */
+	const lastOpened = useRef<string | null>(null);
+	if (state.opening) lastOpened.current = state.opening;
+	/** The list whose rows are on the screen. */
+	const [shownList, setShownList] = useState<string | null>(null);
+	const ready = listKey !== null && (shownList === listKey || lastOpened.current !== listKey);
+	/** Being opened at its end: its first rows drawn (from its start), the list taken to its end at once, not a frame after. */
+	const toEnd = useRef(false);
+	toEnd.current = !ready && openIndex < 0;
+	const firstDrawn = useCallback(() => {
+		if (toEnd.current) virtuoso.current?.scrollTo({ top: Number.MAX_SAFE_INTEGER });
+	}, []);
+	useEffect(() => {
+		if (!scroller || listKey === null || ready) return;
+		let frame = 0;
+		let looked = 0;
+		let height = -1;
+		const look = () => {
+			looked += 1;
+			const list = scroller.querySelector<HTMLElement>('[data-testid="virtuoso-item-list"]');
+			// Opened at its end: its last row there, the list no longer growing under it (its rows measured); where it was
+			// read: react-virtuoso shows the list once it is there. Not found in so long: shown as it is.
+			const placed = opensAt.current >= 0
+				? list?.style.visibility !== 'hidden'
+				: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 && scroller.scrollHeight === height && Boolean(scroller.querySelector(`[data-index="${rowCount.current - 1}"]`));
+			height = scroller.scrollHeight;
+			if ((list && list.childElementCount > 0 && placed) || looked > SHOWN_AFTER) setShownList(listKey);
+			else frame = requestAnimationFrame(look);
+		};
+		frame = requestAnimationFrame(look);
+		return () => cancelAnimationFrame(frame);
+	}, [scroller, listKey, ready]);
+
+	/*
+	 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
+	 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the
+	 * right panel's edge dragged (0.1–0.5 s a step), and as each word came. At the end as words come (and as what
+	 * is drawn after them grows), unless scrolled up; another conversation, a list of its own, at its end.
+	 */
+	const list = items.length > 0 ? (
+		<Virtuoso
+			key={conversation?.id ?? ''}
+			ref={virtuoso}
+			className="ai-transcript"
+			role="log"
+			aria-live="polite"
+			data={rows}
+			computeItemKey={ROW_KEY}
+			// Where it was read: react-virtuoso puts it there (hidden till then, some frames). At its end: drawn from its
+			// start, then taken to its end at the next frame (stickToEnd, below), grey lines over it meanwhile: react-virtuoso's
+			// own way there (initialTopMostItemIndex at LAST) waits 4 frames after its first row is measured, and shows it
+			// once all is settled: 0.2 s or so after the words were here.
+			initialTopMostItemIndex={openIndex >= 0 ? opening : undefined}
+			scrollerRef={takeScroller}
+			followOutput={FOLLOW}
+			atBottomThreshold={NEAR_END}
+			itemSize={ROW_HEIGHT}
+			increaseViewportBy={ready ? BEYOND_SCREEN : FIRST_SCREEN}
+			defaultItemHeight={ROW_GUESS}
+			itemsRendered={firstDrawn}
+			components={ROW_PARTS}
+			context={clock}
+			itemContent={(_, row) =>
+				'reply' in row ? (
+					<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
+				) : 'switched' in row ? (
+					<SwitchRow line={row.switched} />
+				) : 'team' in row ? (
+					<TeamCard turn={row.team.id} />
+				) : (
+					<>
+						<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
+						{row.attachments && (
+							<div className="ai-answer-files" role="group" aria-label={t('本轮产物')}>
+								{row.attachments.map((item) => <Attachment key={item.id} item={item} />)}
+							</div>
+						)}
+					</>
+				)
+			}
+			rangeChanged={(range) => {
+				topRow.current = range.startIndex;
+				if (markOf(range.startIndex) !== here) setMarkedRow(range.startIndex);
+			}}
+			onScroll={(event) => {
+				const node = event.currentTarget as HTMLElement;
+				keepReadingPlace(node);
+				if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
+				else setFar(null);
+				setQuoting(null);
+			}}
+		/>
+	) : null;
+
 	return (
 		<div
 			ref={root}
@@ -810,7 +934,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					<div className="ai-empty">
 						{state.opening ? (
 							// One of before on its way: not a new one's welcome meanwhile.
-							<Opening key={state.opening} />
+							<OpeningLines key={state.opening} />
 						) : (
 							/* A greeting, the ways to connect an AI or what to ask (Welcome.tsx, after codeg's). */
 							<Welcome agent={state.agent} agents={state.agents} page={state.note?.article.slug ?? ''} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent} />
@@ -820,60 +944,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			) : (
 				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => void actions.copy(markdown, t('已复制要点'))} />
 			)}
-			{items.length > 0 && (
-				/*
-				 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
-				 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the
-				 * right panel's edge dragged (0.1–0.5 s a step), and as each word came. At the end as words come (and as what
-				 * is drawn after them grows), unless scrolled up; another conversation, a list of its own, at its end.
-				 */
-				<Virtuoso
-					key={conversation?.id ?? ''}
-					ref={virtuoso}
-					className="ai-transcript"
-					role="log"
-					aria-live="polite"
-					data={rows}
-					computeItemKey={ROW_KEY}
-					initialTopMostItemIndex={opening}
-					scrollerRef={takeScroller}
-					followOutput={FOLLOW}
-					atBottomThreshold={NEAR_END}
-					itemSize={ROW_HEIGHT}
-					increaseViewportBy={BEYOND_SCREEN}
-					components={ROW_PARTS}
-					context={clock}
-					itemContent={(_, row) =>
-						'reply' in row ? (
-							<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
-						) : 'switched' in row ? (
-							<SwitchRow line={row.switched} />
-						) : 'team' in row ? (
-							<TeamCard turn={row.team.id} />
-						) : (
-							<>
-								<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
-								{row.attachments && (
-									<div className="ai-answer-files" role="group" aria-label={t('本轮产物')}>
-										{row.attachments.map((item) => <Attachment key={item.id} item={item} />)}
-									</div>
-								)}
-							</>
-						)
-					}
-					rangeChanged={(range) => {
-						topRow.current = range.startIndex;
-						if (markOf(range.startIndex) !== here) setMarkedRow(range.startIndex);
-					}}
-					onScroll={(event) => {
-						const node = event.currentTarget as HTMLElement;
-						keepReadingPlace(node);
-						if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
-						else setFar(null);
-						setQuoting(null);
-					}}
-				/>
-			)}
+			{list}
+			{list && !ready && <OpeningLines over />}
 			<div className="ai-corner">
 				{far && (
 					<button

@@ -131,3 +131,91 @@ test('the side panel: going between conversations by 对话记录, the one chose
 	await expect(pane.locator('.ai-welcome')).toBeVisible();
 	await expect(pane.locator('.ai-user')).toHaveCount(0);
 });
+
+/**
+ * From now on, each frame and each change of the page: whether `area`'s conversation shows nothing at all (neither rows
+ * on the screen, nor the grey lines of one being opened, nor the welcome).
+ */
+async function watchBlank(page: Page, area: string): Promise<void> {
+	await page.evaluate((area) => {
+		const seen = { blank: 0, on: true };
+		(window as unknown as { blankSeen: typeof seen }).blankSeen = seen;
+		const look = () => {
+			const box = document.querySelector(area);
+			if (!seen.on) observer.disconnect();
+			if (!box || !seen.on) return;
+			// Rows count once their list shows them (react-virtuoso hides it till they are at their place).
+			const rows = [...box.querySelectorAll('.ai-transcript [data-index]')].some((row) => row.closest<HTMLElement>('[data-testid="virtuoso-item-list"]')?.style.visibility !== 'hidden');
+			if (!rows && !box.querySelector('.ai-skeleton, .ai-welcome')) seen.blank += 1;
+		};
+		const observer = new MutationObserver(look);
+		observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+		const frame = () => {
+			look();
+			if (seen.on) requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
+	}, area);
+}
+const blanks = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { blankSeen: { blank: number } }).blankSeen.blank);
+
+test('AI 问答: a conversation opened shows no blank between, nor reads the list of all; one seen just now is back at once', async ({ page }) => {
+	const first = seedChat(5, '戊对话的问题', '戊对话的回答。');
+	const second = seedChat(6, '己对话的问题', '己对话的回答。');
+	await openRetainNote(page);
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const list = page.locator('#chat-list');
+	const view = page.locator('#chat-view');
+	const row = (id: string) => list.locator(`.chat-row[data-chat="${id}"]`);
+	await expect(row(first)).toBeVisible();
+	await row(first).click();
+	await expect(view.locator('.ai-message').last()).toContainText('戊对话的回答');
+	// The list of all conversations (every one of chats/, hundreds of KB for the author) asked for from now on.
+	let listed = 0;
+	await page.route(/\/api\/retainnote\/conversations(\?.*)?$/u, (route) => {
+		if (route.request().method() === 'GET') listed += 1;
+		return route.continue();
+	});
+
+	await watchBlank(page, '#chat-view');
+	await row(second).click();
+	await expect(view.locator('.ai-message').last()).toContainText('己对话的回答');
+	await expect(view.locator('.ai-skeleton')).toHaveCount(0);
+	expect(await blanks(page)).toBe(0);
+	expect(listed).toBe(0);
+
+	// The one seen just now: drawn from what was seen, not waiting for the server (its stream held back 3 s here).
+	await page.route(`**/api/retainnote/conversations/${first}/events`, async (route) => {
+		await new Promise((done) => setTimeout(done, 3000));
+		await route.continue().catch(() => {});
+	});
+	await row(first).click();
+	await expect(view.locator('.ai-message').last()).toContainText('戊对话的回答', { timeout: 1500 });
+	await expect(view.locator('.ai-skeleton')).toHaveCount(0, { timeout: 1500 });
+	await expect(view.locator('.ai-user .ai-bubble')).toHaveText('戊对话的问题');
+	expect(await blanks(page)).toBe(0);
+	expect(listed).toBe(0);
+});
+
+test('the side panel: a conversation chosen in 对话记录 shows no blank between', async ({ page }) => {
+	seedChat(7, '庚对话的问题', '庚对话的回答。');
+	seedChat(8, '辛对话的问题', '辛对话的回答。');
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	const pane = page.locator('#side-ai');
+	await expect(pane.locator('.ai-welcome')).toBeVisible();
+	const choose = async (title: string, answer: string) => {
+		await pane.getByRole('button', { name: '对话记录' }).click();
+		const item = page.getByRole('menuitem', { name: title }).first();
+		await expect(item).toBeVisible();
+		await watchBlank(page, '#side-ai');
+		await item.click();
+		await expect(pane.locator('.ai-message').last()).toContainText(answer);
+		await expect(pane.locator('.ai-skeleton')).toHaveCount(0);
+		expect(await blanks(page)).toBe(0);
+		await page.evaluate(() => void ((window as unknown as { blankSeen: { on: boolean } }).blankSeen.on = false));
+	};
+	await choose('庚对话的问题', '庚对话的回答');
+	await choose('辛对话的问题', '辛对话的回答');
+	await choose('庚对话的问题', '庚对话的回答');
+});

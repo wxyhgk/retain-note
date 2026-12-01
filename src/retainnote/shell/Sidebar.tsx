@@ -13,6 +13,7 @@ import { showContextMenu } from '../common/context-menu';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
+import { lookAhead } from './chat-look-ahead';
 import { Inbox } from './Inbox';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
 import { openCustom, pinnedKeys, sidebarLayout, sidebarPlugins } from './sidebar-layout';
@@ -388,6 +389,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const settled = useSettled(chatting);
 	const lists = useRef<HTMLDivElement>(null);
 	useSwipe(lists, chatting, (toChats) => act.showView(toChats ? 'chat' : 'editor'));
+	// The conversation the pointer rests on read ahead: opened at once when clicked.
+	const [looking] = useState(() => lookAhead((id) => act.prefetchChat(id)));
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
 	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
@@ -434,7 +437,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				</Pane>
 				<Pane shown={chatting} from="right" hide={!chatting && settled}>
 					<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} onSearch={act.searchChats} hidden={!chatting && settled} />
-					<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-2 pt-px pb-8" hidden={!chatting && settled}>
+					<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-2 pt-px pb-8" hidden={!chatting && settled} {...looking}>
 						<ChatList chats={chats} chosen={chat} library={chatLibrary} />
 					</nav>
 					{/* What was just done to a conversation (deleted, archived), undoable a while: under the list, never over it. */}

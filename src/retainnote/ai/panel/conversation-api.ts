@@ -7,6 +7,7 @@ import {
 	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	conversationSummary,
 	delegateTo,
 	retryDelegation,
 	deleteConversation,
@@ -43,6 +44,7 @@ export type ConversationApi = {
 	cancelDelegation: typeof cancelDelegation;
 	closeConversation: typeof closeConversation;
 	conversationChange: typeof conversationChange;
+	conversationSummary: typeof conversationSummary;
 	delegateTo: typeof delegateTo;
 	retryDelegation: typeof retryDelegation;
 	deleteConversation: typeof deleteConversation;
@@ -76,6 +78,7 @@ export const serverConversations: ConversationApi = {
 	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	conversationSummary,
 	delegateTo,
 	retryDelegation,
 	deleteConversation,

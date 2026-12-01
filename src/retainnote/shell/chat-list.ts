@@ -206,6 +206,10 @@ export function createChatList(host: ChatListHost) {
 			const chats = shell.get().chats ?? [];
 			return chats.reduce<Conversation | null>((last, entry) => (!last || spokenAt(entry) > spokenAt(last) ? entry : last), null)?.id ?? null;
 		},
+		/** The conversation `id` as listed (null: not listed, or the list not read yet). */
+		entry(id: string): Conversation | null {
+			return shell.get().chats?.find((chat) => chat.id === id) ?? null;
+		},
 		/** The conversation shown (null: none), marked; what it did so far seen (no longer 做完了没看). */
 		select(id: string | null): void {
 			// The one left was being looked at till now: what it did meanwhile seen too.

@@ -5,7 +5,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { DelegationStore } from '../../../../packages/agents/delegation-store.mjs';
-import { DelegationManager } from '../../../../packages/agents/delegation-manager.mjs';
+import { DelegationManager, TERMINAL } from '../../../../packages/agents/delegation-manager.mjs';
+import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
@@ -38,6 +39,7 @@ import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
+import { DelegationAccess } from './delegation-access.mjs';
 import { PanelModels } from './panel-models.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
@@ -45,6 +47,15 @@ import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
+
+/** What each AI is good at, a line for another AI choosing whom to delegate to. */
+const STRENGTHS = {
+	pi: 'RetainNote 里的 pi：读写笔记、用页面工具、在命令沙盒里跑命令', // i18n-ignore: for the AI
+	claude: 'Claude Code：仔细推理、长代码、改多个文件、审查', // i18n-ignore: for the AI
+	codex: 'Codex：写代码和调试、跑测试', // i18n-ignore: for the AI
+	'deepseek-harness': 'DeepSeek：中文写作和推理', // i18n-ignore: for the AI
+	opencode: 'OpenCode：免费模型，适合查找、整理这类简单的事', // i18n-ignore: for the AI
+};
 
 function resolveDelegationContextRefs(refs, parentSession) {
 	const byId = new Map(parentSession.items.map((item) => [item.id, item]));
@@ -138,13 +149,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		};
 		return piInProcess(env, {
 			capabilities,
-			extraTools: id && delegationManager ? createDelegationTools({
-				manager: delegationManager,
-				parentSession: conversations.get(id),
-				resolveAgent: async (agentId) => (await agentSettings.config(panel.used)).listed.find((agent) => agent.id === agentId) ?? null,
-				resolveContextRefs: resolveDelegationContextRefs,
-				canDelegate: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id),
-			}) : [],
+			extraTools: id && delegationManager ? await delegationToolsFor(conversations.get(id), { readOnly: env[READ_ONLY_ENV] === '1' }) : [],
 			bashSandbox: shellSandbox ? bashSandbox : undefined,
 			capabilityContext: () => {
 				if (!id) return null;
@@ -288,8 +293,12 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				env: [
 					{ name: 'RETAINNOTE_URL', value: url },
 					{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
-				...(testing ? [{ name: 'RETAINNOTE_BLOG_DIR', value: blogRoot }] : []),
+					...(testing ? [{ name: 'RETAINNOTE_BLOG_DIR', value: blogRoot }] : []),
 					...(notes ? [{ name: 'RETAINNOTE_NOTES_DIR', value: notes }] : []),
+					// Its delegation tools (the only things it may change): which conversation it is of, and the token that
+					// says so (delegation-access.mjs), good only while that conversation is at a turn that may delegate.
+					{ name: 'RETAINNOTE_CONVERSATION', value: _session.id },
+					{ name: 'RETAINNOTE_DELEGATION_TOKEN', value: delegationAccess.tokenOf(_session.id) },
 				],
 			}];
 		},
@@ -346,6 +355,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
+	const delegationAccess = new DelegationAccess();
 	const delegations = new DelegationManager({
 		sessions: conversations,
 		startupTiming,
@@ -382,6 +392,40 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		});
 	}
 	delegationManager = delegations;
+	/**
+	 * Whether `session`'s turn now may delegate: one the author began at the desktop (not from QQ, not a scheduled
+	 * task's), or a 子 AI at its task (its task given in such a turn: the author's own, or an AI's that could).
+	 */
+	async function canDelegate(session) {
+		if (desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id)) return true;
+		const task = (await delegations.store.list()).find((record) => record.childConversationId === session.id);
+		return Boolean(task) && !TERMINAL.has(task.status);
+	}
+	/** The AIs that can be delegated to (those of the panel), each with what it is good at, whether paid by use. */
+	async function delegationCatalog() {
+		const { listed } = await agentSettings.config(panel.used);
+		return Promise.all(listed.map(async (agent) => ({
+			id: agent.id,
+			name: agent.name,
+			strength: STRENGTHS[agent.id] ?? (typeof agent.description === 'string' && agent.description.trim() ? agent.description.trim().split(/(?<=[。.!?！？])\s*/u)[0].slice(0, 120) : '接入的 ACP Agent'), // i18n-ignore: for the AI
+			paid: await delegations.askFirst(agent).catch(() => false),
+			canDelegate: agent.id === 'pi' || profileOf(agent).supportsMcpServers,
+		})));
+	}
+	/**
+	 * The delegation tools of `session` (delegation-tools.mjs), the same for pi (in this process) and for the AIs that
+	 * have them by the RetainNote MCP (routes/conversations.mjs's /agent-delegation/*). `readOnly`: it only reads.
+	 */
+	async function delegationToolsFor(session, { readOnly = false } = {}) {
+		return createDelegationTools({
+			manager: delegations,
+			parentSession: session,
+			resolveAgent: async (agentId) => (await agentSettings.config(panel.used)).listed.find((agent) => agent.id === agentId) ?? null,
+			canDelegate,
+			agents: await delegationCatalog(),
+			readOnly: readOnly || session.readOnly === true,
+		});
+	}
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 	// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
@@ -417,7 +461,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

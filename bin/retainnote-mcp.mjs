@@ -110,6 +110,51 @@ const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'contro
 	: controlsOnly ? controls
 		: notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
 const hasResources = !controlsOnly && !panelReadOnly;
+// The AI panel's AIs: besides reading, their delegation tools (delegate_to_agent, get_delegation_status,
+// cancel_delegation: the same as pi's, src/retainnote/server/ai/delegation-tools.mjs), called on the RetainNote server
+// for the conversation it was started for, with that conversation's token (delegation-access.mjs). Nothing else writes.
+const delegationToken = ownEnv('DELEGATION_TOKEN');
+const delegationConversation = ownEnv('CONVERSATION');
+const delegates = panelReadOnly && Boolean(delegationToken && delegationConversation);
+/** The longest a delegation call is waited for: a status check waits up to 60 s on the server. */
+const DELEGATION_CALL_TIMEOUT = 90_000;
+let delegationTools = null;
+
+async function delegationRequest(path, body, timeout) {
+	const address = ownEnv('URL');
+	if (!address) throw Object.assign(new Error('请先启动 RetainNote'), { statusCode: 503 });
+	const url = new URL('/api/retainnote/agent-delegation/' + path, address);
+	if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw Object.assign(new Error('委派只能交给本机的 RetainNote'), { statusCode: 403 });
+	const response = await fetch(url, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-retainnote-delegation-token': delegationToken },
+		body: JSON.stringify({ conversation: delegationConversation, ...body }),
+		redirect: 'error',
+		signal: AbortSignal.timeout(timeout),
+	}).catch(() => null);
+	if (!response) throw Object.assign(new Error(`连不上 RetainNote（${address}）`), { statusCode: 503 });
+	const result = await response.json().catch(() => ({}));
+	if (!response.ok) throw Object.assign(new Error(result.error ?? `HTTP ${response.status}`), { statusCode: response.status, ...(typeof result.code === 'string' ? { code: result.code } : {}) });
+	return result;
+}
+
+/** The delegation tools, as the server says them (their descriptions list the AIs open now); none when it cannot be reached. */
+async function listDelegationTools() {
+	if (!delegates) return [];
+	try {
+		const { tools: listed } = await delegationRequest('tools', {}, 15_000);
+		delegationTools = (Array.isArray(listed) ? listed : []).map((tool) => ({
+			name: tool.name,
+			description: tool.description,
+			input: tool.inputSchema,
+			delegation: true,
+		}));
+	} catch (error) {
+		process.stderr.write(`retainnote-mcp: delegation tools unavailable: ${error instanceof Error ? error.message : String(error)}\n`);
+		delegationTools ??= [];
+	}
+	return delegationTools;
+}
 let ops;
 let idempotency;
 let audit;
@@ -173,13 +218,13 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? 'Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls.' : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: tools.map((operation) => ({
+			return reply(id, { tools: [...tools, ...(await listDelegationTools())].map((operation) => ({
 				name: operation.name,
 				description: operation.description,
 				inputSchema: operation.input,
@@ -203,6 +248,16 @@ async function handle(message) {
 			return reply(id, { contents: [{ uri: note.uri, mimeType: 'text/markdown', text: note.body }] });
 		}
 		case 'tools/call': {
+			const delegation = delegates && (delegationTools ?? (await listDelegationTools())).find((entry) => entry.name === params?.name);
+			if (delegation) {
+				try {
+					const { text, details } = await delegationRequest('call', { name: delegation.name, arguments: params?.arguments ?? {} }, DELEGATION_CALL_TIMEOUT);
+					return reply(id, { content: [{ type: 'text', text: String(text ?? '') }], ...(details && typeof details === 'object' ? { structuredContent: details } : {}), isError: false });
+				} catch (error) {
+					const detail = { code: resultCode(error), message: error instanceof Error ? error.message : String(error) };
+					return reply(id, { content: [{ type: 'text', text: JSON.stringify(detail) }], structuredContent: { error: detail }, isError: true });
+				}
+			}
 			const operation = tools.find((entry) => entry.name === params?.name);
 			if (!operation) return fail(id, -32602, `没有这个工具：${params?.name}`);
 			const args = params?.arguments ?? {};

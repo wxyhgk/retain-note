@@ -393,3 +393,24 @@ test('＋AI: how each AI is paid for; each with the model it is asked with (thos
 	await expect(menu.getByRole('menuitemcheckbox', { name: /^pi/u })).toHaveAttribute('aria-checked', 'true');
 	await expect(menu.locator('.ai-also-last')).toHaveCount(0);
 });
+
+test('any AI delegates, not only pi: the Claude stand-in hands a task to the pi stand-in by its RetainNote MCP, the card shows it, the result comes back', async ({ page }) => {
+	await openChats(page);
+	const was = shown(page);
+	await page.getByRole('button', { name: '新建对话' }).click();
+	await expect.poll(() => shown(page)).not.toBe(was);
+	await input(page).fill('派给 pi：比较甲乙方案，花点钱');
+	await input(page).press('Enter');
+
+	// Its card at the end of the turn, an AI's (not the author's 同时问); the pi stand-in has no key of a paid service here,
+	// so it starts at once.
+	const row = teamRow(page, 'pi');
+	await expect(row).toHaveCount(1);
+	await expect(row).toHaveAttribute('data-status', 'completed');
+	await expect(card(page).locator('.ai-team-title')).not.toHaveText(/也问了/u);
+	await expect(row.locator('.ai-team-facts')).toHaveText('1.5K tokens · $0.420');
+	// What it said, back in the Claude stand-in's answer (by get_delegation_status).
+	await expect(view(page).locator('.ai-message').last()).toContainText('子 AI 说：结论：');
+	await expect(view(page).locator('.ai-message').last()).toContainText('甲方案');
+	await expect(view(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+});

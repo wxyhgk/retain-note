@@ -35,6 +35,21 @@
 .ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: 16px 16px 8px; }
 .ai-empty[hidden] { display: none; }
 /*
+ * Another conversation being opened (Transcript.tsx): grey lines as a conversation's at its end while its words are on
+ * their way, and over its list while that is drawn (react-virtuoso shows its rows a few frames after it is made).
+ */
+.ai-skeleton { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.ai-skeleton.is-over { position: absolute; inset: 0; z-index: 1; background: var(--ai-log-bg, var(--surface)); }
+.ai-skeleton-lines { box-sizing: border-box; display: flex; flex-direction: column; gap: 28px; width: 100%; padding: 16px 16px 24px; }
+.ai-pane.is-full .ai-skeleton-lines { width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-skeleton-turn { display: flex; flex-direction: column; gap: 10px; }
+.ai-skeleton-said, .ai-skeleton-line { display: block; height: 12px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); animation: ai-skeleton-glow 1.4s ease-in-out infinite; }
+.ai-skeleton-said { align-self: flex-end; width: 38%; height: 34px; margin-bottom: 6px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); }
+@keyframes ai-skeleton-glow { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+	.ai-skeleton-said, .ai-skeleton-line { animation: none; }
+}
+/*
  * Nothing said yet (panel/Welcome.tsx), after codeg's welcome (spacering-net/codeg, Apache-2.0), kept short as the
  * author chose (「极简」): a greeting, small and grey; a few lines of what to ask, one a row, centred, ↻ beside the last;
  * the AIs there are. Without an AI that can answer: the ways to connect one, as cards (an icon, what, a line of how).
@@ -429,6 +444,10 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-send:hover { opacity: 0.85; }
 .ai-send svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }
 .ai-send.is-stop svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+/* ■ beside the send button while it works and something is typed (Composer.tsx): small, quiet, still one click. */
+.ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-stop-small:hover { background: var(--retainnote-hover); }
+.ai-stop-small svg { width: 9px; height: 9px; fill: currentColor; stroke: none; }
 @container ai-composer-bar (max-width: 400px) {
 	.ai-agent { padding: 0 4px; }
 	.ai-agent-label { display: none; }
@@ -538,7 +557,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .inline-ai-choice.is-current { background: var(--retainnote-selected); }
 
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
-.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer, .ai-pane.is-full .ai-running-clock { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
 /* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
 .side-panel { --ai-log-bg: var(--surface-soft); }
