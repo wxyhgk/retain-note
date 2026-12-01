@@ -367,6 +367,8 @@ const CJK_TAIL_PUNCT = `${CJK_EDGE}${CJK_SOFT}.,;:!?)）】]」』”’"'`; // 
 
 /** A Chinese unit's point (ladder.py CJK_CLAIM), and how a lead-in or a condition opens one (CJK_COND_LEAD). */
 const CJK_CLAIM = ['认为', '主张', '应当', '应该', '需要', '必须', '旨在', '在于', '而是', '可见', '因此', '所以', '证明', '表明', '说明', '标志', '意味着', '构成', '属于', '界定', '确立', '即：', '关键', '结论', '答案', '原因是', '是因为']; // i18n-ignore: matched
+/** What opens a sentence that leans on the one before. */
+const ANAPHOR = /^(?:它们?|这(?:些|个|种|样|里|就|是)?|那(?:些|个|么)?|该|此|其|上述|以上|前者|后者)/u; // i18n-ignore: matched
 const CJK_COND_LEAD = ['而如果', '如果', '若', '倘若', '假如', '尽管', '虽然', '由于', '随着', '鉴于', '但是']; // i18n-ignore: matched
 
 // Apparatus (ladder.py is_apparatus): a contents line, a footnote. Folds to nothing below 全文.
@@ -401,6 +403,9 @@ export function claimAt(sentences: string[]): number {
 		if (CJK_CLAIM.some((mark) => s.includes(mark))) score += 3;
 		if (s.includes('：') || s.includes(':')) score += 1.5;
 		if (CJK_COND_LEAD.some((mark) => s.startsWith(mark))) score -= 2.5;
+		// Ours: one that opens on what was said before it (它, 这, 该…) does not stand alone (as ladder.py asks of a
+		// written line), and an AI's answer more often opens with its point than a thesis does.
+		if (i > 0 && ANAPHOR.test(s)) score -= 2.5;
 		if (score > bestScore) {
 			best = i;
 			bestScore = score;
