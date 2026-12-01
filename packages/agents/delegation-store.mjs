@@ -18,9 +18,18 @@ const transitions = {
 	cancelled: new Set(['cancelled']),
 };
 
+/**
+ * @typedef {{ id: string, parentConversationId: string, idempotencyKey: string, status: keyof typeof transitions, createdAt: string,
+ *   updatedAt: string, startedAt: string | null, endedAt: string | null, childConversationId: string | null, revision: number,
+ *   [field: string]: any }} DelegationRecord
+ * @typedef {{ version: number, records: DelegationRecord[] }} DelegationState
+ */
+
 /** A lock shared by store instances in this process, keyed by the resolved file path. */
+/** @type {Map<string, Promise<unknown>>} */
 const writes = new Map();
 
+/** @param {string} message @param {number} [statusCode] @param {string} [code] */
 const fail = (message, statusCode = 400, code = 'delegation_record_invalid') => Object.assign(new Error(message), { statusCode, code });
 
 /**
@@ -55,7 +64,11 @@ export class DelegationStore {
 		});
 	}
 
-	/** Returns a record; supplying a parent id scopes the lookup and returns null for other parents. */
+	/**
+	 * Returns a record; supplying a parent id scopes the lookup and returns null for other parents.
+	 * @param {string} id
+	 * @param {string} [parentConversationId]
+	 */
 	get(id, parentConversationId) {
 		return this.#locked(async () => {
 			const record = (await this.#read()).records.find((entry) => entry.id === id
@@ -64,7 +77,10 @@ export class DelegationStore {
 		});
 	}
 
-	/** Lists all records for internal recovery, or only one parent's records for user-facing access. */
+	/**
+	 * Lists all records for internal recovery, or only one parent's records for user-facing access.
+	 * @param {string} [parentConversationId]
+	 */
 	list(parentConversationId) {
 		return this.#locked(async () => (await this.#read()).records
 			.filter((entry) => parentConversationId === undefined || entry.parentConversationId === parentConversationId)
@@ -77,7 +93,7 @@ export class DelegationStore {
 	 * rewritten after creation. Every successful update advances the revision.
 	 * @param {string} id
 	 * @param {string} parentConversationId
-	 * @param {Record<string, unknown>} patch
+	 * @param {Record<string, any>} patch
 	 */
 	update(id, parentConversationId, patch) {
 		return this.#locked(async () => {
@@ -110,6 +126,11 @@ export class DelegationStore {
 		});
 	}
 
+	/**
+	 * @template T
+	 * @param {() => Promise<T>} operation
+	 * @returns {Promise<T>}
+	 */
 	#locked(operation) {
 		const previous = writes.get(this.file) ?? Promise.resolve();
 		const current = previous.catch(() => {}).then(operation);
@@ -119,6 +140,7 @@ export class DelegationStore {
 		});
 	}
 
+	/** @returns {Promise<DelegationState>} */
 	async #read() {
 		let text;
 		try {
@@ -149,17 +171,22 @@ export class DelegationStore {
 		return state;
 	}
 
+	/** @param {DelegationState} state */
 	async #write(state) {
 		await mkdir(dirname(this.file), { recursive: true });
 		await atomicWriteText(this.file, `${JSON.stringify({ version: STORE_VERSION, records: state.records }, null, '\t')}\n`);
 	}
 }
 
+/**
+ * @param {Record<string, any>} input
+ * @returns {DelegationRecord}
+ */
 function normalizeRecord(input) {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) throw fail('Delegation must be an object');
 	const now = new Date().toISOString();
 	const record = {
-		...copy(input),
+		.../** @type {DelegationRecord} */ (copy(input)),
 		childConversationId: input.childConversationId ?? null,
 		status: input.status ?? 'queued',
 		createdAt: input.createdAt ?? now,
@@ -175,6 +202,7 @@ function normalizeRecord(input) {
 	return record;
 }
 
+/** @param {any} record */
 function validateRecord(record) {
 	if (!record || typeof record !== 'object' || Array.isArray(record)) throw fail('Delegation record must be an object');
 	for (const field of ['id', 'parentConversationId', 'agentId', 'task', 'idempotencyKey']) {
@@ -206,6 +234,7 @@ function validateRecord(record) {
 	if (Buffer.byteLength(serialized) > MAX_RECORD_BYTES) throw fail('Delegation record is too large');
 }
 
+/** @param {any} patch */
 function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
 	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'depth'];
@@ -215,15 +244,22 @@ function validatePatch(patch) {
 	if (patch.status !== undefined && !STATUSES.has(patch.status)) throw fail('Delegation status is invalid');
 }
 
+/** @param {Record<string, unknown>} left @param {Record<string, unknown>} right */
 function sameRequest(left, right) {
 	const fields = ['parentConversationId', 'agentId', 'task', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint'];
 	return fields.every((field) => JSON.stringify(left[field] ?? null) === JSON.stringify(right[field] ?? null));
 }
 
+/** @param {unknown} value */
 function isDate(value) {
 	return typeof value === 'string' && value.length <= 64 && Number.isFinite(Date.parse(value));
 }
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
 function copy(value) {
 	return JSON.parse(JSON.stringify(value));
 }
