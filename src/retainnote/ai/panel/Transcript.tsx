@@ -510,7 +510,10 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	const ended = useMemo(() => turnsEnded(items), [items]);
 	/** While a turn goes on: when it began (the clock at the end). */
 	const since = conversation?.state === 'running' ? (items.findLast((item): item is Extract<ConversationItem, { kind: 'user' }> => item.kind === 'user' && !item.steer)?.turn ?? null) : null;
-	const clock = useMemo(() => ({ since: since && !since.endedAt ? since.startedAt : null }), [since]);
+	// Its steps' capsule says how long once there is one (进行中 · 4 步 · 48 秒, ActivityTimeline.tsx): the clock at the end
+	// only before (the turn begun, nothing of it shown yet), not a second time.
+	const capsuled = rows.some((row) => 'reply' in row && Boolean(row.reply.head?.live));
+	const clock = useMemo(() => ({ since: since && !since.endedAt && !capsuled ? since.startedAt : null }), [since, capsuled]);
 	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
 	const asidesBy = useMemo(() => {
 		const by = new Map<string, AsideRecord[]>();

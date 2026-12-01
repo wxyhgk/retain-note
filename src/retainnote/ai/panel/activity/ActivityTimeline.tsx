@@ -9,6 +9,7 @@ import { ItemsContext, type ToolItem } from '../item-base';
 import type { Reply } from '../turn-layout';
 import { ActivityRenderContext, type ActivityRender } from './activity-context';
 import { ActivityHeader, elapsedLabel, SEPARATOR } from './activity-header';
+import { useLiveElapsed } from './use-live-elapsed';
 import { openDisclosures } from './disclosure-store';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
 import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, useRelative } from './rows';
@@ -49,7 +50,9 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const turnRef = useRef<HTMLDivElement>(null);
 	const bodyId = useId();
 	const turn = head?.turn ?? null;
-	const elapsed = turn?.endedAt ? elapsedLabel(Math.max(0, turn.endedAt - turn.startedAt)) : null;
+	// Going on: how long so far, counted each second (the clock that was a line of its own at the conversation's end).
+	const going = useLiveElapsed(`turn:${head?.id ?? ''}`, Boolean(live && turn && !turn.endedAt), turn?.startedAt);
+	const elapsed = turn?.endedAt ? elapsedLabel(Math.max(0, turn.endedAt - turn.startedAt)) : going !== null ? elapsedLabel(going) : null;
 	const awaiting = steps.some((step) => step.tool?.status === 'awaiting');
 	const working = live && !awaiting;
 	const failureKey = summary.firstUnrecoveredKey;

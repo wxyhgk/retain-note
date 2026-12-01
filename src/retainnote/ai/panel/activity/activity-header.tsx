@@ -77,7 +77,7 @@ export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySumm
 						</span>
 					) : null}
 				</span>
-				{elapsed && completed ? (
+				{elapsed ? (
 					<span className={cn('activity-capsule-time', !hasSummary && 'is-alone')}>
 						{hasSummary ? SEPARATOR : null}
 						{elapsed}

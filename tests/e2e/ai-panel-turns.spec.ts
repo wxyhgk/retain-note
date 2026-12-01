@@ -33,13 +33,15 @@ test.beforeEach(() => resetFixture());
 test('a turn: its clock while it goes; done, its capsule (执行过程 · how many steps · how long, codeg’s) over its steps, folded as it ends (its answer left), opened from the capsule; its answer’s details and what it used; kept after a reload', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '干点活 久一点');
-	// Going on: how long so far, at the end, ticking; 进行中 on its capsule; its steps shown as they come.
+	// Going on: 进行中 on its capsule and how long so far beside it, ticking (not a second clock at the conversation's end,
+	// that line only before anything of the turn is shown); its steps shown as they come.
 	const clock = pane(page).locator('.ai-running-clock');
-	await expect(clock).toContainText(/正在做 · [12]秒/u);
 	const reply = pane(page).locator('.activity-reply').first();
 	await expect(reply).toHaveClass(/is-live/u);
 	await expect(reply.locator('.activity-capsule-label')).toHaveText('进行中');
-	await expect(clock).toContainText(/正在做 · [23]秒/u);
+	await expect(reply.locator('.activity-capsule-time')).toHaveText(/^ · [12] 秒$/u);
+	await expect(reply.locator('.activity-capsule-time')).toHaveText(/^ · [23] 秒$/u);
+	await expect(clock).toHaveText('');
 	const answer = pane(page).locator('.ai-answer', { hasText: '读完了' });
 	await expect(answer).toBeVisible();
 	// Over: the clock gone (its place kept, empty); the turn folded to its capsule at once, its answer left (the author's

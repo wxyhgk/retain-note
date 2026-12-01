@@ -133,7 +133,7 @@ test('done with the RetainNote behind another app’s window: in RetainNote.app,
 	expect((await notices())[0].body).not.toBe('');
 });
 
-test('at work a while, the clock at the end of the conversation says for how long; the status under it stays quiet', async ({ page }) => {
+test('at work a while, its capsule says for how long (the clock at the end empty once it is there); the status under it stays quiet', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
@@ -141,8 +141,10 @@ test('at work a while, the clock at the end of the conversation says for how lon
 	await input(page).press('Enter');
 	const status = pane(page).locator('.ai-status');
 	const clock = pane(page).locator('.ai-running-clock');
-	await expect(clock).toHaveText(/^正在做 · \d秒$/u);
-	await expect(clock).toHaveText(/^正在做 · 1\d秒$/u, { timeout: 15_000 });
+	const time = pane(page).locator('.activity-reply.is-live .activity-capsule-time');
+	await expect(time).toHaveText(/^ · \d 秒$/u);
+	await expect(time).toHaveText(/^ · 1\d 秒$/u, { timeout: 15_000 });
+	await expect(clock).toHaveText('');
 	await expect(status).toHaveText('');
 	await pane(page).locator('.ai-send').click();
 	await expect(clock).toHaveText('');

@@ -487,7 +487,7 @@ pre.ai-team-error-whole { color: var(--danger); }
 .inline-ai-choice.is-current { background: var(--retainnote-selected); }
 
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
-.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer, .ai-pane.is-full .ai-running-clock { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
 /* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
 .side-panel { --ai-log-bg: var(--surface-soft); }
