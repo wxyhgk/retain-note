@@ -1,6 +1,7 @@
 import { parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
 import { Slice } from '@milkdown/prose/model';
 import { Plugin } from '@milkdown/prose/state';
+import { CellSelection } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
@@ -112,6 +113,12 @@ async function withPicturesIn(markdown: string, host: PasteFilesHost): Promise<s
 	return markdown.replace(MACHINE_PICTURE, (whole, start: string, written: string, end: string) => (placed.has(written) ? `${start}${placed.get(written)}${end}` : whole));
 }
 
+/** Whether a copy's slice is a table's cells (rows, selected as cells): the HTML pastes them as a table, or into cells. */
+function cellsOf(slice: unknown): boolean {
+	const content = (slice as { content?: Array<{ type?: string }> } | null)?.content;
+	return Array.isArray(content) && content.length > 0 && content.every((node) => node.type === 'table_row' || node.type === 'table_header_row');
+}
+
 export function pasteFilesPlugin(host: PasteFilesHost) {
 	return $prose((ctx) => {
 		/** The editor's copy, its own kind added (and in the HTML). */
@@ -124,10 +131,12 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 			const slice = selection.content();
 			let markdown = data.getData('text/plain');
 			try {
-				const doc = view.state.schema.topNodeType.createAndFill(undefined, slice.content);
-				if (doc) markdown = ctx.get(serializerCtx)(doc);
+				// Its Markdown without what it is in (words from a table's cell are words, not a table of one cell).
+				const own = view.state.doc.slice(selection.from, selection.to);
+				const doc = view.state.schema.topNodeType.createAndFill(undefined, own.content);
+				if (doc && !(selection instanceof CellSelection)) markdown = ctx.get(serializerCtx)(doc);
 			} catch {
-				// Not Markdown of its own (cells selected): the plain text, as it is.
+				// Not Markdown of its own: the plain text, as it is.
 			}
 			writeCopied(data, { from: host.page(), markdown, slice: slice.toJSON(), files: filesInSlice(slice) });
 		};
@@ -173,7 +182,9 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 						const data = event.clipboardData;
 						if (!data || view.state.selection.$from.parent.type.spec.code) return false;
 						const from = readCopied(data);
-						if (!from) return false;
+						// Not ours, or a table's cells (the clipboard's own handling makes a table of them, smart-paste.ts puts them
+						// into cells): as before.
+						if (!from || cellsOf(from.slice)) return false;
 						// Cells into a table's cells: put cell by cell (smart-paste.ts), as from a sheet.
 						const { $from } = view.state.selection;
 						let inCell = false;

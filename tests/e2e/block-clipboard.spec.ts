@@ -147,7 +147,33 @@ test.describe('copied', () => {
 		await editor(page).getByText('源格一', { exact: true }).click();
 		await editor(page).getByText('源格四', { exact: true }).click({ modifiers: ['Shift'] });
 		await expect(editor(page).locator('.selectedCell')).toHaveCount(4);
-		expect((await copied(page))['text/plain']).toBe('源格一\t源格二\n源格三\t源格四');
+		const cells = await copied(page);
+		expect(cells['text/plain']).toBe('源格一\t源格二\n源格三\t源格四');
+		// Pasted on a line of their own: a table of them.
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, cells);
+		expect(await save(page)).toMatch(/目标结尾。\n\n\| 源格一 \| 源格二 \|\n\| [-: ]+ \| [-: ]+ \|\n\| 源格三 \| 源格四 \|\n/u);
+		// Words from inside a cell are words, in the RetainNote's own kind too (not a table of one cell).
+		await editor(page).getByText('源格二', { exact: true }).first().click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Shift+ArrowLeft');
+		await page.keyboard.press('Shift+ArrowLeft');
+		expect(JSON.parse((await copied(page))['application/x-retainnote-blocks+json']!).markdown.trim()).toBe('格二');
+	});
+
+	test('a picture pasted into a table’s cell goes in its line; the table is not split', async ({ page }) => {
+		await openRetainNote(page);
+		await caretBetween(page, '目标格左边', '右边');
+		const png = readFileSync(new URL('./fixtures/plot.png', import.meta.url)).toString('base64');
+		await page.evaluate((png) => {
+			const clipboard = new DataTransfer();
+			clipboard.items.add(new File([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' }));
+			document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+		}, png);
+		await expect(editor(page).locator('td img')).toHaveCount(1);
+		expect(await save(page)).toContain('| 目标甲 | 目标乙 |\n| --- | --- |\n| 目标格左边![image](./img/image.png)右边 | 目标丁 |');
 	});
 
 	test('a quote by the handle of its first line is the quote whole', async ({ page }) => {

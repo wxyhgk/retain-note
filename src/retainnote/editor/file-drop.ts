@@ -9,6 +9,7 @@ import { $prose } from '@milkdown/utils';
 import { DRIVE_DRAG_TYPE, fileName, linkPath, readMarkdownReference, RETAINNOTE_FILE_DRAG_TYPE, RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files.ts';
 import { dropHasFolder } from '../files/dropped-files.ts';
 import { t } from '@blog/i18n/index.mjs';
+import { blocksAsLine } from '@blog/editor-kit/clipboard/fit.ts';
 import { pictureSize } from '@blog/markdown/figures/picture-size.mjs';
 import { FIGURE_TYPE, rememberPictureSize, welcomeFigures } from './figure-block.ts';
 import { hideFileDrop, leaveFileDrop, showFileDrop, type DropLine } from './editor-touches.ts';
@@ -142,6 +143,15 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 		const tr = view.state.tr;
 		if (placeholder) tr.setMeta(placeholderKey, { remove: placeholder } satisfies PlaceholderAction);
 		const figures: number[] = [];
+		// In a table's cell: in its line (a picture in the words), the table not split round a block (clipboard/fit.ts).
+		const $at = tr.doc.resolve(Math.min(pos, tr.doc.content.size));
+		let inCell = false;
+		for (let depth = $at.depth; depth > 0; depth--) if (['cell', 'header_cell'].includes(String($at.node(depth).type.spec.tableRole))) inCell = true;
+		if (markdown.length && inCell && $at.parent.inlineContent) {
+			tr.insert(pos, blocksAsLine(blocks(markdown), view.state.schema));
+			view.dispatch(tr.scrollIntoView());
+			return;
+		}
 		if (markdown.length) {
 			const { from, to } = blockRange(view.state, pos);
 			const content = blocks(markdown);
