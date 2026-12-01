@@ -46,9 +46,9 @@ test('generated files sit under the final answer and stay visible without an ans
 	assert.deepEqual(answer.attachments, files);
 });
 
-test('not foldable: nothing after its steps (stopped on a step: only the capsule would be left), something said in between; a turn of before turns were kept, its capsule with no record; the leave asked after the last step on its timeline', () => {
+test('foldable when stopped on a step too (the author’s call), not when something was said in between; a turn of before turns were kept, its capsule with no record; the leave asked after the last step on its timeline', () => {
 	const stopped = [user('u1', done({ ended: 'stopped' })), read('r1'), user('u2', done()), read('r2'), user('s', undefined, true), read('r3'), said('m')];
-	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'reply:u1:fixed[r1]', 'u2', 'reply:u2:fixed[r2]', 's', 'reply:-[r3]', 'm']);
+	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'reply:u1:folded[r1]', 'u2', 'reply:u2:fixed[r2]', 's', 'reply:-[r3]', 'm']);
 	const plain = [user('u1', done()), said('m1'), user('u2'), read('r1'), said('m2')];
 	const rows = laidOut(plain);
 	assert.deepEqual(shape(rows), ['u1', 'm1', 'u2', 'reply:u2:open[r1]', 'm2']);
