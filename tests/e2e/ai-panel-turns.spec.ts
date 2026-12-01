@@ -143,7 +143,11 @@ test('a long conversation of turns (their rows, formulas, tables) opened: at its
 		await pane(page).getByRole('button', { name: '对话记录' }).click();
 		await page.getByRole('menuitem', { name: new RegExp(name, 'u') }).first().click();
 		await expect(pane(page).locator('.ai-title')).toContainText(name);
-		await expect(pane(page).locator('.ai-message').last()).toContainText('第 199 个回答');
+		const answer = pane(page).locator('.ai-message').last();
+		await expect(answer).toContainText('第 199 个回答');
+		// Its last answer whole as it is first drawn, though the conversation changed seconds ago (written just now):
+		// not let out from its start as one just come (Items.tsx), the list a frame behind it as it grew, short of its end.
+		expect(await answer.textContent()).toContain('说明这一步做了什么。'.repeat(10));
 		// At its end (not short of it with ↓ showing), and kept there: nothing scrolled it.
 		await expect.poll(left).toBeLessThan(5);
 		await page.waitForTimeout(500);
