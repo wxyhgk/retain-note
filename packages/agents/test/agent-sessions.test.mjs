@@ -25,6 +25,24 @@ test('a conversation keeps its Pi shell sandbox choice in its record and summary
 	assert.equal(restored.summary().shellSandbox, true);
 });
 
+test('a shared group host is persisted as a conversation without starting an Agent process', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-group-host-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => sessions.closeAll());
+	const room = await sessions.startGroupHost({
+		agent: { id: 'pi', name: 'pi' }, cwd, members: [{ id: 'pi', name: 'pi' }, { id: 'codex', name: 'Codex' }], maxRounds: 3,
+	});
+	assert.equal(room.state, 'idle');
+	assert.equal(room.groupChat.roomState, 'waiting');
+	assert.deepEqual(room.summary().groupChat.members.map(({ id }) => id), ['pi', 'codex']);
+	room.addItem({ kind: 'user', id: 'u1', text: 'Compare these approaches' });
+	await sessions.saveNow(room);
+	const stored = await store.read(room.id);
+	assert.deepEqual(stored.groupChat, room.groupChat);
+});
+
 test('session updates sent before session/new responds are replayed only for the created session', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-early-session-updates-'));
 	t.after(() => rm(cwd, { recursive: true, force: true }));

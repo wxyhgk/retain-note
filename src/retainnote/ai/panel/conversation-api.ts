@@ -21,9 +21,11 @@ import {
 	setConversationGoal,
 	setConversationOption,
 	startConversation,
+	startGroupChat,
 	stopConversation,
 	switchConversation,
 	tellConversation,
+	tellGroupChat,
 	undoConversationChanges,
 	undoRemembered,
 } from '../../api/conversations.ts';
@@ -57,9 +59,11 @@ export type ConversationApi = {
 	setConversationGoal: typeof setConversationGoal;
 	setConversationOption: typeof setConversationOption;
 	startConversation: typeof startConversation;
+	startGroupChat: typeof startGroupChat;
 	stopConversation: typeof stopConversation;
 	switchConversation: typeof switchConversation;
 	tellConversation: typeof tellConversation;
+	tellGroupChat: typeof tellGroupChat;
 	undoConversationChanges: typeof undoConversationChanges;
 	undoRemembered: typeof undoRemembered;
 };
@@ -89,9 +93,11 @@ export const serverConversations: ConversationApi = {
 	setConversationGoal,
 	setConversationOption,
 	startConversation,
+	startGroupChat,
 	stopConversation,
 	switchConversation,
 	tellConversation,
+	tellGroupChat,
 	undoConversationChanges,
 	undoRemembered,
 };

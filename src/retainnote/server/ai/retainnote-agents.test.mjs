@@ -168,6 +168,14 @@ test('a conversation’s page as an article’s draft: what the author said in `
 	assert.equal(await readFile(store.page(record.id), 'utf8'), '---\ntitle: "几块"\npubDate: 2026-11-20\ndraft: true\n---\n\n````ask\n> 引的\n\n看 ```x```\n````\n\n![](ai/pictures/p.png)\n\n能量和质量的关系：\n\n$$\nE = mc^2\n$$\n');
 });
 
+test('a shared-room answer keeps its speaker in the conversation page', () => {
+	const markdown = retainnoteChatPage.said([
+		{ kind: 'user', id: 'u', text: '比较一下' },
+		{ kind: 'message', id: 'm', speaker: { id: 'codex', name: 'Codex' }, text: '方案 A 更稳。' },
+	]);
+	assert.match(markdown, /\*\*Codex\*\*\n\n方案 A 更稳/u);
+});
+
 test('an AI’s push goes to the RetainNote’s helper (bin/), which says the author pushes', (t) => {
 	const root = mkdtempSync(join(tmpdir(), 'retainnote-no-push-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));

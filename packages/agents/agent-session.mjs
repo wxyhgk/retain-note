@@ -182,6 +182,8 @@ export class AgentSession {
 	/** Prompts accepted while this conversation is busy; serialized with the conversation record. */
 	/** @type {import('@blog/agent-protocol/conversation.ts').QueuedPrompt[]} */
 	#queuedPrompts = [];
+	/** A shared room's ordered members and scheduling state, persisted with the conversation. */
+	groupChat = null;
 
 	/** @param {{ agent: { id: string, name: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug: string | null, models?: object | null, id?: string, tell?: import('./telling.mjs').Tell }} options */
 	constructor({ agent, cwd, slug, models = null, shellSandbox = false, id = randomUUID(), tell = plainTell }) {
@@ -241,6 +243,7 @@ export class AgentSession {
 		session.delegatedFrom = delegatedFromOf(record);
 		session.imported = record.imported;
 		session.#queuedPrompts = Array.isArray(record.queuedPrompts) ? record.queuedPrompts : [];
+		session.groupChat = record.groupChat ?? null;
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
 		session.madePage = true;
@@ -342,6 +345,7 @@ export class AgentSession {
 			goal: this.goal,
 			forkOrigin: this.forkOrigin,
 			delegatedFrom: this.delegatedFrom,
+			groupChat: this.groupChat,
 			restarts: this.restarts,
 			imported: this.imported,
 			queuedPrompts: this.#queuedPrompts,
@@ -930,6 +934,20 @@ export class AgentSession {
 	putItem(item) {
 		if (!this.#transcript.has(item.id)) throw Object.assign(new Error(t('没有这一条')), { statusCode: 404 });
 		this.#put(item, true);
+	}
+
+	/** Room scheduler state, published to conversation followers and saved with the room. */
+	setGroupChat(groupChat) {
+		this.groupChat = groupChat ? structuredClone(groupChat) : null;
+		this.#events.session(this.summary());
+	}
+
+	/** Sets the visible state while an external group scheduler owns this conversation's turns. */
+	setExternalState(state) {
+		if (!['idle', 'running'].includes(state)) throw new TypeError('External conversation state must be idle or running');
+		if (this.state === 'running' && state === 'running') return;
+		this.state = state;
+		this.#events.session(this.summary());
 	}
 
 	removeItem(id) {

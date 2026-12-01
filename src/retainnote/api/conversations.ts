@@ -79,6 +79,16 @@ export function startConversation(agent: string, { page = false, shellSandbox = 
 	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page, shellSandbox }));
 }
 
+/** Begins a shared room in which the selected AIs answer in sequence and see earlier replies. */
+export function startGroupChat(agents: string[], maxRounds = 3): Promise<Conversation> {
+	return request('/api/retainnote/group-chats', jsonOptions('POST', { agents, maxRounds }));
+}
+
+/** Says a plain-text message in a shared Agent room. */
+export function tellGroupChat(id: string, text: string): Promise<void> {
+	return request(conversationApi(id, 'prompt'), jsonOptions('POST', { text }));
+}
+
 /** Follows a conversation: all of it first, then each change. Returns the function that stops. */
 export function followConversation(id: string, listener: (event: ConversationEvent) => void): () => void {
 	// Lost: said (until it comes back, as `all`), and followed again.

@@ -128,7 +128,7 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 		checkpoint: z.string().optional(),
 		turn: turnRecordSchema.optional(),
 	}).passthrough(),
-	z.object({ kind: z.literal('message'), id: z.string(), text: z.string(), messageId: stringOrNull.optional(), quiet: z.number().optional() }).passthrough(),
+	z.object({ kind: z.literal('message'), id: z.string(), text: z.string(), messageId: stringOrNull.optional(), quiet: z.number().optional(), speaker: z.object({ id: z.string(), name: z.string() }).optional() }).passthrough(),
 	z.object({ kind: z.literal('attachment'), id: z.uuid(), name: z.string().min(1), size: z.number().int().nonnegative() }).passthrough(),
 	z.object({ kind: z.literal('thought'), id: z.string(), text: z.string(), messageId: stringOrNull.optional() }).passthrough(),
 	z.object({
@@ -274,6 +274,13 @@ const asideRecordSchema: z.ZodType<AsideRecord> = z
 const conversationGoalSchema = z.object({ objective: z.string(), status: z.enum(['active', 'paused']), updated: z.string() }).passthrough();
 const forkOriginSchema = z.object({ conversationId: z.string(), itemId: z.string() }).passthrough();
 const delegatedFromSchema = z.object({ conversationId: z.string(), delegationId: z.string(), title: z.string().optional() }).passthrough();
+const groupChatSchema = z.object({
+	members: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).min(2).max(4),
+	maxRounds: z.number().int().min(1).max(10),
+	round: z.number().int().min(0).max(10),
+	currentAgentId: stringOrNull,
+	roomState: z.enum(['waiting', 'running', 'stopped']),
+}).passthrough();
 const importedMetadataSchema = z.object({ from: z.enum(['claude-code', 'codex', 'pi', 'opencode']), session: z.string(), model: stringOrNull }).passthrough();
 
 const conversationRecordSchema = z
@@ -297,6 +304,7 @@ const conversationRecordSchema = z
 		goal: conversationGoalSchema.optional(),
 		forkOrigin: forkOriginSchema.optional(),
 		delegatedFrom: delegatedFromSchema.optional(),
+		groupChat: groupChatSchema.optional(),
 		restarts: numberArray.optional(),
 		imported: importedMetadataSchema.optional(),
 		queuedPrompts: z.array(z.object({

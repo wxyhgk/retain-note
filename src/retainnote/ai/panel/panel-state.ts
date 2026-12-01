@@ -540,6 +540,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (!target) return putBack(said);
 		const widgets = said.alone ? [] : toldSince(target.id);
 		try {
+			if (target.groupChat) {
+				if (said.pictures.length || said.files.length || said.chats?.length || said.kept?.length || said.keptFiles?.length) {
+					throw new Error(t('群聊目前只支持文字消息，请先移除附件'));
+				}
+				const page = note ? `当前文章：《${note.article.title}》（slug: ${note.article.slug}）` : ''; // i18n-ignore: for the AI
+				const selection = note?.selection?.text ? `选中的内容：\n${note.selection.text}` : ''; // i18n-ignore: for the AI
+				const words = [...quotes, page, selection, text, ...pastes].filter((part) => part.trim()).join('\n\n');
+			await api.tellGroupChat(target.id, words);
+				return;
+			}
 			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
 			const files = [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => api.keepConversationFile(target.id, attachment.file))))];
 			await api.tellConversation(
@@ -865,6 +875,19 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		...models.actions,
 		newConversation(): void {
 			void beginAfresh().then(() => set({ focusAsked: get().focusAsked + 1 }));
+		},
+		/** Starts a shared room whose members answer in order and read the previous replies. */
+		newGroupChat(agentIds: string[]): void {
+			void (async () => {
+				try {
+					await load();
+					if (agentIds.length < 2 || agentIds.length > 4) throw new Error(t('群聊需要 2 到 4 个 AI'));
+					const made = await api.startGroupChat(agentIds, 3);
+					follow(made, undefined, true);
+				} catch (error) {
+					host.toast(error instanceof Error ? error.message : t('没能创建群聊'));
+				}
+			})();
 		},
 		/** An option of the conversation (mode, model, effort) changed; given again to the next conversation with this AI. */
 		setOption: (id: string, value: string) => void setOption(id, value),
