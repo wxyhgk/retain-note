@@ -159,6 +159,7 @@ export function apply(ctx: Context): void {
 | `observe(root)` | 盯着编辑器的页面，把预览留下的占位画出来；返回停下的函数 | `widget/`、`chemistry/` |
 | `files: { extensions, icon, markdown?, sniff? }` | 文章里这些扩展名的文件归它显示：从文件栏插入、拖进正文时变成 ```扩展名 加 `@file ./路径` 的块（扩展名也是它的 fence 时），给了 `markdown(路径)` 就用它写的；文件栏里用 `icon` 标出来。给了 `sniff(开头)`，就只要开头（前 8 KB）是它的那些（别的照旧），比如同是 `.log`，只要 Gaussian 写的 | `chemistry/`（结构文件 ⬡）、`video/`（视频 ▶）、`qc/`（`sniff`） |
 | `links: { label, specific?, matches(url), markdown(url), node }` | 它认得的链接（像 Notion）：单独粘贴在一行里的网址，下面弹出小菜单，列出认得它的块（`specific` 的排前面：视频先于书签），↩ 选第一个，Esc 或接着打字就保持链接；只有一个链接的一行，块菜单「转换成」里能变成它，它（`node`）也能转回链接（第一行是网址） | `video/`（B 站、YouTube）、`bookmark/`（任何网页） |
+| `clipboard: { html?(node, drawn), text?(node), files?(node), adopt?(node, doc) }` | 块在剪贴板上是什么（`@blog/editor-kit/clipboard/blocks.ts`），每项都可以不给：`html` 是复制到 Word、网页这些别的软件时的样子（`drawn` 是编辑器里画出来的这一块，从里面取图；`pictureOf(drawn, 说明, 选择器)` 把 SVG、canvas 变成图片），后面总带着它的源码；`text` 是贴进表格格子时的一行字（不给就是源码第一行，行内代码）；`files` 是 `@file` 行以外它用到的文章文件（`./assets/ts.log`），复制到另一页时一起带过去；`adopt` 是贴进来时把它变成自己的（不给就原样） | `chemistry/`、`energy/`（图片、`@./assets/` 输出）、`job/`（`adopt`：换新 id）、`video/`（`files`：视频文件和封面）、`bookmark/` |
 
 ## 现有的插件
 

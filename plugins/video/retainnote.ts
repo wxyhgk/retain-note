@@ -3,7 +3,7 @@ import type { Context } from '@blog/kernel/index.mjs';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 
 import { LOCAL_ONLY_EXTENSIONS } from '@blog/markdown/articles/rules.mjs';
-import { onlineVideo, VIDEO_LANGUAGE } from './video.mjs';
+import { articleFile, onlineVideo, parseVideo, VIDEO_LANGUAGE } from './video.mjs';
 import videoCss from './video.css?raw';
 import { insertVideo, setVideoHost, VIDEO_TYPE, videoBlockPlugins, videoMarkdown } from './video-block.ts';
 
@@ -64,6 +64,22 @@ export function apply(ctx: Context): void {
 		fence: VIDEO_LANGUAGE,
 		milkdown: videoBlockPlugins,
 		drawnWhole: [VIDEO_TYPE],
+		// Its file and its cover go with it to another page; copied to another program, a link to it.
+		clipboard: {
+			html(node) {
+				const { src, caption } = parseVideo(node.textContent);
+				if (articleFile(src)) return null;
+				const link = document.createElement('a');
+				link.href = src;
+				link.textContent = caption || src;
+				return link;
+			},
+			text: (node) => parseVideo(node.textContent).caption || parseVideo(node.textContent).src,
+			files: (node) => {
+				const { src, cover } = parseVideo(node.textContent);
+				return [src, cover].flatMap((written) => (articleFile(written) ? [`./${articleFile(written)}`] : []));
+			},
+		},
 		files: { extensions: [...LOCAL_ONLY_EXTENSIONS], icon: '▶', markdown: videoMarkdown },
 		// A link to a video on Bilibili or YouTube (a Bilibili short link too, opened once in): its player.
 		links: {

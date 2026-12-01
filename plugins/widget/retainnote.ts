@@ -39,6 +39,8 @@ export function apply(ctx: Context): void {
 	ctx.blocks.register({
 		name,
 		fence: WIDGET_LANGUAGE,
+		// In a table's cell, its title (its page is not words).
+		clipboard: { text: (node) => /title="([^"]*)"/u.exec(String(node.attrs.meta ?? ''))?.[1] || t('交互模块') },
 		codeBlock: { languages: [widgetLanguageDescription], preview: widgetPreview },
 		observe: observeWidgets,
 		menu: {

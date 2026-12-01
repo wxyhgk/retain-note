@@ -1,4 +1,4 @@
-import { JOB_LANGUAGE } from '@blog/compute/job-fence.mjs';
+import { JOB_LANGUAGE, jobFenceMeta, newJobId, parseJobFence } from '@blog/compute/job-fence.mjs';
 import { JobPrograms as Programs } from '@blog/compute/programs.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
@@ -71,6 +71,22 @@ export async function apply(ctx: Context): Promise<void> {
 		name,
 		fence: JOB_LANGUAGE,
 		milkdown: jobBlockPlugins,
+		// Pasted, a calculation of its own: another id (its runs are kept under its id, `assets/jobs/<id>/`), none of the
+		// copied one's runs shown. In a table's cell, its title.
+		clipboard: {
+			text(node) {
+				const job = parseJobFence(node.attrs.meta, '');
+				return job.title || job.id || t('计算');
+			},
+			adopt(node, doc) {
+				const { rest, structure: _structure, ...job } = parseJobFence(node.attrs.meta, '');
+				const taken: string[] = [];
+				doc.descendants((other) => {
+					if (other.type === node.type) taken.push(parseJobFence(other.attrs.meta, '').id);
+				});
+				return node.type.create({ ...node.attrs, meta: jobFenceMeta({ ...job, id: newJobId(taken), run: '', rest }) }, node.content, node.marks);
+			},
+		},
 		menu: {
 			key: 'job',
 			// Read when the menu is made: the programs there are then.

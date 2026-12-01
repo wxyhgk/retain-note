@@ -74,7 +74,8 @@ export const figureSchema = $nodeSchema(FIGURE_TYPE, () => ({
 			getAttrs: (dom) => {
 				const image = (dom as HTMLElement).querySelector('img');
 				return {
-					src: image?.getAttribute('src') ?? '',
+					// A copy holds the address it is served at, for other programs, and its own path beside it.
+					src: image?.getAttribute('data-src') || (image?.getAttribute('src') ?? ''),
 					alt: image?.getAttribute('alt') ?? '',
 					title: image?.getAttribute('title') ?? '',
 					attributes: (dom as HTMLElement).dataset.attributes ?? '',

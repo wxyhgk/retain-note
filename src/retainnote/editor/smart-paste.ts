@@ -12,7 +12,7 @@ import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
-import { pasteFitPlugins } from '@blog/editor-kit/clipboard/fit.ts';
+import { pasteFitPlugins } from '@blog/editor-kit/clipboard/plugins.ts';
 import { MARKDOWN, blocksInPlace, markdownAsHtml, pasteMarkdown, pastedTable, tableMarkdown } from '@blog/editor-kit/text-paste.ts';
 
 /**

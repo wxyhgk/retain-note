@@ -1,11 +1,9 @@
-import type { MilkdownPlugin } from '@milkdown/ctx';
-import { setClipboardPlace } from '@milkdown/kit/plugin/clipboard';
 import { Fragment, Slice, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from '@milkdown/prose/model';
-import { Plugin, TextSelection, type Transaction } from '@milkdown/prose/state';
+import { TextSelection, type Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
-import { $prose } from '@milkdown/utils';
 
 import { isFormulaBlock } from '../math/formula-block.ts';
+import { blockClipboardOf, sourceLine } from './blocks.ts';
 
 /**
  * What is pasted, fitted to where it goes (the author's rules, docs/features/editor.md 复制和粘贴):
@@ -17,16 +15,6 @@ import { isFormulaBlock } from '../math/formula-block.ts';
  *   line, and the rest of the line does not run into it.
  * In code and in a formula's source what is pasted is its plain text (the editor's own handling: not here).
  */
-
-/** A block's line of words, for a table's cell or a heading; null: as the default does it (blockLine). */
-export type BlockLine = (node: ProseMirrorNode) => string | null;
-
-let blockLine: BlockLine = () => null;
-
-/** How the plugins' blocks are put in a line (a molecule's source, a chart's title): `RetainNoteBlock.clipboard.text`. */
-export function setBlockLine(line: BlockLine): void {
-	blockLine = line;
-}
 
 /** The table's cell, or the heading, the caret is in, if it is. */
 function placeOf($from: ResolvedPos): { kind: 'cell' | 'heading'; depth: number } | null {
@@ -63,9 +51,10 @@ export function blocksAsLine(content: Fragment, schema: Schema): Fragment {
 			add([node]);
 			return;
 		}
-		const line = blockLine(node);
-		if (line !== null) {
-			add(asCode(line));
+		// A plugin's block: its words in a line (`RetainNoteBlock.clipboard.text`), else its source's first line, as code.
+		const plugin = blockClipboardOf(node);
+		if (plugin) {
+			add(asCode(plugin.text?.(node) ?? sourceLine(node)));
 			return;
 		}
 		if (node.type.spec.code) {
@@ -205,11 +194,3 @@ export function unwrapLoneColumn(slice: Slice): Slice {
 	});
 	return new Slice(Fragment.from(nodes), openStart, openEnd);
 }
-
-/** The editor's pastes fitted to where they go: the clipboard's placing (cells, headings) and its slices' ends. */
-export const pasteFitPlugins: MilkdownPlugin[] = [
-	$prose((ctx) => {
-		setClipboardPlace(ctx, placePasted);
-		return new Plugin({ props: { transformPasted: (slice) => closeWholeEnds(unwrapLoneColumn(slice)) } });
-	}),
-];

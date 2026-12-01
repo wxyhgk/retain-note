@@ -347,3 +347,75 @@ test.describe('an AI’s answer copied', () => {
 		expect(await save(page)).toContain('![势能曲线](./img/plot.png)');
 	});
 });
+
+test.describe('the plugins’ blocks on the clipboard', () => {
+	const OTHER = 'clip-plugins-other';
+	const other = () => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'index.md'), 'utf8');
+	test.afterEach(() => removeArticle(OTHER));
+
+	test('a molecule copied: for other programs its picture and its source; pasted from that HTML alone, a molecule again and no picture', async ({ page }) => {
+		appendToFixture('\n目标结尾。\n');
+		await openRetainNote(page);
+		await editor(page).locator('.science-block').first().click();
+		const data = await copied(page);
+		expect(data['text/plain']).toBe('```smiles\nCC(=O)Oc1ccccc1C(=O)O\n```\n');
+		expect(data['text/html']).toMatch(/data-retainnote-for-others=""><figure><img src="data:image\/svg\+xml;base64,[^"]+" alt="SMILES · CC\(=O\)Oc1ccccc1C\(=O\)O"/u);
+		expect(data['text/html']).toContain('<code>CC(=O)Oc1ccccc1C(=O)O</code>');
+		const molecules = await editor(page).locator('.science-block').count();
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		// Its own kind gone (another program's copy of it, say): the HTML read, what is for others left out.
+		await pasteHere(page, { 'text/html': data['text/html']!.replace(/ data-retainnote-blocks="[^"]*"/u, ''), 'text/plain': data['text/plain']! });
+		await expect(editor(page).locator('.science-block')).toHaveCount(molecules + 1);
+		const saved = await save(page);
+		expect(saved).toMatch(/目标结尾。\n\n```smiles\nCC\(=O\)Oc1ccccc1C\(=O\)O\n```\n$/u);
+		expect(saved).not.toContain('data:image');
+	});
+
+	test('a chart’s outputs go with it to another page; in a table’s cell it is its title', async ({ page }) => {
+		writeFixtureFile('assets/ts.out', 'not really an output\n');
+		appendToFixture('\n```energy\ntitle: 源反应\n反应物 0\nTS 12.3 @./assets/ts.out\n```\n\n| 甲 | 乙 |\n| --- | --- |\n| 格左右 | 丁 |\n');
+		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).locator('.milkdown-code-block').filter({ hasText: '源反应' }));
+		const data = await copied(page);
+		expect(data['text/html']).toMatch(/data-retainnote-for-others=""><figure><img src="data:image\/svg\+xml/u);
+		expect(JSON.parse(data['application/x-retainnote-blocks+json']!).files).toEqual(['assets/ts.out']);
+		// In a cell: its title, as code.
+		await caretBetween(page, '格左', '右');
+		await pasteHere(page, data);
+		expect(await save(page)).toContain('| 格左`源反应`右 | 丁 |');
+		// In another page: its output with it.
+		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
+		await expect(page.locator('#breadcrumb-title')).toHaveText('另一页');
+		await editor(page).getByText('另一页的正文。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		await page.keyboard.press('ControlOrMeta+s');
+		await expect.poll(other).toContain('TS 12.3 @./assets/ts.out\n```');
+		expect(existsSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'assets', 'ts.out'))).toBe(true);
+	});
+
+	test('a calculation pasted is one of its own: another id, none of the copied one’s runs', async ({ page }) => {
+		appendToFixture('\n```job id=water-opt program=xtb args="--opt" host=local title=水 run=20261019-153012\n3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n```\n\n目标结尾。\n');
+		await openRetainNote(page);
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('Home');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp');
+		const data = await copied(page);
+		expect(data['text/plain']).toContain('```job id=water-opt');
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		const saved = await save(page);
+		const ids = [...saved.matchAll(/```job id=([a-z0-9-]+)([^\n]*)/gu)];
+		expect(ids).toHaveLength(2);
+		expect(ids[0]![1]).toBe('water-opt');
+		expect(ids[1]![1]).toMatch(/^job-[a-z0-9]{6}$/u);
+		expect(ids[1]![2]).not.toContain('run=');
+		expect(ids[1]![2]).toContain('title=水');
+	});
+});

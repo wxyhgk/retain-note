@@ -7,6 +7,7 @@ import { $prose } from '@milkdown/utils';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
 import { closeWholeEnds, placePasted, unwrapLoneColumn } from '@blog/editor-kit/clipboard/fit.ts';
+import { adopted, blockClipboardOf } from '@blog/editor-kit/clipboard/blocks.ts';
 import { linkPath } from '../files/article-files.ts';
 import { linkedArticleFile } from './file-links.ts';
 import { t } from '@blog/i18n/index.mjs';
@@ -34,7 +35,7 @@ export type PasteFilesHost = {
 const FILE_DIRECTIVE = /^(@file[ \t]+)(\S.*?)([ \t]*)$/gmu;
 const PATH_ATTRIBUTES = ['href', 'src', 'poster', 'url'];
 
-/** The page's files a slice shows: in links and pictures, and the `@file` lines of blocks. */
+/** The page's files a slice shows: in links and pictures, the `@file` lines of blocks, and what the plugins' blocks say they show. */
 export function filesInSlice(slice: Slice): string[] {
 	const found = new Set<string>();
 	slice.content.descendants((node) => {
@@ -49,6 +50,10 @@ export function filesInSlice(slice: Slice): string[] {
 				const path = articlePath(match[2]!);
 				if (path) found.add(path);
 			}
+		for (const written of blockClipboardOf(node)?.files?.(node) ?? []) {
+			const path = articlePath(written);
+			if (path) found.add(path);
+		}
 		return true;
 	});
 	return [...found];
@@ -144,7 +149,7 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 			if (view.isDestroyed) return;
 			const slice = sliceOf(from, placed);
 			if (!slice) return;
-			const fitted = closeWholeEnds(unwrapLoneColumn(slice));
+			const fitted = closeWholeEnds(unwrapLoneColumn(adopted(slice, view.state.doc)));
 			if (placePasted(view, fitted)) return;
 			view.dispatch(view.state.tr.replaceSelection(fitted).scrollIntoView().setMeta('uiEvent', 'paste'));
 		};
