@@ -134,6 +134,13 @@ export class DelegationManager {
 		return this.store.list(parentConversationId);
 	}
 
+	async listEvents(id, parentConversationId, options) {
+		if (typeof id !== 'string' || !id || typeof parentConversationId !== 'string' || !parentConversationId) {
+			throw fail(t('缺少委派任务或父对话'));
+		}
+		return this.store.listEvents(id, parentConversationId, options);
+	}
+
 	async cancel(id, parentConversationId) {
 		return this.#withTaskLock(id, async () => {
 			const record = await this.store.get(id, parentConversationId);

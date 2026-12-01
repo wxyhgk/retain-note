@@ -4,6 +4,10 @@ import { dirname, resolve } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
 
+// The append-only lifecycle journal follows TogoSpace's event-history pattern
+// (alexazhou/TogoSpace, 94f48af9caaf124f889281de39f15aeee97b858e). This module
+// is an original JavaScript implementation for RetainNote's file-backed store.
+
 const STORE_VERSION = 2;
 const MAX_RECORD_BYTES = 512 * 1024;
 const STATUSES = new Set(['queued', 'running', 'blocked', 'completed', 'failed', 'cancelled', 'interrupted']);
