@@ -38,6 +38,26 @@ function assertOnlyKeys(value, allowed) {
 	if (Object.keys(value).some((key) => !allowed.has(key))) throw fail(t('工具参数包含未支持的字段'));
 }
 
+/**
+ * When delegating is worth it and when not: said to every AI that can (pi's tools, the MCP's: one text).
+ */
+export const DELEGATION_RULE = '值得委派：能并行的独立子任务（各查一部分、各算一个体系）；需要另一种 AI 的长处；要另一个 AI 交叉核对你的结论。不要委派：简单问题、自己几步就能做完的事、要改同一批文件的事（子 AI 只写自己的 ai/delegations/<task_id>/）。'; // i18n-ignore: for the AI
+
+/**
+ * One line of the AIs that can be delegated to, for the AI to choose from: its id, name, what it is good at, whether
+ * it is paid by use (the author asked first), whether it can go on delegating (has the tools).
+ * @param {Array<{ id: string, name?: string, strength?: string, paid?: boolean, canDelegate?: boolean }>} agents
+ */
+export function agentsLine(agents, { readOnly = false } = {}) {
+	if (!agents.length) return '现在没有打开的 AI 可以委派。'; // i18n-ignore: for the AI
+	const each = agents.map((agent) => {
+		const facts = [agent.strength, agent.paid ? '按量计费，作者同意后才开始' : '不另外花钱', agent.canDelegate ? '能再往下派' : '不能再往下派'].filter(Boolean).join('；'); // i18n-ignore: for the AI
+		return `- ${agent.id}（${agent.name ?? agent.id}）：${facts}`;
+	});
+	const reading = readOnly ? '这个对话只读，派出去的子 AI 也一律只读（不改文件）。' : '子 AI 能写文件，但只写在 ai/delegations/<task_id>/ 里。'; // i18n-ignore: for the AI
+	return ['能委派给（agentId 用前面的 id；可以派给和你同一种的 AI 并行做几件事）：', ...each, reading].join('\n'); // i18n-ignore: for the AI
+}
+
 function textResult(message, details) {
 	return {
 		content: [{ type: 'text', text: message }],
@@ -46,23 +66,28 @@ function textResult(message, details) {
 }
 
 /**
- * The Pi tools for asynchronous Agent delegation. The host supplies the
- * enabled-Agent resolver and the manager. Parent identity is always taken
- * from the server-owned session object, never from model input.
+ * The tools for asynchronous Agent delegation, the same for every AI: pi's in this process, the others' by the
+ * RetainNote MCP (bin/retainnote-mcp.mjs, by routes/conversations.mjs's /agent-delegation/*). The host supplies the
+ * enabled-Agent resolver and the manager. Parent identity is always taken from the server-owned session object, never
+ * from model input.
  *
- * @param {{ manager: { start(input: object): Promise<any>, get(id: string, parentId: string): Promise<any>, list(parentId: string): Promise<any[]>, cancel(id: string, parentId: string): Promise<any> }, parentSession: { id: string }, resolveAgent?: (id: string) => unknown }} options
+ * `agents`: those that can be delegated to, listed in delegate_to_agent's description; `canDelegate`: whether the
+ * parent's turn now may (the author's at the desktop, or a 子 AI's at its task); `readOnly`: the parent only reads, so
+ * what it delegates only reads.
+ * @param {{ manager: { start(input: object): Promise<any>, get(id: string, parentId: string): Promise<any>, list(parentId: string): Promise<any[]>, cancel(id: string, parentId: string): Promise<any>, wait?: Function }, parentSession: { id: string }, resolveAgent?: (id: string) => unknown, canDelegate?: (session: any) => boolean | Promise<boolean>, agents?: Array<{ id: string, name?: string, strength?: string, paid?: boolean, canDelegate?: boolean }>, readOnly?: boolean, resolveContextRefs?: unknown }} options
  */
-export function createDelegationTools({ manager, parentSession, resolveAgent, canDelegate = () => true }) {
+export function createDelegationTools({ manager, parentSession, resolveAgent, canDelegate = () => true, agents = [], readOnly = false }) {
 	if (!manager || typeof parentSession?.id !== 'string' || !parentSession.id) throw new TypeError(t('委派工具需要任务管理器和父对话'));
+	const listed = agents.length ? `\n${agentsLine(agents, { readOnly })}` : '';
 
 	const delegate = {
 		name: 'delegate_to_agent',
 		label: t('委派子任务'),
-		description: '把互不冲突、可独立验收的小任务并行委派给已启用的 Agent。任务会在独立对话中运行，此工具立即返回 task_id，不会等待完成。每项任务都要写成自包含指令，明确目标、范围、验收标准；父对话内容不会自动共享。只传需要的 contextRefs。委派后继续其他工作，再用 get_delegation_status 查询（可以给 waitMs 等结果）并汇总。子 AI 要写文件只会写在 ai/delegations/<task_id>/ 里。每个子任务只返回简洁结论和必要引用，不要要求复制大段文件内容。', // i18n-ignore: AI instructions
+		description: `把互不冲突、可独立验收的小任务并行委派给已启用的 Agent。任务会在独立对话中运行，此工具立即返回 task_id，不会等待完成。每项任务都要写成自包含指令，明确目标、范围、验收标准；父对话内容不会自动共享。只传需要的 contextRefs。委派后继续其他工作，再用 get_delegation_status 查询（可以给 waitMs 等结果）并汇总。子 AI 要写文件只会写在 ai/delegations/<task_id>/ 里。每个子任务只返回简洁结论和必要引用，不要要求复制大段文件内容。${DELEGATION_RULE}子 AI 也能再委派，但最多两层；不要派回给派你来的 AI。${listed}`, // i18n-ignore: AI instructions
 		parameters: {
 			type: 'object',
 			properties: {
-				agentId: { type: 'string', minLength: 1, maxLength: 64, description: '宿主已启用的 Agent ID。' }, // i18n-ignore: AI instructions
+				agentId: { type: 'string', minLength: 1, maxLength: 64, description: agents.length ? `要派给的 AI：${agents.map((agent) => agent.id).join('、')} 之一。` : '宿主已启用的 Agent ID。' }, // i18n-ignore: AI instructions
 				task: { type: 'string', minLength: 10, maxLength: MAX_TASK_LENGTH, description: '自包含的子任务指令，写明范围和验收标准。' }, // i18n-ignore: AI instructions
 				idempotencyKey: { type: 'string', minLength: 1, maxLength: 128, description: '同一请求重试时复用的唯一键。' }, // i18n-ignore: AI instructions
 				contextRefs: { type: 'array', maxItems: MAX_CONTEXT_REFS, items: { type: 'string', minLength: 1, maxLength: MAX_CONTEXT_REF_LENGTH }, description: '可选、由宿主授权解析的上下文引用 ID。' }, // i18n-ignore: AI instructions
@@ -71,7 +96,7 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 			additionalProperties: false,
 		},
 		async execute(_id, input) {
-			if (!canDelegate(parentSession)) throw fail(t('当前对话来源不能委派子任务'), 403);
+			if (!(await canDelegate(parentSession))) throw fail(t('当前对话来源不能委派子任务'), 403);
 			const args = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
 			assertOnlyKeys(args, new Set(['agentId', 'task', 'idempotencyKey', 'contextRefs']));
 			if (typeof args.agentId !== 'string' || !AGENT_ID_PATTERN.test(args.agentId)) throw fail(t('Agent ID 格式不正确'));
@@ -80,13 +105,17 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 			const contextRefs = parseContextRefs(args.contextRefs);
 			if (typeof resolveAgent !== 'function') throw fail(t('宿主没有配置可委派的 Agent'), 503);
 			const agent = await resolveAgent(args.agentId);
-			if (!agent) throw fail(t('这个 Agent 未启用或不可委派'), 403);
+			if (!agent) {
+				const open = agents.map((entry) => entry.id).join(t('、'));
+				throw fail(open ? t('没有打开叫「{id}」的 AI，能委派给：{open}', { id: args.agentId, open }) : t('这个 Agent 未启用或不可委派'), 404);
+			}
 			const result = await manager.start({
 				parentSession,
 				agent,
 				task: args.task.trim(),
 				idempotencyKey: args.idempotencyKey,
 				contextRefs,
+				...(readOnly ? { readOnly: true } : {}),
 			});
 			const record = taskRecord(result);
 			const taskId = String(record.id ?? record.taskId ?? '');
@@ -129,6 +158,9 @@ export function createDelegationTools({ manager, parentSession, resolveAgent, ca
 				...(record.approval === 'waiting' ? { note: '这个 AI 按量计费，在等作者同意后才开始。' } : {}), // i18n-ignore: AI instructions
 				...(record.result ? { result: String(record.result).slice(-6000) } : {}),
 				...(record.error ? { error: String(record.error).slice(-2000) } : {}),
+				...(record.errorKind && record.status !== 'completed' ? { errorKind: String(record.errorKind) } : {}),
+				...(record.retryOf ? { retryOf: String(record.retryOf) } : {}),
+				...(record.retriedBy ? { retriedBy: String(record.retriedBy) } : {}),
 			}));
 			return textResult(JSON.stringify(summaries), { tasks: summaries });
 		},

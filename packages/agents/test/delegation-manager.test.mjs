@@ -342,7 +342,7 @@ test('delegation nesting is bounded using the durable child-parent relationship'
 		idempotencyKey: 'outer', result: '', error: '', revision: 0,
 	});
 	const { manager } = setup({ store, sessions, maxDepth: 2 });
-	await assert.rejects(manager.start({ parentSession: parent('child-parent'), agent, task: 'Nested', idempotencyKey: 'nested' }), /嵌套 2 层/u);
+	await assert.rejects(manager.start({ parentSession: parent('child-parent'), agent, task: 'Nested', idempotencyKey: 'nested' }), /最多 2 层/u);
 	assert.equal(sessions.starts.length, 0);
 });
 
@@ -454,3 +454,185 @@ test('once all tasks of a turn are over, the host is told once', async () => {
 function taskPayload(record) {
 	return { agentId: record.agentId, task: record.task, contextRefs: record.contextRefs ?? [], depth: record.depth ?? 1 };
 }
+
+/** A child's turn gone wrong, as its agent said it. */
+function failTurn(child, message) {
+	const user = child.items.findLast((item) => item.kind === 'user');
+	user.turn = { ...user.turn, endedAt: Date.now(), ended: 'failed' };
+	child.items.push({ kind: 'error', id: `error-${child.id}`, message });
+	child.state = 'idle';
+	child.emit();
+}
+
+const ended = (store, id, parentId = 'parent-1') => waitFor(async () => {
+	const found = await store.get(id, parentId);
+	return found && !['queued', 'running', 'blocked'].includes(found.status) ? found : null;
+});
+
+const claude = { id: 'claude', name: 'Claude', acp: 'claude-agent-acp' };
+const pi = { id: 'pi', name: 'pi', acp: 'pi-acp' };
+
+test('any AI delegates to any other, or to its own kind side by side; a 子 AI does not hand work back up its chain', async () => {
+	const { manager, store, sessions } = setup({ maxDepth: 3 });
+	const root = parent('parent-1', { agent: { id: 'claude', name: 'Claude' } });
+	// Claude → two Claude side by side, and Codex.
+	const twin = await manager.start({ parentSession: root, agent: claude, task: '查 A 部分的文献', idempotencyKey: 'twin-a' });
+	await manager.start({ parentSession: root, agent: claude, task: '查 B 部分的文献', idempotencyKey: 'twin-b' });
+	const codexTask = await manager.start({ parentSession: root, agent, task: '写一个解析 Gaussian 输出的脚本', idempotencyKey: 'codex' });
+	assert.equal(twin.parentAgentId, 'claude');
+	await waitFor(() => sessions.children.size === 3);
+	const codexChild = await waitFor(async () => {
+		const found = await store.get(codexTask.id, 'parent-1');
+		return found?.childConversationId ? sessions.children.get(found.childConversationId) : null;
+	});
+
+	// Codex (a 子 AI) back to Claude, which delegated to it: refused; to its own kind: refused; to pi: on.
+	await assert.rejects(manager.start({ parentSession: codexChild, agent: claude, task: '帮我检查脚本', idempotencyKey: 'back' }), (error) => error.code === 'delegation-cycle' && error.statusCode === 409);
+	await assert.rejects(manager.start({ parentSession: codexChild, agent, task: '帮我检查脚本', idempotencyKey: 'self' }), (error) => error.code === 'delegation-cycle');
+	// Its own task passed on as it is: refused.
+	await assert.rejects(manager.start({ parentSession: codexChild, agent: pi, task: '写一个解析 Gaussian 输出的脚本。', idempotencyKey: 'pass-on' }), (error) => error.code === 'delegation-same-task');
+	const down = await manager.start({ parentSession: codexChild, agent: pi, task: '找三篇 Gaussian 输出格式的说明', idempotencyKey: 'down' });
+	assert.equal(down.depth, 2);
+	assert.equal(down.parentAgentId, 'codex');
+	const piChild = await waitFor(async () => {
+		const found = await store.get(down.id, codexChild.id);
+		return found?.childConversationId ? sessions.children.get(found.childConversationId) : null;
+	});
+	// Further down, none above it again (Claude at the top, Codex between).
+	await assert.rejects(manager.start({ parentSession: piChild, agent: claude, task: '读一篇说明', idempotencyKey: 'up-two' }), (error) => error.code === 'delegation-cycle');
+});
+
+test('the same task given twice to one AI while the first goes on is refused; to another AI (a cross-check) it is not', async () => {
+	const { manager } = setup();
+	const first = await manager.start({ parentSession: parent(), agent, task: '核对 TS 的虚频是不是只有一个', idempotencyKey: 'one' });
+	await assert.rejects(manager.start({ parentSession: parent(), agent, task: '核对TS的虚频是不是只有一个！', idempotencyKey: 'two' }), (error) => error.code === 'delegation-repeat' && error.message.includes(first.id));
+	const other = await manager.start({ parentSession: parent(), agent: claude, task: '核对 TS 的虚频是不是只有一个', idempotencyKey: 'three' });
+	assert.equal(other.agentId, 'claude');
+});
+
+test('at the deepest a 子 AI is told it cannot delegate, and refused when it tries', async () => {
+	const { manager, store, sessions } = setup({ maxDepth: 2 });
+	const outer = await manager.start({ parentSession: parent('parent-1', { agent: { id: 'claude' } }), agent, task: '外层任务：分头查', idempotencyKey: 'outer' });
+	const first = await waitFor(async () => {
+		const found = await store.get(outer.id, 'parent-1');
+		return found?.childConversationId ? sessions.children.get(found.childConversationId) : null;
+	});
+	assert.match(first.promptText, /不要派回给派你来的 AI/u);
+	const inner = await manager.start({ parentSession: first, agent: pi, task: '内层任务：查一篇', idempotencyKey: 'inner' });
+	const second = await waitFor(async () => {
+		const found = await store.get(inner.id, first.id);
+		return found?.childConversationId ? sessions.children.get(found.childConversationId) : null;
+	});
+	assert.match(second.promptText, /最深一层：不能再把任务派给别的 AI/u);
+	await assert.rejects(manager.start({ parentSession: second, agent: { id: 'opencode', name: 'OpenCode' }, task: '再往下一层', idempotencyKey: 'deeper' }), (error) => error.code === 'delegation-depth' && /第 2 层/u.test(error.message));
+});
+
+test('one that only reads delegates only reading: a read-only task’s child, or a read-only parent session', async () => {
+	const { manager, store, sessions } = setup();
+	const asked = await manager.start({ parentSession: parent('parent-1', { agent: { id: 'claude' } }), agent, task: '只看看这段推导', idempotencyKey: 'look', origin: 'author', readOnly: true });
+	const child = await waitFor(async () => {
+		const found = await store.get(asked.id, 'parent-1');
+		return found?.childConversationId ? sessions.children.get(found.childConversationId) : null;
+	});
+	const below = await manager.start({ parentSession: child, agent: pi, task: '查一下符号约定', idempotencyKey: 'below' });
+	assert.equal(below.readOnly, true);
+	await waitFor(() => sessions.starts.length === 2);
+	assert.equal(sessions.starts[1].env.RETAINNOTE_READ_ONLY, '1');
+	const fromAside = await manager.start({ parentSession: parent('aside-1', { readOnly: true }), agent, task: '看一眼', idempotencyKey: 'aside' });
+	assert.equal(fromAside.readOnly, true);
+});
+
+test('why a task failed is told apart: its child never started, its model’s service, a limit, stopped, something else', async () => {
+	// Never started: no program, or too long to start (meanwhile said to be starting, not failed).
+	const broken = setup({ startAgent: async () => { throw new Error('找不到 qwen：没有安装'); } });
+	const noProgram = await broken.manager.start({ parentSession: parent(), agent, task: '起不来', idempotencyKey: 'no-program' });
+	const failedStart = await ended(broken.store, noProgram.id);
+	assert.equal(failedStart.status, 'failed');
+	assert.equal(failedStart.errorKind, 'start');
+	assert.match(failedStart.error, /找不到 qwen/u);
+
+	class SlowSessions extends FakeSessions {
+		async start(options) {
+			this.starts.push(options);
+			await new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+		}
+	}
+	const slow = setup({ sessions: new SlowSessions() });
+	slow.manager.startupTimeout = 1000;
+	const slowTask = await slow.manager.start({ parentSession: parent(), agent, task: '起得很慢', idempotencyKey: 'slow' });
+	await waitFor(async () => (await slow.store.get(slowTask.id, 'parent-1'))?.phase === 'starting');
+	assert.equal((await slow.store.get(slowTask.id, 'parent-1')).status, 'queued');
+	await new Promise((resolve) => setTimeout(resolve, 1000));
+	const timedOut = await ended(slow.store, slowTask.id);
+	assert.equal(timedOut.status, 'failed');
+	assert.equal(timedOut.errorKind, 'start');
+	assert.equal(timedOut.phase, null);
+	assert.match(timedOut.error, /Codex 启动了 1 秒还没好，没起来/u);
+
+	// Its model's service went wrong mid-turn (pi's 「Request timed out.」); something else.
+	const { manager, store, sessions } = setup();
+	const model = await manager.start({ parentSession: parent(), agent, task: '算一下能量', idempotencyKey: 'model' });
+	const other = await manager.start({ parentSession: parent(), agent: claude, task: '画一张图', idempotencyKey: 'other' });
+	await waitFor(() => sessions.children.size === 2 && [...sessions.children.values()].every((child) => child.promptText));
+	failTurn(sessions.children.get('child-1'), 'Request timed out.');
+	failTurn(sessions.children.get('child-2'), 'tool crashed: unexpected token');
+	const modelFailed = await ended(store, model.id);
+	assert.equal(modelFailed.errorKind, 'model');
+	assert.equal(modelFailed.error, 'Request timed out.');
+	assert.equal((await ended(store, other.id)).errorKind, 'other');
+	const running = await manager.start({ parentSession: parent(), agent: pi, task: '慢慢做', idempotencyKey: 'stop' });
+	await waitFor(async () => (await store.get(running.id, 'parent-1'))?.status === 'running');
+	assert.equal((await manager.cancel(running.id, 'parent-1')).errorKind, 'cancelled');
+
+	// Past its token limit.
+	const limited = setup({ maxTokens: 10 });
+	const big = await limited.manager.start({ parentSession: parent(), agent, task: '用很多', idempotencyKey: 'big' });
+	const bigChild = await waitFor(() => limited.sessions.children.get('child-1'));
+	bigChild.usage = { used: 5000, size: 200000, cost: null };
+	bigChild.emit();
+	assert.equal((await ended(limited.store, big.id)).errorKind, 'limit');
+});
+
+test('retry: the same task again as a new one, linked both ways; asked twice, the same; again after it fails too', async () => {
+	const { manager, store, sessions } = setup();
+	const root = parent('parent-1', { agent: { id: 'claude' }, items: [{ kind: 'user', id: 'asked-1', text: '分头查' }] });
+	const first = await manager.start({ parentSession: root, agent, task: '算一下 H2 的键长', idempotencyKey: 'first', model: { value: 'large', name: 'Large' } });
+	await waitFor(() => sessions.children.get('child-1')?.promptText);
+	await assert.rejects(manager.retry(first.id, 'parent-1', { parentSession: root, agent }), (error) => error.statusCode === 409);
+	failTurn(sessions.children.get('child-1'), 'Request timed out.');
+	await ended(store, first.id);
+
+	// A later turn of the parent: the retry stays in the first one's.
+	root.items.push({ kind: 'user', id: 'asked-2', text: '别的事' });
+	const again = await manager.retry(first.id, 'parent-1', { parentSession: root, agent });
+	assert.notEqual(again.id, first.id);
+	assert.equal(again.retryOf, first.id);
+	assert.equal(again.task, first.task);
+	assert.equal(again.model, 'large');
+	assert.equal(again.parentItemId, 'asked-1');
+	assert.equal((await store.get(first.id, 'parent-1')).retriedBy, again.id);
+	assert.equal((await manager.retry(first.id, 'parent-1', { parentSession: root, agent })).id, again.id);
+
+	// The retry fails too: tried again from it, a chain.
+	await waitFor(() => sessions.children.get('child-2')?.promptText);
+	failTurn(sessions.children.get('child-2'), 'overloaded_error');
+	assert.equal((await ended(store, again.id)).errorKind, 'model');
+	const third = await manager.retry(again.id, 'parent-1', { parentSession: root, agent });
+	assert.equal(third.retryOf, again.id);
+	assert.equal((await store.get(again.id, 'parent-1')).retriedBy, third.id);
+});
+
+test('a retry keeps to the limits and to the author’s yes for a paid AI', async () => {
+	const { manager, store, sessions } = setup({ maxActive: 1, askFirst: async (target) => target.id === 'codex' });
+	const paid = await manager.start({ parentSession: parent(), agent, task: '按量计费的任务', idempotencyKey: 'paid' });
+	assert.equal(paid.approval, 'waiting');
+	await manager.cancel(paid.id, 'parent-1');
+	const busy = await manager.start({ parentSession: parent(), agent: claude, task: '占着位置', idempotencyKey: 'busy' });
+	await assert.rejects(manager.retry(paid.id, 'parent-1', { parentSession: parent(), agent }), (error) => error.statusCode === 429);
+	await waitFor(async () => (await store.get(busy.id, 'parent-1'))?.status === 'running');
+	await manager.cancel(busy.id, 'parent-1');
+	const again = await manager.retry(paid.id, 'parent-1', { parentSession: parent(), agent });
+	assert.equal(again.approval, 'waiting');
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(sessions.starts.filter((options) => options.agent.id === 'codex').length, 0);
+});

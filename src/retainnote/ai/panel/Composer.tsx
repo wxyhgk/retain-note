@@ -311,6 +311,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const [dismissedArticle, setDismissedArticle] = useState<string | null>(null);
 	const [dismissedSelection, setDismissedSelection] = useState<string | null>(null);
 	const running = conversation?.state === 'running';
+	/** Something to send: words, or what goes with them. */
+	const typed = draft.trim().length > 0 || pastes.length > 0;
 	/** What the AI waits for the author to answer above the input: what is typed goes to it (panel-state.ts answerTyped). */
 	const asking = waitingAsk(conversation, state.items);
 	const root = useRef<HTMLDivElement>(null);
@@ -846,9 +848,24 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					</div>
 					<div className="ai-composer-end">
 						{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}
-						<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
-							{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
-						</button>
+						{/*
+						 * While it works, something typed: the round button sends it (插话, or said once it is done), not ■ —
+						 * pressed to send, it stopped the turn (the author's report). ■ beside it, small, to stop.
+						 */}
+						{running && typed ? (
+							<>
+								<button type="button" className="ai-stop-small" title={t('停下')} aria-label={t('停下')} onClick={actions.stop}>
+									<Square aria-hidden />
+								</button>
+								<button type="button" className="ai-send" title={conversation?.canSteer ? t('插话：它会尽快看到，不打断它正在做的事（Enter）') : t('等它做完这一轮再发（Enter）')} aria-label={conversation?.canSteer ? t('插话') : t('排队发送')} onClick={() => actions.submit()}>
+									<ArrowUp aria-hidden />
+								</button>
+							</>
+						) : (
+							<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
+								{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
+							</button>
+						)}
 					</div>
 				</div>
 			</div>

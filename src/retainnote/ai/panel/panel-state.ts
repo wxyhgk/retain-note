@@ -305,7 +305,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		let now = made;
 		for (const option of made.configOptions) {
-			const value = chosen[option.id];
+			const air = (option._meta?.jetbrains as { air?: { recommendedValue?: unknown } } | undefined)?.air;
+			const recommended = typeof air?.recommendedValue === 'string' ? air.recommendedValue : undefined;
+			const value = chosen[option.id] ?? recommended;
 			if (typeof value !== 'string' || value === option.currentValue || !SHOWN_OPTIONS.includes(option.category ?? option.id)) continue;
 			const choices = (option.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 			if (!choices.some((choice) => choice.value === value)) continue;
@@ -869,6 +871,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		sendOrStop(): void {
 			const shown = get().conversation;
 			if (shown?.state !== 'running') return void submit();
+			actions.stop();
+		},
+		/** ■: what it does stopped (and nothing else: words typed stay in the input). */
+		stop(): void {
+			const shown = get().conversation;
+			if (shown?.state !== 'running') return;
 			stopAsked = true;
 			void api.stopConversation(shown.id).catch((error: unknown) => {
 				stopAsked = false;

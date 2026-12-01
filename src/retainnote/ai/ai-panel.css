@@ -389,6 +389,10 @@ pre.ai-team-error-whole { color: var(--danger); }
 .ai-send:hover { opacity: 0.85; }
 .ai-send svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }
 .ai-send.is-stop svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+/* ■ beside the send button while it works and something is typed (Composer.tsx): small, quiet, still one click. */
+.ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-stop-small:hover { background: var(--retainnote-hover); }
+.ai-stop-small svg { width: 9px; height: 9px; fill: currentColor; stroke: none; }
 @container ai-composer-bar (max-width: 400px) {
 	.ai-agent { padding: 0 4px; }
 	.ai-agent-label { display: none; }
@@ -498,7 +502,7 @@ pre.ai-team-error-whole { color: var(--danger); }
 .inline-ai-choice.is-current { background: var(--retainnote-selected); }
 
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
-.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer, .ai-pane.is-full .ai-running-clock { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
 
 /* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
 .side-panel { --ai-log-bg: var(--surface-soft); }

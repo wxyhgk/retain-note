@@ -153,3 +153,29 @@ test('rejects delegation from a parent context not approved by the host', async 
 	}), /不能委派/u);
 	assert.equal(calls.length, 0);
 });
+
+test('the AIs to choose from are listed in delegate_to_agent; one not open is refused naming those that are', async () => {
+	const starts = [];
+	const manager = { start: async (input) => (starts.push(input), { id: 'task-1', status: 'queued' }), get: async () => null, list: async () => [], cancel: async () => null, wait: async () => [] };
+	const agents = [
+		{ id: 'claude', name: 'Claude', strength: '仔细推理', paid: true, canDelegate: true },
+		{ id: 'opencode', name: 'OpenCode', strength: '免费模型', paid: false, canDelegate: true },
+	];
+	const [delegate] = createDelegationTools({ manager, parentSession, agents, resolveAgent: (id) => agents.find((agent) => agent.id === id) ?? null, canDelegate: async () => true, readOnly: true });
+	assert.match(delegate.description, /- claude（Claude）：仔细推理；按量计费，作者同意后才开始；能再往下派/u);
+	assert.match(delegate.description, /- opencode（OpenCode）：免费模型；不另外花钱/u);
+	assert.match(delegate.description, /可以派给和你同一种的 AI/u);
+	assert.match(delegate.description, /派出去的子 AI 也一律只读/u);
+	assert.match(delegate.description, /值得委派：能并行的独立子任务/u);
+	assert.match(delegate.parameters.properties.agentId.description, /claude、opencode/u);
+	await assert.rejects(delegate.execute('call', { agentId: 'gemini', task: '检查一下这段推导是否正确。', idempotencyKey: 'k1' }), (error) => error.statusCode === 404 && /没有打开叫「gemini」的 AI，能委派给：claude、opencode/u.test(error.message));
+	// A read-only parent: what it delegates only reads.
+	await delegate.execute('call', { agentId: 'claude', task: '检查一下这段推导是否正确。', idempotencyKey: 'k2' });
+	assert.equal(starts[0].readOnly, true);
+});
+
+test('whether the turn may delegate can be asked asynchronously', async () => {
+	const manager = { start: async () => ({ id: 'task-1' }), get: async () => null, list: async () => [], cancel: async () => null, wait: async () => [] };
+	const [delegate] = createDelegationTools({ manager, parentSession, resolveAgent: () => ({ id: 'codex' }), canDelegate: async () => false });
+	await assert.rejects(delegate.execute('call', { agentId: 'codex', task: '检查一下这段推导是否正确。', idempotencyKey: 'k1' }), (error) => error.statusCode === 403);
+});
