@@ -748,7 +748,7 @@ const app = agent({ name: 'fake' })
 		if (telling) {
 			await update({ sessionUpdate: 'tool_call', toolCallId: 'tell', title: `retainnote tell ${telling[1]}`, kind: 'execute', status: 'in_progress' });
 			const { execFile } = await import('node:child_process');
-			const out = await new Promise((resolve) => execFile('retainnote', ['tell', telling[1], ...(telling[2] ? ['--body', telling[2]] : [])], { env: process.env, encoding: 'utf8' }, (error, stdout, stderr) => resolve(error ? `出错：${stderr || error.message}` : stdout)));
+			const out = await new Promise((resolve) => execFile('retainnote', ['tell', telling[1], '--yes', ...(telling[2] ? ['--body', telling[2]] : [])], { env: process.env, encoding: 'utf8' }, (error, stdout, stderr) => resolve(error ? `出错：${stderr || error.message}` : stdout)));
 			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'tell', status: 'completed', rawOutput: { output: out } });
 			await words('agent_message_chunk', `告诉了：${JSON.parse(out.startsWith('出错') ? '{}' : out).said ?? out}`);
 			return { stopReason: 'end_turn' };
