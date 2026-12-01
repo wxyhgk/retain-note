@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
+import { pictureOf } from '@blog/editor-kit/clipboard/blocks.ts';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { ENERGY_LANGUAGE, ENERGY_STARTER, energyFigure, parseEnergy } from './energy.mjs';
@@ -91,6 +92,13 @@ export function apply(ctx: Context): void {
 				}
 				return figure;
 			},
+		},
+		// Copied to another program: the chart as drawn; the outputs its levels open (`@./assets/ts.log`) go with it to
+		// another page; in a table's cell, its title.
+		clipboard: {
+			html: (_node, drawn) => pictureOf(drawn, t('能量图'), '.note-energy svg'),
+			text: (node) => /^title:\s*(.+)$/mu.exec(node.textContent)?.[1]?.trim() || t('能量图'),
+			files: (node) => [...node.textContent.matchAll(/\s@(\.\/\S+)$/gmu)].map((match) => match[1]!),
 		},
 		menuGroup: { key: 'science', label: t('化学') },
 		menu: {

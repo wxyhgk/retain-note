@@ -12,6 +12,7 @@ import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
+import { pasteFitPlugins } from '@blog/editor-kit/clipboard/plugins.ts';
 import { MARKDOWN, blocksInPlace, markdownAsHtml, pasteMarkdown, pastedTable, tableMarkdown } from '@blog/editor-kit/text-paste.ts';
 
 /**
@@ -175,6 +176,8 @@ function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPas
 		event.preventDefault();
 		return true;
 	}
+	// Blocks the editor copied (a video's, whose line is its address): not an address pasted.
+	if (/data-pm-slice/u.test(clipboard.getData('text/html'))) return false;
 	const address = pastedAddress(clipboard.getData('text/plain'));
 	if (!address) return false;
 	const own = ownArticlePath(address, ownOrigins());
@@ -217,5 +220,6 @@ export function smartPastePlugins(host: SmartPasteHost): MilkdownPlugin[] {
 			}),
 	);
 	// A table or code ending what is pasted (here, by the clipboard's own handling): the caret on after it.
-	return [plugin, caretPastPastedBlocksPlugin].flat();
+	// In a table's cell, in a heading, and at the ends of what is pasted: fitted to where it goes (clipboard/fit.ts).
+	return [plugin, caretPastPastedBlocksPlugin, pasteFitPlugins].flat();
 }

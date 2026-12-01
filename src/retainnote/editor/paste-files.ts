@@ -1,138 +1,217 @@
+import { parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
+import { Slice } from '@milkdown/prose/model';
 import { Plugin } from '@milkdown/prose/state';
+import { CellSelection } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
+import { closeWholeEnds, placePasted, unwrapLoneColumn } from '@blog/editor-kit/clipboard/fit.ts';
+import { adopted, blockClipboardOf } from '@blog/editor-kit/clipboard/blocks.ts';
 import { linkPath } from '../files/article-files.ts';
 import { linkedArticleFile } from './file-links.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * Blocks copied from one page and pasted in another take their files along, as SiYuan's do between
- * notebooks that keep their own: a page's files are in its own folder (`./assets/paper.pdf`), so a
- * PDF's card, a picture or a structure's `@file` pasted elsewhere would point at nothing there. The
- * copy says which page it came from; the paste has the files it names copied into the open page first
- * (one of the same name there already is kept, the one coming in named beside it) and its links
- * pointed at them.
+ * Blocks copied in the RetainNote and pasted in it, as they were (clipboard/copied.ts: its own kind on the clipboard,
+ * the same in the HTML): the slice the editor had, else its Markdown. And their files, as SiYuan's go between
+ * notebooks that keep their own: a page's files are in its own folder (`./assets/paper.pdf`), so a PDF's card, a
+ * picture or a structure's `@file` pasted in another page would point at nothing there. The copy says which page it
+ * came from and the files it shows; the paste has them copied into the open page first (one of the same name there
+ * already is kept, the one coming in named beside it), and its links pointed at them. Pictures an AI's answer shows
+ * from this machine come into the page's `img/`.
  */
-
-/** What the clipboard carries beside blocks copied in the RetainNote: the folder of the page they are from. */
-export const COPIED_FROM_TYPE = 'application/x-retainnote-copied-from';
 
 export type PasteFilesHost = {
 	/** The open page's folder, or null when none is open. */
 	page(): string | null;
 	/** Files of page `from` copied into the open page: where each one is now (missing ones left out). */
 	fromPage(from: string, paths: readonly string[]): Promise<Record<string, string>>;
+	/** Files put into the open page (pictures into `img/`): their paths in it. */
+	upload(files: File[]): Promise<string[]>;
 	report(message: string, error?: boolean): void;
 };
 
 const FILE_DIRECTIVE = /^(@file[ \t]+)(\S.*?)([ \t]*)$/gmu;
-const PATH_ATTRIBUTES = ['href', 'src', 'poster', 'data-src'];
+const PATH_ATTRIBUTES = ['href', 'src', 'poster', 'url'];
 
-/** The page's files the copied HTML names: in links and pictures, and the `@file` lines of blocks. */
-export function filesInHtml(html: string): string[] {
+/** The page's files a slice shows: in links and pictures, the `@file` lines of blocks, and what the plugins' blocks say they show. */
+export function filesInSlice(slice: Slice): string[] {
 	const found = new Set<string>();
-	visitFiles(html, (path) => {
-		found.add(path);
-		return null;
+	slice.content.descendants((node) => {
+		for (const attrs of [node.attrs, ...node.marks.map((mark) => mark.attrs)])
+			for (const name of PATH_ATTRIBUTES) {
+				const value = attrs[name];
+				const path = typeof value === 'string' ? linkedArticleFile(value) : null;
+				if (path) found.add(path);
+			}
+		if (node.isText)
+			for (const match of (node.text ?? '').matchAll(FILE_DIRECTIVE)) {
+				const path = articlePath(match[2]!);
+				if (path) found.add(path);
+			}
+		for (const written of blockClipboardOf(node)?.files?.(node) ?? []) {
+			const path = articlePath(written);
+			if (path) found.add(path);
+		}
+		return true;
 	});
 	return [...found];
 }
 
-/** The copied HTML with the files it names moved to where `placed` says they are now. */
-export function movedInHtml(html: string, placed: Readonly<Record<string, string>>): string {
-	return visitFiles(html, (path) => (placed[path] && placed[path] !== path ? linkPath(placed[path]) : null));
+/** Each path written in `text` (`./assets/a.xyz`, as a link writes it) changed to where `placed` says it is now. */
+export function movedText(text: string, placed: Readonly<Record<string, string>>): string {
+	let moved = text;
+	for (const [from, to] of Object.entries(placed)) {
+		if (from === to) continue;
+		moved = moved.split(linkPath(from)).join(linkPath(to));
+		if (`./${from}` !== linkPath(from)) moved = moved.split(`./${from}`).join(linkPath(to));
+	}
+	return moved;
 }
 
-/** Each file `html` names, given to `visit`; where it says one is now written in its place. */
-function visitFiles(html: string, visit: (path: string) => string | null): string {
-	const template = document.createElement('template');
-	template.innerHTML = html;
-	for (const element of template.content.querySelectorAll('*')) {
+/** The slice's JSON with the files it names moved to where `placed` says they are now. */
+function movedJson(value: unknown, placed: Readonly<Record<string, string>>): unknown {
+	if (Array.isArray(value)) return value.map((item) => movedJson(item, placed));
+	if (!value || typeof value !== 'object') return value;
+	const node = value as Record<string, unknown>;
+	const next: Record<string, unknown> = { ...node };
+	if (node.attrs && typeof node.attrs === 'object') {
+		const attrs = { ...(node.attrs as Record<string, unknown>) };
 		for (const name of PATH_ATTRIBUTES) {
-			const value = element.getAttribute(name);
-			const path = value ? linkedArticleFile(value) : null;
-			const moved = path ? visit(path) : null;
-			if (moved) element.setAttribute(name, moved);
+			const written = attrs[name];
+			const path = typeof written === 'string' ? linkedArticleFile(written) : null;
+			if (path && placed[path] && placed[path] !== path) attrs[name] = linkPath(placed[path]!);
 		}
+		next.attrs = attrs;
 	}
-	for (const block of template.content.querySelectorAll('pre')) {
-		const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-		for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-			const value = text.nodeValue ?? '';
-			if (!value.includes('@file')) continue;
-			const next = value.replace(FILE_DIRECTIVE, (whole, start: string, written: string, end: string) => {
-				const path = articlePath(written);
-				const moved = path ? visit(path) : null;
-				return moved ? `${start}${moved}${end}` : whole;
-			});
-			if (next !== value) text.nodeValue = next;
-		}
-	}
-	return template.innerHTML;
+	if (typeof node.text === 'string') next.text = movedText(node.text, placed);
+	if (node.content) next.content = movedJson(node.content, placed);
+	// A link's marks (a PDF's card is a link on its line).
+	if (node.marks) next.marks = movedJson(node.marks, placed);
+	return next;
 }
 
-/** The page the copy last made in this window came from, and its text: for a clipboard that dropped the page's own kind. */
-let lastCopy: { from: string; text: string } | null = null;
+/** A picture an AI's answer shows from this machine (`![](/Users/…/plot.png)`, or as the panel serves it). */
+const MACHINE_PICTURE = /(!\[[^\]]*\]\()(\/api\/retainnote\/conversations\/picture\?path=[^)\s]+|\/(?:Users|home|var|tmp|private)\/[^)\s]+?\.(?:png|jpe?g|gif|webp|svg))((?:\s+"[^"]*")?\))/giu;
 
-function markCopy(view: EditorView, host: PasteFilesHost, event: ClipboardEvent): void {
-	const data = event.clipboardData;
-	const page = host.page();
-	// Only what the editor put there itself (it took the event).
-	if (!data || !page || !event.defaultPrevented || !(event.target instanceof Node) || !view.dom.contains(event.target)) return;
-	data.setData(COPIED_FROM_TYPE, page);
-	lastCopy = { from: page, text: data.getData('text/plain') };
+/** The answer's pictures from this machine put into the page's `img/`, the Markdown pointed at them there. */
+async function withPicturesIn(markdown: string, host: PasteFilesHost): Promise<string> {
+	const placed = new Map<string, string>();
+	for (const match of markdown.matchAll(MACHINE_PICTURE)) {
+		const written = match[2]!;
+		if (placed.has(written)) continue;
+		const address = written.startsWith('/api/') ? written : `/api/retainnote/conversations/picture?path=${encodeURIComponent(written)}`;
+		const response = await fetch(address);
+		if (!response.ok) continue;
+		const path = decodeURIComponent(/path=([^&]+)/u.exec(address)?.[1] ?? 'picture.png');
+		const name = path.split('/').pop() || 'picture.png';
+		const [put] = await host.upload([new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' })]);
+		if (put) placed.set(written, linkPath(put));
+	}
+	return markdown.replace(MACHINE_PICTURE, (whole, start: string, written: string, end: string) => (placed.has(written) ? `${start}${placed.get(written)}${end}` : whole));
 }
 
-function copiedFrom(data: DataTransfer): string | null {
-	const marked = data.getData(COPIED_FROM_TYPE);
-	if (marked) return marked;
-	return lastCopy && lastCopy.text && data.getData('text/plain') === lastCopy.text ? lastCopy.from : null;
+/** Whether a copy's slice is a table's cells (rows, selected as cells): the HTML pastes them as a table, or into cells. */
+function cellsOf(slice: unknown): boolean {
+	const content = (slice as { content?: Array<{ type?: string }> } | null)?.content;
+	return Array.isArray(content) && content.length > 0 && content.every((node) => node.type === 'table_row' || node.type === 'table_header_row');
 }
 
 export function pasteFilesPlugin(host: PasteFilesHost) {
-	return $prose(
-		() =>
-			new Plugin({
-				view(view) {
-					// After the editor's own handling, which fills the clipboard (and empties it first).
-					const copy = (event: ClipboardEvent) => markCopy(view, host, event);
-					const root = view.dom.ownerDocument;
-					root.addEventListener('copy', copy);
-					root.addEventListener('cut', copy);
-					return {
-						destroy() {
-							root.removeEventListener('copy', copy);
-							root.removeEventListener('cut', copy);
-						},
-					};
-				},
-				props: {
-					handleDOMEvents: {
-						paste(view, event) {
-							const data = event.clipboardData;
-							const page = host.page();
-							if (!data || !page || view.state.selection.$from.parent.type.spec.code) return false;
-							const from = copiedFrom(data);
-							const html = data.getData('text/html');
-							if (!from || from === page || !html) return false;
-							const paths = filesInHtml(html);
-							if (!paths.length) return false;
-							event.preventDefault();
-							host.fromPage(from, paths).then(
-								(placed) => {
-									if (!view.isDestroyed) view.pasteHTML(movedInHtml(html, placed), event);
-								},
-								(error: unknown) => {
-									host.report(t('没能把文件带过来：{error}', { error: error instanceof Error ? error.message : String(error) }), true);
-									if (!view.isDestroyed) view.pasteHTML(html, event);
-								},
+	return $prose((ctx) => {
+		/** The editor's copy, its own kind added (and in the HTML). */
+		const copied = (view: EditorView, event: ClipboardEvent) => {
+			const data = event.clipboardData;
+			const { selection } = view.state;
+			// Only what the editor put there itself (it took the event), from it or while it has the focus.
+			if (!data || !event.defaultPrevented || selection.empty) return;
+			if (!(event.target instanceof Node && view.dom.contains(event.target)) && !view.hasFocus()) return;
+			const slice = selection.content();
+			let markdown = data.getData('text/plain');
+			try {
+				// Its Markdown without what it is in (words from a table's cell are words, not a table of one cell).
+				const own = view.state.doc.slice(selection.from, selection.to);
+				const doc = view.state.schema.topNodeType.createAndFill(undefined, own.content);
+				if (doc && !(selection instanceof CellSelection)) markdown = ctx.get(serializerCtx)(doc);
+			} catch {
+				// Not Markdown of its own: the plain text, as it is.
+			}
+			writeCopied(data, { from: host.page(), markdown, slice: slice.toJSON(), files: filesInSlice(slice) });
+		};
+		/** What was copied, as a slice of this editor: its own slice if it can take it, else its Markdown read. */
+		const sliceOf = (from: Copied, placed: Readonly<Record<string, string>>): Slice | null => {
+			if (from.slice) {
+				try {
+					return Slice.fromJSON(ctx.get(schemaCtx), movedJson(from.slice, placed) as Parameters<typeof Slice.fromJSON>[1]);
+				} catch {
+					// Of another editor (another schema): its Markdown.
+				}
+			}
+			const doc = ctx.get(parserCtx)(movedText(from.markdown, placed));
+			if (!doc || typeof doc === 'string' || !doc.childCount) return null;
+			const inline = doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph';
+			return new Slice(doc.content, inline ? 1 : 0, inline ? 1 : 0);
+		};
+		const put = (view: EditorView, from: Copied, placed: Readonly<Record<string, string>> = {}) => {
+			if (view.isDestroyed) return;
+			const slice = sliceOf(from, placed);
+			if (!slice) return;
+			const fitted = closeWholeEnds(unwrapLoneColumn(adopted(slice, view.state.doc)));
+			if (placePasted(view, fitted)) return;
+			view.dispatch(view.state.tr.replaceSelection(fitted).scrollIntoView().setMeta('uiEvent', 'paste'));
+		};
+		return new Plugin({
+			view(view) {
+				// After the editor's own handling, which fills the clipboard (and empties it first).
+				const copy = (event: ClipboardEvent) => copied(view, event);
+				const root = view.dom.ownerDocument;
+				root.addEventListener('copy', copy);
+				root.addEventListener('cut', copy);
+				return {
+					destroy() {
+						root.removeEventListener('copy', copy);
+						root.removeEventListener('cut', copy);
+					},
+				};
+			},
+			props: {
+				handleDOMEvents: {
+					paste(view, event) {
+						const data = event.clipboardData;
+						if (!data || view.state.selection.$from.parent.type.spec.code) return false;
+						const from = readCopied(data);
+						// Not ours, or a table's cells (the clipboard's own handling makes a table of them, smart-paste.ts puts them
+						// into cells): as before.
+						if (!from || cellsOf(from.slice)) return false;
+						// Cells into a table's cells: put cell by cell (smart-paste.ts), as from a sheet.
+						const { $from } = view.state.selection;
+						let inCell = false;
+						for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.spec.tableRole === 'cell' || $from.node(depth).type.spec.tableRole === 'header_cell') inCell = true;
+						if (inCell && /<table[\s>]/iu.test(data.getData('text/html'))) return false;
+						event.preventDefault();
+						const page = host.page();
+						const files = from.files ?? [];
+						const failed = (say: (error: string) => string) => (error: unknown) => {
+							host.report(say(error instanceof Error ? error.message : String(error)), true);
+							put(view, from);
+						};
+						if (from.from && page && from.from !== page && files.length) {
+							host.fromPage(from.from, files).then(
+								(placed) => put(view, from, placed),
+								failed((error) => t('没能把文件带过来：{error}', { error })),
 							);
-							return true;
-						},
+						} else if (!from.from && page && from.markdown.search(MACHINE_PICTURE) >= 0) {
+							withPicturesIn(from.markdown, host).then(
+								(markdown) => put(view, { ...from, slice: undefined, markdown }),
+								failed((error) => t('没能把图片放进这一页：{error}', { error })),
+							);
+						} else put(view, from);
+						return true;
 					},
 				},
-			}),
-	);
+			},
+		});
+	});
 }

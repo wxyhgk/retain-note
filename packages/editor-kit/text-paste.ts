@@ -3,6 +3,8 @@ import { Slice, type Fragment } from '@milkdown/prose/model';
 import { TextSelection, type Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 
+import { placePasted } from './clipboard/fit.ts';
+
 /**
  * Text pasted that is more than text, for the article's editor (smart-paste.ts) and the AI's input alike: columns
  * between tabs (from a terminal, a sheet that gave no HTML) as a table; Markdown a chat app put on the clipboard as
@@ -39,7 +41,16 @@ export function blocksInPlace(view: EditorView, content: Fragment): Transaction 
 		const tr = view.state.tr.replaceWith($from.before(), $from.after(), content);
 		// Where what came in begins (-1: the start of the range replaced maps to the end of what replaced it, else, and
 		// the caret went past it, into the paragraph after); the caret at its end.
-		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before(), -1) + content.size), -1));
+		const end = tr.mapping.map($from.before(), -1) + content.size;
+		// Ending in a block drawn whole (a molecule): the caret on a line after it, not on it (the next paste would take
+		// its place), the line there made if there is none.
+		const last = content.lastChild;
+		if (last?.isAtom) {
+			const paragraph = view.state.schema.nodes.paragraph;
+			if (!tr.doc.resolve(end).nodeAfter?.isTextblock && paragraph) tr.insert(end, paragraph.create());
+			return tr.setSelection(TextSelection.create(tr.doc, end + 1));
+		}
+		return tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1));
 	}
 	return view.state.tr.replaceSelection(new Slice(content, 0, 0));
 }
@@ -63,6 +74,8 @@ export function pasteMarkdown(parse: Parse, view: EditorView, text: string): boo
 	if (!doc || typeof doc === 'string' || !doc.childCount) return false;
 	// One line of text joins the line it is pasted into.
 	const inline = doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph';
+	// In a table's cell or a heading: fitted there (clipboard/fit.ts).
+	if (placePasted(view, new Slice(doc.content, inline ? 1 : 0, inline ? 1 : 0))) return true;
 	view.dispatch((inline ? view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)) : blocksInPlace(view, doc.content)).scrollIntoView());
 	return true;
 }

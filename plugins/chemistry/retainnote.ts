@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
+import { pictureOf, sourceLine } from '@blog/editor-kit/clipboard/blocks.ts';
 import moleculeCss from '@blog/science/browser/molecule-renderer.css?raw';
 import { setMoleculeViewContext, type SavedMoleculeView } from '@blog/science/browser/molecule-renderer.ts';
 import { setScienceResourceBaseUrl } from '@blog/science/browser/resource-context.ts';
@@ -71,5 +72,10 @@ export function apply(ctx: Context): void {
 		codeBlock: { preview: (language, content) => createSciencePreview(language, content) },
 		observe: observeSciencePreviews,
 		files: { extensions: [...MOLECULE_LANGUAGES, 'smi'], icon: '⬡' },
+		// Copied to another program: the molecule as it is drawn (its source after it); in a table's cell, its SMILES or its file.
+		clipboard: {
+			html: (node, drawn) => pictureOf(drawn, `${String(node.attrs.language).toUpperCase()} · ${sourceLine(node)}`, '.science-block-preview svg, .science-block-preview canvas'),
+			text: (node) => sourceLine(node),
+		},
 	} satisfies RetainNoteBlock);
 }

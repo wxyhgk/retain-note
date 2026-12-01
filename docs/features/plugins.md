@@ -11,6 +11,11 @@
 - **代码**：`src/retainnote/shell/dialogs/PluginSettings.tsx`（`PluginSettings`）、`src/retainnote/server/plugin-settings.mjs`（`PluginSettings`，存在 `.retainnote-settings.json` 的 `plugins.disabled`）、`src/retainnote/plugins.ts`（`setRetainNotePluginEnabled`、`retainnotePluginInfo`）
 - **测试**：`tests/e2e/plugins-dialog.spec.ts`
 
+### 插件块在剪贴板上（clipboard）
+- **怎么用**：插件块可以说自己复制出去是什么（`clipboard.html`：给 Word、网页的图）、贴进表格格子是哪一行字（`text`）、`@file` 以外还用到哪些文章文件（`files`：复制到另一页时一起带过去）、贴进来时怎么变成自己的（`adopt`）。化学块、能量图复制出去是图加源码；计算块贴进来换新 id；本机视频的文件和封面跟着去另一页。见 `plugins/README.md`。
+- **代码**：`packages/kernel/retainnote.ts`（`RetainNoteBlock.clipboard`）、`packages/editor-kit/clipboard/blocks.ts`（`BlockClipboard`、`pictureOf`）
+- **测试**：`tests/e2e/block-clipboard.spec.ts`
+
 ### 插件热插拔：改了立刻生效
 - **怎么用**：在 `plugins/` 里新建、修改、删除一个插件文件夹，RetainNote 不刷新就把它撤下再装上，右下角提示「已重新载入插件：…」；启动失败用红字说原因，改好后自动再试。块插件改了，正文用新块重画，没保存的输入不丢。
 - **代码**：`src/retainnote/plugins.ts`（`reload`、`syncPlugins`）、`src/retainnote/plugin-modules.ts`（`pluginLoaders`）

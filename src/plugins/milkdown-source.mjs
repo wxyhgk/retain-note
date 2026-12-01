@@ -20,6 +20,7 @@ const ENTRIES = [
 	'@milkdown/kit/preset/commonmark',
 	'@milkdown/kit/preset/gfm',
 	'@milkdown/kit/plugin/block',
+	'@milkdown/kit/plugin/clipboard',
 	'@milkdown/kit/plugin/diff',
 	'@milkdown/kit/component/link-tooltip',
 	'@milkdown/kit/component/diff',

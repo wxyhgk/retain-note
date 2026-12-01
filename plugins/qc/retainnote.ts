@@ -53,6 +53,8 @@ export function apply(ctx: Context): void {
 	ctx.blocks.register({
 		name,
 		fence: QC_LANGUAGE,
+		// In a table's cell, the output it shows (its name).
+		clipboard: { text: (node) => /@file\s+(\S.*)$/mu.exec(node.textContent)?.[1]?.split('/').pop() || t('计算结果') },
 		milkdown: qcBlockPlugins,
 		drawnWhole: [QC_TYPE],
 		files: { extensions: QC_EXTENSIONS, icon: '⚛', markdown: qcMarkdown, sniff: (head) => qcProgram(head) !== null },

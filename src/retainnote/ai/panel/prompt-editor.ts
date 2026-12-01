@@ -13,8 +13,10 @@ import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
-import { pasteShapedText } from '@blog/editor-kit/text-paste.ts';
+import { pasteMarkdown, pasteShapedText, type Parse } from '@blog/editor-kit/text-paste.ts';
+import { readCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
+import { pasteFitPlugins } from '@blog/editor-kit/clipboard/plugins.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { formulaTakesEnter, inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
@@ -61,6 +63,23 @@ export type PromptEditor = {
  * its fence (```smiles) to the AI. Not the article's own (a database, a calculation, an app's frame): an article's.
  */
 const INPUT_BLOCKS = new Set(['block-chemistry']);
+
+/**
+ * What the RetainNote copied (an article's blocks, an AI's answer: clipboard/copied.ts) pasted as its Markdown, read as
+ * the input reads what is written: a code block keeps its language, a molecule is a molecule.
+ */
+function pasteCopied(parse: Parse, view: EditorView, event: ClipboardEvent): boolean {
+	const copied = event.clipboardData ? readCopied(event.clipboardData) : null;
+	if (!copied || view.state.selection.$from.parent.type.spec.code) return false;
+	try {
+		if (!pasteMarkdown(parse, view, copied.markdown)) return false;
+	} catch {
+		// Markdown the input cannot take: its HTML, as any other paste.
+		return false;
+	}
+	event.preventDefault();
+	return true;
+}
 
 /** Whether the blocks the input takes are there now (their plugins started, not turned off). */
 export const inputBlocksThere = (): boolean => blocksNow().some((block) => INPUT_BLOCKS.has(block.name));
@@ -137,7 +156,7 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 	}));
 	// Read as articles are (@blog/editor-kit/syntax.ts): what is written here reads as it will in the answer and the page.
 	// A table or code pasted: the caret on after it, as in articles (caret-past-pasted.ts).
-	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(caretPastPastedBlocksPlugin).use(told);
+	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(caretPastPastedBlocksPlugin).use(pasteFitPlugins).use(told);
 	// The plugins' blocks it takes (a molecule), as the article's editor is given them.
 	for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
 	crepe.editor.config((ctx) => {
@@ -164,7 +183,7 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 			},
 			// The panel's first (pictures, words at length as a chip); then columns as a table, Markdown a chat app copied as
 			// Markdown, as in articles (text-paste.ts).
-			handlePaste: (view, event) => host.paste(event) || pasteShapedText(ctx.get(parserCtx), view, event),
+			handlePaste: (view, event) => host.paste(event) || pasteCopied(ctx.get(parserCtx), view, event) || pasteShapedText(ctx.get(parserCtx), view, event),
 			// Formulas pasted (from an article, a page drawn with KaTeX or MathJax, Wikipedia): formulas, as in articles.
 			transformPastedHTML: (html) => wordListsAsLists(formulasAsText(html)),
 			handleDrop: (_view, event) => host.drop(event as DragEvent),

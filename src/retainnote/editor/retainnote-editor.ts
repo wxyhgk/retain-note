@@ -40,6 +40,7 @@ import { blockwiseMarkdown } from './blockwise-markdown';
 import { isLongArticle, LONG, OPENING, setReach } from '@blog/editor-kit/near-screen.ts';
 import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulaCopyPlugins } from '@blog/editor-kit/math/formula-copy.ts';
+import { setBlockClipboards } from '@blog/editor-kit/clipboard/blocks.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
 import { pasteFilesPlugin, type PasteFilesHost } from './paste-files';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
@@ -673,6 +674,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		unobserve = blocks.flatMap((block) => (block.observe ? [block.observe(root)] : []));
 		const codeBlocks = blocks.flatMap((block) => (block.codeBlock ? [block.codeBlock] : []));
 		const links = linkTargets(blocks);
+		// What the plugins' blocks are on the clipboard (a molecule's picture, a calculation pasted another id).
+		setBlockClipboards(blocks.flatMap((block) => (block.clipboard ? [{ fences: [block.fence].flat().map(String), clipboard: block.clipboard }] : [])));
 		const fileDrop = articleFileDrop(host.files);
 		// Crepe's own config, plus the block menu only the Milkdown fork has.
 		const saveAsFile = saveCodeBlockAsFile(host.files);

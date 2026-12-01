@@ -2,7 +2,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 
-import { BOOKMARK_LANGUAGE, webAddress, type Bookmark } from './bookmark.mjs';
+import { BOOKMARK_LANGUAGE, parseBookmark, webAddress, type Bookmark } from './bookmark.mjs';
 import cardCss from './bookmark.css?raw';
 import { BOOKMARK_TYPE, bookmarkBlockPlugins, bookmarkMarkdown, bookmarkPreview, insertBookmark, setBookmarkHost } from './bookmark-block.ts';
 
@@ -44,6 +44,17 @@ export function apply(ctx: Context): void {
 		name,
 		fence: BOOKMARK_LANGUAGE,
 		milkdown: bookmarkBlockPlugins,
+		// Copied to another program: a link titled as the page; in a table's cell, its title.
+		clipboard: {
+			html(node) {
+				const { url, title } = parseBookmark(node.textContent);
+				const link = document.createElement('a');
+				link.href = url;
+				link.textContent = title || url;
+				return link;
+			},
+			text: (node) => parseBookmark(node.textContent).title || parseBookmark(node.textContent).url,
+		},
 		// Where there is no editor (an AI's answer): its card.
 		codeBlock: { preview: bookmarkPreview },
 		// Any page's address: its card.

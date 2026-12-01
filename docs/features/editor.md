@@ -353,7 +353,7 @@
 
 ### 复制到 Word：公式是能编辑的公式
 - **怎么用**：选中一段 ⌘C，贴到 Word 里公式是 Word 自己的公式（MathML），行内的还在句子里，公式块单独一段；贴到纯文本的地方还是 `$…$`；用到 `macros:` 的已经展开；贴回 RetainNote 还是原来的公式。
-- **代码**：`packages/editor-kit/math/formula-copy.ts`（`formulaCopyPlugins`）、`packages/math/mathml.ts`（`formulaMathml`）
+- **代码**：`packages/editor-kit/math/formula-copy.ts`（`formulaCopyPlugins`）、`packages/editor-kit/clipboard/serializer.ts`、`packages/math/mathml.ts`（`formulaMathml`）
 - **测试**：`tests/e2e/formula-copy.spec.ts`、`packages/math/test/mathml.test.ts`
 
 ### 粘贴网页、AI 回答里的公式
@@ -377,9 +377,34 @@
 - **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/block-paste.spec.ts`、`tests/e2e/editor-caret.spec.ts`
 
 ### 在页面之间复制块，文件跟着走
-- **怎么用**：从一页复制的块（PDF 卡片、图片、结构块的 `@file`）贴到另一页，用到的文件一起复制到那一页的 `img/`、`assets/`；那边有同名不同内容的就另起名（`paper-1.pdf`）、链接跟着改，内容一样的就用那一个。
-- **代码**：`src/retainnote/editor/paste-files.ts`（`pasteFilesPlugin`）
-- **测试**：`tests/e2e/paste-files.spec.ts`
+- **怎么用**：从一页复制的块（PDF 卡片、图片、结构块的 `@file`、能量图连着的 `@./assets/` 输出、本机视频和封面）贴到另一页，用到的文件一起复制到那一页的 `img/`、`assets/`；那边有同名不同内容的就另起名（`paper-1.pdf`）、链接跟着改，内容一样的就用那一个。右栏只读文章里复制的也一样；AI 回答里显示的本机图片贴进文章，图片放进这一页的 `img/`。
+- **代码**：`src/retainnote/editor/paste-files.ts`（`pasteFilesPlugin`、`filesInSlice`）、`packages/editor-kit/clipboard/copied.ts`
+- **测试**：`tests/e2e/paste-files.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
+
+### 块复制、贴回来原样（RetainNote 自己的剪贴板格式）
+- **怎么用**：在文章、右栏只读文章、AI 回答里复制，剪贴板上除了纯文本（Markdown）和网页格式，还有 RetainNote 自己的一份（从哪一页来、Markdown、编辑器里原样的块、用到的文件），同一份也藏在网页格式里，RetainNote.app（WebKit）只留标准格式时也读得到。贴回文章是原样的块（计算块换一个新 id，不和原来那个共用结果）；贴进 AI 输入框按 Markdown 读，代码带着语言。用手柄、Esc、⇧↓ 选中的块（能量图、计算块、交互模块这类画出来的也一样）⌘C 复制的就是它们。整块复制到纯文本的地方是它的 Markdown（标题带 `##`、分子带 ```` ```smiles ```` 围栏、文件卡片带地址），块里选几个字还是字；表格选几格是 TSV。
+- **代码**：`packages/editor-kit/clipboard/copied.ts`（`writeCopied`、`readCopied`）、`src/retainnote/editor/paste-files.ts`、`src/retainnote/ai/panel/Transcript.tsx`（`copied`）、`src/retainnote/ai/panel/prompt-editor.ts`（`pasteCopied`）、`packages/editor-kit/blocks/block-range-drag.ts`（`copyPastEditor`）、`third_party/milkdown`（plugin-clipboard 的 `clipboardTextSerializer`）
+- **测试**：`tests/e2e/block-clipboard.spec.ts`、`tests/e2e/block-clipboard-webkit.spec.ts`、`packages/editor-kit/test/clipboard.test.ts`
+
+### 复制到别的软件：分子、能量图是图片加源码
+- **怎么用**：化学块、能量图复制到 Word、网页、邮件，是画出来的图，后面跟着源码；书签、在线视频是链接；图片给能取到的地址；公式是 MathML（见上）。纯文本那份是 Markdown（```` ```smiles ```` 这类围栏）。贴回 RetainNote 不会多出一张图。
+- **代码**：`packages/editor-kit/clipboard/serializer.ts`（`clipboardSerializer`）、`packages/editor-kit/clipboard/blocks.ts`（`pictureOf`，插件的 `clipboard.html`）
+- **测试**：`tests/e2e/block-clipboard.spec.ts`
+
+### 粘贴到哪里变成什么
+- **怎么用**：
+  | 贴到 | 变成 |
+  |---|---|
+  | 空行 | 这一行换成贴进来的块；最后是画出来的块（分子）时光标在它下面一行 |
+  | 段落中间 | 只有段落接进这一行；开头、末尾的标题、代码、公式、画出来的块保持是块，这一行在它们前后断开，后半句不会跑进公式 |
+  | 列表项、引用、提示块、折叠块里 | 块放在里面，容器不拆 |
+  | 表格格子 | 压成一行字放进这一格，表格不拆：分子是行内代码（插件给的那一行字，能量图是标题）、公式块是 `$…$`、图片（截图也是）是行内图片、几段用换行连；格子或表格复制来的照旧一格格替换 |
+  | 标题里 | 一段字插进标题；几块就放到标题下面，标题保持完整 |
+  | 代码块里 | 贴进源码；整块代码复制来的只要它的代码，不带围栏 |
+  | 公式块的源码里 | 贴进 TeX；整块公式复制来的只要 TeX，不带 `$$` |
+  | AI 输入框 | 按 Markdown 读：分子画出来，别的插件块是它的围栏；长的变成附件 |
+- **代码**：`packages/editor-kit/clipboard/fit.ts`（`placePasted`、`blocksAsLine`、`closeWholeEnds`、`unwrapLoneColumn`）、`packages/editor-kit/clipboard/plugins.ts`（`pasteFitPlugins`、代码和公式源码里的粘贴）、`packages/editor-kit/text-paste.ts`（`blocksInPlace`）
+- **测试**：`tests/e2e/block-clipboard.spec.ts`（「the rules of where a paste goes」一条规则一个）、`packages/editor-kit/test/clipboard.test.ts`
 
 ## 查找和目录
 

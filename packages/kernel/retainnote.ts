@@ -1,3 +1,4 @@
+import type { BlockClipboard } from '@blog/editor-kit/clipboard/blocks.ts';
 import type { SheetTab } from '@blog/ui/block-sheet.ts';
 
 import { Blocks, type Block } from './blocks.mjs';
@@ -170,6 +171,13 @@ export type RetainNoteBlock = Block & {
 	 * 链接), gives the address on its first line.
 	 */
 	links?: { label: string; specific?: boolean; matches(url: string): boolean; markdown(url: string): string; node: string };
+	/**
+	 * What its blocks are on the clipboard (@blog/editor-kit/clipboard/blocks.ts): to another program (`html`: a picture of
+	 * it, its source after it), in one line (`text`: pasted into a table's cell), the page's files it shows besides its
+	 * `@file` lines (`files`: they go with it to another page), and itself made its own when pasted (`adopt`: a
+	 * calculation another id). Each may be left out.
+	 */
+	clipboard?: BlockClipboard;
 	/** Watches the editor's page, to draw what its previews left there; returns what stops it. */
 	observe?(root: HTMLElement): () => void;
 	/**

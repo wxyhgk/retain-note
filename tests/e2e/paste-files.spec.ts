@@ -52,7 +52,7 @@ test('a PDF’s card, a picture and a file block copied to another page: their f
 	await page.keyboard.press('Shift+ArrowDown');
 	await page.keyboard.press('Shift+ArrowDown');
 	const data = await copied(page);
-	expect(data['application/x-retainnote-copied-from']).toBe('retainnote-fixture');
+	expect(JSON.parse(data['application/x-retainnote-blocks+json']!).from).toBe('retainnote-fixture');
 
 	await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
 	await expect(page.locator('#breadcrumb-title')).toHaveText('另一页');
