@@ -101,7 +101,8 @@ test.describe('by the rules', () => {
 		// 全文 at first: as written, no line under it; nothing by the input.
 		await expect(line).toHaveCount(0);
 		expect(await levelNow(page)).toBe('全文');
-		await expect(pane(page).locator('.ai-composer-top-end')).toHaveCount(0);
+		// Not in the input's first row (its right end is 同时问's ＋AI now): no level there.
+		await expect(pane(page).locator('.ai-composer-top-end').getByText(/全文|关键句|简述|要点|一句话|回答折叠/u)).toHaveCount(0);
 		await expect(text).toContainText('好的！下面是 Hartree-Fock 方法的简要说明');
 
 		// 关键句: each paragraph's point and the sentence after it, as written; code and the table whole; pleasantries gone.
