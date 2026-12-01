@@ -9,6 +9,7 @@ import { bookmarkRoutes } from './bookmarks.mjs';
 import { chatTidyRoutes } from './chat-tidy.mjs';
 import { cheapModelRoutes } from './cheap-model.mjs';
 import { conversationRoutes } from './conversations.mjs';
+import { agentDelegationRoutes } from './agent-delegation.mjs';
 import { digestRoutes } from './digest.mjs';
 import { answerFoldRoutes } from './answer-folds.mjs';
 import { driveRoutes } from './drive.mjs';
@@ -73,6 +74,8 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
  * @property {import('../../../../packages/agents/delegation-manager.mjs').DelegationManager} [delegations] cross-Agent delegated tasks
+ * @property {import('../ai/delegation-access.mjs').DelegationAccess} [delegationAccess] which conversation an AI's RetainNote MCP is of, for its delegation tools
+ * @property {(session: any, options?: { readOnly?: boolean }) => Promise<any[]>} [delegationToolsFor] a conversation's delegation tools (delegation-tools.mjs)
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the RetainNote tells the author of itself, where they are
@@ -122,6 +125,7 @@ export function retainnoteApi(retainnote) {
 	appDataRoutes(api, retainnote);
 	appPackageRoutes(api, retainnote);
 	const { inline } = conversationRoutes(api, retainnote);
+	agentDelegationRoutes(api, retainnote);
 	welcomeRoutes(api, retainnote, inline);
 	cheapModelRoutes(api, retainnote, inline);
 	memoryRoutes(api, retainnote);

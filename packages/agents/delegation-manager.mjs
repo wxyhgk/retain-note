@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { t } from '@blog/i18n/index.mjs';
 import { READ_ONLY_ENV } from './inline-ai.mjs';
+import { serviceTrouble } from './trouble-kinds.mjs';
 
 const DEFAULT_MAX_CHILDREN = 4;
 /** All parents together: no more than so many 子 AI at once (each an agent's process, 100–300 MB). */
@@ -15,7 +16,16 @@ const READ_ONLY_MODES = ['plan', 'read-only'];
 const DEFAULT_MAX_DEPTH = 2;
 const MAX_STARTING = 2;
 const MAX_STARTING_PER_AGENT = 1;
-const STARTUP_TIMEOUT = 60_000;
+/**
+ * The longest a child's agent may take to start. A conversation of the panel's is waited on as long as it takes; a
+ * child's is not waited on for ever, but long enough for an AI started by npx or uvx the first time (downloaded,
+ * built: Qwen Code, DeepSeek Harness). Meanwhile its task says it is starting (`phase`), not failed.
+ */
+const STARTUP_TIMEOUT = 10 * 60_000;
+/** Two tasks this alike (their characters' pairs, Dice's coefficient) are the same task said again. */
+const SAME_TASK = 0.9;
+/** Those a failed, stopped or cut-off task can be tried again from (retry). */
+const RETRIABLE = new Set(['failed', 'interrupted', 'cancelled']);
 const TASK_MAX = 12_000;
 const CONTEXT_REFS_MAX = 8;
 const CONTEXT_TEXT_MAX = 24_000;
@@ -62,11 +72,12 @@ export class DelegationManager {
 	 *   askFirst?: ((agent: object) => Promise<boolean> | boolean) | null,
 	 *   allDone?: ((parentId: string, parentItemId: string | null, records: object[]) => void) | null,
 	 *   startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null,
+	 *   startupTimeout?: number,
 	 *   now?: () => string,
 	 *   makeId?: () => string,
 	 * }} options
 	 */
-	constructor({ sessions, store, startAgent, resolveContextRefs, wakeSession, maxChildren = DEFAULT_MAX_CHILDREN, maxDepth = DEFAULT_MAX_DEPTH, maxActive = DEFAULT_MAX_ACTIVE, maxTokens = DEFAULT_MAX_TOKENS, askFirst = null, allDone = null, startupTiming = null, now = () => new Date().toISOString(), makeId = randomUUID }) {
+	constructor({ sessions, store, startAgent, resolveContextRefs, wakeSession, maxChildren = DEFAULT_MAX_CHILDREN, maxDepth = DEFAULT_MAX_DEPTH, maxActive = DEFAULT_MAX_ACTIVE, maxTokens = DEFAULT_MAX_TOKENS, askFirst = null, allDone = null, startupTiming = null, startupTimeout = STARTUP_TIMEOUT, now = () => new Date().toISOString(), makeId = randomUUID }) {
 		if (!sessions || !store || typeof startAgent !== 'function') throw new TypeError('DelegationManager needs sessions, store and startAgent');
 		if (!Number.isInteger(maxChildren) || maxChildren < 1 || !Number.isInteger(maxDepth) || maxDepth < 1) throw new TypeError('Delegation limits must be positive integers');
 		if (!Number.isInteger(maxActive) || maxActive < 1 || !Number.isFinite(maxTokens) || maxTokens < 1) throw new TypeError('Delegation limits must be positive integers');
@@ -82,6 +93,7 @@ export class DelegationManager {
 		this.maxChildren = maxChildren;
 		this.maxDepth = maxDepth;
 		this.startupTiming = startupTiming;
+		this.startupTimeout = startupTimeout;
 		this.now = now;
 		this.makeId = makeId;
 	}
@@ -92,9 +104,17 @@ export class DelegationManager {
 	 * `origin`: who delegated it (an AI by its tool, or the author: 同时问几个 AI); `readOnly`: its child only reads
 	 * (RETAINNOTE_READ_ONLY, its read-only mode, what it asks leave for refused); `model`: the model its child is to use
 	 * (its value, its name). The parent's turn it is given in (what the author said last) is kept with it.
-	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null }} input
+	 *
+	 * Any AI may delegate to any other (or to another of its own kind, side by side), its 子 AI on again, but:
+	 * - no deeper than `maxDepth` (a 子 AI at the deepest is told it cannot);
+	 * - a 子 AI does not hand work back up its chain: none of the AIs above it (its own kind included) is delegated to
+	 *   again from below (open-vetta ADR-0141's idea: the edge that would close into an echo is cut, Apache-2.0), nor is
+	 *   the task it was given passed on as it is, nor the same task given twice to one AI at once;
+	 * - one that only reads delegates only reading (`readOnly` of the task it is, or of the parent session).
+	 * `retryOf`: the task this one tries again (retry); `parentItemId`: the turn it belongs to, when not the last.
+	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null, retryOf?: string | null, parentItemId?: string | null }} input
 	 */
-	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null }) {
+	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null, retryOf = null, parentItemId: turnOf = undefined }) {
 		const parentConversationId = parentSession?.id;
 		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail(t('缺少父对话'));
 		if (!agent || typeof agent.id !== 'string' || !agent.id) throw fail(t('目标 Agent 无效'));
@@ -118,9 +138,22 @@ export class DelegationManager {
 			}
 
 			const all = await this.store.list();
-			const parentTask = all.find((record) => record.childConversationId === parentConversationId);
+			const chain = chainAbove(all, parentConversationId);
+			const parentTask = chain[0] ?? null;
 			const depth = (Number(parentTask?.depth) || 0) + 1;
-			if (depth > this.maxDepth) throw fail(t('委派最多嵌套 {depth} 层', { depth: this.maxDepth }), 409);
+			if (depth > this.maxDepth) throw coded(t('你已经是第 {depth} 层的子 AI，委派最多 {max} 层：不能再派给别的 AI，自己把任务做完', { depth: depth - 1, max: this.maxDepth }), 409, 'delegation-depth');
+			if (origin === 'agent' && parentTask) {
+				// Up the chain: the AIs it was handed down from, and its own.
+				const above = new Set([parentSession.agent?.id, ...chain.flatMap((record) => [record.agentId, record.parentAgentId])].filter(Boolean));
+				if (above.has(agent.id)) throw coded(t('「{name}」已经在这条委派链上（派给你的就是它或它的上一层）：不要派回去，自己做完，或者派给链上没有的 AI', { name: String(agent.name ?? agent.id) }), 409, 'delegation-cycle');
+				if (similarTasks(cleanTask, parentTask.task)) throw coded(t('这就是派给你的任务：不要原样转派，自己做，或者只把其中一部分派出去'), 409, 'delegation-same-task');
+			}
+			if (origin === 'agent') {
+				const twice = records.find((record) => ACTIVE.has(record.status) && record.agentId === agent.id && similarTasks(cleanTask, record.task));
+				if (twice) throw coded(t('已经派给「{name}」几乎一样的任务（task_id={id}），还在做：用 get_delegation_status 等它', { name: String(agent.name ?? agent.id), id: twice.id }), 409, 'delegation-repeat');
+			}
+			// One that only reads delegates only reading.
+			const onlyReads = readOnly === true || parentTask?.readOnly === true || parentSession.readOnly === true;
 			const activeChildren = records.filter((record) => ACTIVE.has(record.status)).length;
 			if (activeChildren >= this.maxChildren) throw fail(t('一个对话最多同时运行 {count} 个委派任务', { count: this.maxChildren }), 429);
 			if (all.filter((record) => ACTIVE.has(record.status)).length >= this.maxActive) throw fail(t('所有对话加起来最多同时运行 {count} 个子 AI，等前面的做完再来', { count: this.maxActive }), 429);
@@ -130,7 +163,7 @@ export class DelegationManager {
 			const at = this.now();
 			const requestedId = this.makeId();
 			const items = Array.isArray(parentSession.items) ? parentSession.items : [];
-			const parentItemId = items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null;
+			const parentItemId = turnOf !== undefined ? turnOf : items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null;
 			const record = await this.store.create({
 				id: requestedId,
 				parentConversationId,
@@ -150,7 +183,9 @@ export class DelegationManager {
 				agentName: String(agent.name ?? agent.id),
 				origin: origin === 'author' ? 'author' : 'agent',
 				parentItemId,
-				readOnly: readOnly === true,
+				readOnly: onlyReads,
+				...(typeof parentSession.agent?.id === 'string' && parentSession.agent.id ? { parentAgentId: parentSession.agent.id } : {}),
+				...(retryOf ? { retryOf } : {}),
 				...(model?.value ? { model: String(model.value), modelName: String(model.name ?? model.value) } : {}),
 				...(askFirst ? { approval: 'waiting' } : {}),
 			});
@@ -191,6 +226,42 @@ export class DelegationManager {
 			this.#startQueued();
 			return updated;
 		});
+	}
+
+	/**
+	 * A task that failed, was stopped or cut off, given again: the same task, AI, model, reading only or not, context and
+	 * turn, as a new task (`retryOf` the old one, which is marked `retriedBy` it); the limits, the author's yes for a paid
+	 * AI and the chain's rules as for any. Asked twice, the one made the first time.
+	 * @param {string} id
+	 * @param {string} parentConversationId
+	 * @param {{ parentSession: object, agent: { id: string, name?: string } }} target its parent conversation, its AI now
+	 */
+	async retry(id, parentConversationId, { parentSession, agent }) {
+		const old = await this.store.get(id, parentConversationId);
+		if (!old) throw fail(t('没有这个委派任务'), 404);
+		if (!RETRIABLE.has(old.status)) throw fail(t('只有失败、中断或取消了的委派任务能重试'), 409);
+		if (old.retriedBy) {
+			const made = await this.store.get(old.retriedBy, parentConversationId);
+			if (made) return made;
+		}
+		if (!agent || agent.id !== old.agentId) throw fail(t('目标 Agent 无效'));
+		const made = await this.start({
+			parentSession,
+			agent,
+			task: old.task,
+			idempotencyKey: `retry-${old.id}`,
+			contextRefs: old.contextRefs ?? [],
+			origin: old.origin === 'author' ? 'author' : 'agent',
+			readOnly: old.readOnly === true,
+			model: old.model ? { value: old.model, name: old.modelName ?? old.model } : null,
+			retryOf: old.id,
+			parentItemId: old.parentItemId ?? null,
+		});
+		await this.#withTaskLock(old.id, async () => {
+			const current = await this.store.get(old.id, parentConversationId);
+			if (current && !current.retriedBy) await this.#update(old.id, parentConversationId, { retriedBy: made.id });
+		});
+		return made;
 	}
 
 	/** `listener` told each task as it changes (created, started, blocked, its usage, over). Returns the function that stops. */
@@ -243,7 +314,7 @@ export class DelegationManager {
 			if (!ACTIVE.has(record.status)) return record;
 			this.#cancelled.add(id);
 			this.#awaiting.delete(id);
-			const updated = await this.#update(id, parentConversationId, { status: 'cancelled', endedAt: this.now(), error: '' });
+			const updated = await this.#update(id, parentConversationId, { status: 'cancelled', endedAt: this.now(), error: '', errorKind: 'cancelled', phase: null });
 			const waiting = this.#queued.get(id);
 			if (waiting) {
 				this.#queued.delete(id);
@@ -319,9 +390,16 @@ export class DelegationManager {
 	async #launch(record, parentSession, agent, signal) {
 		const parentId = record.parentConversationId;
 		let child = null;
+		let attached = false;
 		try {
 			const context = await this.#context(record.contextRefs ?? [], parentSession);
 			if (this.#closed || this.#cancelled.has(record.id)) return;
+			// Starting (it may take minutes the first time): said so, not taken for failed. Not waited for: in the task's
+			// lock before what follows (attached, failed), so never said after them.
+			void this.#withTaskLock(record.id, async () => {
+				const current = await this.store.get(record.id, parentId);
+				if (current?.status === 'queued' && !current.childConversationId && !this.#cancelled.has(record.id)) await this.#update(record.id, parentId, { phase: 'starting' });
+			}).catch(() => {});
 			const launch = await this.startAgent(agent, { shellSandbox: Boolean(parentSession.shellSandbox) });
 			if (this.#closed || this.#cancelled.has(record.id)) return;
 			if (!launch?.agent || launch.agent.id !== record.agentId) throw fail(t('Agent 启动配置与委派目标不匹配'), 409);
@@ -333,7 +411,10 @@ export class DelegationManager {
 				slug: parentSession.slug ?? null,
 				shellSandbox: Boolean(launch.shellSandbox),
 				listed: true,
-				signal: AbortSignal.any([signal, AbortSignal.timeout(STARTUP_TIMEOUT)]),
+				signal: AbortSignal.any([signal, AbortSignal.timeout(this.startupTimeout)]),
+			}).catch((error) => {
+				if (error?.name !== 'TimeoutError') throw error;
+				throw fail(t('{name} 启动了 {seconds} 秒还没好，没起来', { name: String(agent.name ?? agent.id), seconds: Math.round(this.startupTimeout / 1000) }), 504);
 			});
 			if (this.#closed || this.#cancelled.has(record.id)) {
 				if (child.state === 'running') child.cancel();
@@ -346,12 +427,12 @@ export class DelegationManager {
 			const titled = record.task.split('\n').find((line) => line.trim())?.trim() ?? '';
 			child.retitle?.(titled.length > 60 ? `${titled.slice(0, 60)}…` : titled, 'ai', { tell: false });
 			await configureChild(child, record);
-			const sent = delegatedPrompt(record, context);
+			const sent = delegatedPrompt(record, context, this.maxDepth);
 			const at = this.now();
-			const attached = await this.#withTaskLock(record.id, async () => {
+			attached = await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);
 				if (!current || !ACTIVE.has(current.status) || this.#closed || this.#cancelled.has(record.id)) return false;
-				await this.#update(record.id, parentId, { childConversationId: child.id, status: 'running', startedAt: at, sent });
+				await this.#update(record.id, parentId, { childConversationId: child.id, status: 'running', startedAt: at, sent, phase: null });
 				return true;
 			});
 			if (!attached || this.#closed || this.#cancelled.has(record.id)) {
@@ -368,9 +449,13 @@ export class DelegationManager {
 			await this.#withTaskLock(record.id, async () => {
 				const current = await this.store.get(record.id, parentId);
 				if (!current || !ACTIVE.has(current.status) || this.#cancelled.has(record.id)) return;
+				const message = error?.message ?? String(error);
 				const updated = await this.#update(record.id, parentId, {
 					status: 'failed', endedAt: this.now(),
-					error: limitText(error?.message ?? String(error), ERROR_MAX),
+					error: limitText(message, ERROR_MAX),
+					// Its child never got going (no program, no key or login, too long to start), or once going, its service.
+					errorKind: !attached ? 'start' : serviceTrouble(message) ? 'model' : 'other',
+					phase: null,
 				});
 				void this.#batchOver(updated);
 			});
@@ -403,7 +488,7 @@ export class DelegationManager {
 		const usage = usageOf(session);
 		if (usage && JSON.stringify(usage) !== JSON.stringify(record.usage ?? null)) await this.#setUsage(id, parentId, usage);
 		if (usage && tokensOf(usage) > this.maxTokens) {
-			await this.#finish(id, parentId, 'failed', lastSaid(session), t('用了 {count} tokens，超过一个子任务的上限（{max}），已自动停下', { count: tokensOf(usage), max: this.maxTokens }));
+			await this.#finish(id, parentId, 'failed', lastSaid(session), t('用了 {count} tokens，超过一个子任务的上限（{max}），已自动停下', { count: tokensOf(usage), max: this.maxTokens }), 'limit');
 			if (session.state === 'running') session.cancel();
 			return;
 		}
@@ -418,19 +503,25 @@ export class DelegationManager {
 		}
 		const turn = session.items.findLast((item) => item.kind === 'user' && !item.steer)?.turn;
 		if (!turn?.endedAt) {
-			if (['failed', 'closed'].includes(session.state)) await this.#finish(id, parentId, 'interrupted', '', 'child session stopped before completing its task');
+			if (['failed', 'closed'].includes(session.state)) {
+				// Its agent gone: what it said last, if anything, says why (a service that went wrong, else something else).
+				const said = session.items.filter((item) => item.kind === 'error').at(-1)?.message ?? '';
+				await this.#finish(id, parentId, 'interrupted', '', said || 'child session stopped before completing its task', said && serviceTrouble(said) ? 'model' : 'other');
+			}
 			return;
 		}
 		const result = lastSaid(session);
 		if (turn.ended === 'done') await this.#finish(id, parentId, 'completed', result, '');
-		else if (turn.ended === 'stopped') await this.#finish(id, parentId, this.#cancelled.has(id) ? 'cancelled' : 'interrupted', result, '');
+		else if (turn.ended === 'stopped') await this.#finish(id, parentId, this.#cancelled.has(id) ? 'cancelled' : 'interrupted', result, '', this.#cancelled.has(id) ? 'cancelled' : 'other');
 		else {
-			const error = session.items.filter((item) => item.kind === 'error').at(-1)?.message ?? 'child Agent failed';
-			await this.#finish(id, parentId, 'failed', result, error);
+			const said = session.items.filter((item) => item.kind === 'error').at(-1)?.message ?? '';
+			// The model's service went wrong mid-turn (timed out, too many requests, busy, its usage spent), or something else.
+			const limited = session.items.some((item) => item.kind === 'limit' || item.limit);
+			await this.#finish(id, parentId, 'failed', result, said || 'child Agent failed', limited || serviceTrouble(said) ? 'model' : 'other');
 		}
 	}
 
-	async #finish(id, parentId, status, result, error) {
+	async #finish(id, parentId, status, result, error, errorKind = null) {
 		if (this.#finishing.has(id)) return;
 		this.#finishing.add(id);
 		try {
@@ -444,6 +535,7 @@ export class DelegationManager {
 					result: limitText(result, RESULT_MAX),
 					error: limitText(error, ERROR_MAX),
 					endedAt: this.now(),
+					...(status !== 'completed' && errorKind ? { errorKind } : {}),
 					...(usage ? { usage } : {}),
 				});
 				child?.unsubscribe();
@@ -547,7 +639,7 @@ export class DelegationManager {
 		return this.#withTaskLock(record.id, async () => {
 			const current = await this.store.get(record.id, record.parentConversationId);
 			if (!current || !ACTIVE.has(current.status)) return current;
-			const updated = await this.#update(record.id, record.parentConversationId, { status: 'interrupted', endedAt: this.now(), error });
+			const updated = await this.#update(record.id, record.parentConversationId, { status: 'interrupted', endedAt: this.now(), error, errorKind: 'other', phase: null });
 			void this.#batchOver(updated);
 			return updated;
 		});
@@ -582,6 +674,48 @@ function validateContextRefs(value) {
 	return value.map((ref) => ref.trim());
 }
 
+function coded(message, statusCode, code) {
+	return Object.assign(new Error(message), { statusCode, code });
+}
+
+/** The tasks above conversation `id`, nearest first: the one it is the child of, that one's parent's, and so on. */
+function chainAbove(records, id) {
+	const chain = [];
+	const seen = new Set();
+	for (let at = id; at && !seen.has(at) && chain.length <= 64;) {
+		seen.add(at);
+		const task = records.find((record) => record.childConversationId === at);
+		if (!task) break;
+		chain.push(task);
+		at = task.parentConversationId;
+	}
+	return chain;
+}
+
+/** Whether two tasks are the same said again: alike but for spaces, punctuation and case, or nearly all their pairs of characters shared. */
+export function similarTasks(left, right) {
+	const plain = (text) => String(text ?? '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+	const a = plain(left);
+	const b = plain(right);
+	if (!a || !b) return false;
+	if (a === b) return true;
+	const pairs = (text) => {
+		const counted = new Map();
+		const chars = [...text];
+		for (let index = 0; index < chars.length - 1; index += 1) {
+			const pair = chars[index] + chars[index + 1];
+			counted.set(pair, (counted.get(pair) ?? 0) + 1);
+		}
+		return counted;
+	};
+	const x = pairs(a);
+	const y = pairs(b);
+	let shared = 0;
+	for (const [pair, count] of x) shared += Math.min(count, y.get(pair) ?? 0);
+	const total = Math.max([...a].length - 1, 0) + Math.max([...b].length - 1, 0);
+	return total > 0 && (2 * shared) / total >= SAME_TASK;
+}
+
 function assertSameRequest(record, { agentId, task, contextRefs }) {
 	if (record.agentId !== agentId || record.task !== task || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail(t('幂等键已经用于不同的委派请求'), 409);
 }
@@ -590,9 +724,12 @@ function assertSameRequest(record, { agentId, task, contextRefs }) {
  * What a child is told: its task, the context given; where it may write (a folder of its own: two 子 AI never change
  * the same file), or that it only reads.
  */
-function delegatedPrompt(record, context) {
+function delegatedPrompt(record, context, maxDepth = DEFAULT_MAX_DEPTH) {
 	return [
 		'你是 RetainNote 的委派子 Agent。请独立完成下面的任务，并在结束时给出简洁、可验证的结果。你看不到父对话的历史，只能使用明确提供的任务与上下文。', // i18n-ignore: for the AI
+		(Number(record.depth) || 1) >= maxDepth
+			? '你在委派的最深一层：不能再把任务派给别的 AI，自己做完。' // i18n-ignore: for the AI
+			: '有 delegate_to_agent 工具时，只把能并行的独立小块派出去；不要派回给派你来的 AI，也不要把这个任务原样转派。', // i18n-ignore: for the AI
 		record.readOnly
 			? '这次只读：不要改任何文件，也不要运行会改动东西的命令；只回答。' // i18n-ignore: for the AI
 			: `要写文件只写在 ai/delegations/${record.id}/ 里（没有就新建），不要改这个文件夹以外的文件；别的 AI 可能同时在改它们。`, // i18n-ignore: for the AI

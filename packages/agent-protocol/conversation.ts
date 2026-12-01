@@ -70,6 +70,10 @@ export type DelegatedFrom = { conversationId: string; delegationId: string; titl
  * delegate_to_agent) or by the author (`author`, 同时问几个 AI); the parent's turn it was given in (`parentItemId`: what
  * the author said to begin it); its child conversation once it has one; how it is going; what it used and said.
  * `approval` `waiting`: a paid AI delegated by an AI, waiting for the author's yes. `readOnly`: it only reads.
+ * `phase` `starting`: queued, its child's agent being started (minutes, the first time some are). `errorKind`: why it
+ * failed (`start`: its child never started; `model`: its model's service went wrong; `cancelled`; `limit`: past its
+ * tokens; `other`), `error` its words. `retryOf` / `retriedBy`: the task it tries again, the one that tried it again.
+ * `parentAgentId`: the AI that delegated it.
  */
 export type Delegation = {
 	id: string;
@@ -85,6 +89,11 @@ export type Delegation = {
 	readOnly?: boolean;
 	approval?: 'waiting' | 'approved';
 	status: 'queued' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
+	phase?: 'starting' | null;
+	errorKind?: DelegationErrorKind | null;
+	retryOf?: string;
+	retriedBy?: string;
+	parentAgentId?: string;
 	createdAt: string;
 	updatedAt: string;
 	startedAt: string | null;
@@ -96,6 +105,8 @@ export type Delegation = {
 	usage?: DelegationUsage | null;
 	revision: number;
 };
+/** Why a delegated task failed (see Delegation). */
+export type DelegationErrorKind = 'start' | 'model' | 'cancelled' | 'limit' | 'other';
 /** What a delegated task used: its tokens, what it cost (as its agent said it). */
 export type DelegationUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: { amount: number; currency: string } | null };
 /**
