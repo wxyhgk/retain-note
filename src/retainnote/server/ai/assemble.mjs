@@ -267,11 +267,12 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		const undone = (item.undone ?? []).map((path) => ({ path, status: 'deleted' }));
 		for (const [slug, files] of filesByPage(undone)) void toReview.undone(slug, files.map((file) => file.path)).catch(() => {});
 	};
+	const startupTiming = ownEnv('ACP_STARTUP_TIMING') === '1'
+		? (event) => process.stderr.write(`[retainnote.acp.startup] ${JSON.stringify(event)}\n`)
+		: null;
 	const conversations = new AgentSessions({
 		binFolder: resolve(projectRoot, 'node_modules', '.bin'),
-		startupTiming: ownEnv('ACP_STARTUP_TIMING') === '1'
-			? (event) => process.stderr.write(`[retainnote.acp.startup] ${JSON.stringify(event)}\n`)
-			: null,
+		startupTiming,
 		store: chats,
 		checkpoints,
 		inProcess,
@@ -339,6 +340,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	conversations.awake = (id) => panel.awake(id);
 	const delegations = new DelegationManager({
 		sessions: conversations,
+		startupTiming,
 		store: new DelegationStore(resolve(chatsRootOf(blogRoot), 'delegations.json')),
 		startAgent: async (agent, options) => ({ ...(await panel.startOf(agent, options)), cwd: blogRoot }),
 		wakeSession: (id) => panel.awake(id),

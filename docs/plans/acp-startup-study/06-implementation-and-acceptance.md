@@ -8,7 +8,9 @@
 
 委派管理器收到任务后先持久化 `queued` 记录，再进入后台 `#launch()`。它获取 Agent 启动配置后调用 `AgentSessions.start()`，等 `AgentSession.open()` 完成 `initialize` 和 `session/new`，持久化子会话 ID 后才发 prompt。[`DelegationManager.#launch()`](../../../packages/agents/delegation-manager.mjs#L165-L215) · [`AgentSessions.start()`](../../../packages/agents/agent-sessions.mjs#L169-L188) · [`AgentSession.open()`](../../../packages/agents/agent-session.mjs#L475-L549)
 
-普通对话创建后会调用 `AgentSessions.prepare()`。委派调用的 `start()` 可以领取这一个预热槽位，未命中才独立启动适配器。当前匹配键遗漏 `shellSandbox`，扩大预热之前应把沙箱和文章作用域纳入兼容条件。[预热与领取](../../../packages/agents/agent-sessions.mjs#L169) · [普通对话的预热调用](../../../src/retainnote/server/routes/conversations.mjs#L88)
+普通对话创建后会调用 `AgentSessions.prepare()`。预热最多保留两个会话，每个 Agent 最多一个，90 秒后回收。进程组 RSS 抽样合计超过 512 MiB 时从最旧的槽位开始回收。普通对话和委派共享这些槽位，领取时匹配命令、运行时、工作目录、模型、环境摘要、文章作用域、沙盒和 MCP 配置。空闲会话仍最多保留三个，优先保留每个最近用过的 Agent 的最新会话。[预热与领取](../../../packages/agents/agent-sessions.mjs#L176) · [普通对话的预热调用](../../../src/retainnote/server/routes/conversations.mjs#L88)
+
+委派在同一个 RetainNote 服务内同时最多启动两个适配器，同一 Agent 同时最多启动一个。任务在排队时可取消，启动中的协作任务会传递取消信号，ACP 启动有 60 秒上限。启动许可在任务开始执行后立即归还。启用 `RETAINNOTE_ACP_STARTUP_TIMING=1` 时，启动日志也会记录委派的 `queue_wait`。
 
 ## 分阶段推进
 
