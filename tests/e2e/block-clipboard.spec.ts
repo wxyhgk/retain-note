@@ -393,6 +393,8 @@ test.describe('the plugins’ blocks on the clipboard', () => {
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
 		await pasteHere(page, data);
+		// In once its output is in the page (the files are copied first).
+		await expect(editor(page).locator('.milkdown-code-block').filter({ hasText: '源反应' })).toHaveCount(1);
 		await page.keyboard.press('ControlOrMeta+s');
 		await expect.poll(other).toContain('TS 12.3 @./assets/ts.out\n```');
 		expect(existsSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'assets', 'ts.out'))).toBe(true);
@@ -419,3 +421,88 @@ test.describe('the plugins’ blocks on the clipboard', () => {
 		expect(ids[1]![2]).toContain('title=水');
 	});
 });
+
+// Where a paste goes, what it becomes there: one test a rule (docs/features/editor.md, 粘贴到哪里变成什么).
+test.describe('the rules of where a paste goes', () => {
+	test('on a line of its own: the line becomes the blocks', async ({ page }) => {
+		appendToFixture('\n目标结尾。\n\n最后一段。\n');
+		await openRetainNote(page);
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, { 'text/plain': '## 贴进来的标题\n\n一段' });
+		expect(await save(page)).toContain('目标结尾。\n\n## 贴进来的标题\n\n一段\n\n最后一段。\n');
+	});
+
+	test('in a list item, a quote, a callout: the blocks go in it, it is not split', async ({ page }) => {
+		appendToFixture('\n- 目标列表左边右边\n\n> [!NOTE]\n> 目标提示左边右边\n');
+		await openRetainNote(page);
+		await caretBetween(page, '目标列表左边', '右边');
+		await pasteHere(page, { 'text/plain': `${F}smiles\nCCO\n${F}\n\n一段` });
+		await caretBetween(page, '目标提示左边', '右边');
+		await pasteHere(page, { 'text/plain': `${F}smiles\nCCN\n${F}\n\n二段` });
+		const saved = await save(page);
+		// The line split round them, both halves still in it.
+		expect(saved).toContain('- 目标列表左边\n  ```smiles\n  CCO\n  ```\n  一段\n\n  右边\n');
+		expect(saved).toMatch(/> \[!NOTE\]\n> 目标提示左边\n>\n> ```smiles\n> CCN\n> ```\n>\n> 二段\n>\n> 右边\n/u);
+	});
+
+	test('in code: a block of code copied whole is its code, not its fence; anything else its Markdown', async ({ page }) => {
+		appendToFixture('\n```python\nprint("源代码")\n```\n\n```text\n目标代码\n```\n');
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).locator('.milkdown-code-block').filter({ hasText: '源代码' }));
+		const data = await copied(page);
+		expect(data['text/plain']).toBe('```python\nprint("源代码")\n```\n');
+		await editor(page).locator('.cm-line', { hasText: '目标代码' }).click();
+		await page.keyboard.press('End');
+		await pasteHere(page, data);
+		expect(await save(page)).toContain('```text\n目标代码print("源代码")\n```');
+	});
+
+	test('in a formula’s source: a formula copied whole is its TeX, not its $$', async ({ page }) => {
+		appendToFixture('\n$$\ny = z\n$$\n');
+		await openRetainNote(page);
+		await pasteSourceOf(page);
+		expect(await save(page)).toContain('$$\ny = z\\sum_i x_i\n$$');
+	});
+
+	test('in the AI’s input: a molecule drawn as in an article, a calculation its fence; what is said is Markdown', async ({ page }) => {
+		appendToFixture('\n```job id=water-opt program=xtb args="--opt" host=local title=水\n@file ./assets/water.xyz\n```\n\n目标结尾。\n');
+		await openRetainNote(page);
+		await editor(page).locator('.science-block').first().click();
+		const molecule = await copied(page);
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('Home');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp');
+		const job = await copied(page);
+		await page.locator('#side-tab-ai').click();
+		const input = page.locator('#side-ai .ai-input .ProseMirror');
+		await input.click();
+		for (const data of [molecule, job]) {
+			await page.evaluate((data) => {
+				const clipboard = new DataTransfer();
+				for (const [type, value] of Object.entries(data)) clipboard.setData(type, value);
+				document.querySelector('#side-ai .ai-input .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+			}, data);
+		}
+		await expect(input.locator('.science-block')).toHaveCount(1);
+		const told = page.waitForRequest((request) => request.url().endsWith('/prompt') && request.method() === 'POST');
+		await page.locator('#side-ai').getByRole('button', { name: '发送' }).click();
+		const said = (JSON.parse((await told).postData() ?? '{}') as { text: string }).text;
+		expect(said).toContain('```smiles\nCC(=O)Oc1ccccc1C(=O)O\n```');
+		expect(said).toMatch(/```job id=[a-z0-9-]+ program=xtb args="--opt" host=local title=水\n@file \.\/assets\/water\.xyz\n```/u);
+	});
+});
+
+/** A formula block copied whole (its handle), pasted into the source of the last formula block (opened by a click). */
+async function pasteSourceOf(page: Page): Promise<void> {
+	await selectByHandle(page, editor(page).locator('.pm-display-math').first());
+	const data = await copied(page);
+	expect(data['text/plain']).toBe('$$\n\\sum_i x_i\n$$\n');
+	await editor(page).locator('.pm-display-math').last().click();
+	const source = page.locator('.pm-source-popup-input');
+	await expect(source).toBeFocused();
+	await page.keyboard.press('End');
+	await pasteHere(page, data);
+	await page.keyboard.press('Escape');
+}

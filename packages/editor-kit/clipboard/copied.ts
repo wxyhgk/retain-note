@@ -71,3 +71,15 @@ export function readCopied(data: Pick<DataTransfer, 'getData'>): Copied | null {
 		return null;
 	}
 }
+
+/**
+ * What the RetainNote copied, when it is one block of code or one formula: its code, its TeX. Pasted into code or a
+ * formula's source that is what goes in (not its fence, its `$$`); anything else goes in as its Markdown.
+ */
+export function codeOfCopied(copied: Copied): string | null {
+	const markdown = copied.markdown.replace(/\n+$/u, '');
+	const fenced = /^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n?\1$/u.exec(markdown);
+	if (fenced && !fenced[2]!.split('\n').some((line) => line.startsWith(fenced[1]!))) return fenced[2]!;
+	const formula = /^\$\$\n?([\s\S]*?)\n?\$\$$/u.exec(markdown) ?? /^\\\[\n?([\s\S]*?)\n?\\\]$/u.exec(markdown);
+	return formula ? formula[1]! : null;
+}

@@ -41,7 +41,16 @@ export function blocksInPlace(view: EditorView, content: Fragment): Transaction 
 		const tr = view.state.tr.replaceWith($from.before(), $from.after(), content);
 		// Where what came in begins (-1: the start of the range replaced maps to the end of what replaced it, else, and
 		// the caret went past it, into the paragraph after); the caret at its end.
-		return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.before(), -1) + content.size), -1));
+		const end = tr.mapping.map($from.before(), -1) + content.size;
+		// Ending in a block drawn whole (a molecule): the caret on a line after it, not on it (the next paste would take
+		// its place), the line there made if there is none.
+		const last = content.lastChild;
+		if (last?.isAtom) {
+			const paragraph = view.state.schema.nodes.paragraph;
+			if (!tr.doc.resolve(end).nodeAfter?.isTextblock && paragraph) tr.insert(end, paragraph.create());
+			return tr.setSelection(TextSelection.create(tr.doc, end + 1));
+		}
+		return tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1));
 	}
 	return view.state.tr.replaceSelection(new Slice(content, 0, 0));
 }
