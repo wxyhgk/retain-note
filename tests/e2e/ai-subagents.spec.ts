@@ -97,9 +97,15 @@ test('done while its panel is out of sight: a dot on its tab and in the window�
 
 test('done with the RetainNote behind another app’s window: in RetainNote.app, said in the Mac’s Notification Center too; not while it is in front', async ({ page }) => {
 	// As in RetainNote.app (its page has __TAURI_INTERNALS__); what it asks of the app (a frame going to retainnote-action://notify) noted.
+	// The least of Tauri's own (`invoke`, `transformCallback`, as Tauri 2 puts on every page): no command here is the app's,
+	// so each is refused as Tauri refuses one it does not know (the sidebar browser then not offered).
 	await page.addInitScript(() => {
 		const kept = window as unknown as { __TAURI_INTERNALS__: object; notices: string[] };
-		kept.__TAURI_INTERNALS__ = {};
+		let callbacks = 0;
+		kept.__TAURI_INTERNALS__ = {
+			invoke: (command: string) => Promise.reject(`Command ${command} not found`),
+			transformCallback: () => ++callbacks,
+		};
 		kept.notices = [];
 		new MutationObserver((changes) => {
 			for (const change of changes) for (const node of change.addedNodes) if (node instanceof HTMLIFrameElement && 'notice' in node.dataset) kept.notices.push(node.src);
