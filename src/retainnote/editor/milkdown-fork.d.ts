@@ -71,3 +71,9 @@ declare module '@milkdown/crepe/feature/latex' {
 		blockPreview: boolean;
 	}
 }
+
+declare module '@milkdown/kit/plugin/clipboard' {
+	/** packages/plugins/plugin-clipboard/src/index.ts */
+	export type PlacePasted = (view: import('@milkdown/kit/prose/view').EditorView, slice: import('@milkdown/kit/prose/model').Slice) => boolean;
+	export function setClipboardPlace(ctx: Ctx, place: PlacePasted | null): void;
+}

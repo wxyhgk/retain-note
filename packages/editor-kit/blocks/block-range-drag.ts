@@ -490,6 +490,10 @@ function inSelectedBlocks(view: EditorView, event: MouseEvent): boolean {
 
 /** A press on blocks selected, till it is a drag (they all go) or let go of (a click: the caret there). */
 let pressedIn = false;
+/** When the pointer was last pressed in the editor, and a key that moves the browser's caret last pressed. */
+let pressedAt = 0;
+let movedAt = 0;
+const MOVING_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 /** Safari's WebKit (the Mac app's) drags nothing in what can be typed in: the block pressed is not, till the press ends (as the editor does for a node it drags). */
 const webkit = typeof navigator !== 'undefined' && /AppleWebKit/u.test(navigator.userAgent) && !/Chrome|Chromium/u.test(navigator.userAgent);
@@ -542,6 +546,24 @@ function blockDecorations(state: EditorView['state']): DecorationSet | null {
  * Dragging from the margin selects blocks instead of glyphs; so does a drag among them that goes from one block into
  * another (as Notion has it); blocks selected are dragged together, and their menu opens on a right click.
  */
+/**
+ * ⌘C or ⌘X that the browser sent past the editor (to the page) while it has the focus and blocks selected: the editor's
+ * copy all the same. ProseMirror's caret before a block drawn by its own view (a chart, a code block, a calculation)
+ * is not one the browser can hold, and the copy went to the page: it copied nothing (before, the page's first line).
+ */
+function copyPastEditor(view: EditorView, event: ClipboardEvent): void {
+	const data = event.clipboardData;
+	const { selection } = view.state;
+	if (event.defaultPrevented || !data || !(selection instanceof BlockRangeSelection) || !view.hasFocus()) return;
+	if (event.target instanceof Node && view.dom.contains(event.target)) return;
+	const { dom, text } = view.serializeForClipboard(selection.content());
+	data.clearData();
+	data.setData('text/html', dom.innerHTML);
+	data.setData('text/plain', text);
+	event.preventDefault();
+	if (event.type === 'cut' && view.editable) view.dispatch(view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'));
+}
+
 export const blockRangePlugin = (options: BlockRangeOptions = {}) => blockRangeProse(setupOf(options));
 
 const blockRangeProse = (setup: Setup) => $prose(
@@ -550,6 +572,16 @@ const blockRangeProse = (setup: Setup) => $prose(
 			filterTransaction: (tr) => !(holdingBlocks && tr.selectionSet && !tr.docChanged && !(tr.selection instanceof BlockRangeSelection)),
 			props: {
 				decorations: blockDecorations,
+				// Blocks selected, and the browser's selection read back with nothing to have moved it (no press, no arrow): the
+				// blocks kept. A block drawn by its own view (a chart, a code block, a calculation) holds no caret, and the
+				// browser's is wherever focus left it (the page's first line, the menu closed with Esc): read, it let go of the
+				// blocks, and ⌘C copied that first line instead.
+				createSelectionBetween(view) {
+					const { selection } = view.state;
+					if (!(selection instanceof BlockRangeSelection)) return null;
+					const now = Date.now();
+					return now - pressedAt > 600 && now - movedAt > 600 ? selection : null;
+				},
 				// While blocks are selected, the browser's own selection of their text is not shown (the CSS).
 				attributes: (state): Record<string, string> => (state.selection instanceof BlockRangeSelection ? { class: 'pm-has-block-range' } : {}),
 				handleKeyDown(view, event) {
@@ -579,6 +611,7 @@ const blockRangeProse = (setup: Setup) => $prose(
 					mousedown(view, event) {
 						const { selection } = view.state;
 						pressedIn = false;
+						pressedAt = Date.now();
 						editableAgain();
 						if (!(selection instanceof BlockRangeSelection)) return false;
 						if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -633,7 +666,8 @@ const blockRangeProse = (setup: Setup) => $prose(
 					// A key right after a click is for where the click put the caret:
 					// the browser tells of that caret a moment later (selectionchange),
 					// so what it has is read first.
-					keydown(view) {
+					keydown(view, event) {
+						if (MOVING_KEYS.has(event.key)) movedAt = Date.now();
 						if (!view.composing) (view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
 						return false;
 					},
@@ -646,7 +680,18 @@ const blockRangeProse = (setup: Setup) => $prose(
 			},
 			view(editorView) {
 				const drag = new BlockRangeDrag(editorView, setup);
-				return { destroy: () => drag.destroy() };
+				const root = editorView.dom.ownerDocument;
+				const copy = (event: ClipboardEvent) => copyPastEditor(editorView, event);
+				// Capturing: ahead of what else on the page reads what the editor copied (paste-files.ts), on the way down.
+				root.addEventListener('copy', copy, true);
+				root.addEventListener('cut', copy, true);
+				return {
+					destroy: () => {
+						drag.destroy();
+						root.removeEventListener('copy', copy, true);
+						root.removeEventListener('cut', copy, true);
+					},
+				};
 			},
 		}),
 );

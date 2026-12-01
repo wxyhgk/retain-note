@@ -3,6 +3,8 @@ import { Slice, type Fragment } from '@milkdown/prose/model';
 import { TextSelection, type Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 
+import { placePasted } from './clipboard/fit.ts';
+
 /**
  * Text pasted that is more than text, for the article's editor (smart-paste.ts) and the AI's input alike: columns
  * between tabs (from a terminal, a sheet that gave no HTML) as a table; Markdown a chat app put on the clipboard as
@@ -63,6 +65,8 @@ export function pasteMarkdown(parse: Parse, view: EditorView, text: string): boo
 	if (!doc || typeof doc === 'string' || !doc.childCount) return false;
 	// One line of text joins the line it is pasted into.
 	const inline = doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph';
+	// In a table's cell or a heading: fitted there (clipboard/fit.ts).
+	if (placePasted(view, new Slice(doc.content, inline ? 1 : 0, inline ? 1 : 0))) return true;
 	view.dispatch((inline ? view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)) : blocksInPlace(view, doc.content)).scrollIntoView());
 	return true;
 }

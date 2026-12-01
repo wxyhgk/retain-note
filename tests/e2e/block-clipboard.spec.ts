@@ -1,0 +1,258 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+
+// Blocks copied and pasted from one place to another (docs/features/editor.md 复制和粘贴): what each copy puts on the
+// clipboard, and what a paste becomes where it lands (a table's cell, a heading, the middle of a line), as the matrix of
+// places and blocks was tried.
+
+test.beforeEach(() => resetFixture());
+
+const F = '```';
+const BLOCKS = `
+源段落：**源粗体** 和公式 $x^2$。
+
+## 源标题
+
+> 源引用第一段
+>
+> 源引用第二段
+
+<details>
+<summary>源折叠标题</summary>
+
+源折叠内容。
+
+</details>
+
+[源论文](./assets/paper.pdf)
+
+| 源表头甲 | 源表头乙 |
+| --- | --- |
+| 源格一 | 源格二 |
+| 源格三 | 源格四 |
+
+${F}energy
+源反应物 0
+TS1 12.3
+${F}
+
+视频上面一段。
+
+${F}video
+https://youtu.be/dQw4w9WgXcQ
+${F}
+
+<div class="columns">
+<div>
+
+源左栏
+
+</div>
+<div>
+
+源右栏
+
+</div>
+</div>
+
+目标段落左边右边。
+
+| 目标甲 | 目标乙 |
+| --- | --- |
+| 目标格左边右边 | 目标丁 |
+
+## 目标标题左边右边
+
+目标结尾。
+`;
+
+async function save(page: Page): Promise<string> {
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(saveStatus(page)).toHaveText('已保存');
+	return savedMarkdown();
+}
+
+/** What a copy (or a cut) put on the clipboard, every kind of it: ⌘C pressed (or `key`). */
+async function copied(page: Page, key = 'ControlOrMeta+c'): Promise<Record<string, string>> {
+	await page.evaluate(() => {
+		(window as { taken?: Record<string, string> | null }).taken = null;
+		const take = (event: Event) => {
+			const data = (event as ClipboardEvent).clipboardData!;
+			(window as { taken?: Record<string, string> | null }).taken = Object.fromEntries(data.types.map((type) => [type, data.getData(type)]));
+		};
+		window.addEventListener('copy', take, { once: true });
+		window.addEventListener('cut', take, { once: true });
+	});
+	await page.keyboard.press(key);
+	await expect.poll(() => page.evaluate(() => (window as { taken?: unknown }).taken != null)).toBe(true);
+	return page.evaluate(() => (window as { taken?: Record<string, string> }).taken!);
+}
+
+/** A paste as a browser makes one, of these kinds, where the focus is. */
+async function pasteHere(page: Page, data: Record<string, string>): Promise<void> {
+	await page.evaluate((data) => {
+		const clipboard = new DataTransfer();
+		for (const [type, value] of Object.entries(data)) clipboard.setData(type, value);
+		(document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+	}, data);
+}
+
+/** The caret between the two halves of `before` + `after` (one run of text). */
+async function caretBetween(page: Page, before: string, after: string): Promise<void> {
+	await editor(page).getByText(before + after).first().click();
+	await page.keyboard.press('End');
+	for (let i = 0; i < after.length; i++) await page.keyboard.press('ArrowLeft');
+}
+
+/** The block a handle is on selected by it (as one does to copy it), its menu closed. */
+async function selectByHandle(page: Page, block: ReturnType<Page['locator']>, at?: { x: number; y: number }): Promise<void> {
+	await block.scrollIntoViewIfNeeded();
+	await block.hover(at ? { position: at } : undefined);
+	// (Forced: over a video's player the handle is still the one pressed.)
+	await page.locator('.milkdown-block-handle .operation-item').last().click({ force: true });
+	await page.keyboard.press('Escape');
+}
+
+test.describe('copied', () => {
+	test.beforeEach(() => appendToFixture(BLOCKS));
+
+	test('a chart selected by its handle is what ⌘C copies, not the first line of the page', async ({ page }) => {
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).locator('.milkdown-code-block').filter({ hasText: '源反应物' }));
+		const data = await copied(page);
+		expect(data['text/plain']).toBe(`${F}energy\n源反应物 0\nTS1 12.3\n${F}\n`);
+		expect(data['text/plain']).not.toContain('开头段落');
+	});
+
+	test('a block copied whole is its Markdown as plain text; words from inside it are words', async ({ page }) => {
+		await openRetainNote(page);
+		await editor(page).getByText('源标题', { exact: true }).click();
+		await page.keyboard.press('Escape');
+		expect((await copied(page))['text/plain']).toBe('## 源标题\n');
+		await selectByHandle(page, editor(page).locator('p', { hasText: '源论文' }));
+		expect((await copied(page))['text/plain']).toBe('[源论文](./assets/paper.pdf)\n');
+		// Words from inside a heading: the words.
+		await editor(page).getByText('源标题', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Shift+ArrowLeft');
+		await page.keyboard.press('Shift+ArrowLeft');
+		expect((await copied(page))['text/plain']).toBe('标题');
+	});
+
+	test('cells selected as cells are lines of cells between tabs, as a sheet takes them', async ({ page }) => {
+		await openRetainNote(page);
+		await editor(page).getByText('源格一', { exact: true }).click();
+		await editor(page).getByText('源格四', { exact: true }).click({ modifiers: ['Shift'] });
+		await expect(editor(page).locator('.selectedCell')).toHaveCount(4);
+		expect((await copied(page))['text/plain']).toBe('源格一\t源格二\n源格三\t源格四');
+	});
+
+	test('a quote by the handle of its first line is the quote whole', async ({ page }) => {
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).getByText('源引用第一段', { exact: true }));
+		expect((await copied(page))['text/plain']).toBe('> 源引用第一段\n>\n> 源引用第二段\n');
+	});
+});
+
+test.describe('pasted', () => {
+	test.beforeEach(() => appendToFixture(BLOCKS));
+
+	test('a video copied and pasted is a video again, not a link to it', async ({ page }) => {
+		await openRetainNote(page);
+		// The line above it and it, selected as blocks (⇧↓ to the line's end, then the blocks): the video copied as its fence.
+		await editor(page).getByText('视频上面一段。', { exact: true }).click();
+		await page.keyboard.press('End');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown');
+		expect((await copied(page))['text/plain']).toContain(`${F}video\nhttps://youtu.be/dQw4w9WgXcQ\n${F}`);
+		// The video alone, as the editor copies it (its line its address): pasted, a video, not a link to that address.
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, {
+			'text/html': '<pre data-fenced-block="video_block" data-language="video" data-fence="`" data-pm-slice="0 0 []"><code>https://youtu.be/dQw4w9WgXcQ</code></pre>',
+			'text/plain': 'https://youtu.be/dQw4w9WgXcQ',
+		});
+		expect((await save(page)).match(/```video\nhttps:\/\/youtu\.be\/dQw4w9WgXcQ\n```/gu)).toHaveLength(2);
+	});
+
+	test('blocks pasted into a table’s cell are one line of words in it; the table is not split', async ({ page }) => {
+		await openRetainNote(page);
+		// A molecule (its source as code), a formula block (a formula in the line), two paragraphs (one under the other).
+		await caretBetween(page, '目标格左边', '右边');
+		await pasteHere(page, { 'text/plain': `${F}smiles\nCCO\n${F}\n\n$$\nE=mc^2\n$$\n\n第一段\n\n第二段` });
+		const saved = await save(page);
+		expect(saved).toContain('| 目标甲 | 目标乙 |\n| --- | --- |\n| 目标格左边`CCO`<br>$E=mc^2$<br>第一段<br>第二段右边 | 目标丁 |');
+		expect(saved).not.toMatch(/^\| +\| +\|$/mu);
+	});
+
+	test('blocks pasted in a heading go under it, the heading whole; words go into it', async ({ page }) => {
+		await openRetainNote(page);
+		await caretBetween(page, '目标标题左边', '右边');
+		await pasteHere(page, { 'text/plain': '第一段\n\n- 一项' });
+		let saved = await save(page);
+		expect(saved).toContain('## 目标标题左边右边\n\n第一段\n\n- 一项\n');
+		await caretBetween(page, '目标标题左边', '右边');
+		await pasteHere(page, { 'text/plain': '插进来的字' });
+		saved = await save(page);
+		expect(saved).toContain('## 目标标题左边插进来的字右边\n');
+	});
+
+	test('Markdown pasted in the middle of a line: its heading stays a heading, the rest of the line is not in its formula', async ({ page }) => {
+		await openRetainNote(page);
+		await caretBetween(page, '目标段落左边', '右边。');
+		await pasteHere(page, { 'text/plain': '## 贴进来的标题\n\n$$\nE=mc^2\n$$' });
+		expect(await save(page)).toContain('目标段落左边\n\n## 贴进来的标题\n\n$$\nE=mc^2\n$$\n\n右边。\n');
+	});
+
+	test('a page’s HTML beginning with code pasted in a line: the code stays a code block', async ({ page }) => {
+		await openRetainNote(page);
+		await caretBetween(page, '目标段落左边', '右边。');
+		await pasteHere(page, { 'text/html': '<div><pre><code>print(1)</code></pre></div><p>说明文字</p>', 'text/plain': 'print(1)\n说明文字' });
+		const saved = await save(page);
+		expect(saved).toMatch(/目标段落左边\n\n```\nprint\(1\)\n```\n\n说明文字右边。\n/u);
+	});
+
+	test('a block of a column copied and pasted on a line of its own: its words, nothing broken', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).getByText('源左栏', { exact: true }));
+		const data = await copied(page);
+		expect(data['text/html']).toContain('class="column"');
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		expect(await save(page)).toMatch(/目标结尾。\n\n源左栏\n$/u);
+		expect(errors).toEqual([]);
+	});
+
+	test('a table copied and pasted is written as it was: no alignment added, not padded', async ({ page }) => {
+		await openRetainNote(page);
+		await editor(page).getByText('源格一', { exact: true }).click();
+		const data = await copied(page);
+		await editor(page).getByText('目标结尾。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		expect(await save(page)).toMatch(/目标结尾。\n\n\| 源表头甲 \| 源表头乙 \|\n\| --- \| --- \|\n\| 源格一 \| 源格二 \|\n\| 源格三 \| 源格四 \|\n$/u);
+	});
+});
+
+test('cells from a sheet pasted into the AI’s input: a table, not also the picture the sheet gives with them', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	const input = page.locator('#side-ai .ai-input .ProseMirror');
+	await input.click();
+	await page.evaluate(() => {
+		const clipboard = new DataTransfer();
+		clipboard.setData('text/html', '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table><tr><td>E甲</td><td>E乙</td></tr><tr><td>E丙</td><td>E丁</td></tr></table></body></html>');
+		clipboard.setData('text/plain', 'E甲\tE乙\nE丙\tE丁\n');
+		clipboard.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'image.png', { type: 'image/png' }));
+		document.querySelector('#side-ai .ai-input .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+	});
+	await expect(input.locator('table')).toHaveCount(1);
+	await page.waitForTimeout(500);
+	await expect(page.locator('#side-ai .ai-picture-chip')).toHaveCount(0);
+});

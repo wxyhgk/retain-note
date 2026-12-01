@@ -572,7 +572,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			actions.paste(words);
 			return true;
 		}
-		const given = filesIn(transfer);
+		// Cells copied from a sheet (Excel gives a picture of them too): the cells, as an article takes them, not the picture.
+		const html = transfer.getData('text/html');
+		const cells = /<table[\s>]/iu.test(html) && !/<img[\s>]/iu.test(html);
+		const given = cells ? [] : filesIn(transfer);
 		if (!given.length) return false;
 		void actions.addFiles(given);
 		// A picture copied with words (from a page): the words pasted too.

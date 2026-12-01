@@ -15,6 +15,7 @@ import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
 import { pasteShapedText } from '@blog/editor-kit/text-paste.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
+import { pasteFitPlugins } from '@blog/editor-kit/clipboard/fit.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { formulaTakesEnter, inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
@@ -137,7 +138,7 @@ export async function createPromptEditor(root: HTMLElement, host: PromptEditorHo
 	}));
 	// Read as articles are (@blog/editor-kit/syntax.ts): what is written here reads as it will in the answer and the page.
 	// A table or code pasted: the caret on after it, as in articles (caret-past-pasted.ts).
-	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(caretPastPastedBlocksPlugin).use(told);
+	crepe.editor.use(inlineMathPlugins).use(displayMathPlugins).use(syntaxPlugins).use(tableBreaksRemark).use(caretPastPastedBlocksPlugin).use(pasteFitPlugins).use(told);
 	// The plugins' blocks it takes (a molecule), as the article's editor is given them.
 	for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
 	crepe.editor.config((ctx) => {
