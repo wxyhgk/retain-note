@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
-import { laidOut, rowKey, turnOf, turnsEnded } from '../src/retainnote/ai/panel/turn-layout.ts';
+import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded } from '../src/retainnote/ai/panel/turn-layout.ts';
 import { cacheHitPercent, costText, durationText, perSecond, shortTokens, wholeTokens } from '../src/retainnote/ai/panel/turn-words.ts';
 import { addTurnUsage } from '../packages/agents/usage-meter.mjs';
 
@@ -12,27 +12,25 @@ const said = (id: string): ConversationItem => ({ kind: 'message', id, text: id 
 const thought = (id: string): ConversationItem => ({ kind: 'thought', id, text: id });
 const read = (id: string): ConversationItem => ({ kind: 'tool', id, title: id, toolKind: 'read', status: 'completed', content: [], locations: [], rawInput: null, output: '', exitCode: null });
 const artifact = (id: string): ConversationItem => ({ kind: 'attachment', id, name: id, size: 12 });
-const shape = (rows: ReturnType<typeof laidOut>) => rows.map((row) => ('work' in row ? `work:${row.work.map((item) => item.id).join(',')}` : 'item' in row ? row.item.id : 'head' in row ? `head:${row.head.id}:${row.head.foldable ? (row.head.open ? 'open' : 'folded') : 'fixed'}` : `switched:${row.switched.agent}/${row.switched.model}`));
+/** reply:<head>:<open|folded|fixed|-><items> */
+const shape = (rows: ReturnType<typeof laidOut>) =>
+	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : `switched:${row.switched.agent}/${row.switched.model}`));
 
-test('a finished turn with work: a row over it, folding it to its answer (its work, and what it said between the steps, folded with it); done ones folded till opened; the author’s choice kept', () => {
+test('a turn with work: one reply, its steps and the words between them on its timeline, its answer after; the latest open, those before folded (codeg’s rounds); the author’s choice kept', () => {
 	const items = [user('u1', done()), thought('t1'), said('m1'), read('r1'), said('m2'), user('u2', done()), read('r2'), said('m3')];
-	assert.deepEqual(shape(laidOut(items)), ['u1', 'head:u1:folded', 'm2', 'u2', 'head:u2:folded', 'm3']);
-	assert.deepEqual(shape(laidOut(items, (id) => id === 'u1')), ['u1', 'head:u1:open', 'work:t1', 'm1', 'work:r1', 'm2', 'u2', 'head:u2:folded', 'm3']);
-	assert.equal(rowKey(laidOut(items)[1]!), 'head:u1');
+	assert.deepEqual(shape(laidOut(items)), ['u1', 'reply:u1:folded[t1,m1,r1]', 'm2', 'u2', 'reply:u2:open[r2]', 'm3']);
+	assert.deepEqual(shape(laidOut(items, (id) => id === 'u1')), ['u1', 'reply:u1:open[t1,m1,r1]', 'm2', 'u2', 'reply:u2:folded[r2]', 'm3']);
+	assert.equal(rowKey(laidOut(items)[1]!), 'reply:u1');
+	// Folded: found in its reply, which says so.
+	assert.deepEqual(rowOfItem(laidOut(items), 'm1'), { index: 1, folded: 'u1' });
+	assert.deepEqual(rowOfItem(laidOut(items), 'r2'), { index: 4, folded: null });
 });
 
-test('a turn’s row counts its steps and those that failed (not a command that only exited 1, nor one the author would not allow)', () => {
-	const failed = (id: string, extra: Partial<Extract<ConversationItem, { kind: 'tool' }>> = {}): ConversationItem => ({ ...(read(id) as Extract<ConversationItem, { kind: 'tool' }>), toolKind: 'execute', status: 'failed', ...extra });
-	const exited = failed('x', { exitCode: 1 });
-	const refused = failed('no');
-	const asked: ConversationItem = { kind: 'permission', id: 'p', title: 'rm', toolCallId: 'no', options: [{ optionId: 'n', name: 'No', kind: 'reject_once' }], chosen: 'n' };
-	const rows = laidOut([user('u1', done()), read('r1'), failed('f'), exited, refused, asked, said('m')]);
-	const head = rows.find((row) => 'head' in row);
-	assert.ok(head && 'head' in head);
-	assert.equal(head.head.steps, 4);
-	assert.equal(head.head.failed, 1);
-	// Folded: the leave it asked, answered, folded with its steps.
-	assert.deepEqual(shape(rows), ['u1', 'head:u1:folded', 'm']);
+test('a turn going on: all of it on its timeline (its last words may be one more step), open, foldable; before its first step, its words as they are', () => {
+	const going = [user('u1', { startedAt: 0 }), said('m0'), read('r1'), said('m1')];
+	assert.deepEqual(shape(laidOut(going)), ['u1', 'reply:u1:open[m0,r1,m1]']);
+	assert.equal(laidOut(going).some((row) => 'reply' in row && row.reply.head?.live && row.reply.head.foldable), true);
+	assert.deepEqual(shape(laidOut([user('u1', { startedAt: 0 }), said('m0')])), ['u1', 'm0']);
 });
 
 test('generated files sit under the final answer and stay visible without an answer', () => {
@@ -48,20 +46,15 @@ test('generated files sit under the final answer and stay visible without an ans
 	assert.deepEqual(answer.attachments, files);
 });
 
-test('turns stopped or failed open till folded; not folded: going on, something said in between after its work began; none over a turn with no work, nor one not kept (its stretches each a line of its own)', () => {
-	const going = [user('u1', { startedAt: 0 }), read('r1')];
-	assert.deepEqual(shape(laidOut(going, () => false)), ['u1', 'work:r1']);
-	const stopped = [user('u1', done({ ended: 'stopped' })), read('r1'), user('u2', done({ ended: 'failed' })), read('r2'), user('u3', done()), read('r3'), user('s', undefined, true), read('r4'), said('m')];
-	assert.deepEqual(shape(laidOut(stopped)), ['u1', 'head:u1:open', 'work:r1', 'u2', 'head:u2:open', 'work:r2', 'u3', 'head:u3:fixed', 'work:r3', 's', 'work:r4', 'm']);
-	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'head:u1:folded', 'u2', 'head:u2:folded', 'u3', 'head:u3:fixed', 'work:r3', 's', 'work:r4', 'm']);
-	// Said in between before its work began: folded as any.
-	assert.deepEqual(shape(laidOut([user('u1', done()), user('s', undefined, true), read('r1'), said('m')], () => false)), ['u1', 'head:u1:folded', 's', 'm']);
+test('not foldable: nothing after its steps (stopped on a step: only the capsule would be left), something said in between; a turn of before turns were kept, its capsule with no record; the leave asked after the last step on its timeline', () => {
+	const stopped = [user('u1', done({ ended: 'stopped' })), read('r1'), user('u2', done()), read('r2'), user('s', undefined, true), read('r3'), said('m')];
+	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'reply:u1:fixed[r1]', 'u2', 'reply:u2:fixed[r2]', 's', 'reply:-[r3]', 'm']);
 	const plain = [user('u1', done()), said('m1'), user('u2'), read('r1'), said('m2')];
-	const rows = laidOut(plain, () => false);
-	assert.deepEqual(shape(rows), ['u1', 'm1', 'u2', 'work:r1', 'm2']);
-	// A turn not kept: its stretch a line of its own (loose); a turn kept, its steps as they are.
-	assert.equal(rows.some((row) => 'work' in row && row.loose), true);
-	assert.equal(laidOut(going).some((row) => 'work' in row && row.loose), false);
+	const rows = laidOut(plain);
+	assert.deepEqual(shape(rows), ['u1', 'm1', 'u2', 'reply:u2:open[r1]', 'm2']);
+	assert.equal(rows.some((row) => 'reply' in row && row.reply.head?.turn === null), true);
+	const asked: ConversationItem = { kind: 'permission', id: 'p', title: 'rm', toolCallId: 'r1', options: [{ optionId: 'n', name: 'No', kind: 'reject_once' }], chosen: 'n' };
+	assert.deepEqual(shape(laidOut([user('u1', done()), read('r1'), asked, said('m')])), ['u1', 'reply:u1:open[r1,p]', 'm']);
 });
 
 test('a line where the AI or its model changed from the turn before; none for the first, nor beside a turn not kept', () => {

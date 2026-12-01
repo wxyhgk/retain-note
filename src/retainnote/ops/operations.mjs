@@ -6,6 +6,7 @@ const slug = { type: 'string', description: '页面的文件夹名（blog/<文�
 /** A row's values, when the page above is a database. */
 const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
 const text = (description) => ({ type: 'string', description });
+export const LIST_PAGE_FIELDS = ['slug', 'title', 'description', 'parent', 'order', 'draft', 'kind', 'tags', 'address', 'type', 'database', 'icon', 'untitled', 'pubDate', 'modified'];
 
 /**
  * @typedef {object} Operation
@@ -21,13 +22,15 @@ const text = (description) => ({ type: 'string', description });
 export const OPERATIONS = [
 	{
 		name: 'list_pages',
-		description: '列出页面：文件夹名、标题、上级（parent）、顺序（order）、是不是草稿、类型、标签、网址。可以只要某个上级下面的（parent，顶层用空字符串）、某种类型的（kind）、草稿或已发布的（draft）。', // i18n-ignore: for the AI
+		description: '按标题列出页面，包括文件夹名、标题、简介等。可按上级、类型和草稿状态筛选。浏览目录时可用 limit 限制条数，并用 fields 只取 slug、title、description。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				parent: text('只要这个页面（文件夹名）下面的；空字符串是顶层的'), // i18n-ignore: for the AI
 				kind: { type: 'string', enum: ['post', 'wiki'], description: '只要博客文章（post）或知识库（wiki）' }, // i18n-ignore: for the AI
 				draft: { type: 'boolean', description: 'true 只要草稿，false 只要已发布的' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, description: '最多返回多少页' }, // i18n-ignore: for the AI
+				fields: { type: 'array', minItems: 1, items: { type: 'string', enum: LIST_PAGE_FIELDS }, description: '每页要返回的字段，例如 slug,title,description' }, // i18n-ignore: for the AI
 			},
 		},
 		run: (ops, args) => ops.listPages(args),

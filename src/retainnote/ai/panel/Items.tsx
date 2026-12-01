@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
-import { BellRing, Brain, ChevronDown, ChevronRight, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { BellRing, ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -11,22 +11,17 @@ import { canPreviewChatFile, openChatFilePreview } from '../../files/file-previe
 import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
-import { commandOf, lasted, thoughtTook, tookOf } from './tool-words';
-import { ThinkingWindow } from './ThinkingWindow';
+import { commandOf, tookOf } from './tool-words';
 import { Act, Markdown, PageChip, useItems, type ToolItem } from './item-base';
 import { Permission, Question } from './AskingItems';
 import { Changes } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
-import { Plan, Subagents, Tool } from './ToolItems';
+import { Plan, Subagents } from './ToolItems';
 import { pasteLabel } from './paste-label.ts';
 import { RetryNotice } from './RetryNotice';
 import { modelName } from './model-vendors';
-import { useFollowEnd } from './follow-end';
 import { SHOWN, tallEnoughToFold } from './fold';
-import { thoughtLine } from './live-title';
 import { useArrivedReveal, usePacedText } from './paced-text';
-import { Shimmer } from './Shimmer';
-import { useScrollEdges } from './use-scroll-edges';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
 import { AnswerDetails } from './TurnChrome';
@@ -247,7 +242,11 @@ const JUST_NOW = 8000;
 const justNow = (conversation: { state?: string; updated?: string } | null | undefined): boolean =>
 	Boolean(conversation) && (conversation!.state === 'running' || Date.now() - Date.parse(conversation!.updated ?? '') < JUST_NOW);
 
-function Message({ item, last, latest, asides, turn, worked }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean }) {
+/**
+ * What the AI said. `rail`: words it said between its steps, on its turn's timeline (activity/rows.tsx NoteRow): the
+ * words only, its actions under its answer.
+ */
+function Message({ item, last, latest, asides, turn, worked, rail = false }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; rail?: boolean }) {
 	const { actions, conversation } = useItems();
 	const streaming = last && conversation?.state === 'running';
 	// Many words come at once (a model that sends its answer in large pieces): shown a slice at a time, not in a jump.
@@ -262,9 +261,9 @@ function Message({ item, last, latest, asides, turn, worked }: { item: Extract<C
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
 	return (
 		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
-		<div className={`ai-answer${latest ? ' is-latest' : ''}`} data-item={item.id}>
+		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}`} data-item={item.id}>
 			<Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} />
-			{whole && (
+			{whole && !rail && (
 				<div className="ai-message-actions">
 					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
 					{/* The whole turn's answer, its pieces between the steps too. */}
@@ -343,57 +342,6 @@ function Opinion({ aside }: { aside: AsideRecord }) {
 	);
 }
 
-/**
- * A thought, as a row of the steps: its icon, 思考了 12 秒 (how long, when that was kept; before, 思考 and what it was
- * about, quieter); opened, all of it as Markdown, in a box of a height of its own. While it is written: 正在思考, a
- * light passing over it, and under it a window of its latest lines (ThinkingWindow.tsx, after Open Vetta's
- * LiveThinkingView, Apache-2.0).
- *
- * The box opened after DeepSeek Harness's ReasoningRow (MIT, Copyright (c) 2026 DeepSeek): packages/client/ui-chat/src/
- * client/chat/ReasoningRow.tsx and its CSS. See THIRD_PARTY_NOTICES.md.
- */
-function Thought({ item, last }: { item: Extract<ConversationItem, { kind: 'thought' }>; last: boolean }) {
-	const { conversation } = useItems();
-	const thinking = last && conversation?.state === 'running';
-	const [open, setOpen] = useState(false);
-	const took = thoughtTook(item);
-	const title = thinking ? t('正在思考') : took !== null ? t('思考了 {time}', { time: lasted(took) }) : t('思考');
-	// Before how long it thought was kept: what it was about, beside it.
-	const line = !thinking && took === null && !open ? thoughtLine(item.text, false) : '';
-	return (
-		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-thought${thinking ? ' is-going' : ''}${open ? ' is-open' : ''}`} data-thought={item.id}>
-				<CollapsibleTrigger asChild>
-					<button type="button" className="ai-thought-head" title={open ? t('收起思考') : t('展开思考')}>
-						<span className="ai-thought-icon">
-							<Brain aria-hidden />
-						</span>
-						<Shimmer className="ai-thought-title" text={title} active={thinking} />
-						{line && <span className="ai-thought-line">{line}</span>}
-						<ChevronRight className="ai-thought-more" aria-hidden />
-					</button>
-				</CollapsibleTrigger>
-				{thinking && !open && <ThinkingWindow text={item.text} />}
-				<CollapsibleContent>
-					<ThoughtText text={item.text} thinking={thinking} />
-				</CollapsibleContent>
-			</div>
-		</Collapsible>
-	);
-}
-
-/** A thought opened: as Markdown, a height of its own; at its end as it is written, unless scrolled up in. */
-function ThoughtText({ text, thinking }: { text: string; thinking: boolean }) {
-	const box = useRef<HTMLDivElement>(null);
-	useFollowEnd(box, thinking);
-	useScrollEdges(box);
-	return (
-		<div ref={box} className="ai-thought-text">
-			<Markdown className="ai-thought-markdown" text={text} />
-		</div>
-	);
-}
-
 /** Its context compacted: a line across; the summary it keeps of what was said before, opened from it. */
 function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compaction' }> }) {
 	const statuses: Partial<Record<string, string>> = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') };
@@ -442,7 +390,7 @@ export function SettingsFix({ agent }: { agent?: string }) {
 	const card = settingsCardOf(agent ?? conversation?.agent.id);
 	return (
 		<button type="button" className="ai-status-fix" onClick={() => actions.openModels(card)}>
-			{t('模型和账号')}
+			{t('设置 › AI')}
 		</button>
 	);
 }
@@ -502,25 +450,27 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
 /**
  * What an item needs of the others: whether it is the last; a leave asked, the tool call it is for; an error, the
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
- * back to before (`goBack`); a tool call, whether the author would not allow it (`refused`).
+ * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; refused?: boolean } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
-	const at = item.kind === 'error' || item.kind === 'notice' ? items.indexOf(item) : -1;
+	const at = item.kind === 'error' || item.kind === 'notice' ? items.findIndex((entry) => entry.id === item.id) : -1;
 	const before = item.kind === 'error' ? items[at - 1] : undefined;
 	const inCard = item.kind === 'notice' && toldWith(item) && items[at + 1]?.kind === 'error';
 	// What a turn changed (of the notes, of the memory), listed after it, is not what it ended with (its error's buttons,
 	// 继续 after a stop, stay).
+	// By id, not by the object: an item changed (a thought, an answer coming bit by bit) is a new object each time, and
+	// drawn from a list a moment older it was not `===` the latest's end, `last` flipping off and on with each bit: the
+	// thought's window (ThinkingWindow) taken away and drawn again, blinking, at each.
 	const end = items.findLast((entry) => entry.kind !== 'changes' && entry.kind !== 'remembered' && entry.kind !== 'notified');
-	const goBack = item.kind === 'error' && item.refused && end === item ? refusedSince(at, items) : undefined;
+	const isEnd = end !== undefined && end.id === item.id;
+	const goBack = item.kind === 'error' && item.refused && isEnd ? refusedSince(at, items) : undefined;
 	// The latest answer: its actions shown always (the others', on hover).
-	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message') === item;
+	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message')?.id === item.id;
 	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
 	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
-	// A tool call the author would not allow (its leave asked, answered no): said so, not as a failure.
-	const refused = item.kind === 'tool' && item.status === 'failed' && items.some((entry) => entry.kind === 'permission' && entry.toolCallId === item.id && entry.options.find((option) => option.optionId === entry.chosen)?.kind.startsWith('reject'));
-	return { item, last: end === item, ...(refused ? { refused } : {}), ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -606,20 +556,21 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	);
 }
 
-/** An item of the conversation as the panel shows it (a stretch of work is shown by its row, WorkRow). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, refused }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; refused?: boolean }) {
+/** An item of the conversation as the panel shows it (a turn's work is shown by its reply's timeline, activity/). */
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, rail }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; rail?: boolean }) {
 	const { actions } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} rail={rail ?? false} />;
 		case 'attachment':
 			return <Attachment item={item} />;
+		// Thoughts and tool calls are rows of their turn's timeline (activity/ActivityTimeline.tsx).
 		case 'thought':
-			return <Thought item={item} last={last} />;
+			return null;
 		case 'tool':
-			return item.subagents ? <Subagents item={item} /> : <Tool item={item} refused={refused ?? false} />;
+			return item.subagents ? <Subagents item={item} /> : null;
 		case 'plan':
 			return <Plan item={item} />;
 		case 'permission':

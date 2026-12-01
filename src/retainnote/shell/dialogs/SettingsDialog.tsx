@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plug, Puzzle, Search, Settings2, Sparkles, Stethoscope, WandSparkles, type LucideIcon } from 'lucide-react';
+import { Bug, FileSearch, HardDrive, KeyRound, Search } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -11,8 +11,8 @@ import { openMemory } from './ask';
 import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
 import { ModelsSettings, type ModelsHost } from './ModelsSettings';
-import { FileOpenSettings } from './FileOpenSettings';
-import { EditingSettings } from './EditingSettings';
+import { FileOpenSettings, IN_RETAINNOTE } from './FileOpenSettings';
+import { ALWAYS_TYPED, EditingSettings } from './EditingSettings';
 import { ErrorsSettings } from './ErrorsSettings';
 import { FilesCheckSettings } from './FilesCheckSettings';
 import { MemorySwitches } from './MemorySwitches';
@@ -23,8 +23,8 @@ import { LocaleSettings } from './LocaleSettings';
 import { NotionSettings } from './NotionSettings';
 import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
-import { CardLine, Fold, PointedCard, SettingsCard, SettingsTabs, usePointed, type Pointed } from './settings-parts';
-import { findCards, pageInfo, PAGES, placeOf, type SettingsCardEntry, type SettingsPage, type SettingsSection } from './settings-registry';
+import { Fold, Hint, PointedCard, SettingsCard, SettingsTabs, StateIcon, usePointed, type Pointed } from './settings-parts';
+import { cardIcon, findCards, PAGE_ICONS, pageInfo, PAGES, placeOf, type SettingsCardEntry, type SettingsPage, type SettingsSection } from './settings-registry';
 
 export type { SettingsSection } from './settings-registry';
 
@@ -35,8 +35,6 @@ export type { SettingsSection } from './settings-registry';
  * the AI page (and asked to run a login in the terminal).
  */
 export type SettingsAsk = { section: SettingsSection; plugins: PluginsHost | null; models?: ModelsHost | null; why?: string; done?(settings: AiSettingsShown | null): void; card?: string; begin?: boolean };
-
-const ICONS: Record<SettingsPage, LucideIcon> = { general: Settings2, ai: Sparkles, auto: WandSparkles, connect: Plug, plugins: Puzzle, upkeep: Stethoscope };
 
 /**
  * The card pointed at (`data-settings-card`: where an error said the fix is, 去设置, or what the search found), scrolled to
@@ -107,6 +105,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 		setPointed(null);
 	};
 	const info = pageInfo(page);
+	const PageIcon = PAGE_ICONS[page];
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && close()}>
@@ -158,12 +157,13 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 									role="option"
 									aria-selected={index === active}
 									data-settings-result={entry.id}
-									className={cn('grid gap-px rounded-sm px-2 py-1.5 text-left transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)', index === active && 'bg-accent hover:bg-accent')}
+									className={cn('flex h-8 items-center gap-2 rounded-sm px-2 text-left transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)', index === active && 'bg-accent hover:bg-accent')}
 									onMouseEnter={() => setActive(index)}
 									onClick={() => goTo(entry)}
 								>
-									<span className="truncate text-(length:--retainnote-fs-ui) text-foreground">{entry.label}</span>
-									<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground">{pageInfo(entry.page).label}</span>
+									<entry.icon aria-hidden className="size-(--retainnote-icon-sm) flex-none text-muted-foreground" />
+									<span className="min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) text-foreground">{entry.label}</span>
+									<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{pageInfo(entry.page).label}</span>
 								</button>
 							))}
 							{!found.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
@@ -171,7 +171,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					) : (
 						<div className="flex min-h-0 flex-1 flex-col gap-0.5">
 							{PAGES.map((each) => {
-								const Icon = ICONS[each];
+								const Icon = PAGE_ICONS[each];
 								return (
 									<button
 										key={each}
@@ -186,7 +186,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 										)}
 										onClick={() => show(each)}
 									>
-										<Icon aria-hidden className="size-3.5 text-muted-foreground" />
+										<Icon aria-hidden className={cn('size-(--retainnote-icon-md) text-muted-foreground', each === page && 'text-foreground')} />
 										{pageInfo(each).label}
 									</button>
 								);
@@ -195,13 +195,14 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					)}
 				</nav>
 				{/* The AI page is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
-				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-9 pb-10', page === 'ai' ? 'px-6' : 'px-8 sm:px-14')}>
+				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
 					<div className={cn('mx-auto grid gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
-						<header className="grid gap-1.5 border-b border-border pr-6 pb-5">
+						{/* The page's name, what it is in ⓘ beside it (and told to a screen reader), not a line under it. */}
+						<header className="flex items-center gap-2 pr-6">
+							<PageIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
 							<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
-							<DialogDescription className="truncate text-(length:--retainnote-fs-caption) leading-normal" title={info.description}>
-								{info.description}
-							</DialogDescription>
+							<Hint text={info.description} />
+							<DialogDescription className="sr-only">{info.description}</DialogDescription>
 						</header>
 						<PointedCard value={pointed}>
 							{page === 'general' && <GeneralPage />}
@@ -249,20 +250,40 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 /** 通用: 语言 in a line; 外观; 编辑; 打开文件 under 更多. */
 function GeneralPage() {
 	return (
-		<div className="grid gap-6">
+		<div className="grid gap-8">
 			<SettingsCard id="locale">
 				<LocaleSettings />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="theme" title={t('外观')} about={t('亮色、暗色，或者跟着系统变（博客的页面也一样），和正文字号。存在这个浏览器里，马上生效')}>
+			<SettingsCard id="theme" icon={cardIcon('theme')} title={t('外观')} about={t('亮色、暗色，或者跟着系统变（博客的页面也一样），和正文字号。存在这个浏览器里，马上生效')}>
 				<ThemeSettings />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="editing" title={t('编辑')} about={t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效')}>
+			<SettingsCard
+				id="editing"
+				icon={cardIcon('editing')}
+				title={t('编辑')}
+				about={
+					<>
+						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效')}
+						<br />
+						{ALWAYS_TYPED()}
+					</>
+				}
+			>
 				<EditingSettings />
 			</SettingsCard>
 			<Fold id="general-more" label={t('更多')} cards={['files']}>
-				<SettingsCard id="files" title={t('打开文件')} about={t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 RetainNote 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效')}>
+				<SettingsCard
+					id="files"
+					icon={cardIcon('files')}
+					title={t('打开文件')}
+					about={
+						<>
+							{t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 RetainNote 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效')}
+							<br />
+							{IN_RETAINNOTE()}
+						</>
+					}
+				>
 					<FileOpenSettings />
 				</SettingsCard>
 			</Fold>
@@ -281,17 +302,25 @@ function CheapModelNote({ onKey }: { onKey(): void }) {
 		tidyShown().then(setShown, () => {});
 	}, []);
 	if (!shown) return <p className="min-h-9" />;
+	const local = shown.why === 'not-local';
 	return (
-		<div id="settings-cheap-model" data-ready={shown.model ? 'true' : 'false'} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-3 py-2 text-(length:--retainnote-fs-caption) leading-normal', shown.model ? 'bg-(--retainnote-card) text-muted-foreground' : 'border border-dashed border-border text-foreground')}>
-			<span className="min-w-0 flex-1">
-				{shown.model
-					? t('下面这些都用 {service} 的 {model}（便宜的模型），来自你给 Claude Code 或 pi 填的 DeepSeek key。', { service: shown.model.service, model: shown.model.model })
-					: shown.why === 'not-local'
-						? t('测试服务器只问本机的模型，不会去问真的服务。')
-						: t('下面这些要先有便宜的模型：在「AI」里给 Claude Code 或 pi 填上 DeepSeek 的 API key（只登录 DeepSeek 账号不算）。没有就都不做。')}
+		<div id="settings-cheap-model" data-ready={shown.model ? 'true' : 'false'} className={cn('flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-1.5 text-(length:--retainnote-fs-caption) leading-normal', shown.model ? 'border-border bg-(--retainnote-card) text-muted-foreground' : 'border-dashed border-border text-foreground')}>
+			<StateIcon tone={shown.model ? 'ok' : local ? 'off' : 'todo'} />
+			<span className="min-w-0 flex-1 truncate">
+				{shown.model ? t('便宜的模型：{service} · {model}', { service: shown.model.service, model: shown.model.model }) : local ? t('测试服务器只问本机的模型') : t('还没有便宜的模型')}
 			</span>
-			{!shown.model && shown.why !== 'not-local' && (
-				<Button id="settings-cheap-model-go" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-(length:--retainnote-fs-caption)" onClick={onKey}>
+			<Hint
+				text={
+					shown.model
+						? t('下面这些都用 {service} 的 {model}（便宜的模型），来自你给 Claude Code 或 pi 填的 DeepSeek key。', { service: shown.model.service, model: shown.model.model })
+						: local
+							? t('测试服务器只问本机的模型，不会去问真的服务。')
+							: t('下面这些要先有便宜的模型：在「AI」里给 Claude Code 或 pi 填上 DeepSeek 的 API key（只登录 DeepSeek 账号不算）。没有就都不做。')
+				}
+			/>
+			{!shown.model && !local && (
+				<Button id="settings-cheap-model-go" type="button" variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-(length:--retainnote-fs-caption)" onClick={onKey}>
+					<KeyRound aria-hidden className="size-(--retainnote-icon-sm)" />
 					{t('去填 key')}
 				</Button>
 			)}
@@ -302,17 +331,15 @@ function CheapModelNote({ onKey }: { onKey(): void }) {
 /** 自动帮你做: what the cheap model is (or that there is none); 记忆's switches and 管理记忆…, 对话整理, 每天简报, 论文推荐. */
 function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): void }) {
 	return (
-		<div className="grid gap-6">
+		<div className="grid gap-8">
 			<CheapModelNote onKey={onKey} />
-			<SettingsCard id="ai-memory" title={t('记忆')} about={t('AI 跨对话记住的东西：你的偏好、项目做到哪、试出来的经验。只在这台电脑上。')}>
+			<SettingsCard id="ai-memory" icon={cardIcon('ai-memory')} title={t('记忆')} about={t('AI 跨对话记住的东西：你的偏好、项目做到哪、试出来的经验。只在这台电脑上。')}>
 				<MemorySwitches onManage={onManageMemory} />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="ai-chats" title={t('对话整理')} about={t('AI 面板的对话停下后，起个认得出的标题、放进合适的文件夹；30 天没动的归档。AI 做的都标着、能撤销，你自己改的名字和放的位置从不动。')}>
+			<SettingsCard id="ai-chats" icon={cardIcon('ai-chats')} title={t('对话整理')} about={t('AI 面板的对话停下后，起个认得出的标题、放进合适的文件夹；30 天没动的归档。AI 做的都标着、能撤销，你自己改的名字和放的位置从不动。')}>
 				<ChatTidySettings />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="ai-brief" title={t('每天简报和论文推荐')} about={t('每天早上一份简报（昨天做了什么、今天要注意的），和按你关心的方向从 arXiv 找来的新论文；你不在电脑前时发到手机上。只根据你的对话、计算、记忆和笔记写。')}>
+			<SettingsCard id="ai-brief" icon={cardIcon('ai-brief')} title={t('简报和论文推荐')} about={t('每天早上一份简报（昨天做了什么、今天要注意的），和按你关心的方向从 arXiv 找来的新论文；你不在电脑前时发到手机上。只根据你的对话、计算、记忆和笔记写。')}>
 				<BriefSettings />
 			</SettingsCard>
 		</div>
@@ -322,16 +349,14 @@ function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): 
 /** 连接: QQ and what is told there, other devices, Notion. */
 function ConnectPage() {
 	return (
-		<div className="grid gap-6">
-			<SettingsCard id="reach" title={t('QQ 和主动消息')} about={t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ；在 QQ 里也能回它、和 AI 说话。')}>
+		<div className="grid gap-8">
+			<SettingsCard id="reach" icon={cardIcon('reach')} title={t('QQ 和主动消息')} about={t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ；在 QQ 里也能回它、和 AI 说话。')}>
 				<ReachSettings />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="remote" title={t('其他设备访问')} about={t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 RetainNote：页面、AI、终端都在 Mac 上跑。默认关着')}>
+			<SettingsCard id="remote" icon={cardIcon('remote')} title={t('其他设备访问')} about={t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 RetainNote：页面、AI、终端都在 Mac 上跑。默认关着')}>
 				<RemoteSettings />
 			</SettingsCard>
-			<CardLine />
-			<SettingsCard id="notion" title="Notion" about={t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上。')}>
+			<SettingsCard id="notion" icon={cardIcon('notion')} title="Notion" about={t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上。')}>
 				<NotionSettings />
 			</SettingsCard>
 		</div>
@@ -360,13 +385,14 @@ function UpkeepPage({ onClose }: { onClose(): void }) {
 				label={t('诊断')}
 				shown={tab}
 				onShow={setTab}
+				end={<Hint key={tab} text={about[tab]} />}
 				tabs={[
-					{ id: 'upkeep-files', label: t('文件检查') },
-					{ id: 'upkeep-storage', label: t('存储占用') },
-					{ id: 'upkeep-errors', label: t('出错记录') },
+					{ id: 'upkeep-files', label: t('文件检查'), icon: FileSearch },
+					{ id: 'upkeep-storage', label: t('存储占用'), icon: HardDrive },
+					{ id: 'upkeep-errors', label: t('出错记录'), icon: Bug },
 				]}
 			/>
-			<SettingsCard id={tab} key={tab} about={about[tab]}>
+			<SettingsCard id={tab} key={tab}>
 				{tab === 'upkeep-files' && <FilesCheckSettings onClose={onClose} />}
 				{tab === 'upkeep-storage' && <StorageSettings />}
 				{tab === 'upkeep-errors' && <ErrorsSettings />}

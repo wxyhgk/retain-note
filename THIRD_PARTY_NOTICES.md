@@ -170,17 +170,15 @@ SOFTWARE.
 |---|---|
 | `src/retainnote/ai/panel/live-title.ts` | `packages/session-ui/src/timeline/projection.ts`（`reasoningHeading`、`cleanHeading`） |
 | `src/retainnote/ai/panel/paced-text.ts` | `packages/session-ui/src/message/paced-text-machine.ts`（加了中文标点作断句处） |
-| `src/retainnote/ai/panel/work-label.ts` | `packages/session-ui/src/timeline-next/tools/activity-label.ts`（一段过程按什么排：改文件、运行命令、其他、读和搜） |
 | `tests/ai-live-title.test.ts` | `packages/session-ui/src/message/paced-text-machine.test.ts`（分段显示的几条） |
 | `src/retainnote/ai/panel/question-keys.ts`（`questionKey`） | `packages/app/src/session/requests/question-keys.ts` |
 | `src/retainnote/ai/panel/tool-output.ts`（`stripAnsi`、`linkSegments`） | `packages/session-ui/src/tools/ansi.ts`、`packages/session-ui/src/components/link-segments.ts` |
-| `src/retainnote/ai/panel/copy-button.tsx` | `packages/session-ui/src/components/copy-machine.ts`、`packages/session-ui/src/tools/tool-renderer.tsx`（`ConsoleOutput`、`ConsoleCopy`） |
+| `src/retainnote/ai/panel/copy-button.tsx` | `packages/session-ui/src/components/copy-machine.ts` |
 | `src/retainnote/ai/panel/Items.tsx`（`UserText`，长消息折叠） | `packages/session-ui/src/message/message-content.tsx`（`UserMessageFold`）、`components/message-part.css` |
 | `src/retainnote/ai/panel/Transcript.tsx`（⌘⌥[ ⌘⌥] 跳到上一句/下一句） | `packages/app/src/session/commands/use-session-commands.tsx`（只借思路） |
 | `src/retainnote/ai/panel/TurnChrome.tsx`（`SwitchRow`，换了模型的那条线） | `packages/session-ui/src/timeline-next/separator.tsx`（只借样子） |
 | `src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`，回答下面的 AI · 模型 · 用时 · tok/s） | `packages/session-ui/src/message/message-content.tsx`（只借样子） |
 | `src/retainnote/ai/panel/item-base.tsx`（`Diff`：每个文件自己展开、改动上下各一行、行号、新建/删除）、`ai-panel.css` 里的 `.ai-diff*` | `packages/session-ui/src/timeline-next/tools/patch.tsx`、`packages/session-ui/src/components/session-review.css`（只借样子；比对是自己写的，`tool-output.ts` 的 `fileDiff`） |
-| `src/retainnote/ai/panel/read-groups.ts`、`ToolItems.tsx`（`ReadGroupRow`，连着读的几个文件并成一行） | `packages/session-ui/src/tools/tool-renderer.tsx`（`CurrentReadToolGroup`） |
 | `src/retainnote/ai/panel/Docks.tsx`（等作者答的权限、问题放在输入框上面） | `packages/app/src/session/requests/session-permission-dock.tsx`、`session-question-dock.tsx`（只借思路） |
 | `src/retainnote/ai/panel/plan-pill.ts`、`Docks.tsx`（`PlanPill`） | `packages/app/src/session/composer/todo-pill.tsx`、`todos.ts` |
 | `src/retainnote/ai/panel/RetryNotice.tsx` | `packages/session-ui/src/components/session-retry.tsx`（只借思路） |
@@ -216,19 +214,15 @@ SOFTWARE.
 | RetainNote 里的文件 | DeepSeek Harness 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/live-title.ts` | `packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts`（`liveReasoningDetail`、`normalizeLiveToolText`、工具参数的顺序）、`packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`（`latestCompletedParagraphFirstLine`） |
-| `src/retainnote/ai/panel/use-stable-title.ts` | `packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx`（`useStableLiveProcessTitle`） |
 | `src/retainnote/ai/panel/Shimmer.tsx`、`src/retainnote/ai/ai-panel.css` 里的 `.ai-shimmer*` | `packages/client/ui-primitives/src/TextShimmer.tsx`、`TextShimmer.module.css` |
-| `src/retainnote/ai/panel/Items.tsx` 的 `Thought`、`ai-panel.css` 里的 `.ai-thought-*` | `packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`、`ReasoningRow.module.css` |
-| `src/retainnote/ai/panel/use-scroll-edges.ts`、`ai-panel.css` 里的 `[data-more-above]`/`[data-more-below]` | `packages/client/ui-chat/src/client/chat/use-process-scroll.ts`、`ChatGroupSeat.module.css` |
+| `src/retainnote/ai/panel/activity/rows.tsx` 的 `ThoughtRow`（打开的思考：一段自己的高度，在里面滚）、`ai-panel.css` 里的 `.ai-thought-*` | `packages/client/ui-chat/src/client/chat/ReasoningRow.tsx`、`ReasoningRow.module.css` |
 | `src/retainnote/ai/panel/question-keys.ts`（`permissionKey`、`compositionGuard`、`recommended`） | `packages/client/ui-approval/src/client/ApprovalCard.tsx`、`packages/client/ui-primitives/src/keyboard-composition.ts`、`packages/client/ui-user-questions/src/client/QuestionComposer.tsx`（`parseRecommendedLabel`） |
 | `src/retainnote/ai/panel/tool-output.ts`（`planChanges`） | `packages/client/ui-tool/src/client/tool/models/todo-diff-model.ts` |
 | `src/retainnote/ai/panel/copy-button.tsx` | `packages/client/ui-primitives/src/use-clipboard-copy.ts` |
 | `src/retainnote/ai/panel/Transcript.tsx`（`SaidRail`）、`src/retainnote/ai/ai-panel.css`（`.ai-rail*`） | `packages/client/ui-chat/src/client/chat/TurnNavigator.tsx`、`TurnNavigator.module.css` |
 | `src/retainnote/ai/ai-panel.css`（旧回答的操作按钮悬停才显示） | `packages/client/ui-chat/src/client/chat/MessageIconActions.module.css` |
-| `src/retainnote/ai/panel/ToolItems.tsx`（改动的 +N −M） | `packages/client/ui-tool/src/client/tool/components/ToolRow.tsx`（只借样子） |
 | `src/retainnote/ai/panel/turn-words.ts`（`durationParts`、`perSecond`、`shortTokens`、`cacheHitPercent`） | `packages/client/ui-chat/src/client/chat/message-chrome.ts`（`formatRunDuration`、`formatTokensPerSecond`）、`token-format.ts`（`formatTokens`、`formatCacheHitPercent`） |
-| `src/retainnote/ai/panel/turn-layout.ts`（一轮的那一行什么时候能整轮收起） | `packages/client/ui-chat/src/client/conversation-nodes/README.md`（Whole-Turn folding 的规则） |
-| `src/retainnote/ai/panel/TurnChrome.tsx`（`TurnHeadRow`、`RunningClock`、`UsagePill`）、`ai-panel.css` 里的 `.ai-turn-*`、`.ai-running-clock`、`.ai-usage-*` | `packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx`、`RunningStatus.tsx`、`TurnUsagePanel.tsx` 和它们的 `.module.css` |
+| `src/retainnote/ai/panel/TurnChrome.tsx`（`RunningClock`、`UsagePill`）、`ai-panel.css` 里的 `.ai-turn-number`、`.ai-running-clock`、`.ai-usage-*` | `packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx`、`RunningStatus.tsx`、`TurnUsagePanel.tsx` 和它们的 `.module.css` |
 | `src/retainnote/ai/panel/RetryNotice.tsx`（重试倒计时，从第一次画出来时算起） | `packages/client/ui-chat/src/client/chat/MessageItem.tsx`（`ModelRetryItem`） |
 
 ```
@@ -333,20 +327,50 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Tailwind CSS Typography
+
+<https://github.com/tailwindlabs/tailwindcss-typography>（`@tailwindcss/typography`），MIT License。`src/retainnote/ai/ai-prose.css`（AI 回答的排版）的字号、行高和各种间距照它的 `prose-sm`（侧栏）和 `prose`（「AI 问答」整页）的默认值：段落之间、列表的缩进和项之间、标题上下的空、行内代码的大小、表格格子的内边距；颜色、字重、圆角用 RetainNote 自己的。没有用这个包本身。
+
+```
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## codeg
 
-<https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 是搬过来改的（文件开头写着改了哪里），各家 AI 的图标是原样搬来的；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
+<https://github.com/spacering-net/codeg>（2026-11-29 的 main），Apache License 2.0（<https://www.apache.org/licenses/LICENSE-2.0>）。`agent-panel-layout.tsx` 和 AI 面板的执行过程时间线（`src/retainnote/ai/panel/activity/`）是搬过来改的（文件开头写着出处），各家 AI 的图标是原样搬来的；其余只借了样子和做法，照 RetainNote 自己的写法重写。颜色换成 RetainNote 的黑白灰，界面里不用它的名字和标志。许可全文在本节末尾。
 
 | RetainNote 里的文件 | codeg 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/Welcome.tsx`、`src/retainnote/ai/ai-panel.css` 的 `.ai-welcome*`（没说话时的问候、快捷操作的大卡片和一排小条、选 AI 的一排、随机一条小贴士） | `src/components/chat/welcome-hero.tsx`（`WelcomeHero`、`WelcomeTip`）、`src/components/chat/quick-actions.tsx`（`BigCard`、`SkillBar`）；选 AI 的一排照 `docs/images/workspace-light.png` 里的样子（只借样子） |
-| `src/retainnote/ai/panel/Transcript.tsx` 的 `workIcon`、`ai-panel.css` 的 `.ai-work`（每段过程收成一个可点的胶囊，前面的图标按做了什么换：思考、命令、改文件、读、计划） | `docs/images/office-light.png` 里「Thought」「Ran 6 commands」的样子（只借样子） |
 | `src/retainnote/ai/logos/agents/*.svg`、`agent-logos.ts`（各家 AI 程序的图标：pi、OpenCode、Gemini、Cline、Kimi、Grok、Cursor……；`LICENSE` 是 codeg 的） | `docs/images/agents/*.svg`（原样搬来） |
 | `src/retainnote/shell/dialogs/agent-panel-layout.tsx`（设置里每家 AI 一张卡片：`AgentPanelGroup`、`AgentPanelCard`、`AgentPanelSaveBar`），用在 `ModelsSettings.tsx`、`DeepSeekAccountSettings.tsx` | `src/components/settings/agent-panel-layout.tsx`（搬过来改的） |
-| `src/retainnote/ai/panel/step-visuals.ts`（每种步骤一个图标，从不换成表示好坏的图标）、`ToolItems.tsx` 的 `Tool` 右边的 +N −M（绿、红）和没顺利做完时的一个词 | `src/components/message/activity/step-visuals.tsx`（`toolIcon`、`DiffFigure`、`StatusFigure`；只借样子和做法） |
-| `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`、`GroupRow`，`ai-panel.css` 的 `.ai-tool*`、`.ai-steps`（一步一行：图标、几个字、右边的小灰字；› 鼠标移上去才出现，位置一直留着） | `src/components/message/activity/activity-row.tsx`（`ActivityRow`、`RowChevron`、`RowFigure`；只借样子和做法） |
-| `src/retainnote/ai/panel/read-groups.ts` 的 `kindGroups`（连着的读、搜索、查网页并成一行） | `src/components/message/activity/rows/explore-rows.tsx`（只借做法） |
-| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `TurnHeadRow`（一轮数几步、几步失败）、`RunningClock` 前的转圈 `.ai-running-clock-mark` | `src/components/message/activity/activity-header.tsx`（`ActivityHeader`）、`activity/rail-icon.tsx`（`TurningRing`；只借样子和做法） |
+| `src/retainnote/ai/panel/activity/model.ts`（每一步的状态、做了什么、对着什么；连着的读和搜索、连着的命令合成一行；一轮的步数、失败和后来重做成功的、中断；思考的标题） | `src/lib/activity/status.ts`、`group.ts`（`groupActivitySteps`）、`summarize.ts`（`summarizeActivity`、`retrySignature`）、`thought.ts`（`thoughtTitle`、`thoughtBodyWithoutTitle`）、`exit-meaning.ts`、`describe-tool-call.ts`（照着改写，用 RetainNote 的对话条目） |
+| `src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`：一轮的胶囊、时间线、收起的脚、「N 次失败」链到第一个失败）、`src/retainnote/ai/panel/turn-layout.ts`（一轮一个回复；最新一轮开着，说下一句时以前的都收起；步骤后面没有回答的不能收；中间说的话在时间线上，最后的回答在下面） | `src/components/message/activity/activity-timeline.tsx`（`ActivityTimeline`、`StepView`、`ToolStepView`）、`src/components/message/completed-turn-content.tsx`（`CompletedTurnContent`）、`src/components/message/message-list-view.tsx`（`advanceReplyFold`，只借规则） |
+| `src/retainnote/ai/panel/activity/activity-row.tsx`、`activity-header.tsx`、`timeline-foot.tsx`、`rail-icon.tsx`、`detail-box.tsx`、`step-visuals.tsx`、`disclosure-store.ts`、`use-live-elapsed.ts`、`activity-context.ts` | `src/components/message/activity/` 里的同名文件（`ActivityRow`、`RowChevron`、`RowFigure`、`ActivityMembers`、`ActivityHeader`、`TimelineFoot`、`RailIcon`、`TurningRing`、`RailDot`、`DetailBox`、`CopyAction`、`toolIcon`、`StatusFigure`、`ToolFigure`、`DiffFigure`、`ApprovalChip`、`useDisclosure`、`useLiveElapsed`），`result-body.tsx`（`ResultBody`）、`fold-back.ts`（`useFoldBack`）；搬过来改的：Tailwind 的类换成 `ai-panel.css` 里的类，next-intl 换成 `t()`，OverlayScrollbars 换成普通的滚动 |
+| `src/retainnote/ai/panel/activity/rows.tsx`（思考、步骤之间说的话、读取/搜索/抓取和它们的「查看」组、命令和「运行了 N 条命令」组、改文件、其他工具、计划、挂在时间线上的卡片） | `src/components/message/activity/rows/thought-row.tsx`、`hosted-row.tsx`（`HostedRow`、`NoteRow`）、`explore-rows.tsx`、`command-rows.tsx`、`edit-row.tsx`、`generic-row.tsx`、`plan-row.tsx`（搬过来改的） |
+| `src/retainnote/ai/ai-panel.css` 的 `.activity-*`、`.rail-*`、`.turning-ring*`（时间线的竖线、圆环、间距、虚线、详情框、胶囊） | `src/app/globals.css` 的「Activity timeline」一节和它的颜色变量（照着改成 RetainNote 的变量） |
+| 时间线上的字（执行过程、进行中、{count} 步、{count} 次失败，已恢复、{count} 次中断、思考、查看、读取、抓取、命令、运行了 {count} 条命令、全部通过、编辑、新建、更新了计划、收起、已批准一次、等你处理、无匹配、命令不存在……） | `src/i18n/messages/zh-CN.json` 的 `Folder.chat.activity` |
+| `src/retainnote/ai/ai-prose.css` 的 `.ai-code.is-headed`、`.ai-code-head`，`ai-streamdown.tsx` 的 `Code`（回答里的代码块是一张卡片：顶上一条，左边语言、右边复制，代码贴在下面）；`.ai-table-scroll`（表格是一张圆角卡片，表头淡底、行之间细线）；行内代码折行时每段各自带圆角（`box-decoration-break: clone`） | `src/app/globals.css` 的 Streamdown 部分（`[data-streamdown="code-block"]`、`code-block-header`、`table-wrapper`、`inline-code`；只借样子和做法） |
 
 ```
                                  Apache License
@@ -559,12 +583,11 @@ SOFTWARE.
 | RetainNote 里的文件 | Open Vetta 里的来源 |
 |---|---|
 | `src/retainnote/ai/panel/ThinkingWindow.tsx`、`ai-panel.css` 的 `.ai-thinking*`（正在思考时三行高的小窗，跟到最新、上下渐隐） | `packages/theme-ui/src/chat/LiveThinkingView.tsx`（搬过来改的） |
-| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `TurnHeadRow`、`turn-layout.ts` 的 `laidOut`（做完的一轮收成一行「已完成 · 用时」，只露出答案，点开看全过程） | `apps/desktop/src/renderer/domains/conversation/conversation-view/agent-message.tsx`（`AgentMessageFold`）、`packages/theme-ui/src/chat/AssistantMessageView.tsx`（`AssistantMessageFold`）、`apps/desktop/src/renderer/domains/conversation/components/message-list/progressGroupModel.ts`（`groupBlocksForWork`） |
-| `src/retainnote/ai/panel/step-visuals.ts` 的 `stepLabel`（一步用几个字说：文件用名字，搜索用它搜的词） | `apps/desktop/src/renderer/domains/conversation/components/blocks/tool-views/shared/parse-tool.ts`（`toolLabel`、`toolIcon`） |
 | `src/retainnote/ai/panel/Items.tsx` 的 `TroubleIcon`、`ai-panel.css` 的 `.ai-failed-icon`（出错的卡片：一类错一个图标，不用红块） | `apps/desktop/src/renderer/domains/conversation/components/blocks/ErrorBlock.tsx`（`ICON_BY_KIND`）、`packages/theme-ui/src/chat/MessageBlockSegmentsView.tsx`（`ErrorBlockView`） |
-| `src/retainnote/ai/panel/ToolItems.tsx` 的 `Tool`（正在做的那步右边转圈、用时往上数）、`Plan` 每项前的图标 | `packages/theme-ui/src/chat/ToolCallBlockView.tsx`（`ToolCallStatusIcon`、`ToolCallBadge`）、`packages/theme-ui/src/chat/ProgressGroupView.tsx`（`ProgressGroupRowStatus`） |
+| `src/retainnote/ai/panel/ToolItems.tsx` 的 `Plan` 每项前的图标 | `packages/theme-ui/src/chat/ProgressGroupView.tsx`（`ProgressGroupRowStatus`） |
 | `src/retainnote/design.css` 的 `--success`、`--warning`（状态只用绿、黄、红三种颜色） | `apps/desktop/DESIGN.md` §1.3（只借做法） |
 | `src/retainnote/shell/dialogs/settings-registry.ts`（设置的几页和每张卡片登记在一处：卡片属于哪一页、叫什么、搜什么词能找到；旧的设置名字落在哪一页的哪张卡片） | `apps/desktop/src/renderer/domains/settings/registry.ts`（`SETTINGS_TABS`、`SETTINGS_SECTIONS`：一个标签页和它里面的各节，⌘K 搜到一节、`/settings/$tab?section=<id>` 打开到那一节） |
+| `src/retainnote/shell/dialogs/settings-parts.tsx` 的 `SettingRow`、`SettingsGroup`（设置里的一行：左边图标和短名字、右边开关；几行放在一个圆角框里，中间一条细线） | `packages/theme-ui/src/settings/SettingChrome.tsx`（`SettingRow`、`SettingSection`，只借了样子和做法；说明改放在名字旁的 ⓘ 里） |
 | `src/retainnote/shell/dialogs/SettingsDialog.tsx` 的 `usePointedCard`（打开到某张卡片时滚过去、框一下） | `apps/desktop/src/renderer/domains/settings/components/settings-highlight.css`（`.setting-section-breathe`，只借了做法） |
 
 Open Vetta 的 NOTICE：

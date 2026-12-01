@@ -29,14 +29,13 @@ test('a change in hunks: each file its own, a line around each change, the lines
 	await openAi(page);
 	await tell(page, '改长文件');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('改好了两个文件。');
-	await pane(page).locator('.ai-turn-head').click();
-	const edit = pane(page).locator('.ai-tool[data-kind="edit"]').last();
-	// Its row: the files' names, +N in green and −M in red.
-	await expect(edit.locator('.ai-tool-title')).toHaveText('long.md、new.md');
-	await expect(edit.locator('.ai-tool-counts')).toHaveText('+4 −2');
+	const edit = pane(page).locator('.activity-item[data-kind="edit"]').last();
+	// Its row: 编辑了 2 个文件, +N in green and −M in red (codeg's).
+	await expect(edit.locator('.activity-label')).toHaveText('编辑了 2 个文件');
+	await expect(edit.locator('.activity-diff-figure')).toHaveText('+4−2');
 	const tone = (part: string) => edit.locator(part).evaluate((element) => getComputedStyle(element).color);
-	expect(await tone('.ai-tool-counts .is-added')).not.toBe(await tone('.ai-tool-counts .is-removed'));
-	await edit.locator('.ai-tool-row').click();
+	expect(await tone('.activity-diff-figure .activity-tone-success')).not.toBe(await tone('.activity-diff-figure .activity-tone-danger'));
+	await edit.locator('> .activity-head').click();
 	const [long, made] = [edit.locator('.ai-diff').nth(0), edit.locator('.ai-diff').nth(1)];
 	await expect(long.locator('.ai-diff-folder')).toHaveText('notes/');
 	await expect(long.locator('.ai-diff-file')).toHaveText('long.md');
@@ -81,9 +80,8 @@ test('leave asked waits above the input (a line where it was asked), answered th
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(/运行完了/u);
 	await expect(dock(page).locator('.ai-permission')).toHaveCount(0);
 	await expect(note).toHaveCount(0);
-	// Done, folded: what it asked, answered, a row among its steps.
-	await pane(page).locator('.ai-turn-head').click();
-	await expect(pane(page).locator('.ai-transcript .ai-permission.is-answered .ai-permission-answer')).toHaveText('已允许');
+	// Done: what it asked, answered, said on its step's row (codeg's approval chip).
+	await expect(pane(page).locator('.activity-item[data-kind="execute"] .activity-approval')).toHaveText('已批准一次');
 	// The plan done in this turn: said so till another is said; then gone.
 	await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
 	await expect(dock(page).locator('.ai-plan-pill')).toHaveCount(0);
@@ -102,24 +100,21 @@ test('a question waits above the input and is answered there', async ({ page }) 
 	await expect(pane(page).locator('.ai-transcript .ai-question.is-answered')).toHaveCount(1);
 });
 
-test('reads one after another as one row naming the files; opened, each', async ({ page }) => {
+test('reads and searches one after another as one row (codeg’s 查看): what they were, counted; opened, each by its path', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '读很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('读完了。');
-	await pane(page).locator('.ai-turn-head').click();
-	const reads = pane(page).locator('.ai-reads');
+	const reads = pane(page).locator('.activity-item[data-kind="explore"]');
 	await expect(reads).toHaveCount(1);
-	// a.ts read twice: named once; four files, their names beside the count.
-	await expect(reads.locator('> .ai-tool-row .ai-tool-title')).toHaveText('读了 4 个文件');
-	await expect(reads.locator('> .ai-tool-row .ai-tool-sub')).toHaveText('a.ts、b.ts、c.ts、d.ts');
-	await expect(reads.locator('> .ai-tool-row .ai-tool-icon svg')).toHaveClass(/lucide-file-text/u);
-	await reads.locator('> .ai-tool-row').click();
-	await expect(reads.locator('.ai-reads-list .ai-tool')).toHaveCount(5);
-	// Each by its file's name, its path as its tip.
-	await expect(reads.locator('.ai-reads-list .ai-tool-title')).toHaveText(['a.ts', 'b.ts', 'c.ts', 'd.ts', 'a.ts']);
-	await expect(reads.locator('.ai-reads-list .ai-tool-row').first()).toHaveAttribute('title', 'src/a.ts');
-	// A search is not a read: a row of its own.
-	await expect(pane(page).locator('.ai-tool[data-kind="search"]')).toHaveCount(1);
+	// a.ts read twice: counted once; four files and a search.
+	await expect(reads.locator('> .activity-head .activity-label')).toHaveText('查看4 个文件，1 次搜索');
+	await expect(reads.locator('> .activity-marker .rail-glyph')).toHaveClass(/lucide-layers/u);
+	await reads.locator('> .activity-head').click();
+	const members = reads.locator('.activity-child[data-tool]');
+	await expect(members).toHaveCount(6);
+	await expect(members.locator('.activity-target')).toHaveText(['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/a.ts', 'grep 能量']);
+	await expect(members.first().locator('.activity-verb')).toHaveText('读取');
+	await expect(members.last().locator('.activity-verb')).toHaveText('搜索');
 });
 
 test('the model tried again: counted down, opened to how long and why; gone once it answers', async ({ page }) => {

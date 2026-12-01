@@ -184,11 +184,18 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	await Promise.all([
 		named('help').then((said) => assert.match(said, /^retainnote <命令>/u)),
 		named('list-pages').then((listed) => assert.ok(JSON.parse(listed).some((page: { title: string }) => page.title === '新页'))),
+		named('list-pages', '--limit', '1', '--fields', 'slug,title').then((listed) => {
+			const pages = JSON.parse(listed);
+			assert.equal(pages.length, 1);
+			assert.deepEqual(Object.keys(pages[0]), ['slug', 'title']);
+		}),
 		named('page-tree', '--help').then((said) => assert.match(said, /页面树/u)),
 		named('--version').then((said) => assert.match(said.trim(), /^\d+\.\d+\.\d+/u)),
 		named('commands', '--json').then((said) => assert.ok(JSON.parse(said).some((entry: { name: string }) => entry.name === 'create-page'))),
 		retainnote('list-pages').then((listed) => assert.ok(JSON.parse(listed).some((page: { title: string }) => page.title === '新页'))),
 		retainnote('list-pages').then((listed) => assert.equal(JSON.parse(listed).filter((page: { title: string }) => page.title === '可重试页面').length, 1)),
+		assert.rejects(retainnote('list-pages', '--limit', '0'), said(/INVALID_ARGUMENTS/u)),
+		assert.rejects(retainnote('list-pages', '--fields', 'unknown'), said(/INVALID_ARGUMENTS/u)),
 		assert.rejects(retainnote('create-page', '--title', '拒绝布尔值', '--link', 'maybe'), said(/INVALID_BOOLEAN/u)),
 		assert.rejects(retainnote('page-tree', '--unknown'), said(/UNKNOWN_FLAG/u)),
 		retainnote('tell-author', '不会真的发送').then((output) => {
@@ -356,6 +363,44 @@ test('MCP notes-only mode exposes note operations without the broader page tools
 	const tools = (await ask(2, 'tools/list')).result.tools;
 	assert.deepEqual(tools.map((tool: { name: string }) => tool.name).sort(), ['notes.create', 'notes.get', 'notes.search', 'notes.update']);
 	assert.ok(tools.every((tool: { outputSchema?: object }) => tool.outputSchema));
+});
+
+test('panel MCP searches and reads notes but rejects write tools', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const note = await ops.createPage({ title: 'Panel fixture', description: 'fixture description', body: 'Panel search fixture' });
+	const requests = [
+		{ method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+		{ method: 'tools/list' },
+		{ method: 'tools/call', params: { name: 'list_pages', arguments: { limit: 1, fields: ['slug', 'description'] } } },
+		{ method: 'tools/call', params: { name: 'search_pages', arguments: { query: 'Panel search fixture', limit: 1 } } },
+		{ method: 'tools/call', params: { name: 'read_page', arguments: { slug: note.slug } } },
+		{ method: 'tools/call', params: { name: 'create_page', arguments: { title: 'Unexpected write' } } },
+		{ method: 'resources/list' },
+	];
+	const output = execFileSync(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], {
+		encoding: 'utf8',
+		env: { ...process.env, RETAINNOTE_MCP_PANEL_READ_ONLY: '1' },
+		input: requests.map((request, id) => JSON.stringify({ jsonrpc: '2.0', id, ...request })).join('\n') + '\n',
+		timeout: 5000,
+	});
+	const replies = new Map<number, { result?: any; error?: any }>(output.trim().split('\n').map((line) => {
+		const reply = JSON.parse(line);
+		return [reply.id, reply];
+	}));
+	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
+	const tools = replies.get(1)?.result.tools;
+	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
+		['control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'read_page', 'search_pages']);
+	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
+	assert.equal(schema.properties.limit.minimum, 1);
+	assert.ok(schema.properties.fields.items.enum.includes('slug'));
+	assert.deepEqual(replies.get(2)?.result.structuredContent.items, [{ slug: note.slug, description: 'fixture description' }]);
+	assert.equal(replies.get(3)?.result.structuredContent.items[0].slug, note.slug);
+	assert.match(replies.get(4)?.result.structuredContent.source, /Panel search fixture/u);
+	assert.equal(replies.get(5)?.error.code, -32602);
+	assert.equal(replies.get(6)?.error.code, -32601);
+	assert.equal((await ops.listPages()).length, 1);
 });
 
 test('MCP create retry after server restart replays the persisted result', async (t) => {

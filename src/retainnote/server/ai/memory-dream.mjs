@@ -404,7 +404,7 @@ export class MemoryDream {
 
 	async #modelOrRefuse() {
 		const { model } = await this.#saved();
-		if (!model) throw Object.assign(new Error(t('要先在「模型和账号」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理记忆')), { statusCode: 400 });
+		if (!model) throw Object.assign(new Error(t('要先在「设置 › AI」里填 DeepSeek 的 key（Claude Code 或 pi 的都行），才能整理记忆')), { statusCode: 400 });
 		return model;
 	}
 

@@ -84,7 +84,7 @@ export type ShellActions = {
 	placeChats(ids: string[], change: PlaceChange): Promise<void>;
 	undoChatPlace(id: string): Promise<void>;
 	openTrash(): void;
-	/** 设置: 语言, AI (模型和账号, 识别图片, …), 插件…. */
+	/** 设置: 语言, AI (设置 › AI, 识别图片, …), 插件…. */
 	openSettings(): void;
 	pageMenu(anchor: HTMLElement): void;
 	/** The page open before (or after) this one, as a browser's ‹ and ›. */

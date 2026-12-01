@@ -67,12 +67,12 @@ async function openAi(page: Page): Promise<void> {
 }
 
 /**
- * ··· › 模型和账号: 设置 › AI › 模型和账号 opened, the AIs listed at its left (Claude Code and Codex on in the tests:
+ * ··· › 设置 › AI: 设置 › AI opened, the AIs listed at its left (Claude Code and Codex on in the tests:
  * RETAINNOTE_AGENTS_ON); `ai` chosen there, its settings shown at the right.
  */
 async function openModels(page: Page, ai?: 'pi' | 'claude') {
 	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
-	await page.getByRole('menuitem', { name: '模型和账号' }).click();
+	await page.getByRole('menuitem', { name: '设置 › AI' }).click();
 	const sheet = page.locator('#settings-ai-models #config-center');
 	await expect(sheet).toBeVisible();
 	if (ai) {
@@ -172,49 +172,53 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	const last = pane(page).locator('.ai-message').last();
 	await expect(last.locator('strong')).toHaveText('hi');
 	await expect(last.locator('.katex')).toHaveCount(1);
-	// Done: folded to its answer (after Open Vetta's AgentMessageFold), a row over it: how it went, how long, how many
-	// steps; nothing of the work shown, nor what it said between the steps.
-	const head = pane(page).locator('.ai-turn-head');
-	await expect(head).toHaveText(/^已完成 · \d+秒 · 2 步$/u);
-	await expect(head).toHaveAttribute('aria-expanded', 'false');
-	await expect(head).toHaveAttribute('data-ended', 'done');
-	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
-	await expect(pane(page).locator('.ai-thought, .ai-tool, .ai-plan, .ai-transcript .ai-permission')).toHaveCount(0);
-	// Opened: each step a row under it (not a dialog over the page), what it said between them back in its place.
-	await head.click();
-	await expect(head).toHaveAttribute('aria-expanded', 'true');
-	await expect(pane(page).locator('.ai-message').first()).toHaveText('收到（模型 small）。我来运行命令。');
-	const steps = pane(page).locator('.ai-steps');
-	// The thought: how long it thought, in a line; opened, all of it.
-	const thought = steps.locator('.ai-thought');
-	await expect(thought.locator('.ai-thought-head')).toHaveText(/^思考了 \d+ 秒$/u);
-	await expect(thought.locator('.ai-thought-text')).toHaveCount(0);
-	await thought.locator('.ai-thought-head').click();
-	await expect(thought.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
+	// Done: the latest turn, its steps shown under its capsule (codeg's): what it did, how many steps, how long; each
+	// step a row on a rail (not a dialog over the page), what it said between them on it too; its answer after.
+	const reply = pane(page).locator('.activity-reply').first();
+	const capsule = reply.locator('.activity-capsule');
+	await expect(capsule.locator('.activity-capsule-label')).toHaveText('执行过程');
+	await expect(capsule.locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(capsule.locator('.activity-capsule-time')).toHaveText(/^ · \d+ 秒$/u);
+	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'true');
+	const steps = reply.locator('.activity-timeline');
+	await expect(steps.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 small）。我来运行命令。');
 	await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
-	// The command: by its icon and itself, done (nothing said of it), its output when opened; the plan, the latest of it.
-	const run = steps.locator('.ai-tool[data-kind="execute"]');
-	await expect(run).toHaveAttribute('data-status', 'completed');
-	await expect(run.locator('.ai-tool-icon svg')).toHaveClass(/lucide-square-terminal/u);
-	await expect(run.locator('.ai-tool-title')).toHaveText('echo hi');
-	await expect(run.locator('.ai-tool-state')).toHaveText('');
-	await expect(run.locator('.ai-tool-detail')).toBeHidden();
-	await run.locator('.ai-tool-row').click();
-	await expect(run.locator('.ai-tool-detail .ai-tool-output')).toHaveText('hi');
-	await expect(steps.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
-	// The leave it asked, answered: a row as the steps' are.
-	await expect(pane(page).locator('.ai-transcript .ai-permission.is-line .ai-permission-answer')).toHaveText('已允许');
-	// The change to a file: its name, +1 −1; opened, as lines taken away and put in.
-	const edit = steps.locator('.ai-tool[data-kind="edit"]');
-	await expect(edit.locator('.ai-tool-title')).toHaveText('index.md');
-	await expect(edit.locator('.ai-tool-counts')).toHaveText('+1 −1');
-	await edit.locator('.ai-tool-row').click();
+	// The thought: 思考 and what it was about, in a line; opened, all of it.
+	const thought = steps.locator('.ai-thought');
+	await expect(thought.locator('> .activity-head')).toHaveText('思考先看看要做什么');
+	await expect(thought.locator('.ai-thought-text')).toHaveCount(0);
+	await thought.locator('> .activity-head').click();
+	await expect(thought.locator('.ai-thought-text')).toHaveText('先看看要做什么。');
+	// The command: its ring's glyph, 命令 and itself; done (nothing said of it), the leave answered on its row; open
+	// (it waited on the author once: it stays open, codeg's latch), what it printed; folded by its row.
+	const run = steps.locator('.activity-item[data-kind="execute"]');
+	await expect(run).toHaveAttribute('data-status', 'succeeded');
+	await expect(run.locator('.rail-glyph')).toHaveClass(/lucide-square-terminal/u);
+	await expect(run.locator('.activity-label')).toHaveText('命令echo hi');
+	await expect(run.locator('.activity-approval')).toHaveText('已批准一次');
+	// Open while it waited for the author; allowed, folded again (the author's call: not left open); opened, its output.
+	await expect(run.locator('.activity-detail')).toHaveCount(0);
+	await run.locator('> .activity-head').click();
+	await expect(run.locator('.activity-output')).toHaveText('hi');
+	// The plan, the latest of it.
+	const plan = steps.locator('.activity-item[data-kind="plan"]');
+	await expect(plan.locator('.activity-figure')).toHaveText('2/2');
+	await plan.locator('> .activity-head').click();
+	await expect(plan.locator('.ai-plan li')).toHaveClass([/is-completed/u, /is-completed/u]);
+	// The change to a file: 编辑, its name, +1 −1; opened, as lines taken away and put in.
+	const edit = steps.locator('.activity-item[data-kind="edit"]');
+	await expect(edit.locator('.activity-label')).toHaveText('编辑index.md');
+	await expect(edit.locator('.activity-diff-figure')).toHaveText('+1−1');
+	await edit.locator('> .activity-head').click();
 	await expect(edit.locator('.ai-diff-file')).toHaveText('index.md');
 	await expect(edit.locator('.ai-diff-line .ai-diff-text')).toHaveText(['旧的一行', '新的一行']);
 	await expect(edit.locator('.ai-diff-line .ai-diff-sign')).toHaveText(['−', '+']);
-	// Folded again from its row.
-	await head.click();
-	await expect(steps).toHaveCount(0);
+	// Folded from its foot: 收起 2 步 · N 秒; the capsule and the answer left.
+	await expect(steps.locator('.activity-foot')).toHaveText(/^收起 2 步 · \d+ 秒$/u);
+	await steps.locator('.activity-foot').click();
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
+	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
+	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
 
 	await expect(pane(page).locator('.ai-title')).toHaveText('问：跑一下');
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
@@ -224,14 +228,15 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await tell(page, '再跑一下');
 	await pane(page).locator('.ai-permission').last().getByRole('button', { name: '拒绝' }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');
-	// Not allowed: not a failure (its row says none), the step said so in gray.
-	const second = pane(page).locator('.ai-turn-head').last();
-	await expect(second).toHaveText(/^已完成 · \d+秒 · 1 步$/u);
-	await second.click();
-	await expect(pane(page).locator('.ai-message').nth(1)).toHaveText('收到（模型 large）。我来运行命令。');
-	const refused = pane(page).locator('.ai-tool[data-state="refused"]');
-	await expect(refused.locator('.ai-tool-state')).toHaveText('已拒绝');
-	await expect(pane(page).locator('.ai-transcript .ai-permission.is-line .ai-permission-answer')).toHaveText('已拒绝');
+	// Not allowed: the author's choice, not a failure (the author's call, not codeg's way): not counted, its row says
+	// 已拒绝 in gray, its ring not red.
+	const second = pane(page).locator('.activity-reply').last();
+	await expect(second.locator('.activity-capsule-summary')).toHaveText('1 步');
+	await expect(second.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 large）。我来运行命令。');
+	const refused = second.locator('.activity-item[data-kind="execute"]');
+	await expect(refused).toHaveAttribute('data-status', 'rejected');
+	await expect(refused.locator('.activity-figure')).toHaveText('已拒绝');
+	await expect(refused.locator('.activity-figure .activity-tone-danger')).toHaveCount(0);
 
 	// The page loaded again: the same conversation, as it was.
 	await page.reload();
@@ -240,13 +245,56 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(pane(page).locator('.ai-title')).toHaveText('问：再跑一下');
 });
 
+test('a turn’s timeline, as codeg draws it: thoughts by what they are about, a tool by its name and argument, pages refused (open by themselves, their errors in a red box), the words said between them on dots, a command by its description; its capsule counts the steps and the failures (a link to the first)', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '抓取');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('拿到了：这一帖讲的是帖子正文。');
+	const reply = pane(page).locator('.activity-reply');
+	await expect(reply.locator('.activity-capsule-label')).toHaveText('执行过程');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('4 步 · 2 次失败');
+	const rows = reply.locator('.activity-timeline > .activity-item');
+	await expect(rows).toHaveCount(11);
+	await expect(rows.nth(0)).toHaveAttribute('data-kind', 'thought');
+	await expect(rows.nth(0).locator('.activity-label')).toHaveText('思考用户想让我看看一个链接：https://linux.do/t/topic/3102523/6');
+	await expect(rows.nth(0).locator('.rail-glyph')).toHaveClass(/lucide-lightbulb/u);
+	// A tool: its name in the code face, its argument after it, a wrench in its ring.
+	await expect(rows.nth(1).locator('.activity-name')).toHaveText('ToolSearch: select:web_fetch');
+	await expect(rows.nth(1).locator('.activity-words')).toHaveText('select:web_fetch');
+	await expect(rows.nth(1).locator('.rail-glyph')).toHaveClass(/lucide-wrench/u);
+	// A page refused: 抓取 and its address (no scheme), 失败 in red at its end, its ring red, its error open in a red box.
+	const fetched = rows.nth(3);
+	await expect(fetched).toHaveAttribute('data-status', 'failed');
+	await expect(fetched.locator('.activity-label')).toHaveText('抓取linux.do/t/topic/3102523/6');
+	await expect(fetched.locator('.activity-figure')).toHaveText('失败');
+	await expect(fetched.locator('.activity-box')).toHaveAttribute('data-tone', 'danger');
+	await expect(fetched.locator('.activity-result')).toHaveText('Error during fetch for https://linux.do/t/topic/3102523/6: Request failed with status code 403');
+	const red = await fetched.locator('.activity-figure span').evaluate((node) => getComputedStyle(node).color);
+	expect(await fetched.locator('.rail-glyph').evaluate((node) => getComputedStyle(node).color)).toBe(red);
+	// What it said between the steps: on a dot, in the words' own colour.
+	const said = rows.nth(5);
+	await expect(said).toHaveAttribute('data-marker', 'dot');
+	await expect(said.locator('.ai-message')).toHaveText('403 被反爬了。Discourse 论坛有 JSON API，试试换个路径。');
+	await expect(said.locator('.ai-message-actions')).toHaveCount(0);
+	// A command by the agent's own words of it; opened, the command itself.
+	const command = rows.nth(9);
+	await expect(command.locator('.activity-label')).toHaveText('命令Fetch linux.do topic JSON with browser user agent');
+	await command.locator('> .activity-head').click();
+	await expect(command.locator('.activity-command')).toContainText("curl -sL -A 'Mozilla/5.0'");
+	// The foot folds it; the capsule's red 「2 次失败」 opens it again at the first failure.
+	await reply.locator('.activity-foot').click();
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
+	await reply.locator('button.activity-capsule-failed').click();
+	await expect(reply.locator('.activity-timeline')).toHaveCount(1);
+	await expect(fetched.locator('.activity-box')).toBeInViewport();
+});
+
 test('a turn is stopped from the send button; ＋ begins another conversation, the first kept in the list', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
 	const send = pane(page).locator('.ai-send');
 	await expect(send).toHaveAttribute('aria-label', '停下');
 	// What it is doing now: its row, the command going on.
-	await expect(pane(page).locator('.ai-steps.is-going .ai-tool[data-status="in_progress"] .ai-tool-title')).toHaveText('sleep 100');
+	await expect(pane(page).locator('.activity-reply.is-live .activity-item[data-status="running"] .activity-label')).toHaveText('命令sleep 100');
 	await send.click();
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 	await expect(send).toHaveAttribute('aria-label', '发送');
@@ -355,7 +403,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 });
 
-test('⚙ 模型和账号: another service, tried with a word and saved, is the one the next conversation is started for; its key never comes back', async ({ page }) => {
+test('⚙ 设置 › AI: another service, tried with a word and saved, is the one the next conversation is started for; its key never comes back', async ({ page }) => {
 	// A service that speaks Anthropic's API, here: it answers 「好」.
 	const asked: string[] = [];
 	const service = createServer((request, response) => {
@@ -394,7 +442,7 @@ test('⚙ 模型和账号: another service, tried with a word and saved, is the 
 	}
 });
 
-test('⚙ 模型和账号 is 设置 › AI, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
+test('⋯ › 设置 › AI opens 设置’s AI page, its AIs listed at the left, OpenCode first, the panel’s own chosen; closed, the conversation is where it was', async ({ page }) => {
 	await openAi(page);
 	const { sheet } = await openModels(page);
 	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
@@ -795,25 +843,30 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await openAi(page);
 	await tell(page, '找一下');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
-	// Its row counts the steps and only the one that failed.
-	const head = pane(page).locator('.ai-turn-head');
-	await expect(head).toHaveText(/^已完成 · \d+秒 · 2 步1 步失败$/u);
-	await head.click();
-	const [found, missing] = [pane(page).locator('.ai-tool').first(), pane(page).locator('.ai-tool').last()];
-	await expect(found).toHaveClass(/is-exited/u);
-	await expect(found.locator('.ai-tool-state')).toHaveText('退出码 1');
-	await expect(missing).not.toHaveClass(/is-exited/u);
-	await expect(missing.locator('.ai-tool-state')).toHaveText('失败');
-	// Gray, not the red of what failed (its icon red too).
-	const colour = (at: typeof found, part = '.ai-tool-state') => at.locator(part).evaluate((element) => getComputedStyle(element).color);
-	expect(await colour(found)).not.toBe(await colour(missing));
-	expect(await colour(missing, '.ai-tool-icon')).toBe(await colour(missing));
-	expect(await colour(found, '.ai-tool-icon')).not.toBe(await colour(missing, '.ai-tool-icon'));
-	await missing.locator('.ai-tool-row').click();
-	await expect(missing.locator('.ai-tool-exit')).toHaveText('退出码 127');
+	// Its capsule counts the steps and only the one that failed.
+	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步 · 1 次失败');
+	// The two commands one row (codeg's): 运行了 2 条命令, 1 条失败; opened, each.
+	const group = pane(page).locator('.activity-item[data-kind="commands"]');
+	await expect(group.locator('> .activity-head .activity-label, > .activity-head .activity-verb').first()).toHaveText('运行了 2 条命令');
+	await expect(group.locator('> .activity-head .activity-figure')).toHaveText('1 条失败');
+	await group.locator('> .activity-head').click();
+	const [found, missing] = [group.locator('.activity-child').first(), group.locator('.activity-child[data-kind="execute"]').last()];
+	// grep finding nothing: done, said as that in gray (its code as the tip); a command not there: its failure in red.
+	await expect(found).toHaveAttribute('data-status', 'succeeded');
+	await expect(found.locator('.activity-figure')).toHaveText('无匹配');
+	await expect(found.locator('.activity-figure span')).toHaveAttribute('title', 'exit 1');
+	await expect(missing).toHaveAttribute('data-status', 'failed');
+	await expect(missing.locator('.activity-figure')).toHaveText('命令不存在');
+	const colour = (at: typeof found, part: string) => at.locator(part).evaluate((element) => getComputedStyle(element).color);
+	expect(await colour(found, '.activity-figure span')).not.toBe(await colour(missing, '.activity-figure span'));
+	// The ring of what failed red, its glyph too.
+	expect(await colour(missing, '.rail-glyph')).toBe(await colour(missing, '.activity-figure span'));
+	await missing.locator('> .activity-head').click();
+	await expect(missing.locator('.activity-box')).toHaveAttribute('data-tone', 'danger');
+	await expect(missing.locator('.activity-output')).toContainText('command not found: mail');
 });
 
-test('going on, a thought’s latest lines in a window under its row and the step going on by what it does, a light passing over them; done, the thought said by how long it took; a large piece of the answer shown a slice at a time', async ({ page }) => {
+test('going on, a thought’s latest lines in a window under its row and the step going on by what it acted on, its ring turning; done, the thought said by what it was about; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
 	// Each length the answer is shown at, as it comes; what the thought's window shows, and each step going on (whether a
 	// light passes over it). Watched as they come, not looked for: each is there for about 0.7 s (the fake AI's pauses),
@@ -828,10 +881,10 @@ test('going on, a thought’s latest lines in a window under its row and the ste
 			if (last) lengths.add(last.textContent!.length);
 			const shown = document.querySelector('#side-ai .ai-thought.is-going .ai-thinking-text')?.textContent;
 			if (shown) thought.add(shown);
-			const step = document.querySelector('#side-ai .ai-steps.is-going .ai-tool[data-status="in_progress"] .ai-tool-title');
-			const words = step?.querySelector('.ai-shimmer-words')?.textContent;
+			const step = document.querySelector('#side-ai .activity-reply.is-live .activity-item[data-status="running"]');
+			const words = step?.querySelector('.activity-target')?.textContent;
 			if (!step || !words) return;
-			const light = Boolean(step.querySelector('.ai-shimmer-light'));
+			const light = Boolean(step.querySelector('.rail-arc'));
 			if (going.at(-1)?.words === words) going.at(-1)!.light ||= light;
 			else going.push({ words, light });
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -849,52 +902,47 @@ test('going on, a thought’s latest lines in a window under its row and the ste
 	// once it is over (the fake AI's 0.4 s after it), which with the page busy can come before the second slice.
 	const lengths = await page.evaluate(() => [...(window as unknown as { answerLengths: Set<number> }).answerLengths]);
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
-	// Done: folded, no light over anything; opened, the thought by how long it took; clicked, all of it.
-	await expect(pane(page).locator('.ai-shimmer-light')).toHaveCount(0);
-	await pane(page).locator('.ai-turn-head').click();
-	await expect(pane(page).locator('.ai-tool[data-kind="read"] .ai-tool-title')).toHaveText('config.json');
-	const head = pane(page).locator('.ai-thought-head');
-	await expect(head).toHaveText(/^思考了 [2-9] 秒$/u);
+	// Done: nothing turning, no light over anything; the thought by its heading; clicked, all of it.
+	await expect(pane(page).locator('.activity-shimmer, .rail-arc')).toHaveCount(0);
+	await expect(pane(page).locator('.activity-item[data-kind="read"] .activity-label')).toHaveText('读取config.json');
+	const head = pane(page).locator('.ai-thought > .activity-head');
+	await expect(head).toHaveText('思考再看测试为什么挂了');
 	await expect(pane(page).locator('.ai-thinking')).toHaveCount(0);
 	await head.click();
 	await expect(pane(page).locator('.ai-thought-text strong')).toHaveText('再看测试为什么挂了');
 });
 
-test('a long turn opened: all its steps in the page, searches one after another as one; a thought opened a height of its own', async ({ page }) => {
+test('a long turn: all its steps on its timeline, searches one after another one 「查看」 row (codeg’s explore group); a thought opened a height of its own', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
-	await expect(pane(page).locator('.ai-turn-head')).toHaveText(/^已完成 · \d+秒 · 22 步$/u);
-	await pane(page).locator('.ai-turn-head').click();
-	const body = pane(page).locator('.ai-steps');
-	// Two runs of steps: 14 reads and commands by turns, each its row; 8 searches as one, opened to each.
-	const runs = body.locator('.ai-work-tools');
-	await expect(runs).toHaveCount(2);
-	await expect(runs.first().locator('.ai-tool')).toHaveCount(14);
-	const searches = runs.last().locator('.ai-step-group[data-kind="search"]');
-	await expect(searches.locator('> .ai-tool-row .ai-tool-title')).toHaveText('搜索了 8 次');
-	await expect(searches.locator('.ai-reads-list .ai-tool')).toHaveCount(0);
-	await searches.locator('> .ai-tool-row').click();
-	await expect(searches.locator('.ai-reads-list .ai-tool')).toHaveCount(8);
-	// Done and opened: a run whole in the page, not a box scrolled in.
-	const { client, scroll } = await runs.first().evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
-	expect(scroll - client).toBeLessThan(2);
+	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('22 步');
+	const body = pane(page).locator('.activity-timeline');
+	// 14 reads and commands by turns, each its row; 8 searches as one, opened to each, ending on its foot.
+	await expect(body.locator('> .activity-item[data-tool]')).toHaveCount(14);
+	const searches = body.locator('> .activity-item[data-kind="explore"]');
+	await expect(searches.locator('> .activity-head .activity-label')).toHaveText('查看8 次搜索');
+	await expect(searches.locator('.activity-child[data-tool]')).toHaveCount(0);
+	await searches.locator('> .activity-head').click();
+	await expect(searches.locator('.activity-child[data-tool]')).toHaveCount(8);
+	await expect(searches.locator('.activity-child[data-tool]').first().locator('.activity-label')).toHaveText('搜索grep 能量 1');
+	await searches.locator('.activity-child .activity-foot').click();
+	await expect(searches.locator('.activity-child[data-tool]')).toHaveCount(0);
 	// A thought opened: a height of its own (two-fifths of the conversation's), scrolled in.
 	const height = await pane(page).locator('.ai-log').evaluate((element) => element.clientHeight);
-	await body.locator('.ai-thought-head').first().click();
+	await body.locator('.ai-thought > .activity-head').first().click();
 	const text = body.locator('.ai-thought-text').first();
 	const box = await text.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
 	expect(box.scroll).toBeGreaterThan(box.client);
 	expect(Math.abs(box.client - Math.max(160, height * 0.4))).toBeLessThan(2);
 });
 
-test('a long stretch of a conversation of before turns were kept, opened: its line stays at the top as it is scrolled down in (收起 on it), and closed from there it is where the conversation is left', async ({ page }) => {
+test('a conversation of before turns were kept, opened again: each turn’s steps under a capsule all the same (no time said), folded (nothing went on while it was looked at: codeg’s rounds); folded from its foot, the capsule brought back into view', async ({ page }) => {
 	richConversation('chat-20261101-090000', '旧的长过程', 8, { kept: false, steps: 40 });
 	await openAi(page);
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await page.getByRole('menuitem', { name: /旧的长过程/u }).first().click();
 	await expect(pane(page).locator('.ai-message').last()).toContainText('第 7 个回答');
-	// No turn to fold them with: each stretch a line of its own, folded.
 	// To its start (by the wheel: the conversation, opened at its end, is let go of there).
 	const scroller = pane(page).locator('.ai-transcript');
 	await scroller.hover();
@@ -902,51 +950,47 @@ test('a long stretch of a conversation of before turns were kept, opened: its li
 		await page.mouse.wheel(0, -4000);
 		return scroller.evaluate((element) => element.scrollTop);
 	}).toBe(0);
-	const row = pane(page).locator('.ai-work-row').first();
-	const work = row.locator('.ai-work');
-	await expect(work).toHaveAttribute('aria-expanded', 'false');
-	await work.click();
+	const reply = pane(page).locator('.activity-reply').first();
+	const label = reply.locator('.activity-capsule-label');
+	await expect(label).toHaveAttribute('aria-expanded', 'false');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('41 步');
+	await expect(reply.locator('.activity-capsule-time')).toHaveCount(0);
+	await label.click();
 	// Its 40 steps and the edit of the first turn.
-	await expect(row.locator('.ai-steps .ai-tool')).toHaveCount(41);
-	// Scrolled down in it: its line at the top of the conversation, 收起 on it.
-	const head = row.locator('.ai-work-head');
-	const top = async (locator: typeof head) => locator.evaluate((element) => element.getBoundingClientRect().top);
-	// (Once the list has measured the row opened.)
-	await page.waitForTimeout(500);
-	await row.evaluate((element) => {
-		const list = element.closest<HTMLElement>('.ai-transcript')!;
-		list.scrollTop += element.getBoundingClientRect().top - list.getBoundingClientRect().top + 300;
-	});
-	await expect(head).toHaveClass(/is-stuck/u);
-	await expect(head.locator('.ai-work-fold')).toHaveText('收起');
-	await expect.poll(async () => Math.abs((await top(head)) - (await top(scroller)))).toBeLessThan(2);
-	// Closed from there: the conversation left at its line.
-	await work.click();
-	await expect(work).toHaveAttribute('aria-expanded', 'false');
-	await expect(head).not.toHaveClass(/is-stuck/u);
-	await expect.poll(async () => Math.abs((await top(row)) - (await top(scroller)) - 8)).toBeLessThan(2);
+	await expect(reply.locator('.activity-timeline > .activity-item[data-tool]')).toHaveCount(41);
+	// Scrolled down to its foot, the capsule far above: folded from there, the capsule in view again, the steps gone.
+	const foot = reply.locator('.activity-foot');
+	await foot.scrollIntoViewIfNeeded();
+	const top = async (locator: typeof foot) => locator.evaluate((element) => element.getBoundingClientRect().top);
+	expect((await top(reply.locator('.activity-capsule'))) - (await top(scroller))).toBeLessThan(0);
+	await foot.click();
+	await expect(label).toHaveAttribute('aria-expanded', 'false');
+	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
+	await expect.poll(async () => (await top(reply.locator('.activity-capsule'))) - (await top(scroller))).toBeGreaterThanOrEqual(-1);
 });
 
-test('a run of steps going on is in a box of its own height, kept at its end as steps come, unless scrolled up in', async ({ page }) => {
+test('steps going on: each row as it comes, the conversation kept at its end, unless scrolled up', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '查很多慢慢');
-	// Going on: its steps shown as they come (nothing to open), a long run in a box of its own height.
-	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
-	const run = pane(page).locator('.ai-steps.is-going .ai-work-tools').first();
-	const atEnd = () => run.evaluate((element) => element.scrollHeight > element.clientHeight && element.scrollHeight - element.scrollTop - element.clientHeight < 9);
-	await expect.poll(atEnd).toBe(true);
-	const count = await run.locator('.ai-tool').count();
-	expect(count).toBeLessThan(30);
-	const height = await pane(page).locator('.ai-log').evaluate((element) => element.clientHeight);
-	expect(Math.abs((await run.evaluate((element) => element.clientHeight)) - Math.max(160, height * 0.4))).toBeLessThan(2);
-	// Scrolled up in it: left there as more come.
-	await run.evaluate((element) => {
-		element.scrollTop = 0;
-		element.dispatchEvent(new Event('scroll'));
+	const reply = pane(page).locator('.activity-reply.is-live');
+	await expect(reply).toBeVisible();
+	const scroller = pane(page).locator('.ai-transcript');
+	const left = () => scroller.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+	const rows = reply.locator('.activity-timeline > .activity-item[data-tool]');
+	// (Enough of them to be scrolled in.)
+	await expect.poll(() => rows.count()).toBeGreaterThan(20);
+	await expect.poll(left).toBeLessThan(5);
+	// The foot: the turning ring of an agent at work.
+	await expect(reply.locator('.activity-item[data-marker="working"] .turning-ring')).toHaveCount(1);
+	// Scrolled up (by the wheel): left there as more come.
+	await scroller.evaluate((element) => {
+		element.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+		element.scrollTop -= 400;
 	});
-	await expect.poll(() => run.locator('.ai-tool').count()).toBeGreaterThan(count);
-	expect(await run.evaluate((element) => element.scrollTop)).toBe(0);
-	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
+	const count = await rows.count();
+	await expect.poll(() => rows.count()).toBeGreaterThan(count);
+	expect(await left()).toBeGreaterThan(100);
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。', { timeout: 30_000 });
 });
 
 test('a turn over with nothing said (only thought) is said so; 接着说 asks for what it concluded', async ({ page }) => {
@@ -979,7 +1023,7 @@ test('a picture the AI drew on this machine is shown, by its path', async ({ pag
 test('what the AI changes in the article open while it works is looked over once its turn is over, all at once', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');
-	await expect(pane(page).locator('.ai-steps.is-going')).toBeVisible();
+	await expect(pane(page).locator('.activity-reply.is-live')).toBeVisible();
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
 	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');
 	editFixture((markdown) => markdown.replace('开头段落', '开头段落（AI 又改了）'));
@@ -991,23 +1035,74 @@ test('what the AI changes in the article open while it works is looked over once
 	await expect(editor(page)).toContainText('AI 又改了');
 });
 
-test('a picture the AI looked at is on its turn’s row, small, and on its step’s, whole when the step is opened; one it sends as an attachment is in its words', async ({ page }) => {
+test('a picture the AI looked at is on its step’s row small (folded, on its capsule), whole when the step is opened; one it sends as an attachment is in its words', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '看图');
 	const loaded = (picture: import('@playwright/test').Locator) => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth);
 	const sent = pane(page).locator('.ai-message img');
 	await expect(sent).toHaveCount(1);
 	await expect.poll(() => loaded(sent)).toBeGreaterThan(0);
-	const thumbnail = pane(page).locator('.ai-turn-head .ai-turn-head-picture');
+	// The latest turn open: the step's picture small on its row; folded, on the capsule.
+	const step = pane(page).locator('.activity-item[data-kind="read"]');
+	await expect(step.locator('.activity-thumb')).toHaveCount(1);
+	const label = pane(page).locator('.activity-capsule-label');
+	await label.click();
+	const thumbnail = pane(page).locator('.activity-capsule .activity-capsule-picture');
 	await expect(thumbnail).toHaveCount(1);
 	await expect.poll(() => loaded(thumbnail)).toBeGreaterThan(0);
-	await pane(page).locator('.ai-turn-head').click();
+	await label.click();
 	await expect(thumbnail).toHaveCount(0);
-	const step = pane(page).locator('.ai-steps .ai-tool[data-kind="read"]');
-	await expect(step.locator('.ai-tool-thumb')).toHaveCount(1);
-	await step.locator('.ai-tool-row').click();
-	await expect(step.locator('.ai-tool-thumb')).toHaveCount(0);
+	// Opened: whole.
+	await step.locator('> .activity-head').click();
+	await expect(step.locator('.activity-thumb')).toHaveCount(0);
 	await expect.poll(() => loaded(step.locator('.ai-tool-picture'))).toBeGreaterThan(0);
+});
+
+test('an answer laid out to be read (排版样张, ai-prose.css): headings, lists in lists, code in cards with a bar and colours, tables scrolled across in the narrow panel, a quote, a rule, formulas, a molecule', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '排版样张');
+	const answer = pane(page).locator('.ai-message').last();
+	await expect(answer).toContainText('排版好了');
+	for (const tag of ['h1', 'h2', 'h3', 'h4', 'strong', 'em', 'del', 'blockquote', 'hr']) await expect(answer.locator(tag).first()).toBeVisible();
+	await expect(answer.locator('a[href="https://example.com/"]')).toHaveText('一个链接');
+	await expect(answer.locator(':not(pre) > code', { hasText: 'inline code' })).toBeVisible();
+	// The top lists an item a block; a list in an item.
+	await expect(answer.locator('.ai-block.is-item')).toHaveCount(6);
+	await expect(answer.locator('li > ul > li')).toHaveCount(2);
+	await expect(answer.locator('li > ol > li')).toHaveCount(2);
+	// What follows a heading comes close under it: the headings' blocks marked.
+	await expect(answer.locator('.ai-block.is-heading')).toHaveCount(4);
+	await expect(answer.locator('.ai-block.is-rule')).toHaveCount(1);
+	// Code: a card each, a bar with its language (代码 for none) and 复制, the code in its language's colours.
+	const code = answer.locator('.ai-code.is-headed');
+	await expect(code.locator('.ai-code-language')).toHaveText(['python', 'bash', 'ts', '代码']);
+	await expect(code.locator('.ai-code-head .ai-copy')).toHaveCount(4);
+	await expect(code.first().locator('.ai-copy')).toHaveAccessibleName('复制代码');
+	await expect(code.first().locator('.tok-keyword').first()).toHaveText('def');
+	await expect(code.nth(2).locator('.tok-keyword').first()).toHaveText('const');
+	// Formulas, a molecule.
+	await expect(answer.locator('.ai-math')).toHaveCount(2);
+	await expect(answer.locator('.ai-math-display')).toHaveCount(1);
+	await expect(answer.locator('.ai-preview svg').first()).toBeVisible();
+	// In the narrow panel (340px): the wide table and the long line scrolled across in themselves, the answer as wide as
+	// the panel; the narrow table not.
+	const wider = (locator: ReturnType<typeof answer.locator>) => locator.evaluate((node) => node.scrollWidth - node.clientWidth);
+	const tables = answer.locator('.ai-table-scroll');
+	await expect(tables).toHaveCount(2);
+	expect(await wider(tables.first())).toBeGreaterThan(0);
+	expect(await wider(tables.nth(1))).toBe(0);
+	expect(await wider(code.nth(1).locator('pre'))).toBeGreaterThan(0);
+	expect(await wider(answer)).toBe(0);
+	// A table's long cell wrapped, the short ones on a line.
+	await expect(tables.first().locator('td.is-long')).toHaveCount(1);
+	expect(await tables.first().locator('td.is-long').evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('normal');
+	expect(await tables.first().locator('td').first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
+	// The panel at 13px; AI 问答 (the whole page) at 14px (the author's call: smaller than ChatGPT's 14/16).
+	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('13px');
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const whole = page.locator('#chat-view .ai-message').last();
+	await expect(whole).toContainText('排版好了');
+	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');
 });
 
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {
@@ -1233,7 +1328,7 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	await tell(page, '出错');
 	const failed = pane(page).locator('.ai-failed');
 	await expect(failed.locator('.ai-error')).toHaveText(/\S/u);
-	await expect(failed.getByRole('button')).toHaveText(['重试', '换个模型重试', '模型和账号']);
+	await expect(failed.getByRole('button')).toHaveText(['重试', '换个模型重试', '设置 › AI']);
 	await failed.getByRole('button', { name: '重试', exact: true }).click();
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('接着做完了');
 	await expect(failed).toHaveCount(0);

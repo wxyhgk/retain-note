@@ -7,7 +7,7 @@ import { Tip } from '../../ui/tooltip';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { canMark, chatMatches, itemSelector, mark, rangesIn, type ChatMatch } from './chat-find';
-import { turnOf, type Row } from './turn-layout';
+import { rowOfItem, turnOf, type Row } from './turn-layout';
 
 /** What the find bar needs of the conversation's list (Transcript.tsx). */
 export type FindHost = {
@@ -18,18 +18,16 @@ export type FindHost = {
 	rows: Row[];
 	/** The first row on the screen: what is found first from where one is. */
 	topRow(): number;
-	/** Whether the stretch of work begun by `id` is open; opens it. */
-	workOpen(id: string): boolean;
-	openWork(id: string): void;
 	/** Opens the finished turn begun by `id` (folded whole). */
 	openTurn(id: string): void;
 	/** The reader taken elsewhere in it: no longer kept at its end (stick-to-end.ts). */
 	leaveEnd(): void;
 };
 
-/** The row an item is drawn in (or its stretch of work's); -1: in a turn folded. */
+/** The row an item is drawn in (or its reply's timeline); -1: in a turn folded. */
 function rowOf(rows: Row[], id: string): number {
-	return rows.findIndex((row) => ('item' in row ? row.item.id === id : 'work' in row && row.work.some((item) => item.id === id)));
+	const { index, folded } = rowOfItem(rows, id);
+	return folded ? -1 : index;
 }
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -132,8 +130,6 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 		}
 		const index = rowOf(latest.current.rows, match.id);
 		if (index < 0 || stale()) return;
-		const row = latest.current.rows[index]!;
-		if ('work' in row && !latest.current.workOpen(row.work[0]!.id)) latest.current.openWork(row.work[0]!.id);
 		const root = latest.current.root.current;
 		const scroller = root?.querySelector<HTMLElement>('.ai-transcript');
 		if (!root || !scroller) return;
@@ -144,7 +140,7 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 		for (let tries = 0; tries < 60 && !stale(); tries += 1) {
 			await frame();
 			// A thought folded: opened, to show its words.
-			const thought = match.kind === 'thought' ? root.querySelector<HTMLElement>(`.ai-thought[data-thought="${CSS.escape(match.id)}"]:not(.is-open) .ai-thought-head`) : null;
+			const thought = match.kind === 'thought' ? root.querySelector<HTMLElement>(`.ai-thought[data-thought="${CSS.escape(match.id)}"]:not(.is-open) > .activity-row-toggle`) : null;
 			if (thought) {
 				thought.click();
 				continue;
@@ -168,7 +164,7 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 		}
 		if (!range) return;
 		// In a box of its own height (a thought, a run of steps): scrolled in it first, then the conversation.
-		const box = range.startContainer.parentElement?.closest<HTMLElement>('.ai-thought-text, .ai-work-tools');
+		const box = range.startContainer.parentElement?.closest<HTMLElement>('.ai-thought-text, .activity-box-body');
 		const place = (holder: HTMLElement) => {
 			const shown = range!.getBoundingClientRect();
 			const frameBox = holder.getBoundingClientRect();

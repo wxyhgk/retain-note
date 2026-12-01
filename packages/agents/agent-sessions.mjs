@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { addAbortListener } from 'node:events';
 import { realpath } from 'node:fs/promises';
 import { delimiter } from 'node:path';
 
@@ -33,6 +35,9 @@ const SAVE_AFTER = 400;
 const IDLE_SLEEP = 10 * 60_000;
 const AWAKE_MAX = 3;
 const TIDY_EVERY = 60_000;
+const SPARE_MAX = 2;
+const SPARE_TTL = 90_000;
+const SPARE_RSS_KIB = 512 * 1024;
 /**
  * One whose agent left work running in the background (a calculation it started: background-work.mjs) is not stopped
  * while it goes on, nor counted among the AWAKE_MAX, up to this long after anything last happened in it.
@@ -65,12 +70,10 @@ export class AgentSessions {
 	#removed = new WeakSet();
 	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
 	checkpoints = null;
-	/**
-	 * A conversation made ready before it is asked for (an agent takes 2–5 s to start): the next begun with the same
-	 * agent, place and service takes it, and another is made ready. One at most.
-	 * @type {{ key: string, session: AgentSession, ready: Promise<boolean> } | null}
-	 */
-	#spare = null;
+	/** Spare sessions, oldest first, with at most one per Agent. */
+	#spares = new Map();
+	/** Spares already claimed by a caller and still being initialized. */
+	#claimedSpares = new Set();
 	#tidying = null;
 	/** How an agent is served in this process instead of started (pi, by the RetainNote's pi-agent.mjs); none: always started. */
 	#inProcess = null;
@@ -125,9 +128,11 @@ export class AgentSessions {
 	 * @type {((session: AgentSession) => Record<string, string>) | null}
 	 */
 	envOf = null;
+	/** @type {((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null} ACP startup timings; content and environment values are never included. */
+	startupTiming = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -137,9 +142,10 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, mcpServersOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
+		this.startupTiming = startupTiming;
 		this.binFolder = binFolder;
 		this.usageLog = usage;
 		this.#inProcess = inProcess;
@@ -155,7 +161,10 @@ export class AgentSessions {
 		this.env = env;
 		this.store = store;
 		this.checkpoints = checkpoints;
-		this.#tidying = setInterval(() => void this.#tidy(), TIDY_EVERY);
+		this.#tidying = setInterval(() => {
+			void this.#tidy();
+			void this.#trimSpareMemory();
+		}, TIDY_EVERY);
 		this.#tidying.unref?.();
 	}
 
@@ -164,68 +173,113 @@ export class AgentSessions {
 	 * `models`: the service it was started for (panel-models.mjs), whose models are shown: Claude Code's tiers by the
 	 * names of the models they stand for (`main`, `fast`), or pi's models of one service (`provider`), the first of
 	 * them chosen if another was.
-	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean }} options
+	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean, listed?: boolean, signal?: AbortSignal }} options
 	 */
-	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true }) {
+	async start({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false, listed = true, signal }) {
+		signal?.throwIfAborted();
 		// The one made ready for these, if it is.
-		const spare = listed ? await this.#takeSpare(spareKey(agent, cwd, env, models)) : null;
+		const spare = listed ? await this.#takeSpare(agent, spareKey(agent, cwd, env, models, slug, shellSandbox), signal) : null;
 		if (spare) {
+			spare.activeAt = Date.now();
 			this.#list(spare);
 			await this.#tidy();
 			return spare;
 		}
 		// As the agent sees it (no link in it: /private/var… on a Mac), so the paths it names are shown under it.
-		const session = new AgentSession({ agent, cwd: await realpath(cwd), slug, models, shellSandbox, id: listed ? this.store?.newId() : undefined, tell: this.tell });
+		const folder = await realpath(cwd);
+		signal?.throwIfAborted();
+		const session = new AgentSession({ agent, cwd: folder, slug, models, shellSandbox, id: listed ? this.store?.newId() : undefined, tell: this.tell });
 		if (listed) {
 			this.#list(session);
 		} else {
 			this.#unlisted.add(session);
 			session.onClose = () => this.#unlisted.delete(session);
 		}
-		await this.#open(session, agent, env, false);
-		if (models?.provider) await session.useService(models.provider);
+		const stop = signal && addAbortListener(signal, () => session.close());
+		try {
+			await this.#open(session, agent, env, false, listed, signal);
+			if (models?.provider) await session.useService(models.provider);
+			signal?.throwIfAborted();
+		} finally {
+			stop?.[Symbol.dispose]();
+		}
 		if (listed) await this.#tidy();
 		return session;
 	}
 
-	/**
-	 * A conversation made ready with `agent` (its adapter started, a session of its own), for the next begun with the
-	 * same; one made ready for others before is let go.
-	 */
-	prepare({ agent, cwd, env = {}, models = null, shellSandbox = false }) {
-		const key = spareKey(agent, cwd, env, models);
-		if (this.#closed || this.#spare?.key === key) return;
-		this.#dropSpare();
-		const session = new AgentSession({ agent, cwd, slug: null, models, shellSandbox, id: this.store?.newId(), tell: this.tell });
-		session.mcpServers = this.mcpServersOf?.(session) ?? [];
-		const ready = (async () => {
+	/** Makes a fresh, unused session available for the next matching launch. */
+	prepare({ agent, cwd, slug = null, env = {}, models = null, shellSandbox = false }) {
+		const key = spareKey(agent, cwd, env, models, slug, shellSandbox);
+		const previous = this.#spares.get(agent.id);
+		if (this.#closed || previous?.key === key) return;
+		if (previous) this.#dropSpare(previous);
+		if (this.#spares.size >= SPARE_MAX) this.#dropSpare(this.#spares.values().next().value);
+		const session = new AgentSession({ agent, cwd, slug, models, shellSandbox, id: this.store?.newId(), tell: this.tell });
+		const abort = new AbortController();
+		const spare = { key, session, abort, timer: null, ready: null };
+		this.#spares.set(agent.id, spare);
+		spare.timer = setTimeout(() => this.#dropSpare(spare), SPARE_TTL);
+		spare.timer.unref?.();
+		spare.ready = (async () => {
 			session.cwd = await realpath(cwd);
-			await this.#open(session, agent, env, false);
+			await this.#open(session, agent, env, false, true, abort.signal);
 			if (models?.provider) await session.useService(models.provider);
+			abort.signal.throwIfAborted();
+			if (this.#spares.get(agent.id) === spare) void this.#trimSpareMemory();
 			return true;
-		})().catch(() => false);
-		this.#spare = { key, session, ready };
+		})().catch(() => {
+			this.#dropSpare(spare);
+			return false;
+		});
 	}
 
 	/** The conversation made ready for `key`, once it is, taken (null: none, or it failed). */
-	async #takeSpare(key) {
-		const spare = this.#spare;
-		if (!spare || spare.key !== key) return null;
-		this.#spare = null;
-		if ((await spare.ready) && spare.session.state === 'idle') return spare.session;
-		spare.session.close();
-		return null;
+	async #takeSpare(agent, key, signal) {
+		const spare = this.#spares.get(agent.id);
+		if (spare?.key !== key) return null;
+		this.#spares.delete(agent.id);
+		this.#claimedSpares.add(spare);
+		const stop = signal && addAbortListener(signal, () => this.#dropSpare(spare));
+		try {
+			const ready = await spare.ready;
+			signal?.throwIfAborted();
+			const { session } = spare;
+			if (ready && !this.#closed && session.state === 'idle'
+				&& JSON.stringify(session.mcpServers) === JSON.stringify(this.mcpServersOf?.(session, agent) ?? [])) return session;
+			this.#dropSpare(spare);
+			return null;
+		} finally {
+			stop?.[Symbol.dispose]();
+			this.#claimedSpares.delete(spare);
+			clearTimeout(spare.timer);
+		}
 	}
 
-	#dropSpare() {
-		const spare = this.#spare;
-		this.#spare = null;
-		if (spare) void spare.ready.then(() => spare.session.close());
+	#dropSpare(spare) {
+		if (this.#spares.get(spare.session.agent.id) === spare) this.#spares.delete(spare.session.agent.id);
+		clearTimeout(spare.timer);
+		if (spare.abort.signal.aborted) return;
+		spare.abort.abort();
+		spare.session.close();
+	}
+
+	async #trimSpareMemory() {
+		if (![...this.#spares.values()].some(({ session }) => session.pid)) return;
+		const rows = await this.#processes().catch(() => []);
+		const spares = [...this.#spares.values()].map((spare) => ({
+			spare, rss: rows.reduce((total, row) => row.pgid === spare.session.pid ? total + (row.rssKiB ?? 0) : total, 0),
+		}));
+		let rss = spares.reduce((total, slot) => total + slot.rss, 0);
+		for (const slot of spares) {
+			if (rss <= SPARE_RSS_KIB) break;
+			if (!slot.rss) continue;
+			this.#dropSpare(slot.spare);
+			rss -= slot.rss;
+		}
 	}
 
 	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`) and of each change (`changed`), given a conversation listed. */
 	#hooks(session) {
-		session.mcpServers = this.mcpServersOf?.(session) ?? [];
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);
@@ -248,8 +302,8 @@ export class AgentSessions {
 	}
 
 	/**
-	 * The adapters left running, few: a conversation not spoken in for IDLE_SLEEP has its stopped, and of the others idle
-	 * the latest AWAKE_MAX are kept running. Stopped, it is as it was (state `saved`), woken when spoken to. One whose
+	 * Keep at most AWAKE_MAX recent idle conversations, favoring one per recently used Agent.
+	 * Stopped, it is as it was (state `saved`), woken when spoken to. One whose
 	 * agent left work running in the background (background-work.mjs: stopping it would stop that) is left running
 	 * and not counted, up to BACKGROUND_KEEP since anything last happened in it.
 	 */
@@ -263,21 +317,26 @@ export class AgentSessions {
 			const due = (idle, now) => idle.some((session, at) => at >= AWAKE_MAX || now - session.activeAt > IDLE_SLEEP);
 			const idle = () => [...this.#sessions.values()].filter((session) => session.state === 'idle').sort((a, b) => b.activeAt - a.activeAt);
 			if (!due(idle(), Date.now())) return;
-			// Only asked when one would be stopped: what each left running.
 			const rows = idle().some((session) => session.pid) ? await this.#processes().catch(() => []) : [];
 			const now = Date.now();
-			const left = new Map(idle().map((session) => [session, leftRunning(rows, session.pid)]));
-			const counted = idle().filter((session) => !left.get(session)?.length);
+			const eligible = [];
 			for (const session of idle()) {
-				const running = left.get(session) ?? [];
+				const running = leftRunning(rows, session.pid);
 				session.background = running.map((row) => shownCommand(row.command));
 				if (running.length) {
 					if (now - session.activeAt > BACKGROUND_KEEP) session.sleep();
 					continue;
 				}
-				const at = counted.indexOf(session);
-				if (at >= AWAKE_MAX || now - session.activeAt > IDLE_SLEEP) session.sleep();
+				if (now - session.activeAt > IDLE_SLEEP) session.sleep();
+				else eligible.push(session);
 			}
+			const byAgent = new Map();
+			for (const session of eligible) {
+				if (!byAgent.has(session.agent.id)) byAgent.set(session.agent.id, session);
+			}
+			const preferred = new Set(byAgent.values());
+			const ordered = [...preferred, ...eligible.filter((session) => !preferred.has(session))];
+			for (const session of ordered.slice(AWAKE_MAX)) session.sleep();
 		} finally {
 			this.#tidyBusy = false;
 			if (this.#tidyAgain) {
@@ -294,7 +353,7 @@ export class AgentSessions {
 	 * question), gone on with so RESTARTS_MAX times in RESTARTS_WINDOW already, or that the host leaves out (`skip`: an
 	 * archived one). And the turns a usage limit stopped, gone on with when it resets (#limitChanged). Resolves with
 	 * the ids of those gone on with.
-	 * @param {{ restart?: boolean, skip?: (id: string) => Promise<boolean> | boolean }} [options] `restart`: whether turns cut off are gone on with (设置 › AI › 模型和账号)
+	 * @param {{ restart?: boolean, skip?: (id: string) => Promise<boolean> | boolean }} [options] `restart`: whether turns cut off are gone on with (设置 › AI)
 	 */
 	async goOnAfterRestart({ restart = true, skip = () => false } = {}) {
 		if (!this.store) return [];
@@ -399,15 +458,21 @@ export class AgentSessions {
 		return woken;
 	}
 
-	async #open(session, agent, env, again) {
+	async #open(session, agent, env, again, listed = true, signal) {
+		if (this.#closed) throw Object.assign(new Error(t('RetainNote 正在停下')), { statusCode: 503 });
+		signal?.throwIfAborted();
 		session.usageLog = this.usageLog;
+		if (listed) session.mcpServers = this.mcpServersOf?.(session, agent) ?? [];
 		// RETAINNOTE_PATH_FIRST: folders an agent's service puts before the login shell's PATH (its own program, the Node.js
 		// it needs: DeepSeek Harness), not given to the agent as a variable.
 		const { RETAINNOTE_PATH_FIRST: first, ...own } = env;
 		const path = [this.binFolder, first, own.PATH ?? (await this.#loginPath())].filter(Boolean).join(delimiter);
+		signal?.throwIfAborted();
 		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, {
 			again,
+			signal,
 			inProcess: this.#inProcess,
+			startupTiming: this.startupTiming,
 			runtimeRequirements: {
 				...(typeof agent.nodeRequired === 'string' ? { nodeRequired: agent.nodeRequired } : {}),
 				...(typeof agent.uvRequired === 'string' ? { uvRequired: agent.uvRequired } : {}),
@@ -607,7 +672,8 @@ export class AgentSessions {
 		this.#closed = true;
 		clearInterval(this.#tidying);
 		for (const id of [...this.#limits.keys()]) this.#forgetLimit(id);
-		this.#dropSpare();
+		for (const spare of this.#spares.values()) this.#dropSpare(spare);
+		for (const spare of this.#claimedSpares) this.#dropSpare(spare);
 		for (const session of [...this.#sessions.values(), ...this.#unlisted]) session.close();
 		// What changed last, written before the server goes.
 		// A turn going on as the server stops: what there is of it put on the page.
@@ -710,5 +776,8 @@ function cutByRestart(items, now) {
 	return !items.slice(at + 1).some((item) => (item.kind === 'permission' && (!item.chosen || item.chosen === 'cancelled')) || (item.kind === 'question' && !item.answer));
 }
 
-/** What a conversation made ready is for: the same agent, place, and service. */
-const spareKey = (agent, cwd, env, models) => JSON.stringify([agent.id, agent.acp, cwd, env, models]);
+/** Match launch settings without keeping the raw environment in the key. */
+const spareKey = (agent, cwd, env, models, slug, sandbox) => createHash('sha256').update(JSON.stringify([
+	agent.id, agent.acp, agent.nodeRequired, agent.uvRequired, agent.supportsMcpServers, cwd, slug, sandbox,
+	Object.entries(env).sort(([a], [b]) => a.localeCompare(b)), models,
+])).digest('hex');

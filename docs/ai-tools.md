@@ -1,6 +1,6 @@
 # 给大模型用的接口
 
-AI 可以通过两种方式操作博客的页面，功能完全一样，背后是同一套代码（`src/retainnote/ops/`）：
+AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/ops/`）。
 
 - **MCP 服务**：Claude Code 等支持 MCP 的工具直接调用，每个工具的参数都有说明。
 - **`retainnote` 命令**：在终端里运行，结果是 JSON。你自己也能用。
@@ -11,20 +11,11 @@ AI 可以通过两种方式操作博客的页面，功能完全一样，背后�
 
 ## MCP 服务
 
-运行中的 RetainNote 提供 `control_list`、`control_read`、`control_invoke` 和 `control_write`。先从 `control_list` 的根路径 `/` 发现当前能力。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。RetainNote 内的 Claude Code 和 Codex 适配器自动收到控制面 MCP 配置。外部 MCP 客户端从项目的服务地址配置发现宿主，也可用 `RETAINNOTE_URL` 指向指定的本机实例。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
-项目根目录的 `.mcp.json` 登记了一个叫 `retainnote` 的服务。在项目根目录启动 Claude Code：
+控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
-```sh
-cd <项目根目录>
-claude
-```
-
-第一次会问要不要启用这个项目的 MCP 服务，选「是」。之后用 `/mcp` 可以看到它和它的工具。AI 需要时会自己调用，你也可以直接说「用 retainnote 的工具在这篇下面建三个子页面」。
-
-> 如果在某篇文章的文件夹里启动 Claude Code，它可能找不到根目录的 `.mcp.json`。这时回到根目录启动，或者让 AI 用下面的 `retainnote` 命令。
-
-服务本身是 `bin/retainnote-mcp.mjs`（stdio，JSON-RPC 2.0），不依赖额外的包。别的 MCP 客户端也可以这样登记：
+外部 Claude Code 等客户端需要在自己的 MCP 配置中登记 `bin/retainnote-mcp.mjs`（stdio，JSON-RPC 2.0）。使用完整路径可以从任意目录启动。登记后可在 Claude Code 里用 `/mcp` 查看。
 
 ```json
 {
@@ -42,7 +33,7 @@ MCP 初始化返回 RetainNote 的语义版本和 capabilities。默认服务保
 
 `notes.create` 和 `notes.update` 的成功、失败事件追加到 `.retainnote-cache/mcp-audit.jsonl`，包含时间、操作、结果码、request id、笔记 URI/slug 和幂等 key 的 SHA-256 摘要。日志不保存正文、标题或完整参数；失败也会写一条脱敏 JSON 事件到 stderr，成功日志只进审计文件。并发追加通过文件锁串行化。
 
-新建笔记的 UUID 保存在页面 frontmatter 中，改文件夹名后 `note://` URI 保持不变。没有 UUID 的旧笔记继续使用 `note://<slug>`；旧 URI 在重命名后需要更新为新 slug URI。MCP 直接读写本机笔记，不依赖 RetainNote 窗口、截图或 OCR。需要最小工具权限时，可在客户端配置环境变量 `RETAINNOTE_MCP_NOTES_ONLY=1`，只暴露四个 `notes.*` 工具和只读 resources。RetainNote 内部的 `RETAINNOTE_MCP_CONTROLS_ONLY=1` 模式仍只开放只读控制树。
+新建笔记的 UUID 保存在页面 frontmatter 中，改文件夹名后 `note://` URI 保持不变。没有 UUID 的旧笔记继续使用 `note://<slug>`；旧 URI 在重命名后需要更新为新 slug URI。MCP 直接读写本机笔记，不依赖 RetainNote 窗口、截图或 OCR。可在客户端配置 `RETAINNOTE_MCP_NOTES_ONLY=1`，只暴露四个 `notes.*` 工具和只读 resources。也可用 `RETAINNOTE_MCP_CONTROLS_ONLY=1` 仅接入只读控制树。
 
 ## `retainnote` 命令
 
@@ -73,6 +64,10 @@ retainnote <命令> [--参数 值 …]
 # 看页面树
 retainnote page-tree
 
+# 按关键词找笔记，或只看目录的前 10 条
+retainnote search-pages --query "计算方法" --limit 5
+retainnote list-pages --limit 10 --fields slug,title,description
+
 # 在当前文章下面新建一页，正文来自文件
 retainnote create-page --title 基组的选择 --parent "$RETAINNOTE_ARTICLE" --body @/tmp/basis.md
 
@@ -97,7 +92,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 
 | MCP 工具 | 命令 | 参数 | 做什么 |
 |---|---|---|---|
-| `list_pages` | `retainnote list-pages` | — | 列出所有页面：文件夹名、标题、上级（parent）、顺序（order）、是不是草稿、类型、标签、网址。 |
+| `list_pages` | `retainnote list-pages` | `parent`?、`kind`?、`draft`?、`limit`?、`fields`? | 按标题列出页面。用 `limit` 限制条数，用 `fields` 指定字段（CLI 用逗号分隔，MCP 用数组）。 |
 | `page_tree` | `retainnote page-tree` | — | 页面树：每个页面和它下面的页面，按 RetainNote 侧边栏的顺序。 |
 | `read_page` | `retainnote read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
 | `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |

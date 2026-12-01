@@ -95,8 +95,9 @@ class FakeSessions {
 
 	async start(options) {
 		this.starts.push(options);
+		const id = `child-${this.starts.length}`;
 		if (this.startGate) await this.startGate;
-		const child = new FakeSession(`child-${this.starts.length}`);
+		const child = new FakeSession(id);
 		child.agent = options.agent;
 		child.cwd = options.cwd;
 		child.slug = options.slug;
@@ -128,6 +129,7 @@ function setup(options = {}) {
 		wakeSession: options.wakeSession ?? ((childId) => sessions.find(childId)),
 		maxChildren: options.maxChildren,
 		maxDepth: options.maxDepth,
+		startupTiming: options.startupTiming,
 		now: () => '2026-11-30T12:00:00.000Z',
 		makeId: () => `task-${++id}`,
 	});
@@ -231,6 +233,32 @@ test('cancellation racing child startup prevents the child prompt from being sen
 	assert.equal(child.promptText, undefined);
 	assert.equal(child.closed, true);
 	assert.equal((await store.get(task.id, 'parent-1')).status, 'cancelled');
+});
+
+test('delegated startups share two permits, queue per Agent, and skip cancelled entries', async (t) => {
+	const timings = [];
+	const { manager, sessions } = setup({ startupTiming: (event) => timings.push(event) });
+	t.after(() => manager.close());
+	const { promise, resolve } = Promise.withResolvers();
+	sessions.startGate = promise;
+	const other = { ...agent, id: 'claude' };
+	const third = { ...agent, id: 'opencode' };
+	const start = (target, key) => manager.start({ parentSession: parent(), agent: target, task: key, idempotencyKey: key });
+	const first = await start(agent, 'first');
+	const cancelled = await start(agent, 'cancel while waiting');
+	const second = await start(other, 'second');
+	const thirdTask = await start(third, 'third');
+	assert.deepEqual(sessions.starts.map(({ agent }) => agent.id), ['codex', 'claude']);
+	assert.equal((await start(agent, 'cancel while waiting')).id, cancelled.id);
+	assert.equal((await manager.cancel(cancelled.id, 'parent-1')).status, 'cancelled');
+	resolve();
+	await waitFor(async () => (await manager.get(thirdTask.id, 'parent-1')).status === 'running');
+	assert.deepEqual(sessions.starts.map(({ agent }) => agent.id), ['codex', 'claude', 'opencode']);
+	assert.equal((await manager.get(first.id, 'parent-1')).status, 'running');
+	assert.equal((await manager.get(second.id, 'parent-1')).status, 'running');
+	assert.deepEqual(timings.map(({ agentId, stage, outcome }) => [agentId, stage, outcome]), [
+		['codex', 'queue_wait', 'started'], ['claude', 'queue_wait', 'started'], ['codex', 'queue_wait', 'cancelled'], ['opencode', 'queue_wait', 'started'],
+	]);
 });
 
 test('recovery wakes the original child and never starts a replacement', async () => {

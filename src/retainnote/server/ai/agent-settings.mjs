@@ -11,7 +11,7 @@ import { ownEnv } from '../own-names.mjs';
  * additional ACP commands installed from the official catalog. RetainNote keeps their launch command and compatibility
  * profile in local settings. Pi remains the default; other registered agents can be enabled in the panel.
  *
- * Kept in the RetainNote's settings (out of git) as `agents.on`: the ids of those turned on in 模型和账号. Not said yet: those
+ * Kept in the RetainNote's settings (out of git) as `agents.on`: the ids of those turned on in 设置 › AI. Not said yet: those
  * a conversation kept in chats/ was had with (`used`), as the author had them before. Settings saved before (when the
  * AIs were also started in the terminal and by Alt+Enter) are read as far as they still mean anything: an AI the author
  * added with an adapter of its own is listed after these; its other command lines are let be.
@@ -104,7 +104,7 @@ export const AGENT_PRESETS = Object.freeze([
 	{ id: 'claude', name: 'Claude', acp: 'claude-agent-acp', install: 'npm install -g @anthropic-ai/claude-code', service: 'claude', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
 	{ id: 'codex', name: 'Codex', acp: 'codex-acp', install: 'npm install -g @openai/codex', service: 'native', supportsMcpServers: true, shellSandbox: false, testingAdapter: true },
 	// DeepSeek Harness on a DeepSeek account (bin/retainnote-deepseek-harness-acp.mjs; signed in and downloaded from
-	// 设置 › 模型和账号 when there is no DeepSeek Harness.app: deepseek-account.mjs).
+	// 设置 › AI when there is no DeepSeek Harness.app: deepseek-account.mjs).
 	{ id: 'deepseek-harness', name: 'DeepSeek', acp: JSON.stringify(DEEPSEEK_HARNESS_ACP), service: 'native', supportsMcpServers: true, shellSandbox: false, enabledByDefault: true, testingAdapter: false },
 	// OpenCode found on this machine, on its free models: no account, no key (bin/retainnote-opencode-acp.mjs,
 	// opencode-program.mjs). One added from the ACP registry before (the same id) gives way to it.
@@ -183,7 +183,7 @@ export class AgentSettings {
 		return (await readSettings(this.settingsFile)).agents?.goOnAfterRestart !== false;
 	}
 
-	/** 设置 › AI › 模型和账号: the AIs besides pi, each whether it is on; whether a turn cut off by a restart is gone on with. */
+	/** 设置 › AI: the AIs besides pi, each whether it is on; whether a turn cut off by a restart is gone on with. */
 	async shown(used) {
 		const { list, on, default: panelDefault } = await this.config(used);
 		return {
@@ -195,7 +195,7 @@ export class AgentSettings {
 				install: agent.install ?? '',
 				on: on.includes(agent.id),
 				...(agent.distribution ? { distribution: agent.distribution } : {}),
-				// What one connected from the ACP registry says of itself: shown where it is set up (模型和账号).
+				// What one connected from the ACP registry says of itself: shown where it is set up (设置 › AI).
 				...(agent.description ? { description: agent.description } : {}),
 				...(agent.repository ? { repository: agent.repository } : {}),
 			})),

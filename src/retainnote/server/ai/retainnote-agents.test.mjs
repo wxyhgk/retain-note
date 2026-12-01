@@ -42,7 +42,7 @@ test('what is said is told where the author is, marked as the RetainNote’s; wi
 
 test('for pi (its system prompt changed only where it differs): where the author is there, what goes with each thing said with it', () => {
 	const where = {
-		article: { title: '方法', path: 'method/index.md' },
+		article: { title: '方法', slug: 'method', path: 'method/index.md' },
 		selection: { start: 35, end: 35, text: 'H₂O₂ 的步数' },
 		files: ['/chats/c/ai/files/ab12cd34/opt.log'],
 	};
@@ -55,8 +55,10 @@ test('for pi (its system prompt changed only where it differs): where the author
 	assert.match(message, /这句话选中的是《方法》（method\/index\.md）的第 35 行：\n```markdown\nH₂O₂ 的步数\n```/u);
 	assert.match(message, /用户随这条消息给你的文件（在本机，用读文件的工具或命令去读）：\n- \/chats\/c\/ai\/files\/ab12cd34\/opt\.log/u);
 	// The article too, a line (its brief in the system prompt): told once there, a model lost it after a long run.
-	assert.match(message, /<retainnote-context>\n.*\n当前打开的文章：《方法》，文件 method\/index\.md\n/u);
+	assert.match(message, /当前打开的文章：《方法》，文件 method\/index\.md（slug: method，文件路径相对于笔记的 blog\/ 目录）\n/u);
 	assert.match(withContext('你好', { article: where.article }, 'message'), /^你好\n\n<retainnote-context>[\s\S]*当前打开的文章：《方法》/u);
+	const switched = withContext('看这一篇', { article: { title: '结果', slug: 'result', path: 'result/index.md' } }, 'message');
+	assert.match(switched, /《结果》，文件 result\/index\.md（slug: result，/u);
 	assert.equal(withContext('你好', {}, 'message'), '你好');
 	// Selected lines cut short: said so, and where the rest is.
 	const cut = withContext('总结', { ...where, selection: { start: 1, end: 900, text: '很长', cut: true } }, 'message');

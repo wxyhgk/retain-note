@@ -10,8 +10,8 @@ import { cellMarkdown, markdownOfSelection, tableMarkdown, tableRows } from '../
  */
 export type ClipboardPayload = { text: string; html: string };
 
-/** Not copied as HTML: the panel's own buttons and marks, icons, what is there for screen readers only. */
-const LEFT_OUT = 'button, svg, script, style, input, .ai-block-handle, .ai-message-actions, .ai-copy, [aria-hidden="true"], .sr-only';
+/** Not copied as HTML: the panel's own buttons and marks (a code block's bar), icons, what is there for screen readers only. */
+const LEFT_OUT = 'button, svg, script, style, input, .ai-block-handle, .ai-message-actions, .ai-copy, .ai-code-head, [aria-hidden="true"], .sr-only';
 const FORMULAS = '.ai-math, .ai-math-display';
 
 /** Whether a node is in an element matching `selector`. */

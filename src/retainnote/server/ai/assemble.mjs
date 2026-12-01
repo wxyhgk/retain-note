@@ -59,7 +59,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
  * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
  * conversations (@blog/agents' AgentSessions, told as the RetainNote tells: retainnote-agents.mjs) and what goes on around them:
  * what a turn changed, put back; what it used; 记忆 and 记住这条？; a conversation settled, titled, filed, its 要点;
- * the notices (消息, QQ), what an AI tells the author itself; 定时任务, 每天简报, 找你可能感兴趣的.
+ * the notices (消息, QQ), what an AI tells the author itself; 定时任务, 每天简报, 论文推荐.
  *
  * How they are told of each other, here only:
  * - a turn begun (`beforeTurn`): the memory, and the notices sent since the conversation last spoke (QQ's), told with it;
@@ -182,7 +182,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const panelModels = new PanelModels(settingsFile);
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
-	// Signed in, it is among the panel's AIs (设置 › AI › 模型和账号 on).
+	// Signed in, it is among the panel's AIs (设置 › AI on).
 	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
 		whenSignedIn: async () => {
 			const { on } = await agentSettings.config(panel.used);
@@ -231,7 +231,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
-	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI › 模型和账号 (routes/conversations.mjs).
+	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI (routes/conversations.mjs).
 	// Browser tests: RETAINNOTE_ACP_REGISTRY_FILE, a registry of their own, not the network's.
 	const registryFile = ownEnv('ACP_REGISTRY_FILE');
 	const acpCatalog = createAcpAgentCatalogCapability({
@@ -267,19 +267,28 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		const undone = (item.undone ?? []).map((path) => ({ path, status: 'deleted' }));
 		for (const [slug, files] of filesByPage(undone)) void toReview.undone(slug, files.map((file) => file.path)).catch(() => {});
 	};
+	const startupTiming = ownEnv('ACP_STARTUP_TIMING') === '1'
+		? (event) => process.stderr.write(`[retainnote.acp.startup] ${JSON.stringify(event)}\n`)
+		: null;
 	const conversations = new AgentSessions({
 		binFolder: resolve(projectRoot, 'node_modules', '.bin'),
+		startupTiming,
 		store: chats,
 		checkpoints,
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,
-		mcpServersOf: (session) => {
-			const url = programEnv(null, null).RETAINNOTE_URL;
-			if (!url || !profileOf(session.agent).supportsMcpServers) return [];
+		mcpServersOf: (_session, agent) => {
+			const { RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes } = programEnv(null, null);
+			if (!url || !profileOf(agent).supportsMcpServers) return [];
 			return [{
-				name: 'retainnote-controls', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
-				env: [{ name: 'RETAINNOTE_URL', value: url }, { name: 'RETAINNOTE_MCP_CONTROLS_ONLY', value: '1' }],
+				name: 'retainnote', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
+				env: [
+					{ name: 'RETAINNOTE_URL', value: url },
+					{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
+				...(testing ? [{ name: 'RETAINNOTE_BLOG_DIR', value: blogRoot }] : []),
+					...(notes ? [{ name: 'RETAINNOTE_NOTES_DIR', value: notes }] : []),
+				],
 			}];
 		},
 		afterTurn: (session, turn) => void memorySuggest.afterTurn(session, turn),
@@ -331,6 +340,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	conversations.awake = (id) => panel.awake(id);
 	const delegations = new DelegationManager({
 		sessions: conversations,
+		startupTiming,
 		store: new DelegationStore(resolve(chatsRootOf(blogRoot), 'delegations.json')),
 		startAgent: async (agent, options) => ({ ...(await panel.startOf(agent, options)), cwd: blogRoot }),
 		wakeSession: (id) => panel.awake(id),
@@ -354,7 +364,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
 	const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: testing });
 	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
-	// 每天简报 and 找你可能感兴趣的: each morning (or week), of the cheap model, sent by the notifier when the author is
+	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
 	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
 	// on their own in the browser tests (by hand only, of stand-ins on this machine).
 	const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: testing });
@@ -379,7 +389,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!testing) chatFiling.start();
 			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
-			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI › 模型和账号; not an archived
+			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI; not an archived
 			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
 			if (!testing) {
 				void agentSettings

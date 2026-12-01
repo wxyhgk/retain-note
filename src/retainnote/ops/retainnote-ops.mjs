@@ -14,6 +14,7 @@ import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
+import { LIST_PAGE_FIELDS } from './operations.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
 import { previewArticle } from '../server/articles/article-preview.mjs';
 import { checkWidgets } from '../server/articles/widget-check.mjs';
@@ -222,12 +223,20 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/**
 		 * Every page (or those under `parent`, `''` for those at the top; of a `kind`; drafts or not): folder name,
 		 * title, the page it is under, its order there, draft or not, kind, tags, address.
-		 * @param {{ parent?: string, kind?: string, draft?: boolean }} [only]
+		 * @param {{ parent?: string, kind?: string, draft?: boolean, limit?: number, fields?: string[] }} [only]
 		 */
-		async listPages({ parent, kind, draft } = {}) {
-			return (await pages())
-				.filter((page) => (parent === undefined || (page.parent || '') === parent) && (kind === undefined || page.kind === kind) && (draft === undefined || Boolean(page.draft) === draft))
-				.map((page) => ({ ...page, address: address(page) }));
+		async listPages({ parent, kind, draft, limit, fields } = {}) {
+			if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+				throw Object.assign(new RetainNoteOpsError(t('limit 必须是正整数')), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+			}
+			if (fields !== undefined && (!Array.isArray(fields) || !fields.length || fields.some((field) => !LIST_PAGE_FIELDS.includes(field)))) {
+				throw Object.assign(new RetainNoteOpsError(t('fields 包含无效的页面字段')), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+			}
+			const matching = (await pages()).filter((page) => (parent === undefined || (page.parent || '') === parent) && (kind === undefined || page.kind === kind) && (draft === undefined || Boolean(page.draft) === draft));
+			return matching.slice(0, limit).map((page) => {
+				const entry = { ...page, address: address(page) };
+				return fields ? Object.fromEntries(fields.filter((field) => Object.hasOwn(entry, field)).map((field) => [field, entry[field]])) : entry;
+			});
 		},
 
 		/** The pages as a tree, each with those under it, in the order the RetainNote shows them. */

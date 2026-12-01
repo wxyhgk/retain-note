@@ -114,7 +114,7 @@ export class PanelModels {
 	async env() {
 		const { provider, baseUrl, apiKey, main, fast } = await this.chosen();
 		if (provider.id === 'claude-account') return {};
-		if (!apiKey) throw fail(t('还没有填 {name} 的 API key：在 AI 面板右上角「⋯ › 模型和账号」里填', { name: provider.name }), 409);
+		if (!apiKey) throw fail(t('还没有填 {name} 的 API key：在「设置 › AI」里填', { name: provider.name }), 409);
 		const key = provider.keyStyle === 'bearer' ? { ANTHROPIC_AUTH_TOKEN: apiKey, ANTHROPIC_API_KEY: '' } : { ANTHROPIC_API_KEY: apiKey, ANTHROPIC_AUTH_TOKEN: '' };
 		const models = main
 			? { ANTHROPIC_MODEL: main, ANTHROPIC_DEFAULT_OPUS_MODEL: main, ANTHROPIC_DEFAULT_SONNET_MODEL: main, ANTHROPIC_DEFAULT_HAIKU_MODEL: fast, CLAUDE_CODE_SUBAGENT_MODEL: fast }
@@ -275,7 +275,7 @@ export class PiModels {
 	async env() {
 		const { provider, apiKey } = await this.chosen();
 		const base = { PI_ACP_PI_COMMAND: join(this.binFolder, 'pi'), PI_OFFLINE: '1' };
-		if (provider.env && !apiKey) throw fail(t('还没有填 pi 用的 {name} 的 API key：在 AI 面板右上角「⋯ › 模型和账号」里填', { name: provider.name }), 409);
+		if (provider.env && !apiKey) throw fail(t('还没有填 pi 用的 {name} 的 API key：在「设置 › AI」里填', { name: provider.name }), 409);
 		return { ...base, ...Object.fromEntries((await this.#keyed()).map((entry) => [entry.env, entry.apiKey])) };
 	}
 

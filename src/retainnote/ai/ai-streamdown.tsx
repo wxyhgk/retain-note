@@ -16,6 +16,7 @@ import { useCopied } from './panel/copy-button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
+import { useCodeTokens } from './code-highlight';
 
 /**
  * What an AI says in the AI panel, drawn by Streamdown (Vercel's, Apache-2.0: as words stream in, only the blocks that
@@ -24,17 +25,20 @@ import { codeBlockPreview, drawsLanguage } from '../plugins';
  * energy diagram, a molecule, a widget) as they draw them there, a place kept for one still being written, code with its
  * copy button, pictures on this machine by their path, the blog's articles it names and its citations of the notes'
  * lines as links and chips (as ai-markdown.ts drew them, which CitePeek and a database's row still draw with). Nothing of
- * Streamdown's own look: each tag drawn plain, as before, our CSS on it (ai-panel.css); the few Tailwind classes it puts
+ * Streamdown's own look: each tag drawn plain, as before, our CSS on it (an answer's: ai-prose.css; the rest's:
+ * ai-panel.css); the few Tailwind classes it puts
  * on what holds it (space-y-4…) none of ours, never made by our Tailwind (shell.css @source). Raw HTML in it is dropped.
  *
  * `blocks`: each block (a paragraph, each item of a list, a formula, a code block, a table…) in its own `.ai-block`,
- * its Markdown in `data-markdown`, a handle at its left to drag it into the article (or click: where the caret is).
+ * its Markdown in `data-markdown`, a handle at its left to drag it into the article (or click: where the caret is); an
+ * answer's code with a bar over it (its language, 复制) and in its language's colours.
  */
 
 type Meta = { className: string; source: string };
 
-/** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied. */
-const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean> } | null>(null);
+/** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied; whether
+ * it is an answer (`blocks`: its code with a bar). */
+const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean } | null>(null);
 
 /** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
 function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
@@ -54,7 +58,8 @@ function splitBlocks(markdown: string, items: boolean): { contents: string[]; me
 	for (const node of tree.children) {
 		if (node.type === 'definition') continue;
 		if (node.type !== 'list' || !items) {
-			add(sourceOf(node), 'ai-block');
+			// What follows a heading or a rule comes close under it (ai-prose.css: no :has()).
+			add(sourceOf(node), node.type === 'heading' ? 'ai-block is-heading' : node.type === 'thematicBreak' ? 'ai-block is-rule' : 'ai-block');
 			continue;
 		}
 		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
@@ -106,6 +111,10 @@ const classes = (node: HastElement): string[] => {
 	const name: unknown = node.properties?.className;
 	return Array.isArray(name) ? name.map(String) : typeof name === 'string' ? name.split(/\s+/u) : [];
 };
+/** All the words in `node`. */
+const textOf = (node: ElementContent | HastElement): string => (node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(textOf).join('') : '');
+/** A table's cell longer than this (letters) is wrapped; the others are kept on one line. */
+const LONG_CELL = 24;
 /** What words in are left as they are: links, code, formulas, citations already made. */
 const KEPT = new Set(['a', 'code', 'pre', 'ai-math', 'ai-cite']);
 
@@ -165,6 +174,11 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 				const math = element('ai-math', { dataTex: tex, dataDisplay: display ? 'true' : undefined });
 				if (display && parent.type === 'element' && parent.tagName === 'pre') Object.assign(parent, math);
 				else parent.children[at] = math;
+				return;
+			}
+			// A table's cell of more than a few words, wrapped (at a width to read: ai-prose.css); the others kept on a line.
+			if ((node.tagName === 'td' || node.tagName === 'th') && Array.from(textOf(node)).length > LONG_CELL) {
+				node.properties = { ...node.properties, className: [...classes(node), 'is-long'] };
 				return;
 			}
 			if (node.tagName === 'a') {
@@ -309,22 +323,28 @@ function PluginPreview({ language, code, meta, drawn }: { language: string; code
 }
 
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+/** The words beside an answer's code's copy icon (copy-button.tsx showCopied makes them 已复制 a moment). */
+const copyWords = () => `<span class="ai-copy-words">${t('复制')}</span>`;
 
 type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string };
 
 /**
  * Code: in a line, as it is; a block, a plugin's (drawn by it, a place kept while its fence is not closed: a widget's
  * script not run at every word, as ChatGPT's and Claude's apps wait for their input) or code with its copy button
- * (`.ai-copy`, the panel copies it).
+ * (`.ai-copy`, the panel copies it). In an answer (after codeg's Streamdown code block, Apache-2.0; ChatGPT's): one
+ * card, a bar over the code with its language at the left and 复制 at the right, the code in its language's colours
+ * (code-highlight.ts).
  */
 function Code({ node, className, children, ...props }: CodeProps) {
 	const block = 'data-block' in props;
 	const incomplete = useIsCodeFenceIncomplete();
+	const answer = useContext(BlocksContext)?.answer ?? false;
 	const language = /language-([\w+-]+)/u.exec(className ?? '')?.[1] ?? '';
 	const code = typeof children === 'string' ? children.replace(/\n$/u, '') : '';
 	const meta = String(node?.properties?.metastring ?? '');
 	const plugin = block && language !== '' && drawsLanguage(language);
 	const drawn = useMemo(() => (plugin && !incomplete ? codeBlockPreview(language, code, meta) : null), [plugin, incomplete, language, code, meta]);
+	const tokens = useCodeTokens(block && answer && !plugin ? language : '', code);
 	if (!block) return <code className={className}>{children}</code>;
 	if (plugin && incomplete) {
 		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
@@ -336,6 +356,19 @@ function Code({ node, className, children, ...props }: CodeProps) {
 	}
 	if (drawn) return <PluginPreview language={language} code={code} meta={meta} drawn={drawn} />;
 	const label = t('复制代码');
+	if (answer) {
+		return (
+			<div className="ai-code is-headed" data-language={language || undefined}>
+				<div className="ai-code-head">
+					<span className="ai-code-language">{language || t('代码')}</span>
+					<button type="button" className="ai-copy" data-copy={code} title={label} aria-label={label} dangerouslySetInnerHTML={{ __html: COPY_ICON + copyWords() }} />
+				</div>
+				<pre>
+					<code className={className}>{tokens ? tokens.map(([words, classes], at) => (classes ? <span key={at} className={classes}>{words}</span> : words)) : children}</code>
+				</pre>
+			</div>
+		);
+	}
 	return (
 		<div className="ai-code">
 			<pre>
@@ -468,7 +501,7 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 		},
 		[blocks],
 	);
-	const context = useMemo(() => ({ metas, insert, copy }), [insert, copy]);
+	const context = useMemo(() => ({ metas, insert, copy, answer: blocks }), [insert, copy, blocks]);
 	return (
 		<BlocksContext.Provider value={context}>
 			<Streamdown

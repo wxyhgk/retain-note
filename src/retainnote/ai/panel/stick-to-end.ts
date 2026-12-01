@@ -62,7 +62,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const input = () => {
 		inputAt = performance.now();
 	};
-	// Clicked in (a step opened, words selected): read there, as follow-end.ts's boxes are; what it opens grows down
+	// Clicked in (a step opened, words selected): read there, as a box scrolled in is; what it opens grows down
 	// from where it was clicked, not taken up to the end.
 	const down = () => {
 		held = true;

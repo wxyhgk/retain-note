@@ -1,0 +1,157 @@
+/*
+ * What the AI says in the panel, laid out to be read (ai-streamdown.tsx AnswerMarkdown, `.ai-message`), as ChatGPT's
+ * answers are: Tailwind Typography's `prose` with a few changes of its own.
+ *
+ * The sizes and the space between things are after @tailwindcss/typography (MIT, THIRD_PARTY_NOTICES.md): in the
+ * panel, its `prose-sm` (14px, lines 1.714, 16px between paragraphs, lists 22px in, 4px between items); in AI 问答, the
+ * whole page, its `prose` (16px, lines 1.75, 20px between paragraphs, 8px between items), as ChatGPT's 16px text.
+ * The code block (one card: a bar with the language at its left and 复制 at its right, staying at the top while it
+ * is scrolled past; the code under it) and the table (one rounded card, its head on a tint, a line between rows,
+ * scrolled across when too wide) after codeg's Streamdown overrides (src/app/globals.css, Apache-2.0).
+ * What is ChatGPT's own, as remembered (not published; not sure of the exact numbers): headings all 600, larger above
+ * than below; inline code on a tint with a small corner; the code's colours; markers grey.
+ *
+ * Each top block of an answer (a paragraph, each item of a list, a heading, a code block, a table…) is in its own
+ * `.ai-block` (to be dragged into the article), so the space between blocks is their margins collapsing through
+ * those: the first and the last of an answer none; what follows a heading or a rule none of its own (Typography's
+ * `h2 + *`), by the block's class (`is-heading`, `is-rule`), not :has(). Sizes from design.css's scale where it has them.
+ */
+.ai-message {
+	--ai-prose-size: var(--retainnote-fs-ui);
+	--ai-prose-leading: 1.7142857;
+	--ai-prose-gap: 1.1428571em;
+	--ai-prose-item: 0.2857143em;
+	--ai-prose-indent: 1.5714286em;
+	--ai-prose-h1: var(--retainnote-fs-title);
+	--ai-prose-h2: 15px;
+	--ai-prose-h3: var(--retainnote-fs-body);
+	--ai-prose-h4: var(--retainnote-fs-ui);
+	--ai-prose-code: var(--retainnote-fs-caption);
+	--ai-prose-code-leading: 1.6666667;
+	--ai-prose-table: var(--retainnote-fs-caption);
+	/* The code's card: a little off the ground it is on (the panel's, the page's), solid, as its bar stays over the code. */
+	--ai-code-bg: color-mix(in srgb, rgb(var(--black)) 4%, var(--ai-log-bg, var(--surface)));
+	color: rgb(var(--gray-dark));
+	font-size: var(--ai-prose-size);
+	line-height: var(--ai-prose-leading);
+	overflow-wrap: anywhere;
+}
+/* AI 问答, the conversation the page's width: Typography's base `prose`, ChatGPT's 16px. */
+.ai-pane.is-full .ai-message {
+	--ai-prose-size: var(--retainnote-fs-body);
+	--ai-prose-leading: 1.75;
+	--ai-prose-gap: 1.25em;
+	--ai-prose-item: 0.5em;
+	--ai-prose-indent: 1.625em;
+	--ai-prose-h1: var(--retainnote-fs-heading);
+	--ai-prose-h2: var(--retainnote-fs-title);
+	--ai-prose-h3: 15px;
+	--ai-prose-h4: var(--retainnote-fs-body);
+	--ai-prose-code: var(--retainnote-fs-ui);
+	--ai-prose-code-leading: 1.7142857;
+	--ai-prose-table: var(--retainnote-fs-ui);
+}
+
+/*
+ * ---- The rhythm: each thing's margins, collapsing through the blocks around it. Kept light (:where) so a heading's
+ * own and the first and last block's none (below) are what count.
+ */
+.ai-message :where(.ai-block) { position: relative; margin: 0; }
+.ai-message :where(p, blockquote, pre, ul, ol, .ai-code, .ai-table, .ai-math-display) { margin: var(--ai-prose-gap) 0; }
+/* A top list: each item a block (a list of one); the list's room above its first item and below its last. */
+.ai-message :where(.ai-block.is-item) { margin-top: var(--ai-prose-item); }
+.ai-message :where(.ai-block:not(.is-item) + .ai-block.is-item) { margin-top: var(--ai-prose-gap); }
+.ai-message :where(.ai-block.is-last-item) { margin-bottom: var(--ai-prose-gap); }
+.ai-message :where(.ai-block.is-item > ul, .ai-block.is-item > ol) { margin: 0; }
+/* After a heading or a rule, what follows close under it (Typography's `h2 + *`). */
+.ai-message :where(.ai-block.is-heading + .ai-block, .ai-block.is-heading + .ai-block > *, .ai-block.is-rule + .ai-block, .ai-block.is-rule + .ai-block > *) { margin-top: 0; }
+
+/* ---- Headings: 600 (as ChatGPT's), more room above than below (Typography's h2–h4) ---- */
+.ai-message :is(h1, h2, h3, h4, h5, h6) { color: rgb(var(--black)); font-weight: 600; }
+.ai-message h1 { margin: 0 0 0.8em; font-size: var(--ai-prose-h1); line-height: 1.4; }
+.ai-message h2 { margin: 1.6em 0 0.6em; font-size: var(--ai-prose-h2); line-height: 1.5; }
+.ai-message h3 { margin: 1.5em 0 0.5em; font-size: var(--ai-prose-h3); line-height: 1.5; }
+.ai-message :is(h4, h5, h6) { margin: 1.4285714em 0 0.5714286em; font-size: var(--ai-prose-h4); line-height: 1.5; }
+
+/* The first and the last of an answer: no room above or below it. */
+.ai-message > :first-child, .ai-message > :first-child > * { margin-top: 0; }
+.ai-message > :last-child, .ai-message > :last-child > * { margin-bottom: 0; }
+
+/* ---- Words ---- */
+.ai-message :is(strong, b) { color: rgb(var(--black)); font-weight: 600; }
+.ai-message del { color: rgb(var(--gray)); }
+/* A link out (an article's link and a citation's chip have their own look: ai-panel.css). */
+.ai-message a:not(.ai-page-link, .ai-cite) { color: rgb(var(--black)); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-message a:not(.ai-page-link, .ai-cite):hover { text-decoration-color: currentColor; }
+/* Code in a line: on a tint, a small corner, a little smaller than the words (Typography's 0.857em; ChatGPT's tint). */
+.ai-message :not(pre) > code { padding: 0.125em 0.375em; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-selected); color: rgb(var(--black)); font-family: var(--font-mono); font-size: max(12px, 0.8571429em); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ai-message :is(h1, h2, h3, h4) code { font-size: 0.875em; }
+.ai-message hr { height: 0; margin: 2em 0; border: 0; border-top: 1px solid var(--retainnote-line-strong); }
+.ai-message blockquote { padding-left: 1em; border-left: 3px solid var(--retainnote-line-strong); color: rgb(var(--gray)); }
+.ai-message blockquote > :first-child { margin-top: 0; }
+.ai-message blockquote > :last-child { margin-bottom: 0; }
+/* A picture in what is said: small in the conversation (as it fits), whole when clicked. */
+.ai-message img { display: block; width: auto; max-width: min(100%, 420px); height: auto; max-height: 300px; margin: 8px 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); object-fit: contain; cursor: zoom-in; }
+
+/* ---- Lists ---- */
+.ai-message :is(ul, ol) { padding-left: var(--ai-prose-indent); }
+.ai-message li { margin: 0; padding-left: 0.4285714em; }
+.ai-message li::marker { color: rgb(var(--gray)); }
+.ai-message ol > li::marker { font-variant-numeric: tabular-nums; }
+/* In an item: its paragraphs close (a loose list), a list in it a little under it, its items as far apart as the top ones. */
+.ai-message li > p { margin: var(--ai-prose-item) 0; }
+.ai-message li > p:first-child { margin-top: 0; }
+.ai-message li > p:last-child { margin-bottom: 0; }
+.ai-message li > :is(ul, ol) { margin: var(--ai-prose-item) 0 0; }
+.ai-message li > :is(ul, ol) > li + li { margin-top: var(--ai-prose-item); }
+.ai-message li > :is(.ai-code, .ai-math-display) { margin: var(--ai-prose-item) 0; }
+
+/* ---- Formulas ---- */
+.ai-message .ai-math-display { overflow-x: auto; overflow-y: hidden; }
+/* Its room the block's (above), not KaTeX's own 1em too. */
+.ai-message .ai-math-display > .katex-display { margin: 0; }
+
+/* ---- Code: one card, its bar on top (language, 复制), staying in sight while the block is scrolled past ---- */
+.ai-code.is-headed { position: relative; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--ai-code-bg); color: rgb(var(--gray-dark)); line-height: normal; }
+.ai-code-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--retainnote-h-md); padding: 0 8px 0 16px; border-radius: var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0 0; background: var(--ai-code-bg); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-code-language { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-code.is-headed .ai-copy { position: static; display: inline-flex; flex: none; gap: 4px; align-items: center; width: auto; height: var(--retainnote-h-xs); padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; opacity: 1; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-code.is-headed .ai-copy svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-code.is-headed .ai-copy:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-code.is-headed .ai-copy.is-copied { color: rgb(var(--black)); }
+.ai-code.is-headed > pre { margin: 0; padding: 4px 16px 12px; overflow-x: auto; border: 0; border-radius: 0 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg); background: none; color: inherit; font-family: var(--font-mono); font-size: var(--ai-prose-code); line-height: var(--ai-prose-code-leading); overflow-wrap: normal; white-space: pre; scrollbar-width: thin; }
+.ai-code.is-headed > pre code { padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+
+/*
+ * The code's colours (code-highlight.ts: Lezer's tags as `tok-*` classes): GitHub's, light and dark (the dark ones
+ * those the blog's code is drawn in, code-files/highlight.mjs TOKEN_COLORS), so the code reads as it does there.
+ */
+.ai-code { --tok-comment: #6e7781; --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-string2: #116329; --tok-number: #0550ae; --tok-type: #953800; --tok-name: #8250df; --tok-property: #0550ae; --tok-meta: #953800; --tok-inserted: #116329; --tok-deleted: #82071e; }
+html[data-theme='dark'] .ai-code { --tok-comment: #8b949e; --tok-keyword: #f97583; --tok-string: #9ecbff; --tok-string2: #85e89d; --tok-number: #79b8ff; --tok-type: #ffab70; --tok-name: #b392f0; --tok-property: #79b8ff; --tok-meta: #ffab70; --tok-inserted: #85e89d; --tok-deleted: #fdaeb7; }
+.ai-code .tok-comment { color: var(--tok-comment); }
+.ai-code :is(.tok-keyword, .tok-operator) { color: var(--tok-keyword); }
+.ai-code .tok-string { color: var(--tok-string); }
+.ai-code .tok-string2 { color: var(--tok-string2); }
+.ai-code :is(.tok-number, .tok-bool, .tok-atom, .tok-literal, .tok-variableName2) { color: var(--tok-number); }
+.ai-code :is(.tok-typeName, .tok-className, .tok-namespace) { color: var(--tok-type); }
+.ai-code :is(.tok-definition, .tok-macroName, .tok-labelName) { color: var(--tok-name); }
+.ai-code .tok-propertyName { color: var(--tok-property); }
+.ai-code :is(.tok-meta, .tok-heading) { color: var(--tok-meta); }
+.ai-code .tok-inserted { color: var(--tok-inserted); }
+.ai-code :is(.tok-deleted, .tok-invalid) { color: var(--tok-deleted); }
+.ai-code .tok-strong { font-weight: 600; }
+.ai-code .tok-emphasis { font-style: italic; }
+.ai-code .tok-link { text-decoration: underline; }
+
+/* ---- Tables: one rounded card, scrolled across when wider than the answer; its head on a tint, a line between rows ---- */
+.ai-message .ai-table { position: relative; }
+.ai-message .ai-table-scroll { overflow-x: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); scrollbar-width: thin; }
+.ai-message .ai-table table { width: 100%; margin: 0; border-collapse: collapse; border-spacing: 0; font-size: var(--ai-prose-table); line-height: 1.5; }
+/* A cell of a few words on one line, a longer one (is-long, ai-streamdown.tsx) wrapped at a width to read: a narrow
+   answer scrolls the table across, not squeezes it a letter a line. */
+.ai-message .ai-table :is(th, td) { padding: 8px 12px; border: 0; overflow-wrap: normal; vertical-align: top; white-space: nowrap; }
+.ai-message .ai-table :is(th, td).is-long { min-width: 14em; white-space: normal; }
+.ai-message .ai-table th { background: var(--retainnote-hover); color: rgb(var(--black)); font-weight: 600; }
+.ai-message .ai-table :is(th, td):not([align]) { text-align: start; }
+.ai-message .ai-table thead th { border-bottom: 1px solid var(--retainnote-line); }
+.ai-message .ai-table tbody tr + tr > td { border-top: 1px solid var(--retainnote-line); }

@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Database } from 'lucide-react';
+import { Database } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts';
-import { cn } from '@retainnote/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Shimmer } from './Shimmer';
-import { pictureUrl } from '../ai-markdown';
-import type { SwitchLine, TurnHead } from './turn-layout';
+import type { SwitchLine } from './turn-layout';
 import { allTokens, cacheHitPercent, costText, durationParts, durationText, perSecond, promptTokens, shortTokens, wholeTokens, type DurationPart } from './turn-words';
 
 /**
@@ -31,58 +29,8 @@ function Duration({ parts }: { parts: DurationPart[] }) {
 	);
 }
 
-/** How a turn ended, in a word. */
-const endedWord = (turn: TurnRecord) => (turn.ended === 'stopped' ? t('已停止') : turn.ended === 'failed' ? t('失败') : t('已完成'));
-/** …and by an icon: done in green, stopped in gray, failed in red. */
-const ENDED_ICONS = { done: CircleCheck, stopped: CircleStop, failed: CircleAlert } as const;
-
 /** How long a turn took (none when it was begun before it was kept, or is going on). */
 const tookOf = (turn: TurnRecord) => (turn.endedAt ? Math.max(1000, turn.endedAt - turn.startedAt) : null);
-
-/**
- * Over a finished turn's work, the whole of it in a line: ✓ 已完成 · 1分3秒 · 8 步; clicked, all its work shown (each
- * step a row) or folded to its answer. After Open Vetta's AgentMessageFold (apps/desktop/src/renderer/domains/
- * conversation/conversation-view/agent-message.tsx, packages/theme-ui/src/chat/AssistantMessageView.tsx) and codeg's
- * ActivityHeader (src/components/message/activity/activity-header.tsx: the steps counted, how many failed), both
- * Apache-2.0; THIRD_PARTY_NOTICES.md.
- */
-export function TurnHeadRow({ head, pictures = [], onToggle }: { head: TurnHead; pictures?: string[]; onToggle(): void }) {
-	const took = tookOf(head.turn);
-	const Icon = ENDED_ICONS[head.turn.ended ?? 'done'];
-	return (
-		<button
-			type="button"
-			className={cn('ai-turn-head', head.open && 'is-open')}
-			data-turn={head.id}
-			data-ended={head.turn.ended ?? 'done'}
-			disabled={!head.foldable}
-			aria-expanded={head.foldable ? head.open : undefined}
-			title={head.foldable ? (head.open ? t('收起这一轮的过程') : t('展开这一轮的过程')) : undefined}
-			onClick={onToggle}
-		>
-			<Icon className="ai-turn-head-icon" aria-hidden />
-			<span className="ai-turn-head-words">
-				{endedWord(head.turn)}
-				{took !== null && (
-					<>
-						{' · '}
-						<Duration parts={durationParts(took)} />
-					</>
-				)}
-				{head.steps > 0 && (
-					<>
-						{' · '}
-						{t('{count} 步', { count: head.steps })}
-					</>
-				)}
-			</span>
-			{head.failed > 0 && <span className="ai-turn-head-failed">{t('{count} 步失败', { count: head.failed })}</span>}
-			{/* The pictures it looked at, small, while its steps are folded away. */}
-			{!head.open && pictures.map((path) => <img key={path} className="ai-turn-head-picture" src={pictureUrl(path)} alt="" />)}
-			{head.foldable && <ChevronRight className="ai-turn-head-chevron" aria-hidden />}
-		</button>
-	);
-}
 
 /**
  * At the end, while a turn goes on: how long so far, in whole seconds (a timer of its own, the conversation not drawn
@@ -100,7 +48,6 @@ export function RunningClock({ since }: { since: number | null }) {
 		<div className="ai-running-clock" aria-hidden={since === null || undefined}>
 			{since !== null && (
 				<>
-					<span className="ai-running-clock-mark" aria-hidden />
 					<Shimmer className="ai-running-clock-words" text={t('正在做 · {time}', { time: durationText(Math.max(0, now - since)) })} active />
 				</>
 			)}

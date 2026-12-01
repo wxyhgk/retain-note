@@ -39,7 +39,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	await shown.locator('#qq-app-id').fill(qq.appId);
 	await shown.locator('#qq-secret').fill(qq.secret);
 	await shown.locator('#qq-save').click();
-	await expect(shown.locator('#qq-state')).toHaveText('连接：已连接，还没绑定你的 QQ');
+	await expect(shown.locator('#qq-state')).toHaveText('已连接，还没绑定你的 QQ');
 	await expect(shown.locator('#qq-on')).toBeChecked();
 	await expect(shown.locator('#qq-secret')).toHaveValue('');
 	await expect(shown.locator('#qq-secret')).toHaveAttribute('placeholder', '已设置（不改就空着）');
@@ -51,7 +51,7 @@ test('QQ by its AppID and AppSecret: connected, the author bound by the code, a 
 	expect(code).toMatch(/^\d{6}$/u);
 	qq.say('the-author', `绑定 ${code}`);
 	await expect(shown.locator('#qq-owner')).toBeVisible();
-	await expect(shown.locator('#qq-state')).toHaveText('连接：已连接');
+	await expect(shown.locator('#qq-state')).toHaveText('已连接');
 	await expect.poll(() => qq.state.sent.map((each) => each.openid)).toEqual(['the-author']);
 
 	await shown.locator('#qq-test').click();
@@ -76,7 +76,7 @@ test('扫码登录: a QR code shown; scanned with phone QQ, the bot connected an
 	await shown.locator('#qq-login-start').click();
 	await expect(shown.locator('#qq-login svg')).toBeVisible();
 	qq.scan('the-scanner');
-	await expect(shown.locator('#qq-state')).toHaveText('连接：已连接');
+	await expect(shown.locator('#qq-state')).toHaveText('已连接');
 	await expect(shown.locator('#qq-owner')).toBeVisible();
 	await expect(shown.locator('#qq-login')).toHaveCount(0);
 	expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot).toMatchObject({ on: true, appId: qq.appId, owner: 'the-scanner' });

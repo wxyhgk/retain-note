@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FileQuestion, FileX2, RefreshCw } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
@@ -8,6 +9,7 @@ import { checkFiles, type FilesCheck, type UnusedFile } from '../../api/upkeep';
 import { trackWrite } from '../../state/writes';
 import { openPageAt } from './ask';
 import { errorText, Status } from './Frame';
+import { Hint, StateIcon } from './settings-parts';
 
 const keyOf = (file: { slug: string; path: string }) => `${file.slug}/${file.path}`;
 
@@ -81,16 +83,20 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 		<div id="files-check" className="flex flex-col gap-6">
 			<div className="flex items-center gap-2">
 				<p className="flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{check ? t('检查了 {pages} 个页面的 {files} 个文件（img/、assets/ 里的）。', { pages: check.pages, files: check.files }) : t('正在检查…')}</p>
-				<Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void load()}>
+				<Button type="button" variant="outline" size="xs" className="gap-1" disabled={busy} onClick={() => void load()}>
+					<RefreshCw aria-hidden className="size-3" />
 					{t('重新检查')}
 				</Button>
 			</div>
 
 			<section id="files-unused" className="grid gap-2">
 				<div className="flex items-center gap-2">
-					<h3 className="flex-1 text-(length:--retainnote-fs-ui) font-semibold">
+					<h3 className="flex flex-1 items-center gap-1.5 text-(length:--retainnote-fs-ui) font-semibold">
+						<FileX2 aria-hidden className="size-(--retainnote-icon-md) text-muted-foreground" />
 						{t('没用到的文件')}
-						{unused.length > 0 && <span className="ml-2 font-normal text-muted-foreground">{t('{count} 个，共 {size}', { count: unused.length, size: fileSize(total) })}</span>}
+						<Hint text={t('页面没有引用、名字也没在页面和它的文本文件里出现过的文件。只列出来，不会自己删。')} />
+						{unused.length > 0 && <span className="font-normal text-muted-foreground">{t('{count} 个，共 {size}', { count: unused.length, size: fileSize(total) })}</span>}
+						{check && !unused.length && <StateIcon tone="ok" />}
 					</h3>
 					{unused.length > 0 && (
 						<Button type="button" variant="outline" size="xs" disabled={busy || !chosenFiles.length} onClick={() => void trash(chosenFiles)}>
@@ -98,7 +104,6 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 						</Button>
 					)}
 				</div>
-				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('页面没有引用、名字也没在页面和它的文本文件里出现过的文件。只列出来，不会自己删。')}</p>
 				{unused.length > 0 && (
 					<label className="flex items-center gap-2 px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
 						<input type="checkbox" aria-label={t('全选')} checked={all} onChange={() => setChosen(all ? new Set() : new Set(unused.map(keyOf)))} />
@@ -124,11 +129,13 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 			</section>
 
 			<section id="files-missing" className="grid gap-2">
-				<h3 className="text-(length:--retainnote-fs-ui) font-semibold">
+				<h3 className="flex items-center gap-1.5 text-(length:--retainnote-fs-ui) font-semibold">
+					<FileQuestion aria-hidden className="size-(--retainnote-icon-md) text-muted-foreground" />
 					{t('找不到的文件')}
-					{(check?.missing.length ?? 0) > 0 && <span className="ml-2 font-normal text-muted-foreground">{t('{count} 处', { count: check!.missing.length })}</span>}
+					<Hint text={t('页面里引用了、文件夹里却没有的图片和文件。「去看」打开那一页，停在引用它的地方。')} />
+					{(check?.missing.length ?? 0) > 0 && <span className="font-normal text-muted-foreground">{t('{count} 处', { count: check!.missing.length })}</span>}
+					{check && !check.missing.length && <StateIcon tone="ok" />}
 				</h3>
-				<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('页面里引用了、文件夹里却没有的图片和文件。「去看」打开那一页，停在引用它的地方。')}</p>
 				<ul className="grid gap-0.5">
 					{check?.missing.map((file) => (
 						<li key={keyOf(file)} className="missing-file flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-(--retainnote-hover)">

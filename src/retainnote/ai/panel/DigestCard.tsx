@@ -109,7 +109,7 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 	if (!digest) {
 		if (making) return <p className="ai-digest-hint">{t('正在整理要点…')}</p>;
 		if (!shown.worth || answering || shown.why === 'off') return null;
-		if (!shown.canMake) return <p className="ai-digest-hint">{t('整理要点要先在「模型和账号」里填 DeepSeek 的 key')}</p>;
+		if (!shown.canMake) return <p className="ai-digest-hint">{t('整理要点要先在「设置 › AI」里填 DeepSeek 的 key')}</p>;
 		return (
 			<p className="ai-digest-hint">
 				{t('对话停下半小时后会自动整理要点')}

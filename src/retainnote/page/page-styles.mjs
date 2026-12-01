@@ -28,6 +28,8 @@ const CSS = {
 	driveCss: '../files/drive.css',
 	articleTableCss: '../pages/article-table.css',
 	aiPanelCss: '../ai/ai-panel.css',
+	// What the AI says, laid out to be read (after Tailwind Typography's prose, as ChatGPT's): after the panel's own.
+	aiProseCss: '../ai/ai-prose.css',
 	blockSheetCss: '@blog/ui/block-sheet.css',
 	filePreviewCss: '../files/file-preview.css',
 	// The editor's blocks (toggles, columns, headings folded, blocks selected): where their rules were in the page's own,
@@ -47,10 +49,10 @@ const CSS = {
 export const PAGES = {
 	retainnote: {
 		entry: '/src/retainnote/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss],
 	},
 	window: {
 		entry: '/src/retainnote/windows/window-main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.tokensCss, CSS.interCss, CSS.designCss, CSS.shellCss, CSS.aiPanelCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.windowPageCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.tokensCss, CSS.interCss, CSS.designCss, CSS.shellCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.windowPageCss],
 	},
 };

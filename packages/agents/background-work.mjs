@@ -22,10 +22,10 @@ import { basename } from 'node:path';
  * start; macOS's `caffeinate` Claude Code keeps the Mac awake with), by name. A shell is never among them: a shell still
  * there after the turn is running something it started.
  */
-const AGENT_PROGRAMS = new Set(['node', 'bun', 'deno', 'claude', 'claude-agent-acp', 'codex', 'codex-acp', 'pi', 'pi-acp', 'ps', 'uv', 'uvx', 'npx', 'npm', 'caffeinate']);
+const AGENT_PROGRAMS = new Set(['node', 'bun', 'deno', 'claude', 'claude-agent-acp', 'codex', 'codex-acp', 'opencode', 'dsh', 'pi', 'pi-acp', 'ps', 'uv', 'uvx', 'npx', 'npm', 'caffeinate']);
 
 /**
- * @typedef {{ pid: number, ppid: number, pgid: number, command: string }} ProcessRow
+ * @typedef {{ pid: number, ppid: number, pgid: number, command: string, rssKiB?: number }} ProcessRow
  */
 
 /**
@@ -70,12 +70,12 @@ export function theAgent(command) {
  */
 export function listProcesses() {
 	return new Promise((resolve) => {
-		execFile('ps', ['-Ao', 'pid=,ppid=,pgid=,command='], { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
+		execFile('ps', ['-Ao', 'pid=,ppid=,pgid=,rss=,command='], { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
 			if (error) return resolve([]);
 			const rows = [];
 			for (const line of String(stdout).split('\n')) {
-				const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line);
-				if (match) rows.push({ pid: Number(match[1]), ppid: Number(match[2]), pgid: Number(match[3]), command: match[4].trim() });
+				const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line);
+				if (match) rows.push({ pid: Number(match[1]), ppid: Number(match[2]), pgid: Number(match[3]), rssKiB: Number(match[4]), command: match[5].trim() });
 			}
 			resolve(rows);
 		});

@@ -156,7 +156,7 @@ export function DeepSeekAccountSettings({ connected, begin = false, onShown }: {
 	);
 
 	// A card of its own (agent-panel-layout.tsx, codeg's): the account, the one button at its right. What DeepSeek is,
-	// its name and logo, are above it (the 模型和账号 page's).
+	// its name and logo, are above it (the 设置 › AI page's).
 	return (
 		<AgentPanelCard data-testid="deepseek-account" data-settings-card="deepseek" icon={UserRound} title={t('DeepSeek 账号')} control={button}>
 			<p className="ai-sheet-result" role="status" data-tone={failed ? 'error' : shown?.signedIn ? 'ok' : ''}>

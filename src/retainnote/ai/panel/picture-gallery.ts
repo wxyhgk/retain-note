@@ -10,7 +10,7 @@ export type Gallery = { pictures: Picture[]; index: number };
 /** A picture in the conversation that opens large: in an answer, a step's, one the author sent. */
 export const PICTURES = '.ai-message img, .ai-tool-picture, .ai-user-picture';
 /** What a picture's fellows are looked for in. */
-const SCOPES = '.ai-answer, .ai-user, .ai-work-row, .ai-row';
+const SCOPES = '.ai-answer, .ai-user, .activity-reply, .ai-row';
 
 /** `clicked`'s gallery: its fellows in what holds it (the same picture twice, once), where it is among them. */
 export function galleryOf(clicked: HTMLImageElement): Gallery {

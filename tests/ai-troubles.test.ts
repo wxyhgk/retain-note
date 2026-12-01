@@ -13,12 +13,12 @@ test('what the author has to put right: no money, no key, a wrong key', () => {
 	// A spent balance said with a 429: no money, not 「wait a moment」.
 	assert.equal(kind('429 {"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}'), 'no-balance');
 	assert.equal(kind('No API key found for deepseek.'), 'no-key');
-	assert.equal(kind('还没有填 pi 用的 DeepSeek 的 API key：在 AI 面板右上角「⋯ › 模型和账号」里填'), 'no-key');
+	assert.equal(kind('还没有填 pi 用的 DeepSeek 的 API key：在「设置 › AI」里填'), 'no-key');
 	assert.equal(kind('401 Authentication Fails, Your api key: ****abcd is invalid'), 'bad-key');
 	assert.equal(kind('Invalid API key · Please run /login'), 'bad-key');
 	for (const found of ['no-balance', 'no-key', 'bad-key'] as const) {
 		const said = troubleOf({ 'no-balance': '402', 'no-key': 'No API key', 'bad-key': '401' }[found])!;
-		assert.equal(said.settings, true, `${found}: put right in 模型和账号`);
+		assert.equal(said.settings, true, `${found}: put right in 设置 › AI`);
 	}
 });
 

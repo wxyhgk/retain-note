@@ -16,7 +16,7 @@ export const isPi = (agent) => profileOf(agent).service === 'pi';
  * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'panelModels' | 'deepseekAccount' | 'drive' | 'programEnv'>} retainnote
  */
 export function panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, opencode = null, drive, programEnv }) {
-	/** The AIs of the conversations kept: those of 设置 › AI › 模型和账号 on for an author who has not said (agent-settings.mjs). */
+	/** The AIs of the conversations kept: those of 设置 › AI on for an author who has not said (agent-settings.mjs). */
 	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
 	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
 	const agents = async () => (await agentSettings.config(used)).list;

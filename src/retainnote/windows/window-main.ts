@@ -262,7 +262,7 @@ function aiWindow(): void {
 		// Its turn over: what it changed in the article open, held in the RetainNote meanwhile, looked over there now.
 		turnOver: () => void line.call('ai.working', false).catch(() => {}),
 	});
-	// ⚙ here: 设置 › AI › 模型和账号 in this window, telling this panel what was saved.
+	// ⚙ here: 设置 › AI in this window, telling this panel what was saved.
 	provideModels(panel.models);
 	line.on((event, data) => {
 		if (event === 'ai-paste' && typeof data.text === 'string') {

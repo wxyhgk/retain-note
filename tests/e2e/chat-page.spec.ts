@@ -268,7 +268,7 @@ test('the AI in a window of its own at work on the article open: its changes hel
 	await expect(there.locator('.ai-input .ProseMirror')).toBeVisible();
 	await there.locator('.ai-input .ProseMirror').fill('慢慢来');
 	await there.locator('.ai-input .ProseMirror').press('Enter');
-	await expect(there.locator('.ai-steps.is-going')).toBeVisible();
+	await expect(there.locator('.activity-reply.is-live')).toBeVisible();
 	// What it changes meanwhile: held in the RetainNote, as for the AI shown there.
 	editFixture((markdown) => markdown.replace('结尾段落。', '结尾段落，AI 改的。'));
 	await expect(page.locator('.retainnote-toast')).toContainText('AI 在改这一页，做完后一起给你过目');

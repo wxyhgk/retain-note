@@ -140,7 +140,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	function titleChanged(): void {
 		if (contextTracking) updateCurrentContext();
 	}
-	// 设置 › AI › 模型和账号: a service saved there for the AI chosen here, a conversation begun with it.
+	// 设置 › AI: a service saved there for the AI chosen here, a conversation begun with it.
 	provideModels(aiPanel.models);
 
 	/**

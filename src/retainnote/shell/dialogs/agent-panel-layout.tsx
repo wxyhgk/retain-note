@@ -2,7 +2,9 @@
  * From codeg (https://github.com/spacering-net/codeg, main of 2026-11-29): src/components/settings/agent-panel-layout.tsx,
  * Apache License 2.0 (see THIRD_PARTY_NOTICES.md). Changed for the RetainNote: its imports (@retainnote/…), no "use
  * client"; descriptions in text-(length:--retainnote-fs-caption), not text-2xs (no text under 12px here, tests/typography.test.ts); a card's icon may
- * also be an element (an AI's logo), and a card takes the attributes of a div (data-testid).
+ * also be an element (an AI's logo), and a card takes the attributes of a div (data-testid). A card's description is in ⓘ
+ * beside its title (settings-parts.tsx Hint), not a line under it (2026-12-01: 设置 says names, not paragraphs); its
+ * title at the interface's size (13px).
  */
 
 /**
@@ -29,6 +31,7 @@ import type { LucideIcon } from 'lucide-react';
 
 import { Label } from '@retainnote/ui/label';
 import { cn } from '@retainnote/lib/utils';
+import { Hint } from './settings-parts';
 
 interface HeaderProps {
 	icon?: LucideIcon | ReactNode;
@@ -46,7 +49,7 @@ function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'd
 	if (!title && !description && !control) return null;
 	const glyph = !Icon ? null : isValidElement(Icon) ? Icon : (() => {
 		const Glyph = Icon as LucideIcon;
-		return <Glyph className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+		return <Glyph className="size-(--retainnote-icon-sm) shrink-0 text-muted-foreground" aria-hidden="true" />;
 	})();
 	const heading = title ? (
 		<>
@@ -54,7 +57,7 @@ function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'd
 			{title}
 		</>
 	) : null;
-	const titleClass = 'flex items-center gap-1.5 text-(length:--retainnote-fs-caption) font-medium';
+	const titleClass = 'flex items-center gap-1.5 text-(length:--retainnote-fs-ui) font-medium';
 	let titleNode: ReactNode = null;
 	if (heading) {
 		if (htmlFor) {
@@ -70,10 +73,10 @@ function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'd
 		}
 	}
 	return (
-		<div className={cn('flex justify-between gap-3', description ? 'items-start' : 'items-center')}>
-			<div className="min-w-0 space-y-1">
+		<div className="flex items-center justify-between gap-3">
+			<div className="flex min-w-0 items-center gap-1">
 				{titleNode}
-				{description ? <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{description}</p> : null}
+				{description ? <Hint text={description} /> : null}
 			</div>
 			{control ? <div className="shrink-0">{control}</div> : null}
 		</div>

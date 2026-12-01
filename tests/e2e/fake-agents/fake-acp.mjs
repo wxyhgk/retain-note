@@ -35,6 +35,83 @@ const OPENCODE_MORE = [
 	{ value: 'cloudflare-ai-gateway/mistral-large-3', name: 'cloudflare-ai-gateway/Mistral Large 3 Instruct 2512 Preview' },
 	{ value: 'openrouter/meta-llama/llama-4-maverick', name: 'openrouter/Llama 4 Maverick' },
 ];
+// 排版样张: an answer with one of each thing an answer is drawn with (what the AI says).
+const PROSE_SAMPLE = [
+	'# 排版样张：一级标题',
+	'',
+	'这是一段**中英文混排**的正文：Streamdown renders *Markdown* as it streams，里面有 `inline code`、[一个链接](https://example.com/)、~~删除线~~ 和 *斜体的中文*。能量写在行内：$E = mc^2$，单位 kcal/mol。',
+	'',
+	'第二段紧跟着第一段，看段落之间的距离。A second paragraph in English, long enough to wrap onto a few lines in a narrow panel so that the line height can be judged.',
+	'',
+	'## 二级标题：列表',
+	'',
+	'1. 准备输入文件 `water.xyz`',
+	'2. 运行几何优化，看收敛：',
+	'   - 能量变化小于 $10^{-6}$ Hartree',
+	'   - 梯度的 **RMS** 足够小',
+	'3. 看结果，写进笔记',
+	'',
+	'- 无序列表的第一项',
+	'- 第二项，比较长的一项：密度泛函理论用电子密度代替多电子波函数，把能量写成密度的泛函。',
+	'  1. 嵌套的有序一',
+	'  2. 嵌套的有序二',
+	'- 第三项',
+	'',
+	'### 三级标题：代码',
+	'',
+	'```python',
+	'def rest_energy(mass: float, c: float = 299_792_458.0) -> float:',
+	'    """Return the rest energy in joules."""',
+	'    return mass * c ** 2  # 质能方程',
+	'',
+	'print(f"{rest_energy(1e-3):.3e} J")',
+	'```',
+	'',
+	'```bash',
+	'xtb water.xyz --opt tight --gfn 2 --chrg 0 --uhf 0 --alpb water --namespace a-very-long-namespace-that-runs-past-the-edge-of-the-panel',
+	'```',
+	'',
+	'```ts',
+	'const constants: Record<string, number> = { e: 2.718281828, pi: 3.14159 };',
+	'export const named = (key: string) => constants[key] ?? Number.NaN;',
+	'```',
+	'',
+	'```',
+	'没有写语言的代码块',
+	'```',
+	'',
+	'#### 四级标题：表格',
+	'',
+	'| 方法 | 基组 | 能量 (Hartree) | 用时 | 备注 |',
+	'|---|---|---:|---:|---|',
+	'| B3LYP | 6-31G(d) | -76.408 | 12 s | 常用的杂化泛函 |',
+	'| ωB97X-D | def2-TZVP | -76.437 | 48 s | 带色散校正，适合非共价相互作用 |',
+	'| CCSD(T) | cc-pVTZ | -76.332 | 15 min | 金标准，但很贵：计算量随体系增大按七次方增长，只适合小分子 |',
+	'',
+	'| 条件 | 值 |',
+	'|---|---|',
+	'| 温度 | 298.15 K |',
+	'| 压力 | 1 atm |',
+	'',
+	'> 引用：好的排版让人愿意读下去。',
+	'> Typography is what language looks like.',
+	'',
+	'---',
+	'',
+	'块公式：',
+	'',
+	'$$',
+	'\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}',
+	'$$',
+	'',
+	'阿司匹林的结构：',
+	'',
+	'```smiles',
+	'CC(=O)Oc1ccccc1C(=O)O',
+	'```',
+	'',
+	'最后一段，收尾。**结论**：排版好了，读起来就顺。',
+].join('\n');
 const MODELS = asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
 	: asOpenCode
@@ -49,15 +126,22 @@ const options = () => [
 ];
 const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const recordSession = (method, { cwd, mcpServers }) => {
+	if (process.env.FAKE_ACP_SESSION_LOG) {
+		appendFileSync(process.env.FAKE_ACP_SESSION_LOG, JSON.stringify({ method, cwd, mcpServers }) + '\n');
+	}
+};
 
 const app = agent({ name: 'fake' })
 	.onRequest('initialize', async () => {
 		// Each adapter started, told (the tests count them).
 		if (process.env.FAKE_ACP_LOG) (await import('node:fs')).appendFileSync(process.env.FAKE_ACP_LOG, `${process.pid}\n`);
+		if (process.env.FAKE_ACP_INITIALIZE_DELAY_MS) await pause(Number(process.env.FAKE_ACP_INITIALIZE_DELAY_MS));
 		// As Claude Code: words taken while it works (ACP's steering extension); as pi-acp, not.
 		return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true, promptCapabilities: { image: true } }, authMethods: [], ...(asPi ? {} : { _meta: { steering: { supported: true } } }) };
 	})
-	.onRequest('session/new', ({ client }) => {
+	.onRequest('session/new', ({ params, client }) => {
+		recordSession('session/new', params);
 		const sessionId = `fake-session-${process.pid}`;
 		// Its commands, once the session is there.
 		setTimeout(() => void client.notify('session/update', { sessionId, update: { sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'compact', description: '压缩上下文' }, { name: 'review', description: '审一遍', input: { hint: '要审的内容' } }] } }), 50);
@@ -71,6 +155,7 @@ const app = agent({ name: 'fake' })
 	// A session gone on with (after the RetainNote restarted): what was said in it told again first, as adapters do; one
 	// whose id says 「gone」 is not there any more.
 	.onRequest('session/load', async ({ params, client }) => {
+		recordSession('session/load', params);
 		if (params.sessionId.includes('gone')) throw new Error('Session not found');
 		state.loaded = params.sessionId;
 		await client.notify('session/update', { sessionId: params.sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '（重放的历史）' } } });
@@ -308,6 +393,32 @@ const app = agent({ name: 'fake' })
 		}
 		// A turn of every kind of step (the steps' rows, icons and figures): a thought, reads in a row, a command that took
 		// a while and printed, an edit, a search, a page looked up, a command that only exited 1, another thought, the answer.
+		// A page looked up and refused twice, said between the steps, then a command (the timeline of a turn: thoughts,
+		// a tool, pages failed with their errors, words between them, a command with its description). 慢: the command
+		// going on till it is stopped.
+		if (said.startsWith('抓取')) {
+			const think = (id, text) => update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text }, messageId: `fetch-${id}-${state.turns}` });
+			const printed = (text) => [{ type: 'content', content: { type: 'text', text } }];
+			const page = 'https://linux.do/t/topic/3102523/6';
+			await think('a', `用户想让我看看一个链接：${page}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-tool-${state.turns}`, title: 'ToolSearch: select:web_fetch', kind: 'other', status: 'completed', rawInput: { query: 'select:web_fetch' }, content: printed('web_fetch') });
+			await think('b', '让我抓取这个页面。linux.do 是一个论坛，帖子内容可能比较长。让我用 web_fetch 来获取');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-a-${state.turns}`, title: `Fetch ${page}`, kind: 'fetch', status: 'failed', rawInput: { url: page }, content: printed(`Error during fetch for ${page}: Request failed with status code 403`) });
+			await think('c', '我遇到了 403 错误，linux.do 可能是 Discourse 论坛，通常支持 .json 后缀或 /print 路径，让我试试这些办法看看能不能拿到内容。');
+			await words('agent_message_chunk', '403 被反爬了。Discourse 论坛有 JSON API，试试换个路径。');
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-b-${state.turns}`, title: `Fetch ${page}.json`, kind: 'fetch', status: 'failed', rawInput: { url: `${page}.json` }, content: printed(`Error during fetch for ${page}.json: Request failed with status code 403`) });
+			await think('d', '.json 后缀也是 403。linux.do 可能用了 Cloudflare 之类的反爬机制。让我试试用 node-fetch 或者 curl 带上浏览器的 User-Agent。');
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'JSON 也被 403 了，可能是 Cloudflare 反爬。我用 curl 带浏览器 UA 试试。' }, messageId: `fetch-m2-${state.turns}` });
+			await update({ sessionUpdate: 'tool_call', toolCallId: `fetch-curl-${state.turns}`, title: 'curl', kind: 'execute', status: 'in_progress', rawInput: { command: `curl -sL -A 'Mozilla/5.0' ${page}.json | head -c 2000`, description: 'Fetch linux.do topic JSON with browser user agent' } });
+			if (said.includes('慢')) {
+				while (!state.cancelled) await pause(20);
+				return { stopReason: 'cancelled' };
+			}
+			await pause(300);
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `fetch-curl-${state.turns}`, status: 'completed', content: printed('{"post_stream":{"posts":[{"cooked":"<p>帖子正文</p>"}]}}') });
+			await words('agent_message_chunk', '拿到了：这一帖讲的是帖子正文。');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('全套')) {
 			const cwd = process.cwd();
 			const printed = (text) => [{ type: 'content', content: { type: 'text', text } }];
@@ -450,6 +561,13 @@ const app = agent({ name: 'fake' })
 		// An answer of several blocks, to put in the article (dragged, or clicked).
 		if (said.startsWith('几块')) {
 			await words('agent_message_chunk', '能量和质量的关系：\n\n$$\nE = mc^2\n$$\n\n- 要点一\n- 要点二');
+			return { stopReason: 'end_turn' };
+		}
+		// An answer of every kind of thing an answer may have, to look at how it is laid out (排版样张): headings, words
+		// bold, slanted, linked, lists in lists, code in a line and in blocks (one with a long line), a wide table and a
+		// narrow one, a quote, a rule, formulas, a molecule; Chinese and English mixed.
+		if (said.startsWith('排版样张')) {
+			await words('agent_message_chunk', PROSE_SAMPLE);
 			return { stopReason: 'end_turn' };
 		}
 		// The plugins' blocks in what it says: molecules (2D, 3D), an energy diagram, a widget, a bookmark.

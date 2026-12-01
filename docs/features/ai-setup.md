@@ -6,7 +6,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ## 能用哪些 AI
 
 ### 设置 › AI：一页配好所有 AI
-- **怎么用**：「设置 › AI」（AI 面板菜单的「模型和账号」打开的就是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
+- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`、`standingOf`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/ask.ts`（`openSettings`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.shown`：接入的 AI 带上它的说明和仓库）
 - **测试**：`tests/e2e/ai-config-center.spec.ts`；`tests/e2e/settings.spec.ts`
 
@@ -46,9 +46,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/e2e/opencode.spec.ts`；`src/retainnote/server/ai/opencode-program.test.mjs`
 
 ### 从 AI 面板打开
-- **怎么用**：AI 面板菜单的「模型和账号」打开「设置 › AI」，列出所有 AI，没打开的也在（写着「没打开」）。关掉设置，对话还在原处。
+- **怎么用**：AI 面板 ⋯ 菜单里的「设置 › AI」打开设置的 AI 这一页，列出所有 AI，没打开的也在（写着「没打开」）。关掉设置，对话还在原处。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/agent-panel-layout.tsx`（右边每块设置一张卡片）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号 is 设置 › AI」）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⋯ › 设置 › AI opens 设置’s AI page」）
 
 ### DeepSeek 账号一键登录（自动下载）
 - **怎么用**：第一次点「用 DeepSeek 账号登录」，会先下载 DeepSeek 的程序（约 1.2 GB，只下一次，显示进度，国内自动走镜像），下完自动打开浏览器里的登录页，登好自动回来，面板接着用 DeepSeek。装了 DeepSeek Harness.app 就不用下载，两边共用登录。Node.js 太旧会说要装新的。
@@ -74,7 +74,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ### Claude Code 接哪家服务
 - **怎么用**：左边选 Claude Code，右边选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ClaudeCodeSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 模型和账号: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 设置 › AI: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Claude、ChatGPT 账号登录
 - **怎么用**：Claude Code、Codex 的设置里显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。两边底下各有一句「用 ChatGPT 的订阅？去 Codex 登录」「用 Claude 的订阅？去 Claude Code 登录」，一点就换过去。
@@ -104,6 +104,14 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **怎么用**：「设置 › AI」左栏底下点「接入更多 AI」，右边列出 ACP 官方目录里的编程 AI（有图标的在前，其余收在「其他」里；选了它才去读目录）。点「接入」，确认它会下载并运行什么（npm、uv 的包，或这台电脑用的程序），之后它就在左边的列表里、是打开的；点它，右边是它的说明和仓库地址。只能在这台电脑上接入，不能从别的设备。
 - **代码**：`src/retainnote/shell/dialogs/AgentCatalog.tsx`；`src/retainnote/server/ai/acp-agent-catalog.mjs`（`createAcpAgentCatalogCapability`）；`src/retainnote/server/ai/acp-agent-installer.mjs`（下载的程序核对 SHA-256，放进缓存）
 - **测试**：`tests/e2e/agent-catalog.spec.ts`；`src/retainnote/server/ai/acp-agent-catalog.test.mjs`；`src/retainnote/server/ai/acp-agent-installer.test.mjs`
+
+ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_STARTUP_TIMING=1` 启动 RetainNote，服务 stderr 会输出 `[retainnote.acp.startup]` JSON 事件，可区分委派排队、运行时预检、进程启动、`initialize`、会话创建或恢复、配置、启动总时长，以及首个 ACP 更新和首段文字。事件不含 prompt、密钥或环境变量值。
+
+### 切换 Agent 与委派启动
+
+- **怎么用**：新建对话后，RetainNote 短期准备同配置的下一次会话，最多准备两个不同 Agent。空闲时优先保留最近用过的不同 Agent 的会话。委派任务排队时可取消，进入运行的任务可以继续并行。
+- **代码**：`packages/agents/agent-sessions.mjs`；`packages/agents/delegation-manager.mjs`
+- **测试**：`packages/agents/test/agent-sessions.test.mjs`；`packages/agents/test/delegation-manager.test.mjs`
 
 ### 让 AI 帮你接入别的 AI
 - **怎么用**：在桌面上的 AI 对话里让 pi 去目录里找、去接一个 AI（也可以是指定版本的 npm / uv 包）；它会在对话里请你批准，写明包名、版本、校验值、会不会把 RetainNote 的工具转给它。
@@ -226,9 +234,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/retainnote-ops.test.ts`
 
 ### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
-- **怎么用**：在 AI 面板里用 Claude Code、Codex（和已知支持的接入 AI）时，它们自动拿到 RetainNote 的控制 MCP（`control_list` 等，只读），写东西用 `retainnote` 命令。
-- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_CONTROLS_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
-- **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/capabilities/registry.test.mjs`
+- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取和只读控制树工具。写笔记用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
+- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
+- **测试**：`src/retainnote/server/ai/assemble.test.mjs`；`tests/retainnote-ops.test.ts`
 
 ### pi 直接用 RetainNote 的操作
 - **怎么用**：pi 不用跑命令，页面操作就是它自己的工具，还能用 `show_picture` 把图片放进对话、用 RetainNote 的能力（读设置、查后台任务进度等）。它也知道你正打开哪篇、选中了哪几行。
@@ -299,5 +307,4 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **OpenCode Provider 状态**：服务器能读 OpenCode 已连的服务（`src/retainnote/server/ai/opencode-credentials.mjs`、`/opencode/providers`，测试 `src/retainnote/server/ai/opencode-credentials.test.mjs`），但界面里还没有地方显示它。
 - **限时授权**：「能力授权与审计」里能给能力限时授权、撤销（`CapabilityRegistry.grant`），但现在没有哪项能力要这种授权，列表是「暂无支持限时授权的能力」。
 - **自定义 ACP 包**：指定版本的 npm / uv 包只能让 AI 去登记（要你批准），「接入更多 AI」里没有手填的入口。
-- **项目的 `.mcp.json`**：`docs/ai-tools.md` 说项目根目录登记了 `retainnote` MCP 服务，但仓库里没有这个文件；外面的 Claude Code 要自己登记 `bin/retainnote-mcp.mjs`。
 - **AI 改设置的浏览器测试**：`tests/e2e/ai-capability-settings.spec.ts` 默认跳过，要单独的 pi 测试环境（`E2E_RUNTIME_CONTROLS=1`）才跑。

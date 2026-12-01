@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import { fileDiff, lineCounts } from '../src/retainnote/ai/panel/tool-output.ts';
 import { currentStep, planPill } from '../src/retainnote/ai/panel/plan-pill.ts';
-import { readGroups, readNames } from '../src/retainnote/ai/panel/read-groups.ts';
 
 const lines = (n: number, prefix = 'l') => Array.from({ length: n }, (_, at) => `${prefix}${at + 1}`);
 
@@ -60,17 +59,4 @@ test('the plan pill: the step going on, else the next, else the last done; shown
 	assert.equal(planPill(finished, false), null);
 	assert.equal(planPill([plan(['completed']), { kind: 'user' }], true), null);
 	assert.equal(planPill([{ kind: 'user' }], true), null);
-});
-
-test('reads one after another grouped (two or more), each file named once', () => {
-	const read = (id: string, path: string) => ({ id, toolKind: 'read', title: `Read ${path}`, locations: [{ path }] });
-	const steps = [read('1', '/w/a.ts'), read('2', '/w/b.ts'), read('3', '/w/a.ts'), { id: '4', toolKind: 'execute', title: 'ls' }, read('5', '/w/c.ts')];
-	const groups = readGroups(steps);
-	assert.equal(groups.length, 3);
-	assert.ok('reads' in groups[0]! && groups[0].reads.length === 3);
-	assert.ok('step' in groups[1]! && groups[1].step.id === '4');
-	assert.ok('step' in groups[2]! && groups[2].step.id === '5');
-	assert.deepEqual(readNames(steps.slice(0, 3)), ['a.ts', 'b.ts']);
-	// No location: its title's last word.
-	assert.deepEqual(readNames([{ id: 'x', toolKind: 'read', title: 'Read src/panel/x.tsx' }]), ['x.tsx']);
 });

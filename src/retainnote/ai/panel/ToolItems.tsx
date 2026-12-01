@@ -1,21 +1,18 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
-import { ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, type LucideIcon } from 'lucide-react';
+import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
 import { isPicture, pictureUrl } from '../ai-markdown';
-import { commandOf, exitedOnly, exitOf, exitWords, lasted, stepTook } from './tool-words';
-import { Diff, Markdown, relativeTo, useItems, type ToolItem } from './item-base';
-import { BlockCopy } from './copy-button';
+import { lasted } from './tool-words';
+import { Markdown, useItems, type ToolItem } from './item-base';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { planBefore } from './panel-events';
-import { kindGroups } from './read-groups';
-import { GROUPED_KINDS, groupLabel, iconOfKind, stepIcon, stepLabel, STEP_ICONS } from './step-visuals';
-import { Shimmer } from './Shimmer';
-import { fencedOutput, lineCounts, linkSegments, planChanges, stripAnsi, type PlanChange, type PlanEntry } from './tool-output';
+import { iconOfAcpKind } from './activity/step-visuals';
+import { linkSegments, planChanges, type PlanChange, type PlanEntry } from './tool-output';
 
-/** The AI's work, as items of the AI panel: a tool it called, the subagents it runs, its plan. */
+/** The AI's work, as cards on its turn's timeline (activity/): the subagents a tool call runs, its plan. */
 
 /** The pictures a tool call read (a plot the agent drew, looked at): their paths. */
 export function picturesOf(item: ToolItem): string[] {
@@ -26,7 +23,7 @@ export function picturesOf(item: ToolItem): string[] {
 }
 
 /** Plain text with its http(s) addresses as links (what a command printed). */
-function Linked({ text }: { text: string }) {
+export function Linked({ text }: { text: string }) {
 	return (
 		<>
 			{linkSegments(text).map((segment, at) =>
@@ -42,32 +39,6 @@ function Linked({ text }: { text: string }) {
 	);
 }
 
-/**
- * A command and what it printed, two blocks each with its copy button beside it (opencode's ConsoleOutput): the
- * printing without terminal colour codes, its addresses links.
- */
-function ConsoleBlocks({ command, output }: { command: string | null; output: string }) {
-	const { actions } = useItems();
-	return (
-		<div className="ai-console">
-			{command && (
-				<div className="ai-console-part is-command">
-					<pre className="ai-console-text">{command}</pre>
-					<BlockCopy label={t('复制命令')} copy={() => actions.copy(command, null)} />
-				</div>
-			)}
-			{output && (
-				<div className="ai-console-part">
-					<pre className="ai-tool-output ai-console-text">
-						<Linked text={output} />
-					</pre>
-					<BlockCopy label={t('复制输出')} copy={() => actions.copy(output, null)} />
-				</div>
-			)}
-		</div>
-	);
-}
-
 /** The time now, again every second while `going` (a step's or a subagent's time counting up). */
 function useNow(going: boolean): number {
 	const [now, setNow] = useState(() => Date.now());
@@ -78,139 +49,6 @@ function useNow(going: boolean): number {
 		return () => clearInterval(timer);
 	}, [going]);
 	return now;
-}
-
-const STATE_NAMES: Record<ToolItem['status'], string> = { pending: t('等待'), in_progress: t('进行中'), completed: t('完成'), failed: t('失败'), interrupted: t('已中断') };
-
-/**
- * A tool call, as a row of the steps (after codeg's activity rows and Open Vetta's tool rows, Apache-2.0;
- * THIRD_PARTY_NOTICES.md): the icon of what kind of step it is, a few words of what it did on (a file's name, the command
- * itself in the code font), and at the end, small and gray, what tells how it went: an edit's +N −M, how long it took,
- * a word when it did not simply finish (等待 in amber, 失败 in red, 已拒绝, 已中断, a command's exit in gray). Opened:
- * the whole command and what it printed, each file's change, what it read.
- */
-export function Tool({ item, refused = false }: { item: ToolItem; refused?: boolean }) {
-	const { conversation } = useItems();
-	const [open, setOpen] = useState(false);
-	const relative = (path: string) => relativeTo(conversation, path);
-	const command = commandOf(item);
-	const label = stepLabel(item, relative);
-	const Icon = stepIcon(item);
-	const paths = item.locations.map((location) => relative(location.path) + (location.line ? `:${location.line}` : ''));
-	const said = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== command ? [content.content.text] : []));
-	const diffs = item.content.flatMap((content) => (content.type === 'diff' ? [content] : []));
-	const pictures = picturesOf(item);
-	const printed = item.output ? stripAnsi(item.output.length > 20_000 ? `…${item.output.slice(-20_000)}` : item.output) : '';
-	// A command's printing said as one code block (Claude Code's ```console```): shown as its output, a block of its own.
-	const fenced = command && !printed && said.length === 1 ? fencedOutput(said[0]!) : null;
-	const output = fenced !== null ? stripAnsi(fenced) : printed;
-	const texts = fenced !== null ? [] : command ? said.map(stripAnsi) : said;
-	// What an edit added and took away, beside it: +N −M.
-	const counts = useMemo(() => (diffs.length ? diffs.reduce((sum, diff) => {
-		const each = lineCounts(diff.oldText ?? '', diff.newText);
-		return { added: sum.added + each.added, removed: sum.removed + each.removed };
-	}, { added: 0, removed: 0 }) : null), [item.content]);
-	const code = exitOf(item);
-	const failedExit = code !== null && code !== 0;
-	// Ran, and exited other than 0: said as that, in gray, not as a call that failed (its output is there to read).
-	const exited = exitedOnly(item);
-	const going = item.status === 'in_progress';
-	// Going on: how long so far, counting up (a command that takes a while).
-	const now = useNow(going && Boolean(item.startedAt));
-	const took = stepTook(item, now);
-	// A command: opened, the whole of it to read and copy (its row may cut it short).
-	const hasDetail = Boolean(command) || (paths.length > 0 && item.toolKind !== 'edit' && item.toolKind !== 'read') || texts.length > 0 || diffs.length > 0 || pictures.length > 0 || Boolean(output) || failedExit;
-	// How it went, in a word, when it did not simply finish; going on, a turning mark (CSS).
-	const word = exited ? exitWords(item, code!) : refused && item.status === 'failed' ? t('已拒绝') : item.status === 'failed' ? t('失败') : item.status === 'pending' ? t('等待') : item.status === 'interrupted' ? t('已中断') : '';
-	const status = exited ? 'exited' : refused && item.status === 'failed' ? 'refused' : item.status;
-	return (
-		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-tool${open ? ' is-open' : ''}${hasDetail ? ' has-detail' : ''}${exited ? ' is-exited' : ''}`} data-status={item.status} data-state={status} data-kind={item.toolKind}>
-				<CollapsibleTrigger asChild>
-					{/* Nothing more to show: not opened (its path, its tip, still shown as the pointer rests on it). */}
-					<button type="button" className="ai-tool-row" title={label.full || undefined} aria-disabled={!hasDetail || undefined} onClick={(event) => !hasDetail && event.preventDefault()}>
-						<span className="ai-tool-icon">
-							<Icon aria-hidden />
-						</span>
-						<span className={`ai-tool-title${label.mono ? ' is-command' : ''}`}>{going ? <Shimmer text={label.text} active /> : label.text}</span>
-						{label.sub && <span className="ai-tool-sub">{label.sub}</span>}
-						{hasDetail && <ChevronRight className="ai-tool-more" aria-hidden />}
-						<span className="ai-tool-end">
-							{!open && pictures.slice(0, 1).map((path) => <img key={path} className="ai-tool-thumb" src={pictureUrl(path)} alt="" />)}
-							{counts && (counts.added > 0 || counts.removed > 0) && (
-								<span className="ai-tool-counts" aria-label={t('加了 {added} 行，删了 {removed} 行', counts)}>
-									<span className="is-added">{`+${counts.added}`}</span> <span className="is-removed">{`−${counts.removed}`}</span>
-								</span>
-							)}
-							{took !== null && <span className="ai-tool-took">{lasted(took)}</span>}
-							<span className="ai-tool-state" aria-label={word || STATE_NAMES[item.status]}>
-								{word}
-							</span>
-						</span>
-					</button>
-				</CollapsibleTrigger>
-				<CollapsibleContent className="ai-tool-detail">
-					{paths.length > 0 && item.toolKind !== 'edit' && <p className="ai-tool-paths">{paths.join('  ')}</p>}
-					{/* Each file on its own: open, unless there are many. */}
-					{diffs.map((diff, at) => (
-						<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} open={diffs.length <= 3} />
-					))}
-					{texts.map((text, at) => (
-						<Markdown key={at} className="ai-tool-text" text={text} />
-					))}
-					{/* A picture it looked at (read): shown, as the agent saw it. */}
-					{pictures.map((path) => (
-						<img key={path} className="ai-tool-picture" src={pictureUrl(path)} alt={relativeTo(conversation, path)} />
-					))}
-					{command ? <ConsoleBlocks command={command} output={output} /> : output && <pre className="ai-tool-output">{output}</pre>}
-					{failedExit && !exited && <p className="ai-tool-exit">{t('退出码 {code}', { code })}</p>}
-				</CollapsibleContent>
-			</div>
-		</Collapsible>
-	);
-}
-
-/**
- * A run of steps as a stretch of work shows them (Transcript.tsx ToolRun): each its row; steps of a kind one after
- * another (reads, searches, pages looked up) as one, 「读了 5 个文件」 and their names beside it (read-groups.ts, after
- * opencode and codeg); opened, each of them.
- */
-export function ToolSteps({ tools, render }: { tools: ToolItem[]; render(item: ToolItem): ReactNode }) {
-	return (
-		<>
-			{kindGroups(tools, GROUPED_KINDS).map((group) => ('steps' in group ? <GroupRow key={group.steps[0]!.id} kind={group.kind} steps={group.steps} render={render} /> : <Fragment key={group.step.id}>{render(group.step)}</Fragment>))}
-		</>
-	);
-}
-
-function GroupRow({ kind, steps, render }: { kind: string; steps: ToolItem[]; render(item: ToolItem): ReactNode }) {
-	const { conversation } = useItems();
-	const [open, setOpen] = useState(false);
-	const words = groupLabel(kind, steps, (path) => relativeTo(conversation, path));
-	const going = steps.some((item) => item.status === 'in_progress');
-	const waiting = !going && steps.some((item) => item.status === 'pending');
-	const failed = steps.filter((item) => item.status === 'failed').length;
-	const Icon = iconOfKind(kind);
-	return (
-		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-tool ai-step-group${kind === 'read' ? ' ai-reads' : ''}${open ? ' is-open' : ''} has-detail`} data-status={going ? 'in_progress' : waiting ? 'pending' : failed ? 'failed' : 'completed'} data-kind={kind}>
-				<CollapsibleTrigger asChild>
-					<button type="button" className="ai-tool-row" title={words.sub || undefined}>
-						<span className="ai-tool-icon">
-							<Icon aria-hidden />
-						</span>
-						<span className="ai-tool-title">{going ? <Shimmer text={words.text} active /> : words.text}</span>
-						{words.sub && <span className="ai-tool-sub">{words.sub}</span>}
-						<ChevronRight className="ai-tool-more" aria-hidden />
-						<span className="ai-tool-end">
-							<span className="ai-tool-state">{failed > 0 ? t('{count} 个失败', { count: failed }) : waiting ? t('等待') : ''}</span>
-						</span>
-					</button>
-				</CollapsibleTrigger>
-				<CollapsibleContent className="ai-reads-list">{steps.map((item) => <Fragment key={item.id}>{render(item)}</Fragment>)}</CollapsibleContent>
-			</div>
-		</Collapsible>
-	);
 }
 
 /** Tokens, as few figures as tell them: 820, 8.1k, 1.2M. */
@@ -228,7 +66,7 @@ const SUBAGENT_MARKS: Record<Subagent['status'], LucideIcon | null> = { waiting:
  * its name and task, what it is doing now, how many tools it called, how many tokens, how long; opened, its steps and
  * what it said. Shown in the conversation, not folded in with the steps: what it does takes long, and is what is waited for.
  */
-const SubagentsIcon = STEP_ICONS.subagents!;
+const SubagentsIcon = Bot;
 
 export function Subagents({ item }: { item: ToolItem }) {
 	const agents = item.subagents ?? [];
@@ -288,7 +126,7 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 					{agent.steps.length > 0 && (
 						<ol className="ai-subagent-steps">
 							{agent.steps.map((step, at) => {
-								const Icon = iconOfKind(step.kind);
+								const Icon = iconOfAcpKind(step.kind);
 								return (
 								<li key={at} className={step.failed ? 'is-failed' : undefined}>
 									<span className="ai-tool-icon">
@@ -310,7 +148,7 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 
 /** Each entry of a plan by an icon: done (in green), being done, to do. */
 const PLAN_MARKS: Record<PlanEntry['status'], LucideIcon> = { completed: CircleCheck, in_progress: CircleDot, pending: Circle };
-const PlanIcon = STEP_ICONS.plan!;
+const PlanIcon = ListTodo;
 const PLAN_STATES: Record<PlanEntry['status'], string> = { completed: t('完成'), in_progress: t('进行中'), pending: t('未开始') };
 
 /** What changed of an entry, said beside it. */
