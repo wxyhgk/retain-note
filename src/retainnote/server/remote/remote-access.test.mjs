@@ -5,9 +5,15 @@ import { request as httpsRequest } from 'node:https';
 import { connect as tlsConnect } from 'node:tls';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
+import { RetainNoteApi } from '../api.mjs';
+import { articleRoutes } from '../routes/articles.mjs';
+import { conversationRoutes } from '../routes/conversations.mjs';
 import { reachableAddresses, RemoteAccess } from './remote-access.mjs';
 
 /** The RetainNote stand-in: says what it was asked (its headers), and answers a WebSocket's opening by echoing. */
@@ -46,10 +52,10 @@ async function retainnoteStandIn(t) {
 	return server.address().port;
 }
 
-async function fixture(t) {
+async function fixture(t, start = retainnoteStandIn) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-remote-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
-	const retainnote = await retainnoteStandIn(t);
+	const retainnote = await start(t, folder);
 	const remote = new RemoteAccess({ settingsFile: join(folder, 'settings.json'), folder: join(folder, 'remote'), target: () => retainnote, port: 0, listenHost: '127.0.0.1' });
 	t.after(() => remote.stop());
 	return { remote, retainnote };
@@ -82,6 +88,120 @@ function ask(remote, { method = 'GET', path = '/', headers = {}, body } = {}) {
 }
 
 const pair = (remote, code) => ask(remote, { method: 'POST', path: '/pair', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name: '我的 iPad' }) });
+
+async function follow(t, remote, path, headers) {
+	const response = await new Promise((resolve, reject) => {
+		const request = httpsRequest({
+			host: '127.0.0.1', port: remote.server.address().port, rejectUnauthorized: false, path, headers, signal: t.signal,
+		}, resolve);
+		request.on('error', reject);
+		request.end();
+	});
+	t.after(() => response.destroy());
+	assert.equal(response.statusCode, 200);
+	const lines = createInterface({ input: response })[Symbol.asyncIterator]();
+	return {
+		close: () => response.destroy(),
+		async next(matches) {
+			let name = '';
+			for (let next = await lines.next(); !next.done; next = await lines.next()) {
+				const line = next.value;
+				if (line.startsWith('event: ')) name = line.slice(7);
+				if (line.startsWith('data: ')) {
+					const data = JSON.parse(line.slice(6));
+					if (matches(data, name)) return data;
+					name = '';
+				}
+			}
+			assert.fail('Event stream ended before the expected event');
+		},
+	};
+}
+
+test('paired devices share a conversation and catch up after reconnecting', { timeout: 15_000 }, async (t) => {
+	let room;
+	const { remote } = await fixture(t, async (t, folder) => {
+		const conversations = new AgentSessions({ binFolder: folder, store: new ChatStore(join(folder, 'chats')) });
+		const members = [{ id: 'pi', name: 'pi' }, { id: 'codex', name: 'Codex' }];
+		room = await conversations.startGroupHost({ agent: members[0], cwd: folder, members, maxRounds: 1 });
+		const api = new RetainNoteApi();
+		const emptySource = { subscribe: () => () => {} };
+		articleRoutes(api, { blogRoot: folder, articles: { list: async () => [] }, appChanges: emptySource, watcher: emptySource, conversations });
+		conversationRoutes(api, {
+			conversations, blogRoot: folder, panel: {},
+			agentSettings: { config: async () => ({ listed: members }) },
+			groupChats: {
+				close() {},
+				async say(id, text) {
+					const session = await conversations.find(id);
+					const suffix = session.items.length;
+					session.addItem({ kind: 'user', id: `u-${suffix}`, text });
+					session.addItem({ kind: 'message', id: `m-${suffix}`, text: `Reply to ${text}`, speaker: members[0] });
+					await conversations.saveNow(session);
+					return { running: Promise.resolve() };
+				},
+			},
+		});
+		const server = createServer((request, response) => void api.handle(request, response));
+		await new Promise((done) => server.listen(0, '::1', done));
+		t.after(() => {
+			server.closeAllConnections();
+			server.close();
+			conversations.closeAll();
+		});
+		return server.address().port;
+	});
+	await remote.setEnabled(true);
+	const device = async () => {
+		const { code } = await remote.pairingCode();
+		const { key } = JSON.parse((await pair(remote, code)).text);
+		return { Cookie: `retainnote_device=${key}` };
+	};
+	const a = await device();
+	const b = await device();
+	const root = '/api/retainnote';
+	const chat = `${root}/conversations/${room.id}`;
+	const list = await follow(t, remote, `${root}/events`, b);
+	const listChanged = (_data, name) => name === 'conversation-list';
+	await list.next(listChanged);
+	const aFeed = await follow(t, remote, `${chat}/events`, a);
+	const bFeed = await follow(t, remote, `${chat}/events`, b);
+	const all = (event) => event.type === 'all';
+	assert.deepEqual((await aFeed.next(all)).items, []);
+	assert.deepEqual((await bFeed.next(all)).items, []);
+
+	const prompt = async (headers, text) => assert.equal((await ask(remote, {
+		method: 'POST', path: `${chat}/prompt`, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
+	})).status, 202);
+	const reply = (event) => event.type === 'item' && event.item.kind === 'message';
+	await prompt(a, 'first');
+	await list.next(listChanged);
+	const listed = await ask(remote, { path: `${root}/conversations`, headers: b });
+	assert.equal(JSON.parse(listed.text).conversations[0].id, room.id);
+	assert.deepEqual(await aFeed.next(reply), await bFeed.next(reply));
+
+	list.close();
+	bFeed.close();
+	await prompt(a, 'while disconnected');
+	const renamed = await ask(remote, {
+		method: 'POST', path: `${chat}/title`, headers: { ...a, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Shared discussion' }),
+	});
+	assert.equal(renamed.status, 200);
+	const reconnectedList = await follow(t, remote, `${root}/events`, b);
+	await reconnectedList.next(listChanged);
+	const reconnected = await follow(t, remote, `${chat}/events`, b);
+	const snapshot = await reconnected.next(all);
+	assert.equal(snapshot.session.title, 'Shared discussion');
+	assert.deepEqual(snapshot.items.map(({ text }) => text), ['first', 'Reply to first', 'while disconnected', 'Reply to while disconnected']);
+	await prompt(b, 'from the other device');
+	assert.equal((await aFeed.next((event) => reply(event) && event.item.text.endsWith('other device'))).item.text, 'Reply to from the other device');
+	const deleted = await ask(remote, {
+		method: 'POST', path: `${chat}/delete`, headers: { ...a, 'Content-Type': 'application/json' }, body: '{}',
+	});
+	assert.equal(deleted.status, 200, deleted.text);
+	await reconnectedList.next(listChanged);
+	assert.deepEqual(JSON.parse((await ask(remote, { path: `${root}/conversations`, headers: b })).text).conversations, []);
+});
 
 test('off until turned on; on, it shows where it is, and its certificate’s fingerprint', async (t) => {
 	const { remote } = await fixture(t);
