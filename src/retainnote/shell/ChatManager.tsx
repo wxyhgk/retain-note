@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, List, Pin, Plus, Search, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -15,14 +15,19 @@ import {
 	SORT_DEFAULT,
 	activeAt,
 	archivedFolder,
+	boxBetween,
 	crumbsOf,
 	dropPlan,
+	edgeScroll,
 	filterShelf,
 	folderDepth,
 	folderKey,
 	foldersAbove,
 	foundRows,
+	gridHits,
 	gridWindow,
+	lassoChoose,
+	listHits,
 	needingYouListed,
 	offsetsOf,
 	parentOf,
@@ -36,6 +41,7 @@ import {
 	spokenAt,
 	treeRows,
 	windowOf,
+	type Box,
 	type Place,
 	type Row,
 	type Smart,
@@ -60,6 +66,22 @@ const TILE_W = 112;
 const TILE_H = 116;
 /** Lists longer than this are drawn a window at a time. */
 const WINDOW_FROM = 120;
+/** Where the first row of the list begins (the rows' own padding), where the first tile's cell does; how far a tile is in from its cell. */
+const LIST_TOP = 2;
+const GRID_TOP = 8;
+const GRID_LEFT = 8;
+const TILE_INSET = 4;
+/** In a row of the list, what is dragged to move it (its logo or icon and its name); pressed elsewhere in it, a lasso begins (as in Finder's list). */
+const GRAB = '.cm-title, .cm-logo, .cm-grab';
+/** How far the pointer goes before a press becomes a lasso (px). */
+const LASSO_FROM = 4;
+
+/**
+ * A lasso being drawn (Finder's rubber band) or about to be: where it was pressed (in the list's own coordinates: from
+ * its content's top left, so that it stays where it began as the list scrolls), where the pointer is (on the screen),
+ * how it chooses (⌘ turns over, ⇧ adds), what was chosen before it; `on` once the pointer has moved far enough.
+ */
+type Lasso = { pointer: number; from: { x: number; y: number }; client: { x: number; y: number }; how: 'replace' | 'add' | 'toggle'; before: string[]; on: boolean; frame: number };
 
 const COLUMN_NAMES: Record<SortBy, () => string> = { name: () => t('名称'), agent: () => t('AI'), time: () => t('修改时间'), status: () => t('状态') };
 const ICON_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)] disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-foreground';
@@ -83,7 +105,7 @@ export function ChatManager() {
  * The window: on the left the lists above the folders (最近, 要你处理, 已归档) and the folders as a tree (its folders
  * opened and closed, kept); on the right what is in the place chosen (← →, the path, the search that finds in every
  * folder, a list with columns to sort by or icons, 新建文件夹 and ＋ there), chosen as Finder's are (a click, ⌘ and ⇧,
- * ⌘A, the arrows), opened by a double-click or Enter, dragged onto a folder (of the tree, the path, the list), their
+ * ⌘A, the arrows, a lasso drawn from empty space), opened by a double-click or Enter, dragged onto a folder (of the tree, the path, the list), their
  * menu and the bar's buttons pinning, moving, archiving, renaming and deleting them (撤销 at the foot); and how many.
  */
 function Manager({ state, manage }: { state: ShellState; manage: NonNullable<ShellState['chatManage']> }) {
@@ -207,8 +229,21 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 		const height = look === 'list' ? ROW_H : TILE_H;
 		if (top < box.scrollTop) box.scrollTop = Math.max(0, top - 4);
 		else if (top + height > box.scrollTop + box.clientHeight) box.scrollTop = top + height - box.clientHeight + 4;
+		keepTop.current = box.scrollTop;
 		setView({ top: box.scrollTop, height: box.clientHeight || 800, width: box.clientWidth || 800 });
 	}
+	/**
+	 * Where bringIntoSight scrolled to, kept once the window of rows is drawn there: WebKit (the Mac app's) moves it back
+	 * as the rows drawn change under it (End in a long list stopped some forty rows short of the last).
+	 */
+	const keepTop = useRef<number | null>(null);
+	useLayoutEffect(() => {
+		const want = keepTop.current;
+		const box = scroller.current;
+		if (want === null || !box) return;
+		keepTop.current = null;
+		if (Math.abs(box.scrollTop - want) > 1) box.scrollTop = want;
+	});
 	useLayoutEffect(() => {
 		const key = reveal.current;
 		if (!key || !byKey.has(key)) return;
@@ -402,11 +437,128 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 		};
 	}
 	function dragRow(event: DragEvent, row: Row): void {
+		// Pressed where a lasso begins (a row's blank part): drawn, not dragged.
+		if (lasso.current) {
+			event.preventDefault();
+			return;
+		}
 		const list = selected.includes(row.key) ? chosen : [row];
 		const names = list.map((each) => (each.kind === 'folder' ? each.folder.name : each.chat.title || t('新对话')));
 		startDrag(event, ids(list), names);
 	}
 	const isDragged = (row: Row) => Boolean(dragged && (row.kind === 'chat' ? dragged.chats.includes(row.chat.id) : dragged.folders.includes(row.folder.id)));
+
+	// ----- The lasso: pressed on empty space (between the tiles, below the rows, a row's blank part) and dragged, a
+	// rectangle; what it touches chosen as it goes, the list scrolling itself near its top and bottom. What it touches is
+	// worked out from where the rows and tiles are (chat-shelf.ts listHits, gridHits), not from what is drawn: those
+	// scrolled out of sight (a long list draws a window of it) are in too.
+
+	const lasso = useRef<Lasso | null>(null);
+	const [band, setBand] = useState<Box | null>(null);
+	/** The click a lasso's release makes: not a click on empty space (which lets go of what is chosen). */
+	const swallowClick = useRef(false);
+	/** The lasso drawn again where the pointer is now (the latest of what is here: also called from the scrolling's frames). */
+	const drawLasso = useRef<() => void>(() => {});
+	drawLasso.current = () => {
+		const now = lasso.current;
+		const box = scroller.current;
+		if (!now?.on || !box) return;
+		const icons = look === 'icons';
+		const height = !keys.length ? box.clientHeight : icons ? GRID_TOP * 2 + Math.ceil(keys.length / across) * TILE_H : LIST_TOP * 2 + keys.length * ROW_H;
+		const at = inList(now.client.x, now.client.y);
+		const to = { x: Math.max(0, Math.min(box.clientWidth, at.x)), y: Math.max(0, Math.min(Math.max(height, box.clientHeight), at.y)) };
+		const area = boxBetween(now.from, to);
+		setBand((was) => (was && was.left === area.left && was.top === area.top && was.right === area.right && was.bottom === area.bottom ? was : area));
+		const hits = icons ? gridHits(keys.length, across, { width: TILE_W, height: TILE_H }, TILE_INSET, { left: GRID_LEFT, top: GRID_TOP }, area).map((index) => keys[index]!) : keys.slice(...listHits(keys.length, ROW_H, LIST_TOP, area));
+		const next = lassoChoose(keys, now.before, hits, now.how);
+		setSelected((was) => (was.length === next.length && was.every((key, index) => key === next[index]) ? was : next));
+		if (hits.length) {
+			const upward = to.y < now.from.y;
+			setCursor(upward ? hits[0]! : hits.at(-1)!);
+			if (now.how === 'replace') anchor.current = upward ? hits.at(-1)! : hits[0]!;
+		}
+	};
+	/** A point on the screen in the list's own coordinates. */
+	function inList(x: number, y: number): { x: number; y: number } {
+		const box = scroller.current!;
+		const rect = box.getBoundingClientRect();
+		return { x: x - rect.left - box.clientLeft + box.scrollLeft, y: y - rect.top - box.clientTop + box.scrollTop };
+	}
+	function lassoPress(event: PointerEvent<HTMLDivElement>): void {
+		swallowClick.current = false;
+		const box = scroller.current;
+		const target = event.target as HTMLElement;
+		// The mouse's (and a pen's) left button; a finger scrolls. Not on the scrollbar, a name typed, a row's name or logo
+		// or a tile (dragged to move them); ctrl-click on a Mac is a right-click.
+		if (!box || event.button !== 0 || event.pointerType === 'touch' || renaming || lasso.current?.on) return;
+		if (event.ctrlKey && !event.metaKey && /Mac/u.test(navigator.platform)) return;
+		if (target.closest('input, button, textarea')) return;
+		const rect = box.getBoundingClientRect();
+		if (event.clientX >= rect.left + box.clientLeft + box.clientWidth || event.clientY >= rect.top + box.clientTop + box.clientHeight) return;
+		if (target.closest('[data-key]') && (look === 'icons' || target.closest(GRAB))) return;
+		// No words chosen, no drag of the row begun; the keys here.
+		event.preventDefault();
+		box.focus({ preventScroll: true });
+		const how = event.metaKey || event.ctrlKey ? 'toggle' : event.shiftKey ? 'add' : 'replace';
+		const pressed: Lasso = { pointer: event.pointerId, from: inList(event.clientX, event.clientY), client: { x: event.clientX, y: event.clientY }, how, before: selected, on: false, frame: 0 };
+		lasso.current = pressed;
+		// Let go before it became a lasso (wherever: no capture yet, so that a click on a row's blank part is the row's): forgotten.
+		const forget = (up: globalThis.PointerEvent) => {
+			if (up.pointerId !== pressed.pointer) return;
+			window.removeEventListener('pointerup', forget, true);
+			window.removeEventListener('pointercancel', forget, true);
+			if (lasso.current === pressed && !pressed.on) lasso.current = null;
+		};
+		window.addEventListener('pointerup', forget, true);
+		window.addEventListener('pointercancel', forget, true);
+	}
+	function lassoMove(event: PointerEvent<HTMLDivElement>): void {
+		const now = lasso.current;
+		if (!now || event.pointerId !== now.pointer) return;
+		now.client = { x: event.clientX, y: event.clientY };
+		if (!now.on) {
+			const at = inList(event.clientX, event.clientY);
+			if (Math.hypot(at.x - now.from.x, at.y - now.from.y) < LASSO_FROM) return;
+			now.on = true;
+			try {
+				event.currentTarget.setPointerCapture(event.pointerId);
+			} catch {
+				// Released already: the lasso ends with it.
+			}
+			// Near the top or bottom (or past them): the list scrolls itself, the lasso growing with it.
+			const frame = () => {
+				const box = scroller.current;
+				if (lasso.current !== now || !box) return;
+				const rect = box.getBoundingClientRect();
+				const step = edgeScroll(now.client.y, rect.top + box.clientTop, rect.top + box.clientTop + box.clientHeight);
+				if (step) {
+					const was = box.scrollTop;
+					box.scrollTop = was + step;
+					if (box.scrollTop !== was) drawLasso.current();
+				}
+				now.frame = requestAnimationFrame(frame);
+			};
+			now.frame = requestAnimationFrame(frame);
+		}
+		drawLasso.current();
+	}
+	function lassoEnd(event: PointerEvent<HTMLDivElement>): void {
+		const now = lasso.current;
+		if (!now || event.pointerId !== now.pointer) return;
+		lasso.current = null;
+		cancelAnimationFrame(now.frame);
+		if (!now.on) return;
+		setBand(null);
+		if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+		// The click that follows the release (when one does) is the lasso's, not one on empty space.
+		if (event.type === 'pointerup') {
+			swallowClick.current = true;
+			setTimeout(() => {
+				swallowClick.current = false;
+			}, 0);
+		}
+	}
+	useEffect(() => () => cancelAnimationFrame(lasso.current?.frame ?? 0), []);
 
 	// ----- Keys.
 
@@ -620,7 +772,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 					className={cn('cm-row cm-folder-row flex h-[30px] cursor-default items-center gap-3 rounded-sm px-2 select-none hover:bg-(--retainnote-hover)', isChosen && 'bg-accent hover:bg-accent', key === cursor && 'cm-cursor', lit === key && LIT, isDragged(row) && 'opacity-50')}
 				>
 					<span className="flex min-w-0 flex-1 items-center gap-2">
-						<Folder aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+						<Folder aria-hidden className="cm-grab size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
 						{naming ? (
 							<NameInput initial={folder.name} label={t('文件夹的名字')} className="cm-name" onDone={(name) => renamed(row, name)} />
 						) : (
@@ -873,12 +1025,25 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 					tabIndex={0}
 					data-place={filtering ? 'found' : hereKey}
 					data-look={look}
-					className="cm-list min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 outline-none"
+					data-lassoing={band ? '' : undefined}
+					className={cn('cm-list relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 outline-none', band && 'select-none')}
 					onScroll={scrolled}
 					onKeyDown={keyDown}
 					onContextMenu={placeMenu}
+					onPointerDown={lassoPress}
+					onPointerMove={lassoMove}
+					onPointerUp={lassoEnd}
+					onPointerCancel={lassoEnd}
+					onLostPointerCapture={lassoEnd}
+					onClickCapture={(event) => {
+						if (!swallowClick.current) return;
+						swallowClick.current = false;
+						event.stopPropagation();
+						event.preventDefault();
+					}}
 					onClick={(event) => {
-						if (event.target === event.currentTarget || (event.target as HTMLElement).classList.contains('cm-grid')) setSelected([]);
+						// Empty space clicked (not a row, a tile): what was chosen let go of (kept with ⌘ or ⇧, as in Finder).
+						if (!(event.target as HTMLElement).closest('[data-key]') && !event.metaKey && !event.ctrlKey && !event.shiftKey) setSelected([]);
 					}}
 				>
 					{rows.length === 0 ? (
@@ -896,11 +1061,13 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 						</div>
 					) : (
 						<div className="cm-rows flex flex-col py-0.5">
-							{windowed && <div aria-hidden className="flex-none" style={{ height: offsets[first] }} />}
+							{windowed && <div key="before" aria-hidden className="flex-none" style={{ height: offsets[first] }} />}
 							{rowsShown.map((row, at) => listRow(row, first + at))}
-							{windowed && <div aria-hidden className="flex-none" style={{ height: offsets.at(-1)! - offsets[last]! }} />}
+							{windowed && <div key="after" aria-hidden className="flex-none" style={{ height: offsets.at(-1)! - offsets[last]! }} />}
 						</div>
 					)}
+					{/* The lasso: where it was pressed to where the pointer is, in the list's own coordinates (it scrolls with it). */}
+					{band && <div aria-hidden className="cm-lasso pointer-events-none absolute z-10 rounded-[2px] border border-[rgb(var(--gray-dark)/0.4)] bg-[rgb(var(--gray-dark)/0.08)]" style={{ left: band.left, top: band.top, width: band.right - band.left, height: band.bottom - band.top }} />}
 				</div>
 				{/* How many; what was just done, undoable a while. */}
 				<div className="cm-status flex h-7 flex-none items-center gap-2 border-t border-border px-3 text-(length:--retainnote-fs-caption) text-muted-foreground">

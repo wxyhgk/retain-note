@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { Conversation } from '../packages/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown } from '../src/retainnote/api/library.ts';
-import { MANAGER_RECENT, SIDEBAR_RECENT, countLive, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foldersAbove, foundRows, gridWindow, homeOf, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, placeRows, rangeOf, rowShowing, shelve, sidebarSections, sortRows, treeRows, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
+import { MANAGER_RECENT, SIDEBAR_RECENT, boxBetween, countLive, edgeScroll, gridHits, lassoChoose, listHits, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foldersAbove, foundRows, gridWindow, homeOf, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, placeRows, rangeOf, rowShowing, shelve, sidebarSections, sortRows, treeRows, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
 import type { ChatStatus } from '../src/retainnote/shell/chat-status.ts';
 
 const NOW = Date.parse('2026-11-22T12:00:00Z');
@@ -216,4 +216,45 @@ test('a long grid drawn a window at a time; ⇧-click chooses from the anchor', 
 	assert.deepEqual(rangeOf(['a', 'b', 'c', 'd'], 'c', 'a'), ['a', 'b', 'c']);
 	assert.deepEqual(rangeOf(['a', 'b', 'c'], null, 'b'), ['b']);
 	assert.deepEqual(rangeOf(['a', 'b'], 'a', 'z'), []);
+});
+
+test('a lasso: the rows and tiles it touches, from where they are (those out of sight too); what is chosen after, as in Finder', () => {
+	// Rows 30px tall from 2px: dragged from y 40 down to y 100 touches rows 1, 2, 3.
+	assert.deepEqual(boxBetween({ x: 50, y: 100 }, { x: 10, y: 40 }), { left: 10, top: 40, right: 50, bottom: 100 });
+	assert.deepEqual(listHits(10, 30, 2, boxBetween({ x: 10, y: 40 }, { x: 50, y: 100 })), [1, 4]);
+	// A flat one (dragged sideways) still touches the row it is in.
+	assert.deepEqual(listHits(10, 30, 2, { left: 0, top: 50, right: 90, bottom: 50 }), [1, 2]);
+	// Far down a list of 2000 (scrolled there): from where they are, not what is drawn.
+	assert.deepEqual(listHits(2000, 30, 2, { left: 0, top: 2 + 30 * 1500 + 5, right: 10, bottom: 2 + 30 * 1600 }), [1500, 1601]);
+	// Below the last row, above the first: none; past the end: up to the last.
+	assert.deepEqual(listHits(3, 30, 2, { left: 0, top: 200, right: 10, bottom: 400 }), [0, 0]);
+	assert.deepEqual(listHits(3, 30, 2, { left: 0, top: -50, right: 10, bottom: 1 }), [0, 0]);
+	assert.deepEqual(listHits(3, 30, 2, { left: 0, top: 40, right: 10, bottom: 9999 }), [1, 3]);
+	assert.deepEqual(listHits(0, 30, 2, { left: 0, top: 0, right: 10, bottom: 100 }), [0, 0]);
+
+	// Tiles 112 × 116 in cells from (8, 8), 4 across, the tile 4px in from its cell: the gaps touch none.
+	const cell = { width: 112, height: 116 };
+	const origin = { left: 8, top: 8 };
+	assert.deepEqual(gridHits(10, 4, cell, 4, origin, { left: 60, top: 60, right: 180, bottom: 70 }), [0, 1]);
+	assert.deepEqual(gridHits(10, 4, cell, 4, origin, { left: 60, top: 60, right: 180, bottom: 200 }), [0, 1, 4, 5]);
+	// In the gap between two tiles (x 118–126): none.
+	assert.deepEqual(gridHits(10, 4, cell, 4, origin, { left: 119, top: 10, right: 123, bottom: 300 }), []);
+	// The last row, short: only the tiles there are.
+	assert.deepEqual(gridHits(10, 4, cell, 4, origin, { left: 0, top: 8 + 2 * 116 + 10, right: 9999, bottom: 9999 }), [8, 9]);
+	// Far down 10 000 tiles: those rows' tiles.
+	assert.deepEqual(gridHits(10_000, 4, cell, 4, origin, { left: 0, top: 8 + 116 * 2000 + 20, right: 20, bottom: 8 + 116 * 2001 + 20 }), [8000, 8004]);
+
+	// Chosen after: only those touched; ⇧ added; ⌘ turned over. In the list's order.
+	const keys = ['a', 'b', 'c', 'd', 'e'];
+	assert.deepEqual(lassoChoose(keys, ['a'], ['d', 'c'], 'replace'), ['c', 'd']);
+	assert.deepEqual(lassoChoose(keys, ['e', 'a'], ['c', 'd'], 'add'), ['a', 'c', 'd', 'e']);
+	assert.deepEqual(lassoChoose(keys, ['a', 'c'], ['c', 'd'], 'toggle'), ['a', 'd']);
+	assert.deepEqual(lassoChoose(keys, ['gone'], [], 'add'), []);
+
+	// Scrolling while near an edge: none inside, faster nearer, fastest past it.
+	assert.equal(edgeScroll(300, 100, 700), 0);
+	assert.ok(edgeScroll(690, 100, 700) > 0 && edgeScroll(690, 100, 700) < edgeScroll(699, 100, 700));
+	assert.equal(edgeScroll(900, 100, 700), 24);
+	assert.equal(edgeScroll(50, 100, 700), -24);
+	assert.ok(edgeScroll(110, 100, 700) < 0);
 });
