@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { chatFileView, namesPath, TEXT_LIMIT } from './chat-file-view.mjs';
+import { chatFileView, TEXT_LIMIT } from './chat-file-view.mjs';
 
 async function place() {
 	const top = await realpath(await mkdtemp(join(tmpdir(), 'chat-file-view-')));
@@ -23,6 +23,12 @@ async function place() {
 	await writeFile(join(home, 'unsaid.md'), 'unsaid\n');
 	await writeFile(join(home, '.ssh', 'id_ed25519'), 'KEY');
 	await writeFile(join(home, 'data.bin'), Buffer.from([1, 0, 2, 3]));
+	// A PowerPoint, a Keynote (zips: `PK\x03\x04`), an older Keynote (a folder), a key that ends as a Keynote does.
+	const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00, 0x08, 0x00]);
+	await writeFile(join(home, '报告.pptx'), zip);
+	await writeFile(join(home, 'talk.key'), zip);
+	await mkdir(join(home, 'old.key', 'Data'), { recursive: true });
+	await writeFile(join(home, 'server.key'), '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n');
 	await writeFile(join(home, 'big.log'), `${'一行字\n'.repeat(Math.ceil(TEXT_LIMIT / 10) + 100)}`);
 	await symlink(join(home, 'unsaid.md'), join(blog, 'link-out.md'));
 	const view = chatFileView({ notesRoot: notes, blogRoot: blog, chatsRoot: join(notes, 'chats'), home });
@@ -51,7 +57,7 @@ test('a file of the notes is read, said from where the AI works or from the note
 	}
 });
 
-test('outside the notes: only what the conversation names, only on this machine; `..` and links out count as outside', async () => {
+test('outside the notes: any file, asked from this machine (named in the conversation or not); none through 其他设备访问; `..` and links out count as outside', async () => {
 	const { top, home, view, session } = await place();
 	try {
 		const outside = join(home, 'outside.md');
@@ -59,11 +65,43 @@ test('outside the notes: only what the conversation names, only on this machine;
 		const found = await view.look(said, outside);
 		assert.equal(found.where, 'outside');
 		assert.equal(found.shown, '~/outside.md');
+		assert.equal(found.opens, true);
+		// Not named anywhere (a 子 AI's card, a group chat): this machine's author may look at it all the same.
+		const unsaid = await view.look(session(), join(home, 'unsaid.md'));
+		assert.equal(unsaid.kind, 'text');
+		assert.equal(unsaid.text, 'unsaid\n');
+		assert.equal((await view.look(session(), '../../home/unsaid.md')).where, 'outside');
+		assert.equal((await view.look(session(), 'link-out.md')).where, 'outside');
+		// Another device: only the notes, named or not.
 		await assert.rejects(view.look(said, outside, { remote: true }), (error) => error.statusCode === 403 && error.code === 'outside');
-		await assert.rejects(view.look(said, join(home, 'unsaid.md')), (error) => error.statusCode === 403 && error.code === 'outside');
-		await assert.rejects(view.look(said, '../../home/unsaid.md'), (error) => error.statusCode === 403);
-		await assert.rejects(view.look(said, 'link-out.md'), (error) => error.statusCode === 403 && error.code === 'outside');
-		await assert.rejects(view.look(said, 'nothing-here.md'), (error) => error.statusCode === 404);
+		await assert.rejects(view.look(session(), 'link-out.md', { remote: true }), (error) => error.statusCode === 403 && error.code === 'outside');
+		await assert.rejects(view.raw(session(), join(home, 'unsaid.md'), { remote: true }), (error) => error.statusCode === 403);
+		assert.equal((await view.look(session(), 'a-page/run.py', { remote: true })).opens, false);
+		await assert.rejects(view.look(session(), 'nothing-here.md'), (error) => error.statusCode === 404);
+	} finally {
+		await rm(top, { recursive: true, force: true });
+	}
+});
+
+test('a document the panel cannot show (PowerPoint, Keynote): bytes, to be opened with its own app; a key that ends in .key is still a key', async () => {
+	const { top, home, view, session } = await place();
+	try {
+		const slides = await view.look(session(), join(home, '报告.pptx'));
+		assert.equal(slides.kind, 'binary');
+		assert.equal(slides.size, 10);
+		assert.ok(slides.modified > 0);
+		assert.equal((await view.look(session(), join(home, 'talk.key'))).kind, 'binary');
+		// An older Keynote is a folder: a document, not listed.
+		assert.equal((await view.look(session(), join(home, 'old.key'))).kind, 'binary');
+		assert.equal(await view.openable(session(), join(home, '报告.pptx')), join(home, '报告.pptx'));
+		assert.equal(await view.openable(session(), join(home, 'old.key')), join(home, 'old.key'));
+		await assert.rejects(view.openable(session(), home), (error) => error.statusCode === 400);
+		await assert.rejects(view.look(session(), join(home, 'server.key')), (error) => error.statusCode === 403 && error.code === 'secret');
+		await assert.rejects(view.openable(session(), join(home, 'server.key')), (error) => error.code === 'secret');
+		// A folder's list leaves the key out, the Keynote in.
+		const listed = (await view.look(session(), home)).entries.map((entry) => entry.name);
+		assert.ok(listed.includes('talk.key') && listed.includes('old.key') && listed.includes('报告.pptx'));
+		assert.ok(!listed.includes('server.key') && !listed.includes('.ssh'));
 	} finally {
 		await rm(top, { recursive: true, force: true });
 	}
@@ -75,6 +113,8 @@ test('files that keep keys are never shown, even named; bytes are not sent as te
 		const key = join(home, '.ssh', 'id_ed25519');
 		const said = session([{ kind: 'message', text: `${key} ${join(home, 'data.bin')} ${join(home, 'big.log')}` }]);
 		await assert.rejects(view.look(said, key), (error) => error.statusCode === 403 && error.code === 'secret');
+		await assert.rejects(view.openable(said, key), (error) => error.statusCode === 403 && error.code === 'secret');
+		await assert.rejects(view.look(said, '~/.ssh'), (error) => error.code === 'secret');
 		await assert.rejects(view.look(said, join(notes, '.retainnote-settings.json')), (error) => error.code === 'secret');
 		assert.equal((await view.look(said, join(home, 'data.bin'))).kind, 'binary');
 		const big = await view.look(said, join(home, 'big.log'));
@@ -85,13 +125,4 @@ test('files that keep keys are never shown, even named; bytes are not sent as te
 	} finally {
 		await rm(top, { recursive: true, force: true });
 	}
-});
-
-test('a path is named only whole: not as the folder of a longer one, after a line break as JSON writes it', () => {
-	const record = JSON.stringify([{ text: 'see /Users/a/notes.md:12 and\n/tmp/x/out.log' }]);
-	assert.equal(namesPath(record, '/Users/a/notes.md'), true);
-	assert.equal(namesPath(record, '/tmp/x/out.log'), true);
-	assert.equal(namesPath(record, '/Users/a'), false);
-	assert.equal(namesPath(record, '/Users'), false);
-	assert.equal(namesPath(record, 'notes.md'), false);
 });

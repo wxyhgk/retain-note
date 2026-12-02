@@ -12,7 +12,10 @@ export type FileLines = { from: number; to: number };
 
 /** A file asked to be looked at: by the conversation that names it, as it is written there. */
 export type FileRequest = {
+	/** The conversation that names it: a relative path is from where its AI works (a 子 AI's, on its card: its own). */
 	conversation: string;
+	/** The conversation shown when it was asked, when not `conversation` (a 子 AI's file asked on its card: the parent). */
+	askedIn?: string | null;
 	/** Where the conversation's AI works: a relative path is from there. */
 	cwd: string;
 	path: string;
@@ -87,7 +90,7 @@ export function parseFileRef(written: string): { path: string; lines: FileLines 
 }
 
 /** Extensions a bare name (`report.md`, `run.py`) is taken for a file by. */
-const FILE_EXTENSIONS = /\.(?:md|markdown|mdx|txt|rst|tex|bib|log|out|err|csv|tsv|json|jsonl|ya?ml|toml|ini|cfg|conf|xml|html?|css|scss|svg|png|jpe?g|gif|webp|avif|bmp|pdf|ts|tsx|js|jsx|mjs|cjs|py|ipynb|rs|go|java|kt|swift|c|h|cc|cpp|hpp|cs|rb|php|lua|r|jl|m|f|f90|f95|sh|zsh|bash|fish|sql|gjf|com|inp|xyz|mol|mol2|sdf|pdb|cif|fchk|chk|cube|dat|vue|svelte)$/iu;
+const FILE_EXTENSIONS = /\.(?:md|markdown|mdx|txt|rst|tex|bib|log|out|err|csv|tsv|json|jsonl|ya?ml|toml|ini|cfg|conf|xml|html?|css|scss|svg|png|jpe?g|gif|webp|avif|bmp|pdf|ts|tsx|js|jsx|mjs|cjs|py|ipynb|rs|go|java|kt|swift|c|h|cc|cpp|hpp|cs|rb|php|lua|r|jl|m|f|f90|f95|sh|zsh|bash|fish|sql|gjf|com|inp|xyz|mol|mol2|sdf|pdb|cif|fchk|chk|cube|dat|vue|svelte|pptx|docx|xlsx|zip)$/iu;
 
 /**
  * Whether code written in what the AI said is a path to a file or a folder (`src/a.ts`, `a.py:12`, `~/x/`, `/tmp/a.log`,

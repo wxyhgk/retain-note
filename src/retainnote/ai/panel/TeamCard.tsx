@@ -295,9 +295,10 @@ function TeamRow({ record, tries, now }: { record: Delegation; tries: number; no
 	const added = changed.reduce((sum, file) => sum + (file.added ?? 0), 0);
 	const removed = changed.reduce((sum, file) => sum + (file.removed ?? 0), 0);
 	const billing = agents.find((agent) => agent.id === record.agentId)?.billing;
+	// The files on its row (its output folder, what it changed or said) are its conversation's (`data-file-of`: FileView.tsx).
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
-			<div className={`ai-team-row${open ? ' is-open' : ''}`} data-status={status} data-delegation={record.id} data-trouble={trouble?.kind}>
+			<div className={`ai-team-row${open ? ' is-open' : ''}`} data-status={status} data-delegation={record.id} data-trouble={trouble?.kind} data-file-of={child ?? undefined}>
 				<div className={`ai-team-line${step ? ' is-stepping' : ''}`}>
 					<CollapsibleTrigger asChild>
 						<button type="button" className="ai-team-main" aria-label={t('{name}：{task}', { name, task: record.task })}>

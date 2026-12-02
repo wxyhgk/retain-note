@@ -1,14 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
-import { ArrowLeft, Check, Copy, File, FileCode2, FileImage, FileText, Folder, FolderSearch, PanelLeftOpen, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { AppWindow, ArrowLeft, Check, Copy, File, FileArchive, FileCode2, FileImage, FileSpreadsheet, FileText, Folder, FolderSearch, PanelLeftOpen, Presentation, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 
-import { t } from '@blog/i18n/index.mjs';
+import { locale, t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
 import { linesLabel } from '@blog/document/note-citations.ts';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { useStore, type Store } from '../../common/store';
-import { chatFileRawUrl, chatFileRoots, readChatFile, revealChatFile, type ChatFile } from '../../api/chat-files';
+import { chatFileRawUrl, chatFileRoots, openChatFile, readChatFile, revealChatFile, type ChatFile } from '../../api/chat-files';
 import { RetainNoteApiError } from '../../api/http';
 import { useFileLines } from '../code-highlight';
 import { Diff, Markdown, useItems } from './item-base';
@@ -21,8 +21,9 @@ import type { PanelState } from './panel-state';
  * given with what was said), it opens over the conversation in the 340px column (← back to it) and as a column at its
  * right where the panel is wide (AI 问答). A text in its language's colours with its lines numbered, the lines read
  * marked and scrolled to; a change as its diff (and the whole file); a picture, a PDF as themselves; a Markdown page
- * drawn; a folder's files. Its head: the path from the notes (whole on hover; 笔记文件夹外 for one outside them), copy
- * it, open it in the editor (a page, a page's file), show it in Finder.
+ * drawn; a folder's files; what it cannot show (a PowerPoint, a Keynote, an archive) as a card: open it with its own app,
+ * show it in Finder. Its head: the path from the notes (whole on hover; 笔记文件夹外 for one outside them), copy it, open
+ * it in the editor (a page, a page's file), show it in Finder.
  *
  * After codeg's src/components/files/file-viewer-drawer.tsx and file-document-view.tsx (Apache-2.0,
  * THIRD_PARTY_NOTICES.md): a transcript's file opened read-only where the transcript is (a panel over it, its own ←
@@ -62,6 +63,11 @@ export function useFileRoots() {
 function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon {
 	if (kind === 'folder' || path.endsWith('/')) return Folder;
 	if (kind === 'image') return FileImage;
+	if (/\.(?:pptx?|key|odp)$/iu.test(path)) return Presentation;
+	if (/\.(?:xlsx?|numbers|ods|csv|tsv)$/iu.test(path)) return FileSpreadsheet;
+	if (/\.(?:docx?|pages|odt|rtfd?)$/iu.test(path)) return FileText;
+	if (/\.(?:zip|gz|tgz|bz2|xz|7z|rar|tar|dmg|pkg)$/iu.test(path)) return FileArchive;
+	if (/\.app\/?$/iu.test(path)) return AppWindow;
 	if (/\.(?:md|markdown|txt|rst|tex)$/iu.test(path)) return FileText;
 	if (kind === 'text' || /\.\w+$/u.test(path)) return FileCode2;
 	return File;
@@ -70,7 +76,8 @@ function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon {
 /**
  * Where a click on a file in the conversation goes: an element with `data-file-path` (the path as written, its place
  * after it maybe), `data-file-lines` (`10-40`), `data-file-tool` (the step that changed it: its diff), `data-file-changes`
- * (a turn's changes). Heard first (capture), so that the row it is in does not open as well.
+ * (a turn's changes); in an element with `data-file-of` (a 子 AI's row on its card, its column side by side), the path is
+ * that conversation's (from where its AI works). Heard first (capture), so that the row it is in does not open as well.
  */
 function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 	useEffect(() => {
@@ -84,7 +91,10 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			if (!conversation) return;
 			const written = parseFileRef(target.dataset.filePath ?? '');
 			const lines = target.dataset.fileLines ? linesOf(target.dataset.fileLines) : written.lines;
-			const request: FileRequest = { conversation: conversation.id, cwd: conversation.cwd, path: written.path, lines };
+			// A 子 AI's (its card): its conversation's, where the server finds where it works (the parent's, as it starts
+			// them; its cwd here only says the path before the server has).
+			const of = target.closest<HTMLElement>('[data-file-of]')?.dataset.fileOf;
+			const request: FileRequest = of && of !== conversation.id ? { conversation: of, askedIn: conversation.id, cwd: conversation.cwd, path: written.path, lines } : { conversation: conversation.id, cwd: conversation.cwd, path: written.path, lines };
 			const tool = target.dataset.fileTool ? items.find((item) => item.id === target.dataset.fileTool) : undefined;
 			const diff = tool?.kind === 'tool' ? diffOf(tool, written.path, conversation.cwd) : null;
 			if (diff) request.diff = diff;
@@ -166,7 +176,7 @@ export function FileView({ pane, store }: { pane: HTMLElement; store: Store<Pane
 	// Another conversation shown: its files are not this one's.
 	const conversation = useSyncExternalStore(store.subscribe, () => store.get().conversation?.id ?? null);
 	useEffect(() => {
-		if (shown && shown.conversation !== conversation) closeFileView();
+		if (shown && (shown.askedIn ?? shown.conversation) !== conversation) closeFileView();
 	}, [conversation]);
 	if (!shown) return null;
 	return (
@@ -299,7 +309,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 						</span>
 					)}
 					{outside && (
-						<span className="ai-file-outside" title={t('这个文件不在笔记文件夹里（AI 在这段对话里提到过它）')}>
+						<span className="ai-file-outside" title={t('这个文件不在笔记文件夹里')}>
 							<TriangleAlert aria-hidden />
 							{t('笔记文件夹外')}
 						</span>
@@ -326,17 +336,17 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 				) : !file ? (
 					<p className="ai-file-note">{t('正在读…')}</p>
 				) : (
-					<FileContent file={file} request={request} mode={mode} />
+					<FileContent file={file} request={request} mode={mode} reveal={reveal} onFailed={setFailed} />
 				)}
 			</div>
 		</div>
 	);
 });
 
-function FileContent({ file, request, mode }: { file: ChatFile; request: FileRequest; mode: Mode }) {
+function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile; request: FileRequest; mode: Mode; reveal: () => void; onFailed: (message: string) => void }) {
 	if (file.kind === 'image') return <Picture src={chatFileRawUrl(request.conversation, request.path)} alt={file.shown} />;
 	if (file.kind === 'pdf') return <iframe className="ai-file-pdf" src={chatFileRawUrl(request.conversation, request.path)} title={file.shown} />;
-	if (file.kind === 'binary') return <p className="ai-file-note">{t('不是文本文件（{size}），这里看不了', { size: fileSize(file.size) })}</p>;
+	if (file.kind === 'binary') return <Unshown file={file} request={request} reveal={reveal} onFailed={onFailed} />;
 	if (file.kind === 'folder') return <FolderList file={file} request={request} />;
 	if (mode === 'drawn')
 		return (
@@ -349,6 +359,50 @@ function FileContent({ file, request, mode }: { file: ChatFile; request: FileReq
 			<CodeLines name={file.path.split('/').pop() ?? file.path} text={file.text} lines={request.lines ?? null} />
 			{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(new TextEncoder().encode(file.text).length), size: fileSize(file.size) })}</p>}
 		</>
+	);
+}
+
+/**
+ * What the panel cannot show (a PowerPoint, a Keynote, an archive): what it is (its name, size, when it was changed)
+ * and two ways on: open it with its own app, show it in Finder. Asked from another device, no opening (it would open
+ * on the Mac, not there).
+ */
+function Unshown({ file, request, reveal, onFailed }: { file: Extract<ChatFile, { kind: 'binary' }>; request: FileRequest; reveal: () => void; onFailed: (message: string) => void }) {
+	const name = file.path.replace(/\/$/u, '').split('/').pop() ?? file.shown;
+	const Icon = iconOf(name, null);
+	const [opening, setOpening] = useState(false);
+	const openIt = () => {
+		setOpening(true);
+		openChatFile(request.conversation, request.path).then(
+			() => setOpening(false),
+			(error: unknown) => {
+				setOpening(false);
+				onFailed(error instanceof Error ? error.message : String(error));
+			},
+		);
+	};
+	const changed = new Date(file.modified).toLocaleString(locale(), { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+	const finder = /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示');
+	return (
+		<div className="ai-file-unshown">
+			<Icon className="ai-file-unshown-icon" aria-hidden />
+			<p className="ai-file-unshown-name">{name}</p>
+			<p className="ai-file-unshown-facts">
+				<span>{fileSize(file.size)}</span>
+				<span>{t('修改于 {time}', { time: changed })}</span>
+			</p>
+			<p className="ai-file-unshown-note">{t('这里看不了这种文件')}</p>
+			<div className="ai-file-unshown-actions">
+				{file.opens && (
+					<button type="button" className="ai-file-unshown-button is-primary" disabled={opening} onClick={openIt}>
+						{t('用默认应用打开')}
+					</button>
+				)}
+				<button type="button" className="ai-file-unshown-button" onClick={reveal}>
+					{finder}
+				</button>
+			</div>
+		</div>
 	);
 }
 
@@ -371,7 +425,7 @@ function FolderList({ file, request }: { file: Extract<ChatFile, { kind: 'folder
 				const Icon = entry.folder ? Folder : iconOf(entry.name, null);
 				return (
 					<li key={entry.name}>
-						<button type="button" className="ai-file-entry" onClick={() => openFileView({ conversation: request.conversation, cwd: request.cwd, path: `${file.path.replace(/\/$/u, '')}/${entry.name}` }, { push: true })}>
+						<button type="button" className="ai-file-entry" onClick={() => openFileView({ conversation: request.conversation, askedIn: request.askedIn, cwd: request.cwd, path: `${file.path.replace(/\/$/u, '')}/${entry.name}` }, { push: true })}>
 							<Icon aria-hidden />
 							<span className="ai-file-entry-name">{entry.folder ? `${entry.name}/` : entry.name}</span>
 							{entry.size !== null && <span className="ai-file-entry-size">{fileSize(entry.size)}</span>}

@@ -431,7 +431,13 @@ test('a 子 AI that may write, done: its output folder (ai/delegations/<id>/) op
 		const folder = writer.getByRole('button', { name: '打开 pi 的输出文件夹' });
 		const id = (await writer.getAttribute('data-delegation'))!;
 		await expect(folder).toHaveAttribute('title', `打开它的输出文件夹（ai/delegations/${id}/）`);
+		// Its files are asked of its own conversation (from where it works), not of the one its card is in.
+		const child = (await writer.getAttribute('data-file-of'))!;
+		expect(child).toBeTruthy();
+		expect(child).not.toBe(parent);
+		const asked = page.waitForRequest((sent) => sent.url().includes(`/conversations/${encodeURIComponent(child)}/file?`));
 		await folder.click();
+		await asked;
 		const fileView = page.locator('.ai-file-view');
 		await expect(fileView.locator('.ai-file-note')).toHaveText('还没写任何文件');
 		await page.keyboard.press('Escape');

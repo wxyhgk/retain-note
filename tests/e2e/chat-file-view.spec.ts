@@ -7,8 +7,9 @@ import { openRetainNote, resetFixture } from './retainnote.ts';
 
 // The files a conversation names, looked at in the AI panel (src/retainnote/ai/panel/FileView.tsx): a step's file
 // (the lines read marked), a file changed (its diff, and the whole file), a path in what a command printed or the AI
-// said, a folder, a picture, a file outside the notes (said so); paths said from where the AI works; what may not be
-// read refused (server/ai/chat-file-view.mjs). The stand-in AI's 「看文件」: tests/e2e/fake-agents/fake-acp.mjs.
+// said, a folder, a picture, a file outside the notes (said so); one the panel cannot show (a PowerPoint: open it with
+// its app, show it in Finder); paths said from where the AI works; what may not be read refused
+// (server/ai/chat-file-view.mjs). The stand-in AI's 「看文件」: tests/e2e/fake-agents/fake-acp.mjs.
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -121,6 +122,23 @@ test('paths in what a command printed and in what the AI said; a folder and a fi
 	await expect(view(page).locator('.ai-file-path')).toHaveAttribute('title', /\/deep\/nested\/folder\/preferences\.md$/u);
 	await page.keyboard.press('Escape');
 
+	// A PowerPoint outside the notes: what it is, open it with its app (the test server opens nothing), show it in Finder.
+	await answer.locator('code.ai-file-ref', { hasText: '组会_瑞士风格.pptx' }).click();
+	await expect(view(page).locator('.ai-file-outside')).toHaveText('笔记文件夹外');
+	const card = view(page).locator('.ai-file-unshown');
+	await expect(card.locator('.ai-file-unshown-name')).toHaveText('组会_瑞士风格.pptx');
+	await expect(card.locator('.ai-file-unshown-facts')).toContainText('12 B');
+	await expect(card.locator('.ai-file-unshown-facts')).toContainText('修改于');
+	const opened = page.waitForResponse((response) => response.url().endsWith('/file/open') && response.request().method() === 'POST');
+	await card.getByRole('button', { name: '用默认应用打开' }).click();
+	expect((await opened).status()).toBe(200);
+	expect(((await (await opened).json()) as { path: string }).path).toMatch(/\/组会_瑞士风格\.pptx$/u);
+	const revealed = page.waitForResponse((response) => response.url().endsWith('/file/reveal'));
+	await card.getByRole('button', { name: /在 (?:Finder|文件管理器) 中显示/u }).click();
+	expect((await revealed).status()).toBe(200);
+	await expect(card).toBeVisible();
+	await page.keyboard.press('Escape');
+
 	// A picture it read.
 	await pane(page).locator('[data-kind="read"] .activity-path.is-file', { hasText: 'plot.png' }).click();
 	const picture = view(page).locator('.ai-file-picture img');
@@ -128,7 +146,7 @@ test('paths in what a command printed and in what the AI said; a folder and a fi
 	await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
-test('AI 问答: the file beside the conversation; what the conversation does not name, outside the notes, or going out by .. is refused', async ({ page }) => {
+test('AI 问答: the file beside the conversation; outside the notes, any file opens on this machine (named or not), none from another device; keys never', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await lookAtFiles(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
@@ -142,10 +160,25 @@ test('AI 问答: the file beside the conversation; what the conversation does no
 	expect(said.x + said.width).toBeLessThanOrEqual(box.x + 1);
 
 	const id = new URL(page.url()).searchParams.get('chat')!;
-	const status = (path: string) => page.evaluate(async ([conversation, asked]) => (await fetch(`/api/retainnote/conversations/${conversation}/file?path=${encodeURIComponent(asked!)}`)).status, [id, path]);
+	// Through 其他设备访问 the request comes with `x-retainnote-remote` (remote-access.mjs adds it).
+	const status = (path: string, remote = false) => page.evaluate(async ([conversation, asked, elsewhere]) => (await fetch(`/api/retainnote/conversations/${conversation}/file?path=${encodeURIComponent(asked as string)}`, { headers: elsewhere ? { 'x-retainnote-remote': '1' } : {} })).status, [id, path, remote] as const);
+	const preferences = await whole.locator('.ai-message').last().locator('code.ai-file-ref', { hasText: 'preferences.md' }).getAttribute('data-file-path');
+	const unsaid = preferences!.replace(/preferences\.md$/u, 'unsaid.md');
 	expect(await status('view-demo.ts')).toBe(200);
-	expect(await status('../../../../../../../../etc/hosts')).toBe(403);
-	expect(await status('/etc/hosts')).toBe(403);
-	expect(await status('/etc')).toBe(403);
+	// Outside the notes, named in the conversation or not, by `..` too: the author's own computer.
+	expect(await status(unsaid)).toBe(200);
+	expect(await status('../../../../../../../../etc/hosts')).toBe(200);
+	expect(await status('/etc/hosts')).toBe(200);
+	expect(await status('/etc')).toBe(200);
+	// From another device: only the notes'.
+	expect(await status('view-demo.ts', true)).toBe(200);
+	expect(await status(unsaid, true)).toBe(403);
+	expect(await status('/etc/hosts', true)).toBe(403);
+	const opens = (remote: boolean) => page.evaluate(async ([conversation, asked, elsewhere]) => (await fetch(`/api/retainnote/conversations/${conversation}/file/open`, { method: 'POST', headers: { 'content-type': 'application/json', ...(elsewhere ? { 'x-retainnote-remote': '1' } : {}) }, body: JSON.stringify({ path: asked }) })).status, [id, unsaid, remote] as const);
+	expect(await opens(false)).toBe(200);
+	expect(await opens(true)).toBe(403);
+	// Keys: never, wherever.
+	expect(await status('~/.ssh/id_ed25519')).toBe(403);
+	expect(await status('.env')).toBe(403);
 	expect(await status('nothing-here.md')).toBe(404);
 });
