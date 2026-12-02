@@ -425,3 +425,23 @@ test('plugins are listed, and one turned off in the RetainNote leaves the server
 	assert.equal((await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', ...asJson({ id: 'job', enabled: 'no' }) })).status, 400);
 	assert.equal((await call(middleware, { url: '/api/retainnote/plugins', method: 'PUT', body: '{}' })).status, 415);
 });
+
+test('a conversation\'s files (any file on this machine, read or opened) answer only the RetainNote\'s own pages: never another site, by GET either', async (t) => {
+	const middleware = await apiFixture(t);
+	const path = encodeURIComponent('/etc/hosts');
+	const asked = [
+		{ url: `/api/retainnote/conversations/nothing/file?path=${path}`, method: 'GET' },
+		{ url: `/api/retainnote/conversations/nothing/file/raw?path=${path}`, method: 'GET' },
+		{ url: '/api/retainnote/conversations/nothing/file/reveal', ...asJson({ path: '/etc/hosts' }) },
+		{ url: '/api/retainnote/conversations/nothing/file/open', ...asJson({ path: '/etc/hosts' }) },
+	];
+	for (const each of asked) {
+		// Another site: by its Origin (a fetch), by what the browser says when there is none (an <img>, a <script>).
+		assert.equal((await call(middleware, { ...each, headers: { ...each.headers, origin: 'https://evil.example' } })).status, 403);
+		assert.equal((await call(middleware, { ...each, headers: { ...each.headers, origin: 'http://localhost:3000' } })).status, 403);
+		assert.equal((await call(middleware, { ...each, headers: { ...each.headers, origin: undefined, 'sec-fetch-site': 'cross-site' } })).status, 403);
+		assert.equal((await call(middleware, { ...each, headers: { ...each.headers, origin: undefined, 'sec-fetch-site': 'same-site' } })).status, 403);
+		// The RetainNote's own page: past the checks (no such conversation here).
+		assert.equal((await call(middleware, each)).status, 404);
+	}
+});

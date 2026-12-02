@@ -8,10 +8,11 @@ import { t } from '@blog/i18n/index.mjs';
  * looked at in the panel (ai/panel/FileView.tsx): its text (the first 512 KB), a folder's entries, a picture or a PDF
  * by its bytes. Only read, never written.
  *
- * What may be read (the API itself only answers this machine's own RetainNote pages: api.mjs):
+ * What may be read (the API itself only answers this machine's own RetainNote pages, never another site's: api.mjs):
  * - a file of the notes (the notes' folder, blog/, chats/), wherever it is said: the AI works there, the author's own;
- * - a file outside them only when this conversation names it (the path as written or as it resolves, in what the AI did
- *   or said: what it read, ran, wrote), and only asked from this machine (not through 其他设备访问);
+ * - a file outside them asked from this machine: the author's own computer, the files the author could open in Finder
+ *   anyway (the AI may have named it anywhere: a 子 AI's card, a group chat, a step not kept); through 其他设备访问
+ *   (a phone, an iPad) none of them;
  * - never a file that keeps keys (the RetainNote's settings, .env, SSH and cloud keys), wherever it is;
  * - its real place counts (a link out of the notes is outside them); `..` worked out before anything is checked.
  */
@@ -34,6 +35,19 @@ export const RAW_TYPES = {
 	'.pdf': 'application/pdf',
 };
 
+/**
+ * What is not text, known by its name (an Office document, a Keynote, an archive, a program): not read at all, said to
+ * be bytes (the panel offers to open it with its own app). Whatever else the first bytes tell.
+ */
+const OPAQUE = /\.(?:pptx?|docx?|xlsx?|key|pages|numbers|odt|ods|odp|rtfd|zip|gz|tgz|bz2|xz|7z|rar|tar|dmg|pkg|iso|app|exe|dll|so|dylib|o|a|class|jar|wasm|sqlite|db|psd|ai|sketch|fig|mp3|m4a|wav|flac|aac|mp4|mov|m4v|avi|mkv|webm|heic|tiff?|ico|icns|ttf|otf|woff2?)$/iu;
+
+/**
+ * A folder Finder shows as one file (a Mac package: an older Keynote, Pages, Numbers; RTF with pictures; an app): a
+ * document, not listed; shown in Finder selected, not opened.
+ */
+const DOCUMENT_FOLDER = /\.(?:key|pages|numbers|rtfd|app)\/?$/iu;
+export const isPackage = (path) => DOCUMENT_FOLDER.test(path);
+
 /** Files that keep keys: never shown, inside the notes or out. */
 const SECRET_NAMES = [/^\.env(?:\..*)?$/u, /^\.[\w-]*-settings\.json$/u, /^\.retainnote-local\.json$/u, /^\.netrc$/u, /^\.npmrc$/u, /^\.pgpass$/u, /^id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?$/u, /\.(?:pem|key|p12|pfx|keychain(?:-db)?)$/u, /^credentials(?:\.json)?$/u];
 const SECRET_FOLDERS = new Set(['.ssh', '.gnupg', '.aws', '.kube', '.docker', 'Keychains']);
@@ -43,33 +57,37 @@ export function containsPath(root, path) {
 	return tail === '' || (tail !== '..' && !tail.startsWith(`..${sep}`) && !isAbsolute(tail));
 }
 
-export function isSecret(path) {
+/** `keynote`: a `.key` is taken for a Keynote document, not a key (only once it is known to be one: `isKeynote`). */
+export function isSecret(path, { keynote = false } = {}) {
 	const parts = path.split(/[\\/]/u);
-	return SECRET_NAMES.some((pattern) => pattern.test(basename(path))) || parts.some((part) => SECRET_FOLDERS.has(part));
+	if (parts.some((part) => SECRET_FOLDERS.has(part))) return true;
+	const name = basename(path);
+	if (keynote && /\.key$/iu.test(name)) return false;
+	return SECRET_NAMES.some((pattern) => pattern.test(name));
+}
+
+/** Whether a `.key` is a Keynote document (a zip, or the folder older ones were), not a key (text, or DER bytes). */
+async function isKeynote(path) {
+	if (!/\.key$/iu.test(path)) return false;
+	const info = await stat(path).catch(() => null);
+	if (!info) return false;
+	if (info.isDirectory()) return true;
+	const handle = await open(path, 'r').catch(() => null);
+	if (!handle) return false;
+	try {
+		const { bytesRead, buffer } = await handle.read(Buffer.alloc(4), 0, 4, 0);
+		return bytesRead === 4 && buffer.readUInt32BE(0) === 0x504b0304;
+	} finally {
+		await handle.close();
+	}
+}
+
+/** Whether `path` keeps keys: by its name and folders, a Keynote document told from a key by its bytes. */
+export async function keepsKeys(path) {
+	return isSecret(path) && (isSecret(path, { keynote: true }) || !(await isKeynote(path)));
 }
 
 const refused = (status, message, code) => Object.assign(new Error(message), { statusCode: status, ...(code ? { code } : {}) });
-
-/** A path as written for a JSON text (what a conversation's record has of it): its quotes and backslashes escaped. */
-const asInJson = (value) => JSON.stringify(value).slice(1, -1);
-const PATH_CHARACTER = /[\p{L}\p{N}_\-/~@+%]/u;
-
-/**
- * Whether `record` (a conversation's items as JSON) names `path` whole: not as the start of a longer path (`/Users`
- * of `/Users/a/b.md` is not named) nor the end of one.
- */
-export function namesPath(record, path) {
-	const form = asInJson(path);
-	if (form.length < 2) return false;
-	for (let at = record.indexOf(form); at >= 0; at = record.indexOf(form, at + 1)) {
-		// A line break or a tab before it or after it, as JSON writes them (\n): not of the path.
-		const escaped = (from) => /^\\[nrt]$/u.test(record.slice(from, from + 2));
-		const before = escaped(at - 2) ? ' ' : (record[at - 1] ?? '');
-		const after = escaped(at + form.length) ? ' ' : (record[at + form.length] ?? '');
-		if (!PATH_CHARACTER.test(before) && before !== '.' && !PATH_CHARACTER.test(after)) return true;
-	}
-	return false;
-}
 
 /**
  * @param {{ notesRoot: string, blogRoot: string, chatsRoot: string, home?: string }} roots
@@ -89,7 +107,7 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 	/**
 	 * Where `written` (as the conversation has it: absolute, from where it works, ~/…) is, checked: refused (403) when
 	 * it may not be read, 404 when it is not there.
-	 * @param {{ cwd?: string, items?: unknown[] }} session
+	 * @param {{ cwd?: string }} session
 	 * @param {string} written
 	 * @param {{ remote?: boolean }} [options]
 	 */
@@ -99,17 +117,12 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 		const cwd = session.cwd ? resolve(session.cwd) : resolve(blogRoot);
 		const expanded = said === '~' || said.startsWith('~/') ? resolve(home, said.slice(2)) : said;
 		const absolute = isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
-		if (isSecret(absolute)) throw refused(403, t('这个文件可能存着密钥，不在这里显示'), 'secret');
+		if (await keepsKeys(absolute)) throw refused(403, t('这个文件可能存着密钥，不在这里显示'), 'secret');
 		const where = await realpath(absolute).catch(() => null);
 		if (!where) throw refused(404, t('没有这个文件：{path}', { path: shown(absolute, cwd) }), 'missing');
-		if (isSecret(where)) throw refused(403, t('这个文件可能存着密钥，不在这里显示'), 'secret');
+		if (await keepsKeys(where)) throw refused(403, t('这个文件可能存着密钥，不在这里显示'), 'secret');
 		const inNotes = (await realRoots()).some((root) => containsPath(root, where));
-		if (!inNotes) {
-			if (remote) throw refused(403, t('笔记文件夹外的文件只能在这台电脑上看'), 'outside');
-			const record = JSON.stringify(session.items ?? []);
-			const named = [said, said.replace(/\/+$/u, ''), absolute, where].some((form) => namesPath(record, form));
-			if (!named) throw refused(403, t('{path} 在笔记文件夹外，这段对话里也没有提到它，不能打开', { path: shown(absolute, cwd) }), 'outside');
-		}
+		if (!inNotes && remote) throw refused(403, t('笔记文件夹外的文件只能在这台电脑上看'), 'outside');
 		return { absolute, real: where, cwd, inNotes };
 	}
 
@@ -122,14 +135,19 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 		return { slug, path: rest.join('/') };
 	}
 
-	/** What the panel shows of `written`: its text, its entries (a folder), or what it is (a picture, a PDF, bytes). */
+	/**
+	 * What the panel shows of `written`: its text, its entries (a folder), or what it is (a picture, a PDF, bytes).
+	 * `opens`: it can be opened with its own app here (asked from this machine, not from another device).
+	 */
 	async function look(session, written, options) {
 		const { absolute, real: where, cwd, inNotes } = await locate(session, written, options);
 		const info = await stat(where);
-		const base = { path: absolute, shown: shown(absolute, cwd), where: inNotes ? 'notes' : 'outside', size: info.size, modified: info.mtimeMs, page: await pageOf(where) };
-		if (info.isDirectory()) {
+		const base = { path: absolute, shown: shown(absolute, cwd), where: inNotes ? 'notes' : 'outside', size: info.size, modified: info.mtimeMs, page: await pageOf(where), opens: !options?.remote };
+		// A folder's files; a document that is a folder (an older Keynote, say) is a document, below.
+		if (info.isDirectory() && !DOCUMENT_FOLDER.test(where)) {
 			const all = await readdir(where, { withFileTypes: true }).catch(() => []);
-			const visible = all.filter((entry) => !isSecret(resolve(where, entry.name)));
+			const kept = await Promise.all(all.map(async (entry) => !(await keepsKeys(resolve(where, entry.name)))));
+			const visible = all.filter((_, at) => kept[at]);
 			const listed = await Promise.all(
 				visible
 					.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
@@ -138,9 +156,11 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 			);
 			return { ...base, kind: 'folder', entries: listed, more: Math.max(0, visible.length - ENTRIES_LIMIT) };
 		}
+		if (info.isDirectory()) return { ...base, kind: 'binary' };
 		if (!info.isFile()) throw refused(415, t('{path} 不是文件', { path: base.shown }));
 		const type = RAW_TYPES[extname(where).toLowerCase()];
 		if (type) return { ...base, kind: type === 'application/pdf' ? 'pdf' : 'image' };
+		if (OPAQUE.test(where)) return { ...base, kind: 'binary' };
 		const handle = await open(where, 'r');
 		try {
 			const buffer = Buffer.alloc(Math.min(info.size, TEXT_LIMIT));
@@ -167,5 +187,12 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 		return { path: where, type, size: info.size };
 	}
 
-	return { locate, look, raw, shown, roots: () => ({ notes: resolve(notesRoot), blog: resolve(blogRoot), chats: resolve(chatsRoot), home }) };
+	/** A file (or a document that is a folder) to be opened with its own app: where it is (a plain folder refused). */
+	async function openable(session, written, options) {
+		const { real: where, absolute, cwd } = await locate(session, written, options);
+		if ((await stat(where)).isDirectory() && !DOCUMENT_FOLDER.test(where)) throw refused(400, t('{path} 是文件夹', { path: shown(absolute, cwd) }));
+		return where;
+	}
+
+	return { locate, look, raw, openable, shown, roots: () => ({ notes: resolve(notesRoot), blog: resolve(blogRoot), chats: resolve(chatsRoot), home }) };
 }

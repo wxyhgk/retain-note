@@ -25,6 +25,6 @@ test('a path written with its place after it: its lines', () => {
 });
 
 test('code that is a path, and code that is not', () => {
-	for (const path of ['src/a.ts', 'view-demo.ts:12', 'report.md', '/tmp/out.log', '~/notes/x.md', 'ai/delegations/t1/', './run.py', 'a/b/c', 'run-1.log', 'index.js']) assert.equal(looksLikePath(path), true, path);
+	for (const path of ['src/a.ts', 'view-demo.ts:12', 'report.md', '/tmp/out.log', '~/notes/x.md', 'ai/delegations/t1/', './run.py', 'a/b/c', 'run-1.log', 'index.js', '报告.pptx', '~/Documents/讲稿/组会_瑞士风格.pptx', 'talks/2026/slides.key']) assert.equal(looksLikePath(path), true, path);
 	for (const words of ['/compact', 'npm run test', 'console.log', 'a/b', 'https://x.org/a.md', 'f(x)', '.env', '...', 'x = 1', '@types/node', '/', 'System.out', 'Node.js', 'std.err']) assert.equal(looksLikePath(words), false, words);
 });

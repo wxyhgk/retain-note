@@ -2,7 +2,8 @@ import { jsonOptions, request } from './http.ts';
 
 /**
  * The files a conversation of the AI panel names, looked at in the panel (server/routes/chat-files.mjs; what may be read:
- * server/ai/chat-file-view.mjs): where the notes are, a file's text or a folder's entries, a picture or a PDF, Finder.
+ * server/ai/chat-file-view.mjs): where the notes are, a file's text or a folder's entries, a picture or a PDF, Finder, its
+ * own app.
  */
 
 /** Where the notes are on this machine (paths said from them), and the home folder (`~/…`). */
@@ -17,6 +18,8 @@ type ChatFileBase = {
 	modified: number;
 	/** The page of the notes it is of (`path` 'index.md': the page itself). */
 	page: { slug: string; path: string } | null;
+	/** It can be opened with its own app (asked from this machine: not from another device, where it would open on the Mac). */
+	opens: boolean;
 };
 export type ChatFile =
 	| (ChatFileBase & { kind: 'text'; text: string; truncated: boolean })
@@ -43,4 +46,9 @@ export function chatFileRawUrl(id: string, path: string): string {
 
 export function revealChatFile(id: string, path: string): Promise<{ path: string }> {
 	return request(`/api/retainnote/conversations/${encodeURIComponent(id)}/file/reveal`, jsonOptions('POST', { path }));
+}
+
+/** Opened with the app the system opens it with (a PowerPoint in Keynote, say); only from this machine. */
+export function openChatFile(id: string, path: string): Promise<{ path: string }> {
+	return request(`/api/retainnote/conversations/${encodeURIComponent(id)}/file/open`, jsonOptions('POST', { path }));
 }

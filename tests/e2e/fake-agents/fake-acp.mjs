@@ -680,6 +680,10 @@ const app = agent({ name: 'fake' })
 			writeFileSync(demo, `${lines.join('\n')}\n`);
 			mkdirSync(dirname(outside), { recursive: true });
 			writeFileSync(outside, '# 偏好\n\n- 回复用中文\n- 先查功能清单\n');
+			// A PowerPoint outside the notes (a zip's first bytes: the panel cannot show it), and a file it never names.
+			const slides = join(dirname(outside), '组会_瑞士风格.pptx');
+			writeFileSync(slides, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00, 0x08, 0x00, 0x00, 0x00]));
+			writeFileSync(join(dirname(outside), 'unsaid.md'), '# 没提到的文件\n');
 			mkdirSync(folder, { recursive: true });
 			writeFileSync(join(folder, 'report.md'), '# 子 AI 的报告\n\n算完了。\n');
 			writeFileSync(join(folder, 'data.csv'), 'a,b\n1,2\n');
@@ -692,7 +696,7 @@ const app = agent({ name: 'fake' })
 			writeFileSync(edited, after);
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-edit-${state.turns}`, title: 'Edit view-edit.md', kind: 'edit', status: 'completed', locations: [{ path: edited }], content: [{ type: 'diff', path: edited, oldText: before, newText: after }] });
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-grep-${state.turns}`, title: 'grep -n line12 view-demo.ts', kind: 'execute', status: 'completed', rawInput: { command: 'grep -n line12 view-demo.ts' }, content: text(`view-demo.ts:12:14: export const line12 = 12;\n${outside}`) });
-			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，子 AI 的输出在 \`view-out/\`。`);
+			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
 			return { stopReason: 'end_turn' };
 		}
 				// A picture it looked at with its read tool (seen only by it), and one it sends as an attachment.

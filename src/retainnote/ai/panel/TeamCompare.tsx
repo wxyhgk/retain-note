@@ -121,7 +121,7 @@ export function TeamCompare({ turn }: { turn: string }) {
 					const trouble = column.record ? delegationTrouble(column.record) : null;
 					const who = column.model ? `${column.name} · ${column.model}` : column.name;
 					return (
-					<section key={column.key} className={cn('ai-compare-column', at === shown && 'is-active')} data-status={column.status} aria-label={column.name}>
+					<section key={column.key} className={cn('ai-compare-column', at === shown && 'is-active')} data-status={column.status} aria-label={column.name} data-file-of={column.child ?? undefined}>
 						<header className="ai-compare-head">
 							{trouble ? <TroubleMark trouble={trouble} /> : <AgentLogo id={column.agentId} name={column.name} className="ai-compare-logo" />}
 							<span className="ai-compare-name">{who}</span>

@@ -1659,6 +1659,19 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-file-picture.is-whole { place-items: start; }
 .ai-file-picture.is-whole img { max-width: none; max-height: none; cursor: zoom-out; }
 .ai-file-pdf { display: block; width: 100%; height: 100%; border: 0; background: var(--retainnote-card); }
+/* What the panel cannot show (a PowerPoint, a Keynote): what it is, in the middle; open it with its app, or in Finder. */
+.ai-file-unshown { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 40px 16px; text-align: center; }
+.ai-file-unshown-icon { width: 40px; height: 40px; margin-bottom: 8px; color: rgb(var(--gray)); stroke-width: 1.5; }
+.ai-file-unshown p { margin: 0; }
+.ai-file-unshown-name { max-width: 100%; color: rgb(var(--black)); font-weight: 600; overflow-wrap: anywhere; }
+.ai-file-unshown-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-file-unshown-note { margin-top: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-file-unshown-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.ai-file-unshown-button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-file-unshown-button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-file-unshown-button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-file-unshown-button.is-primary:hover { background: rgb(var(--gray-dark)); color: var(--surface); }
+.ai-file-unshown-button:disabled { opacity: 0.6; cursor: default; }
 .ai-file-entries { margin: 0; padding: 6px; list-style: none; }
 .ai-file-entry { display: flex; width: 100%; align-items: center; gap: 8px; min-height: var(--retainnote-h-sm); padding: 2px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
 .ai-file-entry:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
