@@ -54,3 +54,20 @@ test('a completed legacy answer without turn metadata remains renderable and bat
 	const withLegacyTurn = [{ kind: 'user', id: 'u', text: '问' }, ...items];
 	assert.equal((await renderer.renderFor({ state: 'saved', items: withLegacyTurn })).answers.length, 8);
 });
+
+test('an interrupted answer with an unfinished turn record is excluded even after a later user message', async () => {
+	const renderer = new AnswerRendering({
+		articles: { async list() { return []; }, async readMacros() { return null; } },
+		cache: { async get() { return null; }, async put() {} },
+		render(text) { return `<p>${text}</p>`; },
+	});
+	const items = [
+		{ kind: 'user', id: 'u1', text: '第一问', turn: { startedAt: 1 } },
+		{ kind: 'message', id: 'partial', text: '截断的回答' },
+		{ kind: 'user', id: 'u2', text: '第二问', turn: { startedAt: 2, endedAt: 3, ended: 'done' } },
+		{ kind: 'message', id: 'complete', text: '完整回答' },
+	];
+	const result = await renderer.renderFor({ state: 'saved', items }, ['complete']);
+	assert.deepEqual(result.answers.map(({ id }) => id), ['complete']);
+	await assert.rejects(renderer.renderFor({ state: 'saved', items }, ['partial']), { statusCode: 409 });
+});

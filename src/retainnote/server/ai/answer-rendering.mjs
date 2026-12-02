@@ -21,7 +21,8 @@ function completedMessageIds(items, state) {
 	let answers = [];
 	let turn = null;
 	const finish = (atEnd = false) => {
-		if (turn && (turn.turn?.endedAt || (!atEnd) || (atEnd && ['idle', 'saved', 'closed', 'failed'].includes(state)))) {
+		const legacyTurn = !turn?.turn;
+		if (turn && (turn.turn?.endedAt || (legacyTurn && (!atEnd || ['idle', 'saved', 'closed', 'failed'].includes(state))))) {
 			for (const message of answers) complete.add(message.id);
 		}
 		answers = [];
