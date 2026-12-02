@@ -73,9 +73,9 @@ const markOptions = {
  * (`mathml`: with it): the editor took it out of every formula drawn (the caret went into it), after KaTeX made it.
  * `macros`: the page's unless given (an editor's own, `macrosAt`).
  */
-export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false, mathml = false, macros = currentMacros() as Record<string, string> }: { marks?: boolean; mathml?: boolean; macros?: Record<string, string> } = {}): MathRenderResult {
+export function renderMathHtml(latex: string, displayMode: boolean, labels?: Map<string, EquationLabel>, { marks = false, mathml = false, macros = currentMacros() as Record<string, string>, maxSize }: { marks?: boolean; mathml?: boolean; macros?: Record<string, string>; maxSize?: number } = {}): MathRenderResult {
 	const source = prepareFormula(latex, labels);
-	const options = { ...katexOptions, ...(marks ? markOptions : {}), output: mathml ? 'htmlAndMathml' : 'html' } as const;
+	const options = { ...katexOptions, ...(marks ? markOptions : {}), ...(maxSize === undefined ? {} : { maxSize }), output: mathml ? 'htmlAndMathml' : 'html' } as const;
 	try {
 		return {
 			html: flatFormulaHtml(katex.renderToString(source, { ...options, macros, displayMode })),

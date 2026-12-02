@@ -39,7 +39,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
 	const { used, agents, piModels, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
@@ -121,6 +121,12 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	// One conversation as the list says it (404 if there is none): what the panel opens by its id alone, without the
 	// whole list read (every conversation of chats/, hundreds of KB) to find it.
 	api.get('/conversations/:id/summary', async ({ params }) => (await conversations.find(params.id)).summary());
+	api.get('/conversations/:id/rendered-answers', async ({ params, query }) => {
+		if (!answerRendering) throw refuse(503, t('AI 回答预渲染暂不可用'));
+		const ids = query.getAll('item');
+		const session = await conversations.find(params.id);
+		return answerRendering.renderFor(session, ids.length ? ids : null);
+	});
 	api.get('/conversations/:id/clone-bundle', async ({ params }) => ({ bundle: await conversations.exportClone(params.id) }));
 	api.post('/conversations/import-bundle', async ({ json }) => {
 		const { bundle } = await json();

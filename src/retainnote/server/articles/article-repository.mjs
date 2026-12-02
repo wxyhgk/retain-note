@@ -519,6 +519,13 @@ export class ArticleRepository {
 		};
 	}
 
+	/** The saved macros without reading images or views. */
+	async readMacros(slug) {
+		const paths = articleBundlePaths(this.blogRoot, slug);
+		await assertReadableBundle(paths);
+		return { macros: articleMacros(await readFile(paths.markdown, 'utf8')) };
+	}
+
 	/** The article's text files as they are now, with the revision they make together. */
 	async snapshot(slug) {
 		const paths = articleBundlePaths(this.blogRoot, slug);

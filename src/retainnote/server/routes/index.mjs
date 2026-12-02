@@ -80,6 +80,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {(session: any, options?: { readOnly?: boolean }) => Promise<any[]>} [delegationToolsFor] a conversation's delegation tools (delegation-tools.mjs)
  * @property {import('../../../../packages/agents/group-chat-manager.mjs').GroupChatManager} [groupChats] shared multi-Agent rooms
  * @property {ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>} panel how the AI panel's conversations are begun and gone on with
+ * @property {import('../ai/answer-rendering.mjs').AnswerRendering} answerRendering completed AI answer HTML cache
  * @property {import('../ai/automations.mjs').Automations} automations 定时任务: prompts an AI is told at set times
  * @property {import('../notify/notifier.mjs').Notifier} notifier 主动告诉你: what the RetainNote tells the author of itself, where they are
  * @property {import('../notify/notice-inbox.mjs').NoticeInbox} inbox 消息: every notice told, kept for the author to read in the RetainNote (chats/notices.json)
