@@ -38,6 +38,8 @@ export type SlotLook = {
 	label?: string;
 	/** An SVG or a character; none: the button shows its label. */
 	icon?: string;
+	/** A line under the label, where the slot draws large cards (the welcome page's). */
+	hint?: string;
 	/** Clicked (a menu's entry chosen). An error thrown is said in red; the item stays. */
 	run?(props: SlotProps): void | Promise<void>;
 	/** Drawn by itself instead (not in a menu). An error thrown takes the item, and its mod, out. */
@@ -55,7 +57,7 @@ export type SlotItem = SlotLook & {
 };
 
 /** A slot of the RetainNote: what it is, what its items are given, the RetainNote's own items in it. */
-export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string }>; menu?: boolean };
+export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string }>; menu?: boolean; cards?: boolean; single?: boolean };
 
 /**
  * The slots there are (slots-list.mjs, read by the server too: what the AI is told). `ai.step` is a step of an AI's
@@ -126,7 +128,7 @@ export class Ui extends Service {
 	/** Adds `item` to `slot` until the plugin goes; a wrong slot or a taken id throws at once. */
 	add(slot: string, item: SlotItem): () => Promise<void> {
 		if (!slotsByName.has(slot)) throw new SlotError(t('没有叫 {slot} 的位置；有：{slots}', { slot, slots: SLOTS.map((entry) => entry.name).join('、') }));
-		if (slot === 'ai.step') throw new SlotError(t('ai.step 不能加，只能用 replace("ai.step:<工具名>", …) 换掉某个工具的步骤'));
+		if (slotsByName.get(slot)!.single) throw new SlotError(t('{slot} 不能加，只能用 replace(id, …) 换掉、hide(id) 藏起其中一样（ai.step 的 id 是 ai.step:<工具名>）', { slot }));
 		const id = item?.id;
 		if (typeof id !== 'string' || !ITEM_ID.test(id)) throw new SlotError(t('加到位置里的东西要有 id：小写字母开头，只含字母、数字、.、:、- 和 _：{id}', { id: String(id) }));
 		if (isBuiltinId(id)) throw new SlotError(t('{id} 是 RetainNote 自己的，换掉它用 replace', { id }));

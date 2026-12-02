@@ -40,6 +40,29 @@ const QUIET = [
 	'',
 ].join('\n');
 
+/** Phase 2's slots: under what the author said, the panel's bar, a card drawn its own way, a tool's steps in a run. */
+const CARDS = [
+	"export const name = 'cards';",
+	"export const inject = ['ui', 'retainnote'];",
+	'export function apply(ctx: any) {',
+	"\tctx.ui.add('ai.user.actions', { id: 'cards.quote', label: '引用', icon: '❝', run: ({ text }: { text: string }) => ctx.retainnote.toast('引用：' + text) });",
+	"\tctx.ui.hide('ai.user.edit');",
+	"\tctx.ui.add('ai.panel.header', { id: 'cards.pin', label: '钉住', icon: '⚲', run: () => ctx.retainnote.toast('钉住了') });",
+	"\tctx.ui.hide('ai.header.history');",
+	"\tctx.ui.replace('ai.step:Read', { draw(el: HTMLElement, step: { title: string }) { el.textContent = '改装画的读取：' + step.title; } });",
+	'\tctx.ui.replace(\'ai.card.permission\', { draw(el: HTMLElement, card: any) {',
+	"\t\tconst button = document.createElement('button');",
+	"\t\tbutton.className = 'cards-allow';",
+	"\t\tbutton.textContent = card.chosen ? '已回答：' + card.title : '改装的允许：' + card.title;",
+	"\t\tbutton.onclick = () => card.answer(card.options.find((option: any) => option.kind === 'allow_once').optionId);",
+	'\t\tel.append(button);',
+	'\t} });',
+	'}',
+	'',
+].join('\n');
+/** The same, its card broken as it draws. */
+const CARDS_BROKEN = CARDS.replace("const button = document.createElement('button');", "throw new Error('卡片画坏了');");
+
 async function openAi(page: Page, address = ''): Promise<void> {
 	if (address) {
 		await page.goto(address);
@@ -87,6 +110,8 @@ export function modsTests(): void {
 		// Asked of the author first, in the conversation, as a leave.
 		const asked = pane(page).locator('.ai-permission').last();
 		await expect(asked).toContainText('改装 save-note：写 retainnote.ts');
+		// Asked once: the agent's own leave for RetainNote's mods tool given by itself, only RetainNote's card here.
+		await expect(pane(page).locator('.ai-permission')).toHaveCount(1);
 		expect(await modOf(request, 'save-note')).toBeNull();
 		await asked.getByRole('button', { name: '允许', exact: true }).click();
 
@@ -118,6 +143,18 @@ export function modsTests(): void {
 		await expect(card).toContainText('已撤销');
 		await expect(saveButton(page)).toHaveCount(0);
 		expect(await modOf(request, 'save-note')).toBeNull();
+	});
+
+	test('asked once: the agent’s leave for RetainNote’s own mods tools is given, what only reads asks nothing; another server’s tool of that name is asked', async ({ page }) => {
+		await openAi(page);
+		await tell(page, toolCall('mods_list', {}));
+		await expect(pane(page).locator('.ai-message').last()).toContainText('改装工具回答：{"mods":[]}');
+		await expect(pane(page).locator('.ai-permission')).toHaveCount(0);
+		await tell(page, `别家的${toolCall('mods_write', { name: 'x', files: {} })}`);
+		const asked = pane(page).locator('.ai-permission').last();
+		await expect(asked).toContainText('mcp__other__mods_write');
+		await asked.getByRole('button', { name: '拒绝' }).click();
+		await expect(pane(page).locator('.ai-message').last()).toContainText('mcp__other__mods_write：没有得到允许');
 	});
 
 	test('broken, the slot falls back and the error is told; undone, the version before is back; ?safe loads none', async ({ page, request }) => {
@@ -196,5 +233,70 @@ export function modsTests(): void {
 		await expect(row.locator('[data-ui-id="ai.answer.copy"]')).toHaveAttribute('aria-label', '复制');
 		await expect(hello).toHaveCount(0);
 		await request.put('/api/retainnote/mods/quiet/enabled', { data: { enabled: true } });
+	});
+
+	test('phase 2 slots: under the author’s words, the panel’s bar, a leave’s card drawn by a mod, a run of reads; a broken card falls back', async ({ page, request }) => {
+		await openAi(page);
+		await tell(page, '整段 先说一句');
+		const said = pane(page).locator('[data-slot="ai.user.actions"]').last();
+		await expect(said.locator('[data-ui-id="ai.user.edit"]')).toBeVisible();
+		await write(request, 'cards', { 'retainnote.ts': CARDS });
+		// Added and hidden by id, under what was said and in the panel's bar.
+		await expect(said.locator('[data-ui-id="cards.quote"]')).toBeVisible();
+		await expect(said.locator('[data-ui-id="ai.user.edit"]')).toHaveCount(0);
+		await said.locator('[data-ui-id="cards.quote"]').click();
+		await expect(page.locator('.retainnote-toast', { hasText: '引用：整段 先说一句' })).toBeVisible();
+		const bar = pane(page).locator('[data-slot="ai.panel.header"]');
+		await expect(bar.locator('[data-ui-id="cards.pin"]')).toBeVisible();
+		await expect(bar.locator('[data-ui-id="ai.header.history"]')).toHaveCount(0);
+		await expect(bar.locator('[data-ui-id="ai.header.new"]')).toBeVisible();
+		await expect(pane(page).locator('[data-ui-id="ai.header.title"]')).toBeVisible();
+
+		// A leave asked: its card drawn by the mod (in the conversation and above the input), answered through it.
+		await tell(page, '跑一下');
+		const drawn = pane(page).locator('.ai-mod-card[data-card="ai.card.permission"] .cards-allow');
+		await expect(drawn.first()).toContainText('改装的允许：echo hi');
+		await expect(pane(page).locator('.ai-permission')).toHaveCount(0);
+		await drawn.last().click();
+		await expect(pane(page).locator('.ai-message').last().locator('strong')).toHaveText('hi');
+
+		// A run of reads, one of whose tool the mod draws: each its own row, drawn by the mod.
+		await tell(page, '读很多');
+		await expect(pane(page).locator('.ai-message').last()).toContainText('读完了。');
+		await pane(page).locator('.activity-capsule-label').last().click();
+		await expect(pane(page).locator('.ai-mod-step[data-tool="Read"]')).toHaveCount(5);
+		await expect(pane(page).locator('.ai-mod-step[data-tool="Read"]').first()).toHaveText('改装画的读取：Read src/a.ts');
+
+		// Broken as it draws its card: the RetainNote's own card back, the mod off, why said; the panel goes on.
+		await write(request, 'cards', { 'retainnote.ts': CARDS_BROKEN });
+		await tell(page, '跑一下');
+		await expect(page.locator('.retainnote-toast', { hasText: '改装 cards 出错，已关掉它' })).toBeVisible();
+		const own = pane(page).locator('.ai-permission').last();
+		await expect(own.locator('.ai-permission-what')).toHaveText('echo hi');
+		await own.getByRole('button', { name: '允许', exact: true }).click();
+		await expect(pane(page).locator('.ai-message').last().locator('strong')).toHaveText('hi');
+		await expect(said.locator('[data-ui-id="cards.quote"]')).toHaveCount(0);
+		await expect(said.locator('[data-ui-id="ai.user.edit"]')).toBeVisible();
+		await expect.poll(async () => (await modOf(request, 'cards'))?.page?.error ?? '').toContain('卡片画坏了');
+	});
+
+	test('the AI in a window of its own has the mods too, and follows their changes', async ({ page, request }) => {
+		await write(request, 'save-note', { 'retainnote.ts': SAVE_NOTE });
+		await openAi(page);
+		await tell(page, '整段 先说一句');
+		await expect(saveButton(page)).toBeVisible();
+		const popup = page.waitForEvent('popup');
+		await pane(page).getByRole('button', { name: '显示方式' }).click();
+		await page.getByRole('menuitem', { name: /^新窗口/u }).click();
+		const own = await popup;
+		const there = own.locator('.ai-pane');
+		await expect(there.locator('.ai-answer [data-slot="ai.answer.actions"] [data-ui-id="save-note.save"]')).toBeVisible();
+		await there.locator('[data-ui-id="save-note.save"]').click();
+		await expect(own.locator('.retainnote-toast', { hasText: '存进笔记：' })).toBeVisible();
+		// Changed: there at once there too; taken away, gone.
+		await request.post('/api/retainnote/mods/save-note/undo', { data: { version: 0 } });
+		await expect(there.locator('[data-ui-id="save-note.save"]')).toHaveCount(0);
+		await expect(there.locator('[data-ui-id="ai.answer.copy"]')).toBeVisible();
+		await own.close();
 	});
 }

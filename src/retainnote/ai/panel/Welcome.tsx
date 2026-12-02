@@ -8,6 +8,7 @@ import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
 import { chosenAI } from './panel-state';
+import { SlotItems } from '../../slots/Slot';
 
 /**
  * The AI panel with nothing said yet, after codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, quick
@@ -53,9 +54,9 @@ function useConnected(agent: string): boolean | null {
 }
 
 /** A large card: an icon, what it is, a line of what it does (codeg's BigCard, in grey). */
-function Card({ icon: Icon, title, hint, onClick, badge }: { icon: LucideIcon; title: string; hint: string; onClick(): void; badge?: string }) {
+function Card({ icon: Icon, title, hint, onClick, badge, ...attrs }: { icon: LucideIcon; title: string; hint: string; onClick(): void; badge?: string; 'data-ui-id'?: string }) {
 	return (
-		<button type="button" className="ai-welcome-card" onClick={onClick}>
+		<button {...attrs} type="button" className="ai-welcome-card" onClick={onClick}>
 			<Icon aria-hidden />
 			<span className="ai-welcome-card-title">
 				{title}
@@ -208,11 +209,19 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 			{connected === false ? (
 				<>
 					<p className="ai-welcome-lead">{t('先连上一个 AI，它才能回答你。选一种：')}</p>
-					<div className="ai-welcome-cards is-connect">
-						<Card icon={Gift} title={t('免费用 OpenCode')} badge={t('推荐')} hint={t('不用登录、不用填 key，点一下就能问')} onClick={() => void useFreeOpenCode(takeUp)} />
-						<Card icon={Sparkles} title={t('用 DeepSeek 账号登录')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} />
-						<Card icon={UserRound} title={t('用 ChatGPT 或 Claude 账号')} hint={t('已经有订阅的话，用它们的账号登录')} onClick={() => openSettings('ai-models', 'claude')} />
-						<Card icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'pi')} />
+					{/* A slot (slots/Slot.tsx): the ways to connect by their ids, what plugins and 改装 put among them, hid or replaced. */}
+					<div className="ai-welcome-cards is-connect" data-slot="ai.welcome.cards">
+						<SlotItems
+							name="ai.welcome.cards"
+							variant="cards"
+							props={{ agent }}
+							builtins={[
+								{ id: 'ai.welcome.opencode', render: (attrs) => <Card {...attrs} icon={Gift} title={t('免费用 OpenCode')} badge={t('推荐')} hint={t('不用登录、不用填 key，点一下就能问')} onClick={() => void useFreeOpenCode(takeUp)} /> },
+								{ id: 'ai.welcome.deepseek', render: (attrs) => <Card {...attrs} icon={Sparkles} title={t('用 DeepSeek 账号登录')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} /> },
+								{ id: 'ai.welcome.account', render: (attrs) => <Card {...attrs} icon={UserRound} title={t('用 ChatGPT 或 Claude 账号')} hint={t('已经有订阅的话，用它们的账号登录')} onClick={() => openSettings('ai-models', 'claude')} /> },
+								{ id: 'ai.welcome.key', render: (attrs) => <Card {...attrs} icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'pi')} /> },
+							]}
+						/>
 					</div>
 				</>
 			) : (

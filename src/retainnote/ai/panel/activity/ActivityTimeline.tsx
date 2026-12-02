@@ -16,7 +16,8 @@ import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, Gene
 import { kindText, toolIcon } from './step-visuals';
 import { toolNameOf } from '../tool-words';
 import { TimelineFoot } from './timeline-foot';
-import { SlotItems, SlotOne } from '../../../slots/Slot';
+import { SlotItems, SlotOne, useOnMap, useSlotsVersion } from '../../../slots/Slot';
+import { slotService } from '../../../slots/slot-host';
 
 /**
  * A turn's work as a reply shows it (Transcript.tsx draws one per turn): its capsule, 「执行过程 12 步 · 1 次失败 · 1 分钟
@@ -158,13 +159,31 @@ function useStuck(capsuleBar: { current: HTMLElement | null }, on: boolean): boo
 }
 
 function ActivityItemView({ row, last, live }: { row: ActivityItem; last: boolean; live: boolean }) {
-	if (row.type === 'group') {
-		const steps = row.steps as ToolStep[];
-		// Something follows the group (a row, or the answer once the reply is done): nothing joins it now.
-		const followed = !last || !live;
-		return row.kind === 'explore' ? <ExploreGroupRow groupKey={row.key} steps={steps} status={row.status} followed={followed} /> : <CommandGroupRow groupKey={row.key} steps={steps} status={row.status} followed={followed} />;
-	}
+	if (row.type === 'group') return <GroupView steps={row.steps as ToolStep[]} groupKey={row.key} kind={row.kind} status={row.status} last={last} live={live} />;
 	return <StepView step={row.step} last={last} live={live} />;
+}
+
+/**
+ * A run of reads or commands folded into one row (「查看 3 个文件」「运行了 3 条命令」); one of whose tools a plugin or 改装
+ * draws its own way or hides (`ai.step:<tool>`): each step a row of its own instead, through its slot.
+ */
+function GroupView({ steps, groupKey, kind, status, last, live }: { steps: ToolStep[]; groupKey: string; kind: string; status: StepStatus; last: boolean; live: boolean }) {
+	useSlotsVersion();
+	const ui = slotService();
+	const ids = steps.map((step) => `ai.step:${toolNameOf(step.item)}`);
+	useOnMap('ai.step', [...new Set(ids)]);
+	if (ui && ids.some((id) => ui.hiddenBy(id) || ui.replacementOf(id))) {
+		return (
+			<>
+				{steps.map((step, at) => (
+					<StepView key={step.key} step={step} last={last && at === steps.length - 1} live={live} />
+				))}
+			</>
+		);
+	}
+	// Something follows the group (a row, or the answer once the reply is done): nothing joins it now.
+	const followed = !last || !live;
+	return kind === 'explore' ? <ExploreGroupRow groupKey={groupKey} steps={steps} status={status} followed={followed} /> : <CommandGroupRow groupKey={groupKey} steps={steps} status={status} followed={followed} />;
 }
 
 /** A tool step as the RetainNote draws it, by its kind. */

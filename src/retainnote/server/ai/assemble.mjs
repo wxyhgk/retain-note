@@ -48,7 +48,7 @@ import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
-import { modsApprovalTitle } from '../mods/mods-capability.mjs';
+import { modsApprovalTitle, modsLeave } from '../mods/mods-capability.mjs';
 
 /** What each AI is good at, a line for another AI choosing whom to delegate to. */
 const STRENGTHS = {
@@ -289,6 +289,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,
+		// 改装: the leave an agent asks for the RetainNote MCP's own mods tools, given (the RetainNote asks the author itself
+		// before a change, mods-capability.mjs): asked once, not twice.
+		leaveGiven: (_session, call, options, tool) => modsLeave(call, options, tool),
 		mcpServersOf: (_session, agent) => {
 			const { RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes } = programEnv(null, null);
 			if (!url || !profileOf(agent).supportsMcpServers) return [];

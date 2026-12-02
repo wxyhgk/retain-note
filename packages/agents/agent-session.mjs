@@ -216,6 +216,12 @@ export class AgentSession {
 		this.madePage = false;
 		/** How long it may take to stop when told to, before it is stopped by force. */
 		this.stopWait = STOP_WAIT;
+		/**
+		 * The leave its agent asks that the host gives without asking the author (AgentSessions' `leaveGiven`): given the
+		 * tool call asked about, the options, the tool's item as kept; the option chosen, or null to ask.
+		 * @type {((call: any, options: any[], tool: any) => string | null) | null}
+		 */
+		this.leaveGiven = null;
 	}
 
 	/** @type {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} what was said, in order (its transcript's). */
@@ -1484,6 +1490,9 @@ export class AgentSession {
 		const id = randomUUID();
 		const call = params.toolCall ?? {};
 		if (call.toolCallId) this.#transcript.tool({ ...call, status: call.status ?? 'pending' });
+		// Given without asking, as the host says (`leaveGiven`: a tool of the RetainNote's own that asks the author itself).
+		const given = this.leaveGiven?.(call, params.options ?? [], call.toolCallId ? this.#transcript.get(call.toolCallId) : null);
+		if (given && params.options?.some((option) => option.optionId === given)) return Promise.resolve({ outcome: { outcome: 'selected', optionId: given } });
 		const item = { kind: 'permission', id, toolCallId: call.toolCallId ?? null, title: call.title ?? '', options: params.options ?? [], chosen: null };
 		const answered = new Promise((resolve) => {
 			const answer = (optionId, remote) => {

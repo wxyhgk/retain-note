@@ -5,6 +5,7 @@ import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { setLimitAuto } from '../../api/conversations';
 import { ItemsContext, type ToolItem } from './item-base';
 import { Permission, Question } from './AskingItems';
+import { CardSlot, permissionProps, questionProps } from './Items';
 import { Plan } from './ToolItems';
 import { planPill } from './plan-pill';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
@@ -18,7 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 export function Docks() {
 	const context = useContext(ItemsContext);
 	if (!context) return null;
-	const { conversation, items } = context;
+	const { conversation, items, actions } = context;
 	const running = conversation?.state === 'running';
 	// Waiting for the author: asked, not answered, while it works (stopped, they are not answered any more).
 	const waiting = running ? items.filter((item): item is Extract<ConversationItem, { kind: 'permission' | 'question' }> => (item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && !item.answer)) : [];
@@ -33,9 +34,13 @@ export function Docks() {
 			{pill && <PlanPill pill={pill} item={items[pill.at] as Extract<ConversationItem, { kind: 'plan' }>} />}
 			{waiting.map((item) =>
 				item.kind === 'permission' ? (
-					<Permission key={item.id} item={item} tool={items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId)} docked />
+					<CardSlot key={item.id} id="ai.card.permission" props={permissionProps(item, conversation?.id ?? null, actions)}>
+						<Permission item={item} tool={items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId)} docked />
+					</CardSlot>
 				) : (
-					<Question key={item.id} item={item} docked />
+					<CardSlot key={item.id} id="ai.card.question" props={questionProps(item, conversation?.id ?? null, actions)}>
+						<Question item={item} docked />
+					</CardSlot>
 				),
 			)}
 		</div>

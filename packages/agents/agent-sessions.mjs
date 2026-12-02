@@ -144,7 +144,7 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, leaveGiven = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
 		this.startupTiming = startupTiming;
@@ -155,6 +155,8 @@ export class AgentSessions {
 		this.afterTurn = afterTurn;
 		this.beforeTurn = beforeTurn;
 		this.mcpServersOf = mcpServersOf;
+		/** The leave an agent asks that is given without asking the author: (session, call, options, tool) → the option, or null. */
+		this.leaveGiven = leaveGiven;
 		this.turnOver = turnOver;
 		this.queuedPromptStarted = queuedPromptStarted;
 		this.prepareQueuedPrompt = prepareQueuedPrompt;
@@ -196,6 +198,7 @@ export class AgentSessions {
 		} else {
 			this.#unlisted.add(session);
 			session.onClose = () => this.#unlisted.delete(session);
+			session.leaveGiven = (call, options, tool) => this.leaveGiven?.(session, call, options, tool) ?? null;
 			if (mcpServers) session.mcpServers = this.mcpServersOf?.(session, agent) ?? [];
 		}
 		const stop = signal && addAbortListener(signal, () => session.close());
@@ -301,6 +304,7 @@ export class AgentSessions {
 
 	/** The host's hooks of each turn (`afterTurn`, `beforeTurn`, `turnOver`) and of each change (`changed`), given a conversation listed. */
 	#hooks(session) {
+		session.leaveGiven = (call, options, tool) => this.leaveGiven?.(session, call, options, tool) ?? null;
 		session.afterTurn = (turn) => this.afterTurn?.(session, turn);
 		session.beforeTurn = () => this.beforeTurn?.(session) ?? {};
 		session.turnOver = () => this.turnOver?.(session);
