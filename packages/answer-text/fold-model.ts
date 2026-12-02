@@ -2,14 +2,14 @@
 // https://github.com/chenxiachan/textfold; THIRD_PARTY_NOTICES.md).
 //
 // An answer's ladder asked of a second model (the cheap one: server/ai/answer-folds.mjs), once, when the author reads at a
-// level and the answer is long enough: its units (answer-fold.ts unitsOf: paragraphs, items, quotes; not its code,
+// level and the answer is long enough: its units (fold.ts unitsOf: paragraphs, items, quotes; not its code,
 // tables, formulas, the plugins' blocks), each one's sentences numbered, sent in one ask; for each, back as JSON, its
 // takeaway (a headline sentence), topic (cut from the takeaway), reason (one more sentence) and evidence (the numbers of
 // the one or two sentences that back the takeaway); one takeaway for the whole answer. 关键句 shows the evidence, as
 // written; 简述, 要点, 一句话 what the model wrote, said as such (AI 概括). A unit it gives nothing for, or an answer it
 // could not be asked of, folds by the rules (ruleRung).
 
-import { BUDGET, CJK_BUDGET, cjkTopicSpan, joinSentences, plain, ruleRung, type Cut, type Ladder, type Rung, type Unit } from './answer-fold.ts';
+import { BUDGET, CJK_BUDGET, cjkTopicSpan, joinSentences, plain, ruleRung, type Cut, type Ladder, type Rung, type Unit } from './fold.ts';
 
 /** What the model said of one unit, checked. */
 export type ModelUnit = { id: number; takeaway: string; topic: string; reason: string; evidence: number[] };
@@ -23,14 +23,7 @@ export type ModelFold = { source: 'model'; model: string; at: string; hash: stri
 export const PART_UNITS = 40;
 
 /** An answer's words as a short hash (FNV-1a): a fold kept for other words is not this answer's. */
-export function hashText(text: string): string {
-	let hash = 0x811c9dc5;
-	for (let i = 0; i < text.length; i++) {
-		hash ^= text.charCodeAt(i);
-		hash = Math.imul(hash, 0x01000193);
-	}
-	return `${(hash >>> 0).toString(16)}-${text.length}`;
-}
+export { hashText } from './hash.ts';
 
 const cjkOf = (cut: Cut) => {
 	const text = plain(cut.units.flatMap((unit) => unit.sentences).join(''));

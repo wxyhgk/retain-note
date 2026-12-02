@@ -7,18 +7,20 @@ import 'streamdown/styles.css';
 import type { Pluggable, PluggableList } from 'unified';
 
 import { t } from '@blog/i18n/index.mjs';
-import { articleParser, articleSyntax } from '@blog/markdown/syntax.mjs';
+import { articleSyntax } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
-import { CHIP_TITLE_MOST, cellText, decoded, indexOf, pageAt, pictureUrl, refWords, tableRows, type PageIndex, type PageRef } from './ai-markdown';
+import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
+import { looksLikePath } from '@blog/answer-text/paths.ts';
+import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
+import { cellText, tableRows } from './ai-markdown';
 import { useCopied } from './panel/copy-button';
 import { copyAs, htmlOfSelection } from './panel/selection-copy';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
 import { useCodeTokens } from './code-highlight';
-import { looksLikePath } from './panel/file-view-state';
 
 /**
  * What an AI says in the AI panel, drawn by Streamdown (Vercel's, Apache-2.0: as words stream in, only the blocks that
@@ -43,36 +45,13 @@ type Meta = { className: string; source: string; folded?: boolean; key?: string 
  * it is an answer (`blocks`: its code with a bar). */
 const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean; originals?: unknown } | null>(null);
 
-/** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
+/**
+ * Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need
+ * (@blog/answer-text/display-blocks.ts: the server cuts an answer the same way).
+ */
 function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
-	const tree = articleParser.parse(markdown) as MdastRoot;
-	const sourceOf = (node: { position?: { start: { offset?: number }; end: { offset?: number } } }) => {
-		const { start, end } = node.position ?? {};
-		return start?.offset === undefined || end?.offset === undefined ? '' : markdown.slice(start.offset, end.offset).trim();
-	};
-	const definitions = tree.children.filter((node) => node.type === 'definition').map(sourceOf).join('\n');
-	const contents: string[] = [];
-	const metas: Meta[] = [];
-	const add = (source: string, className: string, content = source) => {
-		if (!source) return;
-		contents.push(definitions ? `${content}\n\n${definitions}` : content);
-		metas.push({ className, source });
-	};
-	for (const node of tree.children) {
-		if (node.type === 'definition') continue;
-		if (node.type !== 'list' || !items) {
-			// What follows a heading or a rule comes close under it (ai-prose.css: no :has()).
-			add(sourceOf(node), node.type === 'heading' ? 'ai-block is-heading' : node.type === 'thematicBreak' ? 'ai-block is-rule' : 'ai-block');
-			continue;
-		}
-		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
-		node.children.forEach((item, at) => {
-			const source = sourceOf(item);
-			const content = node.ordered ? source.replace(/^\d+(?=[.)])/u, String((node.start ?? 1) + at)) : source;
-			add(source, `ai-block is-item${at === node.children.length - 1 ? ' is-last-item' : ''}`, content);
-		});
-	}
-	return { contents, metas };
+	const blocks = displayBlocks(markdown, items);
+	return { contents: blocks.map((block) => block.content), metas: blocks.map((block) => ({ className: blockClass(block), source: block.source })) };
 }
 
 /** The blog's articles, by a key a plugin's options can carry (Streamdown keeps a processor by its plugins' options). */
@@ -116,8 +95,6 @@ const classes = (node: HastElement): string[] => {
 };
 /** All the words in `node`. */
 const textOf = (node: ElementContent | HastElement): string => (node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(textOf).join('') : '');
-/** A table's cell longer than this (letters) is wrapped; the others are kept on one line. */
-const LONG_CELL = 24;
 /** What words in are left as they are: links, code, formulas, citations already made. */
 const KEPT = new Set(['a', 'code', 'pre', 'ai-math', 'ai-cite']);
 
@@ -180,18 +157,19 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 				return;
 			}
 			// A table's cell of more than a few words, wrapped (at a width to read: ai-prose.css); the others kept on a line.
-			if ((node.tagName === 'td' || node.tagName === 'th') && Array.from(textOf(node)).length > LONG_CELL) {
+			if ((node.tagName === 'td' || node.tagName === 'th') && isLongCell(textOf(node))) {
 				node.properties = { ...node.properties, className: [...classes(node), 'is-long'] };
 				return;
 			}
 			if (node.tagName === 'a') {
 				const href = String(node.properties?.href ?? '');
-				if (/^https?:\/\//iu.test(href)) Object.assign(node.properties!, { target: '_blank', rel: 'noopener noreferrer' });
-				else if (!href.startsWith('#')) {
+				const goes = linkKind(href);
+				if (goes.kind === 'web') Object.assign(node.properties!, { target: '_blank', rel: 'noopener noreferrer' });
+				else if (goes.kind === 'target') {
 					// Kept to be read: it may be one of the blog's articles (below); else a file, looked at when clicked
 					// (ai/panel/FileView.tsx).
 					node.properties!.dataTarget = href;
-					if (href && (!/^[a-z][a-z0-9+.-]*:/iu.test(href) || href.startsWith('file://'))) Object.assign(node.properties!, { dataFilePath: decoded(href), className: [...classes(node), 'ai-file-ref'], role: 'link', tabIndex: 0 });
+					if (goes.filePath !== undefined) Object.assign(node.properties!, { dataFilePath: goes.filePath, className: [...classes(node), 'ai-file-ref'], role: 'link', tabIndex: 0 });
 					delete node.properties!.href;
 				}
 				return;
@@ -207,18 +185,19 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 				const src = String(node.properties?.src ?? '');
 				const alt = String(node.properties?.alt ?? '');
 				if (!/^https?:\/\//iu.test(src)) {
-					if (/^[a-z][a-z0-9+.-]*:/iu.test(src) && !src.startsWith('file://')) {
-						parent.children[at] = text(alt ? `[${alt}]` : '') as never;
+					const shown = pictureSource(src);
+					if (shown === null) {
+						parent.children[at] = text(pictureWords(alt)) as never;
 						return;
 					}
-					node.properties!.src = pictureUrl(decoded(src));
+					node.properties!.src = shown;
 				}
 				// Its width as the editor writes it after it (`![图](./img/a.png){width=60%}`), not shown as words.
 				const after = parent.children[at + 1];
-				const size = after?.type === 'text' ? /^\{width=(\d+(?:\.\d+)?(?:%|px)?)\}/u.exec(after.value) : null;
+				const size = after?.type === 'text' ? widthAfter(after.value) : null;
 				if (size && after?.type === 'text') {
-					node.properties!.style = `width: ${/\d$/u.test(size[1]!) ? `${size[1]}px` : size[1]}`;
-					after.value = after.value.slice(size[0].length);
+					node.properties!.style = `width: ${size.width}`;
+					after.value = size.rest;
 				}
 			}
 		});
@@ -264,7 +243,7 @@ function linkPages(tree: HastRoot, index: PageIndex): void {
 		}
 		if (node.tagName === 'code' && !(parent.type === 'element' && parent.tagName === 'pre')) {
 			const words = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('').trim();
-			const page = /index\.md$|^\/(?:blog|wiki)\//u.test(words) ? pageAt(words, index) : null;
+			const page = pageOfCode(words, index);
 			if (page) parent.children[at] = pageLink(page, [{ ...node }]);
 		}
 	});
@@ -273,7 +252,7 @@ function linkPages(tree: HastRoot, index: PageIndex): void {
 		const parts: ElementContent[] = [];
 		let last = 0;
 		// The title linked, its 《》 kept: as said, no icon in them.
-		for (const found of value.matchAll(/《([^《》\n]+)》/gu)) {
+		for (const found of value.matchAll(TITLE_MARKS)) {
 			const page = index.byTitle.get(found[1]!.trim());
 			if (!page) continue;
 			parts.push(text(value.slice(last, found.index + 1)));
@@ -315,10 +294,9 @@ function CiteChip(props: { 'data-cite'?: string; 'data-from'?: string; 'data-to'
 	}, [slug, from, to]);
 	if (!there) return <span className="ai-cite-unknown" title={t('《{title}》没有这几行', { title })}>{props['data-written']}</span>;
 	const lines = from === to ? t('第 {from} 行', { from }) : t('第 {from}–{to} 行', { from, to });
-	const letters = Array.from(title);
 	return (
 		<a className="ai-cite" data-cite={slug} data-from={from} data-to={to} tabIndex={0} role="link" aria-label={t('《{title}》{lines}', { title, lines })}>
-			<span className="ai-cite-title">{letters.length > CHIP_TITLE_MOST ? `${letters.slice(0, CHIP_TITLE_MOST - 1).join('')}…` : title}</span>
+			<span className="ai-cite-title">{chipTitle(title)}</span>
 			<span className="ai-cite-lines">{linesLabel(from, to)}</span>
 		</a>
 	);
@@ -564,23 +542,6 @@ function AnswerBlock(props: BlockProps) {
 const ANIMATED: AnimateOptions = { animation: 'fadeIn', duration: 150, easing: 'ease-out' };
 
 /**
- * Each block of a fold (回答折叠, answer-fold.ts `originals`: in order, by its first line) given what it stands for as
- * written; one not found, as it is.
- */
-function unfolded(metas: Meta[], originals: { folded: string; original: string; key?: string }[]): Meta[] {
-	const first = (text: string) => text.trim().split('\n')[0]!.trim();
-	let at = 0;
-	return metas.map((meta) => {
-		const found = originals.findIndex((each, index) => index >= at && first(each.folded) === first(meta.source));
-		if (found < 0) return meta;
-		at = found + 1;
-		const { original, key } = originals[found]!;
-		// Its key: which part of the answer it is (a click on it opens that part: AnswerFold.tsx).
-		return original === meta.source ? { ...meta, key } : { ...meta, source: original, folded: true, key };
-	});
-}
-
-/**
  * An answer's Markdown drawn (above). `streaming`: words still coming in (what is not closed yet drawn as if it were, a
  * plugin's block not closed waited for, the new words faded in, a dot after them). `insert`: what a block's handle puts
  * in the article; `copy`: how a table is copied. `originals`: it is a fold of an answer (回答折叠), each of its blocks
@@ -596,7 +557,7 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 	const split = useMemo(
 		() => (words: string) => {
 			const { contents, metas: found } = splitBlocks(words, blocks);
-			metas.current = folds.current?.length ? unfolded(found, folds.current) : found;
+			metas.current = folds.current?.length ? withOriginals(found, folds.current) : found;
 			return contents;
 		},
 		[blocks],
@@ -604,7 +565,7 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 	// A fold's parts known anew (opened, another level) with the same words: its blocks told again (Streamdown keeps a
 	// block drawn while its words are the same; a new context draws its blocks again).
 	useMemo(() => {
-		if (originals?.length) metas.current = unfolded(splitBlocks(markdown, blocks).metas, originals);
+		if (originals?.length) metas.current = withOriginals(splitBlocks(markdown, blocks).metas, originals);
 	}, [markdown, originals, blocks]);
 	const context = useMemo(() => ({ metas, insert, copy, answer: blocks, originals }), [insert, copy, blocks, originals]);
 	return (

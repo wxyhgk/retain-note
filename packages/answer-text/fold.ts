@@ -6,19 +6,24 @@
 // rung. Here, with no model asked (ladder.py `local`): Key, the sentence that reads most like the point and the one after
 // it, as written; Brief, that sentence; Takeaway, its head cut at a clause's edge within a budget; Topic, the takeaway's
 // first noun-ish run. A Chinese unit's point is not always its first sentence (`claimAt`: a lead-in or a condition opens
-// many); an English one's is. Asked of a model (answer-fold-model.ts), the same ladder comes back written by it, its Key
+// many); an English one's is. Asked of a model (fold-model.ts), the same ladder comes back written by it, its Key
 // the sentences it picked, as written.
 //
 // Changed from TextFold's: the answer cut into its blocks by our own Markdown's parser (articleParser, as
-// ai-streamdown.tsx splitBlocks cuts it: `$$` formulas, the plugins' fences, GFM tables, footnotes); a sentence never
+// display-blocks.ts cuts it for the panel: `$$` formulas, the plugins' fences, GFM tables, footnotes); a sentence never
 // ended inside a formula (`$…$`, `\(…\)`), code or a link; a callout's `[!TIP]` line kept with what is under it; an AI's
 // pleasantries (好的！, 希望对你有帮助, Hope this helps…) folded away below 全文; code, tables, formulas and the plugins'
-// blocks not units: kept whole down to 简述, a line saying what they were at 要点.
+// blocks not units: kept whole down to 简述, a line saying what they were at 要点. Its sentences are cut by sentences.ts,
+// its pleasantries told by rules.ts (the rules `pleasantry-opening`, `pleasantry-closing`).
 
 import type { List, ListItem, Root as MdastRoot, RootContent } from 'mdast';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
+import { isClosingPleasantry, isOpeningPleasantry, lineEndings } from './rules.ts';
+import { balance, CJK_ALL, CJK_END, isCjk, joinLines, joinSentences, pastWhole, plain, sentencesOf } from './sentences.ts';
+
+export { firstSentence, joinSentences, plain, sentencesOf } from './sentences.ts';
 
 /** 1 全文 (as written), 2 关键句 (Key), 3 简述 (Brief), 4 要点 (Takeaway), 5 一句话 (the answer's takeaway, and its topics). */
 export type FoldLevel = 1 | 2 | 3 | 4 | 5;
@@ -75,7 +80,7 @@ export type FoldOptions = {
 
 /** A Markdown text as its top blocks, cut by our Markdown's parser (as the panel draws them: ai-streamdown.tsx). */
 export function blocks(md: string, options: FoldOptions = {}): Block[] {
-	const markdown = md.replace(/\r\n/gu, '\n');
+	const markdown = lineEndings(md);
 	const tree = articleParser.parse(markdown) as MdastRoot;
 	const out: Block[] = [];
 	for (const node of tree.children) {
@@ -94,23 +99,6 @@ export function blocks(md: string, options: FoldOptions = {}): Block[] {
 		// Link definitions: needed by what is kept, shown by nothing.
 		else if (node.type === 'definition') kind = 'kept';
 		out.push({ kind, source, node, language });
-	}
-	return out;
-}
-
-/** Lines of a paragraph as one: Chinese runs on without a space (a line break between two characters is none). */
-function joinLines(lines: string[]): string {
-	return lines.map((line) => line.trim()).filter(Boolean).reduce((all, line) => (!all ? line : CJK_END.test(all) && CJK_START.test(line) ? all + line : `${all} ${line}`), '');
-}
-
-/** A text's sentences, as written. */
-export function sentencesOf(text: string): string[] {
-	const out: string[] = [];
-	let rest = text.trim();
-	while (rest) {
-		const s = firstSentence(rest);
-		out.push(s.head);
-		rest = s.rest;
 	}
 	return out;
 }
@@ -150,167 +138,20 @@ export function unitsOf(bs: Block[], markdown: string): Unit[] {
 	return units;
 }
 
-// ——— An AI's pleasantries ———
-
 /**
- * What an AI says around an answer and not of it, a whole sentence of it: 好的！ 当然可以。 好问题。 下面是……： at its start;
- * 希望对你有帮助！ 如果还需要……我可以…… at its end; their English. Folded away below 全文 (全文 is as written).
+ * The first two prose units' opening pleasantries, the last two's closing ones, taken off (their sentences): the rules
+ * `pleasantry-opening`, `pleasantry-closing` (rules.ts), on a unit's sentences.
  */
-const OPENING = [
-	/^(?:好的|好|嗯|行|当然|当然可以|没问题|可以|明白了?|收到|了解|好问题|这是一个好问题|这是个好问题|很好的问题|问得好)[！!。.，,~～\s]*$/u, // i18n-ignore: matched
-	/^(?:好的|当然|没问题|可以)[，,！!]?\s*(?:下面|以下|我来|让我)[^。！？]*[：:]$/u, // i18n-ignore: matched
-	/^(?:下面|以下|接下来)[^。！？]{0,30}[：:]$/u, // i18n-ignore: matched
-	/^(?:总结一下|总结|小结|综上|综上所述|总的来说|简单来说|简而言之)[：:]$/u, // i18n-ignore: matched
-	/^(?:sure|of course|certainly|absolutely|great question|good question|okay|ok|got it|happy to help)[!.,\s]*$/iu,
-	/^(?:sure|of course|certainly)[!,.]?\s*(?:here(?:'s| is| are)|below)[^.!?]*[:]$/iu,
-	/^(?:here(?:'s| is| are)|below (?:is|are)|let me (?:explain|walk you through|break (?:it|this) down))\b[^.!?]{0,80}[:]$/iu,
-	/^(?:in summary|to summarize|in short|tl;dr)[:]$/iu,
-];
-const CLOSING = [
-	/^(?:希望|但愿)(?:这些?|以上|上面的?)?(?:内容|解释|回答|信息)?(?:能|可以)?(?:对你|对您)?(?:有所)?(?:帮助|有用|有帮助)/u, // i18n-ignore: matched
-	/^如果(?:你|您)?(?:还)?(?:需要|想|有(?:任何|其他|别的)?(?:问题|疑问))[^。！？]*(?:我可以|我也可以|随时|告诉我|欢迎|可以问|问我|继续)/u, // i18n-ignore: matched
-	/^(?:还有|有)(?:什么|任何|其他|别的)?(?:问题|疑问)[^。！？]*(?:随时|欢迎|告诉我|问我)/u, // i18n-ignore: matched
-	/^(?:欢迎|随时)(?:随时)?(?:继续)?(?:追问|提问|问我|交流)/u, // i18n-ignore: matched
-	/^(?:需要的话|要不要)[^。！？]*(?:我可以|我再|告诉我)/u, // i18n-ignore: matched
-	/^(?:hope (?:this|that|it) helps|i hope (?:this|that) helps|let me know if|feel free to|if you (?:have|need) (?:any|more)|happy to (?:help|explain) further|don't hesitate to)/iu,
-];
-
-const plainStart = (sentence: string) => plain(sentence).trim();
-
-/** The first two prose units' opening pleasantries, the last two's closing ones, taken off (their sentences). */
 function politeness(units: Unit[]): void {
 	const prose = units.filter((unit) => unit.depth === 0);
 	for (const unit of prose.slice(0, 2)) {
-		while (unit.sentences.length && OPENING.some((rule) => rule.test(plainStart(unit.sentences[0]!)))) unit.sentences.shift();
+		while (unit.sentences.length && isOpeningPleasantry(unit.sentences[0]!)) unit.sentences.shift();
 	}
 	for (const unit of prose.slice(-2)) {
-		while (unit.sentences.length && CLOSING.some((rule) => rule.test(plainStart(unit.sentences.at(-1)!)))) unit.sentences.pop();
+		while (unit.sentences.length && isClosingPleasantry(unit.sentences.at(-1)!)) unit.sentences.pop();
 	}
 }
 
-// ——— Sentences ———
-
-const ABBREV = /\b(?:e\.g|i\.e|etc|vs|cf|al|approx|Dr|Mr|Ms|Fig|Figs|Eq|Eqs|Ref|Refs|No|Ch|Sec)\.$/iu;
-/** What may close a sentence after its stop: quotes, brackets, emphasis. */
-const CLOSERS = '*_~)"\'”’」』）】]'; // i18n-ignore: punctuation
-const CJK_STOP = '。！？'; // i18n-ignore: punctuation
-
-/** Past a run of `mark` (code's `` ` ``, a formula's `$`) at `at`: where its closing run of the same length ends, or -1. */
-function pastSpan(text: string, at: number, mark: string): number {
-	let run = 0;
-	while (text[at + run] === mark) run++;
-	for (let i = at + run; i < text.length; i++) {
-		if (text[i] !== mark) continue;
-		let close = 0;
-		while (text[i + close] === mark) close++;
-		if (close === run) return i + close;
-		i += close - 1;
-	}
-	return -1;
-}
-
-/** Past a `[…]` at `at` (nested ones within it), with the `(…)` of a link or picture after it: where it ends, or -1. */
-function pastLink(text: string, at: number): number {
-	let depth = 0;
-	let i = at;
-	for (; i < text.length; i++) {
-		const c = text[i];
-		if (c === '\\') i++;
-		else if (c === '[') depth++;
-		else if (c === ']' && --depth === 0) break;
-	}
-	if (i >= text.length) return -1;
-	i++;
-	if (text[i] !== '(') return i;
-	let round = 0;
-	for (; i < text.length; i++) {
-		if (text[i] === '(') round++;
-		else if (text[i] === ')' && --round === 0) return i + 1;
-	}
-	return -1;
-}
-
-/**
- * Where what starts at `at` ends, if it is not to be cut: code, a formula (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`), a link or
- * a picture, an autolink; an escaped character. -1: nothing of these starts there.
- */
-function pastWhole(text: string, at: number): number {
-	const c = text[at];
-	if (c === '\\') {
-		const next = text[at + 1];
-		const close = next === '(' ? '\\)' : next === '[' ? '\\]' : '';
-		if (close) {
-			const end = text.indexOf(close, at + 2);
-			if (end >= 0) return end + 2;
-		}
-		return at + 2;
-	}
-	if (c === '`' || c === '$') return pastSpan(text, at, c);
-	if (c === '[' || (c === '!' && text[at + 1] === '[')) return pastLink(text, c === '!' ? at + 1 : at);
-	if (c === '<' && /^<[a-z][a-z0-9+.-]*:[^\s<>]*>/iu.test(text.slice(at))) return text.indexOf('>', at) + 1;
-	return -1;
-}
-
-/**
- * The text's first sentence, and whether more follows it. Code, formulas and links are never cut; a Chinese or Japanese
- * stop ends a sentence without a space after it (the quotes and brackets closing it go with it); `.` `!` `?` only before
- * a space or the end, and not after an abbreviation (e.g., Fig.) or in a number (3.5).
- */
-export function firstSentence(text: string): { head: string; more: boolean; rest: string } {
-	for (let i = 0; i < text.length; i++) {
-		const whole = pastWhole(text, i);
-		if (whole > i) {
-			i = whole - 1;
-			continue;
-		}
-		const c = text[i] ?? '';
-		if (CJK_STOP.includes(c)) {
-			let end = i + 1;
-			while (end < text.length && (CJK_STOP.includes(text[end]!) || CLOSERS.includes(text[end]!))) end++;
-			return cut(text, end);
-		}
-		if (!'.!?'.includes(c)) continue;
-		let end = i + 1;
-		while (end < text.length && '.!?'.includes(text[end]!)) end++;
-		const after = /^([*_~)"'”’\]]*)(\s+|$)/u.exec(text.slice(end));
-		if (!after) continue; // "3.5", "a.b": not a sentence's end
-		if (ABBREV.test(text.slice(0, i + 1))) continue;
-		return cut(text, end + (after[1] ?? '').length);
-	}
-	return { head: text.trim(), more: false, rest: '' };
-}
-
-function cut(text: string, at: number) {
-	const rest = text.slice(at).trim();
-	return { head: balance(text.slice(0, at).trim()), more: rest.length > 0, rest: reopen(text.slice(0, at), rest) };
-}
-
-/** Closes the bold, strike or code span a cut left open. */
-function balance(s: string) {
-	if ((s.match(/\*\*/gu) ?? []).length % 2) s += '**';
-	if ((s.match(/~~/gu) ?? []).length % 2) s += '~~';
-	if ((s.match(/`/gu) ?? []).length % 2) s += '`';
-	return s;
-}
-
-/** What follows a cut, the bold or strike the cut closed opened again (`**A。B。**`: `**B。**`). */
-function reopen(before: string, rest: string) {
-	if (!rest) return rest;
-	let opened = rest;
-	if ((before.match(/\*\*/gu) ?? []).length % 2 && !opened.startsWith('**')) opened = `**${opened}`;
-	if ((before.match(/~~/gu) ?? []).length % 2 && !opened.startsWith('~~')) opened = `~~${opened}`;
-	return opened;
-}
-
-// ——— Words ———
-
-/** TextFold's tokens.py CJK: kana too (Japanese is not spaced). */
-const CJK_CHARS = '぀-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ'; // i18n-ignore: matched
-const CJK_RE = new RegExp(`[${CJK_CHARS}]`, 'u');
-const CJK_ALL = new RegExp(`[${CJK_CHARS}]`, 'gu');
-const CJK_END = /[　-鿿豈-﫿＀-￯]$/u;
-const CJK_START = /^[　-鿿豈-﫿＀-￯]/u;
-const isCjk = (c: string) => CJK_RE.test(c);
 
 /** Words of a text, as read: a Chinese or Japanese character one, a Latin word one; code left out. */
 export function words(md: string) {
@@ -318,15 +159,6 @@ export function words(md: string) {
 	const cjk = (plainText.match(CJK_ALL) ?? []).length;
 	const latin = (plainText.replace(CJK_ALL, ' ').match(/[A-Za-z0-9][\w'’-]*/gu) ?? []).length;
 	return cjk + latin;
-}
-
-/** Markdown's marks taken off a sentence (emphasis, a link's address, code's ticks): what is read; formulas as `$…$`. */
-export function plain(md: string): string {
-	return md
-		.replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replace(/`+([^`]*)`+/gu, '$1')
-		.replace(/(\*\*|__|~~|\*|_(?=\S))/gu, '')
-		.replace(/\s+/gu, ' ');
 }
 
 /** CJK share among word characters (ladder.py `_cjk_share`). */
@@ -604,11 +436,6 @@ const LEAD = /^(?:(?:总结一下|总结|小结|综上所述|综上|总的来说
  */
 export type Rung = { key: string; brief: string; takeaway: string; topic: string; cut: { key: boolean; brief: boolean; takeaway: boolean } };
 
-/** Sentences as one text: Chinese ones run on, English ones a space apart. */
-export function joinSentences(sentences: string[]): string {
-	return sentences.reduce((all, s) => (!all ? s : CJK_END.test(all) ? all + s : `${all} ${s}`), '');
-}
-
 /** The ladder of a unit with no model asked (ladder.py `local`). */
 export function ruleRung(unit: Unit): Rung | null {
 	const sents = unit.sentences;
@@ -649,7 +476,7 @@ export type Ladder = { source: FoldSource; model?: string; rungs: (Rung | null)[
 export type Cut = { markdown: string; blocks: Block[]; units: Unit[] };
 
 export function cutAnswer(md: string, options: FoldOptions = {}): Cut {
-	const markdown = md.replace(/\r\n/gu, '\n');
+	const markdown = lineEndings(md);
 	const bs = blocks(markdown, options);
 	return { markdown, blocks: bs, units: unitsOf(bs, markdown) };
 }

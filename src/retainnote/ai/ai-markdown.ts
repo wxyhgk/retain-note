@@ -3,11 +3,11 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
 import { t } from '@blog/i18n/index.mjs';
-import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { drawWhenNear, LONG, type Reach } from '@blog/editor-kit/near-screen.ts';
 import { citationsInText, linesLabel, type NoteRef } from '@blog/document/note-citations.ts';
+import { chipTitle, indexOf, pageAt, pageOfCode, pictureSource, pictureUrl, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 import { checkCited } from './cited-lines.ts';
 
 /** A text's formulas drawn as they come on the screen, and half a screen around it (each 6 ms of WebKit's laying out). */
@@ -25,8 +25,8 @@ import { codeBlockPreview } from '../plugins';
  * note-citations.ts) are chips (`[data-cite]`), shown and gone to by the panel (CitePeek.tsx).
  */
 
-/** An article of the blog as the panel names it. */
-export type PageRef = { slug: string; title: string; icon?: string };
+/** What an answer points to (articles, pictures, citations): read by @blog/answer-text/references.ts, the server's too. */
+export { CHIP_TITLE_MOST, decoded, indexOf, isPicture, pageAt, pictureUrl, refWords, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 
 const toHtml = unified().use(remarkRehype).use(rehypeStringify).freeze();
 
@@ -43,23 +43,6 @@ function copyButton(text: string): HTMLButtonElement {
 	button.setAttribute('aria-label', label);
 	button.innerHTML = COPY_ICON;
 	return button;
-}
-
-/** A picture on this machine, by its path (absolute, or from blog/), as the RetainNote shows it. */
-export function pictureUrl(path: string): string {
-	return `/api/retainnote/conversations/picture?path=${encodeURIComponent(path)}`;
-}
-
-/** Whether a path is of a picture the panel shows. */
-export const isPicture = (path: string): boolean => /\.(png|jpe?g|gif|webp|svg)$/iu.test(path);
-
-/** A path as written in Markdown (spaces as %20), as it is on disk. */
-export function decoded(path: string): string {
-	try {
-		return decodeURI(path);
-	} catch {
-		return path;
-	}
 }
 
 type Tree = ReturnType<typeof articleParser.parse>;
@@ -115,14 +98,15 @@ function drawnTree(tree: Tree, picture: (src: string) => string, near: HTMLEleme
 	for (const image of fragment.querySelectorAll('img')) {
 		const src = image.getAttribute('src') ?? '';
 		if (/^https?:\/\//iu.test(src)) continue;
-		if (/^[a-z][a-z0-9+.-]*:/iu.test(src) && !src.startsWith('file://')) image.replaceWith(document.createTextNode(image.alt ? `[${image.alt}]` : ''));
-		else image.src = picture(decoded(src));
+		const shown = pictureSource(src, picture);
+		if (shown === null) image.replaceWith(document.createTextNode(pictureWords(image.alt)));
+		else image.src = shown;
 		// Its width as the editor writes it after it (`![图](./img/a.png){width=60%}`), not shown as words.
 		const after = image.nextSibling;
-		const size = after?.nodeType === Node.TEXT_NODE ? /^\{width=(\d+(?:\.\d+)?(?:%|px)?)\}/u.exec(after.textContent ?? '') : null;
+		const size = after?.nodeType === Node.TEXT_NODE ? widthAfter(after.textContent ?? '') : null;
 		if (size) {
-			image.style.width = /\d$/u.test(size[1]!) ? `${size[1]}px` : size[1]!;
-			after!.textContent = (after!.textContent ?? '').slice(size[0].length);
+			image.style.width = size.width;
+			after!.textContent = size.rest;
 		}
 	}
 	for (const code of fragment.querySelectorAll('code.language-math')) {
@@ -170,33 +154,6 @@ function drawnTree(tree: Tree, picture: (src: string) => string, near: HTMLEleme
 	return fragment;
 }
 
-export type PageIndex = { bySlug: Map<string, PageRef>; byTitle: Map<string, PageRef> };
-const indexes = new WeakMap<PageRef[], PageIndex>();
-
-export function indexOf(pages: PageRef[]): PageIndex {
-	let index = indexes.get(pages);
-	if (!index) {
-		index = { bySlug: new Map(pages.map((page) => [page.slug, page])), byTitle: new Map() };
-		for (const page of pages) if (!index.byTitle.has(page.title)) index.byTitle.set(page.title, page);
-		indexes.set(pages, index);
-	}
-	return index;
-}
-
-/**
- * The article an address or a path is of: `/blog/<slug>/`, its folder (`<slug>/`, `../<slug>`, `blog/<slug>`), its
- * index.md from wherever; null for anything else.
- */
-export function pageAt(target: string, index: PageIndex): PageRef | null {
-	const address = ARTICLE_ADDRESS.exec(target);
-	if (address) return index.bySlug.get(address[2]!) ?? null;
-	const path = decoded(target.replace(/^file:\/\//u, '')).replace(/[#?].*$/u, '');
-	const file = /(?:^|\/)([^/]+)\/index\.md$/u.exec(path);
-	if (file) return index.bySlug.get(file[1]!) ?? null;
-	const folder = /^(?:\.{1,2}\/)?(?:blog\/)?([^/]+)\/?$/u.exec(path);
-	return folder ? (index.bySlug.get(folder[1]!) ?? null) : null;
-}
-
 /** A link to an article, as the panel shows one: its icon (unless not `marked`), then `words` (its title, unless given). */
 function pageLink(page: PageRef, words?: Node, marked = true): HTMLAnchorElement {
 	const link = document.createElement('a');
@@ -225,8 +182,8 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 		if (page) link.replaceWith(pageLink(page, wordsOf(link)));
 	}
 	for (const code of fragment.querySelectorAll('code:not(pre code)')) {
-		const page = code.closest('a') ? null : pageAt((code.textContent ?? '').trim(), index);
-		if (page && /index\.md$|^\/(?:blog|wiki)\//u.test((code.textContent ?? '').trim())) code.replaceWith(pageLink(page, code.cloneNode(true)));
+		const page = code.closest('a') ? null : pageOfCode((code.textContent ?? '').trim(), index);
+		if (page) code.replaceWith(pageLink(page, code.cloneNode(true)));
 	}
 	const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT, {
 		acceptNode: (node) => (node.parentElement?.closest('a, code, pre, .ai-math, .ai-math-display, .ai-preview') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
@@ -238,7 +195,7 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 		const parts: Node[] = [];
 		let last = 0;
 		// The title linked, its 《》 kept: as said, no icon in them.
-		for (const found of value.matchAll(/《([^《》\n]+)》/gu)) {
+		for (const found of value.matchAll(TITLE_MARKS)) {
 			const page = index.byTitle.get(found[1]!.trim());
 			if (!page) continue;
 			parts.push(document.createTextNode(value.slice(last, found.index + 1)));
@@ -250,12 +207,6 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 		text.replaceWith(...parts);
 	}
 }
-
-/** The most of a title a citation's chip shows. */
-export const CHIP_TITLE_MOST = 12;
-
-/** One article's lines cited, as written (one of several in a pair of brackets, by itself). */
-export const refWords = (ref: NoteRef) => `[${ref.path}#L${ref.from}${ref.to === ref.from ? '' : `-L${ref.to}`}]`;
 
 /** A citation of lines that are not there (no such article, no such lines), as the muted words it was written as. */
 function citeAsWords(words: string, why: string): HTMLElement {
@@ -279,8 +230,7 @@ function citeChip(ref: NoteRef, page: PageRef): HTMLElement {
 	chip.setAttribute('aria-label', t('《{title}》{lines}', { title: page.title, lines }));
 	const title = document.createElement('span');
 	title.className = 'ai-cite-title';
-	const letters = Array.from(page.title);
-	title.textContent = letters.length > CHIP_TITLE_MOST ? `${letters.slice(0, CHIP_TITLE_MOST - 1).join('')}…` : page.title;
+	title.textContent = chipTitle(page.title);
 	const range = document.createElement('span');
 	range.className = 'ai-cite-lines';
 	range.textContent = linesLabel(ref.from, ref.to);

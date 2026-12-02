@@ -1,0 +1,14 @@
+{
+  "name": "@blog/answer-text",
+  "private": true,
+  "description": "The words of an AI's answer, as the AI panel and the server both read them: the rules applied to its blocks (a table, versioned), its blocks as they stream in (what is safe to let out), its blocks as the panel draws them, folding it (after TextFold), and what in it is a path, a picture, an article, a citation. Pure: no DOM, no React, nothing of the browser's.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@blog/document": "*",
+    "@blog/i18n": "*",
+    "@blog/markdown": "*"
+  }
+}

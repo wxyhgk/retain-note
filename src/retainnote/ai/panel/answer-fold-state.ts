@@ -4,8 +4,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { foldAnswer, keptAnswerFolds, type AnswerFoldReply } from '../../api/answer-fold';
 import { openSettings } from '../../shell/dialogs/ask';
 import { keep, kept } from '../../common/kept';
-import type { FoldLevel } from '../answer-fold';
-import type { ModelFold } from '../answer-fold-model';
+import type { FoldLevel } from '@blog/answer-text/fold.ts';
+import type { ModelFold } from '@blog/answer-text/fold-model.ts';
 
 /**
  * 回答折叠 (after TextFold, Apache-2.0: THIRD_PARTY_NOTICES.md), what the panel keeps of it: the level a new answer is
@@ -22,7 +22,7 @@ const isLevel = (value: unknown): value is FoldLevel => Number.isInteger(value) 
 let level: FoldLevel = kept<FoldLevel>(KEY, 1, isLevel);
 /** Each answer's own level, once the author moved it. */
 const levels = new Map<string, FoldLevel>();
-/** Each answer's parts opened in place (answer-fold.ts keys: `u3`, `b5`, a heading's `h2`). */
+/** Each answer's parts opened in place (@blog/answer-text/fold.ts keys: `u3`, `b5`, a heading's `h2`). */
 const opens = new Map<string, ReadonlySet<string>>();
 const NONE: ReadonlySet<string> = new Set();
 /** The answer the pointer is on, or was on last (⌥1–⌥5 fold it). */

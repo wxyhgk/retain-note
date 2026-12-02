@@ -1,5 +1,5 @@
 import { jsonOptions, request } from './http';
-import type { ModelFold } from '../ai/answer-fold-model';
+import type { ModelFold } from '@blog/answer-text/fold-model.ts';
 
 /**
  * 回答折叠 by the cheap model (server/routes/answer-folds.mjs): an answer of a conversation folded once, asked (AI 折得

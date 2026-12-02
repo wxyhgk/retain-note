@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path';
 import { atomicWriteText } from '@blog/agents/atomic-write.mjs';
 import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { cutAnswer, MIN_WORDS, words } from '../../ai/answer-fold.ts';
-import { foldPrompt, hashText, parseFold } from '../../ai/answer-fold-model.ts';
+import { cutAnswer, MIN_WORDS, words } from '@blog/answer-text/fold.ts';
+import { foldPrompt, hashText, parseFold } from '@blog/answer-text/fold-model.ts';
 import { askCheap, cheapReady } from './cheap-model.mjs';
 
 /**
@@ -14,7 +14,7 @@ import { askCheap, cheapReady } from './cheap-model.mjs';
  * reads at a level below 全文 and the answer is long enough; kept with the conversation (`chats/<id>/ai/answer-folds.json`,
  * by the answer's id, with the model, when, and a hash of the words it folded), read from there after. Never asked: none
  * set up, turned off (`answerFold.model: false` in the settings), or not of this machine in tests; the
- * panel folds by the rules then (answer-fold.ts), and says so.
+ * panel folds by the rules then (@blog/answer-text/fold.ts), and says so.
  *
  * Asked through cheap-model.mjs's askCheap (the cheap model the author chose in 设置 › 自动帮你做: a service, or an AI of
  * the panel asked once), whether there is one by its cheapReady; both given in its tests.

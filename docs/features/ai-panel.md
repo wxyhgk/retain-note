@@ -233,8 +233,8 @@
 ### 回答折叠（照 TextFold）
 - **怎么用**：每条够长的回答下面有一个小的分段层级条（全文 / 关键句 / 简述 / 要点 / 一句话，五个图标，当前级有凸起的滑块），点哪级这条回答就到哪级，也能按住拖着走；旁边写着「335 / 524 字」。折着时点回答里任何一段（段落、列表项、「⋯ 代码 3 行」这种占位行）只这一段原地展开成原文，左边一条淡蓝细线、很淡的底色，再点收回；点标题是这一节展开 / 收起；一句话那级点一下回到简述。拖着选字、双击选词、点链接、公式、文件路径、代码块和表格都照旧，不会展开。鼠标在某条回答上按住 ⌘（Ctrl）滚滚轮、或触控板双指捏合，这条回答在层级之间连续缩放，鼠标所在的那段留在屏幕上原来的位置（下面没有内容可滚时做不到），停下后吸附到近的一级。在面板里按 ⌥1–⌥5 作用于鼠标所在（或最近指过）的那条，没有就最新一条。换级时留下的段落从原位置滑到新位置，新出现的淡入，没了的原地淡出，回答的高度跟着变（照 TextFold「词会移动」，按段落做）；系统设了减少动画时直接换。⋯ 菜单里「新回答默认层级」决定还没手动调过的回答在哪一级（记在本机，默认全文）。⌘F 也搜折掉的原文，跳到那一处时那一段原地展开（一次一段，跳到别处收回）。开头的「好的！下面是……：」、结尾的「希望对你有帮助」这类客套话在全文以下不显示。正在写的回答不折（写完才折），短的不折。复制按钮、插入到页面拿的是全文；拖块的把手、把手菜单的「复制」「插入到页面」拿的是这一块的原文（不带「…」）；选中一部分复制的是看到的那部分。
 - **规则和模型**：先一律按规则折，看到的都是 AI 的原话（照 TextFold 的 `fold.ts` 和 `ladder.py` 的 `local`：中文挑「最像结论的一句」、按标点在字数预算内截、主题去掉开头的虚词和序数）。点某条回答下面的「AI 折得更准」，才把这一条送给便宜的模型（「设置 › 自动帮你做」里选的）问一次（照 `ladder.py` 的 `prompt_for`）：关键句是模型挑的原句，简述、要点、一句话是模型写的，那行小字标「AI 概括」；问不成按规则折，按钮变「再让 AI 折」。结果存在对话的 `chats/<对话>/ai/answer-folds.json`，以后打开直接用、不再问。没有便宜的模型时点它打开「设置 › 自动帮你做」的「便宜的模型」卡；设置里 `answerFold.model: false` 时不显示这个按钮。
-- **代码**：`src/retainnote/ai/answer-fold.ts`（规则）、`answer-fold-model.ts`（问模型的提示词、读回答）、`panel/AnswerFold.tsx`、`panel/answer-fold-state.ts`、`panel/chat-find.ts`（`foldedPartOf`）、`panel/FindBar.tsx`、`panel/stick-to-end.ts`（`LEAVE_END`）、`server/ai/answer-folds.mjs`、`server/routes/answer-folds.mjs`
-- **测试**：`tests/answer-fold.test.ts`、`tests/answer-fold-model.test.ts`、`src/retainnote/server/ai/answer-folds.test.mjs`、`tests/e2e/ai-answer-fold.spec.ts`
+- **代码**：`packages/answer-text/fold.ts`（规则）、`fold-model.ts`（问模型的提示词、读回答）、`rules.ts`（客套话）、`src/retainnote/ai/panel/AnswerFold.tsx`、`panel/answer-fold-state.ts`、`panel/chat-find.ts`（`foldedPartOf`）、`panel/FindBar.tsx`、`panel/stick-to-end.ts`（`LEAVE_END`）、`server/ai/answer-folds.mjs`、`server/routes/answer-folds.mjs`
+- **测试**：`packages/answer-text/test/fold.test.ts`、`fold-model.test.ts`、`src/retainnote/server/ai/answer-folds.test.mjs`、`tests/e2e/ai-answer-fold.spec.ts`
 
 ### 只想了没说
 - **怎么用**：一轮结束 AI 只想了、什么都没说时，对话里说一声，「接着说」让它把想出来的结论说出来。
@@ -296,7 +296,7 @@
 ### 点对话里的文件看它（照 codeg、Open Vetta）
 - **怎么用**：对话里出现的文件都能点开看：步骤里「读取 / 编辑 / 新建 xxx」的路径、「查看 N 个文件」展开后的每一项、命令输出里的路径（`a.py:12:3` 这样带行号的也认）、回答里写成代码的路径（`src/a.ts:12`、`ai/delegations/t1/`）和指向文件的链接、「改了 N 个文件」每个文件后面的放大镜、你随话发的文件。在 340px 的侧栏里盖在对话上（← 回到上一层，Esc 或 × 回到对话）；面板宽（AI 问答）时开在对话右边一栏，对话照样能看能点。文本带语言的颜色和行号，从「读取 xxx L10–40」点进来的把那几行标成黄底、滚到眼前；改过的文件先看这次的改动，能切到「完整文件」；Markdown 能切「渲染」；图片、PDF 直接看；文件夹列出里面的文件，点了进去；这里看不了的（PowerPoint、Word、Excel、Keynote、Pages、Numbers、压缩包和别的二进制文件）是一张卡片：图标、文件名、大小、修改时间，下面「用默认应用打开」（在这台 Mac 上用它的默认应用打开，像在 Finder 里双击）和「在 Finder 中显示」。子 AI 卡片上（「N 个子 AI」「也问了 N 个 AI」、并排比较的每一栏）点的路径算子 AI 自己对话的：相对路径从它干活的文件夹算。顶上一行：路径（相对 AI 干活的文件夹，不在里面就相对笔记文件夹，再不然 `~/…`；太长先省略前面的文件夹，悬停看全路径）、行号、复制路径、在编辑器打开（笔记里的页面、页面的文件）、在 Finder 中显示；笔记文件夹外的文件标着黄色的「笔记文件夹外」。时间线上的路径也一律这样相对着写，不再显示本机的绝对路径。
 - **能看什么**：笔记文件夹（含 blog/、chats/）里的都能看；笔记文件夹外的，在这台电脑上都能看、能用默认应用打开（2026-12-02 起不再要求「这段对话里提到过」：子 AI 卡片、群聊里的路径常常不在点的那段对话里，挡住的只是作者自己），其他设备访问（手机、iPad）时一律不给，也没有「用默认应用打开」（会开在 Mac 上）；存着密钥的（`.env`、RetainNote 的设置文件、`~/.ssh`、`.pem`、私钥 `.key` 这类）一律不给，Keynote 的 `.key` 按内容认出来照样能开；文本只读前 512 KB，二进制不当文本发；`..` 和链接先算出真实位置再判断。这些接口和别的接口一样只认 RetainNote 自己的页面（`api.mjs`：只听本机，`Origin` 不是自己、或浏览器说是别的网站发来的 `Sec-Fetch-Site`，GET 也拒绝；Vite 还挡着别的主机名），别的网站读不到本机的文件。
-- **代码**：`src/retainnote/ai/panel/FileView.tsx`（`Unshown`：看不了的文件那张卡片；`data-file-of`：子 AI 的路径）、`file-view-state.ts`、`TeamCard.tsx`、`TeamCompare.tsx`、`activity/rows.tsx`（`PathLabel`）、`ToolItems.tsx`（`Linked`）、`ai-streamdown.tsx`（回答里的路径）、`code-highlight.ts`（`useFileLines`）、`src/retainnote/api/chat-files.ts`；服务器 `src/retainnote/server/ai/chat-file-view.mjs`、`server/routes/chat-files.mjs`（`/file/open` 用默认应用打开、`/file/reveal`，都经 `system/reveal.mjs`）
+- **代码**：`src/retainnote/ai/panel/FileView.tsx`（`Unshown`：看不了的文件那张卡片；`data-file-of`：子 AI 的路径）、`file-view-state.ts`、`TeamCard.tsx`、`TeamCompare.tsx`、`activity/rows.tsx`（`PathLabel`）、`ToolItems.tsx`（`Linked`）、`ai-streamdown.tsx`（回答里的路径；认路径的 `looksLikePath`、`parseFileRef` 在 `packages/answer-text/paths.ts`）、`code-highlight.ts`（`useFileLines`）、`src/retainnote/api/chat-files.ts`；服务器 `src/retainnote/server/ai/chat-file-view.mjs`、`server/routes/chat-files.mjs`（`/file/open` 用默认应用打开、`/file/reveal`，都经 `system/reveal.mjs`）
 - **测试**：`tests/e2e/chat-file-view.spec.ts`、`tests/e2e/ai-delegations.spec.ts`（子 AI 的输出文件夹）；`tests/chat-file-view.test.ts`、`src/retainnote/server/ai/chat-file-view.test.mjs`、`src/retainnote/server/retainnote-api.test.mjs`（别的网站读不到）
 
 ### 计划
@@ -397,7 +397,7 @@
 
 ### 回答的排版（照 ChatGPT）
 - **怎么用**：回答像 ChatGPT 网页版那样排：侧栏里 13px、行高 1.71，「AI 问答」整页 14px、行高 1.75（作者要比 ChatGPT 小一号）；段落、列表项之间有固定的空，标题 600 粗、上面空得多下面空得少，列表的序号和圆点是灰的，嵌套列表缩进；行内代码淡底小圆角；链接带下划线。代码块是一张圆角卡片：顶上一条写着语言（没写是「代码」）、右边「复制」（复制好了变「已复制」），往下滚时这条停在顶上；代码按语言上色（浅色、深色各一套，和博客的一样），长的一行横着滚。表格是一张圆角卡片：表头淡底加粗、行之间细线，短的格子不折行、长的折成一段，比面板宽就在卡片里横着滚（右上角照旧能复制成 Markdown、CSV、TSV）。引用左边一条竖线、灰字；分割线一条细线。
-- **代码**：`src/retainnote/ai/ai-prose.css`（数值照 Tailwind Typography 的 `prose-sm` / `prose`，代码块和表格的卡片照 codeg）、`src/retainnote/ai/ai-streamdown.tsx`（`Code`、`rehypeAnswer` 标出长格子、`splitBlocks` 标出标题和分割线的块）、`src/retainnote/ai/code-highlight.ts`（按语言上色，用编辑器的 CodeMirror 语言）
+- **代码**：`src/retainnote/ai/ai-prose.css`（数值照 Tailwind Typography 的 `prose-sm` / `prose`，代码块和表格的卡片照 codeg）、`src/retainnote/ai/ai-streamdown.tsx`（`Code`、`rehypeAnswer` 标出长格子、`splitBlocks` 标出标题和分割线的块，切块在 `packages/answer-text/display-blocks.ts`）、`src/retainnote/ai/code-highlight.ts`（按语言上色，用编辑器的 CodeMirror 语言）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（an answer laid out to be read，假 AI 的「排版样张」）
 
 ### 页面链接和悬停卡片
