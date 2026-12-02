@@ -30,7 +30,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 | `ordered-item-number` | display | 有序列表的一项单独画成一块时，写上它自己的序号 | `1. 再跑一遍测试`（第二项）→ `2. 再跑一遍测试` |
 | `link-definitions` | display | 回答里的链接定义接在每一块后面，一块单独画时引用式链接也认得 | `见 [文档][d]。` → `见 [文档][d]。\n\n[d]: https://…` |
 
-客套话的判断（`isOpeningPleasantry`、`isClosingPleasantry`，正则在 `OPENING`、`CLOSING`）和断句（`sentences.ts`：公式、代码、链接里不断；中文句号后面不要空格）和折叠用的是同一份。**全文里现在不去客套话**：只有折叠时去。要在全文里也去，把 `stream` 加进这两条的 `scopes`（产品上的改动；`pleasantry-closing` 要知道哪两块是最后的，服务器得把最后两块正文压到回答结束才放）。
+客套话判断使用 `isOpeningPleasantry`、`isClosingPleasantry`，断句规则见 `sentences.ts`。两条规则的作用域均为 `fold`，详见第 6 节。
 
 ### 包里还有什么
 
@@ -113,7 +113,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 | 脚注 | GFM 的 `<sup><a href="#user-content-fn-1" id="user-content-fnref-1">` 和 `<section data-footnotes class="footnotes">` | 无 | 一样（`id` 带 `user-content-` 前缀） | 无 |
 | 代码块（回答里） | `<div class="ai-code is-headed" data-language="py"><div class="ai-code-head"><span class="ai-code-language">py</span><button class="ai-copy" data-copy="源码" title="复制代码" aria-label="复制代码">svg<span class="ai-copy-words">复制</span></button></div><pre><code class="language-py">…</code></pre></div>`；上色是 Lezer 的 `tok-*` class（`code-highlight.ts`，CodeMirror 的语言包，第一次用到才加载）；没写语言时显示「代码」 | 语言、源码 | 同样的 DOM，加 `data-rn-block="code" data-rn-lang="py"`；服务器能上色就直接给 `<span class="tok-keyword">…`（`@lezer/highlight` 的 `classHighlighter` 和 `@codemirror/language-data` 在 Node 里也能用），不能就给纯文字加 `data-rn-highlight="none"` | 复制：`.ai-copy[data-copy]` 已经是委托的，不用接手；`data-rn-highlight="none"` 的前台再上色 |
 | 插件的块 | `drawsLanguage(语言)` 为真的代码块：`<div class="ai-preview" data-source="```energy height=300\n…\n```">插件画的元素</div>`；写到一半（流式、还没关上）是 `<div class="ai-preview ai-preview-pending" style="min-height:…">正在写 energy…</div>`；画完以后插件的 `observe(root)` 再画 3D、frame（`Transcript` 的 `observePluginBlocks`） | 语言、源码、fence 后面的选项（`meta`）；哪些语言归插件 | `<div class="ai-preview" data-rn-block="plugin" data-rn-lang="energy" data-rn-meta="height=300" data-source="…"><pre data-rn-fallback><code class="language-energy">源码</code></pre></div>`；`meta` 里有 `height` 时给 `style="min-height:…px"`（最多 600），免得接手时跳 | 前台对每个 `[data-rn-block="plugin"]` 调 `codeBlockPreview(lang, code, meta)`，换掉 fallback，再照旧 `observePluginBlocks`。现在的插件：`energy`（能量图）、分子（`smiles`、`sdf`、`mol`、`xyz`、`gjf`、`com`、`cube`，和 `-2d`、`-3d` 的写法：`@blog/science/parsers/molecule-block.ts`）、`widget`（交互模块，`figure.note-widget`，按它在回答里的序号记状态，顺序不能变）、`bookmark`、`compare`、小程序登记的块（`app.json` 的 `blocks[].fence`）。服务器不知道哪些语言归插件时，把每个代码块都当普通代码给，前台见 `drawsLanguage(lang)` 为真就升级（会先闪一下代码，见第 6 节） |
-| 公式（行内） | `<span class="ai-math" data-tex="E=mc^2">KaTeX 的 HTML 和 MathML</span>`；画不出：`<span class="ai-math" data-tex="…" title="错误">TeX 原文</span>` | TeX、KaTeX 的宏（`renderMathHtml` 用 `currentMacros()`：网站的宏加当前打开的文章的宏） | 同样，用 `@blog/math/render.ts` 的 `renderMathHtml(tex, false, undefined, { mathml: true, macros })`，加 `data-rn-macros="<宏的 hash>"` | 复制按钮：`FormulaCopy` 在 `.ai-message .ai-math` 上委托，读 `data-tex`，不用接手；宏的 hash 和当前的不一样时前台重画这个公式 |
+| 公式（行内） | `<span class="ai-math" data-tex="E=mc^2">KaTeX 的 HTML 和 MathML</span>`；画不出时显示 TeX 原文并在 `title` 里给出错误 | TeX 和回答所属轮次的宏（第 6 节） | 调用 `@blog/math/render.ts` 的 `renderMathHtml(tex, false, undefined, { mathml: true, macros })`，加 `data-rn-macros="<宏的 hash>"` | `FormulaCopy` 委托读取 `data-tex`。宏的 hash 和该回答应使用的宏不同时，前台用该回答的宏重画这个公式 |
 | 公式（块） | `<div class="ai-math-display" data-tex="…">…</div>`（替掉 `<pre>`） | 同上 | 同上，`display` 为真 | 同上 |
 | 表格 | `<div class="ai-table"><div class="ai-table-scroll"><table>…</table></div><button class="ai-table-copy" aria-label="复制表格">（Radix 的菜单：复制为 Markdown / CSV / TSV）</button></div>`；超过 24 个字的格子加 `class="is-long"` | 无（复制时从 DOM 读：`tableRows`、`cellText`，公式用 TeX） | `<div class="ai-table" data-rn-block="table"><div class="ai-table-scroll"><table>…<td class="is-long">…</td>…</table></div></div>`，不给按钮 | 前台给每个 `[data-rn-block="table"]` 加上复制按钮和菜单 |
 | 引用笔记的行 | `[cache-notes#L3-L9]` 变成 `<span class="ai-cites" data-source="原文"><a class="ai-cite" data-cite="slug" data-from="3" data-to="9" tabindex="0" role="link" aria-label="《标题》第 3–9 行"><span class="ai-cite-title">短标题</span><span class="ai-cite-lines">L3–9</span></a></span>`；没有这篇或没有这几行：`<span class="ai-cite-unknown" title="原因">原文</span>`。画完以后 `checkCited` 去问这几行在不在，不在就换成 `ai-cite-unknown` | 文章列表（slug、标题）；那几行在不在 | 同样的 DOM，用服务器自己的文章列表（`citationsInText`、`refWords`、`chipTitle`），加 `data-rn-cite` | 前台照旧对每个 `a.ai-cite` 跑一次 `checkCited`（有缓存）：文章在 HTML 画好之后改了也对。预览和跳转：`CitePeek` 委托，不用接手 |
@@ -151,14 +151,19 @@ htmlVersion = <画法的版本>.<RULES_VERSION>.<hashText(原文)>
 - 画法的版本：服务器的渲染器和前台约定的一个数，DOM、class、占位的写法改了就加一。前台在 `ai-streamdown.tsx` 旁边放同一个常数。
 - `RULES_VERSION`：`@blog/answer-text/rules.ts` 导出的（现在是 `rules-` 加规则签名的 hash），前后台用同一个包，同一次构建一定相同。
 - `hashText`：`@blog/answer-text/hash.ts`（FNV-1a 加长度），对存着的原文算。
-- 公式用的 KaTeX 宏和文章列表都不在 `htmlVersion` 里：公式带 `data-rn-macros`，前台对不上时只重画公式；文章和引用前台接手时再查一遍（第 3 节）。宏从哪来见下面的问题。
+- `htmlVersion` 沿用上面的格式。服务端缓存还需按宏摘要区分，同一回答的宏改变时重新渲染。前台对照公式节点的 `data-rn-macros`，摘要有差异时局部重画。文章和引用由前台接手时重新检查（第 3 节）。
 
-## 6. 还没定的事
+## 6. 全文与公式约定
+
+1. **「全文」保留模型写出的客套话。** 只在折叠时清理，原文、全文 HTML 和复制所用正文均保留这些句子。流式输出可以按原计划放出完整块，无须为了识别结尾客套话延迟发送。
+2. **公式采用该轮用户消息所附文章的宏。** 用开启这一轮的用户消息的 `context.articleSlug` 定位文章，取其已保存的 `macros`，通过 `macrosFor` 与全站宏合并，同名宏以文章定义为准。插话和多篇 `@` 引用不改变来源。没有可确认的轮次文章、文章已删除或读取失败时，只用全站宏。宏按文章当前保存的定义解析，定义更新后缓存随宏摘要失效。
+
+流式、服务端预渲染和前台回退使用同一份回答宏。前台比较的摘要也来自该轮文章，因此浏览者切换当前页面或从另一台配对设备打开同一对话时，公式含义一致。验证时用两篇对同一宏有不同定义的文章，检查跨文章查看保持一致，以及修改来源文章的宏后确实重画。
+
+## 7. 还没定的事
 
 1. **清理后的字要不要另存**：存一份 `cleanText`（读的时候快，但规则改了要迁移），还是每次从原文按 `RULES_VERSION` 重算（原文是唯一的真相，算一次很便宜）？现在 `stream` 只有换行一条，倾向重算。
 2. **缓存放哪、多大**：放在对话旁边（`chats/<对话>/ai/rendered.json`，跟着对话走、删对话一起删），还是统一的缓存目录（`.retainnote-cache/answers/`，按 LRU 限大小）？旧对话要不要后台预先画（全部画还是最近打开的几十个），画的时候怎么让出 CPU 给正在进行的对话？
 3. **控速**：默认每秒 40 个汉字合适吗？积压多少开始追（800 字？），追的时候多快？英文按词还是按字符算？前台的 `paced-text.ts` 是删掉还是留作兜底？
-4. **KaTeX 的宏从哪来**：前台画公式用的是网站的宏加**当前打开的那篇文章**的宏（`useMacros`），同一条回答在不同文章旁边看结果可能不同。服务器画时用哪一份：只用网站的宏（`macros.json`）、对话开始时附上的那篇文章的宏，还是记下回答时作者开着的那篇？
-5. **插件的块**：服务器怎么知道哪些代码块归插件（插件在浏览器里登记 `fence`）？插件在 `package.json` 里写出它的 fence、服务器读，还是服务器全当代码、前台升级（会闪一下）？能量图、widget 在博客构建里能画成静态的，要不要服务器直接画好？
-6. **客套话要不要在全文里也去**：现在只在折叠时去。全文也去的话，回答结尾的那条要等回答结束才知道，服务器要压住最后两块正文。
-7. **折叠的层级要不要也预先画**：现在只画全文。
+4. **插件的块**：服务器怎么知道哪些代码块归插件（插件在浏览器里登记 `fence`）？插件在 `package.json` 里写出它的 fence、服务器读，还是服务器全当代码、前台升级（会闪一下）？能量图、widget 在博客构建里能画成静态的，要不要服务器直接画好？
+5. **折叠的层级要不要也预先画**：现在只画全文。
