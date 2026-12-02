@@ -105,7 +105,7 @@ export function SlotOne({ slot, id, props = {}, render, wrap }: { slot: string; 
  * The RetainNote's own items of a slot drawn together, none put in their place (a run of steps folded into one row): on
  * the UI map as they are, so that what may be replaced is seen there.
  */
-export function useOnMap(slot: string, ids: readonly string[]): void {
+export function useOnMap(slot: string, ids: readonly string[], state: 'shown' | 'locked' = 'shown'): void {
 	const map = useRef<ReturnType<typeof mountSlot> | null>(null);
 	useEffect(() => {
 		map.current = mountSlot(slot);
@@ -116,8 +116,8 @@ export function useOnMap(slot: string, ids: readonly string[]): void {
 	}, [slot]);
 	const key = ids.join(',');
 	useEffect(() => {
-		map.current?.update(ids.map((id) => ({ id, by: 'retainnote', state: 'shown' as const })));
-	}, [key]);
+		map.current?.update(ids.map((id) => ({ id, by: 'retainnote', state })));
+	}, [key, state]);
 }
 
 /** Where an item failed, for the boundary (React's render) and the item itself (its draw, its run). */

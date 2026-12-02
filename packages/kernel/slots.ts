@@ -57,7 +57,7 @@ export type SlotItem = SlotLook & {
 };
 
 /** A slot of the RetainNote: what it is, what its items are given, the RetainNote's own items in it. */
-export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string }>; menu?: boolean; cards?: boolean; single?: boolean };
+export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string; locked?: boolean }>; menu?: boolean; cards?: boolean; single?: boolean };
 
 /**
  * The slots there are (slots-list.mjs, read by the server too: what the AI is told). `ai.step` is a step of an AI's
@@ -73,6 +73,14 @@ const ITEM_ID = /^[a-z][a-z0-9_.:-]*$/u;
 const STEP_ID = /^ai\.step:[^\s]{1,120}$/u;
 const slotsByName = new Map(SLOTS.map((slot) => [slot.name, slot]));
 const builtinIds = new Set(SLOTS.flatMap((slot) => slot.builtins.map((builtin) => builtin.id)));
+/**
+ * The RetainNote's own that no plugin replaces or hides: what asks the author's leave (a mod is written by an AI, which
+ * would otherwise give itself the leave it asks).
+ */
+export const LOCKED_IDS: ReadonlySet<string> = new Set(SLOTS.flatMap((slot) => slot.builtins.filter((builtin) => builtin.locked).map((builtin) => builtin.id)));
+const refuseLocked = (id: string) => {
+	if (LOCKED_IDS.has(id)) throw new SlotError(t('{id} 是 RetainNote 问作者要不要允许的卡片，锁着：不能换掉、藏起来，也拿不到它的回答；只能用 ctx.styles、ctx.theme 改它的样子', { id }));
+};
 
 /** Whether `id` names one of the RetainNote's own items (a step's: `ai.step:<tool>`). */
 export const isBuiltinId = (id: string): boolean => builtinIds.has(id) || STEP_ID.test(id);
@@ -143,6 +151,7 @@ export class Ui extends Service {
 	replace(id: string, look: SlotLook): () => Promise<void> {
 		if (typeof id !== 'string' || !(ITEM_ID.test(id) || STEP_ID.test(id))) throw new SlotError(t('要换掉的 id 不对：{id}', { id: String(id) }));
 		if (id.startsWith('ai.') && !isBuiltinId(id)) throw new SlotError(t('RetainNote 没有 id 是 {id} 的东西；有：{ids}', { id, ids: [...builtinIds].join('、') }));
+		refuseLocked(id);
 		checkLook(look, id);
 		return this.keep({ kind: 'replace', id, look, owner: this.ctx.fiber }, `ui.replace(${id})`);
 	}
@@ -151,6 +160,7 @@ export class Ui extends Service {
 	hide(id: string): () => Promise<void> {
 		if (typeof id !== 'string' || !(ITEM_ID.test(id) || STEP_ID.test(id))) throw new SlotError(t('要藏起来的 id 不对：{id}', { id: String(id) }));
 		if (id.startsWith('ai.') && !isBuiltinId(id)) throw new SlotError(t('RetainNote 没有 id 是 {id} 的东西；有：{ids}', { id, ids: [...builtinIds].join('、') }));
+		refuseLocked(id);
 		return this.keep({ kind: 'hide', id, owner: this.ctx.fiber }, `ui.hide(${id})`);
 	}
 

@@ -67,12 +67,30 @@ export function reportFailure(failure: SlotFailure): void {
 
 /* ---- The UI map: what is on screen now, slot by slot ---- */
 
-export type MapItem = { id: string; by: string; state: 'shown' | 'replaced' | 'hidden' | 'broken'; replacedBy?: string; label?: string };
+export type MapItem = { id: string; by: string; state: 'shown' | 'replaced' | 'hidden' | 'broken' | 'locked'; replacedBy?: string; label?: string };
 type Instance = { slot: string; items: MapItem[] };
 
 const instances = new Set<Instance>();
 let mapTimer = 0;
 let lastSaid = '';
+/**
+ * This page, and when the author last looked at it (focused and on screen): of two pages with the AI (the RetainNote,
+ * the AI's window of its own), the server keeps the map of the one looked at last.
+ */
+const pageId = Math.random().toString(36).slice(2);
+const lookedAtNow = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
+let lookedAt = lookedAtNow() ? Date.now() : 0;
+function looked(): void {
+	if (!lookedAtNow()) return;
+	lookedAt = Date.now();
+	// Said again now, even unchanged: this page's map is the one the author sees.
+	lastSaid = '';
+	sayMap();
+}
+if (typeof window !== 'undefined') {
+	window.addEventListener('focus', looked);
+	document.addEventListener('visibilitychange', looked);
+}
 
 /** What a slot on screen shows (its items resolved, the RetainNote's own hidden), as the map says it. */
 export function mapItems(resolved: readonly Resolved[], builtins: ReadonlyArray<{ id: string }>): MapItem[] {
@@ -131,6 +149,6 @@ function sayMap(): void {
 		const said = JSON.stringify(map);
 		if (said === lastSaid) return;
 		lastSaid = said;
-		void reportUiMap(map);
+		void reportUiMap({ ...map, page: pageId, lookedAt });
 	}, 400);
 }

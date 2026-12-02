@@ -53,6 +53,6 @@ export function reportMod(report: { name: string; hash: string; state: string; e
 }
 
 /** What the page shows now, by its slots (the UI map an AI reads). */
-export function reportUiMap(map: { slots: unknown[] }): Promise<unknown> {
+export function reportUiMap(map: { slots: unknown[]; page?: string; lookedAt?: number }): Promise<unknown> {
 	return request('/api/retainnote/mods/ui-map', jsonOptions('PUT', map)).catch(() => null);
 }

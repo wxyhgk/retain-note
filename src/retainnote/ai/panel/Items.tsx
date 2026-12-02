@@ -29,7 +29,7 @@ import { AnswerDetails } from './TurnChrome';
 import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
-import { SlotItems, SlotOne, type UiAttrs } from '../../slots/Slot';
+import { SlotItems, SlotOne, useOnMap, type UiAttrs } from '../../slots/Slot';
 import type { SlotProps } from '@blog/kernel/slots.ts';
 import { ModChange } from './ModChange';
 
@@ -599,21 +599,58 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	);
 }
 
-/** What a leave's card gives a plugin drawing it (`ai.card.permission`): what is asked, its answers, how to answer. */
-export function permissionProps(item: Extract<ConversationItem, { kind: 'permission' }>, conversation: string | null, actions: { answer(item: string, option: string): Promise<boolean> }): SlotProps {
-	return { conversation, item: item.id, title: item.title, options: item.options, chosen: item.chosen, answer: (optionId: string) => actions.answer(item.id, optionId) };
+/**
+ * A card's own clicks and keys: whether the author has just pressed in it (an event the browser says the author made,
+ * `isTrusted`, a moment ago), not a script.
+ */
+export type TrustedGate = { mark(event: { nativeEvent: Event }): void; pressed(): boolean };
+export function trustedGate(): TrustedGate {
+	let at = -Infinity;
+	return {
+		mark: (event) => {
+			if (event.nativeEvent.isTrusted) at = performance.now();
+		},
+		pressed: () => performance.now() - at < 1500,
+	};
 }
 
-/** What a question's card gives a plugin drawing it (`ai.card.question`): what is asked, its form, how to answer. */
-export function questionProps(item: Extract<ConversationItem, { kind: 'question' }>, conversation: string | null, actions: { answerQuestion(item: string, response: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<boolean> }): SlotProps {
-	return { conversation, item: item.id, message: item.message, schema: item.schema, answered: Boolean(item.answer), reply: (content: Record<string, unknown>) => actions.answerQuestion(item.id, { action: 'accept', content }), decline: () => actions.answerQuestion(item.id, { action: 'decline' }) };
+/**
+ * What a question's card gives a plugin drawing it (`ai.card.question`): what is asked, its form, how to answer. The
+ * answer counts only just after the author pressed in the card it drew (`gate`): a 改装 cannot answer by itself.
+ */
+export function questionProps(item: Extract<ConversationItem, { kind: 'question' }>, conversation: string | null, actions: { answerQuestion(item: string, response: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<boolean> }, gate: TrustedGate): SlotProps {
+	const pressed = () => {
+		if (!gate.pressed()) throw new Error(t('只有作者点了这张卡片，才能替作者回答'));
+	};
+	return {
+		conversation,
+		item: item.id,
+		message: item.message,
+		schema: item.schema,
+		answered: Boolean(item.answer),
+		reply: (content: Record<string, unknown>) => (pressed(), actions.answerQuestion(item.id, { action: 'accept', content })),
+		decline: () => (pressed(), actions.answerQuestion(item.id, { action: 'decline' })),
+	};
+}
+
+/**
+ * What asks the author's leave: never a plugin's to replace or hide (`ai.card.permission` is locked: a 改装 is an AI's,
+ * which would give itself the leave), only restyled; on the UI map as such.
+ */
+export function LockedCard({ id, children }: { id: string; children: ReactNode }) {
+	useOnMap('ai.card', [id], 'locked');
+	return (
+		<div data-ui-id={id} data-locked="" className="retainnote-slot-contents">
+			{children}
+		</div>
+	);
 }
 
 /**
  * A card of the conversation in a slot of one (`ai.card`, slots/Slot.tsx): drawn as it is, unless a plugin or 改装 hid it
  * or draws it its own way (`ai.card.permission`…), behind a boundary of its own (failing: this card again).
  */
-export function CardSlot({ id, props, children }: { id: string; props: SlotProps; children: ReactNode }) {
+export function CardSlot({ id, props, children, gate }: { id: string; props: SlotProps; children: ReactNode; gate?: TrustedGate }) {
 	return (
 		<SlotOne
 			slot="ai.card"
@@ -625,11 +662,22 @@ export function CardSlot({ id, props, children }: { id: string; props: SlotProps
 				</div>
 			)}
 			wrap={(drawn) => (
-				<div className="ai-mod-card" data-slot="ai.card" data-card={id}>
+				<div className="ai-mod-card" data-slot="ai.card" data-card={id} onClickCapture={gate?.mark} onKeyDownCapture={gate?.mark}>
 					{drawn}
 				</div>
 			)}
 		/>
+	);
+}
+
+/** A question's card in its slot (`ai.card.question`), answered by a plugin's drawing only as the author presses in it. */
+export function QuestionCard({ item, docked = false }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean }) {
+	const { actions, conversation } = useItems();
+	const gate = useRef(trustedGate()).current;
+	return (
+		<CardSlot id="ai.card.question" gate={gate} props={questionProps(item, conversation?.id ?? null, actions, gate)}>
+			<Question item={item} docked={docked} />
+		</CardSlot>
 	);
 }
 
@@ -652,16 +700,12 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			return <Plan item={item} />;
 		case 'permission':
 			return (
-				<CardSlot id="ai.card.permission" props={permissionProps(item, conversation?.id ?? null, actions)}>
+				<LockedCard id="ai.card.permission">
 					<Permission item={item} tool={tool} />
-				</CardSlot>
+				</LockedCard>
 			);
 		case 'question':
-			return (
-				<CardSlot id="ai.card.question" props={questionProps(item, conversation?.id ?? null, actions)}>
-					<Question item={item} />
-				</CardSlot>
-			);
+			return <QuestionCard item={item} />;
 		case 'notice':
 			// A passing one (a retry): only while nothing has been said since; what went wrong (the service's words) on hover.
 			if ((item.passing && !last) || inCard) return null;

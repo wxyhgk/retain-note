@@ -37,7 +37,7 @@
 - **测试**：`src/retainnote/server/mods/mods.test.mjs`；`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
 
 ### 界面上的位置（ctx.ui）
-- **怎么用**：插件和改装用 `ctx.ui.add(位置, 按钮或 draw)`、`replace(id, …)`、`hide(id)`、`text(原文, 换成)` 改 RetainNote 自己的界面；每个位置和 RetainNote 自己的每样东西有固定的名字（元素上的 `data-slot`、`data-ui-id`）。现在开放的是 AI 面板（单独的 AI 窗口里也一样）：回答下面的按钮、你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页上「怎么连上」的卡片、对话里的卡片（要不要允许、AI 问你的、出错、提示、倒计时）、每一步（按工具名换掉它的卡片，并成一组的也行）。位置表见 `plugins/README.md`「改装」。
+- **怎么用**：插件和改装用 `ctx.ui.add(位置, 按钮或 draw)`、`replace(id, …)`、`hide(id)`、`text(原文, 换成)` 改 RetainNote 自己的界面；每个位置和 RetainNote 自己的每样东西有固定的名字（元素上的 `data-slot`、`data-ui-id`）。现在开放的是 AI 面板（单独的 AI 窗口里也一样）：回答下面的按钮、你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页上「怎么连上」的卡片、对话里的卡片（AI 问你的、出错、提示、倒计时；「要不要允许」那张锁着，改装不能换、藏、替你点，CSS 也藏不掉它）、每一步（按工具名换掉它的卡片，并成一组的也行）。位置表见 `plugins/README.md`「改装」。
 - **代码**：`packages/kernel/slots.ts`（`Ui`）、`packages/kernel/slots-list.mjs`（位置和 id）、`src/retainnote/slots/Slot.tsx`（`SlotItems`、`SlotOne`，每个放进来的东西一个出错边界）、`src/retainnote/slots/slot-host.ts`（UI 地图、换字）、`src/retainnote/windows/window-mods.ts`（单独的 AI 窗口）
 - **测试**：`packages/kernel/test/slots.test.ts`；`tests/e2e/mods.spec.ts`
 

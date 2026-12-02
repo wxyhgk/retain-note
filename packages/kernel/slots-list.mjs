@@ -3,8 +3,8 @@ import { t } from '@blog/i18n/index.mjs';
 /**
  * The RetainNote's slots (`ctx.ui`, slots.ts): each one's name, where it is, what its items are given, the RetainNote's
  * own items in it (their ids); `menu`: its items are a menu's entries; `cards`: large cards (a `hint` under the label);
- * `single`: one item at a time (replaced or hidden by its id, none added). Plain data, for the page and for the server (what an AI is told: mods-capability.mjs).
- * @returns {Array<{ name: string, where: string, props: string, builtins: Array<{ id: string, what: string }>, menu?: boolean, cards?: boolean, single?: boolean }>}
+ * `single`: one item at a time (replaced or hidden by its id, none added); a builtin `locked`: never replaced nor hidden. Plain data, for the page and for the server (what an AI is told: mods-capability.mjs).
+ * @returns {Array<{ name: string, where: string, props: string, builtins: Array<{ id: string, what: string, locked?: boolean }>, menu?: boolean, cards?: boolean, single?: boolean }>}
  */
 export function slotList() {
 	return [
@@ -85,10 +85,10 @@ export function slotList() {
 		{
 			name: 'ai.card',
 			where: t('对话里的卡片，一种一个 id：只能 replace 或 hide'),
-			props: t('permission：{ conversation, item, title, options, chosen, answer(optionId) }；question：{ conversation, item, message, schema, answered, reply(content), decline() }；error：{ conversation, item, message, kind, last, retry() }；notice：{ conversation, item, title, description, severity }；retry：{ conversation, item, why, retry }'),
+			props: t('question：{ conversation, item, message, schema, answered, reply(content), decline() }（reply、decline 只在作者真的点了改装画的这张卡片时才算数）；error：{ conversation, item, message, kind, last, retry() }；notice：{ conversation, item, title, description, severity }；retry：{ conversation, item, why, retry }'),
 			single: true,
 			builtins: [
-				{ id: 'ai.card.permission', what: t('要不要允许（AI 要做需要你同意的事）') },
+				{ id: 'ai.card.permission', what: t('要不要允许（AI 要做需要你同意的事）：锁着，改装不能换掉、藏起，也拿不到它的回答；只能用 ctx.styles、ctx.theme 改样子'), locked: true },
 				{ id: 'ai.card.question', what: t('AI 问你的问题') },
 				{ id: 'ai.card.error', what: t('这一轮出错了') },
 				{ id: 'ai.card.notice', what: t('提示（比如没说话就停了）') },

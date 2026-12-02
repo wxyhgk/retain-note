@@ -4,8 +4,8 @@ import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { setLimitAuto } from '../../api/conversations';
 import { ItemsContext, type ToolItem } from './item-base';
-import { Permission, Question } from './AskingItems';
-import { CardSlot, permissionProps, questionProps } from './Items';
+import { Permission } from './AskingItems';
+import { LockedCard, QuestionCard } from './Items';
 import { Plan } from './ToolItems';
 import { planPill } from './plan-pill';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
@@ -19,7 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 export function Docks() {
 	const context = useContext(ItemsContext);
 	if (!context) return null;
-	const { conversation, items, actions } = context;
+	const { conversation, items } = context;
 	const running = conversation?.state === 'running';
 	// Waiting for the author: asked, not answered, while it works (stopped, they are not answered any more).
 	const waiting = running ? items.filter((item): item is Extract<ConversationItem, { kind: 'permission' | 'question' }> => (item.kind === 'permission' && !item.chosen) || (item.kind === 'question' && !item.answer)) : [];
@@ -34,13 +34,11 @@ export function Docks() {
 			{pill && <PlanPill pill={pill} item={items[pill.at] as Extract<ConversationItem, { kind: 'plan' }>} />}
 			{waiting.map((item) =>
 				item.kind === 'permission' ? (
-					<CardSlot key={item.id} id="ai.card.permission" props={permissionProps(item, conversation?.id ?? null, actions)}>
+					<LockedCard key={item.id} id="ai.card.permission">
 						<Permission item={item} tool={items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId)} docked />
-					</CardSlot>
+					</LockedCard>
 				) : (
-					<CardSlot key={item.id} id="ai.card.question" props={questionProps(item, conversation?.id ?? null, actions)}>
-						<Question item={item} docked />
-					</CardSlot>
+					<QuestionCard key={item.id} item={item} docked />
 				),
 			)}
 		</div>

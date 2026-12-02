@@ -369,7 +369,7 @@
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`
 
 ### 让 AI 改面板自己（改装）
-- **怎么用**：让 AI 改 RetainNote 的界面（「回答下面加个按钮」「这个工具的步骤换个样子显示」），它用 `mods_*` 工具写一个改装：先问你允许，写完马上生效，对话里一张「改了什么」的卡片带「撤销」。回答和你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页的卡片、对话里的卡片（允许、提问、出错、提示）、每一步的卡片都是位置（slot），RetainNote 自己的每个按钮有固定的 id，改装能加、换、藏、改字。见 [插件 › 改装](plugins.md)。
+- **怎么用**：让 AI 改 RetainNote 的界面（「回答下面加个按钮」「这个工具的步骤换个样子显示」），它用 `mods_*` 工具写一个改装：先问你允许，写完马上生效，对话里一张「改了什么」的卡片带「撤销」。回答和你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页的卡片、对话里的卡片（提问、出错、提示；「要不要允许」那张锁着，改装动不了）、每一步的卡片都是位置（slot），RetainNote 自己的每个按钮有固定的 id，改装能加、换、藏、改字。见 [插件 › 改装](plugins.md)。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`ai.answer.actions`、`ai.user.actions`、`CardSlot`：`ai.card`）、`Docks.tsx`、`Composer.tsx`（`ai.composer.buttons`）、`AiPanel.tsx`（`ai.panel.menu`、`ai.panel.header`）、`Welcome.tsx`（`ai.welcome.cards`）、`activity/ActivityTimeline.tsx`（`ai.turn.header`、`ai.step`）、`ModChange.tsx`
 - **测试**：`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
 

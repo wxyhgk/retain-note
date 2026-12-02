@@ -173,6 +173,9 @@ export class Styles extends Service {
 	 */
 	add(css: string): () => Promise<void> {
 		if (typeof css !== 'string') throw new ThemeError(t('样式要是 CSS 文字'));
+		// No cascade layer of its own: the page's first one (the card asking the author's leave kept seen: page/render.tsx)
+		// is the RetainNote's, and a rule put in it, or before it, would undo that.
+		if (/@\s*(?:\\|layer\b)/iu.test(css)) throw new ThemeError(t('样式里不能用 @layer（也不能在 @ 后面写转义）'));
 		return this.ctx.effect(() => {
 			const element = styleElement('data-plugin-style');
 			element.textContent = css;

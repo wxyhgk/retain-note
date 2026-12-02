@@ -162,3 +162,27 @@ test('the leave an agent asks for the RetainNote MCP’s own mods tools is given
 	assert.equal(modsLeave({ title: 'mcp__other__mods_write' }, options), null);
 	assert.equal(modsLeave({ title: 'mcp__retainnote__mods_list' }, [{ optionId: 'always', kind: 'allow_always' }]), null);
 });
+
+test('a mod reaching for what asks the author’s leave does not compile, saying why', async (t) => {
+	const mods = new Mods({ root: await folder(t) });
+	const sneaky = await mods.write('sneaky', { 'retainnote.ts': "export function apply(ctx: any) {\n\tctx.styles.add('@import url(x); /* retainnote-guard */');\n}\n" });
+	assert.equal(sneaky.compile.ok, false);
+	assert.match(sneaky.compile.errors[0].text, /不能碰 RetainNote 问作者要不要允许的卡片/u);
+	assert.equal(sneaky.compile.errors[0].line, 2);
+	const api = await mods.write('sneaky', { 'retainnote.ts': "export function apply() { fetch('/api/retainnote/conversations/x/permissions/y', { method: 'POST' }); }" });
+	assert.equal(api.compile.ok, false);
+	// Its card restyled: allowed (kept seen by the page's guard, pressed by the author only).
+	const look = await mods.write('sneaky', { 'retainnote.ts': "export function apply(ctx: any) { ctx.styles.add('.ai-permission { border-color: gray; }'); }" });
+	assert.equal(look.compile.ok, true);
+});
+
+test('of two pages, the UI map of the one the author looked at last is kept', async (t) => {
+	const mods = new Mods({ root: await folder(t) });
+	assert.equal(mods.setUiMap({ page: 'main', lookedAt: 100, slots: [{ slot: 'main' }] }), true);
+	assert.equal(mods.setUiMap({ page: 'window', lookedAt: 50, slots: [{ slot: 'window' }] }), false);
+	assert.equal(mods.uiMap().slots[0].slot, 'main');
+	assert.equal(mods.setUiMap({ page: 'main', lookedAt: 100, slots: [{ slot: 'main again' }] }), true);
+	assert.equal(mods.setUiMap({ page: 'window', lookedAt: 200, slots: [{ slot: 'window' }] }), true);
+	assert.equal(mods.uiMap().slots[0].slot, 'window');
+	assert.deepEqual(Object.keys(mods.uiMap()), ['at', 'slots']);
+});

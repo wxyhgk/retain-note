@@ -92,6 +92,24 @@ function descriptionOf(source) {
 	return /export\s+const\s+description\s*=\s*(['"`])((?:(?!\1).){1,300})\1/u.exec(source ?? '')?.[2] ?? null;
 }
 
+/**
+ * What of the RetainNote's asking for the author's leave a mod's files reach for (the address it is answered at, its CSS
+ * guard): none may (a mod is an AI's, which would give itself the leave). Its card may be restyled (its class named in
+ * CSS), never hidden (page/render.tsx's guard) nor pressed by a script (its buttons take the author's own clicks only),
+ * and its slot is refused (`ctx.ui` keeps `ai.card.permission` locked). The first found, as a compile error; null:
+ * none. A check of the words, not a sandbox: what a mod runs, runs in the page.
+ */
+const LEAVE_PARTS = /\/permissions\/|permissions%2F|request_permission|retainnote-guard/iu;
+function leaveTouched(files) {
+	for (const [path, text] of Object.entries(files)) {
+		const found = LEAVE_PARTS.exec(text);
+		if (!found) continue;
+		const line = text.slice(0, found.index).split('\n').length;
+		return { text: t('改装不能碰 RetainNote 问作者要不要允许的卡片和它的回答（{what}）：只能用 ctx.styles、ctx.theme 改它的样子', { what: found[0] }), file: path, line, column: null };
+	}
+	return null;
+}
+
 export class Mods {
 	/** @type {string} */
 	root;
@@ -106,7 +124,7 @@ export class Mods {
 	#listeners = new Set();
 	/** @type {Set<() => void>} waiting for the page to say how a mod went */
 	#waiting = new Set();
-	/** @type {{ at: string, slots: unknown[] } | null} */
+	/** @type {{ at: string, slots: unknown[], page: string | null, lookedAt: number } | null} */
 	#uiMap = null;
 	/** One change at a time (versions numbered in turn). */
 	#queue = Promise.resolve();
@@ -349,8 +367,11 @@ export class Mods {
 		const folder = await realpath(this.#folder(name));
 		/** @type {Compiled} */
 		let result;
+		const touching = leaveTouched(files);
 		if (!(ENTRY in files)) {
 			result = { ok: false, code: null, hash, errors: [{ text: t('没有入口文件 {entry}', { entry: ENTRY }), file: null, line: null, column: null }] };
+		} else if (touching) {
+			result = { ok: false, code: null, hash, errors: [touching] };
 		} else {
 			const esbuild = await this.#loadEsbuild();
 			try {
@@ -468,14 +489,26 @@ export class Mods {
 		return listed;
 	}
 
-	/** The UI map, as the page last said it: the slots on screen, their items. */
+	/**
+	 * The UI map, as a page said it: the slots on screen, their items. Of two pages (the RetainNote, the AI's window of its
+	 * own), the one the author looked at last (`lookedAt`) is kept; the other's map does not overwrite it, its own later
+	 * ones do. Whether it was kept.
+	 */
 	setUiMap(map) {
 		const slots = Array.isArray(map?.slots) ? map.slots.slice(0, 200) : [];
-		this.#uiMap = { at: new Date().toISOString(), slots };
+		const page = typeof map?.page === 'string' ? map.page.slice(0, 40) : null;
+		const lookedAt = Number.isFinite(map?.lookedAt) ? Number(map.lookedAt) : 0;
+		const kept = this.#uiMap;
+		if (kept && kept.page !== page && lookedAt < kept.lookedAt) return false;
+		this.#uiMap = { at: new Date().toISOString(), slots, page, lookedAt };
+		return true;
 	}
 
+	/** The UI map kept (without which page said it). */
 	uiMap() {
-		return this.#uiMap;
+		if (!this.#uiMap) return null;
+		const { at, slots } = this.#uiMap;
+		return { at, slots };
 	}
 
 	/** Told when mods change (written here, by hand, turned on or off): their names. */

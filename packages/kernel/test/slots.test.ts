@@ -61,6 +61,8 @@ test('what is wrong is refused at once, saying why', async () => {
 		['menu draws', (c) => c.ui.add('ai.panel.menu', { id: 'a.b', label: 'x', draw() {} }), /菜单/u],
 		['step added', (c) => c.ui.add('ai.step', { id: 'a.b', label: 'x' }), /replace/u],
 		['card added', (c) => c.ui.add('ai.card', { id: 'a.b', label: 'x' }), /replace/u],
+		['leave replaced', (c) => c.ui.replace('ai.card.permission', { draw() {} }), /锁着/u],
+		['leave hidden', (c) => c.ui.hide('ai.card.permission'), /锁着/u],
 		['unknown own id', (c) => c.ui.hide('ai.answer.nothing'), /没有 id 是 ai\.answer\.nothing/u],
 	];
 	for (const [what, apply, said] of tries) {
