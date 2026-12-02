@@ -102,7 +102,8 @@ export function followConversation(id: string, listener: (event: ConversationEve
 
 /** Where the author is, told with what they say: the article open, the lines selected in it, the articles named with @. */
 /** `widgets`: what the widgets in the conversation told of themselves since it was last spoken to (note.tell). */
-export type ConversationContext = { article?: string; selection?: { start: number; end: number; text: string; words?: string }; mentions?: string[]; widgets?: Array<{ title: string; state: unknown }> };
+/** `open`: the page open, given or not (the chip not clicked): the AI is told which it is, not its words. */
+export type ConversationContext = { article?: string; open?: string; selection?: { start: number; end: number; text: string; words?: string }; mentions?: string[]; widgets?: Array<{ title: string; state: unknown }> };
 
 
 /**

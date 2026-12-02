@@ -205,7 +205,7 @@ export type Attachment = { id: string; file: File };
  */
 /** Another conversation named with @ in what is said. */
 export type ChatRef = { id: string; title: string };
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; also?: AlsoPick[] };
+export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; open?: string; also?: AlsoPick[] };
 /** Another AI asked too (同时问几个 AI): which, its name; the model chosen for it (none: its own). */
 export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string; starred?: true };
 

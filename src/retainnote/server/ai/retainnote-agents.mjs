@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 
 import { goalSaid } from '@blog/agents/goal.mjs';
-import { opinionsSaid, saidWhole, withContext as toldWith } from '@blog/agents/telling.mjs';
+import { openSaid, opinionsSaid, saidWhole, withContext as toldWith } from '@blog/agents/telling.mjs';
 import { readLinkFirst } from '../web/web-clip.mjs';
 import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-memory.mjs';
 
@@ -47,7 +47,7 @@ function briefOf({ brief }) {
  * Where the author is, as the RetainNote tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [], cite = false, notices = [], opinions = [] } = {}, part = 'all') {
+export function contextBlock({ article, open, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [], cite = false, notices = [], opinions = [] } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
@@ -63,6 +63,9 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 		const location = article.slug ? `（slug: ${article.slug}，文件路径相对于笔记的 blog/ 目录）` : ''; // i18n-ignore: for the AI
 		lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${location}${standing ? briefOf(article) : ''}`); // i18n-ignore: for the AI
 	}
+	// The page open but not given (its chip not clicked): which it is, for 「当前」「这篇」 not to be looked for on the screen
+	// (2026-12-02: Codex, told nothing, took screenshots for minutes). Standing: told an agent that keeps its session once.
+	if (standing && open && open.path !== article?.path) lines.push(openSaid(`《${open.title}》，文件 ${open.path}`)); // i18n-ignore: for the AI
 	if (message && article && selection) {
 		const fence = '`'.repeat(Math.max(3, ...[...selection.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
 		lines.push(`这句话选中的是《${article.title}》（${article.path}）的${promptLineRange(selection)}：`, `${fence}markdown`, selection.text, fence); // i18n-ignore: for the AI
@@ -82,7 +85,7 @@ export function contextBlock({ article, selection, mentions = [], files = [], hi
 	if (message && opinions.length) lines.push(...opinionsSaid(opinions));
 	// How this one thing said is to be answered (a scheduled task's run: [quiet] when there is nothing new).
 	if (message) lines.push(...rules);
-	if ((standing && article) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
+	if ((standing && (article || open)) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	// Where in the notes it comes from: said with each conversation's every turn (the RetainNote's panel asks it: `cite`).
 	if (standing && cite) lines.push(CITE_RULE, TELL_RULE);
 	if (!lines.length) return '';

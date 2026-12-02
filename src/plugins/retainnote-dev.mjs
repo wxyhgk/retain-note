@@ -40,6 +40,7 @@ import { RuleExtensions } from '../retainnote/server/capabilities/rule-extension
 import { createBrowserCapability } from '../retainnote/server/capabilities/browser.mjs';
 import { createElectronBrowserCapability } from '../retainnote/server/capabilities/electron-browser.mjs';
 import { createPagesCapability } from '../retainnote/server/capabilities/pages.mjs';
+import { OpenPage } from '../retainnote/server/articles/open-page.mjs';
 import { createRetainNoteOps } from '../retainnote/ops/retainnote-ops.mjs';
 import { createRuntimeStatusCapability } from '../retainnote/server/capabilities/runtime-status.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
@@ -374,7 +375,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			} else {
 				ai.parts.capabilities.register(createBrowserCapability());
 			}
-			ai.parts.capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site })));
+			// The page the author has open, as the RetainNote's page says (an AI asks it by /pages/open).
+			const openPage = new OpenPage({ articles, blogRoot, articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory });
+			ai.parts.capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
 			ai.parts.capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
 			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
 			const unwatchPages = watcher.subscribe(() => semantic.schedule());
@@ -403,6 +406,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory,
 				programEnv,
 				articles,
+				openPage,
 				history,
 				templates,
 				files,

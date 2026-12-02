@@ -17,7 +17,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings }) {
+export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, openPage }) {
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -46,6 +46,13 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 		const slug = (await json())?.slug;
 		if (typeof slug !== 'string' || !slug) throw Object.assign(new Error(t('要说是哪个页面')), { statusCode: 400 });
 		return toReview.seen(slug);
+	});
+
+	// The page open now (and the lines selected in it), as the RetainNote's page says each time it changes: for an AI to
+	// ask (the control /pages/open, articles/open-page.mjs). Another device's too: the author is there.
+	api.put('/open-page', async ({ json, request }) => {
+		openPage?.set(await json(), { remote: Boolean(request.headers['x-retainnote-remote']) });
+		return { ok: true };
 	});
 
 	api.get('/articles', async () => {

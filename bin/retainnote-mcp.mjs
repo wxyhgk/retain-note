@@ -201,6 +201,7 @@ const INSTRUCTIONS = [
 	'「计算化学手记」博客的页面：每篇是 blog/<文件夹名>/index.md（普通 Markdown，开头 YAML 属性）。',
 	'页面可以挂在别的页面下面（属性 parent），组成一棵树；新建的都是草稿。',
 	'写作约定见 blog/AGENTS.md。改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
+	'作者现在在 RetainNote 里开着哪篇、选中了哪几行：control_read 读 /pages/open（作者说「当前」「这篇」时先读它，不要截屏去看）。',
 	'Agent API 另有 notes.create、notes.search、notes.get、notes.update；note:// URI 指向笔记。notes.create/update 必须带 idempotencyKey，重试同一请求时复用原 key。',
 ].join('\n');
 
@@ -218,7 +219,7 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':

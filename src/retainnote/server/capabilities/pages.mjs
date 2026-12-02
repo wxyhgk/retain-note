@@ -8,8 +8,13 @@ const MAX_TEXT = 50_000;
 const READS = ['page_tree', 'search_pages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history'];
 const WRITES = ['create_page', 'edit_page', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'publish_page', 'unpublish_page', 'commit_page'];
 
-export function createPagesCapability(articles, notesOps) {
+/**
+ * `openPage` (open-page.mjs): what the author has open now, a state to read (/pages/open), for an AI to know what
+ * 「当前」「这篇」 is without looking at the screen.
+ */
+export function createPagesCapability(articles, notesOps, openPage = null) {
 	const nodes = { '/pages/list': { action: 'list' }, '/pages/read': { action: 'read' } };
+	if (openPage) nodes['/pages/open'] = { read: 'open_page', schema: { type: 'object' }, select: (value) => value };
 	const actions = {};
 	if (notesOps) {
 		for (const name of [...READS, ...WRITES]) {
@@ -28,6 +33,14 @@ export function createPagesCapability(articles, notesOps) {
 		nodes,
 		operations: {
 			...actions,
+			...(openPage ? {
+				open_page: {
+					description: 'Read which note the author has open in RetainNote now: its slug, title, file path (relative to the notes\' blog/ folder) and the lines selected in it, if any. { open: false } when none is open.',
+					access: 'read',
+					inputSchema: { type: 'object', additionalProperties: false },
+					execute: () => openPage.read(),
+				},
+			} : {}),
 			list: {
 				description: 'Find accessible note titles and slugs by a search term.',
 				access: 'read',

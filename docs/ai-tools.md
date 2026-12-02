@@ -11,9 +11,9 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
-控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
+控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
 外部 Claude Code 等客户端需要在自己的 MCP 配置中登记 `bin/retainnote-mcp.mjs`（stdio，JSON-RPC 2.0）。使用完整路径可以从任意目录启动。登记后可在 Claude Code 里用 `/mcp` 查看。
 

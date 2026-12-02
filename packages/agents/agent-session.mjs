@@ -173,6 +173,11 @@ export class AgentSession {
 	#memoryTold = null;
 	/** Whether its agent has been told to cite the notes (PromptContext `cite`): once a session of the agent's, as the memory. */
 	#citeTold = false;
+	/**
+	 * The page open last told its agent (PromptContext `open`, its path), told again only when another is open (or one
+	 * after none), or to a session of the agent's begun anew; pi in this process has it in its system prompt each run.
+	 */
+	#openTold = null;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
 	/** Resolves once what the last turn changed is listed (#changed). */
@@ -588,6 +593,7 @@ export class AgentSession {
 				if (again && this.items.length) this.#forgot = true;
 				this.#memoryTold = null;
 				this.#citeTold = false;
+				this.#openTold = null;
 				const sessionBegan = beginStartupStage('session_new');
 				const made = await agent.request('session/new', { cwd: this.cwd, mcpServers: this.mcpServers });
 				this.#reportStartupTiming('session_new', sessionBegan, 'ok');
@@ -745,6 +751,12 @@ export class AgentSession {
 					if (told.cite && !this.#here) {
 						if (this.#citeTold) delete told.cite;
 						else this.#citeTold = true;
+					}
+					// The page open, likewise: told once, again when another is (or the same after none was).
+					if (!this.#here) {
+						const open = told.open?.path ?? null;
+						if (open && open === this.#openTold) delete told.open;
+						this.#openTold = open;
 					}
 					return this.#here
 						? this.#requestPrompt({ sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { retainnoteContext: this.tell.context(told, 'standing') } })

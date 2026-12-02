@@ -79,13 +79,15 @@
 
 ### 当前页面和选中内容的标签
 - **怎么用**：输入框第一行的「当前文章」标签跟着你打开的文章变；文章里选中了内容，还多一个「选中的内容」标签，点它跳回那几行。标签有两种样子：
-  - **没附上**（只是「你在看这篇」）：虚线框、字是灰的，前面一个 +。点一下附上（有选中的内容就连它一起）；它的 × 是先不显示这个标签，换一篇文章又出来。
-  - **附上了**（下一句发出时会带上）：实线框、底色深一点，前面是回形针；鼠标停在标题上说「发出时会带上这篇」，点标题打开文章。× 或点回形针取消附上，回到虚线的样子。选中的内容附上了也是实线。
+  - **没附上**（只是「你在看这篇」）：虚线框、字是灰的，前面一个 +。点一下附上（有选中的内容就连它一起）；它的 × 是先不显示这个标签，换一篇文章又出来。没附上也告诉 AI 你开着哪篇，只有标题和文件路径，不带正文和选中的内容：「作者正开着的页面：《标题》，文件 …（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）」。说「看看当前的」时 AI 自己去读这个文件，不用截屏去看。会话接得上的 AI 只在换了一篇时再说一次；pi 放在它的系统提示里。
+  - **附上了**（下一句发出时会带上）：实线框、底色深一点，前面是回形针；鼠标停在标题上说「发出时会带上这篇」，点标题打开文章。× 或点回形针取消附上，回到虚线的样子。选中的内容附上了也是实线。AI 收到的是「当前打开的文章：…」、它的写作要求，选中的那几行原文；不再另说「正开着的页面」。
   - 附上的是 `state.note`（和「问这篇」是同一个）：发出去以后清掉，标签回到虚线；发不出去时连附上的一起放回来。读屏和测试看回形针按钮「附上「标题」」的 `aria-pressed`、标签的 `data-attached`。
   - 文章已经附上、之后又选了内容：标签旁边多一个回形针按钮「附上选中的内容」。
   - 单独的 AI 窗口里一样：点标签附上 RetainNote 里开着的那篇（窗口不知道那边选中了什么，只附文章）。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`ArticleChip`、`SelectionChip`）、`src/retainnote/ai/panel/panel-state.ts`（`attachCurrentContext`、`leaveOutArticle`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`）、`src/retainnote/windows/window-main.ts`（`attachCurrentContext`）、`src/retainnote/ai/ai-panel.css`（`.ai-article-chip`）
-- **测试**：`tests/e2e/ai-attached-chip.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+  - AI 也能自己问：控制树的 `/pages/open`（`control_read`）是作者现在开着的那篇和选中的行，页面换文章、改选中时告诉服务器（别的设备上开的也算，最后说的为准）。
+  - 群聊没有这一行：群聊只收文字，附上了才带上标题。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`ArticleChip`、`SelectionChip`）、`src/retainnote/ai/panel/panel-state.ts`（`attachCurrentContext`、`leaveOutArticle`；发出时的 `open`）、`src/retainnote/wiring/ai-chat.ts`（`askNote`、`reportOpen`）、`src/retainnote/windows/window-main.ts`（`attachCurrentContext`）、`src/retainnote/ai/ai-panel.css`（`.ai-article-chip`）；告诉 AI 的那一行在 `src/retainnote/server/ai/retainnote-agents.mjs`（`contextBlock`）、`packages/agents/telling.mjs`（`openSaid`），只说一次在 `packages/agents/agent-session.mjs`（`#openTold`）；`/pages/open` 在 `src/retainnote/server/articles/open-page.mjs`、`src/retainnote/server/capabilities/pages.mjs`
+- **测试**：`tests/e2e/ai-attached-chip.spec.ts`、`tests/e2e/ai-open-page.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`src/retainnote/server/ai/retainnote-agents.test.mjs`、`packages/agents/test/telling.test.mjs`、`src/retainnote/server/articles/open-page.test.mjs`
 
 ### 从文章边上把块拖给 AI
 - **怎么用**：在文章里选中几块，从左边的把手拖到 AI 面板上，就作为选中的内容交给 AI。

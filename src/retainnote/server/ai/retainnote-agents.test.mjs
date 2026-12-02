@@ -69,6 +69,33 @@ test('for pi (its system prompt changed only where it differs): where the author
 	assert.doesNotMatch(withContext('总结', { ...where, selection: { ...where.selection, words: 'H₂O₂ 的步数' } }, 'message'), /其中用户选中的/u);
 });
 
+test('the page open but not given (its chip not clicked): told which it is, by title and file, not its words; given, not twice', () => {
+	const open = { slug: 'method', title: '方法', path: 'method/index.md' };
+	// Only open: one line, standing (pi has it in its system prompt), with the 《》 convention.
+	const only = withContext('看看当前的两个结构', { open });
+	assert.equal(only, [
+		'看看当前的两个结构',
+		'',
+		'<retainnote-context>',
+		'（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）',
+		'作者正开着的页面：《方法》，文件 method/index.md（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）',
+		'回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接',
+		'</retainnote-context>',
+	].join('\n'));
+	assert.match(contextBlock({ open }, 'standing'), /作者正开着的页面：《方法》/u);
+	assert.equal(contextBlock({ open }, 'message'), '');
+	// Given (attached), the same page: the article line as before, not the open one too.
+	const given = withContext('看看', { article: { ...open, brief: null }, open, selection: { start: 3, end: 3, text: '一行' } });
+	assert.match(given, /当前打开的文章：《方法》，文件 method\/index\.md/u);
+	assert.match(given, /这句话选中的是《方法》/u);
+	assert.doesNotMatch(given, /作者正开着的页面/u);
+	// Another given than the one open: both.
+	const other = withContext('对比一下', { article: { title: '结果', slug: 'result', path: 'result/index.md', brief: null }, open });
+	assert.match(other, /当前打开的文章：《结果》[\s\S]*作者正开着的页面：《方法》/u);
+	// Neither: nothing told.
+	assert.equal(withContext('你好', {}), '你好');
+});
+
 test('what the widgets in the answers told of themselves (note.tell) goes with what is said next, each by its title', () => {
 	const widgets = [{ title: '参数', state: '{"a":7}' }, { title: '', state: 'null' }];
 	const told = withContext('用 a=7 重算', { widgets }, 'message');
