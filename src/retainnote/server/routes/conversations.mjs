@@ -7,7 +7,7 @@ import { InlineAi } from '@blog/agents/inline-ai.mjs';
 import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { accountsLoggedIn } from '../ai/panel-models.mjs';
-import { isClaude, isPi } from '../ai/panel-conversations.mjs';
+import { isClaude, isCodex, isPi } from '../ai/panel-conversations.mjs';
 import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
@@ -40,7 +40,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('./index.mjs').RetainNote} retainnote
  */
 export function conversationRoutes(api, { blogRoot, conversations, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
-	const { used, agents, piModels, startOf, awake, billingOf } = panel;
+	const { used, agents, piModels, codexServices, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
 	api.get('/conversations', async () => {
@@ -49,7 +49,7 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 			// pi first, those turned on in 设置 › AI after it; which ones talk to the services of 设置 › AI (their
 			// models listed by service in the model menu).
 			// How each is paid for (同时问's 免费 / 按量 / 账号).
-			agents: await Promise.all(known.listed.map(async (agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : 'other', ...(billingOf ? { billing: await billingOf(agent).catch(() => null) } : {}) }))),
+			agents: await Promise.all(known.listed.map(async (agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : isCodex(agent) ? 'codex' : 'other', ...(billingOf ? { billing: await billingOf(agent).catch(() => null) } : {}) }))),
 			default: known.default,
 			conversations: await conversations.list(),
 		};
@@ -159,10 +159,11 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 		const session = await groupChats.create(members, maxRounds);
 		return reply(201, session.summary());
 	});
-	// Gone on with by another service (Claude Code's, pi's) or another agent: its agent started again for it, what
-	// was said kept (told to another agent where it is).
+	// Gone on with by another service (Claude Code's, pi's, Codex's: with its `model`) or another agent: its agent
+	// started again for it, what was said kept (told to another agent where it is). Codex's service is the
+	// conversation's own, and the one a new conversation of Codex begins on.
 	api.post('/conversations/:id/switch', async ({ params, json }) => {
-		const { agent: wanted, provider } = await json();
+		const { agent: wanted, provider, model } = await json();
 		const session = await conversations.find(params.id);
 		if (session.state === 'running' || session.state === 'starting') throw refuse(409, t('它还在做事：等它做完再换'));
 		const agent = (await agents()).find((candidate) => candidate.id === (typeof wanted === 'string' && wanted ? wanted : session.agent.id));
@@ -173,11 +174,15 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 				await panelModels.set({ provider });
 			} else if (isPi(agent)) {
 				await piModels.set({ provider });
+			} else if (isCodex(agent)) {
+				if (!(await codexServices.usable(provider))) throw refuse(404, t('没有这个 Codex 服务：在「设置 › AI › Codex」里加'));
+				await codexServices.use(provider);
 			}
 		}
+		const codex = isCodex(agent) ? { service: typeof provider === 'string' && provider ? provider : null, model: typeof model === 'string' && model ? model : null } : {};
 		session.sleep();
 		if (agent.id !== session.agent.id) session.handTo(agent);
-		return (await awake(params.id)).summary();
+		return (await awake(params.id, codex)).summary();
 	});
 	/**
 	 * The page's account of where the author is, made the agent's: each article by its file from blog/, as it is there,
@@ -404,6 +409,9 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.post('/conversations/:id/options', async ({ params, json }) => {
 		const { configId, value } = await json();
 		if (typeof configId !== 'string' || (typeof value !== 'string' && typeof value !== 'boolean')) throw refuse(400, t('要给出选项和它的值'));
+		// Codex on a service of its own: another of its models, Codex started again with it.
+		const restarted = await panel.chooseModel?.(params.id, configId, value);
+		if (restarted) return restarted.summary();
 		return (await awake(params.id)).configure(configId, value);
 	});
 	// A conversation of the AI tab opened as a page (问答为主): its page made if it has none yet.
@@ -459,6 +467,13 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	api.put('/panel-models', async ({ json }) => panelModels.set(await json()));
 	api.post('/panel-models/check', () => panelModels.check());
 	api.get('/panel-models/accounts', () => accountsLoggedIn(conversations.binFolder));
+	// Codex's: its services (the key of each kept here, never shown), each tried as Codex talks to it (its Responses API)
+	// before it is saved; one let go; the one a new conversation begins on.
+	api.get('/panel-models/codex', () => codexServices.shown());
+	api.post('/panel-models/codex', async ({ json }) => codexServices.save(await json()));
+	api.post('/panel-models/codex/check', async ({ json }) => codexServices.check(await json()));
+	api.post('/panel-models/codex/use', async ({ json }) => codexServices.use((await json()).id));
+	api.post('/panel-models/codex/:id/delete', ({ params }) => codexServices.remove(params.id));
 	// pi's: the service and its key; tried with a word, its models listed.
 	api.get('/panel-models/pi', () => piModels.shown());
 	api.put('/panel-models/pi', async ({ json }) => piModels.set(await json()));

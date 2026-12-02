@@ -26,7 +26,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/ai/panel-models.test.mjs`
 
 ### Codex
-- **怎么用**：在「设置 › AI」左边它那一行打开，用 ChatGPT 账号登录后就能在面板里用。
+- **怎么用**：在「设置 › AI」左边它那一行打开，用 ChatGPT 账号登录后就能在面板里用；也可以接别家支持 OpenAI Responses 接口的服务（见下面「Codex 接哪几家服务」）。
 - **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`codex` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
 - **测试**：`tests/e2e/settings.spec.ts`
 
@@ -76,6 +76,15 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ClaudeCodeSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 设置 › AI: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
 
+### Codex 接哪几家服务
+- **怎么用**：左边选 Codex，ChatGPT 账号那张卡片下面是「用哪家服务」：第一行是「Codex 自己的设置」（ChatGPT 账号，或者 `~/.codex` 里设的，RetainNote 什么都不改），下面是自己加的服务，可以加好几家。「加一个服务」：选一种（OpenAI API key、OpenRouter、其他地址），填名字、接口地址、key、默认模型（可留空）。「检查」先 `GET {地址}/models` 列出它的模型，再像 Codex 那样 `POST {地址}/responses`（stream）问一句，不保存；「保存」也先这样试一遍，Codex 用得了才存，存下的就是新对话用的那家。这家没有 Responses 接口（比如只有 chat completions）时直说「这家服务不支持 Responses 接口，Codex 用不了」，不会等到对话里才出错；只会整段回答、不会 stream 的也直说。每行有「改」「删掉」（先问）和「新对话用它」。
+  - **每个对话用哪家**：AI 面板的模型菜单里，Codex 的模型按服务列：这个对话那家的模型、别家的模型（后面灰字写着是哪家）、「Codex 自己的设置」的默认模型。选别家的，同一个对话换到那家接着说；新对话用上次用的那家。对话标题旁边写着它用的是哪家（Codex 自己的设置不写），模型按钮的提示里也有。用哪家跟着对话存（对话记录的 `serviceId`），重新打开、RetainNote 重启后还是那家；两个对话可以同时用两家（每个对话各有自己的 Codex 程序）。那家被删了，对话会说「已经删掉了：在模型菜单里换一个」，不会悄悄换到别家。
+  - **模型**：别家的模型是保存时它列出的（`/models`，去掉向量、语音、画图这些）加上填的默认模型，不是 Codex 自带的 OpenAI 模型列表。Codex 只认自己的模型，所以在同一家里换模型时 RetainNote 用新模型重新起 Codex，接着原来的会话（Codex 会提示会话是用别的模型开始的）。
+  - **怎么交给 Codex**：用 codex-acp 的环境变量：`CODEX_CONFIG` 里放一个 RetainNote 自己的 model provider（`retainnote`：名字、`base_url`、`wire_api = "responses"`、`env_key`）和模型，`MODEL_PROVIDER=retainnote` 选它，key 只在 `RETAINNOTE_CODEX_API_KEY` 这个环境变量里，不写进任何文件，不碰 `~/.codex/config.toml` 和 Codex 的登录。没用 ACP 的 `providers/set`：它只能改 OpenAI 那一个 provider，key 要放进请求头，菜单也只按 Codex 自己的模型过滤。
+  - 用别家的服务时「同时问」等地方把 Codex 标成「按量」（看新对话用的那家）。Codex 对 OpenAI 以外的模型会提示「Model metadata … not found」，那是 Codex 自己的话。
+- **代码**：`src/retainnote/server/ai/codex-services.mjs`（`CodexServices`：`check`、`save`、`start`）；`src/retainnote/server/ai/panel-conversations.mjs`（`serviceOf`、`awake`、`chooseModel`）；`src/retainnote/server/routes/conversations.mjs`（`/panel-models/codex*`、`/switch` 的 `model`）；`src/retainnote/shell/dialogs/CodexSettings.tsx`；`src/retainnote/ai/panel/model-choice.ts`、`ModelMenu.tsx`；`src/retainnote/server/ai/model-presets.json`（`codex`）；`packages/agents/agent-session.mjs`（`models.choices`、记录里的 `serviceId`）
+- **测试**：`src/retainnote/server/ai/codex-services.test.mjs`（本机的假 Responses 服务：`tests/e2e/fake-agents/fake-responses.mjs`）；`packages/agents/test/agent-sessions.test.mjs`（「a conversation on a service of its own」）；`tests/e2e/codex-services.spec.ts`（Codex 替身 `tests/e2e/fake-agents/codex-acp` 真的去问那家服务）
+
 ### Claude、ChatGPT 账号登录
 - **怎么用**：Claude Code、Codex 的设置里显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。两边底下各有一句「用 ChatGPT 的订阅？去 Codex 登录」「用 Claude 的订阅？去 Claude Code 登录」，一点就换过去。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`；`src/retainnote/shell/dialogs/models-parts.tsx`（`Account`）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
@@ -84,7 +93,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ### key 只存在这台电脑上
 - **怎么用**：填的 key 存在本机的设置文件里，不进 git；页面只知道「已保存」，从不显示回来。不改就留空。
 - **代码**：`src/retainnote/server/ai/panel-models.mjs`；`src/retainnote/server/ai/ai-settings.mjs`
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`tests/e2e/codex-services.spec.ts`；`src/retainnote/server/ai/codex-services.test.mjs`；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
 
 ## 打开、关掉、接入更多 AI
 
@@ -128,7 +137,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ## 选模型和思考强度
 
 ### 模型菜单
-- **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。
+- **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。Codex 的模型后面灰字写着是哪家服务（见「Codex 接哪几家服务」）。
   - 厂商按**模型的制造商**认，不按转发它的网关：`cloudflare-ai-gateway/Muse Spark` 是 Meta 的，`openrouter/meta-llama/…` 是 Meta 的，`opencode/…-free` 看后面的模型名（mimo 是小米、nemotron 是 NVIDIA）；模型名认不出时才看前面的网关（`cloudflare-ai-gateway/Beam` 归 Cloudflare），都认不出（Big Pickle、Ember 1）归「其他」，显示方块。图标是 lobe-icons 的（`ai/logos/logos.ts`，五十多家）。
   - 名字里带网关的（OpenCode 的 `cloudflare-ai-gateway/Muse Spark`），菜单里只写模型名，网关写在后面、灰一点、太长时先截它；网关就是它所在的那组时不写。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；认厂商、模型名 `src/retainnote/ai/panel/model-vendors.ts`（`VENDORS`、`vendorOf`、`modelName`）；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
@@ -140,7 +149,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「a starred model is first in it」）
 
 ### 换模型或换 AI，接着同一个对话
-- **怎么用**：在模型菜单里选另一家服务或另一个 AI，同一个对话由它接着说；新 AI 会拿到之前对话的要点。菜单底下「程序」也能换 AI。
+- **怎么用**：在模型菜单里选另一家服务或另一个 AI，同一个对话由它接着说；新 AI 会拿到之前对话的要点。菜单底下「程序」也能换 AI。Codex 换的服务只算这个对话的（别的对话不变），也成了新对话默认用的那家。
 - **代码**：`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/switch`）；`packages/agents/handoff.mjs`（`handoffOf`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「another service or AI goes on with the same conversation」）；`packages/agents/test/handoff.test.mjs`
 

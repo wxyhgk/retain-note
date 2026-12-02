@@ -117,7 +117,16 @@ const PROSE_SAMPLE = [
 	'',
 	'最后一段，收尾。**结论**：排版好了，读起来就顺。',
 ].join('\n');
-const MODELS = asDsh
+// As Codex (fake-agents/codex-acp): OpenAI's models, and the one its config names (CODEX_CONFIG, a service of
+// RetainNote's: server/ai/codex-services.mjs) when that is not one of them; a model it does not know refused, as
+// codex-acp refuses it. Told anything with a service given (MODEL_PROVIDER), it asks the service's Responses API, as
+// Codex does, and says what came back.
+const asCodex = process.env.FAKE_ACP_AS === 'codex';
+const codexConfig = asCodex && process.env.CODEX_CONFIG ? JSON.parse(process.env.CODEX_CONFIG) : null;
+const CODEX_MODELS = [{ value: 'gpt-5.5', name: 'GPT-5.5' }, { value: 'gpt-5.4-mini', name: 'GPT-5.4-Mini' }];
+const MODELS = asCodex
+	? [...(codexConfig?.model && !CODEX_MODELS.some((model) => model.value === codexConfig.model) ? [{ value: codexConfig.model, name: codexConfig.model }] : []), ...CODEX_MODELS]
+	: asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
 	: asOpenCode
 		? [{ value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }, ...OPENCODE_MORE]
@@ -218,6 +227,7 @@ const app = agent({ name: 'fake' })
 		return { configOptions: options() };
 	})
 	.onRequest('session/set_config_option', ({ params }) => {
+		if (asCodex && params.configId === 'model' && !MODELS.some((model) => model.value === params.value)) throw RequestError.invalidParams();
 		state[params.configId] = params.value;
 		return { configOptions: options() };
 	})
@@ -244,6 +254,19 @@ const app = agent({ name: 'fake' })
 		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
 		if (said.includes('退出')) process.exit(3);
+		if (asCodex && process.env.MODEL_PROVIDER) {
+			const provider = codexConfig.model_providers[process.env.MODEL_PROVIDER];
+			const key = provider.env_key ? process.env[provider.env_key] : '';
+			const asked = await fetch(`${provider.base_url}/responses`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+				body: JSON.stringify({ model: state.model, input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: said }] }], stream: true, store: false }),
+			});
+			const body = await asked.text();
+			const answered = body.split('\n').filter((line) => line.startsWith('data:')).map((line) => JSON.parse(line.slice(5))).filter((event) => event.type === 'response.output_text.delta').map((event) => event.delta).join('');
+			await words('agent_message_chunk', asked.ok ? `${provider.name} 回答：${answered}` : `${provider.name} 出错：${asked.status}`);
+			return { stopReason: 'end_turn' };
+		}
 		// 「派给 pi：…」: by the RetainNote MCP (as Claude Code would), the task delegated, waited for, what it said told.
 		const handOff = /派给 ([a-z0-9._-]+)：([^\n]+)/u.exec(said);
 		if (handOff) {

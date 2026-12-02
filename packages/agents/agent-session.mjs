@@ -239,6 +239,8 @@ export class AgentSession {
 		session.created = record.created;
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
+		// The service it ran on (its name and id): woken on it again where the AI's services are each conversation's (Codex's).
+		if (typeof record.serviceId === 'string' && record.serviceId) session.models = { id: record.serviceId, name: record.service ?? record.serviceId };
 		// What was going when it was left (the RetainNote closed or gone mid-turn) is not going now.
 		session.#transcript.reset(keptItems(record.items));
 		session.#acpId = record.acpSessionId ?? null;
@@ -342,6 +344,7 @@ export class AgentSession {
 			created: this.created,
 			updated: this.updated,
 			service: this.models?.name ?? null,
+			...(this.models?.id ? { serviceId: this.models.id } : {}),
 			shellSandbox: this.shellSandbox,
 			configOptions: this.configOptions,
 			items,
@@ -466,13 +469,16 @@ export class AgentSession {
 
 	/**
 	 * Its options as the page shows them: on another service, the models are that service's (Claude Code's tiers are
-	 * all it was told of: the main model for the default, opus and sonnet, the fast one for haiku), not Claude's.
+	 * all it was told of: the main model for the default, opus and sonnet, the fast one for haiku; `choices`: the models
+	 * a service offers, as Codex's are given), not the AI's own.
 	 */
 	#shownOptions() {
-		if (!this.models || (!this.models.main && !this.models.provider)) return this.configOptions;
-		const { main, fast, provider, providers = [provider] } = this.models;
+		if (!this.models || (!this.models.main && !this.models.provider && !this.models.choices)) return this.configOptions;
+		const { main, fast, provider, providers = [provider], choices } = this.models;
 		return this.configOptions.map((option) => {
 			if (option.category !== 'model' || option.type !== 'select') return option;
+			// The service's own models (Codex's on a service of its own): those it offers, in place of the AI's.
+			if (Array.isArray(choices)) return { ...option, options: choices };
 			if (provider) return { ...option, options: modelChoices(option).filter((choice) => providers.some((id) => ofProvider(choice.value, id))) };
 			const options = [{ value: 'default', name: main }, ...(fast && fast !== main ? [{ value: 'haiku', name: t('{fast}（快）', { fast }) }] : [])];
 			return { ...option, options, currentValue: option.currentValue === 'haiku' && options.length > 1 ? 'haiku' : 'default' };

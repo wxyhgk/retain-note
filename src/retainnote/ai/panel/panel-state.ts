@@ -236,7 +236,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		saved(agent, name) {
 			// What was saved is for conversations begun from now on: one begun with that AI, with it.
 			if (get().agent === agent) beginAfresh();
-			host.toast(name ? t('AI 面板的 {agent} 改用「{name}」', { agent: agent === 'pi' ? 'pi' : 'Claude Code', name }) : t('已保存'));
+			host.toast(name ? t('AI 面板的 {agent} 改用「{name}」', { agent: agent === 'pi' ? 'pi' : agent === 'codex' ? 'Codex' : 'Claude Code', name }) : t('已保存'));
 		},
 		connected(agent, name, said) {
 			takeUp(agent, said ?? t('已登录{name}：AI 面板现在用它', { name }));
