@@ -42,9 +42,9 @@ export function relativeTo(conversation: Conversation | null, path: string): str
 }
 
 /** A quiet action under something said: its icon, named for those who cannot see it. */
-export function Act({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick(): void }) {
+export function Act({ icon: Icon, label, onClick, ...attrs }: { icon: LucideIcon; label: string; onClick(): void; 'data-ui-id'?: string }) {
 	return (
-		<button type="button" aria-label={label} title={label} onClick={onClick}>
+		<button type="button" aria-label={label} title={label} onClick={onClick} {...attrs}>
 			<Icon aria-hidden />
 		</button>
 	);

@@ -228,7 +228,13 @@ export type ConversationItem =
 	 * as it came (the host's, not the author's words): `notice` its kind (job, ai-done…), what it is about (another
 	 * conversation, a page); `told` once its AI has been told of it (with what was said next).
 	 */
-	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; told?: boolean };
+	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; told?: boolean }
+	/**
+	 * A 改装 (mod: a change to the RetainNote itself, src/retainnote/server/mods/) the AI made or undid (the host's, after
+	 * its tool): which mod, its version now and the one before (null: none, it was made), the files changed; `undone`
+	 * once put back (撤销).
+	 */
+	| { kind: 'mod-change'; id: string; mod: string; action: 'write' | 'undo'; version: number; before: number | null; files: Array<{ path: string; status: 'added' | 'changed' | 'deleted' }>; note?: string; undone?: true };
 
 /**
  * A turn, kept with what the author said to begin it (AgentSession, @blog/agents/agent-session.mjs): when it began and

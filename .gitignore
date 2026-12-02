@@ -32,6 +32,8 @@ playwright-report/
 .*-local.json
 # what the RetainNote builds for itself (the server's address, RetainMol's page, checkpoints of apps)
 .*-cache/
+# 改装: the RetainNote's own changes to itself, by its AI or by hand (src/retainnote/server/mods/), each a version there
+/.retainnote-mods/
 # where a project app is on this machine (apps/<名字>/app.local.json)
 apps/*/app.local.json
 

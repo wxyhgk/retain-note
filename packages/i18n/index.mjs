@@ -57,12 +57,24 @@ export function matchLocale(wanted) {
 	return SOURCE_LOCALE;
 }
 
+/** @type {ReadonlyMap<string, string> | null} */
+let overrides = null;
+
+/**
+ * Words said instead of the RetainNote's own, in the page, whatever the language (a 改装's `ctx.ui.text`): by the Chinese
+ * the code writes. None (an empty map, null): as written.
+ * @param {ReadonlyMap<string, string> | null} words
+ */
+export function setTextOverrides(words) {
+	overrides = words && words.size ? words : null;
+}
+
 /**
  * `source` (the Chinese written in the code) in the language now, its `{name}`s given by `params`; a `{name}` not in
  * `params` (a command's `{prompt}`) is left as it is.
  */
 export function t(source, params) {
-	const text = locales.get(locale())?.messages[source] || source;
+	const text = overrides?.get(source) ?? (locales.get(locale())?.messages[source] || source);
 	if (!params) return text;
 	return text.replace(/\{(\w+)\}/gu, (whole, name) => (Object.hasOwn(params, name) ? String(params[name]) : whole));
 }

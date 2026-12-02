@@ -57,6 +57,25 @@ export function watchApps(onChange: (id: string) => void): () => void {
 	return () => news().removeEventListener('app-changed', heard as EventListener);
 }
 
+/** Listens for 改装 changed, turned on or off (`mods`: their names), and for the line back after a loss (missed: all). */
+export function watchMods(onChange: (names: string[]) => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			const { names } = JSON.parse(event.data) as { names?: unknown };
+			onChange(Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []);
+		} catch {
+			// Not news of the mods.
+		}
+	};
+	const again = () => onChange([]);
+	news().addEventListener('mods', heard as EventListener);
+	news().addEventListener('open', again);
+	return () => {
+		news().removeEventListener('mods', heard as EventListener);
+		news().removeEventListener('open', again);
+	};
+}
+
 /** Listens for how far 按意思搜's indexing is (`semantic-index`: off, idle, or `done` of `total` sources). */
 export function watchSemanticIndex(onProgress: (progress: SemanticProgress) => void): () => void {
 	const heard = (event: MessageEvent) => {

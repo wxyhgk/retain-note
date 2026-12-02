@@ -12,6 +12,7 @@
 | `retainnote.ts` | RetainNote：`ctx.retainnote`、`ctx.molecules`（分子编辑器接缝）、`ctx.sheetTabs`（弹窗页签插槽）、事件；`provideRetainNote`（各服务，也包括 `theme.ts`、`ui.ts` 的）、`retainnotePluginList` |
 | `theme.ts` | 外观：`ctx.theme`（设计变量 `DESIGN_TOKENS`，只认清单里的名字）、`ctx.styles`（插件自己的 CSS） |
 | `ui.ts` | RetainNote 界面：`ctx.panels`（右栏页签）、`ctx.commands`（命令：快捷键、斜杠菜单、⋯ 菜单、左栏；`RESERVED_KEYS` 是不给插件的键）。RetainNote 在 `src/retainnote/plugin-ui.ts` 和 `panels/side-panel.ts` 画它们 |
+| `slots.ts`、`slots-list.mjs` | 界面上的位置：`ctx.ui`（`add`、`replace`、`hide`、`text`；插件和改装用），位置和 RetainNote 自己的 id 的清单。RetainNote 在 `src/retainnote/slots/` 画它们 |
 | `server.d.mts` | 开发服务器上的 `ctx.server` 是什么 |
 | `testing.mjs` | 测试用：`buildBlocks(...插件)` |
 

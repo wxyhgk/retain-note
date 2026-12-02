@@ -196,7 +196,8 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 			forwardConsole: false,
 			// The articles, the conversations, the repositories: the RetainNote follows them itself (blog-watcher.mjs), they are
 			// no module of its; what the blog builds is the blog's.
-			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**'] },
+			// 改装 (.retainnote-mods/) are no module of Vite's either: the server follows them (mods.mjs), the page imports them compiled.
+			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**', '**/.retainnote-mods/**'] },
 		},
 		// Dev mode crawls the UI tree for optimized dependencies. The built client bundle has no such requests.
 		optimizeDeps: clientOptimizeDeps(client),

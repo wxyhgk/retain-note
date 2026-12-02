@@ -43,6 +43,8 @@ import { createPagesCapability } from '../retainnote/server/capabilities/pages.m
 import { OpenPage } from '../retainnote/server/articles/open-page.mjs';
 import { createRetainNoteOps } from '../retainnote/ops/retainnote-ops.mjs';
 import { createRuntimeStatusCapability } from '../retainnote/server/capabilities/runtime-status.mjs';
+import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
+import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
@@ -379,6 +381,12 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const openPage = new OpenPage({ articles, blogRoot, articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory });
 			ai.parts.capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
 			ai.parts.capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
+			// 改装: changes to the RetainNote itself (by an AI of its panel, or by hand), kept beside its code, out of git
+			// (RETAINNOTE_MODS_DIR elsewhere: the browser tests' are their own root's); each change a version, undoable.
+			const mods = new Mods({ root: modsRoot(server.config.root), warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			ai.parts.capabilities.register(createModsCapability({ mods }));
+			const unfollowMods = mods.follow();
+			server.httpServer?.on('close', () => void unfollowMods.then((stop) => stop()));
 			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
 			const unwatchPages = watcher.subscribe(() => semantic.schedule());
 			let chatsWatcher = null;
@@ -444,6 +452,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				repositories,
 				remote,
 				semantic,
+				mods,
 			});
 
 			server.middlewares.use(async (request, response, next) => {

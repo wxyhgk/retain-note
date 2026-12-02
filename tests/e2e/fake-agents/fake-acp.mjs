@@ -5,7 +5,8 @@
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost;
 // told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
-// (get_delegation_status) and says what came back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
+// (get_delegation_status) and says what came back; told 「改装工具 mods_write <base64 JSON>」, it calls that tool of the
+// RetainNote MCP (改装) and says what it gave back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -139,10 +140,10 @@ const recordSession = (method, { cwd, mcpServers }) => {
 };
 
 /**
- * The RetainNote MCP it was given (session/new's mcpServers), started as an agent starts it: `task` delegated to
- * `agentId`, waited for (a paid AI waits for the author's yes), what it said back.
+ * The RetainNote MCP it was given (session/new's mcpServers), started as an agent starts it, for `work(call)`: `call(name,
+ * args)` calls one of its tools (its result; an error thrown with its message).
  */
-async function delegateByMcp(agentId, task) {
+async function withMcp(work) {
 	const server = (state.mcpServers ?? []).find((entry) => entry.name === 'retainnote');
 	if (!server) throw new Error('没有 RetainNote MCP');
 	const child = spawn(server.command, server.args, { env: { ...process.env, ...Object.fromEntries((server.env ?? []).map(({ name, value }) => [name, value])) }, stdio: ['pipe', 'pipe', 'inherit'] });
@@ -173,8 +174,17 @@ async function delegateByMcp(agentId, task) {
 	};
 	try {
 		await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
-		const { result } = await ask('tools/list');
-		if (!result.tools.some((tool) => tool.name === 'delegate_to_agent')) throw new Error('没有 delegate_to_agent 工具');
+		call.tools = (await ask('tools/list')).result.tools;
+		return await work(call);
+	} finally {
+		child.kill();
+	}
+}
+
+/** `task` delegated to `agentId` by the RetainNote MCP, waited for (a paid AI waits for the author's yes), what it said back. */
+function delegateByMcp(agentId, task) {
+	return withMcp(async (call) => {
+		if (!call.tools.some((tool) => tool.name === 'delegate_to_agent')) throw new Error('没有 delegate_to_agent 工具');
 		const started = await call('delegate_to_agent', { agentId, task, idempotencyKey: `fake-${process.pid}-${state.turns}` });
 		const taskId = started.structuredContent?.taskId;
 		for (let round = 0; round < 20 && !state.cancelled; round += 1) {
@@ -183,9 +193,7 @@ async function delegateByMcp(agentId, task) {
 			if (['completed', 'failed', 'cancelled', 'interrupted'].includes(record.status)) return record.status === 'completed' ? `子 AI 说：${record.result}` : `子 AI ${record.status}：${record.error ?? ''}`;
 		}
 		throw new Error('等太久了');
-	} finally {
-		child.kill();
-	}
+	});
 }
 
 const app = agent({ name: 'fake' })
@@ -244,6 +252,26 @@ const app = agent({ name: 'fake' })
 		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
 		if (said.includes('退出')) process.exit(3);
+		// 「改装工具 mods_write <base64 JSON>」: a mods tool called by the RetainNote MCP (as Claude Code would change the
+		// RetainNote itself), its arguments as given; what it gave back said (a change waits for the author's 允许).
+		const modding = /改装工具 (mods(?:\\?_[a-z]+)+) ([A-Za-z0-9+/=]+)/u.exec(said);
+		if (modding) {
+			const tool = modding[1].replaceAll('\\', '');
+			const args = JSON.parse(Buffer.from(modding[2], 'base64').toString('utf8'));
+			const callId = `mods-${state.turns}`;
+			await update({ sessionUpdate: 'tool_call', toolCallId: callId, title: `mcp__retainnote__${tool}`, kind: 'other', status: 'in_progress', rawInput: args });
+			let told = '';
+			try {
+				const result = await withMcp((call) => call(tool, args));
+				told = `改装工具回答：${JSON.stringify(result.structuredContent)}`;
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: JSON.stringify(result.structuredContent) } }] });
+			} catch (error) {
+				told = `改装工具失败：${error.message}`;
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'failed', content: [{ type: 'content', content: { type: 'text', text: error.message } }] });
+			}
+			await words('agent_message_chunk', told);
+			return { stopReason: 'end_turn' };
+		}
 		// 「派给 pi：…」: by the RetainNote MCP (as Claude Code would), the task delegated, waited for, what it said told.
 		const handOff = /派给 ([a-z0-9._-]+)：([^\n]+)/u.exec(said);
 		if (handOff) {

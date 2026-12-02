@@ -8,6 +8,7 @@ import { Switch } from '@retainnote/ui/switch';
 import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPluginEnabled, type PluginEntry } from '../../api/plugins';
 import { RuleExtensionSettings } from './RuleExtensionSettings';
 import { CapabilityGovernance } from './CapabilityGovernance';
+import { ModSettings, type ModsHost } from './ModSettings';
 import { errorText, Status } from './Frame';
 import { Fold, StateLine } from './settings-parts';
 
@@ -17,6 +18,8 @@ export type PluginsHost = {
 	info(id: string): { status: PluginStatus; description: string | null };
 	/** Takes it out of the RetainNote, or puts it in, at once. */
 	setEnabled(id: string, enabled: boolean): Promise<void>;
+	/** 改装 (mods.ts): the changes to the RetainNote itself, shown apart. */
+	mods?: ModsHost;
 };
 
 const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'retainnote.ts': 'RetainNote', 'server.mjs': t('开发服务器') };
@@ -121,6 +124,8 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 				{plugins?.length === 0 && <li className="px-3 py-3.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('plugins/ 里还没有插件')}</li>}
 			</ul>
 			<Status id="plugins-status" {...status} />
+			{/* 改装: the RetainNote's own changes (by its AI, or by hand), apart from the plugins of the code. */}
+			{host.mods && <ModSettings host={host.mods} />}
 			{/* What only some need: the AI's capability packages, the CSV rules an AI proposed, grants and their audit. */}
 			<Fold id="plugins-advanced" cards={['capability-packages', 'rule-extensions', 'capabilities']}>
 				<CapabilitySettings revision={capabilitiesRevision} />

@@ -114,8 +114,8 @@ export function startRetainNotePlugins(host: RetainNoteHost, off: string[] = [],
 	return started;
 }
 
-/** What the editor is made with when it draws an article: the plugins' blocks, the slash menu's commands. */
-function editorParts(): unknown[] {
+/** What the editor is made with when it draws an article: the plugins' (and mods') blocks, the slash menu's commands. */
+export function editorParts(): unknown[] {
 	return [...retainnoteBlocks(retainnotePlugins), ...(pluginCommands()?.list('slash') ?? [])];
 }
 
@@ -149,6 +149,14 @@ export function setRetainNotePluginEnabled(id: string, enabled: boolean): Promis
 	if (enabled) disabled.delete(id);
 	else disabled.add(id);
 	return reload({ announce: false });
+}
+
+/** The plugin a fiber is of (what it registered: the UI map's `plugin:<id>`); null for none of them. */
+export function pluginOfFiber(fiber: object): string | null {
+	// A fiber kept is Cordis' wrapper of the one its services see: the same by what it applies.
+	const callback = (fiber as { runtime?: { callback?: unknown } | null }).runtime?.callback;
+	for (const [id, entry] of loaded) if (entry.fiber === fiber || (callback && (entry.fiber as { runtime?: { callback?: unknown } } | null)?.runtime?.callback === callback)) return id;
+	return null;
 }
 
 /** How a plugin is doing in the RetainNote, and what it says it is (its retainnote.ts' `description`). */

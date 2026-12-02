@@ -1,0 +1,200 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+import { openRetainNote, openSettings, resetFixture } from './retainnote.ts';
+
+// 改装 (mods): the AI of the panel changes the RetainNote itself, here by the stand-in agent calling the RetainNote MCP's
+// mods tools (fake-agents/fake-acp.mjs's 「改装工具」), and by the same server API from the test. A mod adds 「存进笔记」
+// under each answer: it is there without the page loaded again; broken, its slot falls back to the RetainNote's own and
+// the error is told; undone, the version before is back; ?safe loads none; a built-in action hidden by its id; a word
+// changed. Run in Chromium (mods.spec.ts) and WebKit, the Mac app's (mods-webkit.spec.ts).
+
+const pane = (page: Page) => page.locator('#side-ai');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const actions = (page: Page) => pane(page).locator('.ai-answer [data-slot="ai.answer.actions"]');
+const saveButton = (page: Page) => actions(page).locator('[data-ui-id="save-note.save"]');
+
+/** The mod: a button under each answer, the steps of the mods tool drawn its own way. */
+const SAVE_NOTE = [
+	"import type {} from '@blog/kernel/retainnote.ts';",
+	"export const name = 'save-note';",
+	"export const description = '回答下面加「存进笔记」';",
+	"export const inject = ['ui', 'retainnote'];",
+	'export function apply(ctx: any) {',
+	"\tctx.ui.add('ai.answer.actions', { id: 'save-note.save', label: '存进笔记', icon: '⤓', run: ({ text }: { text: string }) => ctx.retainnote.toast('存进笔记：' + text.slice(0, 6)) });",
+	"\tctx.ui.replace('ai.step:mods_write', { draw(el: HTMLElement, step: { status: string }) { el.textContent = '改装工具画的：' + step.status; } });",
+	'}',
+	'',
+].join('\n');
+/** The same, broken: its button throws as it draws. */
+const BROKEN = SAVE_NOTE.replace("label: '存进笔记', icon: '⤓', run:", "label: '存进笔记', draw() { throw new Error('画坏了'); }, run:");
+/** Another: a built-in action hidden, words changed, a button by the input, an entry of the ⋯ menu. */
+const QUIET = [
+	"export const name = 'quiet';",
+	"export const inject = ['ui', 'retainnote'];",
+	'export function apply(ctx: any) {',
+	"\tctx.ui.hide('ai.answer.fork');",
+	"\tctx.ui.text('复制', '拷贝');",
+	"\tctx.ui.add('ai.composer.buttons', { id: 'quiet.hello', label: '打招呼', run: () => ctx.retainnote.toast('你好') });",
+	"\tctx.ui.add('ai.panel.menu', { id: 'quiet.menu', label: '改装的菜单项', run: () => ctx.retainnote.toast('菜单项') });",
+	'}',
+	'',
+].join('\n');
+
+async function openAi(page: Page, address = ''): Promise<void> {
+	if (address) {
+		await page.goto(address);
+		await expect(page.locator('#crepe-editor .milkdown .ProseMirror')).toBeVisible();
+	} else await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+}
+
+async function tell(page: Page, text: string): Promise<void> {
+	await input(page).fill(text);
+	await input(page).press('Enter');
+}
+
+/** A mods tool, called by the stand-in agent through the RetainNote MCP. */
+const toolCall = (tool: string, args: unknown) => `改装工具 ${tool} ${Buffer.from(JSON.stringify(args), 'utf8').toString('base64')}`;
+
+async function write(request: APIRequestContext, name: string, files: Record<string, string | null>) {
+	const response = await request.put(`/api/retainnote/mods/${name}`, { data: { files } });
+	expect(response.status()).toBe(200);
+	return response.json();
+}
+
+async function modOf(request: APIRequestContext, name: string) {
+	const { mods } = await (await request.get('/api/retainnote/mods')).json();
+	return mods.find((mod: { name: string }) => mod.name === name) ?? null;
+}
+
+/** The mods the tests made taken away (each its version 0). */
+async function clear(request: APIRequestContext): Promise<void> {
+	const { mods } = await (await request.get('/api/retainnote/mods')).json();
+	for (const mod of mods) await request.post(`/api/retainnote/mods/${mod.name}/undo`, { data: { version: 0 } });
+}
+
+export function modsTests(): void {
+	test.beforeEach(async ({ request }) => {
+		resetFixture();
+		await clear(request);
+	});
+	test.afterEach(async ({ request }) => clear(request));
+
+	test('the AI writes a mod through the MCP: asked first, put in at once, told how it loaded, a card with 撤销', async ({ page, request }) => {
+		await openAi(page);
+		await tell(page, toolCall('mods_write', { name: 'save-note', files: { 'retainnote.ts': SAVE_NOTE }, note: '回答下面加「存进笔记」' }));
+		// Asked of the author first, in the conversation, as a leave.
+		const asked = pane(page).locator('.ai-permission').last();
+		await expect(asked).toContainText('改装 save-note：写 retainnote.ts');
+		expect(await modOf(request, 'save-note')).toBeNull();
+		await asked.getByRole('button', { name: '允许', exact: true }).click();
+
+		// Its card: which mod, what changed, its version; and the answer the tool gave, the page's load in it.
+		const card = pane(page).locator('.ai-mod-change[data-mod="save-note"]');
+		await expect(card).toContainText('新建了改装 save-note');
+		await expect(card).toContainText('第 1 版');
+		await expect(card.locator('.ai-mod-change-path')).toHaveText(['retainnote.ts']);
+		await expect(pane(page).locator('.ai-message').last()).toContainText('"state":"active"');
+		// Put in without the page loaded again: under the answer, among the RetainNote's own, by their ids.
+		await expect(saveButton(page).last()).toBeVisible();
+		expect(await actions(page).last().locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.insert', 'ai.answer.copy', 'ai.answer.fork', 'ai.answer.opinion', 'save-note.save', 'ai.answer.details']);
+		await saveButton(page).last().click();
+		await expect(page.locator('.retainnote-toast', { hasText: '存进笔记：改装工具回答' })).toBeVisible();
+		// The tool's step, drawn by the mod (`ai.step:mods_write`), once the turn is opened.
+		await pane(page).locator('.activity-capsule-label').last().click();
+		await expect(pane(page).locator('.ai-mod-step[data-tool="mods_write"]').last()).toHaveText('改装工具画的：succeeded');
+
+		// The UI map an AI reads: the slots on screen, their items and whose.
+		const slotOnMap = async (name: string) => {
+			const map = await (await request.post('/api/retainnote/control-tree/read', { data: { path: '/mods/ui-map' } })).json();
+			return map.slots.find((slot: { slot: string }) => slot.slot === name)?.items ?? [];
+		};
+		await expect.poll(() => slotOnMap('ai.answer.actions')).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'save-note.save', by: 'mod:save-note', state: 'shown' }), expect.objectContaining({ id: 'ai.answer.copy', by: 'retainnote' })]));
+		await expect.poll(() => slotOnMap('ai.step')).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'ai.step:mods_write', state: 'replaced', replacedBy: 'mod:save-note' })]));
+
+		// 撤销 on the card: the mod as before it was made (none), the button gone.
+		await card.getByRole('button', { name: '撤销' }).click();
+		await expect(card).toContainText('已撤销');
+		await expect(saveButton(page)).toHaveCount(0);
+		expect(await modOf(request, 'save-note')).toBeNull();
+	});
+
+	test('broken, the slot falls back and the error is told; undone, the version before is back; ?safe loads none', async ({ page, request }) => {
+		await openAi(page);
+		await tell(page, '整段 先说一句');
+		await expect(actions(page)).toHaveCount(1);
+		await write(request, 'save-note', { 'retainnote.ts': SAVE_NOTE });
+		await expect(saveButton(page)).toBeVisible();
+		await expect.poll(async () => (await modOf(request, 'save-note'))?.page?.state).toBe('active');
+
+		// Broken as it draws: the button gone, the rest of the row (and the panel) as it was, why told.
+		await write(request, 'save-note', { 'retainnote.ts': BROKEN });
+		await expect(page.locator('.retainnote-toast', { hasText: '改装 save-note 出错，已关掉它' })).toBeVisible();
+		await expect(saveButton(page)).toHaveCount(0);
+		await expect(actions(page).locator('[data-ui-id="ai.answer.copy"]')).toBeVisible();
+		await expect.poll(async () => (await modOf(request, 'save-note'))?.page?.error ?? '').toContain('画坏了');
+		expect((await modOf(request, 'save-note')).page.state).toBe('failed');
+		await tell(page, '整段 还能说话');
+		await expect(actions(page)).toHaveCount(2);
+
+		// A mistake in its code: said by the compile, nothing put in.
+		const wrong = await write(request, 'save-note', { 'retainnote.ts': 'export function apply( {' });
+		expect(wrong.compile.ok).toBe(false);
+		await expect.poll(async () => (await modOf(request, 'save-note'))?.page?.error ?? '').toContain('编译出错');
+
+		// Undone twice: back to the version that worked, its button under each answer again.
+		await request.post('/api/retainnote/mods/save-note/undo', { data: {} });
+		await request.post('/api/retainnote/mods/save-note/undo', { data: {} });
+		await expect(saveButton(page)).toHaveCount(2);
+		const versions = (await (await request.get('/api/retainnote/mods/save-note')).json()).versions;
+		// Each change a version, the undos too (the versions of the tests before kept as well).
+		const [latest, before] = versions;
+		expect(latest.note).toBe(`撤销了第 ${before.n} 版`);
+		expect(latest.n).toBe(before.n + 1);
+
+		// 安全模式: none of them.
+		await openAi(page, '/retainnote?safe');
+		await expect(page.locator('#safe-mode-bar')).toBeVisible();
+		await tell(page, '整段 安全模式里');
+		await expect(actions(page).last().locator('[data-ui-id="ai.answer.copy"]')).toBeVisible();
+		await expect(saveButton(page)).toHaveCount(0);
+	});
+
+	test('a mod hides a built-in action by its id, changes words, adds to the input’s row and the ⋯ menu; off in 设置, all of it gone', async ({ page, request }) => {
+		await openAi(page);
+		await tell(page, '整段 先说一句');
+		const row = actions(page).last();
+		await expect(row.locator('[data-ui-id="ai.answer.fork"]')).toBeVisible();
+		await expect(row.locator('[data-ui-id="ai.answer.copy"]')).toHaveAttribute('aria-label', '复制');
+		await write(request, 'quiet', { 'retainnote.ts': QUIET });
+		await expect(row.locator('[data-ui-id="ai.answer.fork"]')).toHaveCount(0);
+		await expect(row.locator('[data-ui-id="ai.answer.copy"]')).toHaveAttribute('aria-label', '拷贝');
+		// By the input.
+		const hello = pane(page).locator('[data-slot="ai.composer.buttons"] [data-ui-id="quiet.hello"]');
+		await hello.click();
+		await expect(page.locator('.retainnote-toast', { hasText: '你好' })).toBeVisible();
+		// In the ⋯ menu, after the RetainNote's own.
+		await pane(page).getByRole('button', { name: '更多' }).click();
+		await expect(page.locator('[data-slot="ai.panel.menu"] [data-ui-id="ai.menu.settings"]')).toBeVisible();
+		await page.locator('[data-slot="ai.panel.menu"] [data-ui-id="quiet.menu"]').click();
+		await expect(page.locator('.retainnote-toast', { hasText: '菜单项' })).toBeVisible();
+		// On the UI map: hidden, and by whom.
+		await expect.poll(async () => {
+			const map = await (await request.post('/api/retainnote/control-tree/read', { data: { path: '/mods/ui-map' } })).json();
+			return map.slots.find((slot: { slot: string }) => slot.slot === 'ai.answer.actions')?.items.find((item: { id: string }) => item.id === 'ai.answer.fork');
+		}).toEqual(expect.objectContaining({ state: 'hidden', replacedBy: 'mod:quiet' }));
+
+		// 设置 › 插件: the mods apart, off at once.
+		await openSettings(page, 'plugins');
+		const mod = page.locator('#mods-list .mod-row[data-mod="quiet"]');
+		await expect(mod).toContainText('运行中');
+		await mod.getByRole('switch').click();
+		await expect(mod).toContainText('已关闭');
+		await page.keyboard.press('Escape');
+		await expect(row.locator('[data-ui-id="ai.answer.fork"]')).toBeVisible();
+		await expect(row.locator('[data-ui-id="ai.answer.copy"]')).toHaveAttribute('aria-label', '复制');
+		await expect(hello).toHaveCount(0);
+		await request.put('/api/retainnote/mods/quiet/enabled', { data: { enabled: true } });
+	});
+}
