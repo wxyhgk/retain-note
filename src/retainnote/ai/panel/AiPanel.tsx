@@ -19,6 +19,7 @@ import type { FoldLevel } from '@blog/answer-text/fold.ts';
 import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { SlotItems, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
 
 /** The conversation's title (the whole of it on hover), and the AI it is with. */
 function Title({ state }: { state: PanelState }) {
@@ -63,65 +64,106 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 						<Ellipsis aria-hidden />
 					</button>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44">
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>
-							<UsersRound aria-hidden />
-							{t('新建群聊')}
-						</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="ai-toolbar-menu min-w-52">
-							<DropdownMenuLabel>{t('依次发言，最多 4 个 AI')}</DropdownMenuLabel>
-							{state.agents.map((agent) => {
-								const checked = groupMembers.includes(agent.id);
-								return <DropdownMenuCheckboxItem key={agent.id} checked={checked} disabled={!checked && groupMembers.length >= 4} onSelect={(event) => event.preventDefault()} onCheckedChange={() => setGroupMembers((current) => checked ? current.filter((id) => id !== agent.id) : [...current, agent.id])}>{agent.name}</DropdownMenuCheckboxItem>;
-							})}
-							<DropdownMenuSeparator />
-							<DropdownMenuItem disabled={groupMembers.length < 2} onSelect={() => { actions.newGroupChat(groupMembers); setGroupMembers([]); }}>
-								<UsersRound aria-hidden />
-								{t('开始群聊（{count} 个）', { count: groupMembers.length })}
-							</DropdownMenuItem>
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-					<DropdownMenuSeparator />
-					{said && (
-						<DropdownMenuItem onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
-							<NotebookPen aria-hidden />
-							{t('整理成笔记')}
-						</DropdownMenuItem>
-					)}
-					{said && (
-						<DropdownMenuItem onSelect={actions.digest} title={t('便宜的模型把结论、数字、命令理成几行，放在对话顶上')}>
-							<ListChecks aria-hidden />
-							{t('整理要点')}
-						</DropdownMenuItem>
-					)}
-					{/* The level a new answer is read at (回答折叠, AnswerFold.tsx). */}
-					<FoldMenu />
-					{whole && (
-						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>
-								<Maximize2 aria-hidden />
-								{t('显示方式')}
-							</DropdownMenuSubTrigger>
-							<DropdownMenuSubContent className="ai-toolbar-menu min-w-36">
-								{layoutItems('full', actions.place).map((item, at) =>
-									item === 'separator' ? (
-										<DropdownMenuSeparator key={at} />
-									) : (
-										<DropdownMenuItem key={item.label} onSelect={item.action}>
-											{item.icon && typeof item.icon !== 'string' && <item.icon aria-hidden />}
-											{item.label}
-											{item.hint && <span className="ml-auto text-muted-foreground">{item.hint}</span>}
-										</DropdownMenuItem>
-									),
-								)}
-							</DropdownMenuSubContent>
-						</DropdownMenuSub>
-					)}
-					<DropdownMenuItem onSelect={() => actions.openModels()} title={t('设置 › AI')}>
-						<Settings2 aria-hidden />
-						{t('设置 › AI')}
-					</DropdownMenuItem>
+				<DropdownMenuContent align="end" className="ai-toolbar-menu min-w-44" data-slot="ai.panel.menu">
+					{/* A slot (slots/Slot.tsx): its entries by their ids, what plugins and 改装 put in, hid or replaced. */}
+					<SlotItems
+						name="ai.panel.menu"
+						variant="menu"
+						props={{ conversation: state.conversation?.id ?? null }}
+						builtins={[
+							{
+								id: 'ai.menu.group-chat',
+								render: (attrs) => (
+									<>
+										<DropdownMenuSub>
+											<DropdownMenuSubTrigger {...attrs}>
+												<UsersRound aria-hidden />
+												{t('新建群聊')}
+											</DropdownMenuSubTrigger>
+											<DropdownMenuSubContent className="ai-toolbar-menu min-w-52">
+												<DropdownMenuLabel>{t('依次发言，最多 4 个 AI')}</DropdownMenuLabel>
+												{state.agents.map((agent) => {
+													const checked = groupMembers.includes(agent.id);
+													return <DropdownMenuCheckboxItem key={agent.id} checked={checked} disabled={!checked && groupMembers.length >= 4} onSelect={(event) => event.preventDefault()} onCheckedChange={() => setGroupMembers((current) => checked ? current.filter((id) => id !== agent.id) : [...current, agent.id])}>{agent.name}</DropdownMenuCheckboxItem>;
+												})}
+												<DropdownMenuSeparator />
+												<DropdownMenuItem disabled={groupMembers.length < 2} onSelect={() => { actions.newGroupChat(groupMembers); setGroupMembers([]); }}>
+													<UsersRound aria-hidden />
+													{t('开始群聊（{count} 个）', { count: groupMembers.length })}
+												</DropdownMenuItem>
+											</DropdownMenuSubContent>
+										</DropdownMenuSub>
+										<DropdownMenuSeparator />
+									</>
+								),
+							},
+							...(said
+								? [
+										{
+											id: 'ai.menu.organize',
+											order: 20,
+											render: (attrs: UiAttrs) => (
+												<DropdownMenuItem {...attrs} onSelect={actions.organize} title={t('AI 把这段对话写成一篇笔记')}>
+													<NotebookPen aria-hidden />
+													{t('整理成笔记')}
+												</DropdownMenuItem>
+											),
+										},
+										{
+											id: 'ai.menu.digest',
+											order: 30,
+											render: (attrs: UiAttrs) => (
+												<DropdownMenuItem {...attrs} onSelect={actions.digest} title={t('便宜的模型把结论、数字、命令理成几行，放在对话顶上')}>
+													<ListChecks aria-hidden />
+													{t('整理要点')}
+												</DropdownMenuItem>
+											),
+										},
+									]
+								: []),
+							// The level a new answer is read at (回答折叠, AnswerFold.tsx).
+							{ id: 'ai.menu.fold', order: 40, render: (attrs: UiAttrs) => <FoldMenu {...attrs} /> },
+							...(whole
+								? [
+										{
+											id: 'ai.menu.layout',
+											order: 50,
+											render: (attrs: UiAttrs) => (
+												<DropdownMenuSub>
+													<DropdownMenuSubTrigger {...attrs}>
+														<Maximize2 aria-hidden />
+														{t('显示方式')}
+													</DropdownMenuSubTrigger>
+													<DropdownMenuSubContent className="ai-toolbar-menu min-w-36">
+														{layoutItems('full', actions.place).map((item, at) =>
+															item === 'separator' ? (
+																<DropdownMenuSeparator key={at} />
+															) : (
+																<DropdownMenuItem key={item.label} onSelect={item.action}>
+																	{item.icon && typeof item.icon !== 'string' && <item.icon aria-hidden />}
+																	{item.label}
+																	{item.hint && <span className="ml-auto text-muted-foreground">{item.hint}</span>}
+																</DropdownMenuItem>
+															),
+														)}
+													</DropdownMenuSubContent>
+												</DropdownMenuSub>
+											),
+										},
+									]
+								: []),
+							{
+								id: 'ai.menu.settings',
+								order: 60,
+								render: (attrs: UiAttrs) => (
+									<DropdownMenuItem {...attrs} onSelect={() => actions.openModels()} title={t('设置 › AI')}>
+										<Settings2 aria-hidden />
+										{t('设置 › AI')}
+									</DropdownMenuItem>
+								),
+							},
+						]}
+					/>
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>
@@ -156,8 +198,10 @@ function windowBar(pane: HTMLElement): { title: HTMLElement; actions: HTMLElemen
  */
 export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; actions: PanelActions; pane: HTMLElement }) {
 	const state = useStore(store);
-	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items]);
-	const panel = useMemo(() => ({ conversation: state.conversation, actions, delegations: state.delegations }), [state.conversation, state.delegations]);
+	// What plugins and 改装 changed (words, slots): everything that reads the panel's context drawn again with them.
+	const slots = useSlotsVersion();
+	const context = useMemo(() => ({ conversation: state.conversation, items: state.items, actions }), [state.conversation, state.items, slots]);
+	const panel = useMemo(() => ({ conversation: state.conversation, actions, delegations: state.delegations }), [state.conversation, state.delegations, slots]);
 	// What the 子 AI are doing, apart (it changes as they work: only their card drawn again).
 	const team = useMemo(() => ({ steps: state.delegationSteps, retrying: state.retrying, agents: state.agents }), [state.delegationSteps, state.retrying, state.agents]);
 	// The panel's keys, from wherever in it (the input's own first): ⌘/ the model picker, ⌥⌘↑↓ the starred models in

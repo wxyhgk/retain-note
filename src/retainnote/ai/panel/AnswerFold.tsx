@@ -357,11 +357,11 @@ function FoldBar({ id, level, position }: { id: string; level: FoldLevel; positi
  * 新回答默认层级, in the panel's ⋯ menu: the level an answer is read at till the author moves it itself (its bar, ⌥1–⌥5,
  * a gesture), the five, the one set ticked.
  */
-export function FoldMenu() {
+export function FoldMenu(attrs: { 'data-ui-id'?: string }) {
 	const level = useFoldLevel();
 	return (
 		<DropdownMenuSub>
-			<DropdownMenuSubTrigger className="ai-fold-menu" title={t('新回答默认层级：{level}', { level: levelName(level) })}>
+			<DropdownMenuSubTrigger {...attrs} className="ai-fold-menu" title={t('新回答默认层级：{level}', { level: levelName(level) })}>
 				<ListCollapse aria-hidden />
 				{t('新回答默认层级')}
 				<span className={`ai-fold-menu-now${level > 1 ? ' is-folded' : ''}`}>{levelName(level)}</span>

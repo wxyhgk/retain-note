@@ -12,9 +12,11 @@ import { ActivityHeader, elapsedLabel, SEPARATOR } from './activity-header';
 import { useLiveElapsed } from './use-live-elapsed';
 import { openDisclosures } from './disclosure-store';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
-import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, useRelative } from './rows';
-import { kindText } from './step-visuals';
+import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, toolText, useRelative } from './rows';
+import { kindText, toolIcon } from './step-visuals';
+import { toolNameOf } from '../tool-words';
 import { TimelineFoot } from './timeline-foot';
+import { SlotItems, SlotOne } from '../../../slots/Slot';
 
 /**
  * A turn's work as a reply shows it (Transcript.tsx draws one per turn): its capsule, 「执行过程 12 步 · 1 次失败 · 1 分钟
@@ -91,17 +93,30 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 				{head ? (
 					// Its bar: what stays at the top while the steps are scrolled through (open), the width of the conversation
 					// covered round the capsule then, so that the steps passing under it do not show beside it.
-					<div ref={barRef} className="activity-capsule-bar">
-						<ActivityHeader
-							ref={headerRef}
-							turnId={head.id}
-							summary={summary}
-							completed={!live}
-							hasSteps={steps.length > 0}
-							elapsed={elapsed}
-							pictures={pictures}
-							onJumpToFailure={failureKey ? jumpToFailure : undefined}
-							toggle={head.foldable ? { open, onToggle: () => onToggle(!open), controls: bodyId } : undefined}
+					// A slot (slots/Slot.tsx): the capsule, and what plugins and 改装 put beside it, hid or put in its place.
+					<div ref={barRef} className="activity-capsule-bar" data-slot="ai.turn.header">
+						<SlotItems
+							name="ai.turn.header"
+							props={{ conversation: conversation?.id ?? null, turn: head.id, steps: summary.steps, failed: summary.unrecovered, completed: !live, elapsed }}
+							builtins={[
+								{
+									id: 'ai.turn.capsule',
+									render: (attrs) => (
+										<ActivityHeader
+											{...attrs}
+											ref={headerRef}
+											turnId={head.id}
+											summary={summary}
+											completed={!live}
+											hasSteps={steps.length > 0}
+											elapsed={elapsed}
+											pictures={pictures}
+											onJumpToFailure={failureKey ? jumpToFailure : undefined}
+											toggle={head.foldable ? { open, onToggle: () => onToggle(!open), controls: bodyId } : undefined}
+										/>
+									),
+								},
+							]}
 						/>
 					</div>
 				) : null}
@@ -152,27 +167,48 @@ function ActivityItemView({ row, last, live }: { row: ActivityItem; last: boolea
 	return <StepView step={row.step} last={last} live={live} />;
 }
 
+/** A tool step as the RetainNote draws it, by its kind. */
+function ToolStepRow({ step }: { step: ToolStep }) {
+	switch (step.tool.kind) {
+		case 'read':
+		case 'search':
+		case 'fetch':
+		case 'web-search':
+			return <ExploreRow step={step} standalone />;
+		case 'command':
+			return <CommandRow step={step} />;
+		case 'edit':
+		case 'delete':
+		case 'move':
+			return <EditRow step={step} />;
+		case 'subagents':
+			return <SubagentsRow step={step} />;
+		default:
+			return <GenericRow step={step} />;
+	}
+}
+
 function StepView({ step, last, live }: { step: ActivityStep; last: boolean; live: boolean }) {
-	const { items } = useContext(ItemsContext)!;
+	const { items, conversation } = useContext(ItemsContext)!;
 	const { item } = step;
 	if (isTool(step)) {
-		switch (step.tool.kind) {
-			case 'read':
-			case 'search':
-			case 'fetch':
-			case 'web-search':
-				return <ExploreRow step={step} standalone />;
-			case 'command':
-				return <CommandRow step={step} />;
-			case 'edit':
-			case 'delete':
-			case 'move':
-				return <EditRow step={step} />;
-			case 'subagents':
-				return <SubagentsRow step={step} />;
-			default:
-				return <GenericRow step={step} />;
-		}
+		// A slot of one (slots/Slot.tsx): a plugin or 改装 may draw this tool's steps its own way (`ai.step:<tool>`), or hide them.
+		const tool = toolNameOf(step.item);
+		return (
+			<SlotOne
+				slot="ai.step"
+				id={`ai.step:${tool}`}
+				props={{ conversation: conversation?.id ?? null, tool, title: step.item.title, status: step.tool.status, input: step.item.rawInput, output: toolText(step.item) }}
+				render={() => <ToolStepRow step={step} />}
+				wrap={(drawn) => (
+					<HostedRow stepKey={step.key} icon={toolIcon(step.tool)} status={step.tool.status} kindLabel={kindText(step.tool.kind)} kind="mod-step">
+						<div className="ai-mod-step" data-slot="ai.step" data-tool={tool}>
+							{drawn}
+						</div>
+					</HostedRow>
+				)}
+			/>
+		);
 	}
 	switch (item.kind) {
 		case 'thought':

@@ -13,6 +13,7 @@ import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEdit
 import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { SlotItems, type UiAttrs } from '../../slots/Slot';
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { PageIcon } from './PagePeek';
 import { troubleOf } from './troubles';
@@ -777,11 +778,49 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			<div className="ai-composer-box">
 				<div className="ai-composer-top">
 					{/* What is attached or currently available as context: small chips, then the ways to add more. */}
-					<div className="ai-context">
+					<div className="ai-context" data-slot="ai.composer.buttons">
 						{chips}
-						<button type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
-							<Paperclip aria-hidden />
-						</button>
+						{/* A slot (slots/Slot.tsx): attach, insert, and what plugins and 改装 put here. */}
+						<SlotItems
+							name="ai.composer.buttons"
+							props={{ conversation: conversation?.id ?? null, running }}
+							builtins={[
+								{
+									id: 'ai.composer.attach',
+									render: (attrs) => (
+										<button {...attrs} type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
+											<Paperclip aria-hidden />
+										</button>
+									),
+								},
+								// A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes.
+								...(insertables.length > 0
+									? [
+											{
+												id: 'ai.composer.insert',
+												render: (attrs: UiAttrs) => (
+													<DropdownMenu>
+														<DropdownMenuTrigger asChild>
+															<button {...attrs} type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
+																<Hexagon aria-hidden />
+															</button>
+														</DropdownMenuTrigger>
+														<DropdownMenuContent side="top" align="start" className="ai-menu">
+															<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
+															{insertables.map((entry) => (
+																<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
+																	<span>{entry.label}</span>
+																	{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
+																</DropdownMenuItem>
+															))}
+														</DropdownMenuContent>
+													</DropdownMenu>
+												),
+											},
+										]
+									: []),
+							]}
+						/>
 						<input
 							ref={fileInput}
 							type="file"
@@ -795,25 +834,6 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 								if (given.length) void actions.addFiles(given);
 							}}
 						/>
-						{/* A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes. */}
-						{insertables.length > 0 && (
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<button type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
-										<Hexagon aria-hidden />
-									</button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent side="top" align="start" className="ai-menu">
-									<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
-									{insertables.map((entry) => (
-										<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
-											<span>{entry.label}</span>
-											{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
-										</DropdownMenuItem>
-									))}
-								</DropdownMenuContent>
-							</DropdownMenu>
-						)}
 					</div>
 					{/* At the row's right end: 同时问几个 AI. */}
 					{rowEnd.length > 0 && <div className="ai-composer-top-end">{rowEnd}</div>}

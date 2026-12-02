@@ -6,3 +6,4 @@ export declare function setLocaleResolver(find: (() => string | undefined) | nul
 export declare function locale(): string;
 export declare function matchLocale(wanted: readonly string[]): string;
 export declare function t(source: string, params?: Record<string, unknown>): string;
+export declare function setTextOverrides(words: ReadonlyMap<string, string> | null): void;

@@ -368,6 +368,11 @@
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）、`copy-button.tsx`
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`
 
+### 让 AI 改面板自己（改装）
+- **怎么用**：让 AI 改 RetainNote 的界面（「回答下面加个按钮」「这个工具的步骤换个样子显示」），它用 `mods_*` 工具写一个改装：先问你允许，写完马上生效，对话里一张「改了什么」的卡片带「撤销」。回答下面的按钮、输入框上面那一排、每一轮的头、⋯ 菜单、每一步的卡片都是位置（slot），RetainNote 自己的每个按钮有固定的 id，改装能加、换、藏、改字。见 [插件 › 改装](plugins.md)。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message` 的 `ai.answer.actions`）、`Composer.tsx`（`ai.composer.buttons`）、`AiPanel.tsx`（`ai.panel.menu`）、`activity/ActivityTimeline.tsx`（`ai.turn.header`、`ai.step`）、`ModChange.tsx`
+- **测试**：`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
+
 ### 你说的话下面的按钮
 - **怎么用**：你说的话下面有「复制」和「回到这里，改一改再问」；还写着这句话带上了哪些页面、选中内容、文件。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）

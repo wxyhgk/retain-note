@@ -20,6 +20,7 @@ import { notifyRoutes } from './notify.mjs';
 import { notionRoutes } from './notion.mjs';
 import { reachRoutes } from './reach.mjs';
 import { pluginRoutes } from './plugins.mjs';
+import { modsRoutes } from './mods.mjs';
 import { ruleExtensionRoutes } from './rule-extensions.mjs';
 import { qqRoutes } from './qq.mjs';
 import { repoRoutes } from './repos.mjs';
@@ -113,6 +114,8 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by
  * @property {import('../repos/repositories.mjs').Repositories} repositories 代码仓库: the git repositories the author keeps code in
  * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
+ * @property {import('../mods/mods.mjs').Mods} [mods] 改装: changes to the RetainNote itself, each a version (.retainnote-mods/)
+ * @property {(session: any) => boolean} [isDesktopTurn] whether a conversation is at a turn the author began here (not QQ's, not a scheduled task's)
  */
 
 /** The RetainNote's API (/api/retainnote/…), every route of it. */
@@ -142,6 +145,7 @@ export function retainnoteApi(retainnote) {
 	reachRoutes(api, retainnote);
 	automationRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);
+	modsRoutes(api, retainnote);
 	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);
 	settingRoutes(api, retainnote);
 	repoRoutes(api, retainnote);

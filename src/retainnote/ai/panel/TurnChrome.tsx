@@ -68,7 +68,7 @@ export function SwitchRow({ line }: { line: SwitchLine }) {
  * Under the answer that ends a turn: who answered (the AI, the model), how long it took, how fast it wrote (only for a
  * turn that did nothing but answer: with steps, the time is theirs too); what it used, opened.
  */
-export function AnswerDetails({ turn, worked, extra = '' }: { turn: TurnRecord; worked: boolean; extra?: string }) {
+export function AnswerDetails({ turn, worked, extra = '', ...attrs }: { turn: TurnRecord; worked: boolean; extra?: string; 'data-ui-id'?: string }) {
 	const took = tookOf(turn);
 	const usage = turn.usage;
 	const rate = !worked && took && usage?.tokens && usage.output > 0 ? usage.output / (took / 1000) : null;
@@ -79,7 +79,7 @@ export function AnswerDetails({ turn, worked, extra = '' }: { turn: TurnRecord; 
 	];
 	// After the buttons, or on a line of its own under them when the panel is narrow (never squeezed into a few letters).
 	return (
-		<span className="ai-answer-details">
+		<span className="ai-answer-details" {...attrs}>
 			<span className="ai-answer-meta">
 				{parts.map((part, at) => (
 					<span key={at}>

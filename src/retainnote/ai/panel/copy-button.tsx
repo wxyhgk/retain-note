@@ -43,11 +43,11 @@ export function useCopied(copy: () => Promise<boolean>): { copied: boolean; onCo
 }
 
 /** The quiet copy action under something said (as Act): a check once it has copied. */
-export function CopyAct({ label = t('复制'), copy }: { label?: string; copy: () => Promise<boolean> }) {
+export function CopyAct({ label = t('复制'), copy, ...attrs }: { label?: string; copy: () => Promise<boolean>; 'data-ui-id'?: string }) {
 	const { copied, onCopy } = useCopied(copy);
 	const said = copied ? t('已复制') : label;
 	return (
-		<button type="button" className={copied ? 'is-copied' : undefined} aria-label={said} title={said} onClick={onCopy}>
+		<button type="button" className={copied ? 'is-copied' : undefined} aria-label={said} title={said} onClick={onCopy} {...attrs}>
 			{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
 		</button>
 	);

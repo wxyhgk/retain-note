@@ -42,6 +42,7 @@ export function apply(ctx) { … }             // 在这里注册
 | RetainNote | `ctx.sheetTabs` | 给别的块的弹窗加页签：`register('block-job', { key, label, draw(panel, detail) })` |
 | RetainNote | `ctx.theme` | 改设计变量：`set({ 'editor-width': '720px' }, { scheme? })`；`tokens()` 列出全部和现在的值。见下面「改外观」 |
 | RetainNote | `ctx.styles` | 加一段自己的 CSS：`add(css)` |
+| RetainNote | `ctx.ui` | 界面上的位置（slot）：`add(slot, item)`、`replace(id, look)`、`hide(id)`、`text(原文, 换成)`；见下面「改装」 |
 | RetainNote | 事件 `retainnote/source-changed (slug, source)` | 打开的文章变了（打字、换文章、磁盘上被改），停下 250 毫秒后通知一次；`source` 和 `ctx.retainnote.source()` 一样。要跟着正文更新就听它，不要定时去查 |
 | RetainNote | 事件 `retainnote/article-showing (slug)` | 编辑器马上要画这篇文章（打开，或审阅改动时重画）：块画的时候要用的东西（文章的文件、`views`）现在换成它的 |
 | RetainNote | 事件 `retainnote/article-opened (slug)` | 打开了一篇文章（换了一篇，或同一篇从磁盘重新载入） |
@@ -227,6 +228,56 @@ RetainNote 左栏底部菜单里「设置 › 插件」列出 `plugins/` 里的�
 - 关掉一个插件：它的 `retainnote.ts` 和 `server.mjs` 马上撤下（注册的一切都撤），不用刷新、不用重启；块插件关掉后，那种代码块在编辑器里显示成普通代码。
 - 开关记在 `.retainnote-settings.json` 的 `plugins.disabled`（不进 git）。博客构建和发布的页面不看它，照常用全部插件。
 - `retainnote.ts` 可以导出 `description`，一句话说明插件是做什么的，显示在这个面板里。
+
+## 改装：在 RetainNote 里改 RetainNote 自己
+
+改装（mod）和插件同一个样子（`retainnote.ts` 导出 `name`、`inject`、`apply(ctx)`，同样的 `ctx`），只是不在 `plugins/` 里：它是作者在 AI 面板里让 AI 改 RetainNote 界面时留下的，放在 RetainNote 自己的数据里——代码旁边的 `.retainnote-mods/<名字>/`（不进 git，也不在笔记文件夹里；环境变量 `RETAINNOTE_MODS_DIR` 可以换地方，浏览器测试各用自己根目录下的）。
+
+- **怎么载入**：服务器用 esbuild 把每个改装编译成一个模块（只许 import 自己文件夹里的文件，`.css`、`.svg`、`.md`、`.txt` import 进来是文字；RetainNote 的东西从 `ctx` 拿，类型用 `import type`），页面按文件的指纹 import 它，装进插件的同一个 context（在插件之后）。改了（AI 写的、手改的、开关、撤销）服务器发 `mods` 事件，页面不刷新就换上，和插件热插拔一样只动变了的那个。打包版的 RetainNote（RetainNote.app 用的）里也一样，不靠 Vite。
+- **版本**：每次改动都是一个版本，存在 `.retainnote-mods/.history/<名字>.json`（文件内容、谁改的、从哪一版来）。撤销回到这一版的来处，再撤销再往前；撤销第一版就是去掉这个改装。撤销本身也是一个新版本，所以撤销也能撤销。手改的文件，停下 0.3 秒后也存成一个版本。
+- **出错**：一个改装的 `draw` 或 `when` 抛错，这个改装被关掉（换了文件会自动再试），RetainNote 自己的东西照常显示，错误（哪个位置、哪个 id、原因）告诉服务器，AI 用 `mods_check`、`mods_list` 看得到；按钮的 `run` 抛错只提示，不关。编译不过、载入失败也一样记下。
+- **安全模式**：地址加 `?safe` 时一个改装都不载入。
+- **开关**：「设置 › 插件」里插件列表下面单独一块「改装」：每个的说明、第几版、怎么样了、「撤销」、开关（记在 `.retainnote-mods/.state.json`）。
+
+### `ctx.ui`：界面上的位置
+
+RetainNote 界面上的每个位置（slot）有一个名字，里面 RetainNote 自己的每样东西有固定的 id，元素上带着 `data-slot`、`data-ui-id`（插件、改装加的还带 `data-mod`）。插件和改装都能用（`inject: ['ui']`），注册的东西随插件撤掉。
+
+```ts
+export const name = 'save-note';
+export const inject = ['ui', 'retainnote'];
+
+export function apply(ctx) {
+	// 加一个按钮：label 是名字（悬停显示），icon 是 SVG 或一个字；不给 icon 就显示 label。
+	ctx.ui.add('ai.answer.actions', { id: 'save-note.save', label: '存进笔记', icon: '⤓', run: ({ text }) => ctx.retainnote.editor.insert(text) });
+	// 自己画（不用 React）：el 是一个空的 span，返回的函数在撤下或重画前调用。
+	ctx.ui.add('ai.composer.buttons', { id: 'save-note.count', label: '字数', draw(el, { conversation }) { el.textContent = '…'; return () => {}; } });
+	ctx.ui.hide('ai.answer.fork');                                   // 藏起 RetainNote 自己的一样
+	ctx.ui.replace('ai.answer.copy', { label: '拷贝', icon: '⧉', run: ({ text }) => navigator.clipboard.writeText(text) });
+	ctx.ui.replace('ai.step:mods_write', { draw(el, step) { el.textContent = `改装：${step.status}`; } });   // 某个工具的步骤卡片
+	ctx.ui.text('复制', '拷贝');                                     // 界面上的字，按代码里写的中文原文换
+}
+```
+
+- `add(slot, { id, label?, icon?, order?, when?(props), run?(props), draw?(el, props) })`：`id` 写成 `<名字>.<事>`；`order` 决定位置，RetainNote 自己的是 10、20、30…，不写排在它的按钮后面（1000）；`when` 返回 false 时不显示。菜单类的位置只能给 `label`、`icon`、`run`。
+- `replace(id, { label, icon, run } 或 { draw })`：换掉 RetainNote 自己的或别的插件的一样，最后注册的算。`hide(id)`：藏起来。id 写错（`ai.` 开头但不存在）直接报错并列出全部。
+- `text(原文, 换成)`、`texts({ 原文: 换成 })`：所有语言下都按这个说；位置里的东西马上重画，别处下次画时生效。
+- 现在有的位置（`packages/kernel/slots-list.mjs` 是这张表，AI 看到的说明也从这里来）：
+
+| 位置 | 在哪里 | props | RetainNote 自己的 id |
+|---|---|---|---|
+| `ai.answer.actions` | 每个回答下面那一排 | `{ conversation, item, text }` | `ai.answer.insert`、`ai.answer.copy`、`ai.answer.fork`、`ai.answer.opinion`、`ai.answer.details` |
+| `ai.composer.buttons` | 输入框上面那一排 | `{ conversation, running }` | `ai.composer.attach`、`ai.composer.insert` |
+| `ai.turn.header` | 每一轮的头 | `{ conversation, turn, steps, failed, completed, elapsed }` | `ai.turn.capsule` |
+| `ai.panel.menu`（菜单） | AI 面板右上角 ⋯ | `{ conversation }` | `ai.menu.group-chat`、`ai.menu.organize`、`ai.menu.digest`、`ai.menu.fold`、`ai.menu.layout`、`ai.menu.settings` |
+| `ai.step` | AI 的每一步（一个工具调用） | `{ conversation, tool, title, status, input, output }` | `ai.step:<工具名>`（MCP 工具取 `mcp__服务__` 后面的名字，别的取标题第一个词）；只能 `replace`、`hide`，并成一组的「查看」「命令」行不在内 |
+
+- **画在哪**：React 这边是 `src/retainnote/slots/Slot.tsx` 的 `<SlotItems name builtins props>`（一排、一个菜单）和 `<SlotOne>`（一样东西，比如一步）；每个插件、改装放进来的东西各有一个出错边界。现在只有 AI 面板开放了，左栏、顶栏、菜单、设置卡片、文件查看、⌘K、编辑器里的块是下一步。
+- **UI 地图**：页面把屏幕上现在有的位置和里面的东西（id、是 RetainNote 的还是哪个改装 / 插件的、显示 / 藏起 / 被换掉 / 出错）告诉服务器，AI 用控制树 `/mods/ui-map`（`control_read`）或 `mods_ui_map` 读。
+
+### AI 怎么改
+
+AI 面板里的 AI 通过 RetainNote 的 MCP（`bin/retainnote-mcp.mjs`）有这几个工具，pi 有同样的能力（`mods.*`）：`mods_ui_map`、`mods_list`（给 `name` 读它的文件和版本）、`mods_write`（写一个改装的文件）、`mods_check`（编译 + 页面载入的结果和报的错）、`mods_undo`、`mods_toggle`。写、撤销、开关之前先在对话里问作者（和 AI 要权限时一样的「允许 / 不要」卡片，只能在这台 Mac 上点），做完在对话里留一张「改了什么」的卡片，上面有「撤销」。工具说明里带着上面的 API 和位置表（`src/retainnote/server/mods/mods-capability.mjs` 的 `modsApi`）。
 
 ## 改了插件之后
 
