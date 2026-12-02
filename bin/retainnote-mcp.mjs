@@ -119,6 +119,37 @@ const delegates = panelReadOnly && Boolean(delegationToken && delegationConversa
 /** The longest a delegation call is waited for: a status check waits up to 60 s on the server. */
 const DELEGATION_CALL_TIMEOUT = 90_000;
 let delegationTools = null;
+/**
+ * 改装 (mods: changes to RetainNote itself, src/retainnote/server/mods/): the panel's AI reads the UI map and the mods, and
+ * writes, checks, undoes and turns them on or off, by the running RetainNote, as its conversation (the delegation token):
+ * a change is asked of the author there first (the conversation's 允许/拒绝 card), and leaves a card saying what changed.
+ */
+const modding = delegates;
+/** How long a mods call is waited for: a change waits for the author's yes. */
+const MODS_CALL_TIMEOUT = 15 * 60_000;
+// Only for the panel's AI: the others' MCP starts without it.
+const MODS_OPERATIONS = modding ? (await import('../src/retainnote/server/mods/mods-capability.mjs')).createModsCapability({ mods: null }).operations : null;
+const modsTools = modding ? [
+	['mods_ui_map', 'ui_map'], ['mods_list', 'list'], ['mods_check', 'check'], ['mods_write', 'write'], ['mods_undo', 'undo'], ['mods_toggle', 'toggle'],
+].map(([name, operation]) => ({ name, description: MODS_OPERATIONS[operation].description, input: MODS_OPERATIONS[operation].inputSchema, mods: true })) : [];
+
+async function modsRequest(body) {
+	const address = ownEnv('URL');
+	if (!address) throw Object.assign(new Error('请先启动 RetainNote'), { statusCode: 503 });
+	const url = new URL('/api/retainnote/mods-tools/call', address);
+	if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw Object.assign(new Error('改装只能交给本机的 RetainNote'), { statusCode: 403 });
+	const response = await fetch(url, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-retainnote-delegation-token': delegationToken },
+		body: JSON.stringify({ conversation: delegationConversation, ...body }),
+		redirect: 'error',
+		signal: AbortSignal.timeout(MODS_CALL_TIMEOUT),
+	}).catch(() => null);
+	if (!response) throw Object.assign(new Error(`连不上 RetainNote（${address}）`), { statusCode: 503 });
+	const result = await response.json().catch(() => ({}));
+	if (!response.ok) throw Object.assign(new Error(result.error ?? `HTTP ${response.status}`), { statusCode: response.status, ...(typeof result.code === 'string' ? { code: result.code } : {}) });
+	return result;
+}
 
 async function delegationRequest(path, body, timeout) {
 	const address = ownEnv('URL');
@@ -219,13 +250,13 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: [...tools, ...(await listDelegationTools())].map((operation) => ({
+			return reply(id, { tools: [...tools, ...modsTools, ...(await listDelegationTools())].map((operation) => ({
 				name: operation.name,
 				description: operation.description,
 				inputSchema: operation.input,
@@ -254,6 +285,17 @@ async function handle(message) {
 				try {
 					const { text, details } = await delegationRequest('call', { name: delegation.name, arguments: params?.arguments ?? {} }, DELEGATION_CALL_TIMEOUT);
 					return reply(id, { content: [{ type: 'text', text: String(text ?? '') }], ...(details && typeof details === 'object' ? { structuredContent: details } : {}), isError: false });
+				} catch (error) {
+					const detail = { code: resultCode(error), message: error instanceof Error ? error.message : String(error) };
+					return reply(id, { content: [{ type: 'text', text: JSON.stringify(detail) }], structuredContent: { error: detail }, isError: true });
+				}
+			}
+			const modsTool = modsTools.find((entry) => entry.name === params?.name);
+			if (modsTool) {
+				try {
+					const result = await modsRequest({ name: modsTool.name, arguments: params?.arguments ?? {} });
+					const structured = result && typeof result === 'object' && !Array.isArray(result) ? result : { result };
+					return reply(id, { content: [{ type: 'text', text: JSON.stringify(result ?? null, null, 2) }], structuredContent: structured, isError: false });
 				} catch (error) {
 					const detail = { code: resultCode(error), message: error instanceof Error ? error.message : String(error) };
 					return reply(id, { content: [{ type: 'text', text: JSON.stringify(detail) }], structuredContent: { error: detail }, isError: true });

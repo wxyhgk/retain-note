@@ -30,7 +30,7 @@ export const SEPARATOR = ' · ';
  * After codeg's src/components/message/activity/activity-header.tsx (`ActivityHeader`), Apache-2.0;
  * THIRD_PARTY_NOTICES.md.
  */
-export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySummary; completed: boolean; hasSteps: boolean; elapsed: string | null; toggle?: { open: boolean; onToggle: () => void; controls?: string }; onJumpToFailure?: () => void; pictures?: string[]; turnId: string }>(function ActivityHeader({ summary, completed, hasSteps, elapsed, toggle, onJumpToFailure, pictures = [], turnId }, ref) {
+export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySummary; completed: boolean; hasSteps: boolean; elapsed: string | null; toggle?: { open: boolean; onToggle: () => void; controls?: string }; onJumpToFailure?: () => void; pictures?: string[]; turnId: string; 'data-ui-id'?: string }>(function ActivityHeader({ summary, completed, hasSteps, elapsed, toggle, onJumpToFailure, pictures = [], turnId, 'data-ui-id': uiId }, ref) {
 	const label = !completed ? t('进行中') : hasSteps ? t('执行过程') : t('回复');
 	const pieces = summary.steps > 0 ? [t('{count} 步', { count: summary.steps })] : [];
 	const failure = summary.failed > 0 ? (summary.unrecovered > 0 ? { text: t('{count} 次失败', { count: summary.unrecovered }), danger: true } : { text: t('{count} 次失败，已恢复', { count: summary.failed }), danger: false }) : null;
@@ -43,7 +43,7 @@ export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySumm
 			}
 		: undefined;
 	return (
-		<div ref={ref} className={cn('activity-capsule', toggle && 'is-toggle')} data-turn={turnId} data-open={toggle ? String(toggle.open) : undefined} onClick={onClick}>
+		<div ref={ref} className={cn('activity-capsule', toggle && 'is-toggle')} data-turn={turnId} data-ui-id={uiId} data-open={toggle ? String(toggle.open) : undefined} onClick={onClick}>
 			<span className="activity-capsule-words">
 				<span className="activity-capsule-lead">
 					{toggle ? (

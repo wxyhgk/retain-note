@@ -5,6 +5,7 @@ import { Blocks, type Block } from './blocks.mjs';
 import { Context, Service } from './index.mjs';
 import { Styles, Theme } from './theme.ts';
 import { Commands, Panels, Recognizers } from './ui.ts';
+import { Ui } from './slots.ts';
 
 /**
  * The RetainNote (in the browser): each plugin's retainnote.ts puts its block in the
@@ -12,7 +13,7 @@ import { Commands, Panels, Recognizers } from './ui.ts';
  * (`ctx.molecules`), adds tabs to another block's sheet (`ctx.sheetTabs`),
  * changes how the RetainNote looks (`ctx.theme`, `ctx.styles`: theme.ts), adds
  * a tab to the right column (`ctx.panels`) and commands (`ctx.commands`:
- * ui.ts), and reaches its own API on the dev server (`ctx.retainnote.api`).
+ * ui.ts), changes the RetainNote's own places (`ctx.ui`: slots.ts), and reaches its own API on the dev server (`ctx.retainnote.api`).
  */
 
 /** What the RetainNote gives its plugins. */
@@ -319,6 +320,7 @@ export async function provideRetainNote(ctx: Context, host: RetainNoteHost): Pro
 	await ctx.plugin(Panels);
 	await ctx.plugin(Commands);
 	await ctx.plugin(Recognizers);
+	await ctx.plugin(Ui);
 }
 
 /** The plugins among these modules (by path, as import.meta.glob gives them), by their folder's name. */

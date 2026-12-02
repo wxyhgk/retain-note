@@ -69,3 +69,14 @@ export function stepTook(item: { startedAt?: number; endedAt?: number; status?: 
 export function thoughtTook(item: { startedAt?: number; endedAt?: number }): number | null {
 	return item.startedAt && item.endedAt ? Math.max(0, item.endedAt - item.startedAt) : null;
 }
+
+/**
+ * A tool call's name, as a slot knows its steps by (`ai.step:<tool>`, slots/Slot.tsx): an MCP tool's own name
+ * (`mcp__retainnote__mods_write` → `mods_write`), else the first word of its title (`Read src/a.ts` → `Read`).
+ */
+export function toolNameOf(item: { title: string }): string {
+	const title = item.title.trim();
+	if (title.includes('__')) return title.split('__').at(-1)!.split(/\s/u)[0]!;
+	const word = title.split(/\s/u)[0]?.replace(/:$/u, '') ?? '';
+	return word || 'tool';
+}

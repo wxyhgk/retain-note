@@ -61,7 +61,7 @@ tests/                单元测试（tests/fixtures/articles 是它们用的示�
 
 这个仓库只有代码。笔记（文章 `blog/`、作者的小程序 `apps/`、`chats/`、`repos/`、页面模板 `templates/`、回收站、`.retainnote-settings.json`、`.retainnote-jobs.json`、给 AI 的写作约定和技能）在笔记文件夹里，位置由 `src/retainnote/server/notes-root.mjs` 决定：环境变量 `RETAINNOTE_NOTES_DIR`，否则代码根目录的 `.retainnote-local.json`（`{ "notes": "../my-notes" }`，只在本机），都没有就是代码根目录自己。
 
-- 服务器里分两个根：`projectRoot` 是代码（`node_modules`、`bin`、`tools`、`plugins`、`.retainnote-cache`），`notesRoot` 是笔记。新功能要放作者的东西，放在 `notesRoot` 下面。
+- 服务器里分两个根：`projectRoot` 是代码（`node_modules`、`bin`、`tools`、`plugins`、`.retainnote-cache`，还有 AI 改 RetainNote 自己留下的改装 `.retainnote-mods/`，见 [plugins/README.md](../plugins/README.md)「改装」），`notesRoot` 是笔记。新功能要放作者的东西，放在 `notesRoot` 下面。
 - RetainNote 启动的终端和 AI 面板 Agent 可通过 `RETAINNOTE_NOTES_DIR` 定位笔记，PATH 里有仓库的 `bin/`（`retainnote` 命令）。按文章启动的程序会收到 `RETAINNOTE_ARTICLE`、`RETAINNOTE_ARTICLE_DIR`、`RETAINNOTE_ARTICLE_FILE`。AI 面板会话在 `blog/` 下运行，随消息附上的文章会在该条消息的上下文中提供标题、slug 和相对路径。选了资料库时环境里有 `RETAINNOTE_DRIVE_DIR`、`RETAINNOTE_DRIVE_TEXT`。终端的「仓库」和没开文章时跑的小程序，都在笔记文件夹里。
 - 「博客首页」「在博客上打开」：笔记文件夹自己有 Astro 博客（`astro.config.mjs`）时在那里起它的 `astro dev`，没有就说没有。
 

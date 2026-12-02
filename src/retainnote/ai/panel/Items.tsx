@@ -29,6 +29,8 @@ import { AnswerDetails } from './TurnChrome';
 import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
+import { SlotItems, type UiAttrs } from '../../slots/Slot';
+import { ModChange } from './ModChange';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -287,14 +289,25 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
 			{rail ? <Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
 			{whole && !rail && (
-				<div className="ai-message-actions">
-					<Act icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} />
-					{/* The whole turn's answer, its pieces between the steps too. */}
-					<CopyAct copy={() => actions.copyTurn(item.id, null)} />
-					{!(last && conversation?.state === 'running') && <Act icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} />}
-					{!(last && conversation?.state === 'running') && <Act icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} />}
-					{/* The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx). */}
-					{turn && <AnswerDetails turn={turn} worked={worked ?? false} extra={teamSpent ? t('子 AI 另花 {spent}', { spent: teamSpent }) : ''} />}
+				// A slot (slots/Slot.tsx): its items by their ids, what plugins and 改装 put in, hid or replaced.
+				<div className="ai-message-actions" data-slot="ai.answer.actions">
+					<SlotItems
+						name="ai.answer.actions"
+						props={{ conversation: conversation?.id ?? null, item: item.id, text: whole }}
+						builtins={[
+							{ id: 'ai.answer.insert', render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
+							// The whole turn's answer, its pieces between the steps too.
+							{ id: 'ai.answer.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copyTurn(item.id, null)} /> },
+							...(!(last && conversation?.state === 'running')
+								? [
+										{ id: 'ai.answer.fork', order: 30, render: (attrs: UiAttrs) => <Act {...attrs} icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} /> },
+										{ id: 'ai.answer.opinion', order: 40, render: (attrs: UiAttrs) => <Act {...attrs} icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} /> },
+									]
+								: []),
+							// The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx); last of all.
+							...(turn ? [{ id: 'ai.answer.details', order: 1_000_000, render: (attrs: UiAttrs) => <AnswerDetails {...attrs} turn={turn} worked={worked ?? false} extra={teamSpent ? t('子 AI 另花 {spent}', { spent: teamSpent }) : ''} /> }] : []),
+						]}
+					/>
 				</div>
 			)}
 			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
@@ -655,5 +668,7 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			return <Remembered item={item} />;
 		case 'notified':
 			return <Notified item={item} />;
+		case 'mod-change':
+			return <ModChange item={item} />;
 	}
 });

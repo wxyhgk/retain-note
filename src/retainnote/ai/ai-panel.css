@@ -1705,3 +1705,28 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-also-models { max-height: 320px; overflow-y: auto; }
 .ai-also-star { width: 12px; height: 12px; margin-left: auto; color: var(--warning); fill: currentColor; }
 .ai-also-models-none { max-width: 220px; margin: 4px 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
+
+/* 改装的位置（slots/Slot.tsx）：插件和改装放进来的按钮、自己画的东西；样式跟着所在的那一排 */
+.retainnote-slot-drawn { display: contents; }
+.retainnote-slot-icon { display: grid; place-items: center; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); line-height: 1; }
+.retainnote-slot-icon svg { width: 100%; height: 100%; }
+.retainnote-slot-icon.is-glyph { font-size: var(--retainnote-fs-caption); }
+.ai-message-actions button.retainnote-slot-button.is-label, .ai-context button.retainnote-slot-button.is-label { width: auto; padding: 0 6px; font-size: var(--retainnote-fs-caption); }
+.retainnote-slot-label { white-space: nowrap; }
+
+/* 改了什么：AI 改了一个改装（ModChange.tsx），和「改了 N 个文件」一样的样子 */
+.ai-mod-change { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-mod-change-head { display: flex; align-items: center; gap: 6px; min-width: 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-mod-change-head > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-mod-change-words { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.ai-mod-change-version { flex: none; margin-right: auto; color: rgb(var(--gray)); }
+.ai-mod-change-head .ai-change-undo, .ai-mod-change-head .ai-change-undone { flex: none; }
+.ai-mod-change-note { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-mod-change-files { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ai-mod-change-files .ai-change { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 8px; font-size: var(--retainnote-fs-caption); }
+.ai-mod-change-path { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.ai-mod-change-files .ai-change.is-undone .ai-mod-change-path { color: rgb(var(--gray)); text-decoration: line-through; }
+.ai-change-note.is-error { margin: 0; color: var(--danger); }
+.ai-context .retainnote-slot-button { display: grid; flex: none; place-items: center; min-width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-context .retainnote-slot-button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-mod-step { min-width: 0; font-size: var(--retainnote-fs-caption); color: rgb(var(--gray-dark)); }

@@ -48,6 +48,7 @@ import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
+import { modsApprovalTitle } from '../mods/mods-capability.mjs';
 
 /** What each AI is good at, a line for another AI choosing whom to delegate to. */
 const STRENGTHS = {
@@ -222,6 +223,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				const shown = [...name.replace(/[\p{Cc}\p{Cf}]/gu, ' ')].slice(0, 220).join('');
 				return context.requestApproval?.({ title: t('发送到已绑定的 QQ：{name}', { name: shown }), kind: 'edit' });
 			}
+			// 改装: which mod, what of it (mods-capability.mjs).
+			if (id.startsWith('mods.')) return context?.requestApproval?.({ title: modsApprovalTitle(id, args), kind: 'edit' });
 			return context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' });
 		},
 	});
@@ -463,7 +466,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

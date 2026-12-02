@@ -1224,6 +1224,25 @@ export class AgentSession {
 		answer(optionId, remote);
 	}
 
+	/**
+	 * Asks the author, as an agent's own leave is asked (the panel's 允许/拒绝 card), whether the host may do something
+	 * for its AI (a RetainNote MCP tool that changes the RetainNote itself: 改装); answered here only, not from another
+	 * device. Whether they allowed it, once.
+	 */
+	async askAuthor({ title, kind = 'edit' }, signal) {
+		const answer = await this.#askLeave(
+			{
+				toolCall: { title, kind, status: 'pending', _meta: { retainnoteDesktopApproval: true } },
+				options: [
+					{ optionId: 'allow', name: t('允许这一次'), kind: 'allow_once' },
+					{ optionId: 'reject', name: t('不要'), kind: 'reject_once' },
+				],
+			},
+			signal,
+		);
+		return answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+	}
+
 	/** One of its options (model, mode, effort…) set to `value`. */
 	async configure(configId, value) {
 		if (this.state !== 'idle' && this.state !== 'running') throw Object.assign(new Error(t('这个对话已经结束了')), { statusCode: 409 });

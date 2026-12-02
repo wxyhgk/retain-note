@@ -10,6 +10,7 @@ import { setFileBlocks } from '../files/article-files';
 import { showPluginUi } from '../plugin-ui';
 import type { SafeMode } from '../safe-mode';
 import { blockForFile, fileHeadWanted, startRetainNotePlugins, retainnotePlugins } from '../plugins';
+import { startMods } from '../mods';
 import type { ArticlePayload } from '../types';
 import type { RetainNote } from './retainnote';
 
@@ -70,6 +71,8 @@ export function startPlugins(retainnote: RetainNote, { shown, shownAt, safe, ask
 			// Their tabs in the right column, their commands in the left one and on their keys.
 			showPluginUi({ setPanels: (panels) => sidePanel.setPanels(panels) });
 			if (problems.length) showToast(problems.join('；'), true);
+			// 改装 (mods.ts): after the plugins, in their context; the slots followed (in 安全模式 too, the RetainNote's own only).
+			startMods({ safe: safe.safe });
 		});
 	// A file of the article a plugin's block shows (a structure file) is put in as that block, and marked in the file list.
 	setFileBlocks(blockForFile, fileHeadWanted);
