@@ -1229,14 +1229,14 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
    call, 2026-11-30: logos and pictures not made grey). */
 .agent-logo.chat-row-agent { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .agent-logo.chat-row-agent.is-letter { border-radius: var(--retainnote-radius-xs); filter: none; }
-/* The chat list as a folder browser (shell/ChatList.tsx): a level gone into slides in from the right, one gone up to
-   (or back to) from the left; not at all under prefers-reduced-motion. */
-.chat-level-from-right { animation: chat-level-from-right var(--retainnote-dur-fast, 160ms) var(--retainnote-ease, ease-out) both; }
-.chat-level-from-left { animation: chat-level-from-left var(--retainnote-dur-fast, 160ms) var(--retainnote-ease, ease-out) both; }
-@keyframes chat-level-from-right { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-@keyframes chat-level-from-left { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+/* 对话管理 (shell/ChatManager.tsx): an AI's logo in a row of the list (as tall as its words), larger on a tile. */
+.agent-logo.cm-logo { width: 16px; height: 16px; }
+.agent-logo.cm-tile-logo { width: 24px; height: 24px; }
+.agent-logo.cm-logo.is-letter, .agent-logo.cm-tile-logo.is-letter { border-radius: var(--retainnote-radius-xs); filter: none; }
+/* The row the arrows are at, while the list has the keys: a thin ring. */
+#cm-list:focus-visible .cm-cursor { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark) / 0.35); }
 @media (prefers-reduced-motion: reduce) {
-	.chat-level-from-right, .chat-level-from-left { animation: none; }
+	.cm-disclosure { transition: none; }
 }
 
 

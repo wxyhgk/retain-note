@@ -12,6 +12,8 @@ import { watchChatLibrary } from '../common/disk-events';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { goToLines } from './go-to-lines';
 import { createChatList } from '../shell/chat-list';
+import { placeKey, placeOfKey } from '../shell/chat-shelf';
+import { shell as shellStore } from '../shell/shell-state';
 import { provideModels } from '../shell/dialogs/ask';
 import { wroteJustNow } from '../state/writes';
 import { reportOpenPage } from '../api/articles';
@@ -72,6 +74,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		retainnote.terminal.run(command);
 	}
 	const aiPanel = createAiPanel(aiPane, {
+		manageChats: () => manageChats({}),
 		article,
 		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
 		articles() {
@@ -330,22 +333,88 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	// The folders changed elsewhere (the AI that files them, another window): listed anew.
 	watchChatLibrary(() => void chatList.refreshLibrary());
 
-	/** The conversation shown in the address (?chat=…), to be shown again on reload. */
+	/**
+	 * The conversation shown in the address (?chat=…), to be shown again on reload; and 对话管理 while it is open
+	 * (?chats=manage, at a folder &folder=<id>, or one of the lists above them &list=recent|attention|archived).
+	 */
 	function showChatAddress(id: string | null): void {
 		const url = new URL(window.location.href);
+		const managing = shell.dataset.view === 'chat' ? shellStore.get().chatManage : null;
 		if (shell.dataset.view === 'chat') url.searchParams.set('chat', id ?? '');
 		else url.searchParams.delete('chat');
+		for (const key of ['chats', 'folder', 'list']) url.searchParams.delete(key);
+		if (managing) {
+			url.searchParams.set('chats', 'manage');
+			const place = placeOfKey(managing.place);
+			if (place?.kind === 'folder') url.searchParams.set('folder', place.id);
+			else if (place && place.kind !== 'root') url.searchParams.set('list', place.kind);
+		}
 		history.replaceState(null, '', url);
 	}
 
+	/** 对话管理's place as an address gives it (null: the address does not open it). */
+	function managedFromAddress(address: URLSearchParams): string | null {
+		if (address.get('chats') !== 'manage') return null;
+		const folder = address.get('folder');
+		const list = address.get('list');
+		if (folder) return placeKey({ kind: 'folder', id: folder });
+		return placeOfKey(list)?.kind === list ? list : 'root';
+	}
+
+	/** Where 对话管理 was last (opened again there). */
+	let lastManaged = 'root';
+	const managerView = shell.querySelector<HTMLElement>('#chat-manager');
+	/** AI 问答's middle: the conversation, or 对话管理 in its place. */
+	function placeChatViews(): void {
+		const chatting = shell.dataset.view === 'chat';
+		const managing = chatting && Boolean(shellStore.get().chatManage);
+		chatView.hidden = !chatting || managing;
+		if (managerView) managerView.hidden = !managing;
+	}
+
+	/**
+	 * 对话管理 opened (in AI 问答: the conversation set aside meanwhile), at `place` (none: where it was last), finding
+	 * `query`, `select` (a row's key) chosen; null: closed, the conversation back.
+	 */
+	function manageChats(to: { place?: string; query?: string; select?: string } | null): void {
+		if (!to) {
+			if (!shellStore.get().chatManage) return;
+			shellStore.set({ chatManage: null });
+			placeChatViews();
+			showChatAddress(aiPanel.current());
+			return;
+		}
+		const place = to.place ?? shellStore.get().chatManage?.place ?? lastManaged;
+		lastManaged = place;
+		shellStore.set({ chatManage: { place, ...(to.query ? { query: to.query } : {}), ...(to.select ? { select: to.select } : {}), asked: Date.now() } });
+		if (shell.dataset.view !== 'chat') retainnote.showView('chat');
+		placeChatViews();
+		showChatAddress(aiPanel.current());
+	}
+	// ⌘⇧O (Ctrl+Shift+O elsewhere): 对话管理 opened, or closed again (by its key, not the letter a layout makes of it).
+	document.addEventListener('keydown', (event) => {
+		if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.code !== 'KeyO') return;
+		event.preventDefault();
+		if (shellStore.get().chatManage && shell.dataset.view === 'chat') manageChats(null);
+		else manageChats({});
+	});
+
 	/** AI 问答 with the conversation `id` (`quiet`: from the address of a reload: a new one, unsaid, if it is gone). */
 	function openChat(id: string, quiet = false): void {
+		manageChats(null);
 		retainnote.showView('chat');
 		void aiPanel.open(id, { quiet }).then(() => aiPanel.focus());
 	}
 
-	/** AI 问答 with a new conversation (listed and in the address once begun: `followed`). */
+	/**
+	 * AI 问答 with a new conversation (listed and in the address once begun: `followed`); with 对话管理 open at a folder,
+	 * in that folder.
+	 */
 	function newChat(): void {
+		const managed = shell.dataset.view === 'chat' ? placeOfKey(shellStore.get().chatManage?.place) : null;
+		const folder = managed?.kind === 'folder' && shellStore.get().chatLibrary?.folders.some((each) => each.id === managed.id && !each.archived) ? managed.id : null;
+		if (folder) return void newChatIn(folder);
+		manageChats(null);
 		retainnote.showView('chat');
 		void aiPanel.newChat();
 		aiPanel.focus();
@@ -353,6 +422,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 
 	/** AI 问答 with a new conversation, put in `folder` at once (listed there once something is said in it). */
 	async function newChatIn(folder: string): Promise<void> {
+		manageChats(null);
 		retainnote.showView('chat');
 		const begun = aiPanel.newChat();
 		aiPanel.focus();
@@ -366,7 +436,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	 */
 	function showChat(on: boolean): void {
 		const there = chatView.contains(aiPane);
-		chatView.hidden = !on;
+		if (!on && shellStore.get().chatManage) shellStore.set({ chatManage: null });
+		placeChatViews();
 		if (on && !there) {
 			floatBox.hidden = true;
 			aiPane.classList.remove('is-floating');
@@ -420,6 +491,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		openLatestChat,
 		newChat,
 		newChatIn,
+		manageChats,
+		managedFromAddress,
 		showChat,
 		hold,
 		showAi,

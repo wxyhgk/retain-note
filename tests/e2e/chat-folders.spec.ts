@@ -5,17 +5,18 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
 
-// 对话的整理 in the left column of AI 问答, a folder browser (as Finder's): one place at a time — the top (最近,
-// 要你处理, 已归档, what is pinned, the folders, the conversations in none) or a folder — and the path to it above.
-// Conversations put in folders by their menu (a small finder of folders), dragged (onto a folder or a part of the
-// path), several at once; the filter at the top; the keys; names typed in place; what the AI filed shown so and undone.
-// Each row says the folder it is in (data-in). The conversations are made up, kept in the tests' chats/ (never spoken
-// to here), and so is chats/library.json where a test needs it.
+// 对话的整理: the left column of AI 问答 keeps a short list (the filter, 要你处理, 置顶, 最近; 「对话管理」 at its foot),
+// the folders are made, renamed, pinned, archived and taken out in 对话管理 (chat-manager.spec.ts for the window
+// itself). Conversations put in folders by their menu (a small finder of folders), dragged (from the column onto a
+// folder pinned there, or onto 对话管理's tree); names typed in place; what the AI filed shown so and undone. Each row
+// says the folder it is in (data-in). The conversations are made up, kept in the tests' chats/ (never spoken to here),
+// and so is chats/library.json where a test needs it.
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const libraryFile = () => join(chats(), 'library.json');
 const SEEDED = 'chat-19990101-';
 const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 
 /**
  * Each test's made-up conversations get ids of their own (`-<round>` after the time): the tests' server keeps the
@@ -28,7 +29,8 @@ const seedId = (n: number) => `${SEEDED}${String(n).padStart(6, '0')}-${round}`;
 /** A conversation of before, spoken in `days` ago (with pi, or `agent`): its id. */
 function seedChat(n: number, title: string, days: number, agent = { id: 'pi', name: 'pi' }): string {
 	const id = seedId(n);
-	const at = new Date(Date.now() - days * DAY).toISOString();
+	// `days` as hours, ahead of now: newer than what the tests' other files made (the column lists the latest ten).
+	const at = new Date(Date.now() + DAY - days * HOUR).toISOString();
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
 	writeFileSync(join(chats(), id, 'index.md'), `---\ntitle: '${title}'\ndraft: true\n---\n`);
 	const items = [{ kind: 'user', id: 'u0', text: title, context: { article: null, selection: null, mentions: [] } }, { kind: 'message', id: 'm0', text: '好的。' }];
@@ -53,24 +55,37 @@ function clean(): void {
 
 const list = (page: Page) => page.locator('#chat-list');
 const folderRow = (page: Page, name: string) => list(page).locator('.chat-folder-row', { has: page.locator('.chat-folder-title', { hasText: new RegExp(`(^| / )${name}$`, 'u') }) });
-/** A conversation shown in the list, by its whole title (another file's 「代码 乙问题」 is not 「乙」). */
+/** A conversation shown in the column, by its whole title (another file's 「代码 乙问题」 is not 「乙」). */
 const chatRow = (page: Page, title: string) => list(page).locator('.chat-row', { has: page.locator('.chat-row-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
-const inFolder = (page: Page, id: string) => list(page).locator(`.chat-row[data-in="${id}"]`);
-const chosen = (page: Page) => list(page).locator(`.chat-row.is-chosen[data-chat^="${SEEDED}"]`);
 /** The made-up conversations shown (others the tests' server may hold from other files left out). */
 const seeded = (page: Page) => list(page).locator(`.chat-row[data-chat^="${SEEDED}"]`);
-/** The place shown: `root`, `folder:<id>`, `recent`, `attention`, `archived`. */
-const level = (page: Page) => list(page).locator('.chat-level');
-const crumb = (page: Page, place: string) => page.locator(`.chat-crumbs [data-crumb="${place}"]`);
-const smart = (page: Page, which: string) => list(page).locator(`[data-smart="${which}"]`);
+const head = (page: Page, which: string) => list(page).locator(`[data-head="${which}"]`);
+
+const manager = (page: Page) => page.locator('#chat-manager');
+const managed = (page: Page) => page.locator('#cm-list');
+const item = (page: Page, key: string) => managed(page).locator(`[data-key="${key}"]`);
+const pane = (page: Page, place: string) => manager(page).locator(`[data-pane="${place}"]`);
+const itemNamed = (page: Page, title: string) => managed(page).locator('[data-key]', { has: page.locator('.cm-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
 	await expect(list(page)).toBeVisible();
 }
+async function openManager(page: Page, place = 'root'): Promise<void> {
+	if (!(await manager(page).isVisible())) await page.locator('#open-chat-manager').click();
+	await expect(manager(page)).toBeVisible();
+	await pane(page, place).click();
+	await expect(managed(page)).toHaveAttribute('data-place', place);
+}
 
-/** Dragged by the mouse, from one line onto another (a place shown only while something is dragged too). */
+/** 对话管理 closed (Escape: those chosen let go of first, then back to the conversation). */
+async function closeManager(page: Page): Promise<void> {
+	for (let tries = 0; tries < 3 && (await manager(page).isVisible()); tries += 1) await managed(page).press('Escape');
+	await expect(manager(page)).toBeHidden();
+}
+
+/** Dragged by the mouse, from one line onto another. */
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
 	await from.hover();
 	await page.mouse.down();
@@ -98,47 +113,64 @@ test.afterEach(async ({ request }) => {
 	clean();
 });
 
-test('folders made from the path’s 新建文件夹 and a folder’s menu (inside it), renamed in place; conversations moved by 移到… (found by path, a new folder, out again)', async ({ page }) => {
+test('the column: 要你处理, 置顶, 最近 (the latest ten of the rest), each conversation once; 「对话管理」 at the foot with how many', async ({ page }) => {
+	const ids = Array.from({ length: 14 }, (_, at) => seedChat(at + 1, `第 ${at + 1} 个`, at + 1));
+	seedLibrary({ folders: [{ id: 'f-p', name: '常看的', pinned: true }, { id: 'f-q', name: '不置顶的' }], chats: { [ids[5]!]: { pinned: true }, [ids[1]!]: { folder: 'f-q' } } });
+	await openChats(page);
+	await expect(head(page, 'pinned')).toBeVisible();
+	await expect(folderRow(page, '常看的')).toHaveAttribute('data-pinned', 'true');
+	await expect(folderRow(page, '不置顶的')).toHaveCount(0);
+	await expect(list(page).locator(`.chat-row[data-chat="${ids[5]}"]`)).toHaveCount(1);
+	// 最近: from every folder, but only ten, and not the pinned one again.
+	const recent = await list(page).locator('.chat-row').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.chat));
+	expect(recent.filter((id) => id === ids[5])).toHaveLength(1);
+	expect(recent).toContain(ids[1]);
+	expect(await list(page).locator('.chat-row').count()).toBeLessThanOrEqual(11 + 2);
+	expect(recent).not.toContain(ids[13]);
+	await expect(page.locator('#open-chat-manager .chat-manager-count')).toHaveText(/\d+/u);
+	// No folders to go into, no path in the column any more.
+	await expect(page.locator('.chat-crumbs')).toHaveCount(0);
+});
+
+test('folders made in 对话管理 (and inside one from its menu), renamed in place; conversations moved by 移到… (found by path, a new folder, out again)', async ({ page }) => {
 	const first = seedChat(1, '密度矩阵怎么收敛', 2);
 	seedChat(2, 'OCR 模型对比', 3);
 	await openChats(page);
-	await expect(level(page)).toHaveAttribute('data-place', 'root');
-	await expect(chatRow(page, '密度矩阵怎么收敛')).toHaveCount(1);
+	await openManager(page);
 
-	// 新建文件夹 above the list: its name typed in place, here (at the top).
-	await page.locator('#new-chat-folder').click();
-	await page.locator('.chat-folder-name').fill('课题');
-	await page.locator('.chat-folder-name').press('Enter');
-	await expect(folderRow(page, '课题')).toHaveCount(1);
+	// 新建文件夹: its name typed in place, here (at the top).
+	await page.locator('#cm-new-folder').click();
+	await manager(page).locator('.cm-folder-name').fill('课题');
+	await manager(page).locator('.cm-folder-name').press('Enter');
 	await expect.poll(() => folderNamed('课题')?.parent).toBeNull();
 	const top = folderNamed('课题')!.id;
+	await expect(item(page, `folder:${top}`)).toBeVisible();
 
-	// 新建子文件夹 from its menu: gone into, named there; Escape gives one up.
-	await folderRow(page, '课题').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: '新建子文件夹' }).click();
-	await expect(level(page)).toHaveAttribute('data-place', `folder:${top}`);
-	await page.locator('.chat-folder-name').fill('不要的');
-	await page.locator('.chat-folder-name').press('Escape');
-	await expect(page.locator('.chat-folder-name')).toHaveCount(0);
-	await expect(list(page).locator('.chat-folder-empty')).toHaveText('空的：把对话拖进来');
-	await page.locator('#new-chat-folder').click();
-	await page.locator('.chat-folder-name').fill('HF 推导');
-	await page.locator('.chat-folder-name').press('Enter');
-	await expect(folderRow(page, 'HF 推导')).toHaveAttribute('data-in', top);
+	// Inside it: opened, 新建文件夹 there; Escape gives one up.
+	await item(page, `folder:${top}`).dblclick();
+	await expect(managed(page)).toHaveAttribute('data-place', `folder:${top}`);
+	await page.locator('#cm-new-folder').click();
+	await manager(page).locator('.cm-folder-name').fill('不要的');
+	await manager(page).locator('.cm-folder-name').press('Escape');
+	await expect(manager(page).locator('.cm-folder-name')).toHaveCount(0);
+	await expect(managed(page).locator('.cm-empty')).toContainText('空文件夹');
+	await page.locator('#cm-new-folder').click();
+	await manager(page).locator('.cm-folder-name').fill('HF 推导');
+	await manager(page).locator('.cm-folder-name').press('Enter');
 	await expect.poll(() => folderNamed('HF 推导')?.parent).toBe(top);
 	expect(folderNamed('不要的')).toBeUndefined();
 
-	// 重命名: in place.
-	await folderRow(page, 'HF 推导').click({ button: 'right' });
+	// 重命名 from its menu: in place.
+	const hfId = folderNamed('HF 推导')!.id;
+	await item(page, `folder:${hfId}`).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '重命名' }).click();
-	await expect(page.locator('.chat-folder-name')).toHaveValue('HF 推导');
-	await page.locator('.chat-folder-name').fill('HF 推导笔记');
-	await page.locator('.chat-folder-name').press('Enter');
-	await expect(folderRow(page, 'HF 推导笔记')).toHaveCount(1);
+	await expect(managed(page).locator('.cm-name')).toHaveValue('HF 推导');
+	await managed(page).locator('.cm-name').fill('HF 推导笔记');
+	await managed(page).locator('.cm-name').press('Enter');
 	await expect.poll(() => Boolean(folderNamed('HF 推导笔记'))).toBe(true);
+	await closeManager(page);
 
-	// 移到… (back at the top): found by its path, put in it; listed there, not at the top any more.
-	await crumb(page, 'root').click();
+	// 移到… from the column: found by its path, put in it.
 	await chatRow(page, '密度矩阵怎么收敛').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '移到…' }).click();
 	const picker = page.locator('#chat-folder-picker');
@@ -149,227 +181,130 @@ test('folders made from the path’s 新建文件夹 and a folder’s menu (insi
 	await expect(picker.getByRole('option').last()).toHaveText('新建文件夹「课题 hf」');
 	await picker.getByRole('textbox').press('Enter');
 	await expect(picker).toBeHidden();
-	const hf = folderNamed('HF 推导笔记')!.id;
-	await expect.poll(() => kept().chats[first]?.folder).toBe(hf);
-	await expect(chatRow(page, '密度矩阵怎么收敛')).toHaveCount(0);
-	// Counted all the way down.
-	await expect(folderRow(page, '课题').locator('.chat-folder-count')).toHaveText('1');
-	await folderRow(page, '课题').click();
-	await folderRow(page, 'HF 推导笔记').click();
-	await expect(inFolder(page, hf)).toHaveAttribute('data-chat', first);
+	await expect.poll(() => kept().chats[first]?.folder).toBe(hfId);
 	expect(kept().chats[first]?.by).toBe('you');
+	// Still in 最近 (from every folder).
+	await expect(chatRow(page, '密度矩阵怎么收敛')).toHaveCount(1);
+	await expect(chatRow(page, '密度矩阵怎么收敛')).toHaveAttribute('data-in', hfId);
 
 	// A new folder from the words typed; 移出文件夹 back out of it.
-	await crumb(page, 'root').click();
 	await chatRow(page, 'OCR 模型对比').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '移到…' }).click();
 	await picker.getByRole('textbox').fill('OCR 调研');
 	await picker.getByRole('option', { name: '新建文件夹「OCR 调研」' }).click();
-	await expect(folderRow(page, 'OCR 调研').locator('.chat-folder-count')).toHaveText('1');
-	await expect(seeded(page)).toHaveCount(0);
-	await folderRow(page, 'OCR 调研').click();
-	await inFolder(page, folderNamed('OCR 调研')!.id).click({ button: 'right' });
+	await expect.poll(() => kept().chats[seedId(2)]?.folder).toBe(folderNamed('OCR 调研')?.id);
+	await chatRow(page, 'OCR 模型对比').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '移到…' }).click();
 	await picker.getByRole('option', { name: '移出文件夹' }).click();
-	await expect(list(page).locator('.chat-folder-empty')).toHaveText('空的：把对话拖进来');
-	await crumb(page, 'root').click();
-	await expect(folderRow(page, 'OCR 调研').locator('.chat-folder-count')).toHaveCount(0);
-	await expect(chatRow(page, 'OCR 模型对比')).toHaveCount(1);
+	await expect.poll(() => kept().chats[seedId(2)]?.folder ?? null).toBeNull();
+	// Counted all the way down in 对话管理's tree.
+	await openManager(page);
+	await expect(pane(page, `folder:${top}`).locator('.cm-pane-count')).toHaveText('1');
 });
 
-test('dragged: into a folder and out onto the path’s 对话, a folder into another and back to the top, nonsense refused; several chosen with ⌘ and ⇧ moved together, by dragging and by 移到…', async ({ page }) => {
-	const ids = [seedChat(1, '甲', 1), seedChat(2, '乙', 2), seedChat(3, '丙', 3), seedChat(4, '丁', 4)];
-	seedLibrary({ folders: [{ id: 'f-a', name: '课题' }, { id: 'f-b', name: '杂项' }] });
+test('dragged from the column: onto a folder pinned there, onto a folder of 对话管理’s tree; onto 最近 (which takes nothing) nothing happens', async ({ page }) => {
+	const ids = [seedChat(1, '甲', 1), seedChat(2, '乙', 2)];
+	seedLibrary({ folders: [{ id: 'f-a', name: '课题', pinned: true }, { id: 'f-b', name: '杂项' }] });
 	await openChats(page);
-
 	await drag(page, chatRow(page, '甲'), folderRow(page, '课题'));
 	await expect.poll(() => kept().chats[ids[0]!]?.folder).toBe('f-a');
-	await expect(chatRow(page, '甲')).toHaveCount(0);
-	await folderRow(page, '课题').click();
-	await expect(inFolder(page, 'f-a')).toHaveText(/甲/u);
-	// Out again, onto 对话 in the path.
-	await drag(page, inFolder(page, 'f-a'), crumb(page, 'root'));
-	await expect.poll(() => kept().chats[ids[0]!]?.folder).toBeNull();
-	await expect(inFolder(page, 'f-a')).toHaveCount(0);
-	await crumb(page, 'root').click();
-	await expect(chatRow(page, '甲')).toHaveCount(1);
+	await expect(chatRow(page, '甲')).toHaveAttribute('data-in', 'f-a');
 
-	// A folder into another: nested; back to the top onto 对话.
-	await drag(page, folderRow(page, '杂项'), folderRow(page, '课题'));
-	await expect.poll(() => kept().folders.find((folder) => folder.id === 'f-b')?.parent).toBe('f-a');
-	await expect(folderRow(page, '杂项')).toHaveCount(0);
-	await folderRow(page, '课题').click();
-	await expect(folderRow(page, '杂项')).toHaveAttribute('data-in', 'f-a');
-	await drag(page, folderRow(page, '杂项'), crumb(page, 'root'));
-	await expect.poll(() => kept().folders.find((folder) => folder.id === 'f-b')?.parent).toBeNull();
-	await crumb(page, 'root').click();
-	await expect(folderRow(page, '杂项')).not.toHaveAttribute('data-in');
-	// Onto 最近 (it takes nothing): nothing happens.
-	await drag(page, chatRow(page, '乙'), smart(page, 'recent'));
+	await openManager(page);
+	await drag(page, chatRow(page, '乙'), pane(page, 'folder:f-b'));
+	await expect.poll(() => kept().chats[ids[1]!]?.folder).toBe('f-b');
+	await drag(page, chatRow(page, '甲'), pane(page, 'recent'));
 	await page.waitForTimeout(300);
-	expect(kept().chats[ids[1]!]?.folder ?? null).toBeNull();
-	expect(kept().chats[ids[1]!]?.archived ?? false).toBe(false);
-
-	// ⌘-click two, dragged together into 杂项.
-	await chatRow(page, '乙').click({ modifiers: ['ControlOrMeta'] });
-	await chatRow(page, '丙').click({ modifiers: ['ControlOrMeta'] });
-	await expect(chosen(page)).toHaveCount(2);
-	await drag(page, chatRow(page, '丙'), folderRow(page, '杂项'));
-	await expect.poll(() => [kept().chats[ids[1]!]?.folder, kept().chats[ids[2]!]?.folder]).toEqual(['f-b', 'f-b']);
-	await expect(chosen(page)).toHaveCount(0);
-
-	// In 杂项: ⌘ then ⇧, 移到… for them, out of any folder.
-	await folderRow(page, '杂项').click();
-	await expect(inFolder(page, 'f-b')).toHaveCount(2);
-	await chatRow(page, '乙').click({ modifiers: ['ControlOrMeta'] });
-	await chatRow(page, '丙').click({ modifiers: ['Shift'] });
-	await expect(chosen(page)).toHaveCount(2);
-	await chatRow(page, '丙').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: '移到…（2 个）' }).click();
-	await page.locator('#chat-folder-picker').getByRole('option', { name: '移出文件夹' }).click();
-	await expect.poll(() => ids.map((id) => kept().chats[id]?.folder ?? null)).toEqual([null, null, null, null]);
-	// ⇧ from one to another as listed.
-	await crumb(page, 'root').click();
-	await expect(seeded(page)).toHaveCount(4);
-	await chatRow(page, '甲').click({ modifiers: ['ControlOrMeta'] });
-	await chatRow(page, '丁').click({ modifiers: ['Shift'] });
-	await expect(chosen(page)).toHaveCount(4);
-	// Escape lets go of those chosen.
-	await chatRow(page, '丁').press('Escape');
-	await expect(chosen(page)).toHaveCount(0);
+	expect(kept().chats[ids[0]!]?.folder).toBe('f-a');
+	expect(kept().chats[ids[0]!]?.archived ?? false).toBe(false);
 });
 
-test('pinned and archived (conversations and folders, by their menu and dragged), back again; a folder deleted: what was in it goes up, nothing deleted', async ({ page }) => {
+test('pinned and archived (conversations and folders), back again; an archived folder gone into from 已归档; a folder deleted: what was in it goes up, nothing deleted', async ({ page }) => {
 	const [a, b, c] = [seedChat(1, '常看的对话', 1), seedChat(2, '收起来的对话', 2), seedChat(3, '课题里的对话', 3)];
 	seedLibrary({ folders: [{ id: 'f-top', name: '课题' }, { id: 'f-sub', name: '推导', parent: 'f-top' }, { id: 'f-other', name: '杂项' }], chats: { [c]: { folder: 'f-sub' } } });
 	await openChats(page);
-	await expect(smart(page, 'archived').locator('.chat-smart-count')).toHaveCount(0);
+	await expect(head(page, 'pinned')).toHaveCount(0);
 
-	// 置顶: at the top with what is pinned, before the folders.
+	// 置顶: under 置顶 in the column.
 	await chatRow(page, '常看的对话').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '置顶', exact: true }).click();
 	await expect(chatRow(page, '常看的对话')).toHaveAttribute('data-pinned', 'true');
-	const keys = () => level(page).locator('[data-key]').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.key));
-	await expect.poll(async () => (await keys()).indexOf(`chat:${a}`) < (await keys()).indexOf('folder:f-top')).toBe(true);
-	// One in a folder pinned: at the top (where it is beside it), and first in its folder.
-	await folderRow(page, '课题').click();
-	await folderRow(page, '推导').click();
-	await chatRow(page, '课题里的对话').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: '置顶', exact: true }).click();
-	await expect(chatRow(page, '课题里的对话')).toHaveAttribute('data-pinned', 'true');
-	await crumb(page, 'root').click();
-	await expect(chatRow(page, '课题里的对话').locator('.chat-row-folder')).toHaveText('课题 / 推导');
-	await chatRow(page, '课题里的对话').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: '取消置顶' }).click();
-	await expect(chatRow(page, '课题里的对话')).toHaveCount(0);
+	const keys = () => list(page).locator('[data-key], [data-head]').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.key ?? `head:${(row as HTMLElement).dataset.head}`));
+	await expect.poll(async () => (await keys()).indexOf(`chat:${a}`) < (await keys()).indexOf('head:recent')).toBe(true);
 	await chatRow(page, '常看的对话').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '取消置顶' }).click();
 	await expect(chatRow(page, '常看的对话')).not.toHaveAttribute('data-pinned');
 	expect(kept().chats[a]?.pinned).toBe(false);
-	// A folder pinned: with what is pinned, not again among the folders.
-	await folderRow(page, '杂项').click({ button: 'right' });
+
+	// A folder pinned from 对话管理: in the column, under 置顶.
+	await openManager(page);
+	await item(page, 'folder:f-other').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '置顶', exact: true }).click();
 	await expect(folderRow(page, '杂项')).toHaveAttribute('data-pinned', 'true');
-	await expect(folderRow(page, '杂项')).toHaveCount(1);
 
-	// 归档: gone from the top; 已归档 there, its count shown; 取消归档 there.
+	// 归档 from the column: gone from it; in 已归档, its count; 取消归档 there.
 	await chatRow(page, '收起来的对话').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '归档', exact: true }).click();
 	await expect(chatRow(page, '收起来的对话')).toHaveCount(0);
-	await expect(smart(page, 'archived').locator('.chat-smart-count')).toHaveText('1');
-	await smart(page, 'archived').click();
-	await expect(level(page)).toHaveAttribute('data-place', 'archived');
-	await expect(crumb(page, 'archived')).toHaveText('已归档');
-	await chatRow(page, '收起来的对话').click({ button: 'right' });
+	await expect(pane(page, 'archived').locator('.cm-pane-count')).toHaveText('1');
+	await openManager(page, 'archived');
+	await itemNamed(page, '收起来的对话').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '取消归档' }).click();
-	await expect(chatRow(page, '收起来的对话')).toHaveCount(0);
-	await expect(list(page).locator('.chat-place-empty')).toHaveText('没有归档的对话');
+	await expect(itemNamed(page, '收起来的对话')).toHaveCount(0);
+	await expect(managed(page).locator('.cm-empty')).toContainText('没有归档的对话');
 	expect(kept().chats[b]?.archived).toBe(false);
-	await crumb(page, 'root').click();
-	await expect(smart(page, 'archived').locator('.chat-smart-count')).toHaveCount(0);
-	// Dragged onto 已归档 (there though nothing is archived).
-	await drag(page, chatRow(page, '常看的对话'), smart(page, 'archived'));
+	await expect(chatRow(page, '收起来的对话')).toHaveCount(1);
+	// Dragged onto 已归档 in the tree.
+	await drag(page, chatRow(page, '常看的对话'), pane(page, 'archived'));
 	await expect.poll(() => kept().chats[a]?.archived).toBe(true);
 	await expect(chatRow(page, '常看的对话')).toHaveCount(0);
-	// A folder archived: with what is in it; gone into from 已归档.
-	await folderRow(page, '课题').click({ button: 'right' });
+
+	// A folder archived: with what is in it; gone into from 已归档; ← goes up to 已归档.
+	await openManager(page);
+	await item(page, 'folder:f-top').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '归档', exact: true }).click();
-	await expect(folderRow(page, '课题')).toHaveCount(0);
-	await smart(page, 'archived').click();
-	await folderRow(page, '课题').click();
-	await folderRow(page, '推导').click();
-	await expect(inFolder(page, 'f-sub')).toHaveText(/课题里的对话/u);
-	await expect(page.locator('.chat-crumbs [data-crumb]')).toHaveText(['对话', '课题', '推导']);
-	// ← goes up: to 课题, then to 已归档 (where an archived folder is).
-	await level(page).locator('[data-key]').first().press('ArrowLeft');
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-top');
-	await folderRow(page, '推导').press('ArrowLeft');
-	await expect(level(page)).toHaveAttribute('data-place', 'archived');
-	await folderRow(page, '课题').click({ button: 'right' });
+	await expect(item(page, 'folder:f-top')).toHaveCount(0);
+	await expect(pane(page, 'folder:f-top')).toHaveCount(0);
+	await openManager(page, 'archived');
+	await item(page, 'folder:f-top').dblclick();
+	await item(page, 'folder:f-sub').dblclick();
+	await expect(item(page, `chat:${c}`)).toBeVisible();
+	await expect(manager(page).locator('.cm-crumbs [data-crumb]')).toHaveText(['对话', '课题', '推导']);
+	await managed(page).focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(managed(page)).toHaveAttribute('data-place', 'folder:f-top');
+	await page.keyboard.press('ArrowLeft');
+	await expect(managed(page)).toHaveAttribute('data-place', 'archived');
+	await item(page, 'folder:f-top').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '取消归档' }).click();
-	await expect(folderRow(page, '课题')).toHaveCount(0);
-	await crumb(page, 'root').click();
-	await expect(folderRow(page, '课题')).toHaveCount(1);
+	await expect(item(page, 'folder:f-top')).toHaveCount(0);
+	await expect(pane(page, 'folder:f-top')).toBeVisible();
 
 	// 删除文件夹 (asked, saying nothing is deleted): what was in it goes up.
-	await folderRow(page, '课题').click();
+	await openManager(page, 'folder:f-top');
 	page.once('dialog', (dialog) => {
 		expect(dialog.message()).toContain('不会删掉任何对话');
 		void dialog.accept();
 	});
-	await folderRow(page, '推导').click({ button: 'right' });
+	await item(page, 'folder:f-sub').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '删除文件夹' }).click();
-	await expect(folderRow(page, '推导')).toHaveCount(0);
+	await expect(item(page, 'folder:f-sub')).toHaveCount(0);
 	await expect.poll(() => kept().chats[c]?.folder).toBe('f-top');
 	expect(existsSync(join(chats(), c))).toBe(true);
-	await expect(inFolder(page, 'f-top')).toHaveText(/课题里的对话/u);
-	await crumb(page, 'root').click();
-	await expect(folderRow(page, '课题').locator('.chat-folder-count')).toHaveText('1');
+	await expect(item(page, `chat:${c}`)).toBeVisible();
 });
 
-test('nothing folded away: a level lists all it holds, old ones too; 最近 the latest of every folder, with where each is; the place kept once reloaded', async ({ page }) => {
-	const fresh = seedChat(1, '这周的', 2);
-	const older = seedChat(3, '两个月前的', 60);
-	seedChat(5, '没归类的', 3);
-	seedChat(7, '很久没归类的', 45);
-	const long = Date.now() - 100 * DAY;
-	seedLibrary({ folders: [{ id: 'f-live', name: '在做的', created: long }, { id: 'f-quiet', name: '放下的', created: long }], chats: { [fresh]: { folder: 'f-live' }, [older]: { folder: 'f-live' } } });
-	await openChats(page);
-
-	// Every folder at the top (none folded into 其他文件夹), the one used last first; every conversation in none.
-	await expect(list(page).locator('.chat-folder-row .chat-folder-title')).toHaveText(['在做的', '放下的']);
-	await expect(seeded(page).locator('.chat-row-title')).toHaveText(['没归类的', '很久没归类的']);
-	await expect(list(page).locator('.chat-earlier, .chat-quiet')).toHaveCount(0);
-
-	// 最近: from every folder, where each is beside it.
-	await smart(page, 'recent').click();
-	await expect(level(page)).toHaveAttribute('data-place', 'recent');
-	await expect(seeded(page).locator('.chat-row-title')).toHaveText(['这周的', '没归类的', '很久没归类的', '两个月前的']);
-	await expect(chatRow(page, '这周的').locator('.chat-row-folder')).toHaveText('在做的');
-
-	// A folder: all of it, newest first.
-	await crumb(page, 'root').click();
-	await folderRow(page, '在做的').click();
-	await expect(inFolder(page, 'f-live').locator('.chat-row-title')).toHaveText(['这周的', '两个月前的']);
-
-	// Kept so once reloaded.
-	await page.reload();
-	await expect(list(page)).toBeVisible();
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-live');
-	await expect(page.locator('.chat-crumbs [data-crumb]')).toHaveText(['对话', '在做的']);
-});
-
-test('the filter at the top: conversations by title (or pinyin) or their folder’s path, in every folder, with the path; a folder found gone into; cleared, back where it was; Enter opens the first', async ({ page }) => {
+test('the filter in the column: conversations by title (or pinyin) or their folder’s path, with the path; a folder found opens 对话管理 there; cleared; Enter opens the first; many found: 「全部 N 个结果」', async ({ page }) => {
 	seedChat(1, '密度矩阵', 2);
 	const scf = seedChat(2, 'SCF 不收敛', 3);
 	seedChat(3, '别的事', 4);
+	for (let at = 0; at < 32; at += 1) seedChat(10 + at, `项目记录 ${at}`, 5 + at / 100);
 	seedLibrary({ folders: [{ id: 'f-top', name: '课题' }, { id: 'f-hf', name: 'HF 推导', parent: 'f-top' }, { id: 'f-x', name: '杂项' }], chats: { [scf]: { folder: 'f-hf' } } });
 	await openChats(page);
-	await folderRow(page, '杂项').click();
 	const filter = page.locator('#chat-filter');
 
 	await filter.fill('hf');
-	await expect(level(page)).toHaveAttribute('data-place', 'found');
+	await expect(list(page).locator('.chat-short')).toHaveAttribute('data-place', 'found');
 	await expect(list(page).locator('.chat-found .chat-folder-row .chat-folder-title')).toHaveText(['课题 / HF 推导']);
 	await expect(list(page).locator('.chat-found .chat-row .chat-row-title')).toHaveText(['SCF 不收敛']);
 	await expect(list(page).locator('.chat-found .chat-row .chat-row-folder')).toHaveText(['课题 / HF 推导']);
@@ -377,17 +312,24 @@ test('the filter at the top: conversations by title (or pinyin) or their folder�
 	await expect(list(page).locator('.chat-found .chat-row .chat-row-title')).toHaveText(['密度矩阵']);
 	await filter.fill('没有这种');
 	await expect(list(page)).toContainText('没有找到');
-	// Cleared: back in the folder it was in.
+	await expect(list(page).locator('[data-more="deep"]')).toContainText('在对话内容里搜「没有这种」');
 	await filter.press('Escape');
 	await expect(filter).toHaveValue('');
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-x');
+	await expect(head(page, 'recent')).toBeVisible();
 
-	// A folder found: gone into, the path to it above.
+	// A folder found: 对话管理 there.
 	await filter.fill('推导');
 	await list(page).locator('.chat-found .chat-folder-row[data-folder="f-hf"]').click();
-	await expect(filter).toHaveValue('');
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-hf');
-	await expect(page.locator('.chat-crumbs [data-crumb]')).toHaveText(['对话', '课题', 'HF 推导']);
+	await expect(managed(page)).toHaveAttribute('data-place', 'folder:f-hf');
+	await closeManager(page);
+
+	// Many found: thirty listed, the rest in 对话管理 (the words found there).
+	await filter.fill('项目记录');
+	await expect(seeded(page)).toHaveCount(30);
+	await list(page).locator('[data-more="found"]').click();
+	await expect(page.locator('#cm-search')).toHaveValue('项目记录');
+	await expect(managed(page).locator(`[data-key^="chat:${SEEDED}"]`)).toHaveCount(32);
+	await closeManager(page);
 
 	// Enter opens the first found.
 	await filter.fill('SCF');
@@ -395,45 +337,14 @@ test('the filter at the top: conversations by title (or pinyin) or their folder�
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(scf);
 });
 
-test('the keys: ↑↓ through the rows, Enter or → goes in, ← or ⌘↑ up (the folder come out of focused), ⌘[ ⌘] back and forward, Enter opens; F2 and a double-click rename a conversation in place', async ({ page }) => {
-	const inside = seedChat(1, '文件夹里的', 1);
+test('the keys in the column: ↓ from the filter into the list, ↑↓ through the rows, Enter opens; F2 and a double-click rename a conversation in place', async ({ page }) => {
 	seedChat(2, '第一个', 2);
 	seedChat(3, '第二个', 3);
-	seedLibrary({ folders: [{ id: 'f-k', name: '课题' }], chats: { [inside]: { folder: 'f-k' } } });
 	await openChats(page);
 	const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.key ?? null);
 
-	// From the filter into the list: its first row, 最近.
 	await page.locator('#chat-filter').press('ArrowDown');
-	await expect.poll(focused).toBe('smart:recent');
-	// Down past 已归档 and the gap to the folder; in, its first row focused.
-	await page.keyboard.press('ArrowDown');
-	await expect.poll(focused).toBe('smart:archived');
-	await page.keyboard.press('ArrowDown');
-	await expect.poll(focused).toBe('folder:f-k');
-	await page.keyboard.press('ArrowRight');
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-k');
-	await expect.poll(focused).toBe(`chat:${inside}`);
-	// ← up: the folder focused.
-	await page.keyboard.press('ArrowLeft');
-	await expect(level(page)).toHaveAttribute('data-place', 'root');
-	await expect.poll(focused).toBe('folder:f-k');
-	// Enter in, ⌘↑ up; ⌘[ back into it, ⌘] forward up again.
-	await page.keyboard.press('Enter');
-	await expect.poll(focused).toBe(`chat:${inside}`);
-	await page.keyboard.press('ControlOrMeta+ArrowUp');
-	await expect(level(page)).toHaveAttribute('data-place', 'root');
-	await expect.poll(focused).toBe('folder:f-k');
-	await page.keyboard.press('ControlOrMeta+BracketLeft');
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-k');
-	await page.locator('#chat-forward').click();
-	await expect(level(page)).toHaveAttribute('data-place', 'root');
-	await page.locator('#chat-back').click();
-	await expect(level(page)).toHaveAttribute('data-place', 'folder:f-k');
-	await crumb(page, 'root').click();
-
-	// Down to 第一个 (past what the tests' server may hold from other files), Enter opens it.
-	await folderRow(page, '课题').focus();
+	await expect.poll(focused).not.toBeNull();
 	for (let step = 0, at = await focused(); step < 30 && at !== `chat:${seedId(2)}`; step += 1) {
 		await page.keyboard.press('ArrowDown');
 		await expect.poll(focused).not.toBe(at);
@@ -464,19 +375,17 @@ test('a conversation the AI filed: marked 「AI 放的」; 撤销 AI 的归类 p
 	const filed = seedChat(1, 'AI 归好的对话', 2);
 	seedLibrary({ folders: [{ id: 'f-ai', name: 'AI 建的' }, { id: 'f-mine', name: '我的' }], chats: { [filed]: { folder: 'f-ai', by: 'ai', was: { folder: 'f-mine', archived: false }, at: Date.now() } } });
 	await openChats(page);
-	await folderRow(page, 'AI 建的').click();
-	await expect(inFolder(page, 'f-ai').locator('.chat-row-ai')).toHaveText('AI 放的');
+	const row = list(page).locator(`.chat-row[data-chat="${filed}"]`);
+	await expect(row).toHaveAttribute('data-in', 'f-ai');
+	await expect(row.locator('.chat-row-ai')).toHaveText('AI 放的');
 
-	await inFolder(page, 'f-ai').click({ button: 'right' });
+	await row.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '撤销 AI 的归类' }).click();
-	await expect(inFolder(page, 'f-ai')).toHaveCount(0);
-	await crumb(page, 'root').click();
-	await folderRow(page, '我的').click();
-	await expect(inFolder(page, 'f-mine')).toHaveText(/AI 归好的对话/u);
-	await expect(inFolder(page, 'f-mine').locator('.chat-row-ai')).toHaveCount(0);
+	await expect(row).toHaveAttribute('data-in', 'f-mine');
+	await expect(row.locator('.chat-row-ai')).toHaveCount(0);
 	expect(kept().chats[filed]).toMatchObject({ folder: 'f-mine', by: 'you' });
 	// Not offered again.
-	await inFolder(page, 'f-mine').click({ button: 'right' });
+	await row.click({ button: 'right' });
 	await expect(page.getByRole('menuitem', { name: '移到…' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: '撤销 AI 的归类' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
@@ -484,9 +393,7 @@ test('a conversation the AI filed: marked 「AI 放的」; 撤销 AI 的归类 p
 	// Filed by the AI again meanwhile (the file changed by another hand): read anew.
 	seedLibrary({ folders: [{ id: 'f-ai', name: 'AI 建的' }, { id: 'f-mine', name: '我的' }], chats: { [filed]: { folder: 'f-ai', by: 'ai', was: { folder: 'f-mine', archived: false }, at: Date.now() } } });
 	await page.reload();
-	await crumb(page, 'root').click();
-	await folderRow(page, 'AI 建的').click();
-	await expect(inFolder(page, 'f-ai').locator('.chat-row-ai')).toHaveCount(1);
+	await expect(row.locator('.chat-row-ai')).toHaveCount(1);
 });
 
 test('先问我: where the AI would put a conversation, under it; 放进 puts it there (a new folder made), 不用 takes the question away', async ({ page }) => {
@@ -511,15 +418,17 @@ test('先问我: where the AI would put a conversation, under it; 放进 puts it
 	expect(kept().chats[two]?.folder ?? null).toBeNull();
 });
 
-test('＋ on a folder: a new conversation, in it once something is said', async ({ page }) => {
+test('在这里新建对话 from a folder’s menu: a new conversation, in it once something is said', async ({ page }) => {
 	seedLibrary({ folders: [{ id: 'f-new', name: '课题' }] });
 	await openChats(page);
-	await folderRow(page, '课题').hover();
-	await page.getByRole('button', { name: '在「课题」里新建对话', exact: true }).click();
+	await openManager(page);
+	await item(page, 'folder:f-new').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '在这里新建对话' }).click();
+	await expect(manager(page)).toBeHidden();
 	const input = page.locator('#chat-view .ai-input .ProseMirror');
 	await input.fill('几块 文件夹里的');
 	await input.press('Enter');
-	const inside = inFolder(page, 'f-new').filter({ hasText: '文件夹里的' });
+	const inside = list(page).locator('.chat-row[data-in="f-new"]').filter({ hasText: '文件夹里的' });
 	await expect(inside).toHaveCount(1);
 	await expect(inside).toHaveClass(/\bactive\b/u);
 	const id = (await inside.getAttribute('data-chat'))!;

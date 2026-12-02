@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import type { FoundConversation } from '@blog/agent-protocol/conversation.ts';
 import { searchConversations } from '../../api/conversations';
-import { when } from '../ChatList';
+import { when } from '../chat-ui';
 import { emptyLook, listLook } from './TrashDialog';
 import { errorText, Frame, Status } from './Frame';
 
-/** 搜索对话: `open` shows the conversation chosen. */
-export type ChatSearchAsk = { open(id: string): void };
+/** 搜索对话: `open` shows the conversation chosen; `query`: the words to begin with. */
+export type ChatSearchAsk = { open(id: string): void; query?: string };
 
 /** `text` with `words` marked where they are (any case). */
 function marked(text: string, words: string[]): ReactNode[] {
@@ -30,9 +30,9 @@ function marked(text: string, words: string[]): ReactNode[] {
  * The conversations of the AI panel found by their words (in their titles, in what the author and the AI said), the
  * latest first, each with where; Enter or a click opens the one chosen.
  */
-export function ChatSearchDialog({ open, onClose }: ChatSearchAsk & { onClose(): void }) {
+export function ChatSearchDialog({ open, query: asked = '', onClose }: ChatSearchAsk & { onClose(): void }) {
 	const field = useRef<HTMLInputElement>(null);
-	const [query, setQuery] = useState('');
+	const [query, setQuery] = useState(asked);
 	const [found, setFound] = useState<FoundConversation[] | null>(null);
 	const [current, setCurrent] = useState(0);
 	const [status, setStatus] = useState({ text: '', error: false });

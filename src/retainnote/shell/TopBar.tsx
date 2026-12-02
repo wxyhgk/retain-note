@@ -34,7 +34,9 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar({ siteTitle }: { siteTitle: string }) {
-	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, nav, path, favorite } = useShell();
+	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, nav, path, favorite, chatManage } = useShell();
+	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
+	const managing = view === 'chat' && Boolean(chatManage);
 	const act = useActions();
 	useTicking(30_000);
 	const article = view === 'editor';
@@ -82,8 +84,9 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 					</span>
 				)}
 				{!article && view !== 'chat' && <strong className="truncate font-semibold">{viewName(view)}</strong>}
+				{managing && <strong id="chat-manager-title" className="truncate px-1 font-semibold">{t('对话管理')}</strong>}
 				{/* AI 问答: the conversation's title, put here by the AI panel (ai/panel/AiPanel.tsx): one bar, not two. */}
-				<span id="chat-bar-title" className="chat-bar-title" data-host data-empty={viewName('chat')} hidden={view !== 'chat'} />
+				<span id="chat-bar-title" className="chat-bar-title" data-host data-empty={viewName('chat')} hidden={view !== 'chat' || managing} />
 			</div>
 			<div className="flex flex-none items-center gap-2">
 				<span id="edited-at" className="text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
@@ -112,7 +115,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 					<Ellipsis aria-hidden />
 				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
-				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat'} />
+				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat' || managing} />
 				<IconButton id="toggle-side-panel" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={t('文件与终端')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>

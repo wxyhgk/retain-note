@@ -35,33 +35,46 @@ export function createChatList(host: ChatListHost) {
 	 * the list at once, 撤销 at its foot for UNDO_MS; only then deleted on the server. Left (the page reloaded, closed)
 	 * before then, it is not deleted: never lost without the chance to undo it.
 	 */
-	const deleting = new Map<string, { entry: Conversation; timer: ReturnType<typeof setTimeout> }>();
+	const deleting = new Map<string, Conversation>();
+	/** Those deleted together, the timer that deletes them on the server. */
+	let pendingDelete: { ids: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
 	const listedNow = (chats: Conversation[]) => chats.filter((chat) => !deleting.has(chat.id));
-	async function deleteNow(id: string): Promise<void> {
-		const pending = deleting.get(id);
+	/** Those waiting to be deleted, deleted now on the server (one after another), the list read once after. */
+	async function deleteNow(): Promise<void> {
+		const pending = pendingDelete;
 		if (!pending) return;
+		pendingDelete = null;
 		clearTimeout(pending.timer);
-		deleting.delete(id);
-		if (shell.get().chatUndo?.key === `delete:${id}`) shell.set({ chatUndo: null });
-		try {
-			await deleteConversation(id);
-		} catch (error) {
-			said(error, t('没能删除'));
+		if (shell.get().chatUndo?.key === `delete:${pending.ids.join(',')}`) shell.set({ chatUndo: null });
+		for (const id of pending.ids) {
+			if (!deleting.has(id)) continue;
+			try {
+				await deleteConversation(id);
+			} catch (error) {
+				said(error, t('没能删除'));
+			}
+			deleting.delete(id);
 		}
 		await refresh();
 	}
-	function remove(entry: Conversation): void {
-		// One deleted before, still undoable: deleted now (one at a time can be undone).
-		for (const id of deleting.keys()) void deleteNow(id);
-		const timer = setTimeout(() => void deleteNow(entry.id), UNDO_MS);
-		deleting.set(entry.id, { entry, timer });
+	function remove(entries: Conversation | Conversation[]): void {
+		const gone = (Array.isArray(entries) ? entries : [entries]).filter((entry) => !deleting.has(entry.id));
+		if (!gone.length) return;
+		// Those deleted before, still undoable: deleted now (what was done last can be undone).
+		void deleteNow();
+		const ids = gone.map((entry) => entry.id);
+		for (const entry of gone) deleting.set(entry.id, entry);
+		pendingDelete = { ids, timer: setTimeout(() => void deleteNow(), UNDO_MS) };
 		shell.set({ chats: listedNow(shell.get().chats ?? []) });
-		if (shell.get().chat === entry.id) host.removed(entry.id);
-		offerUndo(`delete:${entry.id}`, t('删除了「{title}」', { title: entry.title || t('新对话') }), () => {
-			const pending = deleting.get(entry.id);
-			if (!pending) return;
-			clearTimeout(pending.timer);
-			deleting.delete(entry.id);
+		const shown = shell.get().chat;
+		if (shown && ids.includes(shown)) host.removed(shown);
+		const text = gone.length > 1 ? t('删除了 {count} 个对话', { count: gone.length }) : t('删除了「{title}」', { title: gone[0]!.title || t('新对话') });
+		offerUndo(`delete:${ids.join(',')}`, text, () => {
+			if (pendingDelete?.ids === ids) {
+				clearTimeout(pendingDelete.timer);
+				pendingDelete = null;
+			}
+			for (const id of ids) deleting.delete(id);
 			void refresh();
 		});
 	}
@@ -219,7 +232,7 @@ export function createChatList(host: ChatListHost) {
 			if (id) markSeen(id);
 		},
 		rename: (entry: Conversation, title: string) => void rename(entry, title),
-		remove: (entry: Conversation) => remove(entry),
+		remove: (entries: Conversation | Conversation[]) => remove(entries),
 		async addFolder(name: string, parent: string | null): Promise<ChatFolder | null> {
 			let made: ChatFolder | null = null;
 			await changing(async () => {
@@ -230,10 +243,15 @@ export function createChatList(host: ChatListHost) {
 		async changeFolder(id: string, change: Parameters<typeof changeChatFolder>[1]): Promise<void> {
 			await changing(() => changeChatFolder(id, change), t('没能改文件夹'));
 		},
-		/** A folder taken out, asked first: what is in it goes up to where it was, nothing deleted. */
-		async removeFolder(folder: ChatFolder): Promise<void> {
-			if (!window.confirm(t('删除文件夹「{name}」？\n里面的对话和文件夹会移到上一层，不会删掉任何对话。', { name: folder.name }))) return;
-			await changing(() => removeChatFolder(folder.id), t('没能删除文件夹'));
+		/** Folders taken out, asked first: what is in each goes up to where it was, nothing deleted. */
+		async removeFolder(folders: ChatFolder | ChatFolder[]): Promise<void> {
+			const all = Array.isArray(folders) ? folders : [folders];
+			if (!all.length) return;
+			const asked = all.length > 1 ? t('删除 {count} 个文件夹？\n里面的对话和文件夹会移到上一层，不会删掉任何对话。', { count: all.length }) : t('删除文件夹「{name}」？\n里面的对话和文件夹会移到上一层，不会删掉任何对话。', { name: all[0]!.name });
+			if (!window.confirm(asked)) return;
+			await changing(async () => {
+				for (const folder of all) await removeChatFolder(folder.id);
+			}, t('没能删除文件夹'));
 		},
 		async place(ids: string[], change: PlaceChange): Promise<void> {
 			const done = await changing(() => placeChats(ids, change), t('没能移动对话'));

@@ -18,6 +18,8 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .retainnote-shell.sidebar-collapsed .article-sidebar { opacity: 0; pointer-events: none; }
 .chat-view { display: flex; flex: 1; min-height: 0; flex-direction: column; background: var(--surface); }
 .chat-view[hidden] { display: none; }
+.chat-manager { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--surface); }
+.chat-manager[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
 .retainnote-bar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
 /* 全宽: the page as wide as the editor allows, as on the blog. */
