@@ -552,3 +552,74 @@ export function rangeOf(keys: readonly string[], anchor: string | null, to: stri
 	if (from < 0) return [to];
 	return keys.slice(Math.min(from, at), Math.max(from, at) + 1);
 }
+
+/** A rectangle (px, in a list's own coordinates: from its content's top left, scrolled or not). */
+export type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The rectangle between two corners (a lasso: where it was pressed, where the pointer is). */
+export function boxBetween(a: { x: number; y: number }, b: { x: number; y: number }): Box {
+	return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), right: Math.max(a.x, b.x), bottom: Math.max(a.y, b.y) };
+}
+
+/**
+ * The rows of a list a lasso touches, worked out from where they are (each `rowHeight` tall, the first at `top`), not
+ * from what is drawn: those scrolled out of sight are in too. Only how high counts (a row is as wide as the list, as
+ * in Finder's list). [first, after the last); [0, 0] for none.
+ */
+export function listHits(count: number, rowHeight: number, top: number, box: Box): [number, number] {
+	if (count <= 0 || rowHeight <= 0 || box.bottom < top || box.top >= top + count * rowHeight) return [0, 0];
+	const first = Math.max(0, Math.floor((box.top - top) / rowHeight));
+	const last = Math.min(count, Math.floor((box.bottom - top) / rowHeight) + 1);
+	return first < last ? [first, last] : [0, 0];
+}
+
+/**
+ * The tiles of a grid a lasso touches (对话管理's icons): `columns` across, each in a cell of `cell` (the first at
+ * `origin`), the tile itself `inset` in from its cell's sides, so that the gaps between tiles touch none. From where
+ * they are, not from what is drawn (those scrolled out of sight too). Their indices, in order.
+ */
+export function gridHits(count: number, columns: number, cell: { width: number; height: number }, inset: number, origin: { left: number; top: number }, box: Box): number[] {
+	const across = Math.max(1, columns);
+	const rows = Math.ceil(count / across);
+	if (count <= 0 || cell.width <= 0 || cell.height <= 0) return [];
+	const rowFrom = Math.max(0, Math.floor((box.top - origin.top) / cell.height));
+	const rowTo = Math.min(rows - 1, Math.floor((box.bottom - origin.top) / cell.height));
+	const colFrom = Math.max(0, Math.floor((box.left - origin.left) / cell.width));
+	const colTo = Math.min(across - 1, Math.floor((box.right - origin.left) / cell.width));
+	const hits: number[] = [];
+	for (let row = rowFrom; row <= rowTo; row += 1) {
+		const top = origin.top + row * cell.height + inset;
+		const bottom = origin.top + (row + 1) * cell.height - inset;
+		if (box.bottom < top || box.top > bottom) continue;
+		for (let col = colFrom; col <= colTo; col += 1) {
+			const index = row * across + col;
+			if (index >= count) break;
+			const left = origin.left + col * cell.width + inset;
+			const right = origin.left + (col + 1) * cell.width - inset;
+			if (box.right < left || box.left > right) continue;
+			hits.push(index);
+		}
+	}
+	return hits;
+}
+
+/**
+ * What is chosen once a lasso touches `hits` (keys), as in Finder: only those (`replace`); those added to what was
+ * chosen before it (`add`, ⇧); or those it touches turned over, chosen ones let go of (`toggle`, ⌘). In the list's order.
+ */
+export function lassoChoose(keys: readonly string[], before: readonly string[], hits: Iterable<string>, how: 'replace' | 'add' | 'toggle'): string[] {
+	const hit = new Set(hits);
+	const was = new Set(before);
+	return keys.filter((key) => (how === 'replace' ? hit.has(key) : how === 'add' ? was.has(key) || hit.has(key) : was.has(key) !== hit.has(key)));
+}
+
+/**
+ * How far a list scrolls itself (px, each frame) while a lasso is drawn with the pointer at `y` near its top or bottom
+ * (`top`, `bottom`): nothing farther in than `edge`; faster the nearer the edge, fastest past it (at most `most`).
+ */
+export function edgeScroll(y: number, top: number, bottom: number, edge = 28, most = 24): number {
+	const speed = (depth: number) => Math.max(1, Math.round(most * Math.min(1, depth / edge)));
+	if (y < top + edge) return -speed(top + edge - y);
+	if (y > bottom - edge) return speed(y - (bottom - edge));
+	return 0;
+}

@@ -516,20 +516,21 @@
   - **最近**：其余的里最近说过话的 10 个，所有文件夹都算。一个对话只出现一次（在「要你处理」里的不再出现在置顶、最近里）。
   - **最下面**：「对话管理」，后面是一共几个对话（⌘⇧O 也能打开、关上）。
   - 框里按标题（也认拼音）或文件夹的路径在所有对话里找，结果写着各自在哪；点找到的文件夹在「对话管理」里打开；最多列 30 个，多了「全部 N 个结果」在「对话管理」里接着看；最后一行「在对话内容里搜「…」」打开「搜索对话」。Esc 清空。
+  - **选好几个**（2026-12-02 起）：像 Finder，⌘ 点加减一个，⇧ 点选一段（按列表里看到的顺序，从上次点的、或正在看的那个起），选中的亮着；正在看的那个算已经选中，第一次 ⌘ 点时它也在里面。平常的点还是打开对话（同时放开选中的）。选中的一起拖到置顶的文件夹、对话管理里的文件夹就一起移过去；右键选中的：置顶、移到…、归档、删除，对全部；⌫ 或 Delete 删除（下面有「撤销」）；⌘A 全选；Esc 或点空白处放开。只有点选，不能框选（框选在对话管理里）。
   - 键盘：框里 ↓ 进列表，↑↓ 走，Enter 打开，F2 改名。从别处打开一个对话（⌘K、搜索对话、`?chat=` 链接、对话记录、对话管理）时，列表里有它就亮出来、滚到眼前。
   - 每个对话前面一个小图标是它的 AI（14px、它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
-- **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`（`sidebarSections`）、`chat-ui.tsx`（两边共用：状态、子 AI 的 logo、就地改名、拖动、右键菜单）、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小在 `ai/ai-panel.css` 的 `.chat-row-agent`）
-- **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/chat-shelf.test.ts`
+- **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`（`sidebarSections`、`rangeOf`）、`chat-ui.tsx`（两边共用：状态、子 AI 的 logo、就地改名、拖动、右键菜单）、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小在 `ai/ai-panel.css` 的 `.chat-row-agent`）
+- **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/e2e/chat-multiselect.spec.ts`（WebKit 里也跑：`chat-multiselect-webkit.spec.ts`）、`tests/chat-shelf.test.ts`
 
 ### 对话管理
 - **怎么用**：像 Finder 的窗口，开在「AI 问答」中间对话的位置（2026-12-02 起）。左栏底部「对话管理」、⌘⇧O、左栏里置顶的文件夹、对话右键「在对话管理中显示」都能打开；Esc（先放开选中的）或打开一个对话就回到对话。地址里记着（`?chats=manage&folder=<id>`，或 `&list=recent|attention|archived`），刷新后还在原处。
   - **左边**：「最近」（最近的 100 个）、「要你处理」（写着几个，没有就不显示）、「已归档」，一条线，然后是「对话」（不在文件夹里的）和文件夹的树：三角展开、收起（记在浏览器里），后面是一共几个对话和最要紧的那个的小点。点一个就在右边列出它；把东西拖到树上的文件夹、「对话」、「已归档」就放到那里，拖着停在没展开的文件夹上它会展开；文件夹也能拖进别的文件夹（最多四层）。
   - **右边上面**：← →（⌘[ ⌘]）、路径（每一段能点、能拖上去，太长中间折成「…」）、选中东西时的置顶、移到…、归档、删除四个图标、「搜索全部对话」（按标题和拼音在所有文件夹里找，结果写着在哪；清空回到原来的文件夹）、列表 / 图标、新建文件夹、＋（都在现在这个文件夹里；新对话建好就打开它）。
   - **列表**：名称（AI 的 logo 和标题，子 AI 叠在后面，置顶的有图钉）、AI、修改时间、状态（等你批准、在做、失败、做完了没看）；点列名排序，再点反过来；文件夹总在前面。没有「条数」一列：列表的数据里没有每个对话说了几轮，要数就得读每个对话的文件。**图标**：文件夹或 AI 的 logo、两行标题、时间；排序在工具栏的按钮里。几千、一万个也不卡：只画看得见的那一段（每行、每格高度固定）。
-  - **选**：像 Finder：点选中，⌘ 点加减，⇧ 点选一段，⌘A 全选；双击或 Enter 打开（文件夹进去，对话打开）；↑↓（图标时 ←→ 也走）、⌘↑ 回上一层（刚出来的文件夹被选中）、← 回上一层、→ 进文件夹、Home、End；F2 改名；⌫ 或 Delete 删除。选中的拖到树上的文件夹、路径、列表里的文件夹就移过去，拖到对话框里就当作提到它们。右键（或工具栏）：打开、在这里新建对话、重命名、置顶、移到…、归档、删除；空白处右键：新建对话、新建文件夹。删除、归档后最下面一行有「撤销」。
+  - **选**：像 Finder：点选中，⌘ 点加减，⇧ 点选一段，⌘A 全选（「对话」、文件夹、最近、要你处理、已归档、搜索结果里都一样）；**框选**（2026-12-02 起）：在空白处按下拖动，拉出一个半透明的框，碰到的随拖随选；⌘ 按着是把碰到的加减（选中的放开），⇧ 按着是加上；列表里从一行名字和 logo 以外的空白处（或最后一行下面）按下就是框选，按在名字、logo 上还是拖动移走；图标从格子之间的空隙按下；拖到上下边缘附近列表自己滚。碰到哪些按每行、每格的位置算，不看画出来的，所以几千个时滚出去的也选上；框选时不会选中文字。双击或 Enter 打开（文件夹进去，对话打开）；↑↓（图标时 ←→ 也走）、⌘↑ 回上一层（刚出来的文件夹被选中）、← 回上一层、→ 进文件夹、Home、End；F2 改名；⌫ 或 Delete 删除。选中的拖到树上的文件夹、路径、列表里的文件夹就移过去，拖到对话框里就当作提到它们。右键（或工具栏）：打开、在这里新建对话、重命名、置顶、移到…、归档、删除；空白处右键：新建对话、新建文件夹。删除、归档后最下面一行有「撤销」。
   - 空的文件夹写「空文件夹：把对话拖进来」；最下面一行「N 项」，选了东西时「已选 M 项」。
-- **代码**：`src/retainnote/shell/ChatManager.tsx`、`chat-shelf.ts`（`placeRows`、`sortRows`、`treeRows`、`dropPlan`、`windowOf`、`gridWindow`、`rangeOf`）、`chat-ui.tsx`；打开、关上和地址在 `src/retainnote/wiring/ai-chat.ts`（`manageChats`）；顶栏的「对话管理」在 `shell/TopBar.tsx`
-- **测试**：`tests/e2e/chat-manager.spec.ts`、`tests/chat-shelf.test.ts`
+- **代码**：`src/retainnote/shell/ChatManager.tsx`、`chat-shelf.ts`（`placeRows`、`sortRows`、`treeRows`、`dropPlan`、`windowOf`、`gridWindow`、`rangeOf`；框选：`listHits`、`gridHits`、`lassoChoose`、`edgeScroll`）、`chat-ui.tsx`；打开、关上和地址在 `src/retainnote/wiring/ai-chat.ts`（`manageChats`）；顶栏的「对话管理」在 `shell/TopBar.tsx`
+- **测试**：`tests/e2e/chat-manager.spec.ts`、`tests/e2e/chat-multiselect.spec.ts`（多选、框选，WebKit 里也跑：`chat-multiselect-webkit.spec.ts`）、`tests/chat-shelf.test.ts`
 
 ### 每个对话现在怎样
 - **怎么用**：左边列表和对话管理里，每个对话写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间（找到的结果写它在哪个文件夹）；文件夹的小点是里面最要紧的那个；这些对话都在「要你处理」里，最要紧的在上。
@@ -537,7 +538,7 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 改名、置顶、归档、删除
-- **怎么用**：左边列表里右键：重命名（也可以 F2、双击）、置顶、移到…、归档、在对话管理中显示、删除；对话管理里一次能对选中的好几个做（见上）。删除和归档后下面有「撤销」，过一会儿才真删（一起删的几个一起撤销）。置顶的在左边「置顶」里；归档的只在对话管理的「已归档」里（归档的文件夹点进去看里面的）。
+- **怎么用**：左边列表里右键：重命名（也可以 F2、双击）、置顶、移到…、归档、在对话管理中显示、删除；左边列表和对话管理里都能一次对选中的好几个做（见上）。删除和归档后下面有「撤销」，过一会儿才真删（一起删的几个一起撤销）。置顶的在左边「置顶」里；归档的只在对话管理的「已归档」里（归档的文件夹点进去看里面的）。
 - **代码**：`src/retainnote/shell/chat-ui.tsx`（`selectionMenu`）、`ChatList.tsx`、`ChatManager.tsx`、`chat-list.ts`
 - **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/e2e/chat-manager.spec.ts`、`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/chat-page.spec.ts`
 

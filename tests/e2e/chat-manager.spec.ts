@@ -59,8 +59,13 @@ async function openManager(page: Page): Promise<void> {
 	await expect(manager(page)).toBeVisible();
 }
 
-/** Dragged by the mouse, from one line onto another. */
+/**
+ * Dragged by the mouse, from one line onto another: a row of the list by its name (pressed on its blank part, a lasso
+ * begins, as in Finder).
+ */
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
+	const name = from.locator('.cm-title');
+	if (await name.count()) from = name.first();
 	await from.hover();
 	await page.mouse.down();
 	const start = (await from.boundingBox())!;
