@@ -17,6 +17,9 @@ import { goalSaid } from './goal.mjs';
  * @typedef {object} PromptContext
  * @property {{ slug?: string, title: string, path: string, brief?: string | null }} [article] the article open (its ai/brief.md, or null for none)
  * @property {{ start: number, end: number, text: string, words?: string, cut?: boolean }} [selection] the lines of it selected, and the words selected of them
+ * @property {{ slug?: string, title: string, path: string }} [open] the page the author has open, not given (its words
+ *   not told, only which it is: what 「当前」「这篇」 most likely mean); left unsaid when it is the `article` given.
+ *   Standing: an agent that keeps its session told it once, again when it changes (AgentSession)
  * @property {Array<{ slug?: string, title: string, path: string, brief?: string | null }>} [mentions] the articles named with @
  * @property {string[]} [files] the files given with what is said (kept beside the conversation's page)
  * @property {string} [history] where what was said before is kept (chats/…/index.md), for an agent that cannot remember it
@@ -68,7 +71,7 @@ const fenceFor = (text, least = 3) => '`'.repeat(Math.max(least, ...[...text.mat
  * @param {PromptContext} [where]
  * @param {'all' | 'standing' | 'message'} [part]
  */
-function plainContext({ article, selection, mentions = [], files = [], history, handoff, goal, rules = [], notices = [], opinions = [] } = {}, part = 'all') {
+function plainContext({ article, open, selection, mentions = [], files = [], history, handoff, goal, rules = [], notices = [], opinions = [] } = {}, part = 'all') {
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
@@ -76,6 +79,7 @@ function plainContext({ article, selection, mentions = [], files = [], history, 
 	if (standing && handoff) lines.push(handoff);
 	else if (standing && history) lines.push(`之前说过的话记在 ${history}，需要时去读`); // i18n-ignore: for the AI
 	if (article) lines.push(`打开的文件：${article.path}`); // i18n-ignore: for the AI
+	if (standing && open && open.path !== article?.path) lines.push(openSaid(open.path));
 	if (message && article && selection) {
 		const fence = fenceFor(selection.text);
 		lines.push(`选中的是它的${linesTold(selection)}：`, fence, selection.text, fence); // i18n-ignore: for the AI
@@ -87,6 +91,13 @@ function plainContext({ article, selection, mentions = [], files = [], history, 
 	if (message) lines.push(...rules);
 	return lines.length ? `<context>\n${lines.join('\n')}\n</context>` : '';
 }
+
+/**
+ * The page the author has open, not given (PromptContext `open`), as it is told: which it is (`page`: its file, or its
+ * title and file), not its words, and that 「当前」「这篇」 most likely mean it.
+ * @param {string} page
+ */
+export const openSaid = (page) => `作者正开着的页面：${page}（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）`; // i18n-ignore: for the AI
 
 /** @type {Tell} */
 export const plainTell = {

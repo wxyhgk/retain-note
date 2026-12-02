@@ -186,7 +186,7 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 	const contextOf = async (asked) => {
 		if (!asked || typeof asked !== 'object') return {};
 		const named = Array.isArray(asked.mentions) ? asked.mentions : [];
-		const wantsArticle = typeof asked.article === 'string' || named.length > 0;
+		const wantsArticle = typeof asked.article === 'string' || typeof asked.open === 'string' || named.length > 0;
 		const known = new Map(wantsArticle ? (await articles.list()).map((entry) => [entry.slug, entry]) : []);
 		const article = async (slug) => {
 			const found = typeof slug === 'string' ? known.get(slug) : null;
@@ -196,6 +196,9 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 			return { slug, title: found.title || slug, path: relative(blogRoot, join(articleFolder(slug), 'index.md')), brief: hasBrief ? relative(blogRoot, brief) : null };
 		};
 		const open = await article(asked.article);
+		// The page open, given or not (its chip not clicked): told which it is, by its title and file, not its words.
+		const shown = typeof asked.open === 'string' ? await article(asked.open) : null;
+		const opened = shown ? { slug: shown.slug, title: shown.title, path: shown.path } : null;
 		const selection = open && asked.selection && Number.isInteger(asked.selection.start) && Number.isInteger(asked.selection.end) && typeof asked.selection.text === 'string'
 			? {
 					start: asked.selection.start,
@@ -212,7 +215,7 @@ export function conversationRoutes(api, { blogRoot, conversations, delegations =
 			.slice(-8)
 			.map((widget) => ({ title: typeof widget?.title === 'string' ? widget.title.slice(0, 100) : '', state: JSON.stringify(widget?.state ?? null) ?? 'null' }))
 			.filter((widget) => widget.state.length <= 8000);
-		return { ...(open ? { article: open } : {}), ...(selection ? { selection } : {}), ...(mentions.length ? { mentions } : {}), ...(widgets.length ? { widgets } : {}) };
+		return { ...(open ? { article: open } : {}), ...(opened ? { open: opened } : {}), ...(selection ? { selection } : {}), ...(mentions.length ? { mentions } : {}), ...(widgets.length ? { widgets } : {}) };
 	};
 	/**
 	 * The conversations `ids` (not `self`), each what was said in it (chat-digest.mjs transcriptOf: its turns, long ones

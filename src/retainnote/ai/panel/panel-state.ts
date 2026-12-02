@@ -525,7 +525,9 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			remember(ALSO_LAST_KEY, JSON.stringify(also));
 			set({ alsoLast: also });
 		}
-		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(also.length ? { also } : {}) };
+		// The page open as it is said (said later, waiting for the AI to finish: the page it was said of).
+		const open = get().currentContext.article?.slug;
+		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(open ? { open } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
 		// in between, it would never be read: the AI is stuck on the card).
@@ -625,6 +627,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// Its AI not started (said in the status line, 重试 there): what was written kept for when it is.
 		if (!target) return putBack(said);
 		const widgets = said.alone ? [] : toldSince(target.id);
+		// The page open, given or not (the chip only shown): the AI told which it is, not its words (retainnote-agents.mjs).
+		const open = said.alone ? undefined : (said.open ?? get().currentContext.article?.slug);
 		try {
 			if (target.groupChat) {
 				if (said.pictures.length || said.files.length || said.chats?.length || said.kept?.length || said.keptFiles?.length) {
@@ -643,6 +647,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				text,
 				{
 					...(note ? { article: note.article.slug } : {}),
+					...(open ? { open } : {}),
 					...(note?.selection ? { selection: note.selection } : {}),
 					...(named.length ? { mentions: named.map((entry) => entry.slug) } : {}),
 					...(widgets.length ? { widgets } : {}),

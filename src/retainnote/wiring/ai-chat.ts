@@ -14,6 +14,7 @@ import { goToLines } from './go-to-lines';
 import { createChatList } from '../shell/chat-list';
 import { provideModels } from '../shell/dialogs/ask';
 import { wroteJustNow } from '../state/writes';
+import { reportOpenPage } from '../api/articles';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import type { answerWindows } from '../windows/retainnote-line';
@@ -117,6 +118,24 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const marked = selected ? retainnote.editor.markSelection() : null;
 		const lines = marked ? sourceLinesOf(retainnote.session.current.source, marked) : null;
 		aiPanel.currentContext(currentArticle, selected, lines ? { start: lines.start, end: lines.end } : null);
+		reportOpen(currentArticle?.slug ?? null, lines && selected ? { start: lines.start, end: lines.end, text: selected } : null);
+	}
+	/**
+	 * The page open and the lines selected, said to the server when they change (a moment after): an AI asks it there
+	 * (/pages/open), to know what 「当前」「这篇」 is without the chip clicked.
+	 */
+	let reported = '';
+	let reportTimer = 0;
+	function reportOpen(slug: string | null, selected: { start: number; end: number; text: string } | null): void {
+		const now = JSON.stringify([slug, selected]);
+		window.clearTimeout(reportTimer);
+		if (now === reported) return;
+		reportTimer = window.setTimeout(() => {
+			reported = now;
+			void reportOpenPage(slug, selected).catch(() => {
+				reported = '';
+			});
+		}, 300);
 	}
 	let selectionUpdate = 0;
 	function selectionChanged(): void {

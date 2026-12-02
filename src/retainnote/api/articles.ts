@@ -215,3 +215,11 @@ export function articleGlance(slug: string, heading = '', signal?: AbortSignal):
 	const query = heading ? `?${new URLSearchParams({ heading })}` : '';
 	return request<ArticleGlance>(`/api/retainnote/articles/${encodeURIComponent(slug)}/glance${query}`, { signal });
 }
+
+/**
+ * The page open now (null: none) and the lines selected in it, said to the server as it changes: an AI asks it there
+ * (the control /pages/open, server/articles/open-page.mjs).
+ */
+export function reportOpenPage(slug: string | null, selection: { start: number; end: number; text: string } | null): Promise<unknown> {
+	return request('/api/retainnote/open-page', jsonOptions('PUT', { slug, selection }));
+}

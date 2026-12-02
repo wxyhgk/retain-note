@@ -564,6 +564,39 @@ test('what goes with what is said is told as the host’s tell says; none given,
 	assert.doesNotMatch(plain.text, /《|retainnote-context|brief/u);
 });
 
+test('the page open but not given is told an agent that keeps its session once, again when another is open', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
+	const method = { slug: 'method', title: '方法', path: 'method/index.md' };
+	const result = { slug: 'result', title: '结果', path: 'result/index.md' };
+	const said = async (text, where) => {
+		session.prompt(text, where);
+		await until(session, (s) => s.state === 'idle' && s.items.at(-1)?.kind === 'message' && s.items.at(-1).text.includes(text));
+		return session.items.at(-1).text;
+	};
+	const line = /作者正开着的页面：method\/index\.md（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）/u;
+	assert.match(await said('上下文一', { open: method }), line);
+	// The same page still open: not again.
+	assert.doesNotMatch(await said('上下文二', { open: method }), /作者正开着的页面/u);
+	// Another: told.
+	assert.match(await said('上下文三', { open: result }), /作者正开着的页面：result\/index\.md/u);
+	// Given (its chip clicked): the file given, not the open line too; then only open again, not told again.
+	const given = await said('上下文四', { article: { ...result, brief: null }, open: result });
+	assert.match(given, /打开的文件：result\/index\.md/u);
+	assert.doesNotMatch(given, /作者正开着的页面/u);
+	assert.doesNotMatch(await said('上下文五', { open: result }), /<context>/u);
+	// None open, then the same one again: told (it may have been closed meanwhile).
+	assert.doesNotMatch(await said('上下文六', {}), /<context>/u);
+	assert.match(await said('上下文七', { open: result }), /作者正开着的页面：result\/index\.md/u);
+	// What the author said shows no open page (not given).
+	assert.equal(session.items.findLast((item) => item.kind === 'user').context.article, null);
+});
+
 test('one made ready is taken by the next begun with the same (no adapter started then); the idle beyond the latest few are put to sleep, woken when spoken to', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
 	t.after(() => rm(cwd, { recursive: true, force: true }));
