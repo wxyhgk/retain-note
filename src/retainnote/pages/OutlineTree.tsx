@@ -110,7 +110,7 @@ export function OutlineTree({
 						href="#"
 						className={['outline-item', item.child && 'child', instance.isUnorderedDragTarget() && 'is-drop-into', dnd?.draggedItems?.some((dragged) => dragged.getId() === instance.getId()) && 'is-dragged'].filter(Boolean).join(' ')}
 						// Headless Tree lets go of the place 100 ms after a dragleave, which also comes as the pointer crosses into a
-						// line's own words (as in ChatList.tsx): the place is worked out anew from the next dragover instead.
+						// line's own words: the place is worked out anew from the next dragover instead.
 						onDragLeave={undefined}
 						draggable={movable}
 						// Each can take others under it (Headless Tree's folders), but only one with some is open.

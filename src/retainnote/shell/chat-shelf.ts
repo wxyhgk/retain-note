@@ -1,54 +1,52 @@
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, ChatPlaced, PlaceChange } from '../api/library.ts';
 import { fuzzyScore, fuzzyScoreWithHint } from '../common/fuzzy-find.ts';
+import type { ChatStatus } from './chat-status.ts';
 
 /**
- * The left column's 对话 arranged (ChatList.tsx draws it as a tree, @headless-tree): what is pinned, the folders
- * (nested, the busiest first; those left alone a while together at their end), the conversations in no folder (older
- * ones folded into 更早), what is archived. Each conversation is listed once: in its folder, or pinned, or 未归类, or
- * 已归档. Also what a drag onto a place does (or that it makes no sense). Only arranging here, nothing drawn or asked
- * of the server.
+ * The left column's 对话 arranged as a folder browser, as Finder's or Explorer's (ChatList.tsx draws one level at a
+ * time): the place shown (the top, a folder, or one of the lists at the top: 最近, 要你处理, 已归档), what is in it, the
+ * path to it, where a conversation lives, what a drop onto a place does. Only arranging here, nothing drawn or asked of
+ * the server.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
-/** 未归类: conversations in no folder spoken in within these days shown; older ones fold into 更早. */
-export const RECENT_DAYS = 7;
-/** Folders at the top not touched for these days go together into 其他文件夹. */
-export const QUIET_DAYS = 14;
-/** In a folder, conversations older than these days fold into 更早. */
-export const EARLIER_DAYS = 30;
 /** How deep folders go (as the server keeps them: ai/chat-library.mjs). */
 export const DEPTH_MAX = 4;
+/** 最近: how many of the latest conversations (in any folder). */
+export const RECENT_MAX = 30;
 
-/** A folder as listed: its path of names, the folders in it, its conversations (newest first), all of them counted. */
-export type FolderNode = {
-	folder: ChatFolder;
-	/** Its names from the top: 「课题 / HF 推导」. */
-	path: string;
-	folders: FolderNode[];
-	chats: Conversation[];
-	/** How many conversations are in it, all the way down. */
-	count: number;
-	/** Whether one inside (all the way down) is at work. */
-	busy: boolean;
-	/** When something in it was last spoken in (ms); made, when it has nothing. */
-	active: number;
-};
+/** Where the column is: the top (对话), a folder, or one of the lists at the top. */
+export type Place = { kind: 'root' } | { kind: 'folder'; id: string } | { kind: 'recent' } | { kind: 'attention' } | { kind: 'archived' };
+export type Smart = 'recent' | 'attention' | 'archived';
+export const ROOT_PLACE: Place = { kind: 'root' };
 
-export type ChatShelf = {
-	/** Pinned folders (wherever they are: listed here only, not in the folder they are in) and conversations. */
-	pinnedFolders: FolderNode[];
-	pinnedChats: Conversation[];
-	/** The folders at the top, the busiest first; `quiet`, those not touched for QUIET_DAYS. */
-	folders: FolderNode[];
-	quiet: FolderNode[];
-	/** In no folder (not pinned, not archived), newest first: 未归类. */
-	loose: Conversation[];
-	archivedFolders: FolderNode[];
-	archivedChats: Conversation[];
-	/** The path of the folder each conversation in one is in (shown beside those listed out of it: pinned, archived). */
-	paths: Map<string, string>;
-};
+/** A place as words (kept, compared): `root`, `folder:<id>`, `recent`, `attention`, `archived`. */
+export function placeKey(place: Place): string {
+	return place.kind === 'folder' ? `folder:${place.id}` : place.kind;
+}
+export function placeOfKey(key: unknown): Place | null {
+	if (typeof key !== 'string') return null;
+	if (key === 'root' || key === 'recent' || key === 'attention' || key === 'archived') return { kind: key };
+	if (key.startsWith('folder:') && key.length > 'folder:'.length) return { kind: 'folder', id: key.slice('folder:'.length) };
+	return null;
+}
+export const samePlace = (a: Place, b: Place) => placeKey(a) === placeKey(b);
+
+/**
+ * One row of a level. Keys: `smart:<which>`, `folder:<id>`, `chat:<id>`, `gap:<n>`, `empty`. `path`: where a folder or
+ * conversation shown out of its folder is (pinned at the top, 最近, 要你处理, 已归档, found); empty otherwise.
+ */
+export type Row =
+	| { kind: 'smart'; key: string; smart: Smart; count: number }
+	| { kind: 'folder'; key: string; folder: ChatFolder; path: string; count: number; inside: Conversation[] }
+	| { kind: 'chat'; key: string; chat: Conversation; path: string; archived: boolean }
+	| { kind: 'gap'; key: string }
+	| { kind: 'empty'; key: string; place: Place['kind'] };
+export type FolderRow = Extract<Row, { kind: 'folder' }>;
+export type ChatRow = Extract<Row, { kind: 'chat' }>;
+
+export const chatKey = (id: string) => `chat:${id}`;
+export const folderKey = (id: string) => `folder:${id}`;
 
 /** When a conversation was last spoken in (ms; 0 when it cannot be read). */
 export function spokenAt(chat: Conversation): number {
@@ -56,15 +54,18 @@ export function spokenAt(chat: Conversation): number {
 	return Number.isFinite(at) ? at : 0;
 }
 
-/** Whether a conversation is at work (its dot in the list, its folder's). */
+/** Whether a conversation is at work. */
 export const isBusy = (chat: Conversation): boolean => chat.state === 'running' || chat.state === 'starting';
 
 const newestFirst = (a: Conversation, b: Conversation) => spokenAt(b) - spokenAt(a);
 
-/** The folders above `id` (nearest last), stopping at one there is not; at most DEPTH_MAX + 4 (a loop never ends it). */
+/** The folders above `id` and it (nearest last), stopping at one there is not; at most DEPTH_MAX + 4 (a loop never ends it). */
 function chainUp(byId: Map<string, ChatFolder>, id: string | null | undefined): ChatFolder[] {
 	const chain: ChatFolder[] = [];
-	for (let at = id ? byId.get(id) : undefined; at && chain.length < DEPTH_MAX + 4; at = at.parent ? byId.get(at.parent) : undefined) chain.unshift(at);
+	for (let at = id ? byId.get(id) : undefined; at && chain.length < DEPTH_MAX + 4; at = at.parent ? byId.get(at.parent) : undefined) {
+		if (chain.includes(at)) break;
+		chain.unshift(at);
+	}
 	return chain;
 }
 
@@ -85,199 +86,210 @@ function folderOf(byId: Map<string, ChatFolder>, placed: ChatPlaced | undefined)
 	return placed?.folder && byId.has(placed.folder) ? placed.folder : null;
 }
 
-/** The conversations and how they are placed, arranged for the left column at `now`. */
-export function shelve(chats: Conversation[], library: ChatLibraryShown | null, now = Date.now()): ChatShelf {
-	const folders = library?.folders ?? [];
-	const placedOf = (id: string): ChatPlaced | undefined => library?.chats[id];
-	const byId = new Map(folders.map((folder) => [folder.id, folder]));
-	const inFolder = new Map<string | null, Conversation[]>();
+/**
+ * The 子 AI's conversations (tasks delegated from another: `delegatedFrom`) are not listed on their own: shown as their
+ * AIs' logos on the line of the conversation they were delegated from (the author's call, 2026-12-02), reached from its
+ * 「N 个子 AI」 card. Those listed, and those under another (their parent's id → them), the parent listed.
+ */
+export function nestDelegated(chats: Conversation[]): { roots: Conversation[]; under: Map<string, Conversation[]> } {
+	const ids = new Set(chats.map((chat) => chat.id));
+	const under = new Map<string, Conversation[]>();
+	const roots: Conversation[] = [];
 	for (const chat of chats) {
-		const at = folderOf(byId, placedOf(chat.id));
-		inFolder.set(at, [...(inFolder.get(at) ?? []), chat]);
+		const parent = chat.delegatedFrom?.conversationId;
+		if (parent && parent !== chat.id && ids.has(parent)) under.set(parent, [...(under.get(parent) ?? []), chat]);
+		else roots.push(chat);
 	}
-	const made = new Map<string, FolderNode>();
-	/**
-	 * A folder with what is in it. `whole`: everything (an archived one's); otherwise not what is archived, pinned
-	 * (listed under 置顶 instead) or archived.
-	 */
-	function node(folder: ChatFolder, path: string, whole: boolean, depth = 0): FolderNode {
-		const known = made.get(folder.id);
-		if (known) return known;
-		const inner =
-			depth > DEPTH_MAX + 2
-				? []
-				: folders.filter((each) => each.parent === folder.id && each.id !== folder.id && (whole || (!each.archived && !each.pinned))).map((each) => node(each, `${path} / ${each.name}`, whole, depth + 1));
-		const own = (inFolder.get(folder.id) ?? []).filter((chat) => whole || (!placedOf(chat.id)?.archived && !placedOf(chat.id)?.pinned)).sort(newestFirst);
-		inner.sort(busiestFirst);
-		const shaped: FolderNode = {
-			folder,
-			path,
-			folders: inner,
-			chats: own,
-			count: own.length + inner.reduce((sum, each) => sum + each.count, 0),
-			busy: own.some(isBusy) || inner.some((each) => each.busy),
-			active: Math.max(0, ...own.map(spokenAt), ...inner.map((each) => each.active)) || folder.created || 0,
-		};
-		made.set(folder.id, shaped);
-		return shaped;
-	}
-	const top = folders.filter((folder) => !folder.parent || !byId.has(folder.parent));
-	// Those archived where what they are in is not: listed (with everything in them) under 已归档.
-	const archivedFolders = folders
-		.filter((folder) => folder.archived && !archivedWithin(byId, folder.parent && byId.has(folder.parent) ? folder.parent : null))
-		.map((folder) => node(folder, folderPath(folders, folder.id), true))
-		.sort(busiestFirst);
-	const pinnedFolders = folders
-		.filter((folder) => folder.pinned && !archivedWithin(byId, folder.id))
-		.map((folder) => node(folder, folderPath(folders, folder.id), false))
-		.sort(busiestFirst);
-	const unpinned = top
-		.filter((folder) => !folder.archived && !folder.pinned)
-		.map((folder) => node(folder, folder.name, false))
-		.sort(busiestFirst);
-	const quiet = unpinned.filter((each) => !each.busy && now - each.active > QUIET_DAYS * DAY);
-
-	const live = chats.filter((chat) => !placedOf(chat.id)?.archived && !archivedWithin(byId, folderOf(byId, placedOf(chat.id))));
-	return {
-		pinnedFolders,
-		pinnedChats: live.filter((chat) => placedOf(chat.id)?.pinned).sort(newestFirst),
-		folders: unpinned.filter((each) => !quiet.includes(each)),
-		quiet,
-		loose: live.filter((chat) => !placedOf(chat.id)?.pinned && !folderOf(byId, placedOf(chat.id))).sort(newestFirst),
-		archivedFolders,
-		archivedChats: chats.filter((chat) => placedOf(chat.id)?.archived && !archivedWithin(byId, folderOf(byId, placedOf(chat.id)))).sort(newestFirst),
-		paths: new Map(chats.flatMap((chat) => {
-			const folder = folderOf(byId, placedOf(chat.id));
-			return folder ? [[chat.id, folderPath(folders, folder)] as const] : [];
-		})),
-	};
+	return { roots, under };
 }
 
-function busiestFirst(a: FolderNode, b: FolderNode): number {
-	return b.active - a.active || a.folder.name.localeCompare(b.folder.name);
+/** The conversations and their folders, indexed once for every level drawn from them. */
+export type Shelf = {
+	folders: ChatFolder[];
+	byId: Map<string, ChatFolder>;
+	/** Every conversation (the 子 AI's too), by id. */
+	chats: Map<string, Conversation>;
+	/** Those listed (not a 子 AI's), newest first. */
+	roots: Conversation[];
+	/** The 子 AI's conversations under the one each was delegated from. */
+	under: Map<string, Conversation[]>;
+	/** The folders in each (null: at the top). */
+	subfolders: Map<string | null, ChatFolder[]>;
+	/** The conversations listed in each folder (null: in none), newest first. */
+	inFolder: Map<string | null, Conversation[]>;
+	placed(id: string): ChatPlaced;
+};
+
+export function shelve(chats: Conversation[], library: ChatLibraryShown | null): Shelf {
+	const folders = library?.folders ?? [];
+	const byId = new Map(folders.map((folder) => [folder.id, folder]));
+	const { roots, under } = nestDelegated(chats);
+	roots.sort(newestFirst);
+	const placed = (id: string): ChatPlaced => library?.chats[id] ?? {};
+	const subfolders = new Map<string | null, ChatFolder[]>();
+	for (const folder of folders) {
+		const parent = folder.parent && folder.parent !== folder.id && byId.has(folder.parent) ? folder.parent : null;
+		subfolders.set(parent, [...(subfolders.get(parent) ?? []), folder]);
+	}
+	const inFolder = new Map<string | null, Conversation[]>();
+	for (const chat of roots) {
+		const at = folderOf(byId, placed(chat.id));
+		const list = inFolder.get(at);
+		if (list) list.push(chat);
+		else inFolder.set(at, [chat]);
+	}
+	return { folders, byId, chats: new Map(chats.map((chat) => [chat.id, chat])), roots, under, subfolders, inFolder, placed };
+}
+
+/** Whether a conversation is archived, by itself or with its folder. */
+function isArchived(shelf: Shelf, chat: Conversation): boolean {
+	return Boolean(shelf.placed(chat.id).archived) || archivedWithin(shelf.byId, folderOf(shelf.byId, shelf.placed(chat.id)));
+}
+
+/** The conversations in a folder, all the way down (those archived only when `whole`: an archived folder's own). */
+function within(shelf: Shelf, id: string, whole: boolean, depth = 0): Conversation[] {
+	if (depth > DEPTH_MAX + 2) return [];
+	const own = (shelf.inFolder.get(id) ?? []).filter((chat) => whole || !shelf.placed(chat.id).archived);
+	const inner = (shelf.subfolders.get(id) ?? []).filter((folder) => whole || !folder.archived).flatMap((folder) => within(shelf, folder.id, whole, depth + 1));
+	return [...own, ...inner];
+}
+
+function folderRow(shelf: Shelf, folder: ChatFolder, { path = '', whole = false }: { path?: string; whole?: boolean } = {}): FolderRow {
+	const inside = within(shelf, folder.id, whole || archivedWithin(shelf.byId, folder.id));
+	return { kind: 'folder', key: folderKey(folder.id), folder, path, count: inside.length, inside };
+}
+
+/** When something in a folder was last spoken in (made, when it has nothing): the busiest first. */
+const activeAt = (row: FolderRow) => Math.max(0, ...row.inside.map(spokenAt)) || row.folder.created || 0;
+const busiestFirst = (a: FolderRow, b: FolderRow) => activeAt(b) - activeAt(a) || a.folder.name.localeCompare(b.folder.name);
+
+function chatRow(shelf: Shelf, chat: Conversation, path = ''): ChatRow {
+	return { kind: 'chat', key: chatKey(chat.id), chat, path, archived: isArchived(shelf, chat) };
+}
+
+/** Where a conversation is, as its folder's path (empty: in none). */
+function pathOf(shelf: Shelf, chat: Conversation): string {
+	return folderPath(shelf.folders, folderOf(shelf.byId, shelf.placed(chat.id)));
+}
+
+/** Most urgent first: waiting for the author, at work, failed, done unseen. */
+const URGENCY: Record<Exclude<ChatStatus, null>, number> = { approval: 0, input: 0, working: 1, failed: 2, unseen: 3 };
+
+/** 要你处理: every conversation (the 子 AI's too) waiting for the author, at work, failed or done unseen; the most urgent first. */
+export function needingYou(shelf: Shelf, statusOf: (chat: Conversation) => ChatStatus): Conversation[] {
+	return [...shelf.chats.values()]
+		.map((chat) => ({ chat, status: statusOf(chat) }))
+		.filter((each): each is { chat: Conversation; status: Exclude<ChatStatus, null> } => each.status !== null)
+		.sort((a, b) => URGENCY[a.status] - URGENCY[b.status] || newestFirst(a.chat, b.chat))
+		.map((each) => each.chat);
+}
+
+/** What is archived (not inside something archived): the folders, then the conversations. */
+function archivedRows(shelf: Shelf): Row[] {
+	const folders = shelf.folders
+		.filter((folder) => folder.archived && !archivedWithin(shelf.byId, folder.parent && folder.parent !== folder.id && shelf.byId.has(folder.parent) ? folder.parent : null))
+		.map((folder) => folderRow(shelf, folder, { path: folderPath(shelf.folders, folder.parent), whole: true }))
+		.sort(busiestFirst);
+	const chats = shelf.roots.filter((chat) => shelf.placed(chat.id).archived && !archivedWithin(shelf.byId, folderOf(shelf.byId, shelf.placed(chat.id)))).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
+	return [...folders, ...chats];
+}
+
+/** Groups of rows, a gap between those that hold something. */
+function grouped(groups: Row[][]): Row[] {
+	const rows: Row[] = [];
+	for (const group of groups.filter((each) => each.length)) {
+		if (rows.length) rows.push({ kind: 'gap', key: `gap:${rows.length}` });
+		rows.push(...group);
+	}
+	return rows;
 }
 
 /**
- * Conversations split: those of the last `days` (a folder's: EARLIER_DAYS; 未归类's: RECENT_DAYS), and the older ones
- * (folded into 更早); those at work always among the first.
+ * What a place holds, in order. The top: 最近, 要你处理 (when something needs the author), 已归档 (always, a place to
+ * drop things on: a row put above the others as a drag begins moves the row dragged, and the browser gives the drag
+ * up); what is pinned (anywhere); the folders at the top; the
+ * conversations in no folder, newest first. A folder: what in it is pinned, its folders, its conversations, newest
+ * first (an archived folder: everything in it). 最近: the latest RECENT_MAX in any folder. 要你处理, 已归档: as above.
+ * Nothing folded: a level of thousands is drawn a window at a time (ChatList.tsx).
  */
-export function splitEarlier(chats: Conversation[], now = Date.now(), days = EARLIER_DAYS): { recent: Conversation[]; earlier: Conversation[] } {
-	const old = (chat: Conversation) => !isBusy(chat) && now - spokenAt(chat) > days * DAY;
-	return { recent: chats.filter((chat) => !old(chat)), earlier: chats.filter(old) };
+export function levelRows(shelf: Shelf, place: Place, { statusOf = () => null }: { statusOf?: (chat: Conversation) => ChatStatus } = {}): Row[] {
+	const live = (chat: Conversation) => !isArchived(shelf, chat);
+	const orEmpty = (rows: Row[]): Row[] => (rows.length ? rows : [{ kind: 'empty', key: 'empty', place: place.kind }]);
+	if (place.kind === 'recent') return orEmpty(shelf.roots.filter(live).slice(0, RECENT_MAX).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat))));
+	if (place.kind === 'attention') return orEmpty(needingYou(shelf, statusOf).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat))));
+	if (place.kind === 'archived') return orEmpty(archivedRows(shelf));
+	if (place.kind === 'folder') {
+		if (!shelf.byId.has(place.id)) return orEmpty([]);
+		const whole = archivedWithin(shelf.byId, place.id);
+		const folders = (shelf.subfolders.get(place.id) ?? []).filter((folder) => whole || !folder.archived).map((folder) => folderRow(shelf, folder, { whole })).sort(busiestFirst);
+		const chats = (shelf.inFolder.get(place.id) ?? []).filter((chat) => whole || !shelf.placed(chat.id).archived).map((chat) => chatRow(shelf, chat));
+		const pinnedChat = (row: ChatRow) => Boolean(shelf.placed(row.chat.id).pinned);
+		return orEmpty(grouped([[...folders.filter((row) => row.folder.pinned), ...chats.filter(pinnedChat)], folders.filter((row) => !row.folder.pinned), chats.filter((row) => !pinnedChat(row))]));
+	}
+	const attention = needingYou(shelf, statusOf).length;
+	const archived = archivedRows(shelf).length;
+	const recent = Math.min(RECENT_MAX, shelf.roots.filter(live).length);
+	const smart: Row[] = [
+		...(recent ? [{ kind: 'smart', key: 'smart:recent', smart: 'recent', count: recent } as Row] : []),
+		...(attention ? [{ kind: 'smart', key: 'smart:attention', smart: 'attention', count: attention } as Row] : []),
+		...(shelf.roots.length || shelf.folders.length ? [{ kind: 'smart', key: 'smart:archived', smart: 'archived', count: archived } as Row] : []),
+	];
+	const pinnedFolders = shelf.folders
+		.filter((folder) => folder.pinned && !archivedWithin(shelf.byId, folder.id))
+		.map((folder) => folderRow(shelf, folder, { path: folderPath(shelf.folders, folder.parent) }))
+		.sort(busiestFirst);
+	const pinnedChats = shelf.roots.filter((chat) => live(chat) && shelf.placed(chat.id).pinned).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
+	const folders = (shelf.subfolders.get(null) ?? []).filter((folder) => !folder.archived && !folder.pinned).map((folder) => folderRow(shelf, folder)).sort(busiestFirst);
+	const loose = (shelf.inFolder.get(null) ?? []).filter((chat) => live(chat) && !shelf.placed(chat.id).pinned).map((chat) => chatRow(shelf, chat));
+	return grouped([smart, [...pinnedFolders, ...pinnedChats], folders, loose]);
 }
 
-/** The parts of the list, in order. */
-export type PartId = 'pinned' | 'folders' | 'loose' | 'archived';
+/** The path to a place, from the top: each crumb with its folder's name (null: the top's or a list's, named by the caller). */
+export function crumbsOf(shelf: Shelf, place: Place): Array<{ place: Place; name: string | null }> {
+	const top = { place: ROOT_PLACE, name: null };
+	if (place.kind === 'root') return [top];
+	if (place.kind !== 'folder') return [top, { place, name: null }];
+	return [top, ...chainUp(shelf.byId, place.id).map((folder) => ({ place: { kind: 'folder', id: folder.id } as Place, name: folder.name }))];
+}
+
+/** The place above (null: at the top). */
+export function parentOf(shelf: Shelf, place: Place): Place | null {
+	if (place.kind === 'root') return null;
+	if (place.kind !== 'folder') return ROOT_PLACE;
+	const folder = shelf.byId.get(place.id);
+	if (folder?.parent && folder.parent !== folder.id && shelf.byId.has(folder.parent)) return { kind: 'folder', id: folder.parent };
+	return folder?.archived ? { kind: 'archived' } : ROOT_PLACE;
+}
+
+/** A place there still is (a folder gone: the top). */
+export function placeThere(shelf: Shelf, place: Place): Place {
+	return place.kind === 'folder' && !shelf.byId.has(place.id) ? ROOT_PLACE : place;
+}
 
 /**
- * One line of the tree. `part`: the part of the list it is in; `in`: the folder it is in (null: none, or the part
- * itself). Keys: `part:…`, `folder:<id>`, `chat:<id>`, `earlier:<key of what it is in>`, `quiet`, `empty:<folder>`,
- * `add-folder`, `new:<parent>` (a new folder's name being typed), `found:<folder>` (a folder the filter found).
+ * Where a conversation lives: its folder (an archived one's too); 已归档 when it is archived by itself; the top when
+ * it is in no folder. A 子 AI's: where the conversation it was delegated from lives. Null: not listed.
  */
-export type ShelfItem = { key: string; part: PartId | null; in: string | null } & (
-	| { kind: 'root' }
-	| { kind: 'part'; count: number }
-	| { kind: 'folder'; node: FolderNode }
-	| { kind: 'chat'; chat: Conversation; path: string; archived: boolean }
-	| { kind: 'earlier'; count: number }
-	| { kind: 'quiet'; count: number }
-	| { kind: 'empty' }
-	| { kind: 'add-folder' }
-	| { kind: 'new-folder'; parent: string | null }
-	| { kind: 'found-folder'; folder: ChatFolder; path: string }
-);
-
-/** The tree the list draws: each line by its key, what is under each (in order), and what each is under. */
-export type ShelfTree = { items: Map<string, ShelfItem>; children: Map<string, string[]>; parents: Map<string, string> };
-
-export const ROOT = 'root';
-export const partKey = (part: PartId) => `part:${part}`;
-export const folderKey = (id: string) => `folder:${id}`;
-export const chatKey = (id: string) => `chat:${id}`;
-export const newFolderKey = (parent: string | null) => `new:${parent ?? ''}`;
-
-/** Lines that fold: those with lines under them. */
-export const folds = (item: ShelfItem): boolean => item.kind === 'root' || item.kind === 'part' || item.kind === 'folder' || item.kind === 'earlier' || item.kind === 'quiet';
-
-function growing(): ShelfTree & { add(under: string, item: ShelfItem): void } {
-	const items = new Map<string, ShelfItem>([[ROOT, { key: ROOT, kind: 'root', part: null, in: null }]]);
-	const children = new Map<string, string[]>([[ROOT, []]]);
-	const parents = new Map<string, string>();
-	return {
-		items,
-		children,
-		parents,
-		add(under, item) {
-			// Each line once (a folder or conversation met twice, from a library changed by hand, kept where first met).
-			if (items.has(item.key)) return;
-			items.set(item.key, item);
-			children.set(item.key, []);
-			children.get(under)?.push(item.key);
-			parents.set(item.key, under);
-		},
-	};
+export function homeOf(shelf: Shelf, id: string): Place | null {
+	let chat = shelf.chats.get(id);
+	for (let hops = 0; chat?.delegatedFrom?.conversationId && hops < 4; hops += 1) {
+		const parent = shelf.chats.get(chat.delegatedFrom.conversationId);
+		if (!parent || parent === chat) break;
+		chat = parent;
+	}
+	if (!chat) return null;
+	const folder = folderOf(shelf.byId, shelf.placed(chat.id));
+	if (folder && archivedWithin(shelf.byId, folder)) return { kind: 'folder', id: folder };
+	if (shelf.placed(chat.id).archived) return { kind: 'archived' };
+	return folder ? { kind: 'folder', id: folder } : ROOT_PLACE;
 }
 
-/**
- * The list as a tree: the parts (置顶 when anything is pinned; 文件夹 always; 未归类 and 已归档 when they hold
- * something, or while something is dragged: places to drop it), and in them what chat-shelf arranged. `naming`: a new
- * folder's name being typed under that folder (null: at the top).
- */
-export function shelfTree(shelf: ChatShelf, { now = Date.now(), naming, dragging = false }: { now?: number; naming?: { parent: string | null } | null; dragging?: boolean } = {}): ShelfTree {
-	const tree = growing();
-	function chats(under: string, list: Conversation[], part: PartId, folder: string | null, days: number | null, path: (chat: Conversation) => string = () => ''): void {
-		const { recent, earlier } = days === null ? { recent: list, earlier: [] } : splitEarlier(list, now, days);
-		for (const chat of recent) tree.add(under, { key: chatKey(chat.id), kind: 'chat', chat, path: path(chat), archived: part === 'archived', part, in: folder });
-		if (!earlier.length) return;
-		const key = `earlier:${under}`;
-		tree.add(under, { key, kind: 'earlier', count: earlier.length, part, in: folder });
-		for (const chat of earlier) tree.add(key, { key: chatKey(chat.id), kind: 'chat', chat, path: path(chat), archived: part === 'archived', part, in: folder });
-	}
-	function folder(under: string, node: FolderNode, part: PartId, parent: string | null): void {
-		const key = folderKey(node.folder.id);
-		tree.add(under, { key, kind: 'folder', node, part, in: parent });
-		if (naming?.parent === node.folder.id) tree.add(key, { key: newFolderKey(node.folder.id), kind: 'new-folder', parent: node.folder.id, part, in: node.folder.id });
-		for (const inner of node.folders) folder(key, inner, part, node.folder.id);
-		chats(key, node.chats, part, node.folder.id, EARLIER_DAYS);
-		if (!node.folders.length && !node.chats.length && naming?.parent !== node.folder.id) tree.add(key, { key: `empty:${node.folder.id}`, kind: 'empty', part, in: node.folder.id });
-	}
-	function part(id: PartId, count: number): string {
-		const key = partKey(id);
-		tree.add(ROOT, { key, kind: 'part', count, part: id, in: null });
-		return key;
-	}
-	/** Where a conversation out of its folder (pinned, archived) is: shown beside its title. */
-	const placeOf = (chat: Conversation) => shelf.paths.get(chat.id) ?? '';
-
-	if (shelf.pinnedFolders.length || shelf.pinnedChats.length) {
-		const under = part('pinned', shelf.pinnedFolders.length + shelf.pinnedChats.length);
-		for (const node of shelf.pinnedFolders) folder(under, node, 'pinned', null);
-		chats(under, shelf.pinnedChats, 'pinned', null, null, placeOf);
-	}
-	const folders = part('folders', shelf.folders.length + shelf.quiet.length);
-	if (naming && naming.parent === null) tree.add(folders, { key: newFolderKey(null), kind: 'new-folder', parent: null, part: 'folders', in: null });
-	for (const node of shelf.folders) folder(folders, node, 'folders', null);
-	if (shelf.quiet.length) {
-		tree.add(folders, { key: 'quiet', kind: 'quiet', count: shelf.quiet.length, part: 'folders', in: null });
-		for (const node of shelf.quiet) folder('quiet', node, 'folders', null);
-	}
-	if (!shelf.folders.length && !shelf.quiet.length && !naming) tree.add(folders, { key: 'add-folder', kind: 'add-folder', part: 'folders', in: null });
-	if (shelf.loose.length || dragging) chats(part('loose', shelf.loose.length), shelf.loose, 'loose', null, RECENT_DAYS);
-	const archived = shelf.archivedFolders.length + shelf.archivedChats.length;
-	if (archived || dragging) {
-		const under = part('archived', archived);
-		for (const node of shelf.archivedFolders) folder(under, node, 'archived', null);
-		chats(under, shelf.archivedChats, 'archived', null, null, placeOf);
-	}
-	return tree;
-}
-
-/** What the filter found, as a tree: the folders, then the conversations, each a line at the top. */
-export function foundTree(found: ReturnType<typeof filterShelf>): ShelfTree {
-	const tree = growing();
-	for (const { folder, path } of found.folders) tree.add(ROOT, { key: `found:${folder.id}`, kind: 'found-folder', folder, path, part: null, in: null });
-	for (const { chat, path, archived } of found.chats) tree.add(ROOT, { key: chatKey(chat.id), kind: 'chat', chat, path, archived, part: null, in: null });
-	return tree;
+/** The row a conversation is shown by in `rows` (-1: none): its own, or (a 子 AI's) the one it was delegated from. */
+export function rowShowing(shelf: Shelf, rows: Row[], id: string, hops = 0): number {
+	const at = rows.findIndex((row) => row.kind === 'chat' && row.chat.id === id);
+	if (at >= 0 || hops > 4) return at;
+	const parent = shelf.chats.get(id)?.delegatedFrom?.conversationId;
+	return parent && parent !== id ? rowShowing(shelf, rows, parent, hops + 1) : -1;
 }
 
 /**
@@ -314,6 +326,14 @@ export function filterShelf(chats: Conversation[], library: ChatLibraryShown | n
 	};
 }
 
+/** What the filter found, as rows: the folders (the path above each beside it), then the conversations with theirs. */
+export function foundRows(shelf: Shelf, found: ReturnType<typeof filterShelf>): Row[] {
+	return [
+		...found.folders.map(({ folder }) => folderRow(shelf, folder, { path: folderPath(shelf.folders, folder.parent) })),
+		...found.chats.map(({ chat, path, archived }): Row => ({ kind: 'chat', key: chatKey(chat.id), chat, path, archived })),
+	];
+}
+
 /** The folders a conversation (or folder) can be moved into, by path, those with the words first; not archived ones. */
 export function folderChoices(library: ChatLibraryShown | null, query = '', { except }: { except?: string } = {}): Array<{ id: string; path: string; depth: number }> {
 	const folders = library?.folders ?? [];
@@ -343,64 +363,91 @@ function folderHeight(folders: ChatFolder[], id: string, seen = 0): number {
 /** A folder's change (ShellActions.changeChatFolder). */
 export type FolderChange = { parent?: string | null; pinned?: boolean; archived?: boolean };
 
-/** What a drop does: conversations placed, folders changed; `into`, the folder to unfold to show them. */
-export type DropPlan = { chats: { ids: string[]; change: PlaceChange } | null; folders: Array<{ id: string; change: FolderChange }>; into: string | null };
+/** What a drop does: conversations placed, folders changed. */
+export type DropPlan = { chats: { ids: string[]; change: PlaceChange } | null; folders: Array<{ id: string; change: FolderChange }> };
 
 /**
- * What dropping `dragged` (conversations and folders: lines of the tree) onto `target` does, or null when it makes no
- * sense: a folder takes conversations and folders (no folder into itself or one inside it, none deeper than
- * DEPTH_MAX; an archived one takes nothing); 文件夹 takes folders (to the top), 未归类 conversations (out of their
- * folder), 置顶 and 已归档 both. What is there already is left alone; nothing to do at all is no drop either. Pinned
- * or archived things dropped into a folder (or to the top, or 未归类) are no longer, so they are seen to go there.
+ * What dropping conversations and folders onto a place (a folder's row, a crumb of the path, 已归档) does, or null when
+ * it makes no sense: a folder takes conversations and folders (no folder into itself or one inside it, none deeper
+ * than DEPTH_MAX; an archived one takes nothing); the top takes both out of their folder; 已归档 archives them; 最近 and
+ * 要你处理 take nothing. What is archived and moved is archived no longer (seen to go there); what is pinned stays
+ * pinned (shown in its folder too). What is there already is left alone; nothing to do at all is no drop either.
  */
-export function dropPlan(library: ChatLibraryShown | null, dragged: ShelfItem[], target: ShelfItem): DropPlan | null {
+export function dropPlan(library: ChatLibraryShown | null, dragged: { chats: string[]; folders: string[] }, target: Place): DropPlan | null {
 	const folders = library?.folders ?? [];
 	const byId = new Map(folders.map((folder) => [folder.id, folder]));
-	if (!dragged.length || dragged.some((item) => item.kind !== 'chat' && item.kind !== 'folder')) return null;
-	const chatIds = dragged.flatMap((item) => (item.kind === 'chat' ? [item.chat.id] : []));
-	const folderIds = dragged.flatMap((item) => (item.kind === 'folder' ? [item.node.folder.id] : []));
+	const { chats: chatIds, folders: folderIds } = dragged;
+	if (!chatIds.length && !folderIds.length) return null;
 	const placed = (id: string): ChatPlaced => library?.chats[id] ?? {};
-	const into = target.kind === 'folder' ? target.node.folder.id : target.kind === 'found-folder' ? target.folder.id : null;
+	const parentThere = (id: string) => {
+		const parent = byId.get(id)?.parent;
+		return parent && parent !== id && byId.has(parent) ? parent : null;
+	};
 
-	let chatChange: PlaceChange | null = null;
-	let chatMoves = (_id: string) => false;
-	let folderChange: FolderChange | null = null;
-	let folderMoves = (_id: string) => false;
-	if (into) {
+	let chatChange: PlaceChange;
+	let chatMoves: (id: string) => boolean;
+	let folderChange: FolderChange;
+	let folderMoves: (id: string) => boolean;
+	if (target.kind === 'folder') {
+		const into = target.id;
 		if (!byId.has(into) || archivedWithin(byId, into)) return null;
-		chatChange = { folder: into, pinned: false, archived: false };
-		chatMoves = (id) => folderOf(byId, placed(id)) !== into || Boolean(placed(id).pinned || placed(id).archived);
-		folderChange = { parent: into, pinned: false, archived: false };
+		chatChange = { folder: into, archived: false };
+		chatMoves = (id) => folderOf(byId, placed(id)) !== into || Boolean(placed(id).archived);
+		folderChange = { parent: into, archived: false };
 		for (const id of folderIds) {
 			if (id === into || chainUp(byId, into).some((each) => each.id === id)) return null;
 			if (folderDepth(folders, into) + folderHeight(folders, id) > DEPTH_MAX) return null;
 		}
-		folderMoves = (id) => byId.get(id)?.parent !== into || Boolean(byId.get(id)?.pinned || byId.get(id)?.archived);
-	} else if (target.kind === 'part') {
-		const part = target.part;
-		if (part === 'folders') {
-			if (chatIds.length) return null;
-			folderChange = { parent: null, pinned: false, archived: false };
-			folderMoves = (id) => Boolean(byId.get(id)?.parent || byId.get(id)?.pinned || byId.get(id)?.archived);
-		} else if (part === 'loose') {
-			if (folderIds.length) return null;
-			chatChange = { folder: null, pinned: false, archived: false };
-			chatMoves = (id) => Boolean(folderOf(byId, placed(id)) || placed(id).pinned || placed(id).archived);
-		} else if (part === 'pinned') {
-			chatChange = { pinned: true, archived: false };
-			chatMoves = (id) => !placed(id).pinned || Boolean(placed(id).archived);
-			folderChange = { pinned: true, archived: false };
-			folderMoves = (id) => !byId.get(id)?.pinned || Boolean(byId.get(id)?.archived);
-		} else if (part === 'archived') {
-			chatChange = { archived: true };
-			chatMoves = (id) => !placed(id).archived;
-			folderChange = { archived: true };
-			folderMoves = (id) => !byId.get(id)?.archived;
-		}
+		folderMoves = (id) => parentThere(id) !== into || Boolean(byId.get(id)?.archived);
+	} else if (target.kind === 'root') {
+		chatChange = { folder: null, archived: false };
+		chatMoves = (id) => Boolean(folderOf(byId, placed(id)) || placed(id).archived);
+		folderChange = { parent: null, archived: false };
+		folderMoves = (id) => Boolean(parentThere(id) || byId.get(id)?.archived);
+	} else if (target.kind === 'archived') {
+		chatChange = { archived: true };
+		chatMoves = (id) => !placed(id).archived;
+		folderChange = { archived: true };
+		folderMoves = (id) => !byId.get(id)?.archived;
 	} else return null;
 
 	const ids = chatIds.filter(chatMoves);
 	const moved = folderIds.filter(folderMoves);
 	if (!ids.length && !moved.length) return null;
-	return { chats: ids.length && chatChange ? { ids, change: chatChange } : null, folders: folderChange ? moved.map((id) => ({ id, change: folderChange! })) : [], into };
+	return { chats: ids.length ? { ids, change: chatChange } : null, folders: moved.map((id) => ({ id, change: folderChange })) };
+}
+
+/** Where each row begins, and (last) where the last ends: from each row's height. */
+export function offsetsOf(heights: number[]): number[] {
+	const offsets = [0];
+	for (const height of heights) offsets.push(offsets.at(-1)! + height);
+	return offsets;
+}
+
+/**
+ * The rows to draw of a long level (the others stand in as space): those between `top` and `top + height` (px, from the
+ * level's top), `overscan` more on each side. `offsets` as offsetsOf gives them. [first, after the last).
+ */
+export function windowOf(offsets: number[], top: number, height: number, overscan = 12): [number, number] {
+	const count = offsets.length - 1;
+	if (count <= 0) return [0, 0];
+	/** The first row ending after `y`. */
+	const rowAt = (y: number) => {
+		let low = 0;
+		let high = count - 1;
+		while (low < high) {
+			const mid = (low + high) >> 1;
+			if (offsets[mid + 1]! <= y) low = mid + 1;
+			else high = mid;
+		}
+		return low;
+	};
+	const first = rowAt(Math.max(0, top));
+	const last = rowAt(Math.max(0, top + height));
+	return [Math.max(0, first - overscan), Math.min(count, last + 1 + overscan)];
+}
+
+/** Whether a folder is archived, by itself or with one it is in (it takes nothing new then). */
+export function archivedFolder(shelf: Shelf, id: string): boolean {
+	return archivedWithin(shelf.byId, id);
 }

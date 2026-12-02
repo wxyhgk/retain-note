@@ -306,8 +306,8 @@
 - **怎么用**：
   - **pi 自己的子代理**（pi 的 subagent 扩展）是时间线上的一张卡片（竖线上一个机器人圆环），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。
   - **委派给别的 AI 的子 AI**（任何一个 AI 用 `delegate_to_agent` 交出去的任务：pi 直接有这个工具，Claude Code、Codex 等经 RetainNote 的 MCP 有；或作者自己让别的 AI 一起答的）：在发起它们的那一轮末尾一张「N 个子 AI」卡片，每个子 AI 一行、一行放下：它的 logo 和模型、任务、怎么样了、用时、用量（tokens 和花费合成一个小灰字，悬停看输入、输出、缓存、花费的明细；面板窄时行上不显示，卡片头有总数）；跟着任务实时变，不是发起时的快照。运行中的那行写它**正在做哪一步**：它最新一步的图标和几个字，和执行过程时间线一个说法（「>_ 运行 xtb input.xyz --opt」「读取 input.xyz」「思考 · …」「在写回答」），从它自己的对话里取（服务器跟着子对话，把最新一步、做了几步、改了哪些文件随父对话的事件一起发来：`delegation-step`）；排队中它的程序在启动时写「启动中」。做完的那行后面「改了 2 个文件 +12 −3」，点开列出每个文件（和一轮末尾的「改了 N 个文件」同一个组件：看改动、撤销）。每行右边「打开它的对话」「停下它」；能写文件的子 AI 做完或失败后多一个文件夹图标「打开它的输出文件夹」，在旁边的「看文件」里列出 `ai/delegations/<id>/`（还没写就说「还没写任何文件」），并排比较的每一栏顶上也有；在它自己的对话里等你批准时，这一行变黄、写「去批准」，点了就到那个对话去批准；它自己又派出去的子 AI 在等你时，这一行写「下面有 N 个在等你」，点了进它的对话；按量计费的 AI 被 AI 委派时先黄着，名字旁标「按量」，「同意 / 不用」就在这一行上。**出错**：只给图标和一个词上色（「超时」「没启动」「失败」）——红色是要你去改的（没 key、钥匙不对、没钱、没登录、程序不在），黄色是会自己好的（模型那边超时、请求太频繁、服务忙、连不上、被打断）；下面一行灰字说出了什么事、怎么办（「没能启动 Qwen Code」「模型那边超时了」……；分类在 `team.ts`，用 `troubles.ts` 那几类，再加上「没启动起来」和「模型服务超时」，服务器给了 `errorKind` 就照它分），旁边「重试」（同样的任务、同样的 AI 和模型再派一次，启动失败的也能），要去设置的有「去设置」（跳到那个 AI 在「设置 › AI」里的卡片），「原话」点开是服务的原话（浅红框、灰色等宽字）。没起来的那行没有对话可打开，那个位置换成「重试」。重试之后只留新的那行，标「第 2 次」。卡片头写清楚「2 个完成 · 1 个失败」「1 个在跑 · 1 个失败」（不写「1/3 做完」）和一共用了多少；有在跑的出现「全部停止」，有失败的出现「重试失败的」（全失败了是「全部重试」）；这一轮回答下面的用量后面加「子 AI 另花 …」。点开一行看「发给它的内容」（任务和给它的上下文）和它最后说的话。都结束了，对话里一行「N 个子 AI 都做完了」，点「看结果」回到卡片；主 AI 不会自己接着说，卡片底下两个按钮：「并排比较」把各个 AI 最后说的话并排放（作者自己让它们一起答的，主 AI 的回答在第一栏；整页「AI 问答」时一栏一个，右边的窄面板里用页签一个个看，Esc 或 × 关上），每一栏顶上「接着聊」把这一栏的回答作为引用放进主对话的输入框（比较完挑一个，接着在这里聊；要到那个子 AI 自己的对话里接着聊，点旁边的对话图标），顶栏「再问一次」把同样的问题再问一遍（作者自己同时问的：这句话连同同样的几个 AI 和模型再发一次，成为新的一轮；AI 派的任务：每个再派一次）；失败的那一栏写出了什么事和「重试」。「让主 AI 汇总」把各子 AI 最后的结论（只有结论，不带过程）作为引用发给这个对话的 AI，让它说哪里一致、哪里不同、哪个更可信。AI 用 `get_delegation_status` 查时可以给 `waitMs` 挂着等（最多 60 秒，有一个结束或在等你处理就回来）。子 AI 也能再派（最多两层，不能派回给链上的 AI），它派出去的出现在它自己对话里的卡片上。失败的记录分得出是没起来（`errorKind: start`）还是模型服务出错（`model`），可以重试（见 [AI 设置 › 切换 Agent 与委派启动](ai-setup.md)）。
-  - 子 AI 的对话在左栏「对话」里不单独列，收在发起它的对话下面（默认折着，「N 个子 AI」一行，有在等你的有黄点）；打开子 AI 的对话，顶上一行「委派自「…」 · 回到原对话」。要插话就进它的对话里说。
-- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`（pi 的子代理）；`src/retainnote/ai/panel/TeamCard.tsx`（子 AI 卡片：`stepShown` 一步怎么说、`TroubleSaid` 出错那一行）、`team.ts`（最新的一次、卡片头的计数、出错分类 `delegationTrouble`）、`TeamCompare.tsx`（并排比较）、`Changes.tsx`（`of`：子 AI 的对话里改的文件）、`panel-state.ts`（`summarizeTeam`、`retryDelegation`、`stopTeam`、`goOnWith`、`askAgain`）；`src/retainnote/server/ai/delegation-steps.mjs`（跟着子对话：最新一步、做了几步、改的文件、它的子 AI 有几个在等你）、`turn-layout.ts`（`team` 行）、`panel-state.ts`（`followDelegations`、`stopDelegation`、`approveDelegation`、`showTeam`）、`Transcript.tsx`（「委派自 …」）；`src/retainnote/shell/ChatList.tsx`（`nestDelegated`、`TeamUnder`）；`packages/agents/delegation-manager.mjs`（每次变化发事件、把用量写回任务、token 上限、按量计费的先问）；`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/delegations/events`）
+  - 子 AI 的对话在左栏「对话」里不单独列：发起它的对话那一行末尾叠着它们的 AI 的 logo（最多三个，再多写「+N」；有在等你的有黄点），从对话里的「N 个子 AI」卡片「打开它的对话」进去；在等你、在做、失败的也在顶层「要你处理」里。打开子 AI 的对话时，列表亮出发起它的那一行；它顶上一行「委派自「…」 · 回到原对话」。要插话就进它的对话里说。
+- **代码**：`src/retainnote/ai/panel/ToolItems.tsx`（pi 的子代理）；`src/retainnote/ai/panel/TeamCard.tsx`（子 AI 卡片：`stepShown` 一步怎么说、`TroubleSaid` 出错那一行）、`team.ts`（最新的一次、卡片头的计数、出错分类 `delegationTrouble`）、`TeamCompare.tsx`（并排比较）、`Changes.tsx`（`of`：子 AI 的对话里改的文件）、`panel-state.ts`（`summarizeTeam`、`retryDelegation`、`stopTeam`、`goOnWith`、`askAgain`）；`src/retainnote/server/ai/delegation-steps.mjs`（跟着子对话：最新一步、做了几步、改的文件、它的子 AI 有几个在等你）、`turn-layout.ts`（`team` 行）、`panel-state.ts`（`followDelegations`、`stopDelegation`、`approveDelegation`、`showTeam`）、`Transcript.tsx`（「委派自 …」）；`src/retainnote/shell/chat-shelf.ts`（`nestDelegated`）、`ChatList.tsx`（`TeamLogos`）；`packages/agents/delegation-manager.mjs`（每次变化发事件、把用量写回任务、token 上限、按量计费的先问）；`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/delegations/events`）
 - **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-delegations.spec.ts`；`packages/agents/test/delegation-manager.test.mjs`；`src/retainnote/server/ai/delegation-steps.test.mjs`；`tests/ai-team.test.ts`、`tests/ai-turns.test.ts`
 
 ### 同时问几个 AI
@@ -507,22 +507,29 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 左边的对话列表
-- **怎么用**：「AI 问答」时左边列出所有对话：置顶、文件夹、未归类（旧的收进「更早」）、已归档；点一个打开，「＋」新建；上面的框按标题（也认拼音）或文件夹找；↑↓ ← → Enter 用键盘走。每个对话前面一个小图标是它的 AI（14px、它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
-- **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-shelf.ts`、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小、灰度在 `ai/ai-panel.css` 的 `.chat-row-agent`）
-- **测试**：`tests/e2e/chat-folders.spec.ts`
+- **怎么用**：「AI 问答」时左边像 Finder、资源管理器那样一次只显示一层（2026-12-02 起；以前是一棵越展越长的树，对话一多只能一直往下翻）。
+  - **最上面一行**：← →（前进后退，⌘[ ⌘]），然后是路径「对话 › 白庆延计算 › 子文件夹」，每一段都能点回去；路径长了中间折成「…」，点开列出藏起来的几层。右边是「搜索对话」（找说过的话）、「新建文件夹」「＋」新建对话：都建在现在这一层的文件夹里。
+  - **「对话」这一层**：先是「最近」（所有文件夹里最近说过话的 30 个）、「要你处理」（等你批准或回答、在做、失败、做完了没看的，写着几个，没有就不显示，子 AI 的对话也算）、「已归档」；然后是置顶的（不管在哪个文件夹里，旁边写它在哪）；然后是文件夹（名字、里面一共几个对话、最要紧的那个的小点）；最后是不在文件夹里的对话，新的在上。
+  - **文件夹里**：置顶的在最上面，然后是它的子文件夹，然后是它的对话，新的在上；不再把旧的收进「更早」「其他文件夹」。一层有几千个也不卡：只画看得见的那一段（每行高度固定），滚到哪画到哪。
+  - 单击文件夹进去，单击对话打开它；进出时这一层从右或从左滑进来（系统设了「减少动态效果」就不滑）。键盘：↑↓ 走，Enter 或 → 进文件夹、打开对话，← 或 ⌘↑ 回上一层（刚出来的那个文件夹被选中），Home、End 到头到尾。
+  - 从别处打开一个对话（⌘K、搜索对话、`?chat=` 链接、对话记录、新对话）时，列表走到它所在的文件夹并把它亮出来；现在这一层已经列着它（比如在「最近」里）就不动。走到哪一层记在浏览器里，刷新后还在那一层（地址里的对话还是刷新前那个时；换成别的对话就走到它那里）。
+  - 上面的框按标题（也认拼音）或文件夹的路径在所有文件夹里找，结果写着各自在哪；点找到的文件夹就进去；清空回到原来那一层。
+  - 每个对话前面一个小图标是它的 AI（14px、它自己的颜色；鼠标停上去显示 AI 的名字；没有 logo 的 AI 是名字的第一个字），借鉴 Vibex 的会话列表。
+- **代码**：`src/retainnote/shell/ChatList.tsx`（画一层、路径、键盘、拖动、只画看得见的一段）、`chat-shelf.ts`（每一层有什么、路径、对话住在哪、拖到哪做什么）、`chat-list.ts`；AI 的图标 `src/retainnote/ai/logos/AgentLogo.tsx`（列表里的大小在 `ai/ai-panel.css` 的 `.chat-row-agent`，滑动在 `.chat-level-from-right`、`.chat-level-from-left`）
+- **测试**：`tests/e2e/chat-finder.spec.ts`、`tests/e2e/chat-folders.spec.ts`、`tests/chat-shelf.test.ts`
 
 ### 每个对话现在怎样
-- **怎么用**：列表里每个对话右边写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间；文件夹右边的小点是里面最要紧的那个。
+- **怎么用**：列表里每个对话右边写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间（在「最近」「要你处理」、置顶和找到的结果里写它在哪个文件夹）；文件夹右边的小点是里面最要紧的那个；这些对话都在顶层的「要你处理」里，最要紧的在上。
 - **代码**：`src/retainnote/shell/chat-status.ts`、`chat-seen.ts`、`ChatList.tsx`
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 改名、置顶、归档、删除
-- **怎么用**：右键或「···」菜单：重命名（也可以 F2、双击）、置顶、归档、移到…、删除；删除和归档后列表下面有「撤销」，过一会儿才真删。
+- **怎么用**：右键或「···」菜单：重命名（也可以 F2、双击）、置顶、归档、移到…、删除；删除和归档后列表下面有「撤销」，过一会儿才真删。置顶的在顶层和它自己的文件夹里都排在最前；归档的只在「已归档」里（归档的文件夹点进去看里面的）。
 - **代码**：`src/retainnote/shell/ChatList.tsx`、`chat-list.ts`
 - **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 对话文件夹
-- **怎么用**：新建文件夹（可以套子文件夹）把对话分组；「移到…」按路径找文件夹或直接新建；也可以拖进拖出，⌘/⇧ 多选一起移；文件夹上的「＋」在里面新建对话；删除文件夹不删对话，里面的移到上一层。
+- **怎么用**：新建文件夹（建在现在这一层，可以套子文件夹）把对话分组；「移到…」按路径找文件夹或直接新建；也可以拖：拖到文件夹那一行就放进去，拖到路径上的某一段（包括上面几层、「对话」）就放到那里，拖到「已归档」就归档，拖着在文件夹或路径上停一会儿就进去，好往更深处放；⌘/⇧ 多选一起移；文件夹上的「＋」和上面的「＋」在里面新建对话；删除文件夹不删对话，里面的移到上一层。
 - **代码**：`src/retainnote/shell/ChatList.tsx`、`ChatFolderPicker.tsx`、`src/retainnote/api/library.ts`
 - **测试**：`tests/e2e/chat-folders.spec.ts`
 
