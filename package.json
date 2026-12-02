@@ -30,6 +30,7 @@
     "@astrojs/sitemap": "^3.7.3",
     "@blog/agent-protocol": "*",
     "@blog/agents": "*",
+    "@blog/answer-text": "*",
     "@blog/database": "*",
     "@blog/i18n": "*",
     "@blog/markdown": "*",

@@ -15,7 +15,7 @@ import { FileView } from './FileView';
 import { typeToInput } from './type-to-input';
 import { moveAnswer, pointedAnswer } from './answer-fold-state';
 import { FoldMenu } from './AnswerFold';
-import type { FoldLevel } from '../answer-fold';
+import type { FoldLevel } from '@blog/answer-text/fold.ts';
 import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';

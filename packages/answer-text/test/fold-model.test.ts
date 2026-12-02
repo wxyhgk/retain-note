@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cutAnswer, render, ruleLadder } from '../src/retainnote/ai/answer-fold.ts';
-import { clean, foldPrompt, hashText, modelLadder, parseFold, unitsAsked } from '../src/retainnote/ai/answer-fold-model.ts';
+import { cutAnswer, render, ruleLadder } from '../fold.ts';
+import { clean, foldPrompt, hashText, modelLadder, parseFold, unitsAsked } from '../fold-model.ts';
 
 /**
- * An answer folded by a second model (answer-fold-model.ts, after TextFold's ladder.py prompt_for, assemble, clean): what
+ * An answer folded by a second model (@blog/answer-text/fold-model.ts, after TextFold's ladder.py prompt_for, assemble, clean): what
  * it is asked, what it says checked, the ladder made of it.
  */
 

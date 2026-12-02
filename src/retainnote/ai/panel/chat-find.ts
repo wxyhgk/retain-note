@@ -1,5 +1,5 @@
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { cutAnswer } from '../answer-fold.ts';
+import { cutAnswer } from '@blog/answer-text/fold.ts';
 
 /**
  * ⌘F in a conversation (FindBar.tsx), after t3code's thread find (MIT, THIRD_PARTY_NOTICES.md: its
@@ -85,7 +85,7 @@ export function chatMatches(items: readonly ConversationItem[], query: string): 
 }
 
 /**
- * Which part of an answer (answer-fold.ts: its key, `u3`, `b5`, `h2`) holds the `occurrence`th place `query` is in it,
+ * Which part of an answer (@blog/answer-text/fold.ts: its key, `u3`, `b5`, `h2`) holds the `occurrence`th place `query` is in it,
  * and which place in that part it is: for ⌘F to open that part in place when the answer is folded (as TextFold's reader
  * opens a paragraph at Full for words its level leaves out). Null: not in one part (a phrase across two).
  */

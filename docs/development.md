@@ -46,6 +46,7 @@ packages/             博客和 RetainNote 共用的包（各有 README）
   i18n/               RetainNote 的多语言：t('中文原文')，各语言的翻译表在 locales/
   ui/                 共用的页面部件
   agent-protocol/     AI 面板里一段对话的数据类型（服务器和页面共用，只有类型）
+  answer-text/        AI 回答的文字：改字的规则表（带版本）、边收边切块、面板画的块、回答折叠、认路径和文章（服务器和页面共用，不碰 DOM）
   agents/             服务器上的 AI 对话：AI 面板的会话（ACP）、对话存进 chats/、每一轮的快照、交接、编辑器里的 AI、问问
 plugins/              插件：计算任务、分子、书签……（见 plugins/README.md）
 bin/                  retainnote 命令和 MCP 服务

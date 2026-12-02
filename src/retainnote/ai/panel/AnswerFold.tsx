@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { AlignJustify, AlignLeft, Check, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cutAnswer, FOLD_LEVELS, render, ruleLadder, worthFolding, type FoldLevel } from '../answer-fold';
-import { hashText, modelLadder } from '../answer-fold-model';
+import { cutAnswer, FOLD_LEVELS, render, ruleLadder, worthFolding, type FoldLevel } from '@blog/answer-text/fold.ts';
+import { hashText, modelLadder } from '@blog/answer-text/fold-model.ts';
 import { drawsLanguage } from '../../plugins';
 import { askModelFold, levelHint, levelName, moveAnswer, onMorph, pointAt, setFoldLevel, toggleOpenPart, useAnswerLevel, useFoldLevel, useModelFold, useNoModel, useOpenParts } from './answer-fold-state';
 import { Markdown, useItems } from './item-base';
@@ -13,8 +13,8 @@ import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenu
 
 /**
  * 回答折叠 (after TextFold, Apache-2.0: THIRD_PARTY_NOTICES.md; its reader's ways, textfold/web/reader.js, reader.css):
- * an answer of the AI panel read at a level of its own, folded by the rules on its own sentences (answer-fold.ts) or,
- * asked (AI 折得更准) or asked before, by the cheap model (answer-fold-model.ts); drawn as any answer is (Streamdown:
+ * an answer of the AI panel read at a level of its own, folded by the rules on its own sentences (@blog/answer-text/fold.ts) or,
+ * asked (AI 折得更准) or asked before, by the cheap model (@blog/answer-text/fold-model.ts); drawn as any answer is (Streamdown:
  * formulas, code, tables as ever).
  *
  * As TextFold's reader: a part of it clicked (a paragraph, an item, a block's line) opens in place, as written, and

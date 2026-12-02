@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, isApparatus, ruleRung, words, worthFolding } from '../src/retainnote/ai/answer-fold.ts';
+import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, isApparatus, ruleRung, words, worthFolding } from '../fold.ts';
 
 /**
- * An answer folded by its own sentences (answer-fold.ts). The first part is TextFold's plugins/textfold/tests/fold.test.ts
+ * An answer folded by its own sentences (@blog/answer-text/fold.ts). The first part is TextFold's plugins/textfold/tests/fold.test.ts
  * (Apache-2.0, THIRD_PARTY_NOTICES.md), its levels moved to ours (its Brief, two sentences a paragraph, is our 关键句; its
  * Points, one, our 简述; its Gist our 一句话; Pi's drawings left out: the panel draws no such rows); then the Chinese rules
  * of TextFold's textfold/ladder.py as its tests/test_cjk.py holds them; then our answers: Chinese, formulas, the plugins'
