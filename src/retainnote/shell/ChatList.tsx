@@ -1,7 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { dragAndDropFeature, hotkeysCoreFeature, renamingFeature, selectionFeature, syncDataLoaderFeature, type ItemInstance } from '@headless-tree/core';
-import { useTree } from '@headless-tree/react';
-import { Archive, ArchiveRestore, ChevronRight, CornerDownRight, Ellipsis, Folder, FolderInput, FolderOpen, FolderPlus, PencilLine, Pin, PinOff, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Archive, ArchiveRestore, BellDot, ChevronLeft, ChevronRight, Clock, Ellipsis, Folder, FolderInput, FolderOpen, FolderPlus, PencilLine, Pin, PinOff, Plus, Search, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -13,7 +11,35 @@ import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
 import { AgentLogo } from '../ai/logos/AgentLogo';
 import { ChatFolderPicker } from './ChatFolderPicker';
-import { DEPTH_MAX, ROOT, chatKey, dropPlan, filterShelf, folderDepth, folderKey, folds, foundTree, newFolderKey, partKey, shelfTree, shelve, type FolderNode, type PartId, type ShelfItem, type ShelfTree } from './chat-shelf';
+import {
+	DEPTH_MAX,
+	archivedFolder,
+	ROOT_PLACE,
+	chatKey,
+	crumbsOf,
+	dropPlan,
+	filterShelf,
+	folderDepth,
+	folderKey,
+	foundRows,
+	homeOf,
+	levelRows,
+	offsetsOf,
+	parentOf,
+	placeKey,
+	placeOfKey,
+	placeThere,
+	rowShowing,
+	samePlace,
+	shelve,
+	windowOf,
+	type ChatRow,
+	type FolderRow,
+	type Place,
+	type Row,
+	type Shelf,
+	type Smart,
+} from './chat-shelf';
 import { useActions } from './shell-state';
 import { chatStatus, folderDot, type ChatStatus, type FolderDot } from './chat-status';
 import { onSeen, seenAt } from './chat-seen';
@@ -33,11 +59,11 @@ const DOT_WORDS: Record<Exclude<FolderDot, null>, () => string> = {
 	unseen: () => t('里面有对话做完了没看'),
 	working: () => t('里面有对话在进行'),
 };
-
-/** The conversations in a folder, all the way down. */
-function chatsIn(node: FolderNode): Conversation[] {
-	return [...node.chats, ...node.folders.flatMap(chatsIn)];
-}
+const SMART: Record<Smart, { name: () => string; icon: LucideIcon }> = {
+	recent: { name: () => t('最近'), icon: Clock },
+	attention: { name: () => t('要你处理'), icon: BellDot },
+	archived: { name: () => t('已归档'), icon: Archive },
+};
 
 /** MIME type of conversations dragged out of the list (into the AI panel's input: given with what is said). */
 export const CHATS_DRAGGED = 'application/x-retainnote-chats';
@@ -52,115 +78,84 @@ export function when(iso: string | undefined, now = new Date()): string {
 }
 
 /**
- * What is unfolded, kept: the lines the author folded or unfolded, by their key in the tree (chat-shelf.ts); the rest
- * as they start: the parts open (but 已归档), folders, 更早 and 其他文件夹 folded. Before 2026-11-23 kept as two
- * (folders open, parts folded): read once from those.
+ * Where the column was left (the place) and the conversation shown then, kept in this browser: a reload comes back to
+ * the same folder (the conversation shown is the same one); a conversation opened from a link instead goes to its own.
  */
-const UNFOLDED_KEY = 'retainnote.chats.unfolded';
-const OPEN_KEY = 'retainnote.chats.open';
-const SECTIONS_KEY = 'retainnote.chats.sections';
-type Unfolded = Record<string, boolean>;
-const isFlags = (value: unknown) => typeof value === 'object' && !Array.isArray(value);
-const startsOpen = (key: string) => key.startsWith('part:') && key !== partKey('archived');
-const isOpen = (unfolded: Unfolded, key: string) => unfolded[key] ?? startsOpen(key);
-const PARTS: PartId[] = ['pinned', 'folders', 'loose', 'archived'];
+const PLACE_KEY = 'retainnote.chats.place';
+type KeptPlace = { place: string; shown: string | null };
+const isKeptPlace = (value: unknown) => typeof value === 'object' && value !== null && typeof (value as KeptPlace).place === 'string';
 
-function readUnfolded(): Unfolded {
-	const now = kept<Unfolded | null>(UNFOLDED_KEY, null, isFlags);
-	if (now) return now;
-	const was: Unfolded = {};
-	for (const [id, open] of Object.entries(kept<Record<string, boolean>>(OPEN_KEY, {}, isFlags))) if (open) was[folderKey(id)] = true;
-	for (const [part, folded] of Object.entries(kept<Record<string, boolean>>(SECTIONS_KEY, {}, isFlags))) {
-		if (part === 'quiet') was.quiet = !folded;
-		else if ((PARTS as string[]).includes(part) && !folded !== startsOpen(partKey(part as PartId))) was[partKey(part as PartId)] = !folded;
-	}
-	return was;
-}
+/** A row of the list: one of a level (chat-shelf.ts), or a new folder's name being typed. */
+type ListRow = Row | { kind: 'new-folder'; key: 'new-folder' };
 
 /**
- * The 子 AI's conversations (tasks delegated from another: `delegatedFrom`) are not listed on their own: each under the
- * conversation it was delegated from, folded (the author's: 2026-12-01), as codeg's sidebar nests a child session
- * under its parent (Apache-2.0). Unfolded ones kept by the parent's id.
+ * Each row's height, fixed (so that a level of thousands is drawn a window at a time without measuring): a line as the
+ * left column's other rows (SidebarButtons.tsx ROW: 32px), a conversation the AI would file with its question under it.
  */
-const TEAMS_KEY = 'retainnote.chats.teams';
+const ROW_H = 32;
+const SUGGEST_H = 22;
+const GAP_H = 9;
+const EMPTY_H = 28;
+/** Levels with more rows than this are drawn a window at a time. */
+const WINDOW_FROM = 200;
 
-/** The conversations listed, and those under another (their parent's id → them), the parent listed. */
-export function nestDelegated(chats: Conversation[]): { roots: Conversation[]; under: Map<string, Conversation[]> } {
-	const ids = new Set(chats.map((chat) => chat.id));
-	const under = new Map<string, Conversation[]>();
-	const roots: Conversation[] = [];
-	for (const chat of chats) {
-		const parent = chat.delegatedFrom?.conversationId;
-		if (parent && parent !== chat.id && ids.has(parent)) under.set(parent, [...(under.get(parent) ?? []), chat]);
-		else roots.push(chat);
-	}
-	return { roots, under };
-}
-
-/** How far in each folder's lines are: as the page tree's and the files' (16px a level). */
-const STEP = 16;
 /** A line, as the left column's other rows (SidebarButtons.tsx ROW): 32px, 6px round, hovered and chosen alike. */
-const ROW = 'group/row relative flex h-8 w-full cursor-default items-center gap-2 rounded-sm pr-2 text-left text-(length:--retainnote-fs-body) text-foreground outline-none select-none hover:bg-(--retainnote-hover) focus-visible:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
-/** The place a drag would go: lit, and (fainter) what is in it. */
+const ROW = 'group/row relative flex h-8 w-full flex-none cursor-default items-center gap-2 rounded-sm pr-2 pl-2 text-left text-(length:--retainnote-fs-body) text-foreground outline-none select-none hover:bg-(--retainnote-hover) focus-visible:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
+/** The place a drag would go: lit. */
 const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
-const WITHIN = 'bg-(--retainnote-hover)';
 /** Chosen with others (⌘-click, ⇧-click): the strongest of the fills, as the page tree's. */
 const CHOSEN = 'is-chosen bg-(--retainnote-pressed) hover:bg-(--retainnote-pressed)';
+const ICON_BUTTON = 'grid size-6 flex-none place-items-center rounded-sm text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)] disabled:pointer-events-none disabled:opacity-35';
+const SMALL_BUTTON = 'grid size-5 place-items-center rounded-xs text-muted-foreground hover:bg-(--retainnote-pressed) hover:text-foreground';
 
-/** What a line is called (read aloud; the drag's label). */
-function nameOf(item: ShelfItem): string {
-	switch (item.kind) {
-		case 'part':
-			return { pinned: t('置顶'), folders: t('文件夹'), loose: t('未归类'), archived: t('已归档') }[item.part!];
-		case 'folder':
-			return item.node.folder.name;
-		case 'chat':
-			return item.chat.title || t('新对话');
-		case 'earlier':
-			return t('更早（{count}）', { count: item.count });
-		case 'quiet':
-			return t('其他文件夹（{count}）', { count: item.count });
-		case 'empty':
-			return t('空的：把对话拖进来');
-		case 'add-folder':
-			return t('新建文件夹，把对话分组');
-		case 'found-folder':
-			return item.path;
-		default:
-			return '';
-	}
-}
+/** How deep a place is: the top 0, a list at the top 1, a folder as many folders as it is in (for the way it slides). */
+const depthOf = (shelf: Shelf, place: Place) => (place.kind === 'root' ? 0 : place.kind === 'folder' ? folderDepth(shelf.folders, place.id) : 1);
 
-/** A line the tree no longer has (asked for once, as the list changes): shown as nothing. */
-const gone = (key: string): ShelfItem => ({ key, kind: 'empty', part: null, in: null });
+/** The name of the top or a list at the top. */
+const placeName = (place: Place, name: string | null) => name ?? (place.kind === 'root' ? t('对话') : place.kind === 'folder' ? '' : SMART[place.kind].name());
 
-/** How many folders a line is in (in the list: 更早, 其他文件夹 and the parts not counted). */
-function depthIn(tree: ShelfTree, key: string): number {
-	let depth = 0;
-	for (let at = tree.parents.get(key); at && at !== ROOT; at = tree.parents.get(at)) if (at.startsWith('folder:')) depth += 1;
-	return depth;
-}
+/** What is dragged: conversations and folders, by id. */
+type Dragged = { chats: string[]; folders: string[] };
 
 /**
- * The conversations of AI 问答 (chat-list.ts reads them and their folders), as chat-shelf.ts arranges them, drawn as one
- * tree by Headless Tree (its lines, focus, selection, keys, dragging, renaming): 置顶, 文件夹, 未归类, 已归档, each
- * conversation once. A click shows one in the middle; ⌘-click and ⇧-click choose several (↑↓ ←→ Enter, Escape lets go).
- * Dragged onto a folder (or a part) they go there, folders too; their menus move, pin, archive, rename and delete them;
- * names are typed in place. The words typed at the top find conversations and folders, the list flat meanwhile.
+ * The conversations of AI 问答 (chat-list.ts reads them and their folders) as a folder browser, as Finder's or Explorer's
+ * (the author's call, 2026-12-02: one long tree of thousands was no help): one place at a time — the top (最近, 要你处理,
+ * 已归档, what is pinned, the folders, the conversations in none) or a folder (its folders, its conversations) — and at
+ * the top ← → and the path to it, each part of it a place to go back to (or drop on). A click on a folder goes into it,
+ * on a conversation shows it; ⌘-click and ⇧-click choose several. Dragged onto a folder, a part of the path or 已归档
+ * they go there; their menus move, pin, archive, rename and delete them; names are typed in place. The words typed in
+ * the filter find conversations and folders anywhere. A level of thousands is drawn a window at a time.
  */
-export function ChatList({ chats, chosen: shown, library }: { chats: Conversation[] | null; chosen: string | null; library: ChatLibraryShown | null }) {
+export function ChatList({ chats, chosen: shown, library, hidden, looking }: { chats: Conversation[] | null; chosen: string | null; library: ChatLibraryShown | null; hidden?: boolean; looking?: { onPointerOver(event: { target: EventTarget | null }): void; onPointerLeave(): void } }) {
 	const act = useActions();
+	const remembered = useRef<KeptPlace | null>(kept<KeptPlace | null>(PLACE_KEY, null, isKeptPlace));
+	const [place, setPlace] = useState<Place>(() => placeOfKey(remembered.current?.place) ?? ROOT_PLACE);
+	const [history, setHistory] = useState<{ back: Place[]; forward: Place[] }>({ back: [], forward: [] });
+	/** Which way the level slides in as it is gone to: from the right (deeper), from the left (up), not at all. */
+	const [slide, setSlide] = useState<'right' | 'left' | null>(null);
 	const [query, setQuery] = useState('');
-	const [unfolded, setUnfolded] = useState<Unfolded>(readUnfolded);
 	const [selected, setSelected] = useState<string[]>([]);
+	const anchor = useRef<string | null>(null);
+	const [focusKey, setFocusKey] = useState<string | null>(null);
+	/** A row to focus once it is drawn (the arrows, a folder gone into or out of). */
+	const focusNext = useRef<string | null>(null);
 	const [renaming, setRenaming] = useState<string | null>(null);
-	const [naming, setNaming] = useState<{ parent: string | null } | null>(null);
-	const [dragging, setDragging] = useState(false);
+	const [naming, setNaming] = useState(false);
+	const [dragged, setDragged] = useState<Dragged | null>(null);
+	const [lit, setLit] = useState<string | null>(null);
 	const [picker, setPicker] = useState<{ ids: string[]; at: { x: number; y: number } } | null>(null);
-	/** A line to bring into sight (those it is in unfolded); `focus`: and focused (a folder found by the filter). */
-	const [reveal, setReveal] = useState<{ key: string; focus: boolean } | null>(null);
-	/** Those chosen before a drag (the line dragged is chosen while it lasts): chosen again when it is given up. */
-	const beforeDrag = useRef<string[] | null>(null);
+	/**
+	 * A new conversation begun by ＋ in a folder: it lives there, though not yet put there when it is first listed. Its
+	 * id: the next conversation shown after (`was`: the one shown then).
+	 */
+	const bornIn = useRef<{ folder: string; known: Set<string>; was: string | null; id?: string } | null>(null);
+	function beginIn(folder: string): void {
+		bornIn.current = { folder, known: new Set(shelf.chats.keys()), was: shown };
+		act.newChatIn(folder);
+	}
+	const scroller = useRef<HTMLElement>(null);
+	const listBox = useRef<HTMLDivElement>(null);
+	const [view, setView] = useState({ top: 0, height: 800 });
 
 	// When each was last looked at, and which have words not sent: their lines drawn again as these change.
 	const [marks, setMarks] = useState(0);
@@ -178,184 +173,317 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		const status = chatStatus(chat, seenAt(chat.id));
 		return chat.id === shown && status === 'unseen' ? null : status;
 	};
-	void marks;
-	const now = useMemo(() => Date.now(), [chats, library]);
-	// The 子 AI's conversations under the one each was delegated from (found by the filter as any other).
-	const nested = useMemo(() => nestDelegated(chats ?? []), [chats]);
-	const [teamsOpen, setTeamsOpen] = useState<Record<string, boolean>>(() => kept<Record<string, boolean>>(TEAMS_KEY, {}, isFlags));
-	const shownParent = (chats ?? []).find((chat) => chat.id === shown)?.delegatedFrom?.conversationId ?? null;
-	const teamOpen = (id: string) => teamsOpen[id] ?? id === shownParent;
-	function toggleTeam(id: string): void {
-		setTeamsOpen((was) => {
-			const next = { ...was, [id]: !teamOpen(id) };
-			keep(TEAMS_KEY, next);
-			return next;
-		});
-	}
-	const shelf = useMemo(() => shelve(nested.roots, library, now), [nested, library, now]);
+
+	const shelf = useMemo(() => shelve(chats ?? [], library), [chats, library]);
+	/** The place shown: a folder gone (once the folders are read) is the top. */
+	const here = library ? placeThere(shelf, place) : place;
 	const filtering = query.trim().length > 0;
 	const found = useMemo(() => (filtering ? filterShelf(chats ?? [], library, query) : null), [chats, library, query, filtering]);
-	const data = useMemo(() => (found ? foundTree(found) : shelfTree(shelf, { now, naming, dragging })), [found, shelf, now, naming, dragging]);
-	const current = useRef(data);
-	current.current = data;
-	const expandedItems = useMemo(() => [...data.items.values()].filter((item) => item.kind !== 'root' && folds(item) && isOpen(unfolded, item.key)).map((item) => item.key), [data, unfolded]);
-	const itemOf = (instance: ItemInstance<ShelfItem>) => instance.getItemData();
+	const rows = useMemo<ListRow[]>(() => {
+		const level = found ? foundRows(shelf, found) : levelRows(shelf, here, { statusOf });
+		const listed = naming && !found ? level.filter((row) => row.kind !== 'empty') : level;
+		return naming && !found ? [{ kind: 'new-folder', key: 'new-folder' }, ...listed] : listed;
+		// statusOf reads when each was seen (marks) and the one shown.
+	}, [shelf, found, placeKey(here), naming, marks, shown]);
+	const heights = useMemo(() => rows.map((row) => (row.kind === 'gap' ? GAP_H : row.kind === 'empty' ? EMPTY_H : row.kind === 'chat' && suggestionOf(library, row.chat) ? ROW_H + SUGGEST_H : ROW_H)), [rows, library]);
+	const offsets = useMemo(() => offsetsOf(heights), [heights]);
+	const windowed = rows.length > WINDOW_FROM;
+	const listTop = () => (listBox.current && scroller.current ? listBox.current.getBoundingClientRect().top - scroller.current.getBoundingClientRect().top + scroller.current.scrollTop : 0);
+	const [first, last] = windowed ? windowOf(offsets, view.top - listTop(), view.height) : [0, rows.length];
 
-	function unfold(keys: string[], open = true): void {
-		setUnfolded((was) => {
-			const next = { ...was };
-			for (const key of keys) {
-				if (open === startsOpen(key)) delete next[key];
-				else next[key] = open;
-			}
-			keep(UNFOLDED_KEY, next);
-			return next;
+	// The scroller's size and place, for the window of a long level.
+	useLayoutEffect(() => {
+		const box = scroller.current;
+		if (!box) return;
+		const measure = () => setView({ top: box.scrollTop, height: box.clientHeight || 800 });
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(box);
+		return () => observer.disconnect();
+	}, []);
+	const scrolling = useRef(0);
+	function scrolled(): void {
+		if (!windowed || scrolling.current) return;
+		scrolling.current = requestAnimationFrame(() => {
+			scrolling.current = 0;
+			const box = scroller.current;
+			if (box) setView({ top: box.scrollTop, height: box.clientHeight || 800 });
 		});
 	}
 
-	const tree = useTree<ShelfItem>({
-		rootItemId: ROOT,
-		getItemName: (item) => nameOf(item.getItemData()),
-		isItemFolder: (item) => folds(item.getItemData()),
-		dataLoader: { getItem: (key) => current.current.items.get(key) ?? gone(key), getChildren: (key) => current.current.children.get(key) ?? [] },
-		state: { expandedItems, selectedItems: selected, renamingItem: renaming },
-		setExpandedItems: (next) => {
-			const open = new Set(typeof next === 'function' ? next(expandedItems) : next);
-			const changed = [...current.current.items.values()].filter((item) => item.kind !== 'root' && folds(item) && open.has(item.key) !== isOpen(unfolded, item.key));
-			unfold(changed.filter((item) => open.has(item.key)).map((item) => item.key), true);
-			unfold(changed.filter((item) => !open.has(item.key)).map((item) => item.key), false);
-		},
-		// Only conversations are chosen (what their menu and a drag act on); a range across folders takes the conversations in it.
-		setSelectedItems: (next) => setSelected((was) => (typeof next === 'function' ? next(was) : next).filter((key) => key.startsWith('chat:'))),
-		setRenamingItem: (next) => {
-			const key = (typeof next === 'function' ? next(renaming) : next) ?? null;
-			setRenaming(key);
-			if (!key) setNaming(null);
-		},
-		canReorder: false,
-		openOnDropDelay: 700,
-		canDrag: (items) => !renaming && items.every((item) => ['chat', 'folder'].includes(itemOf(item).kind)),
-		canDrop: (items, target) => Boolean(dropPlan(library, items.map(itemOf), itemOf(target.item))),
-		onDrop: (items, target) => dropped(items.map(itemOf), itemOf(target.item)),
-		createForeignDragObject: (items) => ({ format: 'text/plain', data: items.map((item) => item.getItemName()).join('\n'), effectAllowed: 'move' }),
-		setDragImage: (items) => ({ imgElement: dragLabel(items.length > 1 ? t('{count} 个对话', { count: items.length }) : items[0]!.getItemName()), xOffset: -10, yOffset: -8 }),
-		canRename: (item) => ['chat', 'folder', 'new-folder'].includes(itemOf(item).kind),
-		onRename: (item, value) => renamed(itemOf(item), value),
-		// Typing a name: its own keys (Enter keeps it, Escape gives it up; not while choosing characters).
-		ignoreHotkeysOnInputs: true,
-		hotkeys: {
-			customOpen: { hotkey: 'Enter', handler: (_event, tree) => activate(tree.getFocusedItem()) },
-			customLetGo: { hotkey: 'Escape', isEnabled: () => selected.length > 0, handler: () => setSelected([]) },
-		},
-		indent: STEP,
-		features: [syncDataLoaderFeature, selectionFeature, hotkeysCoreFeature, dragAndDropFeature, renamingFeature],
-	});
-	// The lines read anew from what is arranged now (chat-shelf.ts), when it changes.
-	const built = useRef<ShelfTree | null>(null);
-	if (built.current !== data) {
-		built.current = data;
-		tree.scheduleRebuildTree();
+	/** Row `index` scrolled into sight (drawn, if the level is drawn a window at a time). */
+	function bringIntoSight(index: number): void {
+		const box = scroller.current;
+		if (!box || index < 0) return;
+		const top = listTop() + offsets[index]!;
+		const bottom = top + heights[index]!;
+		if (top < box.scrollTop) box.scrollTop = Math.max(0, top - 4);
+		else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 4;
+		setView({ top: box.scrollTop, height: box.clientHeight || 800 });
 	}
 
-	// Those chosen that are gone from the list let go of.
-	useEffect(() => {
-		if (selected.some((key) => !data.items.has(key))) setSelected(selected.filter((key) => data.items.has(key)));
-	}, [data]);
-
-	// The conversation shown: brought into sight (the folders it is in unfolded: one begun in a folder, one opened from ⌘K).
-	useEffect(() => {
-		if (shown) setReveal({ key: chatKey(shown), focus: false });
-	}, [shown]);
-	useEffect(() => {
-		if (!reveal || !data.items.has(reveal.key)) return;
-		const above: string[] = [];
-		for (let at = data.parents.get(reveal.key); at && at !== ROOT; at = data.parents.get(at)) above.push(at);
-		const shut = above.filter((key) => !expandedItems.includes(key));
-		if (shut.length) return unfold(shut);
-		const instance = tree.getItemInstance(reveal.key);
-		const element = instance.getElement();
-		if (!element) return;
-		element.scrollIntoView({ block: 'nearest' });
-		if (reveal.focus) {
-			instance.setFocused();
-			tree.updateDomFocus();
+	/** The place gone to. `focus`: the row to focus there (true: the first); `from` for ← and →: the history as it is then. */
+	function go(to: Place, { focus, history: next }: { focus?: string | boolean; history?: { back: Place[]; forward: Place[] } } = {}): void {
+		setRenaming(null);
+		setNaming(false);
+		setSelected([]);
+		if (samePlace(to, here)) {
+			if (typeof focus === 'string') revealRow(focus, true);
+			return;
 		}
-		setReveal(null);
-	}, [reveal, data, expandedItems]);
+		const was = scroller.current?.scrollTop ?? 0;
+		scrolls.current.set(placeKey(here), was);
+		setSlide(depthOf(shelf, to) >= depthOf(shelf, here) ? 'right' : 'left');
+		setHistory(next ?? { back: [...history.back, here].slice(-50), forward: [] });
+		setPlace(to);
+		goneTo.current = { focus: focus ?? false, scroll: scrolls.current.get(placeKey(to)) ?? 0 };
+	}
+	/** Where each place was scrolled to when left (← brings it back so). */
+	const scrolls = useRef(new Map<string, number>());
+	/** A place just gone to: scrolled as it was, a row focused. */
+	const goneTo = useRef<{ focus: string | boolean; scroll: number } | null>(null);
+	useLayoutEffect(() => {
+		const arrived = goneTo.current;
+		if (!arrived) return;
+		goneTo.current = null;
+		rowsSeen.current = null;
+		const box = scroller.current;
+		if (box) {
+			box.scrollTop = typeof arrived.focus === 'string' ? box.scrollTop : arrived.scroll;
+			setView({ top: box.scrollTop, height: box.clientHeight || 800 });
+		}
+		if (typeof arrived.focus === 'string') revealRow(arrived.focus, true);
+		else if (arrived.focus) {
+			const firstRow = rows.find(focusable);
+			if (firstRow) revealRow(firstRow.key, true);
+		}
+	}, [place]);
 
-	// A new folder's line: its name typed in place.
+	function back(): void {
+		const to = history.back.at(-1);
+		if (to) go(to, { history: { back: history.back.slice(0, -1), forward: [here, ...history.forward] } });
+	}
+	function forward(): void {
+		const to = history.forward[0];
+		if (to) go(to, { history: { back: [...history.back, here], forward: history.forward.slice(1) } });
+	}
+	/** Up a level, the folder come out of focused there. */
+	function up(focus = true): void {
+		const to = parentOf(shelf, here);
+		if (to) go(to, { focus: focus ? (here.kind === 'folder' ? folderKey(here.id) : `smart:${here.kind}`) : undefined });
+	}
+
+	/** A row brought into sight; `focus`: and focused once drawn. */
+	function revealRow(key: string, focus: boolean): void {
+		const index = rows.findIndex((row) => row.key === key);
+		if (index >= 0) bringIntoSight(index);
+		if (focus) {
+			setFocusKey(key);
+			focusNext.current = key;
+		}
+	}
+	useLayoutEffect(() => {
+		const key = focusNext.current;
+		if (!key) return;
+		const element = listBox.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+		if (!element) return;
+		focusNext.current = null;
+		element.focus({ preventScroll: true });
+	});
+
+	// The conversation begun by ＋ in a folder: the next one shown; another shown after it, it is over.
 	useEffect(() => {
-		if (!naming) return;
-		const key = newFolderKey(naming.parent);
-		// Where it was to go is no longer listed (the folder gone, the list filtered): given up.
-		if (!data.items.has(key)) return void (naming.parent && !data.items.has(folderKey(naming.parent)) && setNaming(null));
-		if (renaming !== key) tree.getItemInstance(key).startRenaming();
-	}, [naming, data]);
+		const born = bornIn.current;
+		if (!born || shown === born.was) return;
+		if (born.id === undefined) born.id = shown ?? undefined;
+		else if (born.id !== shown) bornIn.current = null;
+	}, [shown]);
+	// The conversation shown (opened here, from ⌘K, a link, 对话记录, a new one): its place gone to and its row brought
+	// into sight, unless the place shown lists it already. Once listed (a new one is listed once something is said).
+	const revealed = useRef<string | null>(null);
+	const firstReveal = useRef(true);
+	useEffect(() => {
+		if (!chats || !library || !shown || revealed.current === shown || !shelf.chats.has(shown)) return;
+		revealed.current = shown;
+		const first = firstReveal.current;
+		firstReveal.current = false;
+		// Found by the filter: the list stays as found (cleared, back where it was).
+		if (filtering) return;
+		const at = rowShowing(shelf, rows as Row[], shown);
+		if (at >= 0) return void bringIntoSight(at);
+		// The page loaded again with the conversation shown as it was left: the place as it was left too.
+		if (first && remembered.current?.shown === shown && here.kind !== 'root') return;
+		let home = homeOf(shelf, shown);
+		const born = bornIn.current;
+		if (born?.id === shown && home?.kind === 'root' && !born.known.has(shown) && shelf.byId.has(born.folder)) home = { kind: 'folder', id: born.folder };
+		if (home) go(home, { focus: false });
+		pendingSight.current = shown;
+	}, [shown, shelf, chats, library]);
+	/** The conversation shown, to bring into sight once its place is drawn. */
+	const pendingSight = useRef<string | null>(null);
+	useLayoutEffect(() => {
+		const id = pendingSight.current;
+		if (!id) return;
+		const at = rowShowing(shelf, rows as Row[], id);
+		if (at < 0) return;
+		pendingSight.current = null;
+		bringIntoSight(at);
+	});
+	// Kept with the conversation shown now (a reload with it comes back here).
+	useEffect(() => {
+		if (chats && library) keep(PLACE_KEY, { place: placeKey(here), shown } satisfies KeptPlace);
+	}, [shown, placeKey(here), Boolean(chats && library)]);
 
-	// A drag over or given up (dropped outside, Escape): the list as it was.
+	// Those chosen that are gone from the level let go of.
+	useEffect(() => {
+		const listed = new Set(rows.flatMap((row) => (row.kind === 'chat' ? [row.chat.id] : [])));
+		if (selected.some((id) => !listed.has(id))) setSelected(selected.filter((id) => listed.has(id)));
+	}, [rows]);
+
+	// A drag over or given up (dropped outside, Escape): the list as it was. The row dragged may be gone meanwhile (a
+	// folder gone into on the way): then no dragend comes to it, and the next move of the pointer says it is over.
+	const dragSeen = useRef(0);
+	const springTimer = useRef(0);
 	useEffect(() => {
 		const over = () => {
-			setDragging(false);
-			if (beforeDrag.current) setSelected(beforeDrag.current);
-			beforeDrag.current = null;
+			window.clearTimeout(springTimer.current);
+			setDragged(null);
+			setLit(null);
+		};
+		const still = () => {
+			dragSeen.current = Date.now();
+		};
+		const moved = () => {
+			if (Date.now() - dragSeen.current > 400) over();
 		};
 		window.addEventListener('dragend', over);
-		return () => window.removeEventListener('dragend', over);
+		window.addEventListener('drop', over);
+		window.addEventListener('dragover', still);
+		window.addEventListener('pointermove', moved);
+		return () => {
+			window.removeEventListener('dragend', over);
+			window.removeEventListener('drop', over);
+			window.removeEventListener('dragover', still);
+			window.removeEventListener('pointermove', moved);
+		};
 	}, []);
 
 	const placedOf = (id: string) => library?.chats[id];
+	/** The folder new things go in: the one shown (not an archived one), else none. */
+	const archivedHere = here.kind === 'folder' && archivedFolder(shelf, here.id);
+	const newIn = here.kind === 'folder' && shelf.byId.has(here.id) && !archivedHere ? here.id : null;
+	const canNameFolder = !newIn || folderDepth(shelf.folders, newIn) < DEPTH_MAX;
 
-	function startNaming(parent: string | null): void {
-		unfold([parent ? folderKey(parent) : partKey('folders')]);
-		setNaming({ parent });
+	function newChat(): void {
+		if (!newIn) return act.newChat();
+		beginIn(newIn);
+	}
+	function startNaming(): void {
+		setQuery('');
+		setNaming(true);
+		scroller.current?.scrollTo({ top: 0 });
 	}
 
-	/** Enter, or a click: a conversation shown; a part, folder, 更早 folded or unfolded; a folder found shown in place. */
-	function activate(instance: ItemInstance<ShelfItem>): void {
-		const item = itemOf(instance);
-		if (item.kind === 'chat') {
+	/** A row chosen (Enter, a click): a folder or a list gone into; a conversation shown. */
+	function activate(row: ListRow, focus = true): void {
+		if (row.kind === 'chat') {
 			setSelected([]);
-			act.openChat(item.chat.id);
-		} else if (folds(item)) {
-			if (instance.isExpanded()) instance.collapse();
-			else instance.expand();
-		} else if (item.kind === 'add-folder') startNaming(null);
-		else if (item.kind === 'found-folder') {
-			setQuery('');
-			setReveal({ key: folderKey(item.folder.id), focus: true });
-		}
+			anchor.current = row.chat.id;
+			act.openChat(row.chat.id);
+		} else if (row.kind === 'folder') {
+			if (filtering) setQuery('');
+			go({ kind: 'folder', id: row.folder.id }, { focus });
+		} else if (row.kind === 'smart') go({ kind: row.smart }, { focus });
 	}
 
-	function renamed(item: ShelfItem, typed: string): void {
-		const name = typed.trim();
+	function renamed(row: ListRow, typed: string | null): void {
+		setRenaming(null);
+		const name = typed?.trim();
 		if (!name) return;
-		if (item.kind === 'chat') act.renameChat(item.chat, name);
-		else if (item.kind === 'folder' && name !== item.node.folder.name) void act.changeChatFolder(item.node.folder.id, { name });
-		else if (item.kind === 'new-folder') {
-			const { parent } = item;
-			void act.addChatFolder(name, parent).then((made) => made && setReveal({ key: folderKey(made.id), focus: false }));
-		}
+		if (row.kind === 'chat') act.renameChat(row.chat, name);
+		else if (row.kind === 'folder' && name !== row.folder.name) void act.changeChatFolder(row.folder.id, { name });
 	}
+	function named(typed: string | null): void {
+		setNaming(false);
+		const name = typed?.trim();
+		if (!name) return;
+		void act.addChatFolder(name, newIn).then((made) => {
+			if (made) pendingFolder.current = made.id;
+		});
+	}
+	/** A folder just made: brought into sight and focused once listed. */
+	const pendingFolder = useRef<string | null>(null);
+	useEffect(() => {
+		const id = pendingFolder.current;
+		if (id && rows.some((row) => row.key === folderKey(id))) {
+			pendingFolder.current = null;
+			revealRow(folderKey(id), true);
+		}
+	}, [rows]);
 
-	function dropped(items: ShelfItem[], target: ShelfItem): void {
-		const plan = dropPlan(library, items, target);
-		setDragging(false);
-		beforeDrag.current = [];
+	/** What dropping what is dragged onto `target` does (null: nothing). */
+	const planFor = (target: Place) => (dragged ? dropPlan(library, dragged, target) : null);
+	function dropOn(target: Place): void {
+		const plan = planFor(target);
+		window.clearTimeout(springTimer.current);
+		setDragged(null);
+		setLit(null);
 		setSelected([]);
 		if (!plan) return;
-		if (plan.into) unfold([folderKey(plan.into)]);
 		if (plan.chats) void act.placeChats(plan.chats.ids, plan.chats.change);
 		for (const { id, change } of plan.folders) void act.changeChatFolder(id, change);
 	}
+	/** The handlers of a place things can be dropped on (lit while over it; a folder or a part of the path gone into after a while). */
+	function dropTarget(key: string, target: Place, spring: boolean) {
+		return {
+			onDragOver: (event: DragEvent) => {
+				if (!planFor(target)) return;
+				event.preventDefault();
+				event.stopPropagation();
+				if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+				if (lit === key) return;
+				setLit(key);
+				window.clearTimeout(springTimer.current);
+				if (spring) springTimer.current = window.setTimeout(() => go(target), 900);
+			},
+			onDragLeave: (event: DragEvent) => {
+				if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+				if (lit === key) {
+					setLit(null);
+					window.clearTimeout(springTimer.current);
+				}
+			},
+			onDrop: (event: DragEvent) => {
+				if (!planFor(target)) return;
+				event.preventDefault();
+				event.stopPropagation();
+				dropOn(target);
+			},
+		};
+	}
+	function dragStart(event: DragEvent, row: ChatRow | FolderRow): void {
+		const ids = row.kind === 'chat' ? (selected.includes(row.chat.id) ? selected : [row.chat.id]) : [];
+		const what: Dragged = row.kind === 'chat' ? { chats: ids, folders: [] } : { chats: [], folders: [row.folder.id] };
+		const names = row.kind === 'chat' ? ids.map((id) => shelf.chats.get(id)?.title || t('新对话')) : [row.folder.name];
+		const transfer = event.dataTransfer;
+		if (transfer) {
+			transfer.effectAllowed = 'copyMove';
+			transfer.setData('text/plain', names.join('\n'));
+			// Conversations dragged: also what the AI panel's input takes (given with what is said, @ as if named).
+			if (row.kind === 'chat') transfer.setData(CHATS_DRAGGED, JSON.stringify(ids.map((id, at) => ({ id, title: names[at] }))));
+			transfer.setDragImage?.(dragLabel(names.length > 1 ? t('{count} 个对话', { count: names.length }) : names[0]!), -10, -8);
+		}
+		dragSeen.current = Date.now();
+		setDragged(what);
+	}
 
-	function chatMenu(chat: Conversation, instance: ItemInstance<ShelfItem>, at: { x: number; y: number } | HTMLElement): void {
+	function chatMenu(chat: Conversation, at: { x: number; y: number } | HTMLElement): void {
 		const point = at instanceof HTMLElement ? (() => {
 			const box = at.getBoundingClientRect();
 			return { x: box.left + 24, y: box.bottom };
 		})() : at;
-		const key = chatKey(chat.id);
-		if (selected.includes(key) && selected.length > 1) {
-			const ids = selected.map((each) => each.slice('chat:'.length));
+		if (selected.includes(chat.id) && selected.length > 1) {
+			const ids = [...selected];
 			const count = ids.length;
 			const allPinned = ids.every((id) => placedOf(id)?.pinned);
 			const allArchived = ids.every((id) => placedOf(id)?.archived);
@@ -373,19 +501,23 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 			{ label: placed?.archived ? t('取消归档') : t('归档'), icon: placed?.archived ? ArchiveRestore : Archive, action: () => void act.placeChats([chat.id], { archived: !placed?.archived }) },
 			...(placed?.by === 'ai' && placed.was ? [{ label: t('撤销 AI 的归类'), icon: Undo2, action: () => void act.undoChatPlace(chat.id) }] : []),
 			'separator',
-			{ label: t('重命名'), icon: PencilLine, action: () => instance.startRenaming() },
+			{ label: t('重命名'), icon: PencilLine, action: () => setRenaming(chatKey(chat.id)) },
 			'separator',
 			{ label: t('删除这个对话'), danger: true, icon: Trash2, action: () => act.deleteChat(chat) },
 		];
 		showContextMenu(items, at);
 	}
 
-	function folderMenu(node: FolderNode, instance: ItemInstance<ShelfItem>, at: { x: number; y: number } | HTMLElement): void {
-		const { folder } = node;
+	function folderMenu(row: FolderRow, at: { x: number; y: number } | HTMLElement): void {
+		const { folder } = row;
 		showContextMenu([
-			{ label: t('新建对话'), icon: Plus, action: () => act.newChatIn(folder.id) },
-			...(folderDepth(library?.folders ?? [], folder.id) < DEPTH_MAX ? [{ label: t('新建子文件夹'), icon: FolderPlus, action: () => startNaming(folder.id) }] : []),
-			{ label: t('重命名'), icon: PencilLine, action: () => instance.startRenaming() },
+			{ label: t('打开'), icon: FolderOpen, action: () => go({ kind: 'folder', id: folder.id }, { focus: true }) },
+			{ label: t('新建对话'), icon: Plus, action: () => beginIn(folder.id) },
+			...(folderDepth(shelf.folders, folder.id) < DEPTH_MAX ? [{ label: t('新建子文件夹'), icon: FolderPlus, action: () => {
+				go({ kind: 'folder', id: folder.id });
+				setNaming(true);
+			} }] : []),
+			{ label: t('重命名'), icon: PencilLine, action: () => setRenaming(folderKey(folder.id)) },
 			'separator',
 			{ label: folder.pinned ? t('取消置顶') : t('置顶'), icon: folder.pinned ? PinOff : Pin, action: () => void act.changeChatFolder(folder.id, { pinned: !folder.pinned }) },
 			{ label: folder.archived ? t('取消归档') : t('归档'), icon: folder.archived ? ArchiveRestore : Archive, action: () => void act.changeChatFolder(folder.id, { archived: !folder.archived }) },
@@ -395,184 +527,174 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		], at);
 	}
 
-	/**
-	 * No place lit (over one that takes nothing, out of the list). Headless Tree keeps the last place otherwise, and
-	 * takes it away 100 ms after any dragleave, which also comes as the pointer crosses into a line's own text: lit then
-	 * unlit while still over it. So its dragleave is not used; the place is worked out anew from the next dragover.
-	 */
-	function unlight(): void {
-		tree.getDataRef<{ lastDragCode?: string }>().current.lastDragCode = undefined;
-		if (tree.getState().dnd?.dragTarget) tree.applySubStateUpdate('dnd', (state) => ({ ...state, dragTarget: undefined, draggingOverItem: undefined }));
+	/** The rows that take the focus (not the gaps, nor what an empty place says). */
+	const focusable = (row: ListRow) => row.kind !== 'gap' && row.kind !== 'empty' && row.kind !== 'new-folder';
+	function moveFocus(from: number, step: number): void {
+		for (let at = from + step; at >= 0 && at < rows.length; at += step) {
+			if (focusable(rows[at]!)) return revealRow(rows[at]!.key, true);
+		}
 	}
 
-	const dnd = tree.getState().dnd;
-	const target = dnd?.dragTarget?.item.getId() ?? null;
-	const draggedKeys = new Set(dnd?.draggedItems?.map((item) => item.getId()) ?? []);
+	function keyDown(event: KeyboardEvent<HTMLElement>): void {
+		if (event.nativeEvent.isComposing) return;
+		const index = rows.findIndex((row) => row.key === (event.target as HTMLElement).dataset?.key);
+		const row = rows[index];
+		const meta = event.metaKey || event.ctrlKey;
+		if (meta && event.key === '[') return void (event.preventDefault(), back());
+		if (meta && event.key === ']') return void (event.preventDefault(), forward());
+		if ((meta && event.key === 'ArrowUp') || (!meta && event.key === 'ArrowLeft')) return void (event.preventDefault(), up());
+		if (!row) return;
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			moveFocus(index, event.key === 'ArrowDown' ? 1 : -1);
+		} else if (event.key === 'Home' || event.key === 'End') {
+			event.preventDefault();
+			moveFocus(event.key === 'Home' ? -1 : rows.length, event.key === 'Home' ? 1 : -1);
+		} else if (event.key === 'Enter' || event.key === 'ArrowRight' || (meta && event.key === 'ArrowDown')) {
+			event.preventDefault();
+			activate(row);
+		} else if (event.key === 'F2' && (row.kind === 'chat' || row.kind === 'folder')) {
+			event.preventDefault();
+			setRenaming(row.key);
+		} else if (event.key === 'Escape' && selected.length) {
+			event.preventDefault();
+			setSelected([]);
+		} else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+			event.preventDefault();
+			if (row.kind === 'chat') chatMenu(row.chat, event.target as HTMLElement);
+			else if (row.kind === 'folder') folderMenu(row, event.target as HTMLElement);
+		}
+	}
 
-	/** One line of the tree, as Headless Tree gives it (its focus, keys, selection, drag), drawn for what it is. */
-	function line(instance: ItemInstance<ShelfItem>) {
-		const item = itemOf(instance);
-		const key = item.key;
-		const props = instance.getProps();
-		const depth = depthIn(data, key);
-		const lit = target === key;
-		const within = Boolean(target && !lit && instance.isDescendentOf(target));
+	/** A click on a conversation: shown; with ⌘ chosen or let go of, with ⇧ those from the last one to it chosen. */
+	function clickChat(event: MouseEvent, row: ChatRow): void {
+		const id = row.chat.id;
+		setFocusKey(row.key);
+		if (event.metaKey || event.ctrlKey) {
+			setSelected((was) => {
+				// The one shown counts as chosen when another is added to it.
+				const base = was.length === 0 && shown && shown !== id && rows.some((each) => each.kind === 'chat' && each.chat.id === shown) ? [shown] : was;
+				return base.includes(id) ? base.filter((each) => each !== id) : [...base, id];
+			});
+			anchor.current = id;
+			return;
+		}
+		if (event.shiftKey) {
+			const ids = rows.flatMap((each) => (each.kind === 'chat' ? [each.chat.id] : []));
+			const from = ids.indexOf(anchor.current ?? shown ?? id);
+			const to = ids.indexOf(id);
+			setSelected(from < 0 ? [id] : ids.slice(Math.min(from, to), Math.max(from, to) + 1));
+			return;
+		}
+		activate(row);
+	}
+
+	// A conversation or a folder come since the level was drawn: rising in (ui/arrive.ts); not a level gone to, nor
+	// rows scrolled into a window.
+	const rowsSeen = useRef<Set<string> | null>(null);
+	useLayoutEffect(() => {
+		if (windowed) rowsSeen.current = null;
+		else arriveNew(listBox.current, '[data-key]', (row) => row.dataset.key, rowsSeen);
+	});
+
+	const crumbs = crumbsOf(shelf, here).map((crumb) => ({ ...crumb, name: placeName(crumb.place, crumb.name) }));
+	const empty = !filtering && chats && !chats.length && !library?.folders.length;
+	const shownParent = shown ? (shelf.chats.get(shown)?.delegatedFrom?.conversationId ?? null) : null;
+	const rowFocusKey = focusKey && rows.some((row) => row.key === focusKey) ? focusKey : (rows.find(focusable)?.key ?? null);
+
+	function line(row: ListRow, index: number): ReactNode {
+		const key = row.key;
 		const common = {
-			...props,
 			'data-key': key,
-			'data-section': item.part ?? undefined,
-			'data-in': item.in ?? undefined,
-			onDragStart: (event: DragEvent) => {
-				beforeDrag.current = selected;
-				props.onDragStart?.(event);
-				if (event.defaultPrevented) return;
-				setDragging(true);
-				// Conversations dragged: also what the AI panel's input takes (given with what is said, @ as if named).
-				const dragged = item.kind === 'chat' ? (selected.includes(key) ? selected : [key]).filter((each) => each.startsWith('chat:')).map((each) => each.slice('chat:'.length)) : [];
-				const titled = dragged.map((id) => ({ id, title: (chats ?? []).find((chat) => chat.id === id)?.title || t('新对话') }));
-				if (titled.length) event.dataTransfer?.setData(CHATS_DRAGGED, JSON.stringify(titled));
-			},
-			onDragOver: (event: DragEvent) => {
-				props.onDragOver?.(event);
-				if (!event.defaultPrevented) unlight();
-			},
-			onDragLeave: undefined,
-			// Focused otherwise than by a click or the arrows (Tab, from elsewhere): the tree's focus too, for its keys.
-			onFocus: (event: FocusEvent) => {
-				if (event.target === event.currentTarget && !instance.isFocused()) instance.setFocused();
-			},
-			onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-				if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
-				event.preventDefault();
-				if (item.kind === 'chat') chatMenu(item.chat, instance, event.currentTarget);
-				else if (item.kind === 'folder') folderMenu(item.node, instance, event.currentTarget);
+			'data-index': index,
+			role: 'treeitem',
+			tabIndex: key === rowFocusKey ? 0 : -1,
+			onFocus: (event: { target: EventTarget; currentTarget: EventTarget }) => {
+				if (event.target === event.currentTarget) setFocusKey(key);
 			},
 		};
-		const click = (event: MouseEvent) => {
-			props.onClick?.(event);
-			if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !folds(item)) activate(instance);
-		};
-		const lighting = cn(lit && LIT, within && WITHIN, draggedKeys.has(key) && 'opacity-50');
-
-		if (item.kind === 'part') {
-			const open = instance.isExpanded();
-			const count = !open || item.part === 'loose' || item.part === 'archived' ? item.count : undefined;
-			const label = nameOf(item);
-			return (
-				<div key={key} {...common} onClick={click} data-part={item.part} className={cn('chat-part group/part mt-1.5 flex h-7 flex-none items-center rounded-sm pr-1 pl-2 outline-none first:mt-0 focus-visible:bg-(--retainnote-hover)', lighting)}>
-					<span className="chat-part-title flex h-full min-w-0 flex-1 items-center gap-1 text-left text-(length:--retainnote-fs-caption) font-medium text-muted-foreground group-hover/part:text-foreground">
-						<span className="truncate">{count === undefined ? label : t('{title}（{count}）', { title: label, count })}</span>
-						{/* Folded: the chevron always there, so a folded part never looks empty. */}
-						<ChevronRight aria-hidden className={cn('size-3 flex-none opacity-0 transition-transform group-hover/part:opacity-100', open && 'rotate-90', !open && 'opacity-100')} />
-					</span>
-					{item.part === 'folders' && (
-						<button
-							type="button"
-							tabIndex={-1}
-							className="grid size-6 place-items-center rounded-xs text-muted-foreground opacity-0 group-hover/part:opacity-100 hover:bg-(--retainnote-pressed) hover:text-foreground focus-visible:opacity-100"
-							title={t('新建文件夹')}
-							aria-label={t('新建文件夹')}
-							onClick={(event) => {
-								event.stopPropagation();
-								startNaming(null);
-							}}
-						>
-							<Plus aria-hidden className="size-3.5" />
-						</button>
-					)}
-				</div>
-			);
+		if (row.kind === 'gap') return <div key={key} aria-hidden className="chat-gap mx-2 flex h-[9px] flex-none items-center"><span className="h-px flex-1 bg-border/70" /></div>;
+		if (row.kind === 'empty') {
+			const words = { folder: t('空的：把对话拖进来'), attention: t('没有要你处理的对话'), archived: t('没有归档的对话'), recent: t('还没有对话'), root: '' }[row.place];
+			return <div key={key} className={cn('chat-folder-empty flex h-7 flex-none items-center px-2 text-(length:--retainnote-fs-caption) text-muted-foreground/80', row.place !== 'folder' && 'chat-place-empty')}>{words}</div>;
 		}
-
-		if (item.kind === 'earlier' || item.kind === 'quiet') {
-			const open = instance.isExpanded();
+		if (row.kind === 'new-folder') {
 			return (
-				<div key={key} {...common} onClick={click} className={cn(item.kind === 'earlier' ? 'chat-earlier' : 'chat-quiet', ROW, 'gap-1 text-(length:--retainnote-fs-ui) text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 6 + depth * STEP }}>
-					<ChevronRight aria-hidden className={cn('size-3.5 flex-none transition-transform', open && 'rotate-90')} />
-					<span className="truncate">{nameOf(item)}</span>
-				</div>
-			);
-		}
-
-		if (item.kind === 'empty' || item.kind === 'add-folder') {
-			return (
-				<div key={key} {...common} onClick={click} className={cn(ROW, item.kind === 'empty' ? 'chat-folder-empty h-7 text-(length:--retainnote-fs-caption) text-muted-foreground/80 hover:bg-transparent' : 'chat-add-folder gap-2 text-(length:--retainnote-fs-ui) text-muted-foreground hover:text-foreground', lighting)} style={{ paddingLeft: 8 + depth * STEP }}>
-					{item.kind === 'add-folder' && <FolderPlus aria-hidden className="size-4 flex-none" />}
-					<span className="truncate">{nameOf(item)}</span>
-				</div>
-			);
-		}
-
-		if (item.kind === 'new-folder') {
-			return (
-				<div key={key} {...common} className={cn(ROW, 'gap-1.5 bg-(--retainnote-hover) pr-1.5 hover:bg-(--retainnote-hover)')} style={{ paddingLeft: 6 + depth * STEP + 18 }}>
+				<div key={key} data-key={key} className={cn(ROW, 'gap-1.5 bg-(--retainnote-hover) pr-1.5 hover:bg-(--retainnote-hover)')}>
 					<Folder aria-hidden className="size-4 flex-none text-muted-foreground" />
-					{instance.isRenaming() && <NameInput instance={instance} label={t('新文件夹的名字')} className="chat-folder-name" />}
+					<NameInput initial="" label={t('新文件夹的名字')} className="chat-folder-name" onDone={named} />
 				</div>
 			);
 		}
-
-		if (item.kind === 'found-folder') {
-			const parts = item.path.split(' / ');
-			return (
-				<div key={key} {...common} onClick={click} data-found-folder={item.folder.id} title={item.path} className={cn(ROW, 'gap-2 pl-2', lighting)}>
-					<Folder aria-hidden className="size-4 flex-none text-muted-foreground" />
-					<span className="min-w-0 flex-1 truncate">
-						{parts.length > 1 && <span className="text-muted-foreground">{`${parts.slice(0, -1).join(' / ')} / `}</span>}
-						{parts.at(-1)}
-					</span>
-				</div>
-			);
-		}
-
-		if (item.kind === 'folder') {
-			const { node } = item;
-			const { folder } = node;
-			const open = instance.isExpanded();
-			const naming = instance.isRenaming();
+		if (row.kind === 'smart') {
+			const { name, icon: Icon } = SMART[row.smart];
+			const target = { kind: row.smart } as Place;
+			const dot = row.smart === 'attention' ? folderDot([...shelf.chats.values()].map(statusOf)) : null;
 			return (
 				<div
 					key={key}
 					{...common}
-					onClick={click}
-					data-folder={folder.id}
-					aria-label={node.count ? t('{name}（{count} 个对话）', { name: folder.name, count: node.count }) : folder.name}
-					title={node.path}
-					className={cn('chat-folder-row', ROW, 'gap-1', naming && 'bg-(--retainnote-hover)', lighting)}
-					style={{ paddingLeft: 6 + depth * STEP }}
+					{...(row.smart === 'archived' ? dropTarget(key, target, true) : {})}
+					data-smart={row.smart}
+					onClick={() => activate(row)}
+					className={cn('chat-smart-row', ROW, lit === key && LIT)}
+				>
+					<Icon aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+					<span className="chat-smart-title min-w-0 flex-1 truncate">{name()}</span>
+					{dot && dot !== 'working' && <span aria-hidden data-dot={dot} className={cn('size-1.5 flex-none rounded-full', dot === 'attention' && 'size-2 bg-(--warning)', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
+					{row.count > 0 && row.smart !== 'recent' && <span className={cn('chat-smart-count text-(length:--retainnote-fs-caption) tabular-nums', row.smart === 'attention' ? 'font-medium text-foreground' : 'text-muted-foreground')}>{row.count}</span>}
+					<ChevronRight aria-hidden className="size-3.5 flex-none text-muted-foreground/70" />
+				</div>
+			);
+		}
+		if (row.kind === 'folder') {
+			const { folder } = row;
+			const naming = renaming === key;
+			const dot = folderDot(row.inside.map(statusOf));
+			return (
+				<div
+					key={key}
+					{...common}
+					{...dropTarget(key, { kind: 'folder', id: folder.id }, true)}
+					draggable={!naming}
+					onDragStart={(event) => dragStart(event, row)}
+					onClick={() => !naming && activate(row)}
 					onContextMenu={(event) => {
 						event.preventDefault();
-						folderMenu(node, instance, { x: event.clientX, y: event.clientY });
+						folderMenu(row, { x: event.clientX, y: event.clientY });
 					}}
+					data-folder={folder.id}
+					data-in={folder.parent ?? undefined}
+					data-pinned={folder.pinned || undefined}
+					aria-label={row.count ? t('{name}（{count} 个对话）', { name: folder.name, count: row.count }) : folder.name}
+					title={row.path ? `${row.path} / ${folder.name}` : folder.name}
+					className={cn('chat-folder-row', ROW, naming && 'bg-(--retainnote-hover)', lit === key && LIT, dragged?.folders.includes(folder.id) && 'opacity-50')}
 				>
-					{/* The chevron always there: a folded folder never looks empty, its count beside it. */}
-					<ChevronRight aria-hidden className={cn('size-3.5 flex-none text-muted-foreground transition-transform', open && 'rotate-90')} />
-					{open ? <FolderOpen aria-hidden className="size-4 flex-none text-muted-foreground" /> : <Folder aria-hidden className="size-4 flex-none text-muted-foreground" />}
+					<Folder aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
 					{naming ? (
-						<NameInput instance={instance} label={t('文件夹的名字')} className="chat-folder-name ml-0.5" />
+						<NameInput initial={folder.name} label={t('文件夹的名字')} className="chat-folder-name" onDone={(name) => renamed(row, name)} />
 					) : (
 						<>
-							<span className="chat-folder-title ml-1 min-w-0 flex-1 truncate">{folder.name}</span>
+							<span className="chat-folder-title min-w-0 flex-1 truncate">
+								{row.path && <span className="chat-folder-path text-muted-foreground">{`${row.path} / `}</span>}
+								{folder.name}
+							</span>
 							<span className="flex flex-none items-center gap-1.5 group-hover/row:hidden">
-								{(() => {
-									// The most urgent of those in it (t3code's folder dot): waiting for the author, failed, done unseen, at work.
-									const dot = folderDot(chatsIn(node).map(statusOf));
-									if (!dot) return null;
-									return <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-foreground', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />;
-								})()}
-								{node.count > 0 && <span className="chat-folder-count text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{node.count}</span>}
+								{/* The most urgent of those in it (t3code's folder dot): waiting for the author, failed, done unseen, at work. */}
+								{dot && <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-foreground', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
+								{row.count > 0 && <span className="chat-folder-count text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{row.count}</span>}
+								<ChevronRight aria-hidden className="size-3.5 flex-none text-muted-foreground/70" />
 							</span>
 							<span className="hidden flex-none items-center group-hover/row:flex">
 								<button
 									type="button"
 									tabIndex={-1}
-									className="grid size-5 place-items-center rounded-xs text-muted-foreground hover:bg-(--retainnote-pressed) hover:text-foreground"
+									className={SMALL_BUTTON}
 									title={t('在这里新建对话')}
 									aria-label={t('在「{name}」里新建对话', { name: folder.name })}
 									onClick={(event) => {
 										event.stopPropagation();
-										unfold([folderKey(folder.id)]);
-										act.newChatIn(folder.id);
+										beginIn(folder.id);
 									}}
 								>
 									<Plus aria-hidden className="size-3.5" />
@@ -580,12 +702,12 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 								<button
 									type="button"
 									tabIndex={-1}
-									className="grid size-5 place-items-center rounded-xs text-muted-foreground hover:bg-(--retainnote-pressed) hover:text-foreground"
+									className={SMALL_BUTTON}
 									title={t('更多操作')}
 									aria-label={t('{name} 的更多操作', { name: folder.name })}
 									onClick={(event) => {
 										event.stopPropagation();
-										folderMenu(node, instance, event.currentTarget);
+										folderMenu(row, event.currentTarget);
 									}}
 								>
 									<Ellipsis aria-hidden className="size-3.5" />
@@ -597,16 +719,16 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 			);
 		}
 
-		if (item.kind !== 'chat') return null;
-		const { chat } = item;
+		const { chat } = row;
 		const placed = placedOf(chat.id);
 		const byAi = placed?.by === 'ai' && Boolean(placed.was);
-		const suggest = placed?.suggest && !placed.archived ? placed.suggest : null;
-		const suggested = suggest ? (suggest.folder ? (library?.folders.find((folder) => folder.id === suggest.folder)?.name ?? null) : suggest.newFolder ? t('新文件夹「{name}」', { name: suggest.newFolder.name }) : null) : null;
-		const path = item.archived && !item.part ? (item.path ? t('{path} · 已归档', { path: item.path }) : t('已归档')) : item.path;
-		const chosen = selected.includes(chatKey(chat.id)) && (selected.length > 1 || chat.id !== shown);
-		const naming = instance.isRenaming();
+		const suggest = suggestionOf(library, chat);
+		const path = row.archived && (filtering || here.kind === 'recent' || here.kind === 'attention') ? (row.path ? t('{path} · 已归档', { path: row.path }) : t('已归档')) : row.path;
+		const chosen = selected.includes(chat.id);
+		const naming = renaming === key;
 		const status = statusOf(chat);
+		const team = shelf.under.get(chat.id) ?? [];
+		const holdsShown = shownParent === chat.id;
 		// 先问我: where the AI would put it, under it, quietly: 放进, or 不用 (not asked again).
 		const answer = (event: MouseEvent, accept: boolean) => {
 			event.stopPropagation();
@@ -616,21 +738,26 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 			<div
 				key={key}
 				{...common}
-				onClick={click}
-				onDoubleClick={(event) => !event.metaKey && !event.shiftKey && !event.ctrlKey && instance.startRenaming()}
+				draggable={!naming}
+				onDragStart={(event) => dragStart(event, row)}
+				onClick={(event) => !naming && clickChat(event, row)}
+				onDoubleClick={(event) => !event.metaKey && !event.shiftKey && !event.ctrlKey && setRenaming(key)}
 				onContextMenu={(event) => {
 					event.preventDefault();
-					chatMenu(chat, instance, { x: event.clientX, y: event.clientY });
+					chatMenu(chat, { x: event.clientX, y: event.clientY });
 				}}
+				aria-selected={chosen || chat.id === shown}
 				data-chat={chat.id}
+				data-in={placed?.folder ?? undefined}
+				data-pinned={placed?.pinned || undefined}
 				title={[chat.title || t('新对话'), chat.agent.name, path && when(chat.updated)].filter(Boolean).join(' · ')}
-				className={cn('chat-row flex flex-col rounded-sm outline-none focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', chat.id === shown && 'active', chosen && CHOSEN, lighting)}
+				className={cn('chat-row flex flex-none flex-col rounded-sm outline-none focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', chat.id === shown && 'active', holdsShown && 'holds-shown', chosen && CHOSEN, dragged?.chats.includes(chat.id) && 'opacity-50')}
 			>
-				<div className={cn(ROW, 'focus-visible:shadow-none', chat.id === shown && 'bg-accent hover:bg-accent', (chosen || lit || within) && 'bg-transparent hover:bg-transparent')} style={{ paddingLeft: 8 + depth * STEP }}>
-					{/* Which AI it is with (as Vibex's list shows it): small, grey as the words (ai-panel.css), its name on hover. */}
+				<div className={cn(ROW, 'focus-visible:shadow-none', (chat.id === shown || holdsShown) && 'bg-accent hover:bg-accent', chosen && 'bg-transparent hover:bg-transparent')}>
+					{/* Which AI it is with (as Vibex's list shows it): small, in its own colours, its name on hover. */}
 					<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
 					{naming ? (
-						<NameInput instance={instance} label={t('对话的新名字')} className="chat-row-rename" />
+						<NameInput initial={chat.title || t('新对话')} label={t('对话的新名字')} className="chat-row-rename" onDone={(name) => renamed(row, name)} />
 					) : (
 						<span className="chat-row-title min-w-0 flex-1 truncate">{chat.title || t('新对话')}</span>
 					)}
@@ -651,8 +778,10 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 							{t('草稿')}
 						</span>
 					)}
+					{/* Its 子 AI (conversations delegated from it): their logos, one over another; opened from its 「N 个子 AI」 card. */}
+					{!naming && team.length > 0 && <TeamLogos chats={team} statusOf={statusOf} />}
 					{/* Where it is (chat-status.ts: waiting for the author, at work, failed, done unseen), or where it is kept (when out
-					    of its folder: pinned, archived, found), or when. */}
+					    of its folder: pinned at the top, 最近, found…), or when. */}
 					{naming ? null : status ? (
 						<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption)', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive')}>
 							{status !== 'working' && <span aria-hidden className={cn('size-1.5 rounded-full bg-current', (status === 'approval' || status === 'input') && 'size-2')} />}
@@ -664,13 +793,9 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						<span className="chat-row-when flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{when(chat.updated)}</span>
 					)}
 				</div>
-				{/* Its 子 AI (conversations delegated from it): folded under it, a line to unfold them. */}
-				{!filtering && nested.under.has(chat.id) && (
-					<TeamUnder parent={chat} chats={nested.under.get(chat.id)!} open={teamOpen(chat.id)} indent={8 + depth * STEP} shown={shown} statusOf={statusOf} onToggle={() => toggleTeam(chat.id)} onOpen={(id) => act.openChat(id)} />
-				)}
-				{suggest && suggested && (
-					<div className="chat-row-suggest flex items-center gap-1.5 pr-2 pb-1 text-(length:--retainnote-fs-caption) text-muted-foreground" style={{ paddingLeft: 8 + depth * STEP + 4 }} title={suggest.why}>
-						<span className="min-w-0 flex-1 truncate">{t('放进 {folder}？', { folder: suggested })}</span>
+				{suggest && (
+					<div className="chat-row-suggest flex h-[22px] flex-none items-center gap-1.5 pr-2 pb-1 pl-3 text-(length:--retainnote-fs-caption) text-muted-foreground" title={suggest.why}>
+						<span className="min-w-0 flex-1 truncate">{t('放进 {folder}？', { folder: suggest.where })}</span>
 						<button type="button" tabIndex={-1} className="chat-suggest-accept flex-none rounded-xs px-1 text-foreground hover:bg-accent" onClick={(event) => answer(event, true)}>
 							{t('放进')}
 						</button>
@@ -683,18 +808,81 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 		);
 	}
 
-	// A conversation, a folder or what a folder holds come since it was drawn: rising in (ui/arrive.ts).
-	const treeBox = useRef<HTMLDivElement>(null);
-	const rowsSeen = useRef<Set<string> | null>(null);
-	useLayoutEffect(() => arriveNew(treeBox.current, '[data-key]', (row) => row.dataset.key, rowsSeen));
+	/** A part of the path: gone to by a click; things dropped on it go there. */
+	function crumb(at: { place: Place; name: string }, index: number, count: number): ReactNode {
+		const key = `crumb:${placeKey(at.place)}`;
+		const current = index === count - 1;
+		const takes = at.place.kind === 'root' || at.place.kind === 'folder' || at.place.kind === 'archived';
+		return (
+			<button
+				key={key}
+				type="button"
+				data-crumb={placeKey(at.place)}
+				aria-current={current ? 'location' : undefined}
+				title={at.name}
+				{...(takes ? dropTarget(key, at.place, !current) : {})}
+				onClick={() => !current && go(at.place)}
+				className={cn(
+					'chat-crumb h-6 min-w-0 truncate rounded-sm px-[3px] text-left text-(length:--retainnote-fs-caption) outline-none hover:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]',
+					// The folder shown keeps its name longest; those above it give way first (down to a letter or two), the top never.
+					current ? 'flex-[0_1_auto] font-medium text-foreground' : index === 0 ? 'flex-none text-muted-foreground hover:text-foreground' : 'max-w-[96px] min-w-[1.75em] flex-[0_100_auto] text-muted-foreground hover:text-foreground',
+					lit === key && LIT,
+				)}
+			>
+				{at.name}
+			</button>
+		);
+	}
+
+	/** The path, the middle of a long one (deeper than two folders) folded into 「…」 (a menu of those it hides). */
+	function path(): ReactNode {
+		const shownCrumbs = crumbs.length > 3 ? [crumbs[0]!, null, crumbs.at(-1)!] : crumbs;
+		const hiddenCrumbs = crumbs.length > 3 ? crumbs.slice(1, -1) : [];
+		const parts: ReactNode[] = [];
+		shownCrumbs.forEach((each, index) => {
+			if (index) parts.push(<ChevronRight key={`sep:${index}`} aria-hidden className="size-3 flex-none text-muted-foreground/60" />);
+			if (each) parts.push(crumb(each, crumbs.indexOf(each), crumbs.length));
+			else
+				parts.push(
+					<button
+						key="more"
+						type="button"
+						className="chat-crumb-more h-6 flex-none rounded-sm px-[3px] text-(length:--retainnote-fs-caption) text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground"
+						title={hiddenCrumbs.map((hidden) => hidden.name).join(' / ')}
+						aria-label={t('上层文件夹')}
+						onClick={(event) => showContextMenu(hiddenCrumbs.map((hidden) => ({ label: hidden.name, icon: Folder, action: () => go(hidden.place) })), event.currentTarget)}
+					>
+						…
+					</button>,
+				);
+		});
+		return parts;
+	}
+
 	if (!chats) return null;
-	const empty = !filtering && !chats.length && !library?.folders.length;
-	const container = tree.getContainerProps(t('对话列表'));
 	return (
-		<div className="chat-library">
-			{/* The filter: titles, folders' names and paths; at the top as the list scrolls. */}
-			<div className="sticky top-0 z-10 -mx-2 mb-1 bg-(--retainnote-sidebar) px-2 pb-1">
-				<div className="relative flex h-7 items-center rounded-md bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:bg-accent">
+		<>
+			{/* ← → and the path (对话 › 课题 › HF), as Finder's; 搜索对话 and 新建对话 (in the folder shown). */}
+			<div className="chat-path flex min-h-8 items-center gap-0.5 pt-2 pr-2 pl-2" hidden={hidden}>
+				<button id="chat-back" type="button" className={cn(ICON_BUTTON, 'size-5')} disabled={!history.back.length} title={t('后退（⌘[）')} aria-label={t('后退')} onClick={back}>
+					<ChevronLeft aria-hidden className="size-3.5" />
+				</button>
+				<button id="chat-forward" type="button" className={cn(ICON_BUTTON, 'size-5')} disabled={!history.forward.length} title={t('前进（⌘]）')} aria-label={t('前进')} onClick={forward}>
+					<ChevronRight aria-hidden className="size-3.5" />
+				</button>
+				<nav aria-label={t('对话的位置')} className="chat-crumbs ml-0.5 flex min-w-0 flex-1 items-center overflow-hidden">
+					{path()}
+				</nav>
+				<button id="search-chats" type="button" className={ICON_BUTTON} title={t('搜索对话')} aria-label={t('搜索对话')} onClick={act.searchChats}>
+					<Search aria-hidden className="size-3.5" />
+				</button>
+				<button id="new-chat" type="button" className={ICON_BUTTON} title={newIn ? t('在「{name}」里新建对话', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建对话')} aria-label={t('新建对话')} onClick={newChat}>
+					<Plus aria-hidden className="size-3.5" />
+				</button>
+			</div>
+			{/* The filter: titles, folders' names and paths, in every folder; 新建文件夹 (in the folder shown) beside it. */}
+			<div className="flex items-center gap-1 px-2 pt-1 pb-1" hidden={hidden}>
+				<div className="relative flex h-7 min-w-0 flex-1 items-center rounded-md bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:bg-accent">
 					<Search aria-hidden className="size-3.5 flex-none" />
 					<input
 						id="chat-filter"
@@ -703,21 +891,25 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						placeholder={t('搜对话或文件夹…')}
 						aria-label={t('搜对话或文件夹')}
 						className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-(length:--retainnote-fs-ui) text-foreground outline-none placeholder:text-muted-foreground"
-						onChange={(event) => setQuery(event.target.value)}
+						onChange={(event) => {
+							setQuery(event.target.value);
+							rowsSeen.current = null;
+							scroller.current?.scrollTo({ top: 0 });
+						}}
 						onKeyDown={(event) => {
 							if (event.nativeEvent.isComposing) return;
 							if (event.key === 'Escape') setQuery('');
 							else if (event.key === 'ArrowDown') {
 								// Into the list: its first line.
 								event.preventDefault();
-								tree.getItems()[0]?.setFocused();
-								tree.updateDomFocus();
+								const firstRow = rows.find(focusable);
+								if (firstRow) revealRow(firstRow.key, true);
 							} else if (event.key === 'Enter') {
-								const first = found?.chats[0]?.chat;
-								if (first) act.openChat(first.id);
+								const firstChat = found?.chats[0]?.chat;
+								if (firstChat) act.openChat(firstChat.id);
 								else if (found?.folders[0]) {
 									setQuery('');
-									setReveal({ key: folderKey(found.folders[0].folder.id), focus: true });
+									go({ kind: 'folder', id: found.folders[0].folder.id }, { focus: true });
 								}
 							}
 						}}
@@ -728,86 +920,88 @@ export function ChatList({ chats, chosen: shown, library }: { chats: Conversatio
 						</button>
 					)}
 				</div>
+				<button id="new-chat-folder" type="button" className={cn(ICON_BUTTON, 'size-7')} disabled={!canNameFolder || archivedHere} title={newIn ? t('在「{name}」里新建文件夹', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建文件夹')} aria-label={t('新建文件夹')} onClick={startNaming}>
+					<FolderPlus aria-hidden className="size-4" strokeWidth={1.75} />
+				</button>
 			</div>
-			<div ref={treeBox} className={cn('chat-tree', filtering && 'chat-found')}>
+			<nav
+				id="chat-list"
+				ref={scroller}
+				aria-label={t('对话列表')}
+				className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pt-px pb-8"
+				hidden={hidden}
+				onScroll={scrolled}
+				onPointerOver={looking?.onPointerOver}
+				onPointerLeave={looking?.onPointerLeave}
+				onContextMenu={(event) => {
+					if (event.target !== event.currentTarget && !(event.target as HTMLElement).classList.contains('chat-level')) return;
+					event.preventDefault();
+					showContextMenu([
+						{ label: t('新建对话'), icon: Plus, action: newChat },
+						...(canNameFolder && !archivedHere ? [{ label: t('新建文件夹'), icon: FolderPlus, action: startNaming }] : []),
+					], { x: event.clientX, y: event.clientY });
+				}}
+			>
 				<div
-					{...container}
-					className="flex flex-col"
-					onDragOver={(event: DragEvent) => {
-						container.onDragOver?.(event);
-						unlight();
-					}}
-					onDragLeave={(event: DragEvent) => {
-						if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) unlight();
-					}}
+					key={filtering ? 'found' : placeKey(here)}
+					ref={listBox}
+					role="tree"
+					aria-label={filtering ? t('找到的对话') : crumbs.at(-1)!.name}
+					aria-multiselectable
+					data-place={filtering ? 'found' : placeKey(here)}
+					className={cn('chat-level flex flex-col', filtering && 'chat-found', !filtering && slide && `chat-level-from-${slide}`)}
+					onKeyDown={keyDown}
 				>
-					{tree.getItems().map(line)}
+					{windowed && <div aria-hidden className="flex-none" style={{ height: offsets[first] }} />}
+					{rows.slice(first, last).map((row, at) => line(row, first + at))}
+					{windowed && <div aria-hidden className="flex-none" style={{ height: offsets.at(-1)! - offsets[last]! }} />}
 				</div>
 				{filtering && !found?.folders.length && !found?.chats.length && <p className="mx-2 mt-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到')}</p>}
 				{empty && <p className="chat-list-empty mx-2 mt-0.5 mb-1.5 text-(length:--retainnote-fs-caption) leading-normal text-muted-foreground">{t('还没有对话。＋ 开一个，或在右边的 AI 面板里说话')}</p>}
-			</div>
+			</nav>
 			{picker && <ChatFolderPicker ids={picker.ids} at={picker.at} library={library} onClose={() => setPicker(null)} onPicked={() => setSelected([])} />}
-		</div>
+		</>
 	);
+}
+
+/** Where the AI would put a conversation (先问我), when it asks: the question, and the folder in words. */
+function suggestionOf(library: ChatLibraryShown | null, chat: Conversation): { why?: string; where: string } | null {
+	const placed = library?.chats[chat.id];
+	const suggest = placed?.suggest && !placed.archived ? placed.suggest : null;
+	if (!suggest) return null;
+	const where = suggest.folder ? (library?.folders.find((folder) => folder.id === suggest.folder)?.name ?? null) : suggest.newFolder ? t('新文件夹「{name}」', { name: suggest.newFolder.name }) : null;
+	return where ? { why: suggest.why, where } : null;
 }
 
 /**
- * The 子 AI's conversations under the one they were delegated from: a line (how many, the most urgent of where they
- * are), unfolded a line each (its AI, its title, where it is), opened by a click.
+ * A conversation's 子 AI, at the end of its line: their logos one over another (three at most, then how many more);
+ * the most urgent of where they are as a dot. Opened from the 「N 个子 AI」 card in the conversation.
  */
-function TeamUnder({ parent, chats, open, indent, shown, statusOf, onToggle, onOpen }: { parent: Conversation; chats: Conversation[]; open: boolean; indent: number; shown: string | null; statusOf: (chat: Conversation) => ChatStatus; onToggle(): void; onOpen(id: string): void }) {
+function TeamLogos({ chats, statusOf }: { chats: Conversation[]; statusOf: (chat: Conversation) => ChatStatus }) {
 	const dot = folderDot(chats.map(statusOf));
-	const stop = (event: MouseEvent | KeyboardEvent) => event.stopPropagation();
+	const label = t('{count} 个子 AI', { count: chats.length });
 	return (
-		<div className="chat-team flex flex-col" data-team={parent.id} onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
-			<button
-				type="button"
-				tabIndex={-1}
-				className="chat-team-toggle flex h-6 items-center gap-1 rounded-sm pr-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground"
-				style={{ paddingLeft: indent + 6 }}
-				aria-expanded={open}
-				onClick={onToggle}
-			>
-				<ChevronRight aria-hidden className={cn('size-3 flex-none transition-transform', open && 'rotate-90')} />
-				<span className="truncate">{t('{count} 个子 AI', { count: chats.length })}</span>
-				{dot && <span aria-label={DOT_WORDS[dot]()} title={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-folder-dot size-1.5 flex-none rounded-full', dot === 'working' && 'chat-folder-busy bg-foreground/40', dot === 'attention' && 'size-2 bg-(--warning)', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
-			</button>
-			{open &&
-				chats.map((chat) => {
-					const status = statusOf(chat);
-					return (
-						<button
-							key={chat.id}
-							type="button"
-							tabIndex={-1}
-							data-chat={chat.id}
-							title={[chat.title || t('新对话'), chat.agent.name].join(' · ')}
-							className={cn('chat-team-row flex h-7 items-center gap-2 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground hover:bg-(--retainnote-hover)', chat.id === shown && 'active bg-accent hover:bg-accent')}
-							style={{ paddingLeft: indent + 6 }}
-							onClick={() => onOpen(chat.id)}
-						>
-							<CornerDownRight aria-hidden className="size-3 flex-none text-muted-foreground" />
-							<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
-							<span className="min-w-0 flex-1 truncate">{chat.title || t('新对话')}</span>
-							{status ? (
-								<span data-status={status} className={cn('chat-row-status flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption)', status === 'working' ? 'text-muted-foreground' : 'font-medium text-foreground', status === 'failed' && 'text-destructive', (status === 'approval' || status === 'input') && 'text-(--warning)')}>
-									{status !== 'working' && <span aria-hidden className={cn('size-1.5 rounded-full bg-current', (status === 'approval' || status === 'input') && 'size-2')} />}
-									{STATUS_WORDS[status]()}
-								</span>
-							) : (
-								<span className="chat-row-when flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{when(chat.updated)}</span>
-							)}
-						</button>
-					);
-				})}
-		</div>
+		<span className="chat-row-team relative flex flex-none items-center" data-count={chats.length} title={t('{count} 个子 AI：{names}', { count: chats.length, names: chats.map((chat) => chat.agent.name).join(', ') })} aria-label={label}>
+			{chats.slice(0, 3).map((chat, at) => (
+				<span key={chat.id} className={cn('chat-team-logo grid place-items-center rounded-[4px] bg-(--retainnote-sidebar) p-px', at > 0 && '-ml-1.5')}>
+					<AgentLogo id={chat.agent.id} name={chat.agent.name} className="chat-row-agent" />
+				</span>
+			))}
+			{chats.length > 3 && <span className="ml-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">+{chats.length - 3}</span>}
+			{dot && dot !== 'working' && <span aria-label={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-team-dot absolute -top-0.5 -right-0.5 size-1.5 rounded-full', dot === 'attention' && 'bg-(--warning)', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
+		</span>
 	);
 }
 
-/** A name typed in place (Headless Tree's renaming): Enter or leaving keeps it, Escape gives it up. */
-function NameInput({ instance, label, className }: { instance: ItemInstance<ShelfItem>; label: string; className?: string }) {
-	const tree = instance.getTree();
-	const props = instance.getRenameInputProps();
+/** A name typed in place: Enter or leaving keeps it, Escape gives it up (null). */
+function NameInput({ initial, label, className, onDone }: { initial: string; label: string; className?: string; onDone(name: string | null): void }) {
+	const [value, setValue] = useState(initial);
+	const done = useRef(false);
+	const finish = (name: string | null) => {
+		if (done.current) return;
+		done.current = true;
+		onDone(name);
+	};
 	const began = useRef(Date.now());
 	/** Whether the author has pressed or tabbed anywhere since (leaving it then is theirs). */
 	const moved = useRef(false);
@@ -820,10 +1014,12 @@ function NameInput({ instance, label, className }: { instance: ItemInstance<Shel
 	}, []);
 	return (
 		<input
-			{...props}
+			autoFocus
+			value={value}
 			aria-label={label}
 			placeholder={label}
 			className={cn('h-6 min-w-0 flex-1 rounded-xs bg-background px-1.5 text-(length:--retainnote-fs-ui) shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.25)] outline-none placeholder:text-muted-foreground', className)}
+			onChange={(event) => setValue(event.target.value)}
 			onFocus={(event) => event.currentTarget.select()}
 			onBlur={(event) => {
 				// The conversation the same double-click opened takes the focus a moment later (its AI panel's input): taken back.
@@ -832,20 +1028,26 @@ function NameInput({ instance, label, className }: { instance: ItemInstance<Shel
 					requestAnimationFrame(() => input.isConnected && input.focus());
 					return;
 				}
-				tree.completeRenaming();
+				finish(value);
 			}}
 			onClick={(event) => event.stopPropagation()}
 			onDoubleClick={(event) => event.stopPropagation()}
+			onPointerDown={(event) => event.stopPropagation()}
+			draggable={false}
+			onDragStart={(event) => {
+				event.preventDefault();
+				event.stopPropagation();
+			}}
 			onKeyDown={(event) => {
 				event.stopPropagation();
 				if (event.key === 'Tab') moved.current = true;
 				if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 				if (event.key === 'Enter') {
 					event.preventDefault();
-					tree.completeRenaming();
+					finish(value);
 				} else if (event.key === 'Escape') {
 					event.preventDefault();
-					tree.abortRenaming();
+					finish(null);
 				}
 			}}
 		/>

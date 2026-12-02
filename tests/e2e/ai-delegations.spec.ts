@@ -110,7 +110,7 @@ test('the 子 AI card follows each task as it goes: at work, done with what it u
 	await expect(teamRow(page, 'Claude')).toHaveAttribute('data-status', 'cancelled');
 });
 
-test('one waiting for the author is amber on the card, 去批准 opens its conversation (under its parent in the list), and back', async ({ page, request }) => {
+test('one waiting for the author is amber on the card, 去批准 opens its conversation (its parent’s line lit in the list), and back', async ({ page, request }) => {
 	await openChats(page);
 	const parent = await begin(page, '整段 先说一句');
 	await delegate(request, parent, [{ id: 'claude' }], '跑一下 echo，看看输出', false);
@@ -119,18 +119,19 @@ test('one waiting for the author is amber on the card, 去批准 opens its conve
 	await expect(asking.getByRole('button', { name: '去批准' })).toBeVisible();
 	await expect(card(page)).toHaveAttribute('data-state', 'waiting');
 
-	// In the list: not on its own, under its parent, folded.
-	const team = row(page, parent).locator('.chat-team');
-	await expect(team.locator('.chat-team-toggle')).toContainText('1 个子 AI');
-	await expect(team.locator('.chat-team-toggle')).toHaveAttribute('aria-expanded', 'false');
-	await expect(list(page).locator('.chat-team-row')).toHaveCount(0);
+	// In the list: not on its own; its AI's logo at the end of its parent's line, waiting said by a dot; 要你处理 counts it.
+	const team = row(page, parent).locator('.chat-row-team');
+	await expect(team).toHaveAttribute('aria-label', '1 个子 AI');
+	await expect(team.locator('.chat-row-agent')).toHaveCount(1);
+	await expect(team.locator('.chat-team-dot')).toHaveAttribute('data-dot', 'attention');
+	await expect(list(page).locator('[data-smart="attention"]')).toBeVisible();
 
-	// 去批准: its conversation, where it asks; the way back above it; unfolded under its parent now.
+	// 去批准: its conversation, where it asks; the way back above it; its parent's line lit in the list.
 	await asking.getByRole('button', { name: '去批准' }).click();
 	await expect.poll(() => shown(page)).not.toBe(parent);
 	const child = shown(page)!;
 	await expect(view(page).locator('.ai-delegated-from')).toContainText('委派自');
-	await expect(team.locator(`.chat-team-row[data-chat="${child}"]`)).toBeVisible();
+	await expect(row(page, parent)).toHaveClass(/\bholds-shown\b/u);
 	await expect(row(page, child)).toHaveCount(0);
 	await view(page).locator('.ai-dock .ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 	await expect(view(page).locator('.ai-message').last()).toContainText('运行完了');

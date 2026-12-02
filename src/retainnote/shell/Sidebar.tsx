@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, Library, MessageCircle, Plus, Search, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -21,22 +21,15 @@ import { ToReviewItem } from './ToReview';
 import { useActions, useShell } from './shell-state';
 
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
-function Heading({ title, add, label, onAdd, onSearch, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; onSearch?(): void; hidden: boolean }) {
+function Heading({ title, add, label, onAdd, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; hidden: boolean }) {
 	return (
 		<div className="flex min-h-8 items-center justify-between pt-2 pr-2 pl-4" hidden={hidden}>
 			<h2 className="text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{title}</h2>
-			<span className="flex items-center gap-0.5">
-				{onSearch && (
-					<Button id="search-chats" type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={t('搜索对话')} aria-label={t('搜索对话')} onClick={onSearch}>
-						<Search aria-hidden className="size-3.5" />
-					</Button>
-				)}
-				{onAdd && (
-					<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
-						<Plus aria-hidden className="size-3.5" />
-					</Button>
-				)}
-			</span>
+			{onAdd && (
+				<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
+					<Plus aria-hidden className="size-3.5" />
+				</Button>
+			)}
 		</div>
 	);
 }
@@ -436,10 +429,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting && settled} />
 				</Pane>
 				<Pane shown={chatting} from="right" hide={!chatting && settled}>
-					<Heading title={t('对话')} add="new-chat" label={t('新建对话')} onAdd={act.newChat} onSearch={act.searchChats} hidden={!chatting && settled} />
-					<nav id="chat-list" aria-label={t('对话列表')} className="min-h-0 flex-1 overflow-y-auto px-2 pt-px pb-8" hidden={!chatting && settled} {...looking}>
-						<ChatList chats={chats} chosen={chat} library={chatLibrary} />
-					</nav>
+					{/* ← → and the path, the filter, and the conversations of the place shown (a folder browser): ChatList draws them. */}
+					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting && settled} looking={looking} />
 					{/* What was just done to a conversation (deleted, archived), undoable a while: under the list, never over it. */}
 					{chatting && chatUndo && (
 						<div className="chat-undo mx-2 mt-1 flex h-8 flex-none items-center gap-2 rounded-sm bg-(--retainnote-hover) pr-1 pl-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground" role="status">
